@@ -1,10 +1,10 @@
 ---
 id: 0019
 titulo: Convenções do mundo e do código
-status: aceita
+status: substituida
 data: 2026-11-20
 substitui:
-substituida-por:
+substituida-por: 0038
 ---
 
 # ADR 0019: Convenções do mundo e do código

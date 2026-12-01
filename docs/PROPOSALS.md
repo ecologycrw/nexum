@@ -57,6 +57,27 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 
 ## Processadas
 
+### P-0025: trocar a cópia da spec de referência pela versão `f200d26` da central
+- Origem: feedback do dono, em 2026-12-01, e o hook do início da sessão ("a spec de referencia mudou na central")
+- Tipo: doc (a cópia em `docs/referencia/` é uma trava)
+- Evidência: o dono pediu "Trocar a cópia da spec do Caminho B inteira pela versão do commit f200d26 da central, numa branch separada da fatia 0002", com ADRs novos no lugar do 0008 (D-08), do 0016 (D-16), do 0019 (D-19) e do 0031 (D-12). Pediu também: "Preserve as decisões próprias do Nexum", "Não volte a ordem do ROADMAP para a da spec", "Se a spec nova contrariar uma decisão do Nexum, não escolha sozinho" e "Mostre todas as diferenças antes do commit". A `libvorbis` e a `libogg` são só candidatas, e dependem de testes e de aprovação separada.
+  - **Conferência:** a cópia na pasta de trabalho, com as mudanças do `1b314af` sem commit, tem o SHA-256 esperado com LF (`172cebba37cf200db54f2048e385bafe45215c7f6184c44c4eac90e98f964d53`). Depois da troca, ele precisa ser `8f2641e7f39e48fe62a26063a25625360ed428e5c737a2db395fe6a78db49b22`. A versão nova foi lida só em parte: as seções em que o número de linhas mudou e alguns trechos vizinhos. Depois da troca, falta comparar os dois textos inteiros.
+  - **Pré-requisito:** o merge do PR #12. A `main` ainda não tem o ADR 0035, e a fatia 2 muda vários dos mesmos documentos. Uma branch criada antes poderia ter conflitos, e as regras não permitem rebase nem merge sem `--ff-only` para resolvê-los.
+  - **Conflitos para o dono decidir:**
+    1. **O `.att`:** pelo ADR 0032 e pelo ROADMAP, a parte 2 do M2 usa os atributos importados e depende do importador do M1. No critério do M1, a spec nova troca "a instalação inteira importa sem falha" por uma lista de formatos sem o `.att`. Falta decidir em que marco ele entra.
+    2. **Os áudios:** a spec copia os áudios originais sem recodificar e considera as cópias formatos da engine (D-08). Mas a INV-08 diz que o jogo nunca abre um arquivo original, e a própria IV.4 pede um cabeçalho em cada arquivo nos formatos da engine, que uma cópia idêntica não tem.
+    3. **As pastas:** a spec usa `Games/MuOnline/Data/` e `Games/MuOnline/Rules/`. O ADR 0022 define o formato dos módulos e põe as áreas de código em subpastas de `Public/` e `Private/`, mas não prevê uma pasta de dados no módulo.
+    4. **Os números de animação:** a D-16 guarda no repositório os dados das ações usadas, com a fonte. Falta definir o limite diante da INV-17, dos ADRs 0016 e 0020 e da sala limpa. A própria spec recomenda consultar um advogado antes de distribuir o Nexum.
+  - **Fora da lista do pedido:** o STATUS, com o histórico e a pendência da data da spec; a tabela e o texto do `docs/adr/README.md`; o "Cache convertido" no GLOSSARY, se os áudios forem copiados; e os links e comentários que citam os ADRs substituídos (`docs/modules/time.md`, `Engine/Time` e `.gitignore`).
+  - **Decisões do dono (2026-12-01):** "aceito as 4", as quatro recomendações da IA:
+    1. o leitor do `.att`, com fuzzing, entra na parte 2 do M2, no `muimport` criado no M1;
+    2. o cache pode ter cópias idênticas dos originais, só para os áudios. O jogo abre apenas a cópia do cache, e o tipo, a versão e o hash ficam no índice do cache. O ADR novo da D-08 registra a exceção, e a INV-08 aponta para ele. O dono disse: "embora o jogo proibe abrir arquivos originais, mas se formos pensar bem haverá o muimporter, então querendo ou não isso vai acontecer";
+    3. `Games/MuOnline/Data/` guarda só JSON próprio, e o código das regras fica em `Public/` e `Private/`. Um ADR curto registra a exceção ao 0022, sem substituí-lo;
+    4. só entram os números das ações usadas, vindos das specs da central, com fonte e nomes próprios, sem tabelas copiadas. Os valores do `pet.bmd` ficam só no cache. A consulta a um advogado antes de distribuir o Nexum vai para o TECH_DEBT.
+- Prioridade sugerida: alta (antes do `/planejar` da fatia 3)
+- Status: aceita
+- Destino: aplicada na branch `consolidacao/spec-f200d26`, depois do merge do PR #12, a pedido do dono. Depois da troca, o SHA-256 da cópia bateu com o esperado, e a comparação com a versão anterior não mostrou outros conflitos. As decisões 1 e 2 estão no [ADR 0036](adr/0036-conversao-offline-por-etapas.md), a 3 no [ADR 0040](adr/0040-pasta-de-dados-do-modulo-mu.md) e a 4 no [ADR 0037](adr/0037-dados-do-jogo-e-animacoes.md) e no [TD-0041](TECH_DEBT.md). A D-19 está no [ADR 0038](adr/0038-convencoes-mao-direita-e-euler.md). A D-12 está no [ADR 0039](adr/0039-audio-com-catalogo-proprio.md), com a `libvorbis` e a `libogg` só como candidatas. Os itens fora da lista do pedido também foram atualizados.
+
 ### P-0024: a checagem `docs` procurar a etiqueta do critério também nos testes em Python e em CMake
 - Origem: fatia 2, `/fechar` (a lição da checagem `docs` no report)
 - Tipo: trava

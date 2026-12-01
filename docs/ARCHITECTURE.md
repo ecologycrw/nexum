@@ -110,6 +110,7 @@ Pastas que ainda não existem e quando entram:
 |---|---|---|
 | `Engine/Jobs`, `Engine/Assets` | workers; VFS e cache | M1 |
 | `Tools/MuImport` (programa `muimport`) | o conversor offline | M1 |
+| `Games/MuOnline/Data` | só JSON próprio: os dados de animação e, no M7, o catálogo de sons, com as fontes ([ADR 0040](adr/0040-pasta-de-dados-do-modulo-mu.md)) | M1 |
 | `Engine/Animation`, `Engine/World` | esqueletos e clipes; a fachada sobre o EnTT | M1 (o `World` chega antes, na parte 1 do M2, se ela precisar dele) |
 | `Tools/Parity`, `Content/` | cenas de referência; conteúdo próprio de teste, sem nada da Webzen | M3 |
 | `Engine/Vfx`, `Engine/Ui`, `Engine/Audio` | partículas e rastros; host do RmlUi; miniaudio | M5 a M7 |
@@ -165,7 +166,7 @@ Interfaces conceituais. Os nomes finais nascem nas fatias.
 | Fronteira | O que a camada de baixo vê | Decisão |
 |---|---|---|
 | Rede | só bytes. O módulo MU implementa a transformação (tamanho da mensagem, abrir, fechar): o `MessageCodec` do `Engine/Net`, que o `ClientCodec` do `Mu/Protocol` implementa | [ADR 0010](adr/0010-rede-adaptador-em-camadas.md) |
-| Recursos | só formatos da engine, pelo VFS; carga assíncrona com handles | [ADR 0008](adr/0008-conversao-offline-de-assets.md) |
+| Recursos | só formatos da engine, pelo VFS; carga assíncrona com handles | [ADR 0036](adr/0036-conversao-offline-por-etapas.md) |
 | Kit | regras injetadas: "andável", "zona segura", tamanho do inventário, tipos de texto flutuante | [ADR 0002](adr/0002-tres-camadas.md) |
 | Desenho | o jogo descreve (malha, pilha de passes, pose, transformação, luz); o render decide | [ADR 0030](adr/0030-render-forward-classic-e-enhanced.md) |
 
@@ -193,7 +194,7 @@ Regras que nunca mudam sem um ADR. A coluna **Garantia** diz quem confere cada u
 | INV-05 | **Tempo fixo:** a lógica anda em ticks de 40 ms, sem fator por quadro; o desenho interpola; relógios de parede são monotônicos e independentes de quadros e ticks | testes do laço (`Engine/Time/Tests/TickClockTest.cpp`); checagem `cpp-rules` (relógios do sistema só em `Engine/Time/Private` e `Tools/`) |
 | INV-06 | **O quadro nunca espera** por rede ou disco | testes e revisão |
 | INV-07 | **Aleatoriedade determinística:** gerador próprio, com fluxos separados para simulação, desenho e UI; o `rand()` do sistema é proibido | checagem `cpp-rules` e testes |
-| INV-08 | **O jogo nunca abre um arquivo original:** só os formatos da engine, pelo VFS. Só o `muimport` lê os originais | checagem `terms` (nomes de formato só em `Tools/`) e revisão |
+| INV-08 | **O jogo nunca abre um arquivo original:** só os formatos da engine, pelo VFS. Só o `muimport` lê os originais. A única exceção à conversão são os áudios: o `muimport` os copia sem recodificar, e o jogo abre só a cópia do cache ([ADR 0036](adr/0036-conversao-offline-por-etapas.md)) | checagem `terms` (nomes de formato só em `Tools/`) e revisão |
 | INV-09 | **Rede em ordem:** os eventos recebidos são aplicados um a um, na ordem de chegada, com a época; toda saída passa por uma única fila, e a cifra e o contador só existem na thread de rede | testes e o replay das gravações `.mucap` (desde a fatia 2) |
 | INV-10 | **Cada biblioteca externa tem um dono declarado** e só aparece nele: SDL em Platform e Render (o SDL GPU só no Render); Asio em Net; EnTT em World; RmlUi em Ui; ImGui e Tracy em Debug; miniaudio em Audio. Os cabeçalhos públicos não a expõem. A exceção são os **tipos de vocabulário** (`tl::expected` e GLM): eles aparecem num único cabeçalho do Core, que lhes dá nomes da engine. Os donos das bibliotecas planejadas estão no [ADR 0033](adr/0033-dono-de-cada-biblioteca-externa.md) | checagem `architecture` |
 | INV-11 | **Memória com dono claro:** RAII; handles geracionais para tudo o que pode morrer; sem `new` e `delete` soltos | checagem `cpp-rules`, clang-tidy e sanitizers |

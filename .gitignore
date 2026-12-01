@@ -31,7 +31,7 @@ node_modules/
 __pycache__/
 *.pyc
 
-# Converted cache made by muimport from the user's own installation (docs/adr/0008-*)
+# Converted cache made by muimport from the user's own installation (docs/adr/0036-*)
 cache/
 
 # Claude Code: per-machine local settings

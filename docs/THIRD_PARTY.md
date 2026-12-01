@@ -38,6 +38,13 @@ Previstas pela spec (Apêndice D), cada uma na fatia que precisar dela. A licen�
 - HarfBuzz ("Old MIT"), se o texto precisar de montagem: M6.
 - miniaudio (domínio público ou MIT-0): o áudio. Entra no M7.
 
+## Candidatas
+
+Ainda **não aprovadas**: nenhuma está no `vcpkg.json` nem entra no build. As condições estão no [ADR 0039](adr/0039-audio-com-catalogo-proprio.md).
+
+- libvorbis e libogg (licença provavelmente BSD, **não confirmada**): ler as músicas em Ogg Vorbis no M7. Dependem da conferência das versões, das licenças e das falhas conhecidas, dos testes de leitura, streaming e recomeço, do fuzzing e de uma aprovação separada do dono.
+- stb_vorbis (MIT ou domínio público, conferida só na cópia 1.22 do laboratório): a alternativa, se elas não passarem. Pede as correções de segurança conferidas, os mesmos testes e uma nova aprovação do dono.
+
 Bibliotecas com licença GPL não entram no jogo distribuído.
 
 As ferramentas usadas só no desenvolvimento, como compiladores e analisadores, não entram no jogo e não ficam nesta lista. O servidor de teste também fica fora: a imagem `munique/openmu:0.10.1` do Docker (OpenMU, MIT) é só citada, pela impressão digital, em `tests/integration/openmu/compose.yaml`. O Docker a baixa no computador de quem testa, e ela nunca entra no repositório nem no jogo.

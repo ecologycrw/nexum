@@ -16,7 +16,7 @@ Cabeçalhos públicos em `Engine/Time/Public/Nexum/Time/`.
 
 ## Conceitos
 
-- **`Seconds`** (`Seconds.hpp`): o tempo de parede em segundos, com `double` ([ADR 0019](../adr/0019-convencoes.md)). Por dentro, as somas usam nanossegundos inteiros, sempre arredondando, nunca cortando.
+- **`Seconds`** (`Seconds.hpp`): o tempo de parede em segundos, com `double` ([ADR 0038](../adr/0038-convencoes-mao-direita-e-euler.md)). Por dentro, as somas usam nanossegundos inteiros, sempre arredondando, nunca cortando.
 - **`MonotonicClock`** (`MonotonicClock.hpp`): lê o `std::chrono::steady_clock`, que nunca volta. O `Elapsed` dá o tempo desde o início, e o `Lap` dá o tempo desde a volta anterior, que é o tempo do quadro.
 - **`TickClock`** (`TickClock.hpp`): o laço do [ADR 0005](../adr/0005-tick-fixo-de-25-hz.md).
   - `AdvanceFrame(tempo do quadro)` diz quantos ticks rodar e quanto tempo foi descartado.
