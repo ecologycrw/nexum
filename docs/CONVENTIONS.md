@@ -75,13 +75,13 @@ Formato: `tipo(escopo): descrição curta em inglês`
 - **Memória com dono claro (RAII).** Use `std::unique_ptr` e containers. `new`, `delete`, `malloc` e `free` soltos são proibidos. `std::shared_ptr` só com um motivo escrito.
 - **Handles geracionais** para o que pode morrer (entidades, recursos, vozes). Um handle velho é detectado, nunca acessa memória inválida.
 - **Ponteiro cru e referência nunca são donos** de nada.
-- **Erros por valor:** funções que podem falhar de forma esperada devolvem `Result<T>`. `assert` e log para bugs. **`throw` é proibido no runtime** (`Engine/`, `Kit/`, `Games/`); exceções só nas ferramentas offline (`Tools/`). Exceções de bibliotecas externas são tratadas na fronteira com elas.
+- **Erros por valor:** funções que podem falhar de forma esperada devolvem `Result<T>`. `assert` e log para bugs. **`throw` é proibido no runtime** (`Engine/`, `Kit/`, `Games/`); exceções só nas ferramentas offline (`Tools/` e `Games/<Jogo>/Tools/`, que não faz parte do runtime). Exceções de bibliotecas externas são tratadas na fronteira com elas.
 - **`[[nodiscard]]`** em toda função cujo resultado não pode ser ignorado.
 - **Buffers com tamanho:** use `std::span`, `std::string_view` e `std::array`. Funções de C sem limite de tamanho, como `strcpy` e `sprintf`, são proibidas.
 - **Conversões explícitas:** nada de conversão de inteiros que possa perder valor sem checar.
 - **Dados externos passam por um leitor com limites.** Nunca transforme bytes de rede ou de arquivo em struct com `reinterpret_cast` ou `memcpy` direto.
 - **Sem estado global mutável.** O clang-tidy recusa variáveis globais que podem mudar (`cppcoreguidelines-avoid-non-const-global-variables`) no código da engine, do kit, dos jogos e das ferramentas; as pastas de testes ficam de fora da análise. Uma exceção só existe quando uma biblioteca de fora não deixa outro caminho, com um `NOLINTNEXTLINE` e o motivo num comentário na linha de cima, como o `currentLaunch` de `Engine/Platform/Private/Application.cpp` (o SDL chama a primeira função do programa sem nenhum dado próprio) e os pontos do profiler em `Engine/Debug/Private/Profiler.cpp` (o Tracy guarda o endereço de cada ponto até o fim do programa). O código do profiler só compila com `NEXUM_PROFILER=ON`, e a análise estática roda sem ele: uma global nova ali passa sem aviso, e fica com a revisão ([TD-0012](TECH_DEBT.md)). Vale para todo `NOLINT`: a checagem `cpp-rules` recusa um que não diga entre parênteses cada regra que desliga, ou que não tenha o motivo na linha de cima, e o resumo de segurança do PR lista cada `NOLINT` novo para o dono ([P-0015](PROPOSALS.md)).
-- **Tempo e sorteios** vêm das fontes da engine. Relógios do sistema só em `Engine/Time` e nas ferramentas de `Tools/`; `rand` e `srand` são proibidos em todo lugar ([ADR 0015](adr/0015-aleatoriedade-deterministica.md)).
+- **Tempo e sorteios** vêm das fontes da engine. Relógios do sistema só em `Engine/Time` e nas ferramentas (`Tools/` e `Games/<Jogo>/Tools/`); `rand` e `srand` são proibidos em todo lugar ([ADR 0015](adr/0015-aleatoriedade-deterministica.md)).
 - **O caminho quente não pede memória.** Arenas por quadro e por tick; reserve ao criar e reutilize.
 
 ## Antipadrões proibidos
@@ -171,7 +171,7 @@ A IA imita o código que já existe. Por isso, os melhores exemplos de cada padr
 
 - **Sala limpa:** nada do código do MuMain, nem copiado nem adaptado. Nomes de variáveis, comentários e estruturas dele também não ([WORKFLOW](WORKFLOW.md#sala-limpa)).
 - **OpenMU (MIT):** código, XML de pacotes e documentos podem ser reaproveitados, com o aviso da licença junto do arquivo.
-- **Linha vermelha:** nomes do MU (mapas, classes, itens, códigos de pacote, o namespace `mu`) nunca em `Engine/` nem em `Kit/`. Os nomes dos formatos originais (`.bmd`, `.ozj`...) só em `Tools/`.
+- **Linha vermelha:** nomes do MU (mapas, classes, itens, códigos de pacote, o namespace `mu`) nunca em `Engine/` nem em `Kit/`. Os nomes dos formatos originais (`.bmd`, `.ozj`...) só nas ferramentas (`Tools/` e `Games/<Jogo>/Tools/`). As checagens ainda não liberam a pasta de ferramentas do jogo ([TD-0042](TECH_DEBT.md)).
 - **Nada da Webzen no repositório:** nenhum modelo, textura, som, tabela ou imagem com a arte do jogo. O conteúdo de teste é próprio e fica em `Content/`.
 - Assets externos só com licença compatível (CC0, CC-BY com atribuição, MIT), registrada junto do asset.
 - Bibliotecas externas ficam registradas, com a licença, em [THIRD_PARTY.md](THIRD_PARTY.md).

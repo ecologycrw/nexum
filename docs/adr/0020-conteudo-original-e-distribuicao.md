@@ -1,10 +1,10 @@
 ---
 id: 0020
 titulo: Conteúdo original e distribuição
-status: aceita
+status: substituida
 data: 2026-11-20
 substitui:
-substituida-por:
+substituida-por: 0041
 ---
 
 # ADR 0020: Conteúdo original e distribuição

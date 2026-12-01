@@ -11,7 +11,7 @@ flowchart TB
     MU["<b>Módulo MU</b> · Games/MuOnline<br/>protocolo OpenMU · regras do cliente · efeitos · UI · dados"]
     KIT["<b>Kit do gênero: Nexum GridRpg</b> · Kit/GridRpg<br/>grade · passos · câmera aérea · inventário · cursor · minimapa"]
     ENG["<b>Engine: Nexum</b> · Engine/<br/>plataforma · tempo · recursos · mundo · render · áudio · rede em bytes · UI"]
-    TOOLS["<b>Ferramentas</b> · Tools/<br/>muimport · packetgen · paridade"]
+    TOOLS["<b>Ferramentas</b> · Tools/ e Games/MuOnline/Tools/<br/>muimport · packetgen · paridade"]
     MU -->|usa| KIT
     KIT -->|usa| ENG
     MU -->|usa| ENG
@@ -87,7 +87,7 @@ O que o SDL GPU 3.4.20, a versão adotada, exige em cada sistema (conferido no `
 - **Editor externo em Qt e plugins em DLL**, adiados ([ADR 0013](adr/0013-ferramentas-de-autoria-em-imgui.md)).
 - **Render graph e thread de simulação**, até que uma medição justifique.
 - **Reproduzir a sequência exata dos sorteios do original.** A distribuição importa; a sequência, não.
-- **Distribuir qualquer asset da Webzen.**
+- **Distribuir qualquer asset da Webzen, mesmo convertido.**
 
 ## Ainda não decidido
 

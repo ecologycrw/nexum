@@ -55,6 +55,8 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 1 (2026-11-26): continua aberta, para rever junto com a P-0008.
 - Revista na retrospectiva da fatia 2 (2026-11-27): continua aberta, para rever junto com a P-0008.
 
+## Processadas
+
 ### P-0026: os assets por conta do dev de cada jogo, e o `MuImport` em `Games/MuOnline/Tools/`
 - Origem: feedback do dono, em 2026-12-01, depois do merge do PR #13 e antes do `/planejar` da fatia 3
 - Tipo: decisão (pede ADRs e mudanças em travas)
@@ -78,9 +80,13 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
     Cada pasta só nasce na fatia que precisar dela. A fatia 3 traz os modelos e as texturas.
   - **Sala limpa:** em 2026-12-01, um agente de leitura de páginas viu só os nomes das pastas e dos arquivos, a página inicial do projeto e a busca pela licença. Nenhum arquivo de código foi aberto. Nenhuma licença foi encontrada (o README fala só em fins educacionais e de pesquisa), e não se sabe de onde veio a leitura dos formatos. A recomendação da IA é não abrir esse código no Nexum. Os formatos e as cifras vêm só da central.
 - Prioridade sugerida: alta (tratar no `/planejar` da fatia 3, antes do código do importador)
-- Status: aberta
-
-## Processadas
+- Status: aceita
+- Destino: aplicada na branch `consolidacao/2026-12-01` (PR #14), a pedido do dono, que respondeu "Acho que sim pra tudo" à lista de mudanças da IA. A proposta entrou no commit `84fb052`, e as mudanças, no commit seguinte. A auditoria geral do `/consolidar` não foi feita.
+  - **Os assets:** no [ADR 0041](adr/0041-assets-por-conta-do-dev.md), que substitui o 0020, e no [ADR 0042](adr/0042-conversao-offline-pelo-dev.md), que substitui o 0036.
+  - **As pastas e as dependências:** no [ADR 0043](adr/0043-ferramentas-de-cada-jogo.md), que completa o 0002, abre uma exceção ao 0022 e atualiza a pasta do `MuImport` na tabela do 0033. O `PacketGen` continua em `Tools/`, e mudá-lo pede uma proposta própria.
+  - **Os documentos:** o `AGENTS.md`, o `revisor`, o README da referência, o VISION, dois links do ROADMAP e os outros documentos vivos, além de um comentário do `.gitignore`. A cópia da spec não mudou. O link do `VISUAL.md` para o ADR 0020 ficou como estava, porque não fazia parte da lista aprovada.
+  - **As checagens:** ficam para a primeira tarefa da fatia 3, antes do código do importador ([TD-0042](TECH_DEBT.md)). Elas ainda precisam da aprovação do dono.
+  - **Para depois:** a organização interna do `MuImport`, que continua como sugestão para o plano da fatia 3, e o formato do pacote de assets, sem marco definido.
 
 ### P-0025: trocar a cópia da spec de referência pela versão `f200d26` da central
 - Origem: feedback do dono, em 2026-12-01, e o hook do início da sessão ("a spec de referencia mudou na central")

@@ -36,12 +36,12 @@ Quando a spec muda na central e o dono aprova, a cópia é trocada inteira, sem 
 
 ## Como a spec virou o Nexum
 
-As decisões D-01 a D-20 da Parte II foram adotadas uma por uma, como os ADRs [0001](../adr/0001-caminho-b-sala-limpa.md) a [0020](../adr/0020-conteudo-original-e-distribuicao.md). Os ADRs 0021 a 0028 registram as decisões do ambiente de desenvolvimento, espelhado do outro projeto do dono, o Lemuria. Os ADRs 0029 e 0030 trazem as versões novas de D-04 e D-09, e os ADRs 0036 a 0039, as de D-08, D-16, D-19 e D-12, nessa ordem. O ADR 0031, uma versão anterior de D-12, foi substituído pelo 0039.
+As decisões D-01 a D-20 da Parte II foram adotadas uma por uma, como os ADRs [0001](../adr/0001-caminho-b-sala-limpa.md) a [0020](../adr/0020-conteudo-original-e-distribuicao.md). Os ADRs 0021 a 0028 registram as decisões do ambiente de desenvolvimento, espelhado do outro projeto do dono, o Lemuria. Os ADRs 0029 e 0030 trazem as versões novas de D-04 e D-09, e os ADRs 0036 a 0039, as de D-08, D-16, D-19 e D-12, nessa ordem. O ADR 0031, uma versão anterior de D-12, foi substituído pelo 0039. Depois, por decisão do próprio Nexum, o [ADR 0041](../adr/0041-assets-por-conta-do-dev.md) substituiu o 0020 (D-20), e o [ADR 0042](../adr/0042-conversao-offline-pelo-dev.md) substituiu o 0036 (D-08).
 
 | Parte da spec | Onde está no Nexum |
 |---|---|
 | Parte 0, Visão geral | [VISION.md](../VISION.md) |
-| Parte II, decisões D-01 a D-20 | [ADRs 0001 a 0020](../adr/README.md); D-04 e D-09 nos ADRs 0029 e 0030; D-08, D-16, D-19 e D-12 nos ADRs 0036 a 0039, nessa ordem |
+| Parte II, decisões D-01 a D-20 | [ADRs 0001 a 0020](../adr/README.md); D-04 e D-09 nos ADRs 0029 e 0030; D-16, D-19 e D-12 nos ADRs 0037 a 0039, nessa ordem; D-20 e D-08, com as mudanças do Nexum, nos ADRs 0041 e 0042 |
 | Parte III, Arquitetura | [ARCHITECTURE.md](../ARCHITECTURE.md) |
 | Parte V, Qualidade e paridade | [ADR 0014](../adr/0014-qualidade-e-paridade-medida.md), [WORKFLOW.md](../WORKFLOW.md#definição-de-pronto) e [VISUAL.md](../VISUAL.md) |
 | Parte VI, Roteiro | [ROADMAP.md](../ROADMAP.md), com a ordem do [ADR 0032](../adr/0032-rede-antes-do-importador.md) |
@@ -64,3 +64,5 @@ Pontos em que o Nexum escolheu um caminho que a spec deixava em aberto, ou em qu
 | Módulos do kit e do jogo | subpastas `Grid/`, `Protocol/`... | um alvo por camada; as áreas ficam em subpastas de `Public/` e `Private/` | Mantém a convenção `Public/` e `Private/` |
 | Teste de mutação | não fala | fica de fora | Ferramenta extra do Lemuria; pode voltar por proposta |
 | Ordem do roteiro | o M1 antes do M2 (Parte VI) | o M2 dividido: a parte 1 (a rede sem mapa) antes do M1, e a parte 2 (a grade e o andar) depois dele | A rede é o maior risco do produto, e só a segunda metade do M2 depende do ImGui e do importador do M1 ([ADR 0032](../adr/0032-rede-antes-do-importador.md)) |
+| Quem importa os assets | o usuário, na própria instalação (D-08 e D-20) | o dev converte os assets e só distribui os que tem direito de distribuir, nunca os da Webzen, mesmo convertidos; o jogador não importa nada | O jogador recebe o jogo pronto, e as ferramentas continuam fora do build de jogador (ADRs [0041](../adr/0041-assets-por-conta-do-dev.md) e [0042](../adr/0042-conversao-offline-pelo-dev.md)) |
+| Ferramentas de cada jogo | todas em `Tools/` (III.2) | as gerais em `Tools/` e as de cada jogo em `Games/<Jogo>/Tools/`, começando pelo `MuImport`; o `PacketGen` continua em `Tools/`, como exceção | Outro jogo não precisa das ferramentas do MU ([ADR 0043](../adr/0043-ferramentas-de-cada-jogo.md)) |

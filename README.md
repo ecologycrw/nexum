@@ -10,7 +10,7 @@ São três camadas num mesmo repositório, e a dependência só aponta para baix
 - **Kit do gênero (Nexum GridRpg):** o que todo RPG de ação em grade, com câmera aérea e servidor autoritativo, precisa: grade do mundo, movimento por passos com predição e correção, câmera, inventário em grade, texto flutuante, cursor e minimapa. Também não sabe o que é MU.
 - **Módulo MU:** tudo o que é do MU e do OpenMU: protocolo, regras do lado do cliente, efeitos, interface e eventos. Gera o executável `MuClient`.
 
-Ao lado delas fica a ferramenta `muimport`, que converte, uma única vez, os arquivos da instalação que o usuário já tem para os formatos próprios da engine. O jogo nunca abre um arquivo original.
+Ao lado delas fica a ferramenta `muimport`, usada só pelo dev do cliente de MU: ela converte os arquivos da instalação dele para os formatos próprios da engine. O jogo nunca abre um arquivo original, e o jogador não importa nada.
 
 ## Estado atual
 
@@ -49,4 +49,4 @@ Para relatar uma vulnerabilidade, veja [SECURITY.md](SECURITY.md).
 
 ## Aviso
 
-O Nexum é um projeto independente, sem afiliação com a Webzen, com o OpenMU ou com qualquer outra empresa ou marca. MU Online é uma marca da Webzen. **Nenhum asset da Webzen faz parte deste repositório:** nem modelos, nem texturas, nem sons, nem tabelas de dados. Para jogar, o usuário aponta o `muimport` para a própria instalação.
+O Nexum é um projeto independente, sem afiliação com a Webzen, com o OpenMU ou com qualquer outra empresa ou marca. MU Online é uma marca da Webzen. **Nenhum asset da Webzen faz parte deste repositório:** nem modelos, nem texturas, nem sons, nem tabelas de dados. Eles também não são distribuídos com o jogo, nem convertidos: o dev só distribui os assets que tem direito de distribuir ([ADR 0041](docs/adr/0041-assets-por-conta-do-dev.md)).
