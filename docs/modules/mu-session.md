@@ -4,7 +4,7 @@
 
 ## Responsabilidade
 
-A sessão do cliente 106.3 com o OpenMU, de "Desconectado" a "No mundo": a ordem da conversa, os prazos de cada resposta, a época de cada conexão, o ping e as mensagens do mundo guardadas até o tick. A sessão não tem conexão nem relógio próprios: ela recebe os eventos e a hora do quadro, e manda o que precisa por uma interface. Assim, os testes a alimentam sem rede. Ela não traduz o mundo (isso é da [tradução](mu-translate.md)) e, nesta fatia, não reconecta.
+A sessão do cliente 106.3 com o OpenMU, de "Desconectado" a "No mundo": a ordem da conversa, os prazos de cada resposta, a época de cada conexão, o ping e as mensagens do mundo guardadas até o tick. A sessão não tem conexão nem relógio próprios: ela recebe os eventos e a hora do quadro, e manda o que precisa por uma interface. Assim, os testes a alimentam sem rede. Ela não traduz o mundo (isso é da [tradução](mu-translate.md)) e ainda não reconecta ([TD-0028](../TECH_DEBT.md)).
 
 ## Onde fica
 

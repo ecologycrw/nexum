@@ -11,4 +11,4 @@ Cada proposta entra em `docs/PROPOSALS.md`, na seção **Abertas**, com o próxi
 - Status: aberta
 ```
 
-Quando a retrospectiva processa a proposta, ela vai para a seção **Processadas** com o status `aceita` (e o destino: fatia, ADR, regra, trava, skill ou agente) ou `descartada` (e o motivo).
+Quando a `/retrospectiva` (ou o `/consolidar`, se o dono pedir) processa a proposta, ela vai para a seção **Processadas** com o status `aceita` (e o destino: fatia, ADR, regra, trava, skill ou agente) ou `descartada` (e o motivo).

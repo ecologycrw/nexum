@@ -26,7 +26,7 @@ Arquivos de outros projetos guardados no próprio repositório, cada um com a li
 
 ## Planejadas
 
-Previstas pela spec (Apêndice D), cada uma na fatia que precisar dela. A licença é conferida na versão adotada antes de entrar. O módulo dono de cada uma está no [ADR 0033](adr/0033-dono-de-cada-biblioteca-externa.md).
+Previstas pela spec (Apêndice D), cada uma na fatia que precisar dela. A licença é conferida na versão adotada antes de entrar. O dono de cada uma está no [ADR 0033](adr/0033-dono-de-cada-biblioteca-externa.md). O [ADR 0043](adr/0043-ferramentas-de-cada-jogo.md) só muda a pasta do `MuImport` nessa tabela, para `Games/MuOnline/Tools/MuImport`.
 
 - SDL_ttf e SDL_shadercross (zlib): texto e compilação de shaders. Entram no M1.
 - KTX-Software (Apache 2.0), stb_image ou libjpeg-turbo, cgltf (MIT) e meshoptimizer (MIT): o importador. Entram no M1.
