@@ -27,7 +27,7 @@ Engine própria em C++20, escrita do zero em **sala limpa**, para um cliente de 
 - Linha vermelha: Engine e Kit não sabem o que é MU (INV-03). O desenho só lê (INV-04).
 - Tick fixo de 40 ms e relógios monotônicos (INV-05). O quadro nunca espera por rede ou disco (INV-06).
 - Aleatoriedade determinística, sem `rand()` (INV-07). O jogo nunca abre um arquivo original (INV-08).
-- Rede em ordem, com época e uma saída única (INV-09). Cada biblioteca externa atrás de um único módulo (INV-10).
+- Rede em ordem, com época e uma saída única (INV-09). Cada biblioteca externa só nos seus donos declarados; o SDL tem dois, Platform e Render (INV-10).
 - Memória com dono claro e handles (INV-11). Todo dado de fora é validado (INV-12). Caminho quente sem alocação (INV-13).
 - Erros por valor; exceções só nas ferramentas (`Tools/` e `Games/<Jogo>/Tools/`) (INV-14). MSVC, Clang e GCC; Windows, Linux e macOS (INV-15).
 - Sala limpa: nada do código do MuMain (INV-16). Nada da Webzen no repositório (INV-17). Nenhum segredo (INV-18).

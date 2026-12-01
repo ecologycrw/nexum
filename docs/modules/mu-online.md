@@ -69,3 +69,4 @@ O cliente online e o replay não reproduzem nada novo: eles só põem a sessão,
 - [TD-0033](../TECH_DEBT.md): o mapa é dado por pronto assim que os dados do personagem chegam.
 - [TD-0034](../TECH_DEBT.md): o teste de integração roda só no computador do dono.
 - [TD-0038](../TECH_DEBT.md): o adaptador de servidor ainda não tem os comandos do jogador.
+- [TD-0040](../TECH_DEBT.md): o `LiveServer` avisa o gravador da época só no passo 2 do quadro, o único em que ela muda hoje. Se ela mudar em outro passo (a troca de mapa ou a reconexão), o aviso também precisa vir antes de cada tick.

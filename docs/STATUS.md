@@ -77,3 +77,5 @@ Nenhum.
 | 2026-12-01 | A pedido do dono, a P-0026 foi consolidada: os assets por conta do dev de cada jogo, sem distribuir os da Webzen, e o `MuImport` em `Games/MuOnline/Tools/`. Entraram os ADRs 0041 a 0043 e o TD-0042. As checagens ficam para a primeira tarefa da fatia 3. A auditoria geral não foi feita |
 | 2026-12-01 | O dono fez o squash merge do PR #14: a P-0026 está na `main` |
 | 2026-12-01 | Conferência da documentação depois do PR #14, a pedido do dono, por assunto e sem a auditoria geral: 5 trechos corrigidos, com o "sim" dele, no STATUS, no TD-0041 (a consulta ao advogado também inclui marca, nomes e outros conteúdos), no VISUAL e no README da referência |
+| 2026-12-01 | O dono fez o squash merge do PR #15: as 5 correções da documentação estão na `main` |
+| 2026-12-01 | A pedido do dono, a IA leu os 111 arquivos `.md` inteiros e os comparou com o código, sem a auditoria formal do `/consolidar`. Com o "sim" do dono, 13 correções foram aplicadas, e o `/planejar` passou a procurar também as propostas aceitas que ainda faltam fazer |

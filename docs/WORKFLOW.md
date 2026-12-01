@@ -152,12 +152,12 @@ A central é um projeto separado, que existe só no computador do dono ([ADR 002
 
 ## Propostas: como as necessidades aparecem
 
-Tudo o que surge fora da tarefa atual vira uma proposta em [PROPOSALS.md](PROPOSALS.md), com a origem e a evidência:
+Tudo o que surge fora da tarefa atual vira uma proposta em [PROPOSALS.md](PROPOSALS.md), com a origem e a evidência. A fila é processada na `/retrospectiva` ou, quando o dono pede, no `/consolidar`:
 
 ```mermaid
 flowchart LR
     O["roadmap, implementação, falhas,<br/>feedback do dono, medições, checagens"] --> Q["PROPOSALS.md"]
-    Q --> RT["retrospectiva"]
+    Q --> RT["retrospectiva, ou consolidar<br/>quando o dono pede"]
     RT --> D{"dono decide"}
     D --> F["fatia nova (ROADMAP)"]
     D --> A["decisão (ADR)"]

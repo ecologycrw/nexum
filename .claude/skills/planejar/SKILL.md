@@ -15,9 +15,14 @@ Transforma o próximo item do roadmap numa spec e num plano aprovados. **Não im
 ## Passos
 
 1. **Contexto.** Leia `docs/ROADMAP.md`, `docs/STATUS.md`, as propostas abertas em `docs/PROPOSALS.md` (só a seção "Abertas", até o título "Processadas"), `docs/TECH_DEBT.md`, o report da última fatia e as seções de `docs/ARCHITECTURE.md` que a fatia toca.
+   - **As propostas aceitas que ainda faltam fazer** ficam em "Processadas". Ache-as com a busca (`^(### P-[0-9]{4}|- Status:|- Destino:)` no `docs/PROPOSALS.md`), sem ler as evidências.
+     - Em cada proposta aceita, leia o status e o destino inteiros, inclusive a lista abaixo do destino e as linhas que a busca cortar. Sem a linha "Destino", ele pode estar no status.
+     - "Aceita" não quer dizer feita: uma parte pode ter ficado para depois. Se o texto não disser claramente que algo foi feito, confira nos documentos, no código ou no histórico do Git.
+     - Anote o que falta em cada uma e quando deve ser feito: nesta fatia, numa fatia ou marco futuro, num `/consolidar`, com o prazo vencido ou sem prazo claro.
    - **Na cópia da spec em `docs/referencia/`,** leia estas seções: a do marco na Parte VI; os subsistemas da Parte IV que ele toca; os riscos da Parte VII; as lacunas da Parte VIII; e os apêndices que a fatia usar (o B, com os pacotes essenciais, numa fatia de rede; o C, com os números de referência, quando a fatia usar algum deles).
    - **Leia por seção, nunca o arquivo inteiro:** a spec tem mais de 3.000 linhas. Ache os títulos com a busca (`^#{1,3} ` no arquivo) e leia só o trecho de cada seção, do título dela até o título seguinte. Se o trecho citar outra seção ("ver IV.14", "D-10"), leia também essa.
 2. **Escolha da fatia.** É a próxima de "Próximas" no ROADMAP, a menos que a última retrospectiva tenha decidido outra. Um marco grande pode virar várias fatias: proponha um pedaço que termine em algo que roda e se mede. Se ela depender de algo que ainda não existe, proponha antes uma fatia de fundação e pergunte ao dono.
+   - **As propostas aceitas para esta fatia entram na spec.** Se uma não couber, ou se o prazo dela tiver vencido ou não estiver claro, leve ao dono a escolha e uma recomendação. Não adie, descarte nem mude o destino de uma proposta sem o "sim" dele.
 3. **Investigar antes (sala limpa).** Para cada comportamento do original que a fatia vai reproduzir, e para cada item da coluna "Investigar antes" do marco, use `/consultar-central`.
    - **Confira se a descrição basta**, sem confiar na impressão de que ela parece completa. Para cada comportamento, preencha a checklist da seção "Suficiência das descrições" de `templates/plan.md`:
      - entradas e saídas;
@@ -36,6 +41,7 @@ Transforma o próximo item do roadmap numa spec e num plano aprovados. **Não im
    - o que a fatia entrega e como testar;
    - os critérios de aceitação em linguagem simples;
    - o que fica de fora;
+   - as propostas aceitas que ainda faltam fazer: as que entram nesta fatia, as que ficam para depois (com o prazo) e as que precisam da decisão do dono;
    - as fontes da central que sustentam a fatia, e se cada descrição passou na checklist de suficiência;
    - o que precisa da decisão do dono (bibliotecas novas, ADRs, formatos da engine, contrato de rede);
    - que, ao aprovar, a fatia passa para "Agora" no ROADMAP.

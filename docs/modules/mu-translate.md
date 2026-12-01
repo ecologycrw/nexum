@@ -21,7 +21,7 @@ Cabeçalho público em `Games/MuOnline/Public/Mu/Translate/Translator.hpp`.
 - **As reações** (IV.14.6):
   - um pacote que não se lê vai para o log e é descartado inteiro;
   - um código desconhecido é ignorado e registrado uma vez só;
-  - os pacotes conhecidos que a fatia não usa (os da §6.12 e o `C1 B2 1A`) são ignorados sem aviso.
+  - os pacotes conhecidos que a tradução ainda não usa (os da §6.12 e o `C1 B2 1A`) são ignorados sem aviso.
 - **O log** é montado com o `LogLine` do [Debug](debug.md), sem pedir memória.
 
 ## Como usar
@@ -33,7 +33,7 @@ No passo 2 do quadro, o servidor passa cada mensagem do mundo ao `Translate` ([M
 - Os pacotes do mundo e os campos: a spec de protocolo, §6.11, §6.12, §7 e §8.
 - A variante 5.0 do `C2 13` e os layouts do `C1 14` e do `D4`: o achado `2026-11-21-variantes-por-versao-m2.md`, §4.
 - O layout do `C2 12`: o achado `2026-11-21-aparencia-estendida.md`, §2.
-- O eco do andar e as direções: o achado `2026-11-22-direcoes-do-walkrequest.md` (só a leitura do eco nesta fatia).
+- O eco do andar e as direções: o achado `2026-11-22-direcoes-do-walkrequest.md` (esta área só usa a leitura do eco).
 - A ordem real do primeiro ingresso e o `C1 B2 1A`: o achado `2026-11-21-capturas-reais-sessao-106-3.md`, §3 e §4.
 
 ## Invariantes relevantes
