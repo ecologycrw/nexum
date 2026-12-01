@@ -20,7 +20,7 @@ Termos usados no projeto, em português simples.
 | **Build de jogador** | A versão otimizada que vai para quem joga, sem modo de autoria, socket de automação nem inspetor de pacotes |
 | **C1, C2, C3, C4** | Os quatro tipos de pacote do protocolo do MU. C1 e C3 têm tamanho de 1 byte; C2 e C4, de 2 bytes. C3 e C4 são cifrados |
 | **CA** | Critério de aceitação: uma frase verificável que diz quando uma fatia está pronta (por exemplo, `CA-01`) |
-| **Cache convertido** | A pasta, na máquina do usuário, com os arquivos originais já convertidos pelo `muimport` para os formatos da engine. Os áudios são a exceção: ficam como cópias idênticas, sem conversão |
+| **Cache convertido** | A pasta, na máquina do dev, com os arquivos originais já convertidos pelo `muimport` para os formatos da engine. Os áudios são a exceção: ficam como cópias idênticas, sem conversão |
 | **Central de conhecimento** | Um projeto separado, só no computador do dono, que estuda o MuMain e o OpenMU e escreve specs, achados e lições |
 | **CI** | Integração contínua: os testes que rodam nas máquinas do GitHub a cada envio de código, nos 3 sistemas |
 | **Classic** | O modo de aparência da paridade: espaço gama, luz por vértice e materiais clássicos, para ficar próximo do original |
@@ -54,7 +54,7 @@ Termos usados no projeto, em português simples.
 | **Modo de autoria (Authoring)** | O modo do build de desenvolvimento com as ferramentas em ImGui: inspetores, visualizadores, editores e console |
 | **Módulo** | Uma peça da engine com função própria, guardada numa pasta com o código e os testes dela. `Core` e `Platform` são módulos |
 | **Módulo MU** | A camada de cima, em `Games/MuOnline`: tudo o que é específico do MU e do OpenMU |
-| **muimport** | A ferramenta que lê, uma única vez, os arquivos originais do usuário e grava o cache convertido |
+| **muimport** | A ferramenta do dev do cliente de MU: lê os arquivos originais da instalação dele e grava o cache convertido. O jogador não a usa |
 | **MuMain** | O cliente open source em C++ estudado pela central. Não tem licença, e o Nexum nunca lê o código dele |
 | **OpenMU** | O servidor open source em C#, com licença MIT. É o servidor do Nexum, sem modificações |
 | **Paridade (P0 a P3)** | Os níveis de fidelidade ao original: P0 protocolo, P1 comportamento, P2 visual clássico, P3 visual aprimorado. Cada nível tem um teste |

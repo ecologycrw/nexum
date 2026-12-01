@@ -17,21 +17,23 @@ O kit (`nexum_gridrpg`) ainda é mínimo. O módulo MU fala o protocolo do clien
 
 ```mermaid
 flowchart LR
-    U["arquivos da instalação<br/>do usuário"] -->|uma vez| I["muimport<br/>(Tools)"]
+    U["arquivos da instalação<br/>do dev"] -->|no PC do dev| I["muimport<br/>(Games/MuOnline/Tools)"]
     I --> C["cache convertido<br/>formatos da engine"]
     C --> G["MuClient"]
     S["OpenMU<br/>sem modificações"] <-->|TCP, dialeto 106.3| G
     G --> T["tela, som, entrada"]
 ```
 
-O jogador importa uma vez os arquivos que já tem, e o `MuClient` passa a ler só o cache convertido. O servidor é o OpenMU, sem nenhuma mudança.
+O desenho mostra o desenvolvimento: o dev converte os arquivos da própria instalação, e o `MuClient` lê só o cache convertido. O cache feito com os arquivos da Webzen não é distribuído. O jogador não importa nada: ele recebe o jogo com os assets que o dev tem direito de distribuir, num pacote ainda a definir ([ADR 0041](adr/0041-assets-por-conta-do-dev.md)). O servidor é o OpenMU, sem nenhuma mudança.
 
 ## Camadas
 
 ```mermaid
 flowchart TB
-    subgraph TOOLS["Tools/: usam qualquer camada, nunca entram no build de jogador"]
-        T["visualproof · muimport · packetgen · parity"]
+    subgraph TOOLS["Ferramentas: nunca entram no build de jogador"]
+        T["Tools/<br/>visualproof · packetgen · parity"]
+        GT["Games/MuOnline/Tools/<br/>muimport"]
+        GT --> T
     end
     subgraph GAME["Games/MuOnline: módulo MU"]
         G["Protocol · Session · Translate · Online · Recording · Rules<br/>Characters · Items · Effects · World · Ui · App"]
@@ -54,24 +56,30 @@ O diagrama omite a seta direta do módulo MU para a engine, que também é permi
 | **Engine (Nexum)** | `Engine/` | janela, GPU, recursos, entidades, animação, VFX, áudio, bytes de rede, host de UI, diagnóstico | grade, inventário, MU |
 | **Kit do gênero** | `Kit/GridRpg/` | RPG de ação em grade: grade com camadas de atributos, coordenada dupla, A*, passos com predição e correção, câmera aérea, grade de luz, inventário em grade, texto flutuante, cursor contextual, minimapa | o que cada flag ou cursor **significa** no MU |
 | **Módulo MU** | `Games/MuOnline/` | tudo do MU e do OpenMU | — |
-| **Ferramentas** | `Tools/` | o que precisarem das três camadas, inclusive os formatos originais | — |
+| **Ferramentas gerais** | `Tools/` | o que precisarem das três camadas | as ferramentas de um jogo |
+| **Ferramentas de cada jogo** | `Games/<Jogo>/Tools/` | o que precisarem da Engine, do Kit, do módulo do jogo e de `Tools/`, inclusive os formatos originais | — |
 
 **Como o kit fica neutro:** os significados são **injetados**. O módulo MU registra, por exemplo, "o bit 0x04 bloqueia o andar" ou "este inventário tem 8×8 células". O kit executa essas regras sem saber de onde elas vêm ([ADR 0002](adr/0002-tres-camadas.md)).
 
 ### Regras de dependência
 
-| De → Para | Engine | Kit | Games | Tools |
-|---|---|---|---|---|
-| **Engine** | sim | **não** | **não** | **não** |
-| **Kit** | sim | sim | **não** | **não** |
-| **Games** | sim | sim | sim | **não** |
-| **Tools** | sim | sim | sim | sim |
+`Games` é o código do jogo, sem a pasta de ferramentas dele.
+
+| De → Para | Engine | Kit | Games | Tools | Ferramentas do jogo |
+|---|---|---|---|---|---|
+| **Engine** | sim | **não** | **não** | **não** | **não** |
+| **Kit** | sim | sim | **não** | **não** | **não** |
+| **Games** | sim | sim | sim | **não** | **não** |
+| **Tools** | sim | sim | sim | sim | **não** |
+| **Ferramentas do jogo** | sim | sim | sim, só o próprio jogo | sim | sim, só as do próprio jogo |
 
 São vigiadas de três formas:
 
 1. cada módulo é um alvo do CMake, que só expõe a pasta `Public/`;
 2. a checagem `architecture` recusa `#include` e ligações de alvo que cruzem a fronteira;
 3. a checagem `terms` recusa nomes do MU dentro de `Engine/` e `Kit/`. É a regra da "linha vermelha".
+
+**Ainda falta:** as checagens não conhecem as ferramentas de cada jogo ([ADR 0043](adr/0043-ferramentas-de-cada-jogo.md)). Elas são ajustadas na primeira tarefa da fatia 3, antes do código do importador ([TD-0042](TECH_DEBT.md)). Até lá, essas regras dependem da revisão.
 
 ## Estrutura do repositório
 
@@ -109,13 +117,13 @@ Pastas que ainda não existem e quando entram:
 | Pasta | O que vai guardar | Marco |
 |---|---|---|
 | `Engine/Jobs`, `Engine/Assets` | workers; VFS e cache | M1 |
-| `Tools/MuImport` (programa `muimport`) | o conversor offline | M1 |
+| `Games/MuOnline/Tools/MuImport` (programa `muimport`) | o conversor offline, usado pelo dev ([ADR 0042](adr/0042-conversao-offline-pelo-dev.md)) | M1 |
 | `Games/MuOnline/Data` | só JSON próprio: os dados de animação e, no M7, o catálogo de sons, com as fontes ([ADR 0040](adr/0040-pasta-de-dados-do-modulo-mu.md)) | M1 |
 | `Engine/Animation`, `Engine/World` | esqueletos e clipes; a fachada sobre o EnTT | M1 (o `World`, na primeira fatia que precisar de entidades, no máximo no M4: [TD-0029](TECH_DEBT.md)) |
 | `Tools/Parity`, `Content/` | cenas de referência; conteúdo próprio de teste, sem nada da Webzen | M3 |
 | `Engine/Vfx`, `Engine/Ui`, `Engine/Audio` | partículas e rastros; host do RmlUi; miniaudio | M5 a M7 |
 
-Uma pasta só nasce na fatia que precisa dela ([ADR 0022](adr/0022-organizacao-do-repositorio.md)). A gravação e o replay ficaram no módulo MU, e não em `Tools/CaptureReplay`, porque o próprio `MuClient` grava e reproduz; esse programa à parte só nasce quando houver uma necessidade dele ([ADR 0035](adr/0035-adaptador-de-servidor-gravacao-e-replay.md)). As pastas de `Tools/` também usam PascalCase, como os módulos; o programa pode ter um nome em minúsculas (`Tools/VisualProof` gera o `visualproof`).
+Uma pasta só nasce na fatia que precisa dela ([ADR 0022](adr/0022-organizacao-do-repositorio.md)). A gravação e o replay ficaram no módulo MU, e não em `Tools/CaptureReplay`, porque o próprio `MuClient` grava e reproduz; esse programa à parte só nasce quando houver uma necessidade dele ([ADR 0035](adr/0035-adaptador-de-servidor-gravacao-e-replay.md)). As ferramentas de um jogo ficam em `Games/<Jogo>/Tools/` ([ADR 0043](adr/0043-ferramentas-de-cada-jogo.md)); o `PacketGen` continua em `Tools/`, como exceção. As pastas de ferramentas também usam PascalCase, como os módulos; o programa pode ter um nome em minúsculas (`Tools/VisualProof` gera o `visualproof`).
 
 ## O quadro
 
@@ -166,7 +174,7 @@ Interfaces conceituais. Os nomes finais nascem nas fatias.
 | Fronteira | O que a camada de baixo vê | Decisão |
 |---|---|---|
 | Rede | só bytes. O módulo MU implementa a transformação (tamanho da mensagem, abrir, fechar): o `MessageCodec` do `Engine/Net`, que o `ClientCodec` do `Mu/Protocol` implementa | [ADR 0010](adr/0010-rede-adaptador-em-camadas.md) |
-| Recursos | só formatos da engine, pelo VFS; carga assíncrona com handles | [ADR 0036](adr/0036-conversao-offline-por-etapas.md) |
+| Recursos | só formatos da engine, pelo VFS; carga assíncrona com handles | [ADR 0042](adr/0042-conversao-offline-pelo-dev.md) |
 | Kit | regras injetadas: "andável", "zona segura", tamanho do inventário, tipos de texto flutuante | [ADR 0002](adr/0002-tres-camadas.md) |
 | Desenho | o jogo descreve (malha, pilha de passes, pose, transformação, luz); o render decide | [ADR 0030](adr/0030-render-forward-classic-e-enhanced.md) |
 
@@ -188,13 +196,13 @@ Regras que nunca mudam sem um ADR. A coluna **Garantia** diz quem confere cada u
 | ID | Invariante | Garantia |
 |---|---|---|
 | INV-01 | **O servidor manda.** O cliente pede e encena; prevê só a apresentação (começar a animação, começar a andar), nunca resultado (dano, HP, posição final, item), e aceita a correção | revisão; testes de lógica com eventos neutros (a partir do M2) |
-| INV-02 | **Três camadas, dependência só desce:** Games → Kit → Engine. A Engine funciona sem o Kit, e o Kit sem o módulo MU. Tools usam as três e nunca entram no build de jogador | checagem `architecture` (includes e CMake) e o "outro jogo" de `tests/architecture/OtherGame` |
+| INV-02 | **Três camadas, dependência só desce:** Games → Kit → Engine. A Engine funciona sem o Kit, e o Kit sem o módulo MU. As ferramentas, em `Tools/` e em `Games/<Jogo>/Tools/`, nunca entram no build de jogador, e nenhuma camada depende delas. `Tools/` não depende das ferramentas de um jogo ([ADR 0043](adr/0043-ferramentas-de-cada-jogo.md)) | checagem `architecture` (includes e CMake) e o "outro jogo" de `tests/architecture/OtherGame`; as regras das ferramentas de cada jogo, por enquanto só na revisão ([TD-0042](TECH_DEBT.md)) |
 | INV-03 | **Linha vermelha:** Engine e Kit não sabem o que é MU (nomes, números, códigos de pacote, o namespace `mu`). Os significados são injetados | checagem `terms` e revisão |
 | INV-04 | **O desenho só lê:** nada que acontece durante o desenho muda o estado do jogo | revisão; checagem de escrita no build Dev (M3) |
 | INV-05 | **Tempo fixo:** a lógica anda em ticks de 40 ms, sem fator por quadro; o desenho interpola; relógios de parede são monotônicos e independentes de quadros e ticks | testes do laço (`Engine/Time/Tests/TickClockTest.cpp`); checagem `cpp-rules` (relógios do sistema só em `Engine/Time/Private` e `Tools/`) |
 | INV-06 | **O quadro nunca espera** por rede ou disco | testes e revisão |
 | INV-07 | **Aleatoriedade determinística:** gerador próprio, com fluxos separados para simulação, desenho e UI; o `rand()` do sistema é proibido | checagem `cpp-rules` e testes |
-| INV-08 | **O jogo nunca abre um arquivo original:** só os formatos da engine, pelo VFS. Só o `muimport` lê os originais. A única exceção à conversão são os áudios: o `muimport` os copia sem recodificar, e o jogo abre só a cópia do cache ([ADR 0036](adr/0036-conversao-offline-por-etapas.md)) | checagem `terms` (nomes de formato só em `Tools/`) e revisão |
+| INV-08 | **O jogo nunca abre um arquivo original:** só os formatos da engine, pelo VFS. Só o `muimport` lê os originais. A única exceção à conversão são os áudios: o `muimport` os copia sem recodificar, e o jogo abre só a cópia do cache ([ADR 0042](adr/0042-conversao-offline-pelo-dev.md)) | checagem `terms` (hoje, recusa os nomes de formato na Engine, no Kit e em todo `Games/`; aceitá-los nas ferramentas do jogo é o [TD-0042](TECH_DEBT.md)) e revisão |
 | INV-09 | **Rede em ordem:** os eventos recebidos são aplicados um a um, na ordem de chegada, com a época; toda saída passa por uma única fila, e a cifra e o contador só existem na thread de rede | testes e o replay das gravações `.mucap` (desde a fatia 2) |
 | INV-10 | **Cada biblioteca externa tem um dono declarado** e só aparece nele: SDL em Platform e Render (o SDL GPU só no Render); Asio em Net; EnTT em World; RmlUi em Ui; ImGui e Tracy em Debug; miniaudio em Audio. Os cabeçalhos públicos não a expõem. A exceção são os **tipos de vocabulário** (`tl::expected` e GLM): eles aparecem num único cabeçalho do Core, que lhes dá nomes da engine. Os donos das bibliotecas planejadas estão no [ADR 0033](adr/0033-dono-de-cada-biblioteca-externa.md) | checagem `architecture` |
 | INV-11 | **Memória com dono claro:** RAII; handles geracionais para tudo o que pode morrer; sem `new` e `delete` soltos | checagem `cpp-rules`, clang-tidy e sanitizers |
@@ -203,7 +211,7 @@ Regras que nunca mudam sem um ADR. A coluna **Garantia** diz quem confere cada u
 | INV-14 | **Erros esperados por valor** (`Result`); exceções só nas ferramentas offline, nunca atravessando um módulo do runtime | checagem `cpp-rules` (`throw` fora de `Tools/`) e revisão |
 | INV-15 | **Três compiladores, três sistemas:** o código compila em MSVC, Clang e GCC, e os testes rodam em Windows, Linux e macOS | CI |
 | INV-16 | **Sala limpa:** nada do código do MuMain; o comportamento vem de specs da central, com fontes; toda constante vem de uma spec que cita a origem | hook `guard-central`, seção "Fontes da central usadas" no plano, seção "Sala limpa" no relatório e revisão |
-| INV-17 | **Nada da Webzen no repositório:** modelos, texturas, sons, tabelas e imagens de referência ficam na máquina do usuário | checagem `structure` (extensões e nomes dos arquivos originais) e revisão |
+| INV-17 | **Nada da Webzen no repositório:** modelos, texturas, sons, tabelas e imagens de referência ficam na máquina do dev | checagem `structure` (extensões e nomes dos arquivos originais) e revisão |
 | INV-18 | **Nenhum segredo no repositório;** a senha nunca vai para o disco, e o log de pacotes mascara credenciais | hook de pre-commit, detecção do GitHub e revisão |
 | INV-19 | **O build de jogador** não tem modo de autoria, socket de automação nem inspetor de pacotes | teste do `MuClient --version` no build Release; checagem de símbolos quando a autoria existir (M1) |
 | INV-20 | **Paridade se mede, não se declara:** um nível P0–P3 só é atingido quando o teste dele passa | vetores do OpenMU (M2), replays e imagens de referência (M3) |

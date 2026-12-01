@@ -57,6 +57,37 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 
 ## Processadas
 
+### P-0026: os assets por conta do dev de cada jogo, e o `MuImport` em `Games/MuOnline/Tools/`
+- Origem: feedback do dono, em 2026-12-01, depois do merge do PR #13 e antes do `/planejar` da fatia 3
+- Tipo: decisão (pede ADRs e mudanças em travas)
+- Evidência: o dono perguntou "Por que a decisão de colocar o muimporter no Tools ? Os devs que farão os Games/ terão acesso ao Tools, como isso funcionara depois ?". Hoje, os ADRs [0020](adr/0020-conteudo-original-e-distribuicao.md) e [0036](adr/0036-conversao-offline-por-etapas.md) dizem que o usuário roda o `muimport`, mas as ferramentas não entram no build de jogador (INV-02), e nenhum documento diz como o jogador o receberia. `Tools/` também mistura ferramentas gerais com as que são só do MU.
+  - **Decisões do dono (2026-12-01).** Ele respondeu "Sim para as duas" a estas duas perguntas da IA:
+    1. **Os assets:** o dev prepara e distribui só os assets que tem direito de distribuir, e continua proibido distribuir os da Webzen, mesmo convertidos. O cliente de MU só é lançado ao público nessas condições. Antes, o dono tinha dito: "não faz sentido o player precisar dele, o player já tem que ter os assets no formato da engine, distribuido pelo dev que fez o jogo no Games/". O [TD-0041](TECH_DEBT.md) continua valendo: nenhuma distribuição acontece antes da consulta ao advogado.
+    2. **As pastas:** o `MuImport` fica em `Games/MuOnline/Tools/`, e o `PacketGen` fica para depois. Antes, o dono tinha dito: "eu acho que seja válido deixar em Games/MuOnline/Tools".
+  - **O que ainda não está aprovado:** os textos dos ADRs, as mudanças nas travas, no `docs/VISION.md` e, se for preciso, no `docs/ROADMAP.md`. O dono vê cada um antes. Até os ADRs novos serem aceitos, os atuais continuam valendo.
+  - **Recomendações da IA para o planejamento:**
+    - **As dependências:** `Tools/` fica com as ferramentas para qualquer jogo. As ferramentas de um jogo podem usar as de `Tools/`, mas não o contrário. O código do jogo não depende de nenhuma das duas pastas, e nenhuma ferramenta entra no build de jogador. O `PacketGen` fica como exceção registrada até ter uma proposta própria.
+    - **Os ADRs:** um novo substitui o 0020, e outro trata das ferramentas de cada jogo. É preciso conferir se o 0036 também deve ser substituído e se os ADRs 0002, 0022 e 0033 ficariam em contradição. A cópia da spec não é editada. Os documentos vivos, como o README, o ARCHITECTURE e o CONVENTIONS, também precisam de ajuste.
+    - **As travas:** as checagens `architecture`, `terms`, `cpp-rules` e `structure` precisam conhecer a pasta nova, com testes. O resto de `Games/` continua com as regras atuais. As mudanças de pasta e das checagens vêm antes do código do importador.
+    - **Em aberto:** o formato do pacote de assets que o dev entrega com o jogo, sem marco definido.
+  - **A organização do `MuImport`:** o dono gostou da organização da pasta [`Client.Data`](https://github.com/bernatvadell/muonline/tree/main/Client.Data) de outro cliente de MU: "não estou dizendo para você fazer igual, mas para ver a ideia que foi deixar tudo organizadinho". Esta é a sugestão da IA. O dono pediu para registrá-la, mas não a aprovou como desenho final, e os nomes ficam para o plano:
+    - `Formats/`: só do MU, com uma pasta por tipo de conteúdo (`Model/`, `Texture/` e depois `Terrain/`, `Tables/` e `Audio/`). Modelos e tabelas ficam separados, mesmo quando a extensão é a mesma. Cada leitor só lê e confere o arquivo, e os dados ficam separados dele. As cifras compartilhadas ficam em `Crypto/`;
+    - `Convert/`: passa do MU para os dados gerais;
+    - `Output/`: a parte geral, que prepara e grava o cache e exporta glTF. Não depende das pastas do MU e só vai para `Tools/` quando outra ferramenta precisar dela. As definições dos formatos do cache ficam em `Engine/Assets`;
+    - `Report/`: o que foi convertido, os avisos e as falhas;
+    - `Tests/`: os testes e o fuzzing de cada leitor, com arquivos inválidos.
+
+    Cada pasta só nasce na fatia que precisar dela. A fatia 3 traz os modelos e as texturas.
+  - **Sala limpa:** em 2026-12-01, um agente de leitura de páginas viu só os nomes das pastas e dos arquivos, a página inicial do projeto e a busca pela licença. Nenhum arquivo de código foi aberto. Nenhuma licença foi encontrada (o README fala só em fins educacionais e de pesquisa), e não se sabe de onde veio a leitura dos formatos. A recomendação da IA é não abrir esse código no Nexum. Os formatos e as cifras vêm só da central.
+- Prioridade sugerida: alta (tratar no `/planejar` da fatia 3, antes do código do importador)
+- Status: aceita
+- Destino: aplicada na branch `consolidacao/2026-12-01` (PR #14), a pedido do dono, que respondeu "Acho que sim pra tudo" à lista de mudanças da IA. A proposta entrou no commit `84fb052`, e as mudanças, no commit seguinte. A auditoria geral do `/consolidar` não foi feita.
+  - **Os assets:** no [ADR 0041](adr/0041-assets-por-conta-do-dev.md), que substitui o 0020, e no [ADR 0042](adr/0042-conversao-offline-pelo-dev.md), que substitui o 0036.
+  - **As pastas e as dependências:** no [ADR 0043](adr/0043-ferramentas-de-cada-jogo.md), que completa o 0002, abre uma exceção ao 0022 e atualiza a pasta do `MuImport` na tabela do 0033. O `PacketGen` continua em `Tools/`, e mudá-lo pede uma proposta própria.
+  - **Os documentos:** o `AGENTS.md`, o `revisor`, o README da referência, o VISION, dois links do ROADMAP e os outros documentos vivos, além de um comentário do `.gitignore`. A cópia da spec não mudou. O link do `VISUAL.md` para o ADR 0020 ficou como estava, porque não fazia parte da lista aprovada.
+  - **As checagens:** ficam para a primeira tarefa da fatia 3, antes do código do importador ([TD-0042](TECH_DEBT.md)). Elas ainda precisam da aprovação do dono.
+  - **Para depois:** a organização interna do `MuImport`, que continua como sugestão para o plano da fatia 3, e o formato do pacote de assets, sem marco definido.
+
 ### P-0025: trocar a cópia da spec de referência pela versão `f200d26` da central
 - Origem: feedback do dono, em 2026-12-01, e o hook do início da sessão ("a spec de referencia mudou na central")
 - Tipo: doc (a cópia em `docs/referencia/` é uma trava)

@@ -4,7 +4,7 @@ Este arquivo vale para qualquer IA que trabalhe no Nexum e tem prioridade sobre 
 
 ## O projeto
 
-Engine própria em C++20, escrita do zero em **sala limpa**, para um cliente de MU compatível com o **OpenMU sem modificações**. São três camadas (Engine → Kit/GridRpg → módulo MU em `Games/MuOnline`), mais as ferramentas em `Tools/`. A fonte das decisões é a [especificação de referência](docs/referencia/README.md). Leia conforme a necessidade:
+Engine própria em C++20, escrita do zero em **sala limpa**, para um cliente de MU compatível com o **OpenMU sem modificações**. São três camadas (Engine → Kit/GridRpg → módulo MU em `Games/MuOnline`), mais as ferramentas em `Tools/` (gerais) e em `Games/<Jogo>/Tools/` (de cada jogo). A fonte das decisões é a [especificação de referência](docs/referencia/README.md). Leia conforme a necessidade:
 
 - `docs/STATUS.md`: onde estamos agora.
 - `docs/ARCHITECTURE.md`: camadas, quadro, fronteiras e **invariantes**.
@@ -29,7 +29,7 @@ Engine própria em C++20, escrita do zero em **sala limpa**, para um cliente de 
 - Aleatoriedade determinística, sem `rand()` (INV-07). O jogo nunca abre um arquivo original (INV-08).
 - Rede em ordem, com época e uma saída única (INV-09). Cada biblioteca externa atrás de um único módulo (INV-10).
 - Memória com dono claro e handles (INV-11). Todo dado de fora é validado (INV-12). Caminho quente sem alocação (INV-13).
-- Erros por valor; exceções só em `Tools/` (INV-14). MSVC, Clang e GCC; Windows, Linux e macOS (INV-15).
+- Erros por valor; exceções só nas ferramentas (`Tools/` e `Games/<Jogo>/Tools/`) (INV-14). MSVC, Clang e GCC; Windows, Linux e macOS (INV-15).
 - Sala limpa: nada do código do MuMain (INV-16). Nada da Webzen no repositório (INV-17). Nenhum segredo (INV-18).
 - Build de jogador sem autoria (INV-19). Paridade se mede, não se declara (INV-20).
 

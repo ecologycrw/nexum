@@ -1,10 +1,10 @@
 ---
 id: 0036
 titulo: Assets convertidos offline, com as tabelas por etapas e os áudios copiados
-status: aceita
+status: substituida
 data: 2026-12-01
 substitui: 0008
-substituida-por:
+substituida-por: 0042
 ---
 
 # ADR 0036: Assets convertidos offline, com as tabelas por etapas e os áudios copiados
