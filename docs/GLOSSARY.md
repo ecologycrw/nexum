@@ -20,7 +20,7 @@ Termos usados no projeto, em português simples.
 | **Build de jogador** | A versão otimizada que vai para quem joga, sem modo de autoria, socket de automação nem inspetor de pacotes |
 | **C1, C2, C3, C4** | Os quatro tipos de pacote do protocolo do MU. C1 e C3 têm tamanho de 1 byte; C2 e C4, de 2 bytes. C3 e C4 são cifrados |
 | **CA** | Critério de aceitação: uma frase verificável que diz quando uma fatia está pronta (por exemplo, `CA-01`) |
-| **Cache convertido** | A pasta, na máquina do usuário, com os arquivos originais já convertidos pelo `muimport` para os formatos da engine |
+| **Cache convertido** | A pasta, na máquina do usuário, com os arquivos originais já convertidos pelo `muimport` para os formatos da engine. Os áudios são a exceção: ficam como cópias idênticas, sem conversão |
 | **Central de conhecimento** | Um projeto separado, só no computador do dono, que estuda o MuMain e o OpenMU e escreve specs, achados e lições |
 | **CI** | Integração contínua: os testes que rodam nas máquinas do GitHub a cada envio de código, nos 3 sistemas |
 | **Classic** | O modo de aparência da paridade: espaço gama, luz por vértice e materiais clássicos, para ficar próximo do original |

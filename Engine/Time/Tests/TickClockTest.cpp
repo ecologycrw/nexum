@@ -19,7 +19,7 @@ using nexum::time::TickClock;
 namespace {
 
 // One frame of an example in specs/0000-fundacao/plan.md ("Suficiência das descrições") and what it must
-// give, with the times in seconds as the clock receives them (docs/adr/0019-convencoes.md). The clock adds
+// give, with the times in seconds as the clock receives them (ADR 0038). The clock adds
 // whole nanoseconds, so every alpha below is an exact quotient and is compared exactly.
 struct ExpectedFrame {
     double frameSeconds = 0.0;

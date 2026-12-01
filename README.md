@@ -14,7 +14,7 @@ Ao lado delas fica a ferramenta `muimport`, que converte, uma única vez, os arq
 
 ## Estado atual
 
-**Em preparação.** Já existem os documentos, um esqueleto que compila, as checagens automáticas e o ambiente de desenvolvimento assistido por IA. A primeira fatia, o M0 (Fundação), é a próxima. Veja [docs/STATUS.md](docs/STATUS.md) e [docs/ROADMAP.md](docs/ROADMAP.md).
+**Em desenvolvimento, ainda sem versão jogável.** O `MuClient` já entra num OpenMU sem modificações e fica no mundo. No build de desenvolvimento, ele também grava a sessão e a reproduz sem servidor. A janela ainda mostra só um cartão de teste, sem o mundo do jogo, e o `muimport` ainda não existe. O andamento e os próximos passos estão em [docs/STATUS.md](docs/STATUS.md) e [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Documentação
 

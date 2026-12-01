@@ -1,6 +1,6 @@
 # Convenções
 
-> Aqui fica só o que as ferramentas não verificam sozinhas. Formatação, avisos, funções proibidas, nomes e dependências entre camadas são garantidos por `.clang-format`, `.clang-tidy`, sanitizers e `scripts/checks`. Este documento faz o papel do `CODING_RULES.md` citado na spec ([ADR 0003](adr/0003-linguagem-build-e-dependencias.md), [ADR 0019](adr/0019-convencoes.md)).
+> Aqui fica só o que as ferramentas não verificam sozinhas. Formatação, avisos, funções proibidas, nomes e dependências entre camadas são garantidos por `.clang-format`, `.clang-tidy`, sanitizers e `scripts/checks`. Este documento faz o papel do `CODING_RULES.md` citado na spec ([ADR 0003](adr/0003-linguagem-build-e-dependencias.md), [ADR 0038](adr/0038-convencoes-mao-direita-e-euler.md)).
 
 ## Idiomas
 
@@ -41,12 +41,13 @@ Funções que a linguagem exige em minúsculas (`begin`, `end`, `size`, `data`, 
 |---|---|
 | Eixos | X e Y no chão, **Z para cima** |
 | Unidades | as do MU: **100 unidades = 1 célula** |
-| Ângulos | graus nos dados e nas ferramentas; radianos no código |
+| Ângulos | graus nos dados e nas ferramentas; radianos no código (nos modelos originais, os ângulos de Euler estão em radianos) |
+| Ordem de Euler | `Rz × Ry × Rx`; o importador cria os quaternions **e** guarda os ângulos de Euler, usados no giro da cabeça ([ADR 0038](adr/0038-convencoes-mao-direita-e-euler.md)) |
 | Texturas | origem no canto superior esquerdo; o importador inverte o que vier de baixo para cima |
 | Tempo | simulação em ticks inteiros; relógio de parede em segundos (`double`) |
 | Texto | UTF-8 em tudo; conversão só na borda com o sistema operacional |
 | Caminhos | sempre pelo VFS, com barra normal |
-| Lateralidade do mundo | *lacuna*: confirmada no M1 com uma cena de teste importada. Não chutar |
+| Lateralidade do mundo | **mão direita**; sem rotação, a frente dos modelos normalmente é −Y e a direita é −X (exceção: os boids, que voam para +X local). Conferir no M1 com uma cena importada ([ADR 0038](adr/0038-convencoes-mao-direita-e-euler.md)) |
 
 ## Commits
 

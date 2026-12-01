@@ -1,10 +1,10 @@
 ---
 id: 0016
 titulo: Dados do jogo
-status: aceita
+status: substituida
 data: 2026-11-20
 substitui:
-substituida-por:
+substituida-por: 0037
 ---
 
 # ADR 0016: Dados do jogo

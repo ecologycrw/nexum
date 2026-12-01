@@ -6,10 +6,10 @@ Cada ADR registra uma decisão importante, o motivo e as alternativas. Um ADR ac
 
 - para cada decisão do próprio Nexum (o ambiente, o fluxo, a ordem do roteiro, uma escolha que a spec não faz);
 - para cada desvio da [especificação de referência](../referencia/README.md): o Nexum decidiu diferente de uma D-xx;
-- quando a spec muda uma decisão que já tem ADR aqui: um ADR novo substitui o antigo, como os 0029 a 0031;
+- quando a spec muda uma decisão que já tem ADR aqui: um ADR novo substitui o antigo, como os 0029 a 0031 e os 0036 a 0039;
 - uma decisão nova da spec que o Nexum só segue não ganha ADR: os documentos a citam pelo número (D-xx).
 
-Os ADRs 0001 a 0020 são as decisões D-01 a D-20 da [especificação de referência](../referencia/README.md), adotadas uma por uma. Os ADRs 0021 a 0028 são decisões do Nexum, a maioria sobre o ambiente de desenvolvimento. Os ADRs 0029 a 0031 trazem as versões novas de D-04, D-09 e D-12, depois que a spec reescreveu o Enhanced. O ADR 0032 muda a ordem do roteiro da Parte VI: a rede do M2 vem antes do M1. O ADR 0033 dá um dono a cada biblioteca externa. O ADR 0034 põe o gerador do codec, o `packetgen`, em Python, rodando no build. O ADR 0035 põe o adaptador de servidor entre o protocolo e o jogo, e a gravação e o replay no módulo MU.
+Os ADRs 0001 a 0020 são as decisões D-01 a D-20 da [especificação de referência](../referencia/README.md), adotadas uma por uma. Os ADRs 0021 a 0028 são decisões do Nexum, a maioria sobre o ambiente de desenvolvimento. Os ADRs 0029 a 0031 trazem as versões novas de D-04, D-09 e D-12, depois que a spec reescreveu o Enhanced. O ADR 0032 muda a ordem do roteiro da Parte VI: a rede do M2 vem antes do M1. O ADR 0033 dá um dono a cada biblioteca externa. O ADR 0034 põe o gerador do codec, o `packetgen`, em Python, rodando no build. O ADR 0035 põe o adaptador de servidor entre o protocolo e o jogo, e a gravação e o replay no módulo MU. Os ADRs 0036 a 0039 trazem as versões novas de D-08, D-16, D-19 e D-12, nessa ordem, e o 0039 substitui o 0031. O ADR 0040 cria a pasta de dados do módulo MU, uma exceção ao ADR 0022.
 
 | ADR | Decisão | Status |
 |---|---|---|
@@ -20,7 +20,7 @@ Os ADRs 0001 a 0020 são as decisões D-01 a D-20 da [especificação de referê
 | [0005](0005-tick-fixo-de-25-hz.md) | Tick fixo de 25 Hz com desenho interpolado | aceita |
 | [0006](0006-modelo-de-threads.md) | Modelo de threads | aceita |
 | [0007](0007-mundo-entidades-e-handles.md) | Mundo com entidades, componentes e handles | aceita |
-| [0008](0008-conversao-offline-de-assets.md) | Assets convertidos offline para formatos próprios | aceita |
+| [0008](0008-conversao-offline-de-assets.md) | Assets convertidos offline para formatos próprios | substituída pelo 0036 |
 | [0009](0009-render-forward-e-classic.md) | Render forward com passes fixos e Classic em espaço gama | substituída pelo 0030 |
 | [0010](0010-rede-adaptador-em-camadas.md) | Rede com adaptador em camadas, codec gerado e dialeto 106.3 | aceita |
 | [0011](0011-interface-rmlui-640x480.md) | Interface com RmlUi e base 640x480 | aceita |
@@ -28,10 +28,10 @@ Os ADRs 0001 a 0020 são as decisões D-01 a D-20 da [especificação de referê
 | [0013](0013-ferramentas-de-autoria-em-imgui.md) | Ferramentas de autoria em ImGui dentro da engine | aceita |
 | [0014](0014-qualidade-e-paridade-medida.md) | Qualidade com testes, paridade medida e CI | aceita |
 | [0015](0015-aleatoriedade-deterministica.md) | Aleatoriedade determinística | aceita |
-| [0016](0016-dados-do-jogo.md) | Dados do jogo | aceita |
+| [0016](0016-dados-do-jogo.md) | Dados do jogo | substituída pelo 0037 |
 | [0017](0017-seguranca-modelo-honesto.md) | Segurança com um modelo honesto | aceita |
 | [0018](0018-configuracao-logs-e-diagnostico.md) | Configuração, logs e diagnóstico | aceita |
-| [0019](0019-convencoes.md) | Convenções do mundo e do código | aceita |
+| [0019](0019-convencoes.md) | Convenções do mundo e do código | substituída pelo 0038 |
 | [0020](0020-conteudo-original-e-distribuicao.md) | Conteúdo original e distribuição | aceita |
 | [0021](0021-repositorio-publico-mit.md) | Repositório público com licença MIT | aceita |
 | [0022](0022-organizacao-do-repositorio.md) | Organização do repositório em Engine, Kit, Games e Tools | aceita |
@@ -43,8 +43,13 @@ Os ADRs 0001 a 0020 são as decisões D-01 a D-20 da [especificação de referê
 | [0028](0028-prova-visual-e-paridade.md) | Prova visual e paridade visual | aceita |
 | [0029](0029-sdl3-e-sdl-gpu.md) | Plataforma e GPU com SDL3 e SDL GPU, com o Vulkan como padrão no Windows | aceita |
 | [0030](0030-render-forward-classic-e-enhanced.md) | Render forward com passes fixos, Classic em espaço gama e o Enhanced do MuMain como referência | aceita |
-| [0031](0031-audio-paridade-primeiro-e-audio-3d.md) | Áudio com paridade primeiro e o Áudio 3D como opção à parte | aceita |
+| [0031](0031-audio-paridade-primeiro-e-audio-3d.md) | Áudio com paridade primeiro e o Áudio 3D como opção à parte | substituída pelo 0039 |
 | [0032](0032-rede-antes-do-importador.md) | A rede antes do importador, com o M2 dividido em duas partes | aceita |
 | [0033](0033-dono-de-cada-biblioteca-externa.md) | O módulo dono de cada biblioteca externa e os tipos de vocabulário | aceita |
 | [0034](0034-packetgen-em-python-no-build.md) | O gerador do codec (packetgen) em Python, rodando no build | aceita |
 | [0035](0035-adaptador-de-servidor-gravacao-e-replay.md) | O adaptador de servidor, e a gravação e o replay no módulo MU | aceita |
+| [0036](0036-conversao-offline-por-etapas.md) | Assets convertidos offline, com as tabelas por etapas e os áudios copiados | aceita |
+| [0037](0037-dados-do-jogo-e-animacoes.md) | Dados do jogo, com os dados de animação em JSON próprio | aceita |
+| [0038](0038-convencoes-mao-direita-e-euler.md) | Convenções do mundo e do código, com a mão direita e a ordem de Euler | aceita |
+| [0039](0039-audio-com-catalogo-proprio.md) | Áudio com paridade primeiro, catálogo próprio e o leitor de Ogg Vorbis a decidir | aceita |
+| [0040](0040-pasta-de-dados-do-modulo-mu.md) | A pasta de dados do módulo MU | aceita |

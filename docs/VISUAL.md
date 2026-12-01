@@ -11,7 +11,7 @@ O Nexum tem **dois modos de aparência**, e cada um tem um objetivo diferente:
 | **Classic** | parecer o original: espaço gama, luz por vértice a partir de uma grade, materiais clássicos como pilhas de passes, sombra planar | **P2**: medida contra o original |
 | **Enhanced** | melhorar sem trair o estilo, tendo como referência o pacote que o MuMain criou: filtragem de textura, iluminação aprimorada, luzes dinâmicas, luz do sol (com nuvens e o tom do céu), light mood, pós-processamento (bloom, LUT de cor e AO) e antialiasing | **P3**: revisão visual, sem compromisso de paridade |
 
-Cada recurso do Enhanced tem a sua própria chave e pode ser desligado sozinho, inclusive o AO separado do bloom. Os valores ficam em dados, por mapa e por ambiente, com a preferência do jogador por cima ([ADR 0030](adr/0030-render-forward-classic-e-enhanced.md)). O som não faz parte do Enhanced: o áudio 3D é a opção "Áudio 3D", à parte ([ADR 0031](adr/0031-audio-paridade-primeiro-e-audio-3d.md)).
+Cada recurso do Enhanced tem a sua própria chave e pode ser desligado sozinho, inclusive o AO separado do bloom. Os valores ficam em dados, por mapa e por ambiente, com a preferência do jogador por cima ([ADR 0030](adr/0030-render-forward-classic-e-enhanced.md)). O som não faz parte do Enhanced: o áudio 3D é a opção "Áudio 3D", à parte ([ADR 0039](adr/0039-audio-com-catalogo-proprio.md)).
 
 O modo Classic é o padrão de referência de cada fatia de render. Nele, o light mood fica desligado e o antialiasing (MSAA) vem desligado por padrão, como no MuMain.
 

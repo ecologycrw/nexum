@@ -1,10 +1,10 @@
 ---
 id: 0031
 titulo: Áudio com paridade primeiro e o Áudio 3D como opção à parte
-status: aceita
+status: substituida
 data: 2026-11-20
 substitui: 0012
-substituida-por:
+substituida-por: 0039
 ---
 
 # ADR 0031: Áudio com paridade primeiro e o Áudio 3D como opção à parte

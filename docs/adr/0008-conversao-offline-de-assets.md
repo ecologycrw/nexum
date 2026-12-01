@@ -1,10 +1,10 @@
 ---
 id: 0008
 titulo: Assets convertidos offline para formatos próprios
-status: aceita
+status: substituida
 data: 2026-11-20
 substitui:
-substituida-por:
+substituida-por: 0036
 ---
 
 # ADR 0008: Assets convertidos offline para formatos próprios

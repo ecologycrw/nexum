@@ -1,7 +1,7 @@
 ---
 titulo: Nexum — engine própria para um cliente de MU compatível com o OpenMU (Caminho B)
 area: arquitetura
-atualizado: 2026-11-20
+atualizado: 2026-12-01
 status: proposta
 commits:
   server: b53c704c6
@@ -12,6 +12,14 @@ achados:
   - ../../../knowledge/protocolo/2026-11-18-fluxo-de-sessao-cliente-servidor.md
   - ../../../knowledge/gameplay/2026-11-17-skills-em-area-quem-escolhe-alvos.md
   - ../../../knowledge/formatos/2026-11-17-leitura-modelo-bmd.md
+  - ../../../knowledge/formatos/2026-12-01-bmd-bytes-cifras-e-casos-reais.md
+  - ../../../knowledge/formatos/2026-12-01-texturas-ozj-ozt.md
+  - ../../../knowledge/formatos/2026-12-01-heightmap-ozb.md
+  - ../../../knowledge/formatos/2026-12-01-modelos-glb-e-json.md
+  - ../../../knowledge/render/2026-12-01-texture-script-animacao-e-skinning.md
+  - ../../../knowledge/render/2026-12-01-playspeed-e-loop-das-animacoes.md
+  - ../../../knowledge/formatos/2026-12-01-tabelas-de-dados.md
+  - ../../../knowledge/audio/2026-12-01-sons-e-musicas.md
 convive-com: especificacao-engine-do-zero-mu-client.md
 ---
 
@@ -290,8 +298,13 @@ ADR 0001 deixam de existir: cada lógica "por frame" do original vira "por tick"
 - **Fato:** a altura num ponto contínuo é a **interpolação bilinear** dos 4 cantos da célula:
   primeiro ao longo de Y, depois de X (`TerrainHeightGrid.h:37-46`). Coordenada negativa devolve 0;
   fora do mapa devolve a "altura especial" (`:24-35`).
-- **Fato:** a altura vem do arquivo `TerrainHeight.OZB`. É um BMP comum com cabeçalho de 1080 bytes
-  e 256×256 tons de cinza; a altura é o valor do pixel × 1,5 (ME:201).
+- **Fato:** a altura vem do arquivo `TerrainHeight.OZB`, em um de dois modos
+  (`C/Render/Terrain/ZzzLodTerrain.cpp:730-822`, `:890-953`):
+  - **8 bits:** as células começam no byte 1084. A altura é o byte × 1,5, ou × 3,0 no mapa 55 (login);
+  - **24 bits, nos mapas 42, 63 e 66:** as células começam no byte 58. A altura é o valor − 500.
+- **Fato:** o arquivo parece um BMP com 4 bytes a mais na frente, mas **uma biblioteca de BMP não serve**.
+  O MuMain ignora o cabeçalho e, nos arquivos comuns de 8 bits, começa 2 bytes depois da imagem. Formato
+  completo na [spec do heightmap](../formatos/heightmap-ozb.md).
 - **Fato:** células com a flag `TW_HEIGHT` (0x0040) assumem a altura especial de 1200
   (`C/Render/Terrain/ZzzLodTerrain.cpp:108`). A câmera sobe para Z=1201 quando o herói pisa nelas
   (`C/Camera/DefaultCamera.cpp:605-608`). **Não** é uma flag de bloqueio.
@@ -348,7 +361,7 @@ Exemplo: Lorencia é 0 no servidor e `World1` no cliente; alguns mapas especiais
 | Texturas do chão | `EncTerrain{N}.map` | Cifrado com `MapFileDecrypt`. Contém versão, número do mapa, camada 1 (256²), camada 2 (256²) e alfa (256²). Cada célula guarda um índice de 0 a 29: de 0 a 13 são os tiles fixos, de 14 a 29 os extras |
 | Atributos | `EncTerrain{N}.att` | Para ler: primeiro `MapFileDecrypt`, depois `BuxConvert` (para gravar, o inverso). Cabeçalho `[versão, mapa, 255, 255]` + 256² células de 1 ou 2 bytes, índice `y*256+x` ([spec do .att](../formatos/atributos-de-terreno-att.md)) |
 | Objetos | `EncTerrain{N}.obj` | Cifrado. Contém versão, mapa, quantidade e, por objeto: tipo (int16), posição (3 floats), ângulos (3 floats) e escala (float). É uma lista plana |
-| Altura | `TerrainHeight.OZB` | BMP comum (I.3.1) |
+| Altura | `TerrainHeight.OZB` | Dois modos, de 8 e de 24 bits; não ler como BMP comum (I.3.1, [spec](../formatos/heightmap-ozb.md)) |
 | Luz estática | `TerrainLight.jpg` (no disco como `.OZJ`) | Ver I.5 |
 | Minimapa | `mini_map.OZT` | Ver I.11 |
 
@@ -417,22 +430,34 @@ simulação emite luzes; o render consome uma versão suavizada e estável.
 
 - **Fato:** o `.bmd` guarda malhas, nomes de textura, animações ("actions") e o esqueleto com a pose
   de cada osso em cada quadro, em três versões de cifra (0x0A sem cifra, 0x0C com `MapFileDecrypt`,
-  0x0E com duas cifras de bloco). Formato completo em
-  [leitura-modelo-bmd](../../../knowledge/formatos/2026-11-17-leitura-modelo-bmd.md).
-- **Fato:** os keyframes **não têm tempo**. Cada action tem uma velocidade `PlaySpeed`, em "keys por
-  tick de referência" (`C/Render/Models/ZzzBMD.h:159-162`), e o quadro avança
-  `PlaySpeed × fator` a cada frame (`ZzzBMD.cpp:1162`).
-  - Os valores de `PlaySpeed` estão no código (cerca de 222 atribuições, por exemplo
-    `C/Engine/Object/ZzzCharacter.cpp:555-600`) e nos dados de monstro.
+  0x0E com duas cifras de bloco). Formato completo na [spec do `.bmd`](../formatos/modelos-bmd.md).
+- **Fato:** os keyframes **não têm tempo**. O quadro avança `velocidade × fator` a cada frame, e
+  `PlayAnimation` **recebe** essa velocidade de quem a chama (`ZzzBMD.cpp:1146`, `:1162`). Cada action tem
+  um `PlaySpeed`, em "keys por tick de referência" (`C/Render/Models/ZzzBMD.h:159-162`), mas nem todos o usam:
+  - jogadores, monstros e NPCs usam o `PlaySpeed` da action, com ajustes a cada quadro;
+  - armas, asas e outras peças presas ao corpo têm um `PlaySpeed` próprio;
+  - objetos de mapa, efeitos e alguns pets quase sempre usam o `Velocity` do objeto.
+- **Fato:** `PlaySpeed` **não está no `.bmd`**. Ele começa em 0 e é preenchido pelo código e, para
+  monstros e NPCs, também pelos JSONs. No jogador, as velocidades de ataque e magia também dependem de
+  valores do servidor, com fatores por faixa. Todas as tabelas do jogador estão na
+  [spec das animações](../render/animacoes.md).
+- **Fato:** o `PlaySpeed` fica no modelo, e **todos os jogadores usam os mesmos valores**. Os de ataque
+  usam sempre os atributos do jogador local (`C/Engine/Object/ZzzCharacter.cpp:864-1080`, `:1122-1127`). O
+  efeito visível disso não foi testado.
 - **Fato:** as rotações vêm em ângulos de Euler, convertidas para quaternions ao carregar, e a
   interpolação entre keys é **NLERP** (interpolação linear normalizada), não slerp
   (`ZzzBMD.cpp:573-591`, `:4027`).
 - **Fato:** armadilha de nome: na action, `Loop == true` significa **parar no fim** da animação
-  (`ZzzBMD.cpp:1175-1181`).
-- **Fato:** uma action com `LockPositions` guarda o deslocamento do modelo a cada quadro, ou seja,
-  *root motion*.
-- **Fato:** o skinning na GPU é obrigatório no MuMain (`ZzzBMD.cpp:151-157`,
-  `CD/build/rendering-parity.md:22-23`).
+  (`ZzzBMD.cpp:1177-1184`). `Loop` também não está no `.bmd`, e a leitura sempre começa com `false`
+  (`:3974-3995`). No jogador, só 4 actions param no fim (72, 229, 231 e 232). Os monstros e NPCs seguem os
+  padrões do código e os [JSONs de modelos](../formatos/modelos-glb-e-json.md).
+- **Fato:** `LockPositions` **trava X e Y do osso 0**, e não é *root motion*. A trava liga com a flag da
+  action anterior **ou** da atual. X e Y vêm da chave 0 da atual, e Z soma `BodyHeight` (`ZzzBMD.cpp:468`,
+  `:567-570`, `:603-608`). O arquivo também traz `Positions`, que **não é usado para animar**. A
+  [spec do `.bmd`](../formatos/modelos-bmd.md) traz a regra completa.
+- **Fato:** nos desenhos que podem usar a GPU, o skinning nela é obrigatório: se a GPU falhar, a malha
+  não é desenhada. Alguns casos, como `RENDER_WAVE` e `RENDER_SHADOWMAP`, usam a CPU
+  (`ZzzBMD.cpp:151-157`, `:2330-2341`; `CD/build/rendering-parity.md:22-23`).
 - **Fato:** existe crossfade (mistura) entre actions (`ZzzBMD.cpp:1163-1165`).
 
 ### I.6.1 Personagens montados por partes
@@ -476,8 +501,9 @@ osso, vindos de dados).
 ### I.7.2 Reflexo metálico ("chrome")
 
 - **Fato:** há 9 modos: CHROME, CHROME2 a CHROME7, METAL e OIL (`ZzzBMD.cpp:128-149`, `:1849-1862`).
-- **Fato:** o UV do reflexo usa a **normal já transformada pelos ossos, em espaço de modelo** (e não
-  de câmera), mais um termo de tempo (`ZzzBMD.cpp:2161-2214`). Em palavras:
+- **Fato:** o UV do reflexo usa a **normal já girada pelos ossos e orientada pelo mundo** (a raiz inclui
+  o ângulo do objeto), e não a normal da câmera. Também usa um termo de tempo (`ZzzBMD.cpp:756-757`,
+  `:904-909`, `:2161-2214`). Em palavras:
   - **CHROME:** u = metade do componente Z da normal + onda; v = metade do componente Y + 2 × onda.
     A onda vem do relógio do jogo;
   - **METAL** (o caso padrão): u = metade de Z + 0,2; v = metade de Y + 0,5;
@@ -572,8 +598,10 @@ nosso, guiado por specs (IV.11). Os limites do original servem de orçamento ini
 | Gelo | 0,3; 0,5; 1 |
 | Stun | 0; 0; 1 |
 
-- **Fato:** o gelo reduz pela metade só a velocidade de **andar e correr**
-  (`ZzzCharacter.cpp:561-600`). Stun e sono **param** a animação (`ZzzCharacter.cpp:2543`).
+- **Fato:** o gelo reduz pela metade a velocidade de **parte** das animações de andar e correr. Sem
+  gelo, o Blow of Destruction multiplica as mesmas por 0,33 (`ZzzCharacter.cpp:552-606`). As actions 23 e 32
+  (`WALK_WAND` e `RUN_WAND`), por exemplo, não mudam. A [spec das animações](../render/animacoes.md), seção
+  3.2, lista todas. Stun e sono **param** a animação (`ZzzCharacter.cpp:2543`).
 - **Fato:** o Greater Defense cria 5 joints na posição do personagem (`ZzzCharacter.cpp:11139-11148`).
   O Swell Life é um efeito mantido enquanto o buff dura (`C/Render/Effects/ZzzEffect.cpp:6153-6157`).
   *Lacuna:* o visual do Soul Barrier e se os efeitos ficam presos a ossos.
@@ -594,7 +622,7 @@ nosso, guiado por specs (IV.11). Os limites do original servem de orçamento ini
 | Glifos | Envio em lote **por texto** (um patch no SDL_ttf 3.2.2) e aquecimento na partida | `rendering-parity.md:117-122`; `C/Render/Renderer/MuRendererSDLGpu.cpp:1431` |
 | IME | `SDL_StartTextInput` ao focar um campo; `TEXT_EDITING` vai para o IME do RmlUi | `C/Render/RmlUi/RmlUiSystemInterface.cpp:52-67`; `C/App/Platform/Windows/Winmain.cpp:1549-1562` |
 | Cursor | 10 estados: normal, apertar, atacar, pegar, falar, reparar, encostar, sentar, não-pode-andar, selecionar ID; mais um segundo cursor de ataque em Kanturu 2 e Battle Castle. O de NPC anima 6 passos sobre 4 células de um atlas, a cada 100 ms. **Não há bigorna.** É desenhado de forma nativa, depois do RmlUi | `C/Core/Globals/_enum.h:3969-3981`; `C/Engine/Object/ZzzInterface.cpp:3964-4078`; `CD/rmlui-ui-system/README.md:34-38` |
-| Minimapa | **Tela cheia**, aberto com TAB. Textura `mini_map.OZT` de 1024×1024, girada 45° e centrada no herói. Marca herói, NPC e portal, com nome no tooltip; os dados vêm de `Minimap_<Mundo>_<idioma>.bmd`. **Sem party** | `C/UI/HUD/MiniMap.h:21`; `C/UI/HUD/MiniMap.cpp:197`, `:211`, `:397-408`, `:416-420` |
+| Minimapa | **Tela cheia**, aberto com TAB. Textura `mini_map.OZT` de 1024×1024, girada 45° e centrada no herói. Marca herói, NPC e portal, com nome no tooltip; os dados vêm de `Minimap_World<N>_<idioma>.bmd` ([formato](../formatos/tabelas-de-dados.md)). **Sem party** | `C/UI/HUD/MiniMap.h:21`; `C/UI/HUD/MiniMap.cpp:197`, `:211`, `:397-408`, `:416-420` |
 | Inventário | 8×8, mais até 4 extensões de 8×4. Baú 8×15, com uma versão estendida. Loja pessoal, troca e mix: 8×4. Posicionamento na primeira célula livre; sem auto-organização | `_define.h:149-161`, `:214-216`; `C/UI/Inventory/StorageInventoryExt.cpp:57`; `C/UI/Inventory/InventoryCtrl.cpp:846-858` |
 | Tamanho dos itens | De 1×1 a **5×3** (asas) | `Client/src/bin/Data/Items/Group12_Wing.json:68-69` |
 | UI × mundo | Uma regra única decide se o clique é da UI ou do mundo (`IsMouseOverUI`) e qual janela fica com o teclado | `C/Render/RmlUi/RmlUiRuntime.h:75-123` |
@@ -612,6 +640,14 @@ nosso, guiado por specs (IV.11). Os limites do original servem de orçamento ini
 - **Fato:** os passos existem só para o herói. A regra está em dados e usa o mundo e o índice de
   textura da camada 1 do chão, **não o atributo** da célula (`Client/src/bin/Data/Audio/SoundEvents.json:5-14`,
   `ZzzCharacter.cpp:5339-5356`).
+- **Fato:** nos JSONs de som, `channels` é o número de cópias que podem tocar juntas (1 a 4), e **não**
+  mono ou estéreo. `spatial` não muda o som (`MiniAudioBackend.cpp:276`, `:307`).
+- **Fato:** a música toca em streaming e sempre em loop (`MiniAudioBackend.cpp:671-680`). Os 5 JSONs de
+  som analisados não a escolhem: a regra está no código.
+- **Fato:** numa cópia local, que o dono informou ser compatível com o MuMain, estão 866 dos 869 efeitos e
+  as 43 músicas que ele cita. Os efeitos são WAV (PCM, e um em ADPCM), e as músicas, MP3 e Ogg Vorbis. **A
+  miniaudio 0.11.25 decodificou os 958 arquivos da cópia**, com o `stb_vorbis` para os Ogg. Nada foi
+  ouvido nem testado no jogo. Tudo está na [spec dos sons](../audio/sons-e-musicas.md).
 
 **Consequência:** D-12. A paridade começa 2D; o áudio 3D fica para uma opção à parte. O Enhanced do
 MuMain é só visual (IV.9.7) e não mexe no som.
@@ -958,15 +994,15 @@ não se apaga.
 | D-05 | Tempo | Tick fixo de 25 Hz, desenho interpolado, input a cada frame |
 | D-06 | Threads | Jogo e desenho na principal; rede e carregamento em auxiliares; sem thread de simulação |
 | D-07 | Mundo | Entidades com handle geracional, componentes simples, EnTT atrás de uma fachada |
-| D-08 | Assets | Conversão offline (`muimport`) para formatos próprios; o jogo nunca lê arquivo original |
+| D-08 | Assets | Conversão offline (`muimport`) para formatos próprios; tabelas por etapas; áudio sem recodificar; o jogo nunca lê arquivo original |
 | D-09 | Render | Forward, lista fixa de passes, Classic em espaço gama, materiais como pilhas de passes |
 | D-10 | Rede | Adaptador em camadas, codec gerado dos XML do OpenMU, dialeto 106.3, ordem e época |
 | D-11 | Interface | RmlUi com base 640×480; cursor nativo; texto e IME pelo SDL |
-| D-12 | Áudio | miniaudio; paridade 2D primeiro; áudio 3D numa opção à parte |
+| D-12 | Áudio | miniaudio; paridade 2D primeiro; catálogo próprio por etapas; `libvorbis` para Ogg, se passar nos testes; áudio 3D numa opção à parte |
 | D-13 | Ferramentas | Modo de autoria em ImGui dentro da engine; Qt e plugins adiados |
 | D-14 | Qualidade | Testes, fuzzing, CI em 3 sistemas, paridade medida, gravação e replay de sessões |
 | D-15 | Aleatoriedade | Gerador próprio, determinístico, com fluxos separados para simulação e desenho |
-| D-16 | Dados | Dados onde há motivo para ajustar; conferência contra as definições do OpenMU |
+| D-16 | Dados | Dados onde há motivo para ajustar; animações em JSON próprio, com regras em C++; conferência contra as definições do OpenMU |
 | D-17 | Segurança | Modelo honesto: o servidor é a única defesa; nada de falsas garantias no cliente |
 | D-18 | Configuração e diagnóstico | Pasta do usuário via SDL, JSON versionado, logs por categoria, profiler |
 | D-19 | Convenções | Z para cima, unidades do MU, graus em dados, radianos no código, UTF-8 |
@@ -1244,10 +1280,23 @@ engine a carregar formatos ineficientes e amarra as ferramentas a eles.
 | Original | Formato da engine |
 |---|---|
 | `.bmd` | Modelo: malhas, esqueleto, clipes de animação e referências de material, num binário próprio, versionado e em blocos (*chunks*) |
-| `.ozj`, `.ozt`, `.ozb`, `.jpg` | Textura em **KTX2**, com compressão BCn no desktop e mipmaps |
+| `.ozj`, `.ozt`, `.jpg` | Textura em **KTX2**, com compressão BCn no desktop e mipmaps. Nos modelos, manter o aumento até potência de 2 ([spec](../formatos/texturas-ozj-ozt.md)) |
 | `EncTerrain*.map`, `.att`, `.obj`, `TerrainHeight.OZB`, `TerrainLight.jpg` | Mapa: heightfield, camadas de tiles, atributos, objetos, luz base |
-| Tabelas de dados (itens, monstros, minimapa, textos) | JSON da engine |
-| Sons e músicas | Arquivos de áudio (formato de entrada a confirmar no M1) |
+| Tabelas de dados (itens, minimapa, textos e outras), **por etapas** | JSON da engine |
+| Sons e músicas | WAV, MP3 ou Ogg Vorbis, **copiados sem recodificar**. As cópias no cache contam como formatos da engine |
+
+- **As tabelas entram por etapas** (decisão do dono, 2026-12-01). O M1 só reconhece e confere as tabelas
+  descritas na [spec](../formatos/tabelas-de-dados.md). Cada uma é convertida quando um recurso precisa
+  dela, inclusive as antigas que o MuMain já não carrega no jogo:
+
+| Quando | Tabelas |
+|---|---|
+| Itens | `Item` (antiga), conjuntos, harmony, sockets e opções extras |
+| Skills e buffs | `Skill`, árvore de mestre e `BuffEffect` (antiga) |
+| Quests, NPCs e textos | as 4 de quests, além de `Dialog`, `Text` e `NpcName` (antigas) |
+| Cada recurso | minimapa, pets, mistura, dicas, filtros, créditos, câmera do login e loja |
+| Só se for preciso | `MonsterSkill`, `Gate`, `movereq` e `ServerList`. O OpenMU já envia a lista de viagem, e o Connect Server, a de servidores |
+| Fora | `Gameguard.csr`, `Enc1.dat`, `Dec2.dat` e arquivos com campos desconhecidos, até haver uma spec |
 
 - O runtime lê **só** os formatos da engine, por um **VFS** com montagens (cache convertido, conteúdo
   próprio, mods) e resolução de nomes **insensível a maiúsculas**. A ideia é da versão original e
@@ -1258,7 +1307,8 @@ engine a carregar formatos ineficientes e amarra as ferramentas a eles.
   caminho inverso (do glTF para um modelo da engine) é a porta para conteúdo novo e mods.
 
 **Alternativas.** Leitores em runtime (a versão original) ou híbrido (leitores em runtime só em
-desenvolvimento).
+desenvolvimento). Para as tabelas: converter todas no M1 (atrasaria o marco com dados sem uso) ou só as
+que o MuMain abre (faltariam as antigas, necessárias para ler os dados originais).
 
 **Consequências**
 
@@ -1374,10 +1424,38 @@ para o jogo: não serve para UI temática. UI própria: trabalho demais.
 - **Opção "Áudio 3D"** (proposta do Nexum; **não existe no MuMain**, cujo Enhanced é só visual):
   som posicional 3D e barramentos extras (ambiente, UI), configuráveis. Fica **separada** do Enhanced
   visual, para o jogador escolher uma coisa sem a outra.
-- **Eventos de som em dados** (qual som toca em qual momento), como já faz o MuMain.
+- **Eventos de som em dados** (qual som toca em qual momento).
+- **Catálogo próprio, por etapas** (decisão do dono, 2026-12-01). Os JSONs do MuMain **não são copiados
+  nem convertidos**:
+  1. a central descreve só o comportamento necessário, com a fonte e a confiança. Quando der, o
+     laboratório confirma;
+  2. o Nexum cria o catálogo a partir dessa descrição, com estrutura e nomes próprios, em
+     `Games/MuOnline/Data/`. Ele começa pela primeira área jogável e cresce com cada recurso;
+  3. o jogo usa **ids próprios**. Só o `muimport` associa cada id ao arquivo original;
+  4. se faltar um som, o jogo registra o erro e continua sem ele.
+- **Ogg Vorbis: `libvorbis` + `libogg`, se passarem nos testes** (decisão do dono, 2026-12-01). Elas se
+  ligam à miniaudio por um adaptador, dentro de `Engine/Audio`, e o leitor de Vorbis embutido fica
+  desligado. **A adoção depende de:**
+  - versões, licenças e falhas conhecidas conferidas, e da aprovação das dependências no Nexum;
+  - leitura das 3 músicas em Ogg, com streaming e recomeço;
+  - fuzzing sem falha.
 
-**Alternativa.** O áudio 3D com 4 barramentos já na base, como na versão original. Ele muda a
-experiência original e não é paridade.
+  Se não passarem, a alternativa é o `stb_vorbis` **com as correções de segurança conferidas** e os
+  mesmos testes. Essa troca pede uma nova aprovação do dono.
+
+**Alternativas.**
+
+- O áudio 3D com 4 barramentos já na base, como na versão original. Ele muda a experiência original e
+  não é paridade.
+- **Catálogo:** copiar ou converter os JSONs do MuMain (ele não declara licença, e converter o formato não
+  muda a origem) ou montar tudo só ouvindo o jogo (lento, e sons raros podem ficar de fora).
+- **Vorbis:** usar o `stb_vorbis` desde o início. Ele leu as 3 músicas, mas a versão 1.22, usada no
+  laboratório, aparece como afetada na
+  [CVE-2023-45676](https://www.incibe.es/en/incibe-cert/early-warning/vulnerabilities/cve-2023-45676). A
+  [CVE-2023-45681](https://security-tracker.debian.org/tracker/CVE-2023-45681) descreve gravação fora da
+  memória reservada com um arquivo malicioso, e o Nexum prevê mods. Não foi conferido se a cópia do
+  laboratório tem correções. Outra opção é converter para WAV na importação: as 3 músicas passariam de
+  4,5 MB para uns 50 MB, e o `muimport` ainda precisaria de um leitor.
 
 ## D-13 — Ferramentas: autoria em ImGui dentro da engine
 
@@ -1454,6 +1532,24 @@ MuMain.
   - as **regras** (dano, drop, requisitos) são do servidor;
   - os dados de que o cliente precisa para **exibir** regras (por exemplo a janela de atributos) são
     conferidos contra as definições do OpenMU (MIT), e qualquer divergência vira aviso no importador.
+- **Arquivos originais** são os da instalação do jogador, inclusive os formatos antigos. A ordem de
+  entrada das tabelas está na D-08.
+- **Números suspeitos** (decisão do dono, 2026-12-01): o importador guarda o valor do arquivo. Nos 10 campos
+  de skill já marcados como suspeitos na [spec](../formatos/tabelas-de-dados.md), a interface **exibe o
+  valor do OpenMU**, com aviso no relatório. Nas outras divergências, só há o aviso. As regras continuam
+  no servidor, que pode ter sido personalizado. Por isso, o valor padrão do OpenMU pode ser diferente do dele.
+- **Dados de animação que não estão no `.bmd`** (decisão do dono, 2026-12-01):
+  - **`Games/MuOnline/Data/` (JSON próprio):** velocidade base, modo de fim, tipo de bônus e **fonte** de
+    cada ação usada;
+  - **`Games/MuOnline/Rules/` (C++):** faixas de bônus, gelo e ajustes por quadro. Os exemplos da
+    [spec](../render/animacoes.md) viram testes;
+  - **pets:** os valores do `pet.bmd` vêm da instalação do jogador e ficam só no cache;
+  - **outros jogadores:** cada personagem calcula a própria velocidade, e uma opção define de quem são os
+    atributos usados. A escolha final sai do teste no laboratório, antes do fim do M4.
+- **Sala limpa:** os JSONs próprios têm só as ações necessárias, com os **números** delas e nomes
+  próprios, e nunca com nomes de variáveis do MuMain (Apêndice E). Citar a fonte não garante que copiar
+  centenas de valores seja juridicamente seguro. **Recomendação:** consultar um advogado antes de
+  distribuir o Nexum.
 - **Formato:** JSON legível no repositório de conteúdo e no cache. Um binário compacto só se a
   medição de carga pedir.
 - **Regra de ouro** (o comportamento já adotado pelo MuMain, I.14): vai para dados o que alguém teria
@@ -1461,6 +1557,9 @@ MuMain.
   por entrada, com a fonte original.
 - O comportamento dos **efeitos** é código do módulo MU, escrito a partir de specs. O catálogo em dados
   só guarda parâmetros (I.9).
+
+**Alternativas para as animações.** Tudo em C++ (cada ajuste exigiria recompilar) ou tudo em JSON, até as
+regras (criaria quase uma linguagem de programação dentro do JSON).
 
 ## D-17 — Segurança: um modelo honesto
 
@@ -1504,9 +1603,9 @@ MuMain.
 | Tema | Convenção | Observação |
 |---|---|---|
 | Eixos do mundo | X e Y no chão, **Z para cima** | Fato: alturas e câmera em Z (I.3.1) |
-| Lateralidade (mão direita ou esquerda) | *Lacuna:* confirmar no M1 com uma cena de teste importada | Não chutar; errar espelha o mundo |
+| Lateralidade (mão direita ou esquerda) | **Mão direita.** Sem rotação, a frente dos modelos normalmente é −Y e a direita é −X (exceção: os boids voam para +X local) | Fato lido no código ([spec do `.bmd`](../formatos/modelos-bmd.md)); conferir no M1 com uma cena importada, porque errar espelha o mundo |
 | Unidades | As do MU: **100 unidades = 1 célula** | Evita conversões e erros de escala |
-| Ângulos | Graus nos dados e nas ferramentas; radianos no código | A ordem dos eixos de Euler do `.bmd` é *Lacuna*; o importador converte para quaternions uma vez |
+| Ângulos | Graus nos dados e nas ferramentas; radianos no código | Euler: `Rz × Ry × Rx`; no `.bmd`, em radianos. O importador cria os quaternions **e** guarda os ângulos de Euler, usados no giro da cabeça |
 | Espaço de recorte e texturas | As convenções do SDL GPU; textura com origem no canto superior esquerdo | O OZT guarda de baixo para cima (ME:202); o importador inverte |
 | Tempo | Simulação em ticks inteiros; relógio de parede em segundos (double) | — |
 | Namespaces | `nexum::` na engine (`nexum::render`, `nexum::net`...); `nexum::gridrpg::` no kit; `mu::` no módulo MU | O teste da "linha vermelha" (III.3) também procura `mu::` dentro de `Engine/` e `Kit/` |
@@ -1580,7 +1679,7 @@ Nexum/                         (raiz do repositório)
 │   ├── Assets/      ...                VFS, formatos da engine, cache, carga assíncrona, grupos de vida
 │   ├── World/       ...                fachada World (EnTT), handles, componentes base, culling, picking
 │   ├── Render/      ...                SDL GPU, pipelines, passes, materiais (pilhas), skinning, debug draw
-│   ├── Animation/   ...                esqueleto, clipes, amostragem, crossfade, root motion, sockets, tecido
+│   ├── Animation/   ...                esqueleto, clipes, amostragem, crossfade, trava da raiz, sockets, tecido
 │   ├── Vfx/         ...                partículas, sprites, rastros, raios, efeitos de malha, orçamentos
 │   ├── Audio/       ...                miniaudio, vozes, barramentos, streaming
 │   ├── Net/         ...                transporte TCP (Asio), filas, interface IByteTransform
@@ -1601,7 +1700,8 @@ Nexum/                         (raiz do repositório)
 │       ├── Protocol/     codec gerado + itens estendidos + transformação de bytes (C1–C4, Xor32, SimpleModulus)
 │       ├── Session/      máquina de estados, reconexão, época
 │       ├── Translate/    pacote ↔ evento neutro
-│       ├── Rules/        predição, animações por ação, velocidades, regras de exibição
+│       ├── Data/         JSON próprio: dados de animação e catálogo de sons, com as fontes
+│       ├── Rules/        predição, animações por ação, bônus e ajustes de velocidade, regras de exibição
 │       ├── Characters/   classes, partes do corpo, anexos, asas, montarias, pets
 │       ├── Items/        aparência (pilhas de chrome por nível), conjuntos, sockets
 │       ├── Effects/      catálogo de efeitos (comportamento em C++), buffs visuais
@@ -1857,17 +1957,18 @@ conhece os formatos originais, e por isso concentra o conhecimento de `formatos`
 
 | Entrada | Saída | Pontos de atenção |
 |---|---|---|
-| `.bmd` (versões 0x0A, 0x0C, 0x0E) | Modelo da engine | Cifras por versão; Euler → quaternions, com a ordem de eixos a confirmar; `Loop` com sentido invertido → enum explícito (`Repetir` ou `ParaNoFim`); `LockPositions` → trilha de *root motion*; nome de textura com "script" embutido (*Lacuna*, PERGUNTAS) |
-| `.ozj` | KTX2 | Prefixo de **24 bytes** antes do JPEG (`C/Render/Textures/ZzzTexture.cpp:200-203`) |
-| `.ozt` | KTX2 | Prefixo de **4 bytes** + cabeçalho TGA de 18 bytes; só 32 bits sem compressão; linhas de baixo para cima (`C/Render/Textures/OztFile.h:6-14`) → inverter |
-| `TerrainHeight.OZB` | Heightfield em float | BMP com cabeçalho de 1080 bytes; altura = byte × 1,5 |
+| `.bmd` (versões 0x0A, 0x0C, 0x0E) | Modelo da engine | Seguir a [spec](../formatos/modelos-bmd.md): cifras por versão; Euler `Rz × Ry × Rx` → quaternions, sem perder os ângulos; `LockPositions` → `travar_xy_da_raiz` (**não** *root motion*); pular `Positions`; tratar o osso −8888; converter o [Texture Script](../formatos/texturas-ozj-ozt.md) em campos do material. **`PlaySpeed` e `Loop` vêm de outras fontes** (próxima linha) |
+| Dados de animação (fora do `.bmd`) | Velocidades e modos de fim | O `muimport` **não lê o código do MuMain**. Os valores e as regras vêm da [spec das animações](../render/animacoes.md) e, para monstros e NPCs, também da [spec dos JSONs](../formatos/modelos-glb-e-json.md). A velocidade inicial de alguns pets vem do [`pet.bmd`](../formatos/tabelas-de-dados.md). Exportar só o `PlaySpeed` não basta. Os valores ficam em JSON próprio, e as regras, em C++ (D-16). Por isso, **esta linha não é uma conversão do `muimport`**, exceto para o `pet.bmd` |
+| `.ozj` | KTX2 | Pular **24 bytes** antes do JPEG. Nos modelos, aumentar até potência de 2, com bordas pretas. Avisar sobre os 8 arquivos que têm um TGA dentro ([spec](../formatos/texturas-ozj-ozt.md)) |
+| `.ozt` | KTX2 | Prefixo de **4 bytes** + cabeçalho TGA de 18 bytes; só 32 bits sem compressão; linhas de baixo para cima (`C/Render/Textures/OztFile.h:6-14`) → inverter. Nos modelos, aumentar até potência de 2, com bordas transparentes ([spec](../formatos/texturas-ozj-ozt.md)) |
+| `TerrainHeight.OZB` | Heightfield em float | Escolher o modo pelo **mapa**: 8 bits a partir do byte 1084 (× 1,5, ou × 3,0 no mapa 55) ou 24 bits a partir do byte 58 (− 500; mapas 42, 63 e 66). Conferir o tamanho, não inverter as linhas e não usar biblioteca de BMP ([spec](../formatos/heightmap-ozb.md)) |
 | `EncTerrain{N}.map` | Camadas de tiles + alfa | `MapFileDecrypt`; índices de 0 a 29 |
 | `EncTerrain{N}.att` | Atributos estáticos | `MapFileDecrypt` + `BuxConvert`; **validar** as sentinelas e bytes < 128; **avisar** de cada célula que cliente e servidor leem diferente (I.3.2); exportar também no formato do servidor |
 | `EncTerrain{N}.obj` | Lista de objetos | Lista plana; separar em chunks na carga |
 | `TerrainLight.jpg` (OZJ) | Luz base por vértice | Pré-multiplicar `clamp(N·Sol + 0,5)` × perfil do mapa, ou guardar separado para o modo Enhanced |
 | `mini_map.OZT` | Textura do minimapa | 1024² (a confirmar por mapa) |
-| Tabelas de dados (itens, monstros, minimapa, textos) | JSON da engine | Conferir com as definições do OpenMU (D-16) |
-| Sons e músicas | Áudio | Formatos de entrada a confirmar (*Lacuna*) |
+| Tabelas de dados (itens, monstros, minimapa, textos) | JSON da engine | Seguir a [spec](../formatos/tabelas-de-dados.md): um perfil por tabela (campos, cifra, checksum e codificação). **Checksum certo não garante valores certos**: marcar os campos que um nome longo pode ter estragado. Conferir com as definições do OpenMU e seguir a regra dos números suspeitos (D-16). **No M1, só reconhecer e conferir**; a conversão é por etapas (D-08) |
+| Sons e músicas | Áudio | WAV (PCM e ADPCM), MP3 e Ogg Vorbis na cópia analisada ([spec](../audio/sons-e-musicas.md)). **No M1, só identificar** pelo conteúdo e avisar dos tipos desconhecidos. **No M7,** associar os arquivos aos ids do catálogo, copiar sem recodificar, testar cada arquivo até o fim e avisar dos que faltam ou falham. Aceitar taxas incomuns e ignorar maiúsculas nos nomes |
 
 **Requisitos**
 
@@ -1877,7 +1978,8 @@ conhece os formatos originais, e por isso concentra o conhecimento de `formatos`
 - Nunca altera a instalação original.
 - Os leitores passam por **fuzzing** antes do M1 terminar.
 
-**Pronto quando:** a instalação completa importa sem falha; os modelos abrem no visualizador com as
+**Pronto quando:** tudo o que o marco atual prevê é importado da instalação completa sem falha (no M1,
+as tabelas são só conferidas, e os áudios, só identificados); os modelos abrem no visualizador com as
 animações certas; um teste compara as alturas e os atributos importados com amostras conhecidas.
 
 ## IV.6 Mundo, entidades e coordenada dupla (Engine/World + Kit/Movement)
@@ -2028,7 +2130,7 @@ Um **material** é uma lista de passes. Cada passe tem:
 |---|---|
 | Mistura | Opaco, alpha-test, alpha-blend, aditivo (glow), subtrativo, lightmap, luminância, misto |
 | Textura | A base da malha ou uma textura de reflexo nomeada |
-| Gerador de UV | Estático; rolagem (velocidade em U e V); **reflexo por normal**, que escolhe dois componentes da normal em espaço de modelo, escala, deslocamentos e um termo de onda no tempo |
+| Gerador de UV | Estático; rolagem (velocidade em U e V); **reflexo por normal**, que escolhe dois componentes da normal depois do skinning, orientada pelo mundo, escala, deslocamentos e um termo de onda no tempo |
 | Modificador de vértice | Nenhum; onda pela normal; inflar (escala) |
 | Cor | Multiplicador RGB(A), com a luz do corpo opcional |
 | Profundidade | Escreve ou não; testa ou não |
@@ -2134,19 +2236,25 @@ Como o pacote se organiza no MuMain:
 
 ## IV.10 Animação e personagens (Engine/Animation)
 
-- **Clipe:** sequência de keys sem tempo próprio, mais uma **velocidade em keys por tick**, vinda de
-  dados. É o `PlaySpeed` do original, por action (I.6).
-- **No tick:** o quadro avança `velocidade` keys. É a paridade exata com o original, sem fator.
+- **Clipe:** sequência de keys sem tempo próprio, mais uma **velocidade base em keys por tick**, vinda de
+  dados. Ela **nem sempre** é o `PlaySpeed` da action: depende de quem toca a animação (I.6 e
+  [spec das animações](../render/animacoes.md)).
+- **No tick:** o quadro avança a velocidade **final**, já com bônus e ajustes, sem fator. A 25 Hz, isso
+  corresponde ao MuMain a 25 FPS. Cada personagem calcula a própria velocidade. Uma opção define de
+  quem são os atributos usados nos outros jogadores (D-16). *Lacuna:* o valor dessa opção depende do
+  teste no laboratório (M4).
 - **No desenho:** a pose é avaliada no quadro **interpolado** entre o do tick anterior e o do atual,
   com cuidado na volta do loop (do último quadro para o primeiro).
 - **Interpolação entre keys:** NLERP para as rotações, que é o que o original usa; uma opção de slerp
   fica para comparar visualmente.
-- **Modos de fim:** `Repetir` ou `ParaNoFim`, já corrigidos pelo importador. Não existe flag com o
-  sentido invertido.
+- **Modos de fim:** `Repetir` ou `ParaNoFim`, definidos com esses nomes nos dados próprios (D-16). Não
+  existe flag com o sentido invertido.
 - **Crossfade** entre clipes, com duração configurável.
-- **Root motion:** trilha de deslocamento das actions que a têm.
-- **Velocidade modificada por estado:** o gelo multiplica por 0,5 só os clipes de andar e correr; stun
-  e sono param a animação (I.10). Essas regras são do módulo MU.
+- **Trava da raiz:** X e Y fixos no osso 0, seguindo a regra do `LockPositions` (I.6). O movimento vem
+  da simulação. *Root motion* seria um recurso novo, só para conteúdo próprio. O `.bmd` não o exige.
+- **Velocidade modificada por estado:** o gelo multiplica por 0,5 parte dos clipes de andar e correr. Sem
+  gelo, o Blow of Destruction multiplica os mesmos por 0,33. Stun e sono param a animação (I.10). A lista
+  de clipes está na [spec das animações](../render/animacoes.md), seção 3.2. Essas regras são do módulo MU.
 - **Tecido (Verlet):** partículas com restrições de distância mínima e máxima, vento, esferas de
   colisão e fixação num osso, simuladas **no tick**. No MU: capas (4 panos, ou 6 com a Cape of
   Emperor) e cabelos especiais.
@@ -2217,7 +2325,16 @@ costuras visíveis.
 - **Classic (paridade):** I.12.
 - **Opção "Áudio 3D"** (proposta do Nexum, separada do Enhanced visual): posição 3D, barramentos extras
   e efeitos (reverberação por mapa, se fizer sentido).
-- **Eventos de som** em dados: um evento tem lista de arquivos, volume, variação e regra de escolha.
+- **Eventos de som** em dados: um evento tem lista de **ids próprios**, volume, variação e regra de
+  escolha. Os dados do MU ficam no catálogo de `Games/MuOnline/Data/` (D-12), e a engine só recebe ids.
+- **Ogg Vorbis:** 3 músicas precisam de um decodificador. O plano é usar `libvorbis` + `libogg`, com um
+  adaptador da miniaudio dentro de `Engine/Audio`, **se passarem nos testes da D-12**. Pela documentação da
+  miniaudio, esse tipo de adaptador
+  [vai mudar a partir da versão 0.12](https://miniaud.io/docs/examples/custom_decoder_engine.html). Por
+  isso, fixe a versão.
+- **Áudio 3D:** `spatial` não significa mono. Das 52 entradas do `SoundFiles.json` com `true`, 29 apontam para
+  arquivos estéreo. **Recomendação:** definir como tratá-los (por exemplo, juntar os canais em mono).
+- **Regras e limites:** a repetição dos sons e as vozes estão na [spec dos sons](../audio/sons-e-musicas.md).
 
 ## IV.14 Rede (Engine/Net + Games/MuOnline/Protocol, Session, Translate)
 
@@ -2621,19 +2738,29 @@ flowchart LR
 ### M1 — Importador e visualizador (G)
 
 - **Objetivo:** ver qualquer modelo do jogo animando, a partir do cache convertido.
-- **Investigar antes** (agente `formatos`):
-  - a resolução "nome de textura → arquivo";
-  - o "script" de textura no nome;
-  - a ordem dos eixos de Euler e a lateralidade;
-  - os formatos das tabelas de dados e dos sons.
+- **Já respondido pelas specs de `formatos`:** a [busca das texturas e o Texture Script](../formatos/texturas-ozj-ozt.md),
+  os [eixos e a ordem de Euler](../formatos/modelos-bmd.md), as [alturas](../formatos/heightmap-ozb.md) e
+  os [JSONs de modelos de itens e monstros](../formatos/modelos-glb-e-json.md).
+- **Também respondido:** a [origem das velocidades e dos modos de fim](../render/animacoes.md), com as
+  tabelas do jogador; os [layouts das tabelas abertas pelo MuMain e de parte das
+  antigas](../formatos/tabelas-de-dados.md); e os [formatos dos sons e músicas](../audio/sons-e-musicas.md)
+  na cópia analisada.
+- **Investigar antes** (agentes `formatos` e `render`): escolher os 20 monstros deste marco e descobrir
+  as exceções de velocidade e de modo de fim de cada um. As specs só trazem os valores padrão.
+- **Conferir no M1:** se os tamanhos e checksums das tabelas combinam com os perfis da spec, e quais são
+  os tipos dos áudios. O relatório mostra as diferenças. Neste marco, as tabelas **não são convertidas**, e os
+  áudios **não são copiados nem decodificados** (D-08 e D-12).
 - **Entregáveis:**
   - `muimport` para `.bmd`, `.ozj`, `.ozt` e `.ozb`;
+  - relatório das tabelas (tamanho e checksum) e dos tipos de áudio;
+  - dados próprios de animação das ações usadas neste marco, com as fontes (D-16);
   - formatos da engine (modelo e KTX2);
   - exportação glTF;
   - visualizador de modelos e clipes no modo de autoria (ImGui);
   - fuzzing dos leitores.
-- **Pronto quando:** a instalação inteira importa sem falha; um personagem de cada classe e 20 monstros
-  animam corretamente; o glTF exportado abre no Blender com a mesma pose; 1 h de fuzzing sem falha.
+- **Pronto quando:** todos os `.bmd`, `.ozj`, `.ozt` e `.ozb` previstos importam sem falha; o relatório
+  cobre as tabelas e os áudios da instalação; um personagem de cada classe e 20 monstros animam
+  corretamente; o glTF exportado abre no Blender com a mesma pose; 1 h de fuzzing sem falha.
 
 ### M2 — Rede sem gráficos (G)
 
@@ -2678,12 +2805,14 @@ flowchart LR
 
 - **Objetivo:** andar por Lorencia conectado, vendo outros jogadores e monstros.
 - **Investigar antes** (agentes `render` e `gameplay`):
-  - as velocidades de animação por action e por classe;
+  - se o ataque de outro jogador segue os atributos do jogador local (teste no laboratório; as
+    velocidades do jogador já estão na [spec das animações](../render/animacoes.md));
   - a tabela de sockets dos esqueletos de monstros;
   - a regra do cliente para o ritmo do andar com itens de velocidade.
 - **Entregáveis:**
   - skinning na GPU, partes do corpo, anexos e sombra planar;
   - clipes por action no tick, com avaliação interpolada no desenho;
+  - velocidade por personagem, com a opção dos atributos usados nos outros jogadores (D-16);
   - movimento com predição, eco e correção;
   - outros personagens e monstros entrando, saindo e andando;
   - **troca de mapa assíncrona** com `C1 F3 12`;
@@ -2691,6 +2820,7 @@ flowchart LR
 - **Pronto quando:**
   - 10 min andando por Lorencia e Devias sem rubberband além do que a rede explica;
   - dois clientes se veem andando;
+  - a opção dos atributos está definida, com base no teste do laboratório;
   - trocar de mapa 50 vezes não vaza nada (IV.16).
 
 ### M5 — Combate e VFX base (G)
@@ -2730,15 +2860,21 @@ flowchart LR
 
 ### M7 — Fechamento da Fase 1 (M)
 
+- **Investigar antes** (agente `interface`): qual música toca em cada mapa, zona e evento da primeira
+  área jogável, e quais sons ela usa.
+- **Aprovar antes:** `libvorbis` e `libogg`, com versões, licenças e falhas conhecidas conferidas (D-12).
 - **Entregáveis:**
-  - áudio de paridade (I.12);
+  - áudio de paridade (I.12), com o catálogo próprio da primeira área jogável;
+  - cópia dos áudios no `muimport`, sem recodificar e com cada arquivo testado até o fim;
+  - leitor de Ogg Vorbis, com fuzzing e testes de streaming e recomeço;
   - configurações (IV.17);
   - reconexão com limite;
   - relatório de falhas;
   - **medição completa** dos orçamentos (V.5);
   - revisão de todos os ADRs com o que se aprendeu.
-- **Pronto quando:** as metas de V.5 estão cumpridas ou têm um plano escrito; o build de jogador sai
-  limpo, sem ferramentas.
+- **Pronto quando:** as 3 músicas em Ogg tocam e recomeçam, e o fuzzing do leitor termina sem falha; o
+  relatório lista todo áudio que falta ou falha; as metas de V.5 estão cumpridas ou têm um plano escrito; o
+  build de jogador sai limpo, sem ferramentas.
 
 ### ★ Ponto de decisão
 
@@ -2792,15 +2928,19 @@ Perguntas que precisam de resposta antes do marco indicado. As que já estão no
 
 | Lacuna | Área / agente | Antes de |
 |---|---|---|
-| Lateralidade do mundo e ordem dos eixos de Euler no `.bmd` | formatos / render | M1 |
-| Como o nome de textura de uma malha vira um arquivo; o "script" de textura no nome (P) | formatos / render | M1 |
-| Onde `EdgeTriangleIndex` e `Front` do BMD são recalculados (P) | formatos | M1 |
-| Formatos das tabelas de dados originais (itens, monstros, skills, textos, minimapa) | formatos | M1 |
-| Formatos dos sons e músicas | formatos / interface | M1 |
+| Quais serão os 20 monstros do M1 e quais são as exceções de velocidade e de modo de fim de cada um? (P) | formatos / render | M1 |
+| Alguma action trava a raiz **e** para no fim? (P) | render | M4 |
+| As tabelas de uma instalação original identificada combinam com os perfis? Qual é a codificação dos textos? (P) | formatos | M1 (conferir no relatório) |
+| Os valores originais dos 10 campos de skill que diferem do OpenMU (P). Até lá, vale a regra da D-16 | formatos / gameplay | Nenhum marco depende disso |
+| Os sons e as músicas da instalação do jogador abrem até o fim? | formatos / interface | M7 (o M1 só identifica os arquivos) |
+| Qual música toca em cada mapa, zona e evento (P); os sons usados na primeira área jogável | interface | M7 |
+| `libvorbis` e `libogg` passam nos testes da D-12? Quais são as versões, as licenças e as falhas conhecidas? | externo / aprovação do dono | M7 |
 | Uso de `TW_ACTION`, `TW_CAMERA_UP` e `TW_ATT1` a `TW_ATT7`; de onde vem `TW_NOATTACKZONE` | render / gameplay | M3 |
 | Perfil de luz por mapa (light mood), névoa e céu | render | M3 |
 | Tamanho real do `mini_map.OZT` em todos os mapas | formatos | M6 |
-| Velocidades de animação por action e classe; sockets dos monstros | render / gameplay | M4 |
+| O ataque de outro jogador segue os atributos do jogador local? (P) Alguma das 9 actions sem velocidade é usada por número? (P) | render / gameplay | M4 |
+| As velocidades de cada arma, objeto e efeito que muda `Velocity` | render | Cada um ser feito |
+| Sockets dos monstros | render / gameplay | M4 |
 | Como o cliente deve calcular a velocidade de andar com itens de velocidade, se o servidor não a envia | gameplay | M4 |
 | Um eco antigo de movimento sobrepondo a correção é visível? (P) | protocolo | M4 |
 | A tela de carregamento fica presa quando o servidor recusa um portal? (P) | protocolo | M4 |
@@ -2836,7 +2976,7 @@ Perguntas que precisam de resposta antes do marco indicado. As que já estão no
 | 3.1 | Picking pela inversa da view-projection contra um "plano" | Triângulos de cada tile; a engine nova percorre só as células cruzadas | I.4, IV.7.5 |
 | 3.2 | `0x0040` = parede bloqueante | `TW_HEIGHT`, altura especial 1200; quem bloqueia é 0x0004 | `_define.h:52-56` |
 | 3.3 | Luz em `TerrainLight.map` | `TerrainLight.jpg` (e as variantes 1 e 2) | `MapManager.cpp:1060-1090` |
-| 3.4 | Chrome com a normal em espaço de câmera; intensidade cresce com o nível | Normal em espaço de modelo (Z e Y) + onda; o nível escolhe uma pilha de passes | I.7.2, I.7.3 |
+| 3.4 | Chrome com a normal em espaço de câmera; intensidade cresce com o nível | Normal depois do skinning, orientada pelo mundo (Z e Y) + onda; o nível escolhe uma pilha de passes | I.7.2, I.7.3 |
 | 3.4 | Água em 2 passes com refração e 32 texturas | Dois sistemas: tiles animados (Atlans) e superfície ondulante (Hellas/Kalima) | I.8 |
 | 3.5 | Animações "autoradas a 25 FPS" | Keys sem tempo; velocidade por action, em keys por tick; NLERP | I.6 |
 | 3.5 | `CharacterAttachments` liga armas a ossos | É o plano por frame dos anexos; os ossos estão na tabela de I.6.1 | `CharacterAttachments.h:11-78` |
@@ -2861,7 +3001,7 @@ Perguntas que precisam de resposta antes do marco indicado. As que já estão no
 | 4.5.2 | O anti-speedhack desconecta "com precisão de ms" | Não desconecta por padrão; janela de 15 s; balde de 5 ataques | I.13.12 |
 | 4.5.2 | "Curva de velocidade enviada pelo servidor" | Só a velocidade de ataque e magia; o andar segue a fórmula do servidor | I.13.8 |
 | 4.5.3 | A Cousine é reserva | A Cousine é a fonte monoespaçada | I.11 |
-| 4.5.4 | ">200 buffs"; veneno translúcido; gelo `PlaySpeed /= 2` | 158 entradas; multiplicador da luz; gelo só em andar e correr | I.10 |
+| 4.5.4 | ">200 buffs"; veneno translúcido; gelo `PlaySpeed /= 2` | 158 entradas; multiplicador da luz; gelo só em parte das animações de andar e correr | I.10 |
 | 4.6.1 | GLM, EnTT, Asio, miniaudio, RmlUi, ImGui, Qt 6 | Mantidos, menos o Qt (adiado); acrescentados vcpkg, Tracy, KTX2 e doctest | D-03, Apêndice D |
 | 4.6.2 | Análise do SDL GPU | Mantida, com os limites honestos (hardware mínimo, navegador fora) | D-04 |
 | 4.6.2 | "300–700 draw calls"; "Lorencia < 60 mil polígonos" | Sem evidência; medir | IV.9.6 |
@@ -2972,6 +3112,8 @@ adotada.
 | FreeType | Rasterização de fontes (via RmlUi e SDL_ttf) | FTL ou GPLv2 (usar a FTL, que pede crédito) |
 | HarfBuzz | Montagem de texto (se usado) | "Old MIT" |
 | miniaudio | Áudio | Domínio público (Unlicense) ou MIT-0 |
+| libvorbis e libogg | Ler Ogg Vorbis (**só se passarem nos testes da D-12**) | Provavelmente BSD; **não confirmada** |
+| stb_vorbis (alternativa, se a libvorbis não passar; pede nova aprovação) | Ler Ogg Vorbis | MIT ou domínio público (conferida na cópia 1.22 do laboratório) |
 | Dear ImGui | Ferramentas e autoria | MIT |
 | Tracy | Profiler | BSD-3 |
 | doctest | Testes | MIT |
@@ -3030,6 +3172,21 @@ Os termos técnicos estão no [GLOSSARIO](../../GLOSSARIO.md). Os mais important
 - [Fluxo de sessão](../../../knowledge/protocolo/2026-11-18-fluxo-de-sessao-cliente-servidor.md)
 - [Skills em área](../../../knowledge/gameplay/2026-11-17-skills-em-area-quem-escolhe-alvos.md)
 - [Leitura do .bmd](../../../knowledge/formatos/2026-11-17-leitura-modelo-bmd.md)
+- [Bytes, cifras e casos reais do .bmd](../../../knowledge/formatos/2026-12-01-bmd-bytes-cifras-e-casos-reais.md)
+- [Texturas .OZJ e .OZT](../../../knowledge/formatos/2026-12-01-texturas-ozj-ozt.md)
+- [Mapa de altura .OZB](../../../knowledge/formatos/2026-12-01-heightmap-ozb.md)
+- [Modelos .glb e JSONs](../../../knowledge/formatos/2026-12-01-modelos-glb-e-json.md)
+- [Texture Script, animação e skinning](../../../knowledge/render/2026-12-01-texture-script-animacao-e-skinning.md)
+- [`PlaySpeed` e `Loop` das animações](../../../knowledge/render/2026-12-01-playspeed-e-loop-das-animacoes.md)
+- [Tabelas de dados do cliente](../../../knowledge/formatos/2026-12-01-tabelas-de-dados.md)
+- [Sons e músicas](../../../knowledge/audio/2026-12-01-sons-e-musicas.md)
+
+**Specs de formatos, animação e áudio** (resumem esses achados)
+
+- [.bmd](../formatos/modelos-bmd.md), [texturas](../formatos/texturas-ozj-ozt.md),
+  [altura](../formatos/heightmap-ozb.md), [.glb e JSONs](../formatos/modelos-glb-e-json.md),
+  [tabelas de dados](../formatos/tabelas-de-dados.md), [animações](../render/animacoes.md) e
+  [sons e músicas](../audio/sons-e-musicas.md)
 
 **Docs oficiais mais usadas**
 
