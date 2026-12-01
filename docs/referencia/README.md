@@ -58,7 +58,7 @@ Pontos em que o Nexum escolheu um caminho que a spec deixava em aberto, ou em qu
 
 | Tema | O que a spec diz | O que o Nexum faz | Por quê |
 |---|---|---|---|
-| Ferramentas internas | não fala delas | scripts em Python ficam em `scripts/` | No Windows, `tools/` e `Tools/` (muimport, packetgen) são a mesma pasta ([ADR 0022](../adr/0022-organizacao-do-repositorio.md)) |
+| Ferramentas internas | não fala delas | scripts em Python ficam em `scripts/` | No Windows, `tools/` e `Tools/` (visualproof, packetgen) são a mesma pasta ([ADR 0022](../adr/0022-organizacao-do-repositorio.md)) |
 | Erros por valor | `std::expected` do C++23 | `Result<T>` sobre `tl::expected`, em C++20 | O `std::expected` exige o modo C++23 nos três compiladores; a interface é a mesma, mas a troca não é uma linha só ([TD-0004](../TECH_DEBT.md)) |
 | Alvos do build | `Nexum::<Módulo>` | alvo real `nexum_<módulo>`, com o alias `Nexum::<Módulo>` | O CMake reserva nomes com `::` para alias |
 | Módulos do kit e do jogo | subpastas `Grid/`, `Protocol/`... | um alvo por camada; as áreas ficam em subpastas de `Public/` e `Private/` | Mantém a convenção `Public/` e `Private/` |

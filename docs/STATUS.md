@@ -1,7 +1,7 @@
 ---
 fase: entre-fatias
 spec-atual:
-branch: consolidacao/2026-12-01
+branch:
 atualizado-em: 2026-12-01
 ---
 
@@ -11,7 +11,7 @@ atualizado-em: 2026-12-01
 
 **A troca da cópia da spec de referência** ([P-0025](PROPOSALS.md)) está na `main` ([PR #13](https://github.com/ecologycrw/nexum/pull/13)). A cópia passou para a versão `f200d26` da central, e o hash foi conferido. Os ADRs 0036 a 0039 substituem os 0008, 0016, 0019 e 0031, e o [ADR 0040](adr/0040-pasta-de-dados-do-modulo-mu.md) trata da pasta de dados do módulo MU. As decisões próprias do Nexum e a ordem do roteiro continuam iguais.
 
-**A consolidação da [P-0026](PROPOSALS.md)** está na branch `consolidacao/2026-12-01` ([PR #14](https://github.com/ecologycrw/nexum/pull/14)): o dev de cada jogo prepara os assets e só distribui os que tem direito de distribuir ([ADR 0041](adr/0041-assets-por-conta-do-dev.md) e [ADR 0042](adr/0042-conversao-offline-pelo-dev.md)), e o `MuImport` fica em `Games/MuOnline/Tools/` ([ADR 0043](adr/0043-ferramentas-de-cada-jogo.md)). As checagens são ajustadas na primeira tarefa da fatia 3, antes do código do importador ([TD-0042](TECH_DEBT.md)).
+**A consolidação da [P-0026](PROPOSALS.md)** está na `main` ([PR #14](https://github.com/ecologycrw/nexum/pull/14)): o dev de cada jogo prepara os assets e só distribui os que tem direito de distribuir ([ADR 0041](adr/0041-assets-por-conta-do-dev.md) e [ADR 0042](adr/0042-conversao-offline-pelo-dev.md)), e o `MuImport` fica em `Games/MuOnline/Tools/` ([ADR 0043](adr/0043-ferramentas-de-cada-jogo.md)). As checagens são ajustadas na primeira tarefa da fatia 3, antes do código do importador ([TD-0042](TECH_DEBT.md)).
 
 A próxima fatia é a **fatia 3, o importador do M1** (`muimport`): ele lê os modelos e as texturas da instalação do jogo, grava o cache da engine e exporta glTF, com fuzzing, ainda sem desenhar. Ela traz também três correções pequenas: a falha de uma semente de fuzzing no Windows sem a janela que trava o teste (P-0021), os testes de recusa de antes da regra da P-0020 com o motivo exato (P-0023), e a checagem `docs` procurando a etiqueta do critério também nos testes em Python e em CMake (P-0024). A central já descreveu os formatos dos modelos e das texturas.
 
@@ -21,7 +21,7 @@ As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo) e 2 (a gravação e 
 
 ## Próxima ação
 
-1. O dono lê a consolidação da P-0026 e o resumo de segurança do PR #14, e faz o squash merge. O `/planejar` da fatia 3, a partir da `main`, fica para quando o dono quiser.
+1. Quando o dono quiser, `/planejar` da fatia 3, a partir da `main`. Em 2026-12-01, ele decidiu não planejar por enquanto.
 2. Antes da fatia que animar os monstros, o dono leva à central a escolha dos 20 monstros do M1 e as exceções de velocidade e de modo de fim de cada um (agentes `formatos` e `render`). A fatia 3 não depende disso.
 3. Em paralelo, sem pressa: levar à central o bloco 3 (as pontas soltas da IV.12 e do Apêndice G). A data do front matter, que também estava nele, já foi corrigida na central.
 4. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
@@ -75,3 +75,5 @@ Nenhum.
 | 2026-12-01 | A pedido do dono, a cópia da spec de referência foi trocada pela versão `f200d26` (P-0025). O dono aceitou as 4 recomendações: o `.att` na parte 2 do M2, os áudios copiados sem recodificar, a pasta `Games/MuOnline/Data/` só para JSON próprio e o limite dos números de animação. Entraram os ADRs 0036 a 0040 e o TD-0041. A `libvorbis` e a `libogg` ficaram só como candidatas |
 | 2026-12-01 | O dono fez o squash merge do PR #13: a spec de referência na versão `f200d26` está na `main` |
 | 2026-12-01 | A pedido do dono, a P-0026 foi consolidada: os assets por conta do dev de cada jogo, sem distribuir os da Webzen, e o `MuImport` em `Games/MuOnline/Tools/`. Entraram os ADRs 0041 a 0043 e o TD-0042. As checagens ficam para a primeira tarefa da fatia 3. A auditoria geral não foi feita |
+| 2026-12-01 | O dono fez o squash merge do PR #14: a P-0026 está na `main` |
+| 2026-12-01 | Conferência da documentação depois do PR #14, a pedido do dono, por assunto e sem a auditoria geral: 5 trechos corrigidos, com o "sim" dele, no STATUS, no TD-0041 (a consulta ao advogado também inclui marca, nomes e outros conteúdos), no VISUAL e no README da referência |
