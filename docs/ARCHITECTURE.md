@@ -111,7 +111,7 @@ Pastas que ainda não existem e quando entram:
 | `Engine/Jobs`, `Engine/Assets` | workers; VFS e cache | M1 |
 | `Tools/MuImport` (programa `muimport`) | o conversor offline | M1 |
 | `Games/MuOnline/Data` | só JSON próprio: os dados de animação e, no M7, o catálogo de sons, com as fontes ([ADR 0040](adr/0040-pasta-de-dados-do-modulo-mu.md)) | M1 |
-| `Engine/Animation`, `Engine/World` | esqueletos e clipes; a fachada sobre o EnTT | M1 (o `World` chega antes, na parte 1 do M2, se ela precisar dele) |
+| `Engine/Animation`, `Engine/World` | esqueletos e clipes; a fachada sobre o EnTT | M1 (o `World`, na primeira fatia que precisar de entidades, no máximo no M4: [TD-0029](TECH_DEBT.md)) |
 | `Tools/Parity`, `Content/` | cenas de referência; conteúdo próprio de teste, sem nada da Webzen | M3 |
 | `Engine/Vfx`, `Engine/Ui`, `Engine/Audio` | partículas e rastros; host do RmlUi; miniaudio | M5 a M7 |
 

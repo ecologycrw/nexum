@@ -31,7 +31,7 @@ Previstas pela spec (Apêndice D), cada uma na fatia que precisar dela. A licen�
 - SDL_ttf e SDL_shadercross (zlib): texto e compilação de shaders. Entram no M1.
 - KTX-Software (Apache 2.0), stb_image ou libjpeg-turbo, cgltf (MIT) e meshoptimizer (MIT): o importador. Entram no M1.
 - Dear ImGui (MIT, ramo docking): o modo de autoria. Entra no M1.
-- EnTT (MIT): o armazenamento das entidades, atrás da fachada `World`. Entra no M1 ou no M2.
+- EnTT (MIT): o armazenamento das entidades, atrás da fachada `World`. Entra na primeira fatia que precisar de entidades, no máximo no M4 ([TD-0029](TECH_DEBT.md)).
 - Uma biblioteca JSON (nlohmann/json ou simdjson, MIT ou Apache 2.0): dados e configuração.
 - GLM (MIT): matemática, com os tipos apelidados num único cabeçalho do Core. Entra no M1.
 - RmlUi (MIT) e FreeType (FTL, que pede crédito): a interface. Entram no M6.

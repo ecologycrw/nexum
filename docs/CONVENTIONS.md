@@ -1,6 +1,6 @@
 # Convenções
 
-> Aqui fica só o que as ferramentas não verificam sozinhas. Formatação, avisos, funções proibidas, nomes e dependências entre camadas são garantidos por `.clang-format`, `.clang-tidy`, sanitizers e `scripts/checks`. Este documento faz o papel do `CODING_RULES.md` citado na spec ([ADR 0003](adr/0003-linguagem-build-e-dependencias.md), [ADR 0019](adr/0019-convencoes.md)).
+> Aqui fica só o que as ferramentas não verificam sozinhas. Formatação, avisos, funções proibidas, nomes e dependências entre camadas são garantidos por `.clang-format`, `.clang-tidy`, sanitizers e `scripts/checks`. Este documento faz o papel do `CODING_RULES.md` citado na spec ([ADR 0003](adr/0003-linguagem-build-e-dependencias.md), [ADR 0038](adr/0038-convencoes-mao-direita-e-euler.md)).
 
 ## Idiomas
 

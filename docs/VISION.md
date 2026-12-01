@@ -11,7 +11,7 @@ flowchart TB
     MU["<b>Módulo MU</b> · Games/MuOnline<br/>protocolo OpenMU · regras do cliente · efeitos · UI · dados"]
     KIT["<b>Kit do gênero: Nexum GridRpg</b> · Kit/GridRpg<br/>grade · passos · câmera aérea · inventário · cursor · minimapa"]
     ENG["<b>Engine: Nexum</b> · Engine/<br/>plataforma · tempo · recursos · mundo · render · áudio · rede em bytes · UI"]
-    TOOLS["<b>Ferramentas</b> · Tools/<br/>muimport · packetgen · replay · paridade"]
+    TOOLS["<b>Ferramentas</b> · Tools/<br/>muimport · packetgen · paridade"]
     MU -->|usa| KIT
     KIT -->|usa| ENG
     MU -->|usa| ENG
