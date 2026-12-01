@@ -86,7 +86,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   - **As pastas e as dependências:** no [ADR 0043](adr/0043-ferramentas-de-cada-jogo.md), que completa o 0002, abre uma exceção ao 0022 e atualiza a pasta do `MuImport` na tabela do 0033. O `PacketGen` continua em `Tools/`, e mudá-lo pede uma proposta própria.
   - **Os documentos:** o `AGENTS.md`, o `revisor`, o README da referência, o VISION, dois links do ROADMAP e os outros documentos vivos, além de um comentário do `.gitignore`. A cópia da spec não mudou. O link do `VISUAL.md` para o ADR 0020 ficou como estava, porque não fazia parte da lista aprovada.
   - **As checagens:** ficam para a primeira tarefa da fatia 3, antes do código do importador ([TD-0042](TECH_DEBT.md)). Elas ainda precisam da aprovação do dono.
-  - **Para depois:** a organização interna do `MuImport`, que continua como sugestão para o plano da fatia 3, e o formato do pacote de assets, sem marco definido.
+  - **Para depois:** a organização interna do `MuImport`, que continua como sugestão para o plano da fatia 3, e o formato do pacote de assets. Na aprovação da spec da fatia 3 (2026-12-01), o dono aprovou a organização e decidiu tratar o formato no ponto de decisão depois do M7 e, de qualquer forma, antes de qualquer distribuição.
 
 ### P-0025: trocar a cópia da spec de referência pela versão `f200d26` da central
 - Origem: feedback do dono, em 2026-12-01, e o hook do início da sessão ("a spec de referencia mudou na central")
@@ -217,7 +217,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   | `plan.md` e `spec.md` | 17 KB e 11 KB | 35 KB e 16 KB |
 
   A P-0012 bastou para o `tasks.md` (66% menor), e os documentos da fatia somam menos (120 KB contra 130 KB) numa fatia com mais código. O peso passou para o report e o plano.
-- Destino: nenhuma ação nova agora. O próximo `/consolidar` confere se o report e o plano repetem o que já está noutro lugar: a lista da revisão, por exemplo, aparece no `tasks.md` e no report.
+- Destino: nenhuma ação nova agora. O próximo `/consolidar` completo (decidido na aprovação da spec da fatia 3, em 2026-12-01) confere se o report e o plano repetem o que já está noutro lugar: a lista da revisão, por exemplo, aparece no `tasks.md` e no report.
 
 ### P-0016: o código gerado dos pacotes sem estourar a memória do build
 - Origem: medição na fatia 1, durante o `verify` da T13, a partir de uma pergunta do dono
@@ -359,7 +359,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Evidência: o teste do quadro (CA-09) só conta os pedidos feitos por `new`. O SDL pede memória por `malloc`, que o contador não vê. Por isso, a fila sem limite do desenho sem janela só apareceu no macOS, onde o driver da Apple pede memória por `new`. No Windows e no Linux, a mesma fila pode ter crescido sem que o teste visse. O SDL permite trocar as suas funções de memória (`SDL_SetMemoryFunctions`) antes do primeiro pedido. Com isso, o contador veria os pedidos do SDL nos 3 sistemas. A troca seria feita só nos programas de teste e precisa respeitar a INV-10 (cada biblioteca externa atrás de um único módulo).
 - Prioridade sugerida: média
 - Status: aceita
-- Destino: trava, na primeira fatia do M1, junto com o [TD-0019](TECH_DEBT.md), quando os shaders e os modelos trouxerem mais trabalho do SDL para dentro do quadro. Decidido na retrospectiva da fatia 0 (2026-11-25).
+- Destino: trava, na primeira fatia do M1 que desenhar modelos, junto com o [TD-0019](TECH_DEBT.md), quando os shaders e os modelos trouxerem mais trabalho do SDL para dentro do quadro. Decidido na retrospectiva da fatia 0 (2026-11-25) e ajustado na aprovação da spec da fatia 3 (2026-12-01), que não desenha nada.
 
 ### P-0007: o `MuClient` nos testes sem as janelas de falha do Windows, e um tempo limite geral para os testes
 - Origem: feedback do dono na fatia 0, depois da P-0006, comparando com uma proposta de outro projeto dele

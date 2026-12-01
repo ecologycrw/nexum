@@ -1,7 +1,7 @@
 ---
-fase: entre-fatias
-spec-atual:
-branch:
+fase: em-andamento
+spec-atual: 0003
+branch: fatia/0003-importador
 atualizado-em: 2026-12-01
 ---
 
@@ -9,19 +9,21 @@ atualizado-em: 2026-12-01
 
 ## Agora
 
+**Fatia 3 em andamento: o importador de modelos e texturas** ([spec](../specs/0003-importador/spec.md) e [plano](../specs/0003-importador/plan.md)), na branch `fatia/0003-importador`. O `muimport` vai ler os modelos e as texturas da instalação do jogo, gravar o cache da engine e exportar glTF, com fuzzing, ainda sem desenhar. É a primeira fatia do M1. Ela também ajusta as checagens para as ferramentas de cada jogo ([TD-0042](TECH_DEBT.md)), na primeira tarefa, e traz a P-0021, a P-0023 e a P-0024.
+
+O dono aprovou a spec em 2026-12-01, com as 10 decisões: a recusa da versão `0x0E` (ADR 0045), as três bibliotecas (`libjpeg-turbo`, `glm` e `cgltf`), os três formatos do cache (ADR 0044), as texturas sem compressão nem mipmaps até o M3, a organização do `MuImport`, as duas travas (`scripts/checks/` e `vcpkg.json`), o uso dos arquivos reais, o download das duas ferramentas da Khronos, a P-0004 com o TD-0019 na primeira fatia do M1 que desenhar modelos e os destinos das três pendências sem prazo ou com o prazo vencido. A central basta para a fatia, sem perguntas abertas.
+
+**Os arquivos reais:** o dono liberou uma pasta no computador dele, e o caminho fica fora do repositório. Só o `muimport` e os testes dele os leem, e só `.bmd`, `.OZJ` e `.OZT`. Os arquivos de texto da pasta (como `.json`, `.rml`, `.rcss`, `.md`, `.txt` e `.ini`) podem ser do MuMain e **não devem ser abertos**. Nada dessa pasta entra no repositório (INV-17).
+
 **A troca da cópia da spec de referência** ([P-0025](PROPOSALS.md)) está na `main` ([PR #13](https://github.com/ecologycrw/nexum/pull/13)). A cópia passou para a versão `f200d26` da central, e o hash foi conferido. Os ADRs 0036 a 0039 substituem os 0008, 0016, 0019 e 0031, e o [ADR 0040](adr/0040-pasta-de-dados-do-modulo-mu.md) trata da pasta de dados do módulo MU. As decisões próprias do Nexum e a ordem do roteiro continuam iguais.
 
 **A consolidação da [P-0026](PROPOSALS.md)** está na `main` ([PR #14](https://github.com/ecologycrw/nexum/pull/14)): o dev de cada jogo prepara os assets e só distribui os que tem direito de distribuir ([ADR 0041](adr/0041-assets-por-conta-do-dev.md) e [ADR 0042](adr/0042-conversao-offline-pelo-dev.md)), e o `MuImport` fica em `Games/MuOnline/Tools/` ([ADR 0043](adr/0043-ferramentas-de-cada-jogo.md)). As checagens são ajustadas na primeira tarefa da fatia 3, antes do código do importador ([TD-0042](TECH_DEBT.md)).
-
-A próxima fatia é a **fatia 3, o importador do M1** (`muimport`): ele lê os modelos e as texturas da instalação do jogo, grava o cache da engine e exporta glTF, com fuzzing, ainda sem desenhar. Ela traz também três correções pequenas: a falha de uma semente de fuzzing no Windows sem a janela que trava o teste (P-0021), os testes de recusa de antes da regra da P-0020 com o motivo exato (P-0023), e a checagem `docs` procurando a etiqueta do critério também nos testes em Python e em CMake (P-0024). A central já descreveu os formatos dos modelos e das texturas.
-
-**Para o plano da fatia 3:** o `/planejar` parte da organização interna sugerida para o `MuImport` (`Formats/`, `Convert/`, `Output/`, `Report/` e `Tests/`, com uma pasta por tipo de conteúdo dentro de `Formats/`). Ela está em "A organização do `MuImport`", na [P-0026](PROPOSALS.md), que já fica em "Processadas". É uma sugestão, e não um desenho aprovado: o dono aprova a organização final no plano.
 
 As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo) e 2 (a gravação e o replay, [PR #12](https://github.com/ecologycrw/nexum/pull/12)) estão na `main`, assim como as três faxinas da documentação (PRs #7, #9 e #10). Com a fatia 2, a parte 1 do M2 está feita ([ADR 0032](adr/0032-rede-antes-do-importador.md)). A conta de máquina é, por enquanto, a `lemuria-ci-dev` ([TD-0009](TECH_DEBT.md)).
 
 ## Próxima ação
 
-1. Quando o dono quiser, `/planejar` da fatia 3, a partir da `main`. Em 2026-12-01, ele decidiu não planejar por enquanto.
+1. `/implementar` da fatia 3: a lista de tarefas, o PR em rascunho logo depois dela e a primeira tarefa, as checagens ([TD-0042](TECH_DEBT.md)).
 2. Antes da fatia que animar os monstros, o dono leva à central a escolha dos 20 monstros do M1 e as exceções de velocidade e de modo de fim de cada um (agentes `formatos` e `render`). A fatia 3 não depende disso.
 3. Em paralelo, sem pressa: levar à central o bloco 3 (as pontas soltas da IV.12 e do Apêndice G). A data do front matter, que também estava nele, já foi corrigida na central.
 4. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
@@ -79,3 +81,8 @@ Nenhum.
 | 2026-12-01 | Conferência da documentação depois do PR #14, a pedido do dono, por assunto e sem a auditoria geral: 5 trechos corrigidos, com o "sim" dele, no STATUS, no TD-0041 (a consulta ao advogado também inclui marca, nomes e outros conteúdos), no VISUAL e no README da referência |
 | 2026-12-01 | O dono fez o squash merge do PR #15: as 5 correções da documentação estão na `main` |
 | 2026-12-01 | A pedido do dono, a IA leu os 111 arquivos `.md` inteiros e os comparou com o código, sem a auditoria formal do `/consolidar`. Com o "sim" do dono, 13 correções foram aplicadas, e o `/planejar` passou a procurar também as propostas aceitas que ainda faltam fazer |
+| 2026-12-01 | O dono fez o squash merge do PR #16: as 13 correções e a busca de propostas aceitas no `/planejar` estão na `main` |
+| 2026-12-01 | O dono pediu o `/planejar` da fatia 3. A conferência de suficiência parou antes da spec: faltam na central a conta da pose dos ossos, o osso da normal e o sentido do V |
+| 2026-12-01 | A central respondeu às cinco perguntas, com a mesma base do cliente (`c405ae907`). A pedido do dono, a IA conferiu as respostas: as 100 conferências de uma implementação própria bateram (exemplos, SHA-256 e somas das tabelas), e nada contradiz a cópia da spec de referência nem os ADRs. O bloqueio da spec da fatia 3 saiu. Sobraram dois ajustes para a central, só para o visualizador |
+| 2026-12-01 | A central fez os dois ajustes: a fase do servidor nas regras dos monstros e as 11 peças de itens do `PartModels.json`. A IA conferiu: o achado e as specs concordam nos dois pontos, os exemplos novos fecham, e as posições do byte da fase (92 e 15) batem com os XML do OpenMU do repositório. O dono liberou uma pasta com arquivos reais e deixou o `/planejar` para uma sessão nova |
+| 2026-12-01 | Spec da fatia 3 (O importador de modelos e texturas, M1) aprovada pelo dono, com as 10 decisões: a recusa da versão `0x0E` (ADR 0045), a `libjpeg-turbo`, a `glm` e a `cgltf`, os três formatos do cache (ADR 0044), as texturas sem compressão nem mipmaps até o M3, a organização do `MuImport`, as travas `scripts/checks/` e `vcpkg.json`, o uso dos arquivos reais, as duas ferramentas da Khronos e os destinos novos da P-0004, do TD-0025, do item 8 da P-0014 e do pacote de assets. As 36 conferências dos exemplos da central bateram |
