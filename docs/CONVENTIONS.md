@@ -138,7 +138,10 @@ A IA imita o código que já existe. Por isso, os melhores exemplos de cada padr
 ## Testes
 
 - O framework é o **doctest**. O nome do teste descreve o comportamento: `"the tick clock runs 25 ticks per second"`.
-- Um teste que prova um critério de aceitação leva a etiqueta no começo do nome: `TEST_CASE("[0000-CA-04] ...")`.
+- Um teste que prova um critério de aceitação leva a etiqueta `[NNNN-CA-xx]`, e a checagem `docs` a procura nas pastas `tests/`, `Tests/` e `scripts/checks/tests/` ([P-0024](PROPOSALS.md)):
+  - em C++, no começo do nome: `TEST_CASE("[0000-CA-04] ...")`;
+  - em Python, no começo da docstring de uma função de teste (`test...`): `"""[0003-CA-01] ..."""`. Uma etiqueta num texto de exemplo, num comentário ou no meio da docstring não conta;
+  - em CMake, sozinha num comentário de linha: `# [0003-CA-02]`. Uma etiqueta dentro de um texto entre aspas ou entre colchetes (`[[ ]]`) não conta.
 - Tempo e sorteios nos testes vêm das fontes injetadas, nunca do sistema.
 - Todo leitor de dados externos tem testes com dados inválidos.
 - **Um teste de recusa confere o motivo exato** (a mensagem ou o código do erro), nunca só que falhou. Um teste que só espera "falhou" passa também quando a recusa vem de outro lugar ([P-0020](PROPOSALS.md)).

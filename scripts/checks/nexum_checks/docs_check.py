@@ -1,13 +1,17 @@
 """Keeps the documentation aligned: links, specs, STATUS, ADRs, TECH_DEBT and PROPOSALS.
 
 The rules come from docs/WORKFLOW.md and docs/adr/0026-documentacao-como-memoria.md. The clean-room sections
-("Fontes da central usadas" in the plan, "Sala limpa" in the report) come from docs/adr/0027-*.md.
+("Fontes da central usadas" in the plan, "Sala limpa" in the report) come from docs/adr/0027-*.md. The tags that tie a
+criterion to its tests are read from the C++, Python and CMake tests, as docs/CONVENTIONS.md ("Testes") describes.
 """
 
 from __future__ import annotations
 
+import ast
 import itertools
 import re
+import warnings
+from collections.abc import Iterator
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -23,6 +27,11 @@ PROPOSAL_STATUSES = ("aberta", "aceita", "descartada")
 _SPEC_FOLDER = re.compile(r"^\d{4}-[a-z0-9]+(?:-[a-z0-9]+)*$")
 _SPEC_NUMBER = re.compile(r"^\d{4}$")
 _CRITERION = re.compile(r"^\s*[-*]\s+\**(?P<id>CA-\d{2})\**\s*:")
+_TAG = re.compile(r"\[\d{4}-CA-\d{2}\]")
+_CMAKE_TAG_COMMENT = re.compile(r"^\s*(?P<tag>\[\d{4}-CA-\d{2}\])\s*$")
+_CMAKE_BRACKET_OPEN = re.compile(r"\[(?P<level>=*)\[")
+# The tests of the checks themselves, which are Python (P-0024).
+_CHECK_TESTS = ("scripts", "checks", "tests")
 _ADR_FILE = re.compile(r"^(?P<number>\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 _DEBT_DESTINATION = re.compile(r"^(fatia (\d+|de [\w ]+|da [\w ]+|do [\w ]+)|M\d+)$", re.IGNORECASE)
 _PROPOSAL_HEADING = re.compile(r"^###\s+(?P<id>P-\d{4})\b")
@@ -117,22 +126,104 @@ def _required_spec_files(status: str) -> tuple[str, ...]:
 
 def _is_test_source(root: Path, file: Path) -> bool:
     parts = file.relative_to(root).parts
-    return parts[0] == "tests" or "Tests" in parts
+    return parts[0] == "tests" or "Tests" in parts or parts[:3] == _CHECK_TESTS
 
 
-def _test_sources(root: Path) -> str:
-    return "\n".join(read_text(file) for file in iter_files(root, ".cpp") if _is_test_source(root, file))
+def _test_tags(root: Path, findings: list[Finding]) -> set[str]:
+    """The criterion tags that the tests carry, as '[NNNN-CA-xx]' (P-0024).
+
+    A C++ test carries the tag in its name, and any mention in the file counts. A Python test opens its docstring with
+    it: the ast module tells that docstring from the strings of the examples, and the tests of the checks are full of
+    those. A CMake test keeps it in a comment of its own, outside the strings of the script.
+    """
+    tags: set[str] = set()
+    for file in iter_files(root, ".cpp", ".py", ".cmake"):
+        if not _is_test_source(root, file):
+            continue
+        text = read_text(file)
+        if file.suffix == ".py":
+            try:
+                tags.update(python_test_tags(text))
+            except (SyntaxError, ValueError) as error:
+                findings.append(Finding(NAME, relative(root, file), f"the tags of its tests cannot be read: {error}"))
+        elif file.suffix == ".cmake":
+            tags.update(cmake_test_tags(text))
+        else:
+            tags.update(_TAG.findall(text))
+    return tags
+
+
+def python_test_tags(text: str) -> set[str]:
+    """The tags that open the docstring of a test function (named 'test...'). Raises SyntaxError for invalid Python."""
+    with warnings.catch_warnings():
+        # Invalid escapes in a string are only a warning; they do not change where the docstrings are.
+        warnings.simplefilter("ignore")
+        tree = ast.parse(text)
+    tags: set[str] = set()
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name.startswith("test"):
+            match = _TAG.match(ast.get_docstring(node) or "")
+            if match:
+                tags.add(match.group())
+    return tags
+
+
+def cmake_test_tags(text: str) -> set[str]:
+    """The tags that are the whole text of a line comment of a CMake script."""
+    return {match.group("tag") for comment in cmake_line_comments(text) if (match := _CMAKE_TAG_COMMENT.match(comment))}
+
+
+def cmake_line_comments(text: str) -> Iterator[str]:
+    """The text after the '#' of each line comment, skipping quoted and bracket arguments and bracket comments.
+
+    These are the lexical rules of the CMake language (cmake-language(7)): a '#' inside a string is text, and a
+    bracket ('[[ ]]', '[=[ ]=]', ...) holds everything up to its own closing bracket, lines included.
+    """
+    index = 0
+    while index < len(text):
+        char = text[index]
+        if char == "\\":
+            index += 2
+        elif char == '"':
+            index = _end_of_quoted_argument(text, index + 1)
+        elif char in "#[":
+            bracket = _CMAKE_BRACKET_OPEN.match(text, index + 1 if char == "#" else index)
+            if bracket:
+                closing = f"]{bracket.group('level')}]"
+                end = text.find(closing, bracket.end())
+                index = len(text) if end < 0 else end + len(closing)
+            elif char == "#":
+                end = text.find("\n", index)
+                end = len(text) if end < 0 else end
+                yield text[index + 1:end]
+                index = end
+            else:
+                index += 1
+        else:
+            index += 1
+
+
+def _end_of_quoted_argument(text: str, index: int) -> int:
+    while index < len(text):
+        if text[index] == "\\":
+            index += 2
+        elif text[index] == '"':
+            return index + 1
+        else:
+            index += 1
+    return len(text)
 
 
 def _check_specs(root: Path, findings: list[Finding]) -> None:
     specs = root / "specs"
     if not specs.is_dir():
         return
+    tags = _test_tags(root, findings)
     for folder in sorted(entry for entry in specs.iterdir() if entry.is_dir()):
-        _check_spec_folder(root, folder, findings)
+        _check_spec_folder(folder, tags, findings)
 
 
-def _check_spec_folder(root: Path, folder: Path, findings: list[Finding]) -> None:
+def _check_spec_folder(folder: Path, tags: set[str], findings: list[Finding]) -> None:
     where = f"specs/{folder.name}"
     if not _SPEC_FOLDER.match(folder.name):
         findings.append(Finding(NAME, where, "spec folders must be named NNNN-name-in-kebab-case"))
@@ -174,7 +265,7 @@ def _check_spec_folder(root: Path, folder: Path, findings: list[Finding]) -> Non
     report = folder / "report.md"
     if status == "concluida" and report.is_file():
         report_text = read_text(report)
-        _check_criteria_proof(root, number, f"{where}/report.md", sorted(set(criteria)), report_text, findings)
+        _check_criteria_proof(number, f"{where}/report.md", sorted(set(criteria)), report_text, tags, findings)
         if not has_section(report_text, _VISUAL_PROOF):
             findings.append(Finding(NAME, f"{where}/report.md", _VISUAL_PROOF_MISSING))
         if not has_section(report_text, _CLEAN_ROOM):
@@ -217,10 +308,9 @@ def has_locks_and_tests(report: str) -> bool:
 
 
 def _check_criteria_proof(
-    root: Path, number: str, where: str, criteria: list[str], report: str, findings: list[Finding]
+    number: str, where: str, criteria: list[str], report: str, tags: set[str], findings: list[Finding]
 ) -> None:
     lines = markdown.split_lines(report)
-    sources = _test_sources(root)
     for criterion in criteria:
         mentions = [line for line in lines if criterion in line]
         if not mentions:
@@ -228,7 +318,7 @@ def _check_criteria_proof(
             continue
         tag = f"[{number}-{criterion}]"
         has_manual_check = any("manual" in line.lower() for line in mentions)
-        if tag not in sources and not has_manual_check:
+        if tag not in tags and not has_manual_check:
             findings.append(
                 Finding(NAME, where, f"{criterion} has no proof: no test tagged {tag} and no manual verification in the report")
             )
