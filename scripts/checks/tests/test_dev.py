@@ -61,8 +61,10 @@ class PresetTests(unittest.TestCase):
         self.assertEqual(dev.preset_name("linux", "gcc", "dev"), "linux-gcc-dev")
         for system, kind in (("windows", "dev"), ("macos", "dev"), ("linux", "asan"), ("linux", "release")):
             with self.subTest(system=system, kind=kind):
-                with self.assertRaises(dev.StepFailed):
+                with self.assertRaises(dev.StepFailed) as refused:
                     dev.preset_name(system, "gcc", kind)
+                self.assertEqual(str(refused.exception),
+                                 "GCC is used only on Linux, for the dev build (CMakePresets.json).")
 
     def test_the_sanitizers_run_only_where_they_have_a_preset(self) -> None:
         self.assertTrue(dev.has_sanitizers("windows", "default"))
