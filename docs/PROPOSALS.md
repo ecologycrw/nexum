@@ -55,6 +55,18 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 1 (2026-11-26): continua aberta, para rever junto com a P-0008.
 - Revista na retrospectiva da fatia 2 (2026-11-27): continua aberta, para rever junto com a P-0008.
 
+### P-0028: a queda intermitente do teste do replay sem memória no Windows da CI
+- Origem: checagem (a CI do PR #17, na fatia 3, execução 47188494824, commit `237ccf2`), durante o aviso automático da CI
+- Tipo: bug
+- Evidência: o teste `[0002-CA-10] after 3 frames of warm-up, 1000 frames replaying a recording ask for no memory` (`muonline_frame_allocation_tests`, em `Games/MuOnline/Tests/FrameAllocationTest.cpp`) caiu com um acesso inválido de memória (SIGSEGV) no job `release (windows)`, o build de jogador. Nesse job, a CI desenha com o Direct3D 12 por software (WARP, [TD-0018](TECH_DEBT.md)). Os outros casos do mesmo programa passaram, e o log não mostra onde foi a queda. Nas últimas 60 execuções da CI (duas não puderam ser consultadas), é a única falha de um job do Windows. O commit não mexe nesse teste nem no que ele usa: ele mudou o leitor de PNG, e o commit antes dele, o CMake das bibliotecas novas, que ainda não são usadas. No computador do dono, o programa passou em 25 de 25 execuções forçadas no Direct3D 12 da placa de verdade e em todas as rodadas completas de 2026-12-03 com o driver padrão (Vulkan). A leitura do teste não achou memória usada depois de liberada: a gravação é dona dos próprios bytes, e os objetos são destruídos na ordem certa. Para investigar:
+  - rodar o programa muitas vezes no WARP, como na CI;
+  - achar a linha da queda, com o tratador de falhas do Windows ou um despejo de memória;
+  - ver se a queda vem do Nexum ou do SDL GPU no Direct3D 12 ([TD-0005](TECH_DEBT.md)).
+
+  Se a queda voltar na CI, o commit e o job entram aqui.
+- Prioridade sugerida: média (uma queda que volta deixa a CI vermelha sem motivo e pode esconder um defeito real; investigar antes do `/fechar` da fatia 3, se ela voltar)
+- Status: aberta
+
 ## Processadas
 
 ### P-0027: trocar a cópia da spec de referência pela versão da central de 2026-12-03
