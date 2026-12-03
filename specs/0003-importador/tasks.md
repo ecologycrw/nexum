@@ -70,6 +70,7 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **2026-12-03, antes da T06, na sessão nova:** "Sim, comece", depois do `/situacao`, que perguntava se o aviso automático da CI seria ligado e a T06 começaria aqui. A T06 é feita nesta sessão, e o aviso automático da CI (Auto-fix) do PR #17 foi ligado nela.
 - **2026-12-03, entre a T06 e a T07:** "Nesta sessão". A T07 é feita na mesma sessão da T06, e a mudança no `vcpkg.json` (trava) foi confirmada pelo dono na edição.
 - **2026-12-03, entre a T07 e a T08:** "Em outra sessão (eu abro)". A T08 começa numa sessão nova, aberta pelo dono; lá, o aviso automático da CI (Auto-fix) do PR #17 precisa ser ligado de novo. Depois, "Deixe ligado": o aviso continua ligado também na sessão da T06 e da T07.
+- **2026-12-03, depois da T07, sobre a queda da P-0028:** "Registrar na P-0028". O plano de investigação (a pilha de chamadas numa queda, os símbolos no build da CI e a reprodução no WARP) fica na proposta, e o destino é decidido na `/retrospectiva` da fatia 3. Nada dele entra na fatia 3 por enquanto.
 
 ## Bloqueios
 

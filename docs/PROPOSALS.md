@@ -64,6 +64,17 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   - ver se a queda vem do Nexum ou do SDL GPU no Direct3D 12 ([TD-0005](TECH_DEBT.md)).
 
   Se a queda voltar na CI, o commit e o job entram aqui.
+- A execução seguinte (commit `204ca6e`) passou nos 10 checks, e a queda não voltou.
+- **O plano de investigação (2026-12-03).** O dono trouxe a opinião de outra pessoa: "Minha aposta inicial: alguma fragilidade no caminho de renderização D3D12, possivelmente relacionada à sincronização, ao ciclo de vida dos recursos ou à recuperação de erros do dispositivo. O SDL GPU merece investigação tanto quanto o código do Nexum." E: "antes de qualquer correção, precisamos conseguir responder qual módulo estava executando quando o acesso inválido aconteceu e qual era a pilha de chamadas." A IA concordou com a ordem: primeiro achar onde foi a queda, depois corrigir. A aposta é plausível, porque o teste que caiu é o terceiro do mesmo programa a criar e destruir o dispositivo de vídeo, mas é só uma hipótese. Hoje, as duas perguntas não têm resposta:
+  - **o doctest só diz que o caso caiu,** sem a função nem a pilha de chamadas;
+  - **o SDL é ligado dentro do programa de teste,** então o módulo sozinho só separa o programa (o Nexum e o SDL juntos) do driver de vídeo do Windows. Separar o Nexum do SDL pede o nome das funções;
+  - **o build de jogador da CI** (`Release`, onde a queda aconteceu) **não gera os símbolos,** e a pilha seria só uma lista de endereços.
+
+  Os passos, nesta ordem:
+  1. **Fazer a próxima queda falar:** numa queda, os programas de teste escrevem no log o tipo do erro, o módulo, o endereço e a pilha de chamadas, com o nome das funções quando há símbolos, nos 3 sistemas, sem tirar do doctest o relatório que ele já faz. O código fica no `Engine/Platform`, junto do `FailureReports`, porque só ele fala direto com o sistema operacional (INV-10). Isso vale para qualquer queda futura, inclusive as do `muimport`, e adianta parte do relatório de falhas do M7.
+  2. **Gerar os símbolos no build da CI,** sem mudar a otimização e sem que eles entrem no jogo distribuído. Isso muda o `CMakePresets.json` ou `cmake/`, que são travas, e pede o "sim" do dono.
+  3. **Reproduzir no WARP do computador do dono,** por exemplo na Área Restrita do Windows (Windows Sandbox), que roda sem a placa de vídeo. Ela precisa ser ativada pelo dono e pede reiniciar o computador. É opcional: com os passos 1 e 2, a própria CI dá a resposta na próxima queda.
+- **Decisão do dono (2026-12-03):** "Registrar na P-0028". O plano fica aqui, e o destino é decidido na `/retrospectiva` da fatia 3. Se a queda voltar antes, ela é investigada antes do `/fechar`, como diz a prioridade.
 - Prioridade sugerida: média (uma queda que volta deixa a CI vermelha sem motivo e pode esconder um defeito real; investigar antes do `/fechar` da fatia 3, se ela voltar)
 - Status: aberta
 
