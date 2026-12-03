@@ -6,7 +6,7 @@ Primeiro vêm as checagens, para o importador já nascer com as regras certas, e
 
 ## Abordagem
 
-1. **As checagens** ([TD-0042](../../docs/TECH_DEBT.md), trava `scripts/checks/`). Esta é a primeira tarefa, antes de qualquer código do importador:
+1. **As checagens** ([TD-0041](../../docs/TECH_DEBT.md), trava `scripts/checks/`). Esta é a primeira tarefa, antes de qualquer código do importador:
    - uma função única em `repository.py` diz se um caminho fica em `Games/<Jogo>/Tools/`. Ela compara as partes do caminho, porque o `*` dos padrões de hoje também aceita barras e liberaria pastas como `Games/MuOnline/Private/Tools/`;
    - a `terms` ganha uma exceção, válida só nessa pasta, para os nomes dos formatos originais. As outras palavras não mudam. O comentário do `forbidden_terms.txt` é atualizado;
    - a `cpp-rules` aceita `throw` e os relógios do sistema nessa pasta;
@@ -333,7 +333,7 @@ Perguntas abertas para a central: nenhuma
 - **O glTF ter a mesma falha na escrita e no teste.** A `cgltf` lê o arquivo com outro código, os valores esperados vêm da central, e o Blender é mais uma conferência independente.
 - **Apagar o arquivo errado no cache.** Só saem os resultados do índice anterior, depois de conferir o caminho e resolver os links de pasta. Os testes tentam `..`, caminhos absolutos, links para fora e caches dentro e acima da instalação. Onde o sistema não deixar criar links, o teste conta como pulado, e não como aprovado.
 - **As checagens liberarem demais, ou acusarem o código de hoje.** Cada regra tem casos aceitos e recusados, inclusive pastas com nomes parecidos, e a sabotagem onde houver risco real. Todas as checagens rodam no repositório antes do código do importador.
-- **O material da Webzen ou o caminho da pasta vazar.** O cache e os `.glb` ficam em `cache/` e `build/`, que o Git ignora. Antes de cada commit, eu confiro os arquivos incluídos. As sementes e os testes usam só conteúdo próprio, e os arquivos `.bmd`, `.OZJ` e `.OZT` dos testes só existem numa pasta temporária.
+- **O material cliente do MuMain ou o caminho da pasta vazar.** O cache e os `.glb` ficam em `cache/` e `build/`, que o Git ignora. Antes de cada commit, eu confiro os arquivos incluídos. As sementes e os testes usam só conteúdo próprio, e os arquivos `.bmd`, `.OZJ` e `.OZT` dos testes só existem numa pasta temporária.
 - **A CI ficar mais longa.** São 6 alvos de fuzzing novos, cerca de 6 minutos a mais, além da primeira compilação das bibliotecas. O report mede o tempo.
 - **A fatia ser grande.** As tarefas são pequenas e seguem a ordem acima. Se um critério não couber, eu paro e proponho dividir a fatia, sem adiar nada em silêncio.
 

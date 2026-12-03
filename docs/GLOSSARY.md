@@ -86,4 +86,3 @@ Termos usados no projeto, em português simples.
 | **Trava** | Qualquer proteção automática: hook, permissão, teste de arquitetura, CI, regra do GitHub |
 | **vcpkg** | O programa que baixa e compila as bibliotecas externas de C++ nas versões combinadas |
 | **VFS** | Sistema de arquivos virtual: o jeito único de o jogo abrir arquivos, juntando o cache convertido, o conteúdo próprio e os mods, sem diferenciar maiúsculas |
-| **Webzen** | A empresa dona do MU Online. Nenhum asset dela entra no repositório |

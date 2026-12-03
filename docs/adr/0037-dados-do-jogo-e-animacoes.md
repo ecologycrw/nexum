@@ -15,7 +15,7 @@ Fonte: [D-16 da spec](../referencia/especificacao-engine-propria-caminho-b.md#d-
 
 O cliente precisa de dados visuais (modelos, nomes, ícones) e de alguns dados para exibir regras (a janela de atributos). As regras de verdade são do servidor.
 
-A central descobriu que a velocidade e o modo de fim das animações não estão nos arquivos dos modelos. Esses dados precisam ficar em algum lugar do Nexum, que tem o repositório público. Ao mesmo tempo, a INV-17 e o [ADR 0020](0020-conteudo-original-e-distribuicao.md) proíbem tabelas da Webzen no repositório, e a sala limpa proíbe copiar o MuMain ([ADR 0001](0001-caminho-b-sala-limpa.md)). O dono definiu o limite na [P-0025](../PROPOSALS.md).
+A central descobriu que a velocidade e o modo de fim das animações não estão nos arquivos dos modelos. Esses dados precisam ficar em algum lugar do Nexum, que tem o repositório público. Ao mesmo tempo, a INV-17 e o [ADR 0020](0020-conteudo-original-e-distribuicao.md) proíbem tabelas do MuMain no repositório público, e a sala limpa proíbe copiar o MuMain ([ADR 0001](0001-caminho-b-sala-limpa.md)). O dono definiu o limite na [P-0025](../PROPOSALS.md).
 
 ## Decisão
 
@@ -36,14 +36,12 @@ A central descobriu que a velocidade e o modo de fim das animações não estão
 
 ## Consequências
 
-- Nenhuma tabela de dados da Webzen entra no repositório (INV-17).
+- Nenhuma tabela de dados da MuMain entra no repositório público (INV-17).
 - Cada fatia que acrescenta ações mostra na revisão quais números entraram, por que são usados e de qual spec vieram.
 - A fonte de cada número cita o título e a seção da spec da central (por exemplo, "spec das animações, seção 3.2"). Ela não cita nomes de formatos originais, que a checagem `terms` recusa em qualquer arquivo de `Games/`. A trava não muda.
 - Se uma fatia guardar valores do OpenMU no repositório, ela mantém o aviso da licença MIT e registra a origem no [THIRD_PARTY](../THIRD_PARTY.md).
-- Citar a fonte e limitar a quantidade não garantem que o uso dos números seja juridicamente seguro. A spec recomenda consultar um advogado antes de distribuir o Nexum, e isso está no [TD-0041](../TECH_DEBT.md).
 
 ## Alternativas consideradas
 
 - **Tudo em dados, até as regras de animação:** criaria quase uma linguagem de programação dentro do JSON, e comportamento que ninguém teria motivo para ajustar viraria configuração sem dono.
 - **Todos os dados de animação em C++:** cada ajuste exigiria recompilar.
-- **Todas as ações de uma vez:** traria centenas de números sem uso e aumentaria a dúvida jurídica.

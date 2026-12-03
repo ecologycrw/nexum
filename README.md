@@ -49,4 +49,4 @@ Para relatar uma vulnerabilidade, veja [SECURITY.md](SECURITY.md).
 
 ## Aviso
 
-O Nexum é um projeto independente, sem afiliação com a Webzen, com o OpenMU ou com qualquer outra empresa ou marca. MU Online é uma marca da Webzen. **Nenhum asset da Webzen faz parte deste repositório:** nem modelos, nem texturas, nem sons, nem tabelas de dados. Eles também não são distribuídos com o jogo, nem convertidos: o dev só distribui os assets que tem direito de distribuir ([ADR 0041](docs/adr/0041-assets-por-conta-do-dev.md)).
+O Nexum é um projeto independente, sem afiliação com outras empresas, com o OpenMU ou com qualquer outra empresa ou marca.

@@ -87,7 +87,7 @@ flowchart LR
 - [ ] Nenhum nome de variável, comentário ou estrutura foi copiado do MuMain. Nomes de arquivos, pacotes e campos de formato do jogo podem aparecer, porque são o objeto de estudo.
 - [ ] Constantes numéricas (tamanhos, offsets, tempos) vêm de uma spec, com a fonte citada lá.
 - [ ] Se usei código ou XML do OpenMU, mantive o aviso da licença MIT.
-- [ ] Nenhum asset da Webzen entrou no commit.
+- [ ] Nenhum asset do MuMain entrou no commit.
 - [ ] Quando a spec não bastou, a pergunta foi para a central antes de implementar.
 
 ## Definição de pronto

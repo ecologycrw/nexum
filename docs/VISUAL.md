@@ -18,8 +18,9 @@ O modo Classic é o padrão de referência de cada fatia de render. Nele, o ligh
 ## De onde vêm as referências
 
 - **O original é uma caixa preta.** A imagem de referência de uma cena é capturada **rodando** o MuMain, que tem captura sem janela e socket de automação. O código dele nunca é aberto (sala limpa).
-- **As imagens com a arte do jogo ficam fora do repositório** ([ADR 0041](adr/0041-assets-por-conta-do-dev.md)). No repositório ficam só os parâmetros das cenas (mapa, posição, câmera, hora) e as tolerâncias.
-- **As provas das fatias usam conteúdo próprio** (malhas simples, texturas geradas, um mapa pequeno), que fica em `Content/`. Essas imagens podem entrar no repositório, porque não têm nada da Webzen.
+- **As imagens com a arte do jogo ficam fora do repositório público** ([ADR 0041](adr/0041-assets-por-conta-do-dev.md)). No repositório ficam só os parâmetros das cenas (mapa, posição, câmera, hora) e as tolerâncias.
+- **As provas das fatias podem usar o conteúdo do jogo já convertido** pelo `muimport` para os formatos da engine. Ele fica no cache, em `cache/mu/`, no computador do dev e fora do Git ([ADR 0042](adr/0042-conversao-offline-pelo-dev.md)), e nem ele nem as imagens feitas com ele entram no repositório público.
+- **Os testes da CI usam conteúdo próprio** (malhas simples, texturas geradas, um mapa pequeno), que fica em `Content/` e é versionado.
 
 ## Cenas de paridade
 

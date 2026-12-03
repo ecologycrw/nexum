@@ -12,7 +12,7 @@ marco: M1
 
 No fim desta fatia, o `muimport` lê os modelos e as texturas da sua instalação do jogo, sem mudar nada nela, e grava tudo nos formatos da engine, numa pasta só sua (o cache). No fim, ele mostra um relatório com o que foi convertido, o que foi recusado e por quê. Ele também exporta qualquer modelo convertido para glTF, e você abre o arquivo no Blender para ver o modelo com os ossos, as animações e as texturas.
 
-É a primeira fatia do M1 e ataca a parte mais arriscada dele: os formatos e a cifra. O `MuClient` ainda não desenha os modelos, e a janela continua com o cartão de teste. A fatia também ensina as checagens a reconhecer as ferramentas de cada jogo ([TD-0042](../../docs/TECH_DEBT.md)) e traz três correções pequenas já aceitas (P-0021, P-0023 e P-0024).
+É a primeira fatia do M1 e ataca a parte mais arriscada dele: os formatos e a cifra. O `MuClient` ainda não desenha os modelos, e a janela continua com o cartão de teste. A fatia também ensina as checagens a reconhecer as ferramentas de cada jogo ([TD-0041](../../docs/TECH_DEBT.md)) e traz três correções pequenas já aceitas (P-0021, P-0023 e P-0024).
 
 ## Decisões desta fatia
 
@@ -41,7 +41,7 @@ Estes pontos pedem o seu "sim" junto com a spec. Cada um traz a opção recomend
 4. **As texturas sem compressão e sem mipmaps, por enquanto.** O [ADR 0042](../../docs/adr/0042-conversao-offline-pelo-dev.md) pede as duas coisas. A compressão BCn perde qualidade, e só dá para medir essa perda comparando imagens, a partir do M3. Os mipmaps (cópias menores, para uso à distância) também esperam esse desenho. Vira item provisório, com destino no M3. Até lá, cada textura fica com o tamanho cheio: no máximo 4 MiB cada uma, sem o marcador `MUX`. Com as 7.647 texturas esperadas, o limite teórico é de uns 30 GiB, e o tamanho real deve ficar bem abaixo. O seu disco C: tem 168 GB livres. O comando `muimport check` mostra o tamanho real **antes** de gravar, e, se ele passar de 10 GiB, eu paro e trago opções.
 5. **A organização do `MuImport`.** Ela parte da sugestão da [P-0026](../../docs/PROPOSALS.md), dentro do formato dos módulos ([ADR 0022](../../docs/adr/0022-organizacao-do-repositorio.md)). As áreas `Formats` (com `Crypto`, `Model` e `Texture`), `Convert`, `Output` e `Report` ficam dentro de `Public/MuImport/` e `Private/`, e os testes, em `Tests/`. A árvore está no [plano](plan.md#a-organização-do-muimport).
 6. **As travas.** A fatia muda duas:
-   - **`scripts/checks/`:** as checagens `architecture`, `terms`, `cpp-rules` e `structure` passam a conhecer `Games/<Jogo>/Tools/` (TD-0042). A `architecture` também passa a conhecer os donos das bibliotecas novas. A `docs` procura as etiquetas dos critérios também nos testes em Python e em CMake (P-0024). O resto de `Games/` continua com as regras de hoje. Sem isso, as checagens recusariam o importador só por ele citar os formatos originais, e ninguém impediria o jogo de depender dele;
+   - **`scripts/checks/`:** as checagens `architecture`, `terms`, `cpp-rules` e `structure` passam a conhecer `Games/<Jogo>/Tools/` (TD-0041). A `architecture` também passa a conhecer os donos das bibliotecas novas. A `docs` procura as etiquetas dos critérios também nos testes em Python e em CMake (P-0024). O resto de `Games/` continua com as regras de hoje. Sem isso, as checagens recusariam o importador só por ele citar os formatos originais, e ninguém impediria o jogo de depender dele;
    - **`vcpkg.json`:** as três bibliotecas.
 7. **Os arquivos reais.** Só o `muimport` os lê, e só `.bmd`, `.OZJ` e `.OZT`. O caminho da sua pasta entra na linha de comando e nunca no repositório. Dos outros arquivos, o `muimport` só olha o nome, o tamanho e a data, sem abrir nenhum. Isso serve para contar cada extensão e para provar que a instalação não mudou. O cache fica em `cache/mu/`, dentro da pasta do Nexum, que o `.gitignore` já deixa fora do Git.
 8. **Duas ferramentas oficiais da Khronos, baixadas uma vez.** A Khronos cria os formatos glTF e KTX2. Quero baixar, do GitHub dela, o `ktx` (KTX-Software 4.4.2) e o glTF Validator (2.0.0-dev.3.10), para conferir alguns arquivos gerados.
@@ -57,7 +57,7 @@ Estes pontos pedem o seu "sim" junto com a spec. Cada um traz a opção recomend
 
 ## Escopo
 
-- **As checagens** ([TD-0042](../../docs/TECH_DEBT.md)), antes do código do importador, com os dois trechos antigos que o item cita.
+- **As checagens** ([TD-0041](../../docs/TECH_DEBT.md)), antes do código do importador, com os dois trechos antigos que o item cita.
 - **As três correções:** P-0021, P-0023 e P-0024.
 - **Peças da engine, sem nada do MU:**
   - `Engine/Core`: a matemática (GLM), o SHA-256 e a leitura e a escrita de bytes com limites;
@@ -157,7 +157,7 @@ Estes pontos pedem o seu "sim" junto com a spec. Cada um traz a opção recomend
   - a [ARCHITECTURE](../../docs/ARCHITECTURE.md), com as ferramentas de cada jogo nas garantias das invariantes, e a [CONVENTIONS](../../docs/CONVENTIONS.md);
   - as páginas novas `assets`, com os três formatos byte a byte, `mu-assets` e `muimport`, e as páginas `core` e `platform`;
   - o guia de desenvolvimento, o [THIRD_PARTY](../../docs/THIRD_PARTY.md) e o [glossário](../../docs/GLOSSARY.md);
-  - o [TECH_DEBT](../../docs/TECH_DEBT.md), sem o TD-0042 e com os itens provisórios novos, cada um com destino;
+  - o [TECH_DEBT](../../docs/TECH_DEBT.md), sem o TD-0041 e com os itens provisórios novos, cada um com destino;
   - as [propostas](../../docs/PROPOSALS.md), com o resultado da P-0021, da P-0023 e da P-0024 e, se aprovados, os destinos novos das decisões 9 e 10.
 
 ## Paridade
@@ -166,7 +166,7 @@ A fatia não mede um nível novo. Ela prepara o **P2 (visual clássico)**: a lei
 
 ## Prova visual
 
-Não se aplica: a janela do `MuClient` continua com o cartão de teste da fatia 0, e a prova visual dele continua valendo. Os modelos são conferidos no Blender (CA-16). As imagens desse teste têm a arte do jogo e ficam fora do repositório.
+Não se aplica: a janela do `MuClient` continua com o cartão de teste da fatia 0, e a prova visual dele continua valendo. Os modelos são conferidos no Blender (CA-16). As imagens desse teste ficam fora do repositório público.
 
 ## Como o dono testa
 

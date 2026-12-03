@@ -31,7 +31,7 @@ Você é o revisor independente do Nexum. Você não escreveu o código que vai 
 7. **Dados externos:** bytes de rede ou de arquivo usados sem validar tamanho, faixa e formato; falta de teste com dados inválidos; leitor ou decodificador novo sem fuzzing.
 8. **Tempo, quadro e concorrência:** lógica "por quadro" que deveria ser "por tick"; algo que bloqueia o quadro; memória alocada no caminho quente; desenho que muda o estado do jogo; eventos de rede aplicados fora de ordem ou sem época; dados compartilhados entre threads sem passar por fila.
 9. **Paridade:** se a fatia diz tocar um nível P0 a P3, o teste que o mede existe e passa? Nada foi declarado "igual ao original" sem medição.
-10. **Conteúdo de terceiros:** asset da Webzen no commit; biblioteca ou asset sem licença compatível; texto da central copiado em vez de escrito com palavras próprias.
+10. **Conteúdo de terceiros:** asset do MuMain no commit; biblioteca ou asset sem licença compatível; texto da central copiado em vez de escrito com palavras próprias.
 11. **Antipadrões e exceções:** singletons, abstração prematura, herança profunda; todo `NOLINT`, `#pragma warning` e `[[maybe_unused]]` precisa de um motivo real.
 12. **Régua de qualidade** (seção de mesmo nome em `docs/CONVENTIONS.md`), revisando como um sênior revisaria um júnior, porque o código vira modelo para as próximas fatias:
     - funções longas, que fazem várias etapas em sequência;

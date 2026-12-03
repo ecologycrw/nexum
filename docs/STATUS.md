@@ -9,7 +9,7 @@ atualizado-em: 2026-12-01
 
 ## Agora
 
-**Fatia 3 em andamento: o importador de modelos e texturas** ([spec](../specs/0003-importador/spec.md) e [plano](../specs/0003-importador/plan.md)), na branch `fatia/0003-importador`. O `muimport` vai ler os modelos e as texturas da instalação do jogo, gravar o cache da engine e exportar glTF, com fuzzing, ainda sem desenhar. É a primeira fatia do M1. Ela também ajusta as checagens para as ferramentas de cada jogo ([TD-0042](TECH_DEBT.md)), na primeira tarefa, e traz a P-0021, a P-0023 e a P-0024.
+**Fatia 3 em andamento: o importador de modelos e texturas** ([spec](../specs/0003-importador/spec.md) e [plano](../specs/0003-importador/plan.md)), na branch `fatia/0003-importador`. O `muimport` vai ler os modelos e as texturas da instalação do jogo, gravar o cache da engine e exportar glTF, com fuzzing, ainda sem desenhar. É a primeira fatia do M1. Ela também ajusta as checagens para as ferramentas de cada jogo ([TD-0041](TECH_DEBT.md)), na primeira tarefa, e traz a P-0021, a P-0023 e a P-0024.
 
 O dono aprovou a spec em 2026-12-01, com as 10 decisões: a recusa da versão `0x0E` (ADR 0045), as três bibliotecas (`libjpeg-turbo`, `glm` e `cgltf`), os três formatos do cache (ADR 0044), as texturas sem compressão nem mipmaps até o M3, a organização do `MuImport`, as duas travas (`scripts/checks/` e `vcpkg.json`), o uso dos arquivos reais, o download das duas ferramentas da Khronos, a P-0004 com o TD-0019 na primeira fatia do M1 que desenhar modelos e os destinos das três pendências sem prazo ou com o prazo vencido. A central basta para a fatia, sem perguntas abertas.
 
@@ -17,13 +17,13 @@ O dono aprovou a spec em 2026-12-01, com as 10 decisões: a recusa da versão `0
 
 **A troca da cópia da spec de referência** ([P-0025](PROPOSALS.md)) está na `main` ([PR #13](https://github.com/ecologycrw/nexum/pull/13)). A cópia passou para a versão `f200d26` da central, e o hash foi conferido. Os ADRs 0036 a 0039 substituem os 0008, 0016, 0019 e 0031, e o [ADR 0040](adr/0040-pasta-de-dados-do-modulo-mu.md) trata da pasta de dados do módulo MU. As decisões próprias do Nexum e a ordem do roteiro continuam iguais.
 
-**A consolidação da [P-0026](PROPOSALS.md)** está na `main` ([PR #14](https://github.com/ecologycrw/nexum/pull/14)): o dev de cada jogo prepara os assets e só distribui os que tem direito de distribuir ([ADR 0041](adr/0041-assets-por-conta-do-dev.md) e [ADR 0042](adr/0042-conversao-offline-pelo-dev.md)), e o `MuImport` fica em `Games/MuOnline/Tools/` ([ADR 0043](adr/0043-ferramentas-de-cada-jogo.md)). As checagens são ajustadas na primeira tarefa da fatia 3, antes do código do importador ([TD-0042](TECH_DEBT.md)).
+**A consolidação da [P-0026](PROPOSALS.md)** está na `main` ([PR #14](https://github.com/ecologycrw/nexum/pull/14)): o dev de cada jogo prepara os assets e só distribui os que tem direito de distribuir ([ADR 0041](adr/0041-assets-por-conta-do-dev.md) e [ADR 0042](adr/0042-conversao-offline-pelo-dev.md)), e o `MuImport` fica em `Games/MuOnline/Tools/` ([ADR 0043](adr/0043-ferramentas-de-cada-jogo.md)). As checagens são ajustadas na primeira tarefa da fatia 3, antes do código do importador ([TD-0041](TECH_DEBT.md)).
 
 As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo) e 2 (a gravação e o replay, [PR #12](https://github.com/ecologycrw/nexum/pull/12)) estão na `main`, assim como as três faxinas da documentação (PRs #7, #9 e #10). Com a fatia 2, a parte 1 do M2 está feita ([ADR 0032](adr/0032-rede-antes-do-importador.md)). A conta de máquina é, por enquanto, a `lemuria-ci-dev` ([TD-0009](TECH_DEBT.md)).
 
 ## Próxima ação
 
-1. `/implementar` da fatia 3: a lista de tarefas, o PR em rascunho logo depois dela e a primeira tarefa, as checagens ([TD-0042](TECH_DEBT.md)).
+1. `/implementar` da fatia 3: a lista de tarefas, o PR em rascunho logo depois dela e a primeira tarefa, as checagens ([TD-0041](TECH_DEBT.md)).
 2. Antes da fatia que animar os monstros, o dono leva à central a escolha dos 20 monstros do M1 e as exceções de velocidade e de modo de fim de cada um (agentes `formatos` e `render`). A fatia 3 não depende disso.
 3. Em paralelo, sem pressa: levar à central o bloco 3 (as pontas soltas da IV.12 e do Apêndice G). A data do front matter, que também estava nele, já foi corrigida na central.
 4. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
@@ -74,11 +74,11 @@ Nenhum.
 | 2026-11-27 | Teste do dono da fatia 2: tudo passou, os passos do report e a CI verde nos 10 checks |
 | 2026-11-27 | Retrospectiva da fatia 2: a próxima é a fatia 3, o importador do M1. A escada de erros não trouxe regra nova: o campo que o MSVC deixou passar foi pego pela CI do PR em rascunho (P-0019), e o teste de recusa sem o motivo exato, terceira ocorrência, virou a P-0023 (rever os testes de antes da regra), porque uma busca no texto não distingue um `Result` de um `std::optional`. A P-0021, a P-0023 e a P-0024 foram aceitas para a fatia 3, e a P-0022 para a parte 2 do M2. A P-0015 e a P-0018 ficaram como aplicadas, e o TD-0009 passou para o M1 |
 | 2026-12-01 | O dono fez o squash merge do PR #12: a fatia 2 está na `main` |
-| 2026-12-01 | A pedido do dono, a cópia da spec de referência foi trocada pela versão `f200d26` (P-0025). O dono aceitou as 4 recomendações: o `.att` na parte 2 do M2, os áudios copiados sem recodificar, a pasta `Games/MuOnline/Data/` só para JSON próprio e o limite dos números de animação. Entraram os ADRs 0036 a 0040 e o TD-0041. A `libvorbis` e a `libogg` ficaram só como candidatas |
+| 2026-12-01 | A pedido do dono, a cópia da spec de referência foi trocada pela versão `f200d26` (P-0025). O dono aceitou as 4 recomendações: o `.att` na parte 2 do M2, os áudios copiados sem recodificar, a pasta `Games/MuOnline/Data/` só para JSON próprio e o limite dos números de animação. Entraram os ADRs 0036 a 0040. A `libvorbis` e a `libogg` ficaram só como candidatas |
 | 2026-12-01 | O dono fez o squash merge do PR #13: a spec de referência na versão `f200d26` está na `main` |
-| 2026-12-01 | A pedido do dono, a P-0026 foi consolidada: os assets por conta do dev de cada jogo, sem distribuir os da Webzen, e o `MuImport` em `Games/MuOnline/Tools/`. Entraram os ADRs 0041 a 0043 e o TD-0042. As checagens ficam para a primeira tarefa da fatia 3. A auditoria geral não foi feita |
+| 2026-12-01 | A pedido do dono, a P-0026 foi consolidada: os assets por conta do dev de cada jogo, e o `MuImport` em `Games/MuOnline/Tools/`. Entraram os ADRs 0041 a 0043 e o TD-0041. As checagens ficam para a primeira tarefa da fatia 3. A auditoria geral não foi feita |
 | 2026-12-01 | O dono fez o squash merge do PR #14: a P-0026 está na `main` |
-| 2026-12-01 | Conferência da documentação depois do PR #14, a pedido do dono, por assunto e sem a auditoria geral: 5 trechos corrigidos, com o "sim" dele, no STATUS, no TD-0041 (a consulta ao advogado também inclui marca, nomes e outros conteúdos), no VISUAL e no README da referência |
+| 2026-12-01 | Conferência da documentação depois do PR #14, a pedido do dono, por assunto e sem a auditoria geral: 5 trechos corrigidos, com o "sim" dele, no STATUS, no VISUAL e no README da referência |
 | 2026-12-01 | O dono fez o squash merge do PR #15: as 5 correções da documentação estão na `main` |
 | 2026-12-01 | A pedido do dono, a IA leu os 111 arquivos `.md` inteiros e os comparou com o código, sem a auditoria formal do `/consolidar`. Com o "sim" do dono, 13 correções foram aplicadas, e o `/planejar` passou a procurar também as propostas aceitas que ainda faltam fazer |
 | 2026-12-01 | O dono fez o squash merge do PR #16: as 13 correções e a busca de propostas aceitas no `/planejar` estão na `main` |

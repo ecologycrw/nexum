@@ -32,7 +32,7 @@ O dono decidiu pôr o `MuImport` em `Games/MuOnline/Tools/` e deixar o `PacketGe
 
 - Cada jogo fica com as próprias ferramentas. Isso facilita separar os jogos em repositórios próprios, se o dono decidir isso no M7 (P-0001).
 - O que o jogo e as ferramentas usam juntos, como as definições dos formatos do cache, fica nas camadas, e não nas ferramentas. Essas definições ficam em `Engine/Assets`.
-- **As checagens ainda não conhecem a pasta nova.** A `terms` e a `cpp-rules` a tratam como o resto de `Games/` e não liberam o que as ferramentas podem usar. A `architecture` e a `structure` ainda não conferem as regras novas. As quatro são ajustadas, com testes e a aprovação do dono, na primeira tarefa da fatia 3, antes do código do importador ([TD-0042](../TECH_DEBT.md)). Até lá, essas regras dependem da revisão.
+- **As checagens ainda não conhecem a pasta nova.** A `terms` e a `cpp-rules` a tratam como o resto de `Games/` e não liberam o que as ferramentas podem usar. A `architecture` e a `structure` ainda não conferem as regras novas. As quatro são ajustadas, com testes e a aprovação do dono, na primeira tarefa da fatia 3, antes do código do importador ([TD-0041](../TECH_DEBT.md)). Até lá, essas regras dependem da revisão.
 
 ## Alternativas consideradas
 

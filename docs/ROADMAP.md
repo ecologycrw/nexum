@@ -20,7 +20,7 @@
 
 ## Agora
 
-- **Fatia 3, o importador de modelos e texturas** (M1): [spec](../specs/0003-importador/spec.md). O `muimport` lê os modelos e as texturas da instalação do jogo, grava o cache da engine e exporta glTF, com fuzzing, ainda sem desenhar. Antes do código do importador, as checagens passam a conhecer as ferramentas de cada jogo ([TD-0042](TECH_DEBT.md)). A fatia traz também três correções pequenas ([P-0021](PROPOSALS.md), [P-0023](PROPOSALS.md) e [P-0024](PROPOSALS.md)). É a primeira fatia do M1.
+- **Fatia 3, o importador de modelos e texturas** (M1): [spec](../specs/0003-importador/spec.md). O `muimport` lê os modelos e as texturas da instalação do jogo, grava o cache da engine e exporta glTF, com fuzzing, ainda sem desenhar. Antes do código do importador, as checagens passam a conhecer as ferramentas de cada jogo ([TD-0041](TECH_DEBT.md)). A fatia traz também três correções pequenas ([P-0021](PROPOSALS.md), [P-0023](PROPOSALS.md) e [P-0024](PROPOSALS.md)). É a primeira fatia do M1.
 
 ## Próximas
 
@@ -47,7 +47,6 @@ Antes da Fase 2, um ADR novo responde por escrito:
 1. A arquitetura aguentou? Qual decisão precisa mudar?
 2. Qual é a velocidade real de entrega, e o que ela diz sobre a Fase 2?
 3. A paridade P0–P2 foi atingida? Onde não foi, por quê?
-4. Seguir com o conteúdo do MU, ou usar a engine e o kit para outro jogo do gênero?
 
 ## Depois
 
