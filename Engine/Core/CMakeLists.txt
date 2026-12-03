@@ -2,6 +2,8 @@ nexum_add_library(nexum_core
     ALIAS Nexum::Core
     SOURCES
         Private/Assert.cpp
+        Private/ByteReader.cpp
+        Private/ByteWriter.cpp
         Private/FrameArena.cpp
         Private/Image.cpp
         Private/Rgba8.cpp
