@@ -45,7 +45,8 @@ class CppRulesTests(TempRepositoryTest):
 
     def test_the_system_rand_is_refused_everywhere(self) -> None:
         for path in ("Engine/Core/Private/A.cpp", "Engine/Platform/Private/A.cpp", "Games/MuOnline/Private/A.cpp",
-                     "Tools/MuImport/Private/A.cpp", "tests/architecture/OtherGame/A.cpp"):
+                     "Tools/PacketGen/Private/A.cpp", "Games/MuOnline/Tools/MuImport/Private/A.cpp",
+                     "tests/architecture/OtherGame/A.cpp"):
             for code in ("rand()", "std::srand(1)"):
                 with self.subTest(path=path, code=code):
                     self.assert_refused(self.findings_for(f"void f() {{ {code}; }}\n", path), "INV-07")
@@ -64,9 +65,32 @@ class CppRulesTests(TempRepositoryTest):
 
     def test_time_and_tools_may_read_the_system_clock(self) -> None:
         code = "auto Now() { return std::chrono::steady_clock::now(); }\n"
-        for path in ("Engine/Time/Private/A.cpp", "Tools/MuImport/Private/A.cpp"):
+        for path in ("Engine/Time/Private/A.cpp", "Tools/PacketGen/Private/A.cpp"):
             with self.subTest(path=path):
                 self.assertEqual(self.findings_for(code, path), [])
+                (self.root / path).unlink()
+
+    def test_the_tools_of_each_game_may_read_the_system_clock(self) -> None:
+        """[0003-CA-01] The rules of the tools hold in Games/<Game>/Tools/ too (ADR 0043)."""
+        code = (
+            "auto Now() { return std::chrono::steady_clock::now(); }\n"
+            "auto Day() { return std::chrono::system_clock::now(); }\n"
+        )
+        for path in ("Games/MuOnline/Tools/MuImport/Private/App/A.cpp", "Games/MuOnline/Tools/MuImport/Tests/ATest.cpp",
+                     "Games/OtherGame/Tools/Packer/Public/Packer/A.hpp"):
+            with self.subTest(path=path):
+                self.assertEqual(self.findings_for(code, path), [])
+                (self.root / path).unlink()
+
+    def test_the_rest_of_the_game_cannot_read_the_system_clock(self) -> None:
+        """[0003-CA-01] Only that exact folder: the game and look-alike folders keep the engine's clocks (INV-05)."""
+        code = "auto Now() { return std::chrono::steady_clock::now(); }\n"
+        for path in ("Games/MuOnline/Private/A.cpp", "Games/MuOnline/Private/Tools/A.cpp",
+                     "Games/MuOnline/App/Tools/A.cpp", "Games/MuOnline/tools/MuImport/A.cpp",
+                     "Games/MuOnline/ToolsExtra/A.cpp", "Games/Tools/A.cpp"):
+            with self.subTest(path=path):
+                self.assertEqual(self.messages_for(code, path),
+                                 [f"[cpp-rules] {path}: line 1: time must come from the engine's clocks (INV-05)"])
                 (self.root / path).unlink()
 
     def test_the_tests_of_the_time_module_cannot_read_the_system_clock(self) -> None:
@@ -74,7 +98,8 @@ class CppRulesTests(TempRepositoryTest):
         self.assert_refused(self.findings_for(code, "Engine/Time/Tests/ATest.cpp"), "INV-05")
 
     def test_reinterpreting_bytes_is_refused(self) -> None:
-        for path in ("Engine/Core/Private/A.cpp", "Games/MuOnline/Private/A.cpp", "Tools/MuImport/Private/A.cpp"):
+        for path in ("Engine/Core/Private/A.cpp", "Games/MuOnline/Private/A.cpp", "Tools/PacketGen/Private/A.cpp",
+                     "Games/MuOnline/Tools/MuImport/Private/A.cpp"):
             with self.subTest(path=path):
                 self.assert_refused(self.findings_for("auto p = reinterpret_cast<const H*>(bytes);\n", path), "INV-12")
 
@@ -85,9 +110,28 @@ class CppRulesTests(TempRepositoryTest):
                 self.assert_refused(self.findings_for("void f() { throw 1; }\n", path), "INV-14")
 
     def test_offline_tools_and_the_tests_folder_may_throw(self) -> None:
-        for path in ("Tools/MuImport/Private/A.cpp", "tests/support/A.cpp"):
+        for path in ("Tools/PacketGen/Private/A.cpp", "tests/support/A.cpp"):
             with self.subTest(path=path):
                 self.assertEqual(self.findings_for("void f() { throw 1; }\n", path), [])
+                (self.root / path).unlink()
+
+    def test_the_tools_of_each_game_may_throw(self) -> None:
+        """[0003-CA-01] Exceptions are allowed in Games/<Game>/Tools/, which never enters the player build (INV-14)."""
+        for path in ("Games/MuOnline/Tools/MuImport/Private/Formats/Model/A.cpp",
+                     "Games/MuOnline/Tools/MuImport/Tests/ATest.cpp", "Games/OtherGame/Tools/Packer/Private/A.cpp"):
+            with self.subTest(path=path):
+                self.assertEqual(self.findings_for("void f() { throw 1; }\n", path), [])
+                (self.root / path).unlink()
+
+    def test_the_rest_of_the_game_cannot_throw(self) -> None:
+        """[0003-CA-01] Only that exact folder: the game and look-alike folders keep returning a Result (INV-14)."""
+        for path in ("Games/MuOnline/App/Private/Main.cpp", "Games/MuOnline/Private/Tools/A.cpp",
+                     "Games/MuOnline/tools/MuImport/A.cpp", "Games/MuOnline/ToolsExtra/A.cpp", "Games/Tools/A.cpp",
+                     "Engine/Core/Tools/A.cpp"):
+            with self.subTest(path=path):
+                self.assertEqual(self.messages_for("void f() { throw 1; }\n", path),
+                                 [f"[cpp-rules] {path}: line 1: exceptions never leave a runtime module: "
+                                  "return a Result (INV-14)"])
                 (self.root / path).unlink()
 
     def test_comments_and_strings_are_ignored(self) -> None:
@@ -99,7 +143,8 @@ class CppRulesTests(TempRepositoryTest):
 
     def test_rules_also_apply_to_programs_and_tests(self) -> None:
         for path in ("Games/MuOnline/App/Private/Main.cpp", "Engine/Core/Tests/ATest.cpp",
-                     "Kit/GridRpg/Private/A.cpp", "tests/architecture/ATest.cpp", "Tools/MuImport/Private/A.cpp"):
+                     "Kit/GridRpg/Private/A.cpp", "tests/architecture/ATest.cpp", "Tools/PacketGen/Private/A.cpp",
+                     "Games/MuOnline/Tools/MuImport/Private/A.cpp"):
             with self.subTest(path=path):
                 self.assert_refused(self.findings_for("int* a = new int(1);\n", path), "'new' is forbidden")
 
