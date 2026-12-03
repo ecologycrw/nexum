@@ -16,7 +16,10 @@
     },
     "asio",
     "tl-expected",
-    "doctest"
+    "doctest",
+    "glm",
+    "libjpeg-turbo",
+    "cgltf"
   ],
   "features": {
     "profiler": {
