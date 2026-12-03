@@ -5,7 +5,9 @@ nexum_add_tests(nexum_core_tests
         FrameArenaTest.cpp
         HandlePoolTest.cpp
         ImageTest.cpp
+        MathTest.cpp
         ResultTest.cpp
+        Sha256Test.cpp
         VersionTest.cpp
     DEPS Nexum::Core)
 
