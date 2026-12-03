@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <span>
+#include <vector>
 
 #include "Nexum/Core/Image.hpp"
 #include "Nexum/Core/Result.hpp"
@@ -37,7 +38,12 @@ struct PngSize {
 // Reads a PNG held in memory, with the same checks as LoadPng.
 [[nodiscard]] core::Result<core::Image> DecodePng(std::span<const std::byte> bytes);
 
-// Writes an RGBA image as a PNG file, replacing the file if it exists. An empty image is refused.
+// Writes an RGBA image as a PNG file, replacing the file if it exists. An empty image, or one wider or taller
+// than kMaxPngSide, is refused.
 [[nodiscard]] core::Result<void> SavePng(const core::Image& image, const std::filesystem::path& path);
+
+// Writes an RGBA image as the bytes of a PNG file, held in memory, with the same limits as SavePng: for a PNG
+// that goes inside another file, such as the textures of a glTF.
+[[nodiscard]] core::Result<std::vector<std::byte>> EncodePng(const core::Image& image);
 
 } // namespace nexum::platform

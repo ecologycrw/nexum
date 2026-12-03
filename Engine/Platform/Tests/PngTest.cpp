@@ -10,6 +10,7 @@
 #include <string>
 #include <system_error>
 #include <utility>
+#include <vector>
 
 #include "Nexum/Core/Image.hpp"
 #include "Nexum/Core/Rgba8.hpp"
@@ -19,6 +20,7 @@
 using nexum::core::Image;
 using nexum::core::Rgba8;
 using nexum::platform::DecodePng;
+using nexum::platform::EncodePng;
 using nexum::platform::kMaxPngSide;
 using nexum::platform::LoadPng;
 using nexum::platform::ReadPngSize;
@@ -80,6 +82,15 @@ void WriteBytes(const std::filesystem::path& file, std::span<const unsigned char
     for (const unsigned char byte : bytes) {
         output.put(static_cast<char>(byte));
     }
+}
+
+std::vector<std::byte> ReadBytes(const std::filesystem::path& file) {
+    std::ifstream input(file, std::ios::binary);
+    std::vector<std::byte> bytes;
+    for (char byte = 0; input.get(byte);) {
+        bytes.push_back(static_cast<std::byte>(byte));
+    }
+    return bytes;
 }
 
 } // namespace
@@ -167,6 +178,56 @@ TEST_CASE("an empty image or one above the size limit is not written") {
                                            " pixels, and it must be between 1 and 16384 pixels on each side");
     }
     CHECK_FALSE(std::filesystem::exists(folder / "image.png"));
+}
+
+TEST_CASE("[0003-CA-13] a PNG written in memory gives back the exact pixels") {
+    // The reading is checked against a file made outside the Nexum (kKnownPng), so a channel swapped on the
+    // way out would show here.
+    const Image written = MakeTestImage();
+
+    const auto encoded = EncodePng(written);
+    REQUIRE_MESSAGE(encoded.has_value(), (encoded ? "" : encoded.error().message));
+    const auto size = ReadPngSize(*encoded);
+    REQUIRE(size.has_value());
+    CHECK(size->width == 3);
+    CHECK(size->height == 2);
+    const auto read = DecodePng(*encoded);
+    REQUIRE_MESSAGE(read.has_value(), (read ? "" : read.error().message));
+    CHECK(*read == written);
+}
+
+TEST_CASE("[0003-CA-13] a PNG written in memory has the bytes of the PNG file") {
+    const std::filesystem::path file = FreshFolder("in_memory") / "image.png";
+    const Image image = MakeTestImage();
+    REQUIRE(SavePng(image, file).has_value());
+
+    const auto encoded = EncodePng(image);
+    REQUIRE(encoded.has_value());
+    const std::vector<std::byte> saved = ReadBytes(file);
+    CHECK(encoded->size() == saved.size());
+    CHECK(std::ranges::equal(*encoded, saved));
+}
+
+TEST_CASE("[0003-CA-13] an empty image or one above the size limit is not written in memory") {
+    for (const auto& [width, height] : {std::pair<std::uint32_t, std::uint32_t>{0, 0},
+                                        std::pair<std::uint32_t, std::uint32_t>{kMaxPngSide + 1, 1},
+                                        std::pair<std::uint32_t, std::uint32_t>{1, kMaxPngSide + 1}}) {
+        CAPTURE(width);
+        CAPTURE(height);
+        const auto encoded = EncodePng(Image(width, height));
+        REQUIRE_FALSE(encoded.has_value());
+        CHECK(encoded.error().message ==
+              "cannot write the PNG file in memory: the image is " + std::to_string(width) + "x" +
+                  std::to_string(height) + " pixels, and it must be between 1 and 16384 pixels on each side");
+    }
+
+    // The largest side is still written.
+    const auto widest = EncodePng(Image(kMaxPngSide, 1));
+    REQUIRE_MESSAGE(widest.has_value(), (widest ? "" : widest.error().message));
+    const auto size = ReadPngSize(*widest);
+    REQUIRE(size.has_value());
+    CHECK(size->width == kMaxPngSide);
+    CHECK(size->height == 1);
 }
 
 TEST_CASE("[0001-CA-10] a small PNG file that declares a huge image is refused by its header") {

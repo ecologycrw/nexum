@@ -174,6 +174,38 @@ private:
     return core::Image::FromPixels(width, height, std::move(pixels));
 }
 
+// A surface of SDL with the pixels of the image, ready for SDL to write. An image outside the limit is
+// refused before any memory is asked for it.
+[[nodiscard]] core::Result<Surface> SurfaceOf(const core::Image& image, const std::string& file) {
+    const std::uint32_t width = image.Width();
+    const std::uint32_t height = image.Height();
+    if (!FitsTheLimit(width, height)) {
+        return core::MakeError("cannot write the PNG file " + file + ": the image is " +
+                               SizeText(width, height) + " pixels, and it must be between 1 and " +
+                               std::to_string(kMaxPngSide) + " pixels on each side");
+    }
+
+    Surface surface{
+        SDL_CreateSurface(static_cast<int>(width), static_cast<int>(height), SDL_PIXELFORMAT_RGBA32)};
+    if (!surface) {
+        return core::MakeError("could not prepare the PNG file " + file + ": " + SDL_GetError());
+    }
+    {
+        const SurfaceLock lock{surface.get()};
+        if (!lock.Locked()) {
+            return core::MakeError("could not prepare the PNG file " + file + ": " + SDL_GetError());
+        }
+        const std::span<const core::Rgba8> source = image.Pixels();
+        auto* destination = static_cast<std::byte*>(surface->pixels);
+        const auto pitch = static_cast<std::size_t>(surface->pitch);
+        for (std::size_t row = 0; row < height; ++row) {
+            const std::span<const core::Rgba8> line = source.subspan(row * width, width);
+            std::memcpy(destination + (row * pitch), line.data(), line.size_bytes());
+        }
+    }
+    return surface;
+}
+
 } // namespace
 
 core::Result<PngSize> ReadPngSize(std::span<const std::byte> header) {
@@ -215,36 +247,39 @@ core::Result<core::Image> DecodePng(std::span<const std::byte> bytes) {
 
 core::Result<void> SavePng(const core::Image& image, const std::filesystem::path& path) {
     const std::string file = ToUtf8(path);
-    const std::uint32_t width = image.Width();
-    const std::uint32_t height = image.Height();
-    if (!FitsTheLimit(width, height)) {
-        return core::MakeError("cannot write the PNG file " + file + ": the image is " +
-                               SizeText(width, height) + " pixels, and it must be between 1 and " +
-                               std::to_string(kMaxPngSide) + " pixels on each side");
-    }
-
-    const Surface surface{
-        SDL_CreateSurface(static_cast<int>(width), static_cast<int>(height), SDL_PIXELFORMAT_RGBA32)};
+    const auto surface = SurfaceOf(image, file);
     if (!surface) {
-        return core::MakeError("could not prepare the PNG file " + file + ": " + SDL_GetError());
+        return tl::unexpected(surface.error());
     }
-    {
-        const SurfaceLock lock{surface.get()};
-        if (!lock.Locked()) {
-            return core::MakeError("could not prepare the PNG file " + file + ": " + SDL_GetError());
-        }
-        const std::span<const core::Rgba8> source = image.Pixels();
-        auto* destination = static_cast<std::byte*>(surface->pixels);
-        const auto pitch = static_cast<std::size_t>(surface->pitch);
-        for (std::size_t row = 0; row < height; ++row) {
-            const std::span<const core::Rgba8> line = source.subspan(row * width, width);
-            std::memcpy(destination + (row * pitch), line.data(), line.size_bytes());
-        }
-    }
-    if (!SDL_SavePNG(surface.get(), file.c_str())) {
+    if (!SDL_SavePNG(surface->get(), file.c_str())) {
         return core::MakeError("could not write the PNG file " + file + ": " + SDL_GetError());
     }
     return {};
+}
+
+core::Result<std::vector<std::byte>> EncodePng(const core::Image& image) {
+    const std::string file = "in memory";
+    const auto surface = SurfaceOf(image, file);
+    if (!surface) {
+        return tl::unexpected(surface.error());
+    }
+    // A stream of SDL that grows as it is written. Its memory belongs to it and goes away with it, so the
+    // bytes are copied out before it closes.
+    const Stream stream{SDL_IOFromDynamicMem()};
+    if (!stream) {
+        return core::MakeError("could not prepare the PNG file " + file + ": " + SDL_GetError());
+    }
+    if (!SDL_SavePNG_IO(surface->get(), stream.get(), false)) {
+        return core::MakeError("could not write the PNG file " + file + ": " + SDL_GetError());
+    }
+    const Sint64 size = SDL_GetIOSize(stream.get());
+    const auto* memory = static_cast<const std::byte*>(SDL_GetPointerProperty(
+        SDL_GetIOProperties(stream.get()), SDL_PROP_IOSTREAM_DYNAMIC_MEMORY_POINTER, nullptr));
+    if (size <= 0 || memory == nullptr) {
+        return core::MakeError("could not take the bytes of the PNG file " + file + ": " + SDL_GetError());
+    }
+    const std::span<const std::byte> written(memory, static_cast<std::size_t>(size));
+    return std::vector<std::byte>(written.begin(), written.end());
 }
 
 } // namespace nexum::platform
