@@ -59,6 +59,7 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **2026-12-03, entre a T02 e a T03:** "Em outra sessão (eu abro)". A T03 começa numa sessão nova, aberta pelo dono; lá, o aviso automático da CI (Auto-fix) do PR #17 precisa ser ligado de novo.
 - **2026-12-03, antes da T03, na sessão nova:** "Sim, começar". A T03 foi feita nesta sessão, e o aviso automático da CI (Auto-fix) do PR #17 foi ligado de novo nela.
 - **2026-12-03, entre a T03 e a T04:** "Nesta sessão". A T04 foi feita na mesma sessão da T03.
+- **2026-12-03, entre a T04 e a T05:** "Em sessão nova". A T05 começa numa sessão nova, aberta pelo dono; lá, o aviso automático da CI (Auto-fix) do PR #17 precisa ser ligado de novo.
 
 ## Bloqueios
 
@@ -83,5 +84,6 @@ Achados do revisor e o que foi feito com cada um, uma linha por achado. Preenchi
 - **Onde parou (2026-12-03):** T01 a T04 feitas e enviadas ao [PR #17](https://github.com/ecologycrw/nexum/pull/17), em rascunho. A próxima é a T05.
 - **A CI do macOS na fila do GitHub:** desde a T01, os jobs do macOS às vezes são cancelados depois de 15 minutos sem máquina ("The job was not acquired by Runner of type hosted", falta de capacidade do GitHub), sem rodar nenhum passo. Na T01 e na T03 caíram os dois; na T02, só o `release (macos)`. Linux e Windows passaram em todas. Confira os do macOS no PR antes do `/fechar`.
 - **A sabotagem da T04 abre uma janela no Windows** por até 30 s, que fecha sozinha. Avise o dono antes de repetir algo assim.
+- **Para a T05 (P-0023):** a evidência da [P-0023](../../docs/PROPOSALS.md) já lista as 8 conferências de antes da regra que só olham se um `Result` falhou: o contador errado da cifra (`ClientCodecTest.cpp`), a senha longa demais (`PacketExamplesTest.cpp`), o mapa pronto antes dos dados do personagem (`SessionTest.cpp`), quatro da arena do quadro (`FrameArenaTest.cpp`) e o depósito sem espaço (`HandlePoolTest.cpp`). A lista completa dos testes de recusa das fatias 0 e 1, com `Result` ou `std::optional`, vai no corpo do commit e no report. A T05 não mexe em trava, a não ser que algum teste de recusa esteja em `tests/architecture/` ou `tests/hooks/`.
 - **As travas pelo terminal:** a `guard-bash` bloqueia qualquer mudança numa trava pelo terminal. Use a ferramenta de edição, que pede a confirmação do dono.
 - **A sabotagem das checagens** roda na memória, com um script na pasta temporária da sessão que troca a função no módulo e roda os testes; nenhum arquivo da trava é mexido. O resultado vai no corpo do commit.
