@@ -60,6 +60,28 @@ constexpr std::array<unsigned char, 71> kKnownPng = {
     0x00, 0x00, 0x00, 0x49, 0x45, 0x4E, 0x44, 0xAE, 0x42, 0x60, 0x82,
 };
 
+// The input found by the fuzzing of the PNG reader (also the seed
+// FuzzSeeds/LoadPng/chunk-longer-than-file.bin): 1x9 pixels and an IDAT chunk, then, at byte 59, a second
+// IDAT chunk that declares 1 GiB (0x40000000) and has only 17 bytes. SDL asked for 2 GiB before it saw that
+// the data was missing.
+constexpr std::array<unsigned char, 84> kChunkLongerThanFile = {
+    0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, 0x00, 0x00, 0x00, 0x0D, 0x49, 0x48, 0x44, 0x52, 0x00,
+    0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x09, 0x08, 0x06, 0x00, 0x00, 0x00, 0xF4, 0x22, 0x7F, 0x8A, 0x00,
+    0x00, 0x00, 0x0E, 0x49, 0x44, 0x41, 0x54, 0x78, 0xDA, 0x63, 0xF8, 0xCF, 0xC0, 0x42, 0x0D, 0x00, 0x00,
+    0x43, 0x00, 0x03, 0x7E, 0x6A, 0x81, 0x32, 0xE1, 0x40, 0x00, 0x00, 0x00, 0x49, 0x44, 0x41, 0x54, 0x78,
+    0xDA, 0x63, 0xF8, 0xCF, 0xC0, 0x42, 0x0D, 0x00, 0x00, 0x43, 0x00, 0x03, 0x7E, 0x45, 0x4E, 0x44,
+};
+
+// Where the IEND chunk of kKnownPng starts: its length, its type and its CRC take the last 12 bytes.
+constexpr std::size_t kKnownPngEndChunk = 59;
+
+void WriteBytes(const std::filesystem::path& file, std::span<const unsigned char> bytes) {
+    std::ofstream output(file, std::ios::binary);
+    for (const unsigned char byte : bytes) {
+        output.put(static_cast<char>(byte));
+    }
+}
+
 } // namespace
 
 TEST_CASE("[0000-CA-07] a PNG file made elsewhere is read with its channels in order") {
@@ -202,4 +224,34 @@ TEST_CASE("[0001-CA-10] a PNG in memory is read like a file") {
     CHECK(read->Width() == 2);
     CHECK(read->Height() == 1);
     CHECK(read->At(0, 0) == Rgba8{.r = 255, .g = 0, .b = 0, .a = 255});
+}
+
+TEST_CASE("a PNG chunk that declares more bytes than the file has is refused before SDL reads it") {
+    const auto decoded = DecodePng(std::as_bytes(std::span(kChunkLongerThanFile)));
+    REQUIRE_FALSE(decoded.has_value());
+    CHECK(decoded.error().message == "the PNG file in memory has a chunk at byte 59 that declares 1073741824 "
+                                     "bytes, but only 17 bytes follow its type, the CRC of 4 bytes included");
+
+    const std::filesystem::path file = FreshFolder("long_chunk") / "long.png";
+    WriteBytes(file, kChunkLongerThanFile);
+    const auto read = LoadPng(file);
+    REQUIRE_FALSE(read.has_value());
+    CHECK(read.error().message == "the PNG file " + Utf8(file) +
+                                      " has a chunk at byte 59 that declares 1073741824 bytes, but only 17 "
+                                      "bytes follow its type, the CRC of 4 bytes included");
+}
+
+TEST_CASE("a PNG file must reach its IEND chunk, with every byte of it") {
+    const auto bytes = std::as_bytes(std::span(kKnownPng));
+
+    const auto without_end = DecodePng(bytes.first(kKnownPngEndChunk));
+    REQUIRE_FALSE(without_end.has_value());
+    CHECK(without_end.error().message == "the PNG file in memory ends before its IEND chunk");
+
+    // IEND has no data: only its CRC follows the type, and here it lacks its last byte.
+    const auto cut_crc = DecodePng(bytes.first(kKnownPng.size() - 1));
+    REQUIRE_FALSE(cut_crc.has_value());
+    CHECK(cut_crc.error().message ==
+          "the PNG file in memory has a chunk at byte 59 that declares 0 bytes, but "
+          "only 3 bytes follow its type, the CRC of 4 bytes included");
 }

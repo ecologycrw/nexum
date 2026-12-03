@@ -29,7 +29,9 @@ struct PngSize {
 // Reads a PNG file into an RGBA image, whatever the format inside the file. SDL reads it (plan of slice 0,
 // item 5): the approved images of the visual proof and the captures of the Nexum itself. Never a file of the
 // original game (INV-08). The size comes from the header first, and an image wider or taller than kMaxPngSide
-// is refused before SDL reads the pixels, so a small file cannot ask for a huge amount of memory.
+// is refused before SDL reads the pixels, so a small file cannot ask for a huge amount of memory. For the
+// same reason, a file whose chunk declares more bytes than the file has left, or that ends before its IEND
+// chunk, is refused before SDL reads it.
 [[nodiscard]] core::Result<core::Image> LoadPng(const std::filesystem::path& path);
 
 // Reads a PNG held in memory, with the same checks as LoadPng.
