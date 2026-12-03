@@ -57,6 +57,14 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 
 ## Processadas
 
+### P-0027: trocar a cópia da spec de referência pela versão da central de 2026-12-03
+- Origem: feedback do dono, em 2026-12-03, e o hook do início da sessão ("a spec de referencia mudou na central")
+- Tipo: doc (a cópia em `docs/referencia/` é uma trava)
+- Evidência: o dono atualizou a spec na central e pediu para consolidar a troca da cópia na hora.
+- Prioridade sugerida: alta
+- Status: aceita
+- Destino: aplicada na branch `fatia/0003-importador`, a pedido do dono. Depois da troca, o hook do início da sessão confirmou que a cópia é igual à da central, e o hash novo está no [README da referência](referencia/README.md). Nenhum ADR novo foi preciso.
+
 ### P-0026: os assets por conta do dev de cada jogo, e o `MuImport` em `Games/MuOnline/Tools/`
 - Origem: feedback do dono, em 2026-12-01, depois do merge do PR #13 e antes do `/planejar` da fatia 3
 - Tipo: decisão (pede ADRs e mudanças em travas)

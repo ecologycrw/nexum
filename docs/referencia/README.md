@@ -10,10 +10,10 @@ A cópia não é editada. Ela é a fonte das decisões que o projeto adotou, e m
 | Item | Valor |
 |---|---|
 | Origem | central de conhecimento do dono, `docs/specs/arquitetura/especificacao-engine-propria-caminho-b.md` |
-| Data da cópia | 2026-11-20, trocada em 2026-11-25 e em 2026-12-01 |
-| Versão na central | commit `f200d26`, com `atualizado: 2026-12-01` no front matter; o hash abaixo identifica o texto |
+| Data da cópia | 2026-11-20, trocada em 2026-11-25, em 2026-12-01 e em 2026-12-03 |
+| Versão na central | a de 2026-12-03, com `atualizado: 2026-12-01` no front matter; o hash abaixo identifica o texto |
 | Base analisada pela spec | Server (OpenMU) `b53c704c6` e Client (MuMain) `c405ae907` |
-| SHA-256 do texto (finais de linha LF) | `8f2641e7f39e48fe62a26063a25625360ed428e5c737a2db395fe6a78db49b22` |
+| SHA-256 do texto (finais de linha LF) | `cf2117724a3bfecf2630bc51901cdd07aeb6df5a142d3dc4ffd66006662c69ca` |
 | Status na central | proposta |
 
 O hook do início da sessão compara este hash com a versão atual da spec na central. Se forem diferentes, ele avisa, e a atualização da cópia vira uma proposta para o dono decidir.
@@ -27,6 +27,7 @@ Quando a spec muda na central e o dono aprova, a cópia é trocada inteira, sem 
 | 2026-11-20 | O Enhanced foi reescrito a partir da doc oficial do MuMain: os 7 recursos, os ambientes por mapa, o defeito do D3D12, o Classic sem MSAA e o áudio 3D como opção à parte (0.3, I.5, I.12, D-04, D-09, D-12, IV.9.1, IV.9.7, IV.13, IV.17, V.2.3, M14, Partes VII e VIII, Apêndice A) | Os ADRs [0029](../adr/0029-sdl3-e-sdl-gpu.md), [0030](../adr/0030-render-forward-classic-e-enhanced.md) e [0031](../adr/0031-audio-paridade-primeiro-e-audio-3d.md) substituem os 0004, 0009 e 0012 |
 | 2026-11-25 | A central corrigiu, em 2026-11-22, o que a spec dizia do `.att` (1 ou 2 bytes por célula) e da regra de bloqueio do A\* (I.3.2 e I.3.3), e ligou a IV.15.1 à spec de protocolo nova, com uma nota sobre os 13 passos | Nenhuma decisão mudou, e nenhum ADR novo foi preciso. A cópia foi trocada pela proposta P-0011 |
 | 2026-12-01 | As versões `1b314af` e `f200d26` trouxeram os formatos dos modelos, das texturas e das alturas, as tabelas por etapas, os dados de animação, os sons e músicas, o catálogo próprio de sons, as candidatas para o Ogg Vorbis, a mão direita e a ordem de Euler (I.3, I.6, I.7.2, I.10, I.11, I.12, D-08, D-12, D-16, D-19, III.2, IV.5, IV.9.3, IV.10, IV.13, M1, M4, M7, Parte VIII, Apêndices A, D e G) | Os ADRs [0036](../adr/0036-conversao-offline-por-etapas.md), [0037](../adr/0037-dados-do-jogo-e-animacoes.md), [0038](../adr/0038-convencoes-mao-direita-e-euler.md) e [0039](../adr/0039-audio-com-catalogo-proprio.md) substituem os 0008, 0016, 0019 e 0031. O [ADR 0040](../adr/0040-pasta-de-dados-do-modulo-mu.md) trata da pasta de dados do módulo MU. A cópia foi trocada pela proposta P-0025 |
+| 2026-12-03 | Ajustes de texto feitos pelo dono na central | Nenhuma decisão do Nexum mudou, e nenhum ADR novo foi preciso. A cópia foi trocada pela proposta P-0027 |
 
 ## Como ler a cópia
 
