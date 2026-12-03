@@ -59,7 +59,7 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **2026-12-03, entre a T02 e a T03:** "Em outra sessão (eu abro)". A T03 começa numa sessão nova, aberta pelo dono; lá, o aviso automático da CI (Auto-fix) do PR #17 precisa ser ligado de novo.
 - **2026-12-03, antes da T03, na sessão nova:** "Sim, começar". A T03 foi feita nesta sessão, e o aviso automático da CI (Auto-fix) do PR #17 foi ligado de novo nela.
 - **2026-12-03, entre a T03 e a T04:** "Nesta sessão". A T04 foi feita na mesma sessão da T03.
-- **2026-12-03, entre a T04 e a T05:** "Em sessão nova". A T05 começa numa sessão nova, aberta pelo dono; lá, o aviso automático da CI (Auto-fix) do PR #17 precisa ser ligado de novo.
+- **2026-12-03, entre a T04 e a T05:** "Em sessão nova". A T05 começa numa sessão nova, aberta pelo dono; lá, o aviso automático da CI (Auto-fix) do PR #17 precisa ser ligado de novo. Depois, "Sim, desligue": o aviso foi desligado na sessão da T03 e da T04, para só a sessão nova cuidar do PR.
 
 ## Bloqueios
 
