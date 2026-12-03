@@ -1,0 +1,72 @@
+# Tarefas da fatia 3
+
+Este arquivo é a memória entre sessões: quem chegar depois lê aqui o que foi feito e continua daqui. Por isso ele é curto. O detalhe de cada tarefa vai para a mensagem do commit, e as provas, para o report.
+
+Legenda: `[ ]` pendente · `[~]` em andamento · `[x]` concluída · `[!]` bloqueada
+
+Cada tarefa tem a primeira linha no formato abaixo, que o hook do início da sessão lê, e no máximo 2 linhas depois dela: o resultado em uma frase e o commit.
+
+- [ ] T01: A pasta das ferramentas de cada jogo nas checagens (TD-0041, trava `scripts/checks/`): a função única do `repository.py`, que compara as partes do caminho, a exceção da `terms` só em `Games/<Jogo>/Tools/`, com o comentário do `forbidden_terms.txt`, e a `cpp-rules` aceitando `throw` e os relógios do sistema ali (CA-01). Verificação: testes `[0003-CA-01]` das checagens, com a sabotagem, e todas as checagens no repositório.
+- [ ] T02: A `architecture` e a `structure` com as ferramentas de cada jogo (TD-0041, trava `scripts/checks/`): ferramentas e jogos descobertos pelas pastas e pelos `CMakeLists.txt`, `Tools/` sem depender de um jogo, os donos da `libjpeg-turbo`, da `cgltf` e da GLM, o formato das ferramentas dos jogos e o bloco `if(NEXUM_AUTHORING)`; a docstring cita o ADR 0041, os exemplos de `Tools/MuImport` mudam, e sai o TD-0041 (CA-01). Verificação: testes `[0003-CA-01]`, com a sabotagem, e todas as checagens no repositório.
+- [ ] T03: A `docs` procura as etiquetas nos testes `.py` (docstring, pelo `ast`) e `.cmake` (comentário só dela) de `tests/`, `Tests/` e `scripts/checks/tests/` (P-0024, trava `scripts/checks/`) (CA-04). Verificação: testes `[0003-CA-04]` em `test_docs_check.py`, com a sabotagem.
+- [ ] T04: As falhas como texto num arquivo comum de `tests/support`, usado pelo `DoctestMain.cpp` e pelo `FuzzSeedMain.cpp`, e o teste da semente que falha de propósito, com limite de 30 s (P-0021) (CA-02). Verificação: o teste `[0003-CA-02]` no `verify` e a CI nos 3 sistemas.
+- [ ] T05: Os testes de recusa das fatias 0 e 1 (P-0023): a lista de cada um, com `Result` ou `std::optional`, e o motivo exato nos que devolvem `Result`, com a sabotagem onde houver risco real (CA-03). Verificação: `verify`; a lista vai no corpo do commit e no report.
+- [ ] T06: O ADR 0044 (os três formatos do cache, o KTX2 sem a KTX-Software e as texturas sem compressão nem mipmaps até o M3, com o item provisório) e o ADR 0045 (a recusa da `0x0E`), com o índice dos ADRs (CA-17). Verificação: a checagem `docs` no `verify`.
+- [ ] T07: As bibliotecas (trava `vcpkg.json`): `libjpeg-turbo`, `glm` e `cgltf`, com as licenças lidas nos pacotes instalados e o THIRD_PARTY (com a `zlib` e a `libspng`); no CMake, a `libjpeg-turbo` e a `cgltf` só dentro de `if(NEXUM_AUTHORING)`, e a GLM só pelos cabeçalhos (CA-01, CA-17). Verificação: `verify`, com o build de jogador.
+- [ ] T08: `Nexum/Core/Math.hpp` (os nomes da engine para a GLM) e o `Sha256` escrito à mão, com os valores de teste publicados (CA-08). Verificação: `verify`.
+- [ ] T09: O `ByteReader` e o `ByteWriter` do Core, em little-endian, com os limites conferidos antes de cada acesso (CA-08). Verificação: `verify`, com a sabotagem nos limites.
+- [ ] T10: O `EncodePng` (`Engine/Platform`), que grava um PNG na memória com os limites do `SavePng` (CA-13). Verificação: testes `[0003-CA-13]` no `verify`.
+- [ ] T11: O módulo `Engine/Assets` e o modelo `.nxmodel` versão 1: a escrita, a leitura com cada recusa do plano e o motivo exato, os bytes fixos e o alvo de fuzzing `nexum_assets_model` (CA-08, CA-14). Verificação: `verify`, com as sementes e a sabotagem.
+- [ ] T12: A textura `.ktx2`: a escrita, a leitura só do subconjunto do plano, os 332 bytes da textura de 2 × 2 e o alvo `nexum_assets_texture` (CA-10, CA-14). Verificação: `verify`, com as sementes e a sabotagem.
+- [ ] T13: O índice `cache.nxindex` versão 1: a escrita, a leitura com as regras dos caminhos e da ordem, e o alvo `nexum_assets_cache_index` (CA-11, CA-14). Verificação: `verify`, com as sementes e a sabotagem.
+- [ ] T14: O esqueleto do `MuImport` (os alvos dentro de `if(NEXUM_AUTHORING)` e o `muimport_tests`), a cifra de mapa e a abertura do `.bmd` (`Formats/Crypto`): as versões `0x0A` e `0x0C`, a recusa da `0x0E`, "não é modelo" sem `BMD` e os vetores da central (CA-05). Verificação: testes `[0003-CA-05]` no `verify`, com a sabotagem.
+- [ ] T15: A leitura do corpo do modelo (`Formats/Model`): a estrutura, os limites antes de reservar memória, as conferências, o infinito e o NaN, e os casos incomuns com e sem aviso (CA-05, CA-06). Verificação: testes `[0003-CA-05]` e `[0003-CA-06]` no `verify`, com a sabotagem.
+- [ ] T16: As marcas dos materiais (`Mu/Assets/MaterialTags.hpp`) e a leitura das letras do nome, a exceção `mu_rgb_lights.jpg`, o prefixo `hid` e os nomes fora do ASCII com `%XX` (CA-07). Verificação: testes `[0003-CA-07]` com os exemplos do plano.
+- [ ] T17: A conversão do modelo (`Convert`): os dois ossos de cada vértice, um vértice por combinação, os clipes com quaternions (`Rz × Ry × Rx`) e ângulos de Euler, a trava da raiz e as ações sem chaves, com as contas em `double` (CA-07). Verificação: testes `[0003-CA-07]` no `verify`.
+- [ ] T18: A pose de uma chave (`Output/KeyPose`): a pose dos três ossos e a normal num osso diferente, com os exemplos do plano, os 5 erros de pose e os 3 de normal, e o aviso da normal aproximada (0,1°) (CA-07, CA-13). Verificação: testes `[0003-CA-07]` no `verify`.
+- [ ] T19: O alvo de fuzzing `muimport_model`, que lê, converte, grava e lê de novo, com as sementes próprias (CA-14). Verificação: as sementes no `verify`.
+- [ ] T20: O marcador `MUX`, a leitura do `.OZT`, o recorte por transparência e o aumento até potência de 2, com os exemplos da central (CA-09). Verificação: testes `[0003-CA-09]` no `verify`, com a sabotagem nos limites.
+- [ ] T21: A leitura do `.OZJ` com a `libjpeg-turbo` em `Private/Formats/Texture`: o cabeçalho primeiro, a parada no primeiro aviso, o cálculo mais preciso, os limites e a recusa de CMYK e YCCK (CA-09). Verificação: testes `[0003-CA-09]` no `verify`, com a sabotagem.
+- [ ] T22: A conversão das texturas para o KTX2 e os alvos `muimport_ozj` e `muimport_ozt`, com as sementes próprias (CA-09, CA-10, CA-14). Verificação: `verify`, com as sementes.
+- [ ] T23: As opções e o comando `check` (`App`): a lista ordenada, sem seguir links de pasta, só as três extensões abertas, o limite de 128 MiB, um arquivo por vez, os nomes do cache, as colisões e o tamanho que o cache teria, sem gravar nada (CA-11). Verificação: testes `[0003-CA-11]` numa instalação sintética.
+- [ ] T24: O comando `import`: o cache e o índice por último, o reaproveitamento, a limpeza só dentro do cache, a recusa do cache dentro ou acima da instalação e a impressão da instalação no começo e no fim (CA-11). Verificação: testes `[0003-CA-11]`, com a sabotagem na proteção dos caminhos.
+- [ ] T25: O relatório (`Report`): o resumo no terminal, o `import-report.txt`, as contagens do CA-15, os arquivos não abertos por extensão, os reaproveitados e os códigos de saída 0, 1 e 2 (CA-12). Verificação: testes `[0003-CA-12]` no `verify`.
+- [ ] T26: O comando `export` (`Output/GltfExport`): o `.glb` com os eixos, a pose de referência, as normais, as animações, os materiais, as texturas em PNG pelas pastas de `--textures` e as malhas `hid` de fora; o `muimport_gltf_tests` com a `cgltf` (CA-13). Verificação: testes `[0003-CA-13]` no `verify`.
+- [ ] T27: Os arquivos reais: o `check` primeiro (acima de 10 GiB ou de 15 minutos, eu paro), as duas importações, as contagens e a repetição do CA-15 (CA-15). Verificação: manual, com os números no corpo do commit, sem o caminho da pasta.
+- [ ] T28: As ferramentas da Khronos (decisão 8): as licenças e os tamanhos antes de baixar, o `ktx validate` nas amostras e o glTF Validator no modelo sintético e nos três modelos; o Blender fica para o teste do dono (CA-10, CA-16). Verificação: manual, registrada no report.
+- [ ] T29: A documentação: ARCHITECTURE, CONVENTIONS, as páginas `assets`, `mu-assets`, `muimport`, `core` e `platform`, o guia de desenvolvimento, o glossário, o TECH_DEBT e as propostas (P-0021, P-0023 e P-0024) (CA-17). Verificação: checagens `docs` e `structure` no `verify`.
+
+## Etapas
+
+Depois das tarefas, cada etapa do ciclo marca a sua linha quando termina, com a data e, na revisão, o commit. O hook do início da sessão lê esta lista para dizer a etapa e o próximo passo (`docs/WORKFLOW.md`).
+
+- [ ] Revisão (`/revisar`)
+- [ ] Fechamento (`/fechar`)
+- [ ] Teste do dono
+- [ ] Retrospectiva (`/retrospectiva`)
+
+## Decisões do dono
+
+Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o que mudou e por quê. Nenhuma decisão do dono fica só no meio do texto de uma tarefa.
+
+- **2026-12-03, antes da lista de tarefas:** "Sim, começar". O `/implementar` começou na mesma sessão do `/situacao`.
+
+## Bloqueios
+
+*(nenhum)*
+
+## Prova visual
+
+Não se aplica: a janela do `MuClient` continua com o cartão de teste da fatia 0. Os modelos são conferidos no Blender (CA-16).
+
+## Revisão
+
+Achados do revisor e o que foi feito com cada um, uma linha por achado. Preenchido pelo `/revisar`.
+
+## Notas para a próxima sessão
+
+- **Os arquivos reais:** só o `muimport` e os testes dele os leem, e só `.bmd`, `.OZJ` e `.OZT`. Os arquivos de texto da pasta podem ser do MuMain e nunca são abertos. O caminho da pasta nunca entra num arquivo do projeto, num commit ou no report. O dono dá o caminho na T27.
+- **As travas:** a T01, a T02 e a T03 mudam `scripts/checks/`, e a T07 muda o `vcpkg.json` (decisão 6 da spec). Cada mudança ainda pede a confirmação do dono na hora.
+- **Os itens provisórios do plano** entram no TECH_DEBT na tarefa que os cria: as texturas sem compressão (T06), a pose no `MuImport` (T18), o fuzzing de 60 s (T19), um núcleo só (T24) e a busca das texturas só nas pastas pedidas (T26).
+- **Downloads:** as ferramentas da Khronos (T28) só depois de dizer ao dono os tamanhos e as licenças.
+- O `script.py` solto na pasta principal é do dono e nunca entra num commit.

@@ -1,7 +1,7 @@
 ---
 id: 0003
 titulo: O importador de modelos e texturas
-status: aprovada
+status: em-andamento
 aprovada-em: 2026-12-01
 marco: M1
 ---

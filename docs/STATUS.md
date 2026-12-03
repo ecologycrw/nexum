@@ -2,7 +2,7 @@
 fase: em-andamento
 spec-atual: 0003
 branch: fatia/0003-importador
-atualizado-em: 2026-12-01
+atualizado-em: 2026-12-03
 ---
 
 # Status
@@ -23,7 +23,7 @@ As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo) e 2 (a gravação e 
 
 ## Próxima ação
 
-1. `/implementar` da fatia 3: a lista de tarefas, o PR em rascunho logo depois dela e a primeira tarefa, as checagens ([TD-0041](TECH_DEBT.md)).
+1. `/implementar` da fatia 3, a partir da T01, as checagens ([TD-0041](TECH_DEBT.md)). A [lista de tarefas](../specs/0003-importador/tasks.md) tem 29 tarefas, e o PR fica em rascunho desde ela.
 2. Antes da fatia que animar os monstros, o dono leva à central a escolha dos 20 monstros do M1 e as exceções de velocidade e de modo de fim de cada um (agentes `formatos` e `render`). A fatia 3 não depende disso.
 3. Em paralelo, sem pressa: levar à central o bloco 3 (as pontas soltas da IV.12 e do Apêndice G). A data do front matter, que também estava nele, já foi corrigida na central.
 4. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
