@@ -54,6 +54,7 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **2026-12-03, antes da lista de tarefas:** "Sim, começar". O `/implementar` começou na mesma sessão do `/situacao`.
 - **2026-12-03, antes da T01:** "Nesta sessão" e "Sim, ligue". A T01 foi feita nesta sessão, e o aviso automático da CI (Auto-fix) do PR #17 foi ligado nesta sessão.
 - **2026-12-03, antes da T02:** "Nesta sessão". A T02 foi feita nesta sessão.
+- **2026-12-03, entre a T02 e a T03:** "Em outra sessão (eu abro)". A T03 começa numa sessão nova, aberta pelo dono; lá, o aviso automático da CI (Auto-fix) do PR #17 precisa ser ligado de novo.
 
 ## Bloqueios
 
@@ -73,4 +74,7 @@ Achados do revisor e o que foi feito com cada um, uma linha por achado. Preenchi
 - **As travas:** a T01, a T02 e a T03 mudam `scripts/checks/`, e a T07 muda o `vcpkg.json` (decisão 6 da spec). Cada mudança ainda pede a confirmação do dono na hora.
 - **Os itens provisórios do plano** entram no TECH_DEBT na tarefa que os cria: as texturas sem compressão (T06), a pose no `MuImport` (T18), o fuzzing de 60 s (T19), um núcleo só (T24) e a busca das texturas só nas pastas pedidas (T26).
 - **Downloads:** as ferramentas da Khronos (T28) só depois de dizer ao dono os tamanhos e as licenças.
-- **Os testes em Python** levam a etiqueta no começo da docstring (`"""[0003-CA-01] ..."""`). A `docs` só passa a lê-las na T03.
+- **Os testes em Python** levam a etiqueta no começo da docstring (`"""[0003-CA-01] ..."""`). A `docs` só passa a lê-las na T03. Os testes da própria `docs` (`test_docs_check.py`) têm etiquetas dentro de textos de exemplo, que não podem contar.
+- **Onde parou (2026-12-03):** T01 e T02 feitas e enviadas ao [PR #17](https://github.com/ecologycrw/nexum/pull/17), em rascunho; a CI da T01 ficou verde. A próxima é a T03.
+- **As travas pelo terminal:** a `guard-bash` bloqueia qualquer mudança numa trava pelo terminal. Use a ferramenta de edição, que pede a confirmação do dono.
+- **A sabotagem das checagens** roda na memória, com um script na pasta temporária da sessão que troca a função no módulo e roda os testes; nenhum arquivo da trava é mexido. O resultado vai no corpo do commit.
