@@ -1,8 +1,11 @@
 """Keeps the repository organized: required files, module layout, file names, the licenses of the libraries,
-and no file of the original game in the repository.
+no tool in the player build, and no file of the original game in the repository.
 
 The rules come from docs/adr/0022-organizacao-do-repositorio.md, docs/adr/0023-arquivos-e-includes-em-pascalcase.md,
-docs/adr/0021-repositorio-publico-mit.md and docs/adr/0020-conteudo-original-e-distribuicao.md.
+docs/adr/0021-repositorio-publico-mit.md, docs/adr/0041-assets-por-conta-do-dev.md and
+docs/adr/0043-ferramentas-de-cada-jogo.md. The tools live in Tools/ and in Games/<Game>/Tools/; both follow the
+layout of the modules, the tools of a game with their headers in Public/<Tool>, and the top-level CMakeLists.txt
+adds every tool only inside the if(NEXUM_AUTHORING) block (INV-02).
 """
 
 from __future__ import annotations
@@ -40,6 +43,12 @@ _RETIRED_FOLDERS = {
     "source": "use Engine, Kit, Games or Tools",
     "tools": "use scripts/ for the scripts or Tools/ for the C++ tools",
 }
+_AUTHORING = "NEXUM_AUTHORING"
+_OUTSIDE_AUTHORING = (
+    "the tool enters the build outside the if(NEXUM_AUTHORING) block: no tool enters the player build (INV-02)"
+)
+_CMAKE_COMMENT = re.compile(r"#[^\n]*")
+_CMAKE_COMMAND = re.compile(r"\b(?P<command>\w+)\s*\((?P<arguments>[^()]*)\)")
 _CPP_NAME = re.compile(r"^[A-Z][A-Za-z0-9]*\.(cpp|hpp)$")
 _MODULE_NAME = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 _REGISTERED_LIBRARY = re.compile(r"^\|\s*`(?P<name>[^`]+)`\s*\|(?P<license>[^|]*)\|", re.MULTILINE)
@@ -139,13 +148,43 @@ def _check_modules(root: Path, findings: list[Finding]) -> None:
             _check_module(parent, module, top_level, findings, needs_public=True)
 
 
+def tool_entries(top_level: str) -> tuple[set[str], set[str]]:
+    """The folders the top-level CMakeLists.txt adds inside an if(NEXUM_AUTHORING) block, and those it adds elsewhere.
+
+    Only the exact condition counts, and never in an else() or elseif() branch of it. A block nested inside it, such
+    as if(WIN32), stays inside it.
+    """
+    inside: set[str] = set()
+    outside: set[str] = set()
+    branches: list[bool] = []
+    for match in _CMAKE_COMMAND.finditer(_CMAKE_COMMENT.sub("", top_level)):
+        command = match.group("command").lower()
+        arguments = match.group("arguments").strip()
+        if command == "if":
+            branches.append(arguments == _AUTHORING)
+        elif command in ("elseif", "else") and branches:
+            branches[-1] = False
+        elif command == "endif" and branches:
+            branches.pop()
+        elif command == "add_subdirectory":
+            folder = arguments.split()[0].strip('"') if arguments else ""
+            (inside if any(branches) else outside).add(folder)
+    return inside, outside
+
+
 def _check_tools(root: Path, findings: list[Finding]) -> None:
     top_level = _top_level(root)
     for module in _modules(root, _TOOL_FOLDER):
-        _check_module(_TOOL_FOLDER, module, top_level, findings, needs_public=False)
+        _check_module(_TOOL_FOLDER, module, top_level, findings, needs_public=False, is_tool=True)
+    for game in _modules(root, "Games"):
+        parent = f"Games/{game.name}/{_TOOL_FOLDER}"
+        for module in _modules(root, parent):
+            _check_module(parent, module, top_level, findings, needs_public=True, is_tool=True)
 
 
-def _check_module(parent: str, module: Path, top_level: str, findings: list[Finding], needs_public: bool) -> None:
+def _check_module(
+    parent: str, module: Path, top_level: str, findings: list[Finding], needs_public: bool, is_tool: bool = False
+) -> None:
     where = f"{parent}/{module.name}"
     if not _MODULE_NAME.match(module.name):
         findings.append(Finding(NAME, where, "modules must be named in PascalCase"))
@@ -157,7 +196,13 @@ def _check_module(parent: str, module: Path, top_level: str, findings: list[Find
     headers = include_root(parent, module.name)
     if needs_public and not _has_exact_folder(module, "Public", *headers):
         findings.append(Finding(NAME, where, f"public headers must live in Public/{'/'.join(headers)}"))
-    if f"add_subdirectory({where})" not in top_level:
+    if is_tool:
+        inside, outside = tool_entries(top_level)
+        if where in outside:
+            findings.append(Finding(NAME, where, _OUTSIDE_AUTHORING))
+        elif where not in inside:
+            findings.append(Finding(NAME, where, "the module is not added to the top-level CMakeLists.txt"))
+    elif f"add_subdirectory({where})" not in top_level:
         findings.append(Finding(NAME, where, "the module is not added to the top-level CMakeLists.txt"))
     if not any(iter_files(module / "Tests", "Test.cpp")):
         findings.append(Finding(NAME, where, "the module needs tests in its Tests folder"))

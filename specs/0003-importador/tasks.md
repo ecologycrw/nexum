@@ -8,7 +8,8 @@ Cada tarefa tem a primeira linha no formato abaixo, que o hook do início da ses
 
 - [x] T01: A pasta das ferramentas de cada jogo nas checagens (TD-0041, trava `scripts/checks/`): a função única do `repository.py`, que compara as partes do caminho, a exceção da `terms` só em `Games/<Jogo>/Tools/`, com o comentário do `forbidden_terms.txt`, e a `cpp-rules` aceitando `throw` e os relógios do sistema ali (CA-01). Verificação: testes `[0003-CA-01]` das checagens, com a sabotagem, e todas as checagens no repositório.
   - O `is_game_tool` compara as partes do caminho; a `terms` aceita `; allowed: Games/<Game>/Tools` só nos 7 nomes de formatos, e a `cpp-rules` libera relógios e `throw` nas duas pastas de ferramentas; 12 casos novos, com 2 sabotagens. Commit: este.
-- [ ] T02: A `architecture` e a `structure` com as ferramentas de cada jogo (TD-0041, trava `scripts/checks/`): ferramentas e jogos descobertos pelas pastas e pelos `CMakeLists.txt`, `Tools/` sem depender de um jogo, os donos da `libjpeg-turbo`, da `cgltf` e da GLM, o formato das ferramentas dos jogos e o bloco `if(NEXUM_AUTHORING)`; a docstring cita o ADR 0041, os exemplos de `Tools/MuImport` mudam, e sai o TD-0041 (CA-01). Verificação: testes `[0003-CA-01]`, com a sabotagem, e todas as checagens no repositório.
+- [x] T02: A `architecture` e a `structure` com as ferramentas de cada jogo (TD-0041, trava `scripts/checks/`): ferramentas e jogos descobertos pelas pastas e pelos `CMakeLists.txt`, `Tools/` sem depender de um jogo, os donos da `libjpeg-turbo`, da `cgltf` e da GLM, o formato das ferramentas dos jogos e o bloco `if(NEXUM_AUTHORING)`; a docstring cita o ADR 0041, os exemplos de `Tools/MuImport` mudam, e sai o TD-0041 (CA-01). Verificação: testes `[0003-CA-01]`, com a sabotagem, e todas as checagens no repositório.
+  - A `architecture` acha jogos, ferramentas, cabeçalhos e alvos pelas pastas e pelo CMake, sem lista à mão, e a `structure` exige cada ferramenta só dentro do `if(NEXUM_AUTHORING)`; saiu o TD-0041; 20 casos novos, com 8 sabotagens. Commit: este.
 - [ ] T03: A `docs` procura as etiquetas nos testes `.py` (docstring, pelo `ast`) e `.cmake` (comentário só dela) de `tests/`, `Tests/` e `scripts/checks/tests/` (P-0024, trava `scripts/checks/`) (CA-04). Verificação: testes `[0003-CA-04]` em `test_docs_check.py`, com a sabotagem.
 - [ ] T04: As falhas como texto num arquivo comum de `tests/support`, usado pelo `DoctestMain.cpp` e pelo `FuzzSeedMain.cpp`, e o teste da semente que falha de propósito, com limite de 30 s (P-0021) (CA-02). Verificação: o teste `[0003-CA-02]` no `verify` e a CI nos 3 sistemas.
 - [ ] T05: Os testes de recusa das fatias 0 e 1 (P-0023): a lista de cada um, com `Result` ou `std::optional`, e o motivo exato nos que devolvem `Result`, com a sabotagem onde houver risco real (CA-03). Verificação: `verify`; a lista vai no corpo do commit e no report.
@@ -52,6 +53,7 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 
 - **2026-12-03, antes da lista de tarefas:** "Sim, começar". O `/implementar` começou na mesma sessão do `/situacao`.
 - **2026-12-03, antes da T01:** "Nesta sessão" e "Sim, ligue". A T01 foi feita nesta sessão, e o aviso automático da CI (Auto-fix) do PR #17 foi ligado nesta sessão.
+- **2026-12-03, antes da T02:** "Nesta sessão". A T02 foi feita nesta sessão.
 
 ## Bloqueios
 

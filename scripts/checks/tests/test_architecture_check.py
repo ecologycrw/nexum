@@ -11,13 +11,42 @@ KIT = "Kit/GridRpg"
 GAME = "Games/MuOnline"
 APP = "Games/MuOnline/App"
 OTHER_GAME = "tests/architecture/OtherGame"
+IMPORTER = "Games/MuOnline/Tools/MuImport"
+OTHER_RPG = "Games/OtherRpg"
+PACKER = "Games/OtherRpg/Tools/Packer"
+PROOF = "Tools/VisualProof"
 
 
-class LayerTests(TempRepositoryTest):
+class ArchitectureTest(TempRepositoryTest):
+    """A repository with the game module, found by its folders as in the real one."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write(f"{GAME}/Public/Mu/ModuleIdentity.hpp", "")
+        self.write(f"{GAME}/CMakeLists.txt",
+                   "# The game module.\nnexum_add_library(MuOnline SOURCES Private/A.cpp PUBLIC_DEPS Nexum::Core)\n"
+                   "add_custom_target(muonline_packets DEPENDS packets)\nadd_subdirectory(Tests)\nadd_subdirectory(App)\n")
+        self.write(f"{APP}/CMakeLists.txt", "nexum_add_program(MuClient SOURCES Private/Main.cpp DEPS MuOnline)\n")
+        self.write(f"{GAME}/Tests/CMakeLists.txt",
+                   "nexum_add_tests(muonline_tests SOURCES ATest.cpp DEPS MuOnline)\n"
+                   "foreach(fuzzed IN ITEMS FrameReader)\n"
+                   "    nexum_add_fuzz_target(muonline_${target} SOURCES ${fuzzed}FuzzTest.cpp DEPS MuOnline)\n"
+                   "endforeach()\n")
+
     def refused(self, path: str, content: str, expected: str) -> None:
         self.write(path, content)
         self.assert_refused(architecture_check.run(self.root), expected)
 
+    def message_list(self, findings: list) -> list[str]:
+        return [str(finding) for finding in findings]
+
+    def assert_only(self, path: str, content: str, expected: list[str]) -> None:
+        self.write(path, content)
+        self.assertEqual(self.message_list(architecture_check.run(self.root)), expected)
+        (self.root / path).unlink()
+
+
+class LayerTests(ArchitectureTest):
     def test_the_engine_cannot_include_the_kit(self) -> None:
         for folder in (CORE, PLATFORM, RENDER):
             with self.subTest(folder=folder):
@@ -59,7 +88,8 @@ class LayerTests(TempRepositoryTest):
         self.assertEqual(architecture_check.run(self.root), [])
 
     def test_the_engine_cannot_link_the_kit_or_the_game_module(self) -> None:
-        for target in ("nexum_gridrpg", "Nexum::GridRpg", "MuOnline", "MuClient", "muonline_tests"):
+        for target in ("nexum_gridrpg", "Nexum::GridRpg", "MuOnline", "MuClient", "muonline_tests",
+                       "muonline_frame_reader"):
             with self.subTest(target=target):
                 self.refused(f"{PLATFORM}/CMakeLists.txt", f"nexum_add_library(a PUBLIC_DEPS {target})\n", "INV-02")
 
@@ -81,14 +111,180 @@ class LayerTests(TempRepositoryTest):
         self.assertEqual(architecture_check.run(self.root), [])
 
 
-class OwnerTests(TempRepositoryTest):
+class GameAndToolTests(ArchitectureTest):
+    """The games and the tools, found by their folders (ADR 0043)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write(f"{IMPORTER}/Public/MuImport/Formats/ModelFile.hpp", "")
+        self.write(f"{IMPORTER}/CMakeLists.txt",
+                   "nexum_add_library(muimport_formats SOURCES Private/A.cpp PUBLIC_DEPS Nexum::Core)\n"
+                   "nexum_add_program(muimport SOURCES Private/App/Main.cpp DEPS muimport_formats MuOnline)\n"
+                   "add_subdirectory(Tests)\n")
+        self.write(f"{IMPORTER}/Tests/CMakeLists.txt", "nexum_add_tests(muimport_tests SOURCES ATest.cpp)\n")
+        self.write(f"{OTHER_RPG}/Public/OtherRpg/Identity.hpp", "")
+        self.write(f"{OTHER_RPG}/CMakeLists.txt", "nexum_add_library(OtherRpg SOURCES Private/A.cpp)\n")
+        self.write(f"{PACKER}/Public/Packer/Pack.hpp", "")
+        self.write(f"{PACKER}/CMakeLists.txt", "nexum_add_program(packer SOURCES Private/Main.cpp DEPS OtherRpg)\n")
+        self.write(f"{PROOF}/Public/VisualProof/ImageComparison.hpp", "")
+        self.write(f"{PROOF}/CMakeLists.txt",
+                   "nexum_add_library(visualproof_comparison SOURCES Private/A.cpp)\n"
+                   "nexum_add_program(visualproof SOURCES Private/Main.cpp DEPS visualproof_comparison)\n")
+
+    def include_refusal(self, path: str, header: str, reason: str) -> str:
+        return f"[architecture] {path}: includes <{header}>: this code {reason}"
+
+    def link_refusal(self, path: str, reason: str) -> str:
+        return f"[architecture] {path}: links a forbidden target: this code {reason}"
+
+    def tool_reason(self, tool: str) -> str:
+        return architecture_check.part_reason(architecture_check.Part("tool", tool, "", (), ()))
+
+    def game_tool_reason(self, tool: str, game: str) -> str:
+        return architecture_check.part_reason(architecture_check.Part("game-tool", tool, game, (), ()))
+
+    def game_reason(self, game: str) -> str:
+        return architecture_check.part_reason(architecture_check.Part("game", game, game, (), ()))
+
+    def test_the_setup_has_no_findings(self) -> None:
+        self.assertEqual(architecture_check.run(self.root), [])
+
+    def test_the_reasons_name_the_part_and_the_rule(self) -> None:
+        self.assertEqual(self.game_reason(OTHER_RPG),
+                         f"must not depend on the game {OTHER_RPG}: the dependencies only go down, and each game "
+                         "stands alone (INV-02, ADR 0043)")
+        self.assertEqual(self.tool_reason(PROOF),
+                         f"must not depend on the tool {PROOF}: no layer and no game depends on a tool, and no tool "
+                         "enters the player build (INV-02, ADR 0043)")
+        self.assertEqual(self.game_tool_reason(IMPORTER, GAME),
+                         f"must not depend on the tool {IMPORTER}: only the tools of {GAME} may (INV-02, ADR 0043)")
+
+    def test_the_layers_and_the_game_cannot_include_a_tool(self) -> None:
+        """[0003-CA-01] The engine, the kit and the code of a game never depend on a tool, of either folder."""
+        for path in (f"{CORE}/Private/A.cpp", f"{RENDER}/Public/Nexum/Render/A.hpp", f"{KIT}/Private/A.cpp",
+                     f"{GAME}/Private/A.cpp", f"{APP}/Private/Main.cpp", f"{GAME}/Tests/ATest.cpp",
+                     f"{GAME}/Private/Tools/A.cpp", f"{OTHER_GAME}/Private/A.cpp"):
+            for header, reason in (("MuImport/Formats/ModelFile.hpp", self.game_tool_reason(IMPORTER, GAME)),
+                                   ("VisualProof/ImageComparison.hpp", self.tool_reason(PROOF))):
+                with self.subTest(path=path, header=header):
+                    self.assert_only(path, f'#include "{header}"\n', [self.include_refusal(path, header, reason)])
+
+    def test_the_layers_and_the_game_cannot_link_a_tool(self) -> None:
+        """[0003-CA-01] The same rule for the targets of the CMake files."""
+        for path in (f"{PLATFORM}/CMakeLists.txt", f"{KIT}/Tests/CMakeLists.txt", f"{GAME}/Private/Extra.cmake",
+                     f"{GAME}/Private/Tools/CMakeLists.txt", f"{OTHER_GAME}/CMakeLists.txt"):
+            for target, reason in (("muimport_formats", self.game_tool_reason(IMPORTER, GAME)),
+                                   ("muimport", self.game_tool_reason(IMPORTER, GAME)),
+                                   ("visualproof", self.tool_reason(PROOF))):
+                with self.subTest(path=path, target=target):
+                    self.assert_only(path, f"nexum_add_library(probe PRIVATE_DEPS {target})\n",
+                                     [self.link_refusal(path, reason)])
+
+    def test_the_tools_of_a_game_may_use_the_layers_their_game_and_the_tools_folder(self) -> None:
+        """[0003-CA-01] Games/<Game>/Tools/ may use the engine, the kit, its game and Tools/ (ADR 0043)."""
+        self.write(f"{IMPORTER}/Private/App/A.cpp",
+                   '#include "Nexum/Core/Result.hpp"\n#include "Nexum/GridRpg/A.hpp"\n#include "Mu/ModuleIdentity.hpp"\n'
+                   '#include "VisualProof/ImageComparison.hpp"\n#include "MuImport/Formats/ModelFile.hpp"\n')
+        self.write(f"{IMPORTER}/Tests/Extra.cmake",
+                   "nexum_add_tests(probe DEPS Nexum::Core Nexum::GridRpg MuOnline visualproof_comparison muimport_formats)\n")
+        self.assertEqual(architecture_check.run(self.root), [])
+
+    def test_the_tools_of_a_game_cannot_use_another_game_or_its_tools(self) -> None:
+        """[0003-CA-01] A tool of one game never depends on another game, nor on the tools of another game."""
+        path = f"{IMPORTER}/Private/A.cpp"
+        for header, reason in (("OtherRpg/Identity.hpp", self.game_reason(OTHER_RPG)),
+                               ("Packer/Pack.hpp", self.game_tool_reason(PACKER, OTHER_RPG))):
+            with self.subTest(header=header):
+                self.assert_only(path, f'#include "{header}"\n', [self.include_refusal(path, header, reason)])
+        path = f"{IMPORTER}/Tests/Extra.cmake"
+        for target, reason in (("OtherRpg", self.game_reason(OTHER_RPG)),
+                               ("packer", self.game_tool_reason(PACKER, OTHER_RPG))):
+            with self.subTest(target=target):
+                self.assert_only(path, f"nexum_add_tests(probe DEPS {target})\n", [self.link_refusal(path, reason)])
+
+    def test_a_game_cannot_use_another_game_or_its_tools(self) -> None:
+        """[0003-CA-01] Each game stands alone."""
+        cases = (
+            (f"{GAME}/Private/A.cpp", "OtherRpg/Identity.hpp", self.game_reason(OTHER_RPG)),
+            (f"{GAME}/Private/A.cpp", "Packer/Pack.hpp", self.game_tool_reason(PACKER, OTHER_RPG)),
+            (f"{OTHER_RPG}/Private/A.cpp", "Mu/ModuleIdentity.hpp", self.game_reason(GAME)),
+            (f"{OTHER_RPG}/Private/A.cpp", "MuImport/Formats/ModelFile.hpp", self.game_tool_reason(IMPORTER, GAME)),
+            (f"{PACKER}/Private/A.cpp", "Mu/ModuleIdentity.hpp", self.game_reason(GAME)),
+        )
+        for path, header, reason in cases:
+            with self.subTest(path=path, header=header):
+                self.assert_only(path, f'#include "{header}"\n', [self.include_refusal(path, header, reason)])
+        path = f"{OTHER_RPG}/Private/Extra.cmake"
+        for target, reason in (("MuOnline", self.game_reason(GAME)), ("MuClient", self.game_reason(GAME)),
+                               ("muonline_frame_reader", self.game_reason(GAME))):
+            with self.subTest(target=target):
+                self.assert_only(path, f"nexum_add_library(probe DEPS {target})\n", [self.link_refusal(path, reason)])
+
+    def test_the_tools_folder_cannot_use_the_tools_of_a_game(self) -> None:
+        """[0003-CA-01] Tools/ serves every game, so it never depends on the tools of one."""
+        path = f"{PROOF}/Private/A.cpp"
+        header = "MuImport/Formats/ModelFile.hpp"
+        self.assert_only(path, f'#include "{header}"\n',
+                         [self.include_refusal(path, header, self.game_tool_reason(IMPORTER, GAME))])
+        path = f"{PROOF}/Tests/CMakeLists.txt"
+        self.assert_only(path, "nexum_add_tests(probe DEPS muimport_formats)\n",
+                         [self.link_refusal(path, self.game_tool_reason(IMPORTER, GAME))])
+
+    def test_the_tools_folder_may_use_the_layers_the_games_and_any_library(self) -> None:
+        self.write(f"{PROOF}/Private/Main.cpp",
+                   '#include <SDL3/SDL.h>\n#include "Mu/X.hpp"\n#include <windows.h>\n#include "OtherRpg/Identity.hpp"\n'
+                   '#include <jpeglib.h>\n#include "Nexum/GridRpg/A.hpp"\n')
+        self.write(f"{PROOF}/Tests/CMakeLists.txt", "nexum_add_tests(probe DEPS MuOnline OtherRpg SDL3::SDL3 JPEG::JPEG)\n")
+        self.assertEqual(architecture_check.run(self.root), [])
+
+    def test_games_and_tools_are_found_by_their_folders(self) -> None:
+        """[0003-CA-01] A new game and its tool are guarded without any list written by hand."""
+        self.write("Games/Third/Public/Third/A.hpp", "")
+        self.write("Games/Third/CMakeLists.txt",
+                   "nexum_add_library(third_game SOURCES Private/A.cpp)\n"
+                   "nexum_add_fuzz_target(third_${reader} SOURCES A.cpp)\n")
+        self.write("Games/Third/Tools/Baker/CMakeLists.txt", "nexum_add_program(baker SOURCES Private/Main.cpp)\n")
+        path = f"{CORE}/Private/A.cpp"
+        for header, reason in (("Third/A.hpp", self.game_reason("Games/Third")),
+                               ("Baker/Bake.hpp", self.game_tool_reason("Games/Third/Tools/Baker", "Games/Third"))):
+            with self.subTest(header=header):
+                self.assert_only(path, f'#include "{header}"\n', [self.include_refusal(path, header, reason)])
+        path = f"{CORE}/CMakeLists.txt"
+        for target, reason in (("third_game", self.game_reason("Games/Third")),
+                               ("third_reader", self.game_reason("Games/Third")),
+                               ("baker", self.game_tool_reason("Games/Third/Tools/Baker", "Games/Third"))):
+            with self.subTest(target=target):
+                self.assert_only(path, f"nexum_add_library(probe PRIVATE_DEPS {target})\n",
+                                 [self.link_refusal(path, reason)])
+
+    def test_a_target_named_only_by_a_variable_forbids_nothing(self) -> None:
+        self.write(f"{PACKER}/Tests/CMakeLists.txt", "nexum_add_tests(${name} SOURCES ATest.cpp)\n")
+        self.write(f"{CORE}/CMakeLists.txt", "nexum_add_library(nexum_core ALIAS Nexum::Core SOURCES Private/A.cpp)\n")
+        self.assertEqual(architecture_check.run(self.root), [])
+
+    def test_folders_that_only_resemble_the_tools_of_a_game_are_game_code(self) -> None:
+        """[0003-CA-01] Only Games/<Game>/Tools/<Tool> is a tool: Private/Tools/ and App/Tools/ belong to the game."""
+        self.write(f"{GAME}/Private/Tools/CMakeLists.txt", "nexum_add_library(mu_helper SOURCES A.cpp)\n")
+        self.write(f"{APP}/Tools/Baker/CMakeLists.txt", "nexum_add_program(mu_baker SOURCES A.cpp)\n")
+        parts = {part.name: part for part in architecture_check.discover(self.root)}
+        self.assertEqual(sorted(parts), [GAME, IMPORTER, OTHER_RPG, PACKER, PROOF])
+        self.assertEqual(parts[GAME].headers, ("Mu",))
+        self.assertIn("mu_helper", parts[GAME].targets)
+        self.assertIn("mu_baker", parts[GAME].targets)
+        self.assertEqual(parts[IMPORTER].headers, ("MuImport",))
+        self.assertEqual(parts[IMPORTER].targets, ("muimport", "muimport_formats", "muimport_tests"))
+        self.assertEqual(parts[IMPORTER].game, GAME)
+        self.assertEqual(parts[PROOF].game, "")
+
+
+class OwnerTests(ArchitectureTest):
     def refused(self, path: str, content: str, expected: str = "INV-10") -> None:
-        self.write(path, content)
-        self.assert_refused(architecture_check.run(self.root), expected)
+        super().refused(path, content, expected)
 
     def test_sdl_is_refused_outside_its_modules(self) -> None:
         for path in (f"{CORE}/Private/A.cpp", f"{KIT}/Private/A.cpp", f"{GAME}/Private/A.cpp",
-                     f"{APP}/Private/Main.cpp", f"{OTHER_GAME}/A.cpp", "tests/support/A.cpp"):
+                     f"{APP}/Private/Main.cpp", f"{OTHER_GAME}/A.cpp", "tests/support/A.cpp",
+                     f"{IMPORTER}/Private/A.cpp"):
             with self.subTest(path=path):
                 self.refused(path, "#include <SDL3/SDL.h>\n")
 
@@ -138,12 +334,60 @@ class OwnerTests(TempRepositoryTest):
     def test_engine_libraries_cannot_be_linked_outside_their_module(self) -> None:
         for target in ("EnTT::EnTT", "imgui::imgui", "Tracy::TracyClient", "RmlUi::Core", "glm::glm", "asio::asio"):
             with self.subTest(target=target):
-                self.refused(f"{GAME}/CMakeLists.txt", f"nexum_add_library(a PRIVATE_DEPS {target})\n")
+                self.refused(f"{GAME}/Private/Extra.cmake", f"nexum_add_library(probe PRIVATE_DEPS {target})\n")
 
-    def test_the_tools_may_use_anything(self) -> None:
-        self.write("Tools/MuImport/Private/Main.cpp", '#include <SDL3/SDL.h>\n#include "Mu/X.hpp"\n#include <windows.h>\n')
-        self.write("Tools/MuImport/CMakeLists.txt", "nexum_add_program(muimport DEPS MuOnline SDL3::SDL3)\n")
+    def test_glm_stays_in_the_math_header_and_the_private_part_of_the_core(self) -> None:
+        """[0003-CA-01] The GLM types are the vocabulary of the engine, through one public header of the core."""
+        for path in (f"{CORE}/Public/Nexum/Core/Math.hpp", f"{CORE}/Private/Math.cpp"):
+            with self.subTest(path=path):
+                self.write(path, "#include <glm/vec3.hpp>\n#include <glm/gtc/quaternion.hpp>\n")
+                self.assertEqual(architecture_check.run(self.root), [])
+                (self.root / path).unlink()
+        self.write(f"{CORE}/CMakeLists.txt", "nexum_add_library(nexum_core PUBLIC_DEPS glm::glm-header-only)\n")
         self.assertEqual(architecture_check.run(self.root), [])
+        reason = "must not use glm: only Engine/Core/Private/, Engine/Core/Public/Nexum/Core/Math.hpp may (INV-10)"
+        for path in (f"{CORE}/Public/Nexum/Core/Other.hpp", f"{CORE}/Public/Nexum/Core/Math/Vector.hpp",
+                     f"{CORE}/Tests/MathTest.cpp", f"{RENDER}/Private/A.cpp", f"{IMPORTER}/Private/A.cpp"):
+            with self.subTest(path=path):
+                self.assert_only(path, "#include <glm/vec3.hpp>\n",
+                                 [f"[architecture] {path}: includes <glm/vec3.hpp>: this code {reason}"])
+
+    def test_libjpeg_turbo_stays_in_the_texture_reader_of_the_importer(self) -> None:
+        """[0003-CA-01] The JPEG decoder is hidden in Private/Formats/Texture of the MuImport."""
+        self.write(f"{IMPORTER}/Private/Formats/Texture/JpegImage.cpp", "#include <jpeglib.h>\n#include <jerror.h>\n")
+        self.write(f"{IMPORTER}/CMakeLists.txt", "nexum_add_library(muimport_formats PRIVATE_DEPS JPEG::JPEG)\n")
+        self.assertEqual(architecture_check.run(self.root), [])
+        reason = f"must not use libjpeg-turbo: only {IMPORTER}/Private/Formats/Texture/ may (INV-10)"
+        for path in (f"{IMPORTER}/Private/Convert/A.cpp", f"{IMPORTER}/Public/MuImport/Formats/A.hpp",
+                     f"{IMPORTER}/Tests/ATest.cpp", f"{GAME}/Private/A.cpp", "Engine/Assets/Private/A.cpp",
+                     f"{PACKER}/Private/A.cpp"):
+            for header in ("jpeglib.h", "turbojpeg.h"):
+                with self.subTest(path=path, header=header):
+                    self.assert_only(path, f"#include <{header}>\n",
+                                     [f"[architecture] {path}: includes <{header}>: this code {reason}"])
+        for path in (f"{IMPORTER}/Tests/CMakeLists.txt", f"{GAME}/Private/Extra.cmake", f"{PACKER}/CMakeLists.txt"):
+            for target in ("JPEG::JPEG", "libjpeg-turbo::turbojpeg"):
+                with self.subTest(path=path, target=target):
+                    self.assert_only(path, f"nexum_add_library(probe PRIVATE_DEPS {target})\n",
+                                     [f"[architecture] {path}: links a forbidden target: this code {reason}"])
+
+    def test_cgltf_stays_in_the_tests_of_the_importer(self) -> None:
+        """[0003-CA-01] cgltf only reads back, in the tests, the glTF the importer writes."""
+        self.write(f"{IMPORTER}/Tests/GltfExportTest.cpp", '#include "cgltf.h"\n')
+        self.write(f"{IMPORTER}/Tests/CMakeLists.txt",
+                   'find_path(CGLTF_INCLUDE_DIRS "cgltf.h")\n'
+                   "target_include_directories(muimport_gltf_tests PRIVATE ${CGLTF_INCLUDE_DIRS})\n")
+        self.assertEqual(architecture_check.run(self.root), [])
+        reason = f"must not use cgltf: only {IMPORTER}/Tests/ may (INV-10)"
+        for path in (f"{IMPORTER}/Private/Output/GltfExport.cpp", f"{IMPORTER}/Public/MuImport/A.hpp",
+                     f"{GAME}/Private/A.cpp", f"{CORE}/Private/A.cpp"):
+            for header in ("cgltf.h", "cgltf_write.h"):
+                with self.subTest(path=path, header=header):
+                    self.assert_only(path, f'#include "{header}"\n',
+                                     [f"[architecture] {path}: includes <{header}>: this code {reason}"])
+        path = f"{IMPORTER}/Private/Extra.cmake"
+        self.assert_only(path, "target_include_directories(muimport PRIVATE ${CGLTF_INCLUDE_DIRS})\n",
+                         [f"[architecture] {path}: links a forbidden target: this code {reason}"])
 
 
 if __name__ == "__main__":

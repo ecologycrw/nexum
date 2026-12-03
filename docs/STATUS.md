@@ -9,7 +9,7 @@ atualizado-em: 2026-12-03
 
 ## Agora
 
-**Fatia 3 em andamento: o importador de modelos e texturas** ([spec](../specs/0003-importador/spec.md) e [plano](../specs/0003-importador/plan.md)), na branch `fatia/0003-importador`. O `muimport` vai ler os modelos e as texturas da instalação do jogo, gravar o cache da engine e exportar glTF, com fuzzing, ainda sem desenhar. É a primeira fatia do M1. Ela também ajusta as checagens para as ferramentas de cada jogo ([TD-0041](TECH_DEBT.md)), na primeira tarefa, e traz a P-0021, a P-0023 e a P-0024.
+**Fatia 3 em andamento: o importador de modelos e texturas** ([spec](../specs/0003-importador/spec.md) e [plano](../specs/0003-importador/plan.md)), na branch `fatia/0003-importador`. O `muimport` vai ler os modelos e as texturas da instalação do jogo, gravar o cache da engine e exportar glTF, com fuzzing, ainda sem desenhar. É a primeira fatia do M1. As checagens já conhecem as ferramentas de cada jogo (T01 e T02, e saiu o TD-0041), e a fatia ainda traz a P-0021, a P-0023 e a P-0024.
 
 O dono aprovou a spec em 2026-12-01, com as 10 decisões: a recusa da versão `0x0E` (ADR 0045), as três bibliotecas (`libjpeg-turbo`, `glm` e `cgltf`), os três formatos do cache (ADR 0044), as texturas sem compressão nem mipmaps até o M3, a organização do `MuImport`, as duas travas (`scripts/checks/` e `vcpkg.json`), o uso dos arquivos reais, o download das duas ferramentas da Khronos, a P-0004 com o TD-0019 na primeira fatia do M1 que desenhar modelos e os destinos das três pendências sem prazo ou com o prazo vencido. A central basta para a fatia, sem perguntas abertas.
 
@@ -17,13 +17,13 @@ O dono aprovou a spec em 2026-12-01, com as 10 decisões: a recusa da versão `0
 
 **A troca da cópia da spec de referência** ([P-0025](PROPOSALS.md)) está na `main` ([PR #13](https://github.com/ecologycrw/nexum/pull/13)). A cópia passou para a versão `f200d26` da central, e o hash foi conferido. Os ADRs 0036 a 0039 substituem os 0008, 0016, 0019 e 0031, e o [ADR 0040](adr/0040-pasta-de-dados-do-modulo-mu.md) trata da pasta de dados do módulo MU. As decisões próprias do Nexum e a ordem do roteiro continuam iguais.
 
-**A consolidação da [P-0026](PROPOSALS.md)** está na `main` ([PR #14](https://github.com/ecologycrw/nexum/pull/14)): o dev de cada jogo prepara os assets e só distribui os que tem direito de distribuir ([ADR 0041](adr/0041-assets-por-conta-do-dev.md) e [ADR 0042](adr/0042-conversao-offline-pelo-dev.md)), e o `MuImport` fica em `Games/MuOnline/Tools/` ([ADR 0043](adr/0043-ferramentas-de-cada-jogo.md)). As checagens são ajustadas na primeira tarefa da fatia 3, antes do código do importador ([TD-0041](TECH_DEBT.md)).
+**A consolidação da [P-0026](PROPOSALS.md)** está na `main` ([PR #14](https://github.com/ecologycrw/nexum/pull/14)): o dev de cada jogo prepara os assets e só distribui os que tem direito de distribuir ([ADR 0041](adr/0041-assets-por-conta-do-dev.md) e [ADR 0042](adr/0042-conversao-offline-pelo-dev.md)), e o `MuImport` fica em `Games/MuOnline/Tools/` ([ADR 0043](adr/0043-ferramentas-de-cada-jogo.md)). As checagens foram ajustadas nas T01 e T02 da fatia 3, antes do código do importador.
 
 As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo) e 2 (a gravação e o replay, [PR #12](https://github.com/ecologycrw/nexum/pull/12)) estão na `main`, assim como as três faxinas da documentação (PRs #7, #9 e #10). Com a fatia 2, a parte 1 do M2 está feita ([ADR 0032](adr/0032-rede-antes-do-importador.md)). A conta de máquina é, por enquanto, a `lemuria-ci-dev` ([TD-0009](TECH_DEBT.md)).
 
 ## Próxima ação
 
-1. `/implementar` da fatia 3, a partir da T01, as checagens ([TD-0041](TECH_DEBT.md)). A [lista de tarefas](../specs/0003-importador/tasks.md) tem 29 tarefas, e o PR fica em rascunho desde ela.
+1. `/implementar` da fatia 3, a partir da T03, a checagem `docs` nos testes em Python e em CMake (P-0024). A [lista de tarefas](../specs/0003-importador/tasks.md) tem 29 tarefas, e o [PR #17](https://github.com/ecologycrw/nexum/pull/17) fica em rascunho até o `/fechar`.
 2. Antes da fatia que animar os monstros, o dono leva à central a escolha dos 20 monstros do M1 e as exceções de velocidade e de modo de fim de cada um (agentes `formatos` e `render`). A fatia 3 não depende disso.
 3. Em paralelo, sem pressa: levar à central o bloco 3 (as pontas soltas da IV.12 e do Apêndice G). A data do front matter, que também estava nele, já foi corrigida na central.
 4. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.

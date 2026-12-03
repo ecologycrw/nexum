@@ -43,7 +43,7 @@ Pelo ADR 0036, o usuário importava os arquivos uma vez e depois jogava, com o `
 
 - Importar é um passo do dev. O jogador não importa nada.
 - O importador vira uma peça crítica, com testes contra arquivos reais (locais, fora do repositório) e fuzzing.
-- A engine fica neutra. Os nomes dos formatos originais só aparecem nas ferramentas. Hoje, a checagem `terms` só os aceita em `Tools/` e os recusa em todo `Games/`. Ela precisa aceitar a pasta nova antes do código do importador ([TD-0041](../TECH_DEBT.md)).
+- A engine fica neutra. Os nomes dos formatos originais só aparecem nas ferramentas. A checagem `terms` os aceita em `Tools/` e em `Games/<Jogo>/Tools/`, e os recusa no resto de `Games/` desde a fatia 3.
 - O M1 fica menor e não converte dados sem uso. O relatório dele mostra o que a instalação tem e o que difere das specs.
 - O leitor de áudio recebe bytes que o Nexum não gerou. Eles não são confiáveis: precisam de limites e testes com dados inválidos, e os leitores passam por fuzzing (INV-12).
 - O `muimport` testa cada áudio até o fim pelo `Engine/Audio`, sem usar a miniaudio diretamente. Assim, o dono da biblioteca continua o mesmo (INV-10 e [ADR 0033](0033-dono-de-cada-biblioteca-externa.md)).
