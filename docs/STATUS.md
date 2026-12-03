@@ -9,7 +9,7 @@ atualizado-em: 2026-12-03
 
 ## Agora
 
-**Fatia 3 em andamento: o importador de modelos e texturas** ([spec](../specs/0003-importador/spec.md) e [plano](../specs/0003-importador/plan.md)), na branch `fatia/0003-importador`. O `muimport` vai ler os modelos e as texturas da instalação do jogo, gravar o cache da engine e exportar glTF, com fuzzing, ainda sem desenhar. É a primeira fatia do M1. As checagens já conhecem as ferramentas de cada jogo (T01 e T02, e saiu o TD-0041), a `docs` já lê as etiquetas dos testes em Python e em CMake (T03, P-0024), uma semente de fuzzing que falha já termina o teste na hora, sem janela (T04, P-0021), e os testes de recusa das fatias 0 e 1 conferem o motivo exato (T05, P-0023). Na T05, um teste do transporte passava pelo motivo errado e foi corrigido.
+**Fatia 3 em andamento: o importador de modelos e texturas** ([spec](../specs/0003-importador/spec.md) e [plano](../specs/0003-importador/plan.md)), na branch `fatia/0003-importador`. O `muimport` vai ler os modelos e as texturas da instalação do jogo, gravar o cache da engine e exportar glTF, com fuzzing, ainda sem desenhar. É a primeira fatia do M1. As checagens já conhecem as ferramentas de cada jogo (T01 e T02, e saiu o TD-0041), a `docs` já lê as etiquetas dos testes em Python e em CMake (T03, P-0024), uma semente de fuzzing que falha já termina o teste na hora, sem janela (T04, P-0021), os testes de recusa das fatias 0 e 1 conferem o motivo exato (T05, P-0023), e os formatos do cache e a recusa dos modelos `0x0E` estão registrados nos ADRs 0044 e 0045 (T06). Na T05, um teste do transporte passava pelo motivo errado e foi corrigido.
 
 O dono aprovou a spec em 2026-12-01, com as 10 decisões: a recusa da versão `0x0E` (ADR 0045), as três bibliotecas (`libjpeg-turbo`, `glm` e `cgltf`), os três formatos do cache (ADR 0044), as texturas sem compressão nem mipmaps até o M3, a organização do `MuImport`, as duas travas (`scripts/checks/` e `vcpkg.json`), o uso dos arquivos reais, o download das duas ferramentas da Khronos, a P-0004 com o TD-0019 na primeira fatia do M1 que desenhar modelos e os destinos das três pendências sem prazo ou com o prazo vencido. A central basta para a fatia, sem perguntas abertas.
 
@@ -23,7 +23,7 @@ As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo) e 2 (a gravação e 
 
 ## Próxima ação
 
-1. `/implementar` da fatia 3, a partir da T06, os ADRs 0044 (os formatos do cache) e 0045 (a recusa da versão `0x0E`). A [lista de tarefas](../specs/0003-importador/tasks.md) tem 29 tarefas, e o [PR #17](https://github.com/ecologycrw/nexum/pull/17) fica em rascunho até o `/fechar`.
+1. `/implementar` da fatia 3, a partir da T07, as três bibliotecas (a trava `vcpkg.json`, com a sua confirmação na hora). A [lista de tarefas](../specs/0003-importador/tasks.md) tem 29 tarefas, e o [PR #17](https://github.com/ecologycrw/nexum/pull/17) fica em rascunho até o `/fechar`.
 2. Antes da fatia que animar os monstros, o dono leva à central a escolha dos 20 monstros do M1 e as exceções de velocidade e de modo de fim de cada um (agentes `formatos` e `render`). A fatia 3 não depende disso.
 3. Em paralelo, sem pressa: levar à central o bloco 3 (as pontas soltas da IV.12 e do Apêndice G). A data do front matter, que também estava nele, já foi corrigida na central.
 4. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.

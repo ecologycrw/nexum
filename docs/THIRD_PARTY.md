@@ -29,7 +29,8 @@ Arquivos de outros projetos guardados no próprio repositório, cada um com a li
 Previstas pela spec (Apêndice D), cada uma na fatia que precisar dela. A licença é conferida na versão adotada antes de entrar. O dono de cada uma está no [ADR 0033](adr/0033-dono-de-cada-biblioteca-externa.md). O [ADR 0043](adr/0043-ferramentas-de-cada-jogo.md) só muda a pasta do `MuImport` nessa tabela, para `Games/MuOnline/Tools/MuImport`.
 
 - SDL_ttf e SDL_shadercross (zlib): texto e compilação de shaders. Entram no M1.
-- KTX-Software (Apache 2.0), stb_image ou libjpeg-turbo, cgltf (MIT) e meshoptimizer (MIT): o importador. Entram no M1.
+- libjpeg-turbo (BSD-3-Clause e IJG) e cgltf (MIT): o importador, escolhidas no [ADR 0044](adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md). Entram na fatia 3. A KTX-Software (Apache 2.0) e a stb_image, também previstas, ficam de fora por enquanto, pelo mesmo ADR.
+- meshoptimizer (MIT): o importador. Entra no M1.
 - Dear ImGui (MIT, ramo docking): o modo de autoria. Entra no M1.
 - EnTT (MIT): o armazenamento das entidades, atrás da fachada `World`. Entra na primeira fatia que precisar de entidades, no máximo no M4 ([TD-0029](TECH_DEBT.md)).
 - Uma biblioteca JSON (nlohmann/json ou simdjson, MIT ou Apache 2.0): dados e configuração.
