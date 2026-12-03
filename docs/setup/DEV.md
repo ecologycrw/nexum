@@ -156,7 +156,7 @@ Os programas ficam em `build/linux-fuzz/fuzz/`, e o `targets.txt` dessa pasta di
 
 No Windows, um assert da biblioteca do C++, um `abort` ou uma queda abrem uma janela que deixa o programa parado até alguém clicar. Nos testes, isso nunca acontece:
 
-- **Os programas de teste** escrevem essas falhas como texto e terminam na hora, sempre, pelo `main` comum (`tests/support/DoctestMain.cpp`) e pelo doctest.
+- **Os programas de teste** escrevem essas falhas como texto e terminam na hora, sempre, pelo doctest e pela função comum `ReportFailuresAsText` (`tests/support/Public/Nexum/TestSupport/FailuresAsText.hpp`), chamada no começo dos dois `main` de `tests/support`: o dos testes comuns (`DoctestMain.cpp`) e o que roda as sementes do fuzzing (`FuzzSeedMain.cpp`). Este último também escreve o nome de cada semente antes de rodá-la, então a falha diz qual semente foi. O teste `nexum_failing_seed_ends_its_test_at_once` roda uma semente que falha de propósito e confere que o teste termina com erro em até 30 segundos, com a falha escrita ([P-0021](../PROPOSALS.md)).
 - **O `MuClient` e o `visualproof`** fazem o mesmo quando a variável de ambiente `NEXUM_FAILURES_AS_TEXT` está ligada (`Nexum/Platform/FailureReports.hpp`). Os presets de teste a ligam. Rodando o `MuClient` à mão, a janela continua aparecendo, porque ela ajuda a investigar.
 - **Tempo limite:** os presets de teste dão a cada teste no máximo 300 segundos. Um teste que travar por outro motivo é encerrado e aparece como falha, em vez de parar a verificação e a CI.
 

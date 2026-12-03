@@ -12,7 +12,8 @@ Cada tarefa tem a primeira linha no formato abaixo, que o hook do início da ses
   - A `architecture` acha jogos, ferramentas, cabeçalhos e alvos pelas pastas e pelo CMake, sem lista à mão, e a `structure` exige cada ferramenta só dentro do `if(NEXUM_AUTHORING)`; saiu o TD-0041; 20 casos novos, com 8 sabotagens. Commit: este.
 - [x] T03: A `docs` procura as etiquetas nos testes `.py` (docstring, pelo `ast`) e `.cmake` (comentário só dela) de `tests/`, `Tests/` e `scripts/checks/tests/` (P-0024, trava `scripts/checks/`) (CA-04). Verificação: testes `[0003-CA-04]` em `test_docs_check.py`, com a sabotagem.
   - A `docs` lê a etiqueta que abre a docstring de um teste em Python e a que está sozinha num comentário de CMake, fora dos textos e dos colchetes; 7 casos novos, 11 sabotagens, e o exemplo antigo de `Tools/MuImport` saiu. Commit: este.
-- [ ] T04: As falhas como texto num arquivo comum de `tests/support`, usado pelo `DoctestMain.cpp` e pelo `FuzzSeedMain.cpp`, e o teste da semente que falha de propósito, com limite de 30 s (P-0021) (CA-02). Verificação: o teste `[0003-CA-02]` no `verify` e a CI nos 3 sistemas.
+- [x] T04: As falhas como texto num arquivo comum de `tests/support`, usado pelo `DoctestMain.cpp` e pelo `FuzzSeedMain.cpp`, e o teste da semente que falha de propósito, com limite de 30 s (P-0021) (CA-02). Verificação: o teste `[0003-CA-02]` no `verify` e a CI nos 3 sistemas.
+  - Os dois `main` usam o `FailuresAsText.hpp`, o das sementes diz o nome de cada uma, e o `nexum_failing_seed_ends_its_test_at_once` termina em 0,1 s; sabotado, a janela abriu e ele falhou aos 30 s. Commit: este.
 - [ ] T05: Os testes de recusa das fatias 0 e 1 (P-0023): a lista de cada um, com `Result` ou `std::optional`, e o motivo exato nos que devolvem `Result`, com a sabotagem onde houver risco real (CA-03). Verificação: `verify`; a lista vai no corpo do commit e no report.
 - [ ] T06: O ADR 0044 (os três formatos do cache, o KTX2 sem a KTX-Software e as texturas sem compressão nem mipmaps até o M3, com o item provisório) e o ADR 0045 (a recusa da `0x0E`), com o índice dos ADRs (CA-17). Verificação: a checagem `docs` no `verify`.
 - [ ] T07: As bibliotecas (trava `vcpkg.json`): `libjpeg-turbo`, `glm` e `cgltf`, com as licenças lidas nos pacotes instalados e o THIRD_PARTY (com a `zlib` e a `libspng`); no CMake, a `libjpeg-turbo` e a `cgltf` só dentro de `if(NEXUM_AUTHORING)`, e a GLM só pelos cabeçalhos (CA-01, CA-17). Verificação: `verify`, com o build de jogador.
@@ -57,6 +58,7 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **2026-12-03, antes da T02:** "Nesta sessão". A T02 foi feita nesta sessão.
 - **2026-12-03, entre a T02 e a T03:** "Em outra sessão (eu abro)". A T03 começa numa sessão nova, aberta pelo dono; lá, o aviso automático da CI (Auto-fix) do PR #17 precisa ser ligado de novo.
 - **2026-12-03, antes da T03, na sessão nova:** "Sim, começar". A T03 foi feita nesta sessão, e o aviso automático da CI (Auto-fix) do PR #17 foi ligado de novo nela.
+- **2026-12-03, entre a T03 e a T04:** "Nesta sessão". A T04 foi feita na mesma sessão da T03.
 
 ## Bloqueios
 
@@ -78,6 +80,8 @@ Achados do revisor e o que foi feito com cada um, uma linha por achado. Preenchi
 - **Downloads:** as ferramentas da Khronos (T28) só depois de dizer ao dono os tamanhos e as licenças.
 - **As etiquetas fora do C++** (desde a T03): em Python, no começo da docstring da função de teste (`"""[0003-CA-01] ..."""`); em CMake, sozinha num comentário de linha (`# [0003-CA-02]`), como diz o `docs/CONVENTIONS.md` ("Testes"). A T04 usa a de CMake no teste da semente que falha.
 - **A sobra do TD-0041 foi corrigida na T03:** o exemplo `Tools/MuImport/Tests/ATest.cpp` do `test_docs_check.py` virou `Games/MuOnline/Tools/MuImport/Tests/ATest.cpp` e `Tools/VisualProof/Tests/ATest.cpp`. O report registra isso. O caminho `Tools/MuImport/A.cpp` do `test_repository.py` fica: ali ele é de propósito o caso de uma pasta que não é ferramenta de jogo.
-- **Onde parou (2026-12-03):** T01 a T03 feitas e enviadas ao [PR #17](https://github.com/ecologycrw/nexum/pull/17), em rascunho; a CI da T02 ficou verde. A próxima é a T04.
+- **Onde parou (2026-12-03):** T01 a T04 feitas e enviadas ao [PR #17](https://github.com/ecologycrw/nexum/pull/17), em rascunho. A próxima é a T05.
+- **A CI do macOS na fila do GitHub:** desde a T01, os jobs do macOS às vezes são cancelados depois de 15 minutos sem máquina ("The job was not acquired by Runner of type hosted", falta de capacidade do GitHub), sem rodar nenhum passo. Na T01 e na T03 caíram os dois; na T02, só o `release (macos)`. Linux e Windows passaram em todas. Confira os do macOS no PR antes do `/fechar`.
+- **A sabotagem da T04 abre uma janela no Windows** por até 30 s, que fecha sozinha. Avise o dono antes de repetir algo assim.
 - **As travas pelo terminal:** a `guard-bash` bloqueia qualquer mudança numa trava pelo terminal. Use a ferramenta de edição, que pede a confirmação do dono.
 - **A sabotagem das checagens** roda na memória, com um script na pasta temporária da sessão que troca a função no módulo e roda os testes; nenhum arquivo da trava é mexido. O resultado vai no corpo do commit.

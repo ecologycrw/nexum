@@ -106,7 +106,7 @@ Cada módulo segue o mesmo formato:
 | `third_party/openmu` | os XML de pacotes e o esquema do OpenMU (MIT), da base `b53c704c6`, com o aviso da licença | — | terceiros |
 | `tests/architecture` | provas de arquitetura: um "outro jogo" que usa só a Engine e o Kit, o contador de alocações do quadro e os canários dos sanitizers | `other_game`, `other_game_tests`, `nexum_test_allocation_counter`, `sanitizer_canary_*`, `sanitizers_catch_*` | testes |
 | `tests/integration/openmu` | o servidor de teste (o OpenMU 0.10.1 no Docker) e os testes de integração do `MuClient`, inclusive o que grava e reproduz, que só rodam com o endereço do servidor configurado | `openmu_muclient_*` | testes |
-| `tests/support` | o `main` comum dos testes, o log em memória e o `main` que roda as sementes de cada alvo de fuzzing | `nexum_test_main`, `nexum_test_main_tests`, `nexum_test_log`, `nexum_fuzz_seed_main` | testes |
+| `tests/support` | o `main` comum dos testes, o log em memória, o `main` que roda as sementes de cada alvo de fuzzing, as falhas como texto dos dois `main` e o teste da semente que falha de propósito | `nexum_test_main`, `nexum_test_main_tests`, `nexum_test_log`, `nexum_fuzz_seed_main`, `nexum_test_failures`, `nexum_failing_seed_program`, `nexum_failing_seed_ends_its_test_at_once` | testes |
 | `tests/visual` | os testes da prova visual e as imagens aprovadas pelo dono (`approved/`, uma trava) | `visual_proof_0000_test_card` | testes |
 | `scripts/` | comando único (`dev.py`) e checagens em Python | — | infraestrutura |
 | `cmake/` | as funções que declaram módulos, programas, testes, alvos de fuzzing e o código gerado dos pacotes | — | infraestrutura |
