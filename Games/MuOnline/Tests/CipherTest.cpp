@@ -348,7 +348,9 @@ TEST_CASE("[0001-CA-02] a broken block or a size outside the blocks of 11 closes
     auto tooManyBytes = wire;
     tooManyBytes[11] = tooManyBytes[11] ^ std::byte{0x01}; // the size of the first block: 8 becomes 9
     PacketDecryptor second(kServerToClientDecryptKey);
-    CHECK(second.Decrypt(tooManyBytes, out).error().message.find("more than 8") != std::string::npos);
+    const auto tooManyRefused = second.Decrypt(tooManyBytes, out);
+    REQUIRE_FALSE(tooManyRefused.has_value());
+    CHECK(tooManyRefused.error().message == "a block says it has 9 bytes, more than 8");
 
     auto cut = wire;
     cut.pop_back();

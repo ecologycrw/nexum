@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <cstdint>
+#include <string>
 #include <utility>
 
 #include "GpuFixture.hpp"
@@ -87,8 +88,8 @@ TEST_CASE("a texture store refuses an empty or oversized image, and a store with
         CAPTURE(height);
         const auto refused = store.Upload(Image(width, height));
         REQUIRE_FALSE(refused.has_value());
-        CHECK(
-            refused.error().message.starts_with("a texture must be between 1 and 16384 pixels on each side"));
+        CHECK(refused.error().message == "a texture must be between 1 and 16384 pixels on each side, not " +
+                                             std::to_string(width) + "x" + std::to_string(height));
     }
     CHECK(store.Count() == 0);
 

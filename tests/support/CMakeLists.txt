@@ -18,6 +18,12 @@ add_library(nexum_test_log INTERFACE)
 target_include_directories(nexum_test_log INTERFACE Public)
 target_link_libraries(nexum_test_log INTERFACE Nexum::Debug)
 
+# A path in UTF-8, for the tests that check the exact text of a refusal that names a file
+# (Nexum/TestSupport/Utf8Path.hpp). It came from the fourth copy of the same function in the tests (docs/CONVENTIONS.md,
+# "Regra de três").
+add_library(nexum_test_paths INTERFACE)
+target_include_directories(nexum_test_paths INTERFACE Public)
+
 # The main function of a fuzz target built as a normal test: it runs the target once on each of its seeds
 # (cmake/NexumFuzzing.cmake).
 add_library(nexum_fuzz_seed_main OBJECT FuzzSeedMain.cpp)

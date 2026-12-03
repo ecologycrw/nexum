@@ -14,6 +14,7 @@
 #include "Nexum/Core/Image.hpp"
 #include "Nexum/Core/Rgba8.hpp"
 #include "Nexum/Platform/Png.hpp"
+#include "Nexum/TestSupport/Utf8Path.hpp"
 
 using nexum::core::Image;
 using nexum::core::Rgba8;
@@ -22,6 +23,7 @@ using nexum::platform::kMaxPngSide;
 using nexum::platform::LoadPng;
 using nexum::platform::ReadPngSize;
 using nexum::platform::SavePng;
+using nexum::test_support::Utf8;
 
 namespace {
 
@@ -107,7 +109,8 @@ TEST_CASE("reading a PNG file that does not exist gives an error") {
     const auto read = LoadPng(file);
     REQUIRE_FALSE(read.has_value());
     MESSAGE(read.error().message);
-    CHECK(read.error().message.starts_with("could not read the PNG file "));
+    // After the file, the reason is the text of the system, which changes from one system to another.
+    CHECK(read.error().message.starts_with("could not read the PNG file " + Utf8(file) + ": "));
 }
 
 TEST_CASE("reading a file that is not a PNG gives an error") {
@@ -115,8 +118,8 @@ TEST_CASE("reading a file that is not a PNG gives an error") {
     std::ofstream(file) << "this is not a PNG file";
     const auto read = LoadPng(file);
     REQUIRE_FALSE(read.has_value());
-    MESSAGE(read.error().message);
-    CHECK(read.error().message.starts_with("could not read the PNG file "));
+    CHECK(read.error().message == "could not read the PNG file " + Utf8(file) +
+                                      ": it has 22 bytes, fewer than the 24 of a PNG header");
 }
 
 TEST_CASE("writing a PNG file into a folder that does not exist gives an error") {
@@ -124,7 +127,8 @@ TEST_CASE("writing a PNG file into a folder that does not exist gives an error")
     const auto saved = SavePng(MakeTestImage(), file);
     REQUIRE_FALSE(saved.has_value());
     MESSAGE(saved.error().message);
-    CHECK(saved.error().message.starts_with("could not write the PNG file "));
+    // After the file, the reason is the text of the system, which changes from one system to another.
+    CHECK(saved.error().message.starts_with("could not write the PNG file " + Utf8(file) + ": "));
 }
 
 TEST_CASE("an empty image or one above the size limit is not written") {
@@ -135,8 +139,10 @@ TEST_CASE("an empty image or one above the size limit is not written") {
         CAPTURE(height);
         const auto saved = SavePng(Image(width, height), folder / "image.png");
         REQUIRE_FALSE(saved.has_value());
-        CHECK(saved.error().message.find("must be between 1 and 16384 pixels on each side") !=
-              std::string::npos);
+        CHECK(saved.error().message == "cannot write the PNG file " + Utf8(folder / "image.png") +
+                                           ": the image is " + std::to_string(width) + "x" +
+                                           std::to_string(height) +
+                                           " pixels, and it must be between 1 and 16384 pixels on each side");
     }
     CHECK_FALSE(std::filesystem::exists(folder / "image.png"));
 }
@@ -159,9 +165,10 @@ TEST_CASE("[0001-CA-10] a small PNG file that declares a huge image is refused b
     }
     const auto read = LoadPng(file);
     REQUIRE_FALSE(read.has_value());
-    MESSAGE(read.error().message);
-    CHECK(read.error().message.find("is 60000x60000 pixels; an image must be between 1 and 16384") !=
-          std::string::npos);
+    CHECK(read.error().message ==
+          "the PNG file " + Utf8(file) +
+              " is 60000x60000 pixels; an image must be between 1 and 16384 pixels on "
+              "each side");
 
     const auto decoded = DecodePng(std::as_bytes(std::span(huge)));
     REQUIRE_FALSE(decoded.has_value());

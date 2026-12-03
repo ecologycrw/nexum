@@ -167,7 +167,9 @@ TEST_CASE("[0001-CA-05] a user or a password longer than its field is refused be
     mu::protocol::LoginMessage login{};
     CHECK(mu::protocol::WriteLogin("elevenchars", "test0", 0, login).error().message ==
           "the user has 11 bytes; the most is 10");
-    CHECK_FALSE(mu::protocol::WriteLogin("test0", "twenty-one-characters", 0, login).has_value());
+    const auto longPassword = mu::protocol::WriteLogin("test0", "twenty-one-characters", 0, login);
+    REQUIRE_FALSE(longPassword.has_value());
+    CHECK(longPassword.error().message == "the password has more than 20 bytes; the most is 20");
     CHECK(mu::protocol::WriteLogin("tenletters", "twenty-characters-ok", 0, login).has_value());
 }
 

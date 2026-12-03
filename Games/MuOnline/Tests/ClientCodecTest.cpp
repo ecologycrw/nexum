@@ -94,7 +94,9 @@ TEST_CASE("[0001-CA-02] a wrong counter on the Game Server is an error, which cl
     const Bytes wire = Make({0xC3, 0x0D, 0x68, 0xCE, 0x2F, 0xC3, 0xCB, 0xD2, 0xE0, 0x8C, 0x81, 0x36, 0x08});
     REQUIRE(codec.Receive(wire, sink).has_value());
     // The same message again: the counter 0 where the client expects 1 (V9).
-    CHECK_FALSE(codec.Receive(wire, sink).has_value());
+    const auto refused = codec.Receive(wire, sink);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().message == "the counter of the message is 0, not 1");
     CHECK(sink.messages.size() == 1);
 }
 

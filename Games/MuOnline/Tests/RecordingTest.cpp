@@ -19,12 +19,14 @@
 #include "Mu/Recording/Recording.hpp"
 #include "Mu/Session/SessionEpoch.hpp"
 #include "Mu/World/WorldEvent.hpp"
+#include "Nexum/TestSupport/Utf8Path.hpp"
 
 namespace {
 
 namespace recording = mu::recording;
 using Bytes = std::vector<std::byte>;
 using mu::session::SessionEpoch;
+using nexum::test_support::Utf8;
 using recording::Checkpoint;
 using recording::EndReason;
 using recording::EnteredWorld;
@@ -202,14 +204,6 @@ private:
     std::filesystem::remove_all(folder, ignored);
     std::filesystem::create_directories(folder);
     return folder;
-}
-
-[[nodiscard]] std::string Utf8(const std::filesystem::path& path) {
-    std::string text;
-    for (const char8_t unit : path.u8string()) {
-        text.push_back(static_cast<char>(unit));
-    }
-    return text;
 }
 
 } // namespace

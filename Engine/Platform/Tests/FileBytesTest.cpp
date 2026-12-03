@@ -12,9 +12,11 @@
 #include <vector>
 
 #include "Nexum/Platform/FileBytes.hpp"
+#include "Nexum/TestSupport/Utf8Path.hpp"
 
 using nexum::platform::ReadFileBytes;
 using nexum::platform::WriteFileBytes;
+using nexum::test_support::Utf8;
 
 namespace {
 
@@ -43,14 +45,6 @@ void WriteWithTheLibrary(const std::filesystem::path& file, std::size_t size) {
     for (std::size_t index = 0; index < size; ++index) {
         output.put(static_cast<char>('a' + (index % 26)));
     }
-}
-
-std::string Utf8(const std::filesystem::path& path) {
-    std::string text;
-    for (const char8_t unit : path.u8string()) {
-        text.push_back(static_cast<char>(unit));
-    }
-    return text;
 }
 
 } // namespace

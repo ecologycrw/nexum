@@ -274,7 +274,10 @@ TEST_CASE("[0001-CA-07] what arrives while loading is held and let through in or
 TEST_CASE("[0001-CA-07] the map is ready only after the data of the character") {
     Run run;
     run.Walk(6);
-    CHECK_FALSE(run.session.FinishLoading().has_value());
+    const auto early = run.session.FinishLoading();
+    REQUIRE_FALSE(early.has_value());
+    CHECK(early.error().message ==
+          "the map can only be ready after the data of the character; the session is loading");
     CHECK(run.session.State() == SessionState::Loading);
 }
 

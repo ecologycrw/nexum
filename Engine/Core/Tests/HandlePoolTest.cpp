@@ -80,7 +80,9 @@ TEST_CASE("[0000-CA-04] a full pool returns an error instead of growing") {
 
 TEST_CASE("a pool with no room is always full") {
     HandlePool<Texture> pool{0};
-    CHECK_FALSE(pool.Add(Texture{"any"}).has_value());
+    const auto refused = pool.Add(Texture{"any"});
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().message == "the pool is full (0 objects)");
 }
 
 TEST_CASE("a handle that refers to nothing is refused") {

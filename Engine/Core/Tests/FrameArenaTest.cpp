@@ -63,7 +63,10 @@ TEST_CASE("[0000-CA-04] the padding of the alignment counts against the room of 
     FrameArena arena{64};
     REQUIRE(arena.Allocate(1, 1).has_value());
     // 60 bytes would fit, but not after the padding up to the next multiple of 16.
-    CHECK_FALSE(arena.Allocate(60, 16).has_value());
+    const auto refused = arena.Allocate(60, 16);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().message ==
+          "the frame arena is out of room: 60 bytes asked with alignment 16, 63 of 64 left");
     CHECK(arena.Used() == 1);
 }
 
@@ -80,7 +83,10 @@ TEST_CASE("[0000-CA-04] the arena goes back to zero at every frame") {
         const auto piece = arena.Allocate(200, 8);
         REQUIRE(piece.has_value());
         CHECK(piece->data() == start);
-        CHECK_FALSE(arena.Allocate(100, 1).has_value());
+        const auto refused = arena.Allocate(100, 1);
+        REQUIRE_FALSE(refused.has_value());
+        CHECK(refused.error().message ==
+              "the frame arena is out of room: 100 bytes asked with alignment 1, 56 of 256 left");
     }
 }
 
@@ -106,8 +112,12 @@ TEST_CASE("[0000-CA-04] typed arrays are built in place and aligned for their ty
 
 TEST_CASE("an array too large to count is refused") {
     FrameArena arena{1024};
-    const auto refused = arena.AllocateArray<std::uint64_t>(std::numeric_limits<std::size_t>::max() / 4);
+    // Counted in bytes, the size would wrap around and ask for the wrong room, which the arena also refuses:
+    // only the reason tells the two refusals apart.
+    const std::size_t count = std::numeric_limits<std::size_t>::max() / 4;
+    const auto refused = arena.AllocateArray<std::uint64_t>(count);
     REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().message == "the frame arena cannot count " + std::to_string(count) + " objects");
     CHECK(arena.Used() == 0);
 }
 
@@ -128,6 +138,9 @@ TEST_CASE("an empty piece needs no room, even in an arena with none") {
     const auto empty = arena.Allocate(0, 8);
     REQUIRE(empty.has_value());
     CHECK(empty->empty());
-    CHECK_FALSE(arena.Allocate(1, 1).has_value());
+    const auto refused = arena.Allocate(1, 1);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().message ==
+          "the frame arena is out of room: 1 bytes asked with alignment 1, 0 of 0 left");
     CHECK(arena.Capacity() == 0);
 }

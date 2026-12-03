@@ -11,10 +11,12 @@
 
 #include "AllocationCounter.hpp"
 #include "Nexum/Platform/FileBytes.hpp"
+#include "Nexum/TestSupport/Utf8Path.hpp"
 
 using frame_allocations::AllocationCounter;
 using frame_allocations::AllocationTally;
 using nexum::platform::ReadFileBytes;
+using nexum::test_support::Utf8;
 
 namespace {
 
@@ -36,14 +38,6 @@ std::filesystem::path MakeFileOfOneMebibyte() {
         output.write(block.data(), static_cast<std::streamsize>(block.size()));
     }
     return file;
-}
-
-std::string Utf8(const std::filesystem::path& path) {
-    std::string text;
-    for (const char8_t unit : path.u8string()) {
-        text.push_back(static_cast<char>(unit));
-    }
-    return text;
 }
 
 } // namespace
