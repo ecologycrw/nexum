@@ -198,6 +198,7 @@ TEST_CASE("[0003-CA-09] a .OZJ opens to the colors of its JPEG, from the top row
     REQUIRE(texture.image.Height() == 16);
     CHECK(texture.original == TextureSize{24, 16});
     CHECK(texture.logical == TextureSize{32, 16});
+    CHECK_FALSE(texture.hasAlpha);
     CHECK_FALSE(texture.cutout);
     CHECK(MisplacedPixels(texture, SixColorAt, 1) == 0);
     // V = 0 is the top row: the first block of the file is at the top-left corner.

@@ -168,6 +168,7 @@ TEST_CASE(
           std::vector<Rgba8>(kKnowledgeCenterPixels.begin(), kKnowledgeCenterPixels.end()));
     CHECK(texture.original == TextureSize{2, 2});
     CHECK(texture.logical == TextureSize{2, 2});
+    CHECK(texture.hasAlpha);
     CHECK(texture.cutout);
 }
 
@@ -218,6 +219,8 @@ TEST_CASE(
         CHECK(texture.original == example.original);
         CHECK(texture.logical == example.logical);
         CHECK(MisplacedPixels(texture, PlacePixel) == 0);
+        // Every pixel is opaque, and the texture still has its alpha channel.
+        CHECK(texture.hasAlpha);
         CHECK_FALSE(texture.cutout);
     }
 

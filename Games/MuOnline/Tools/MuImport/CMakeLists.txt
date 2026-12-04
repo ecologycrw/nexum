@@ -30,13 +30,15 @@ nexum_add_library(muimport_output
         Private/Output/KeyPose.cpp
     PUBLIC_DEPS Nexum::Assets Nexum::Core)
 
-# The conversion from the formats of MU to the data of the engine, and later the report and the commands. The marks
-# of the materials are numbers of the MU module (Mu/Assets/MaterialTags.hpp), which the game will also read.
+# The conversion from the formats of MU to the data of the engine, the models and the textures, and later the report
+# and the commands. The marks of the materials are numbers of the MU module (Mu/Assets/MaterialTags.hpp), which the
+# game will also read.
 nexum_add_library(muimport_tool
     SOURCES
         Private/Convert/MaterialTagReading.cpp
         Private/Convert/ModelConversion.cpp
         Private/Convert/NameEscaping.cpp
+        Private/Convert/TextureConversion.cpp
     PUBLIC_DEPS muimport_formats Nexum::Assets MuOnline)
 
 add_subdirectory(Tests)

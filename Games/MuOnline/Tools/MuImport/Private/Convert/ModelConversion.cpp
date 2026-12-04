@@ -7,6 +7,7 @@
 #include <unordered_map>
 #include <vector>
 
+#include "MuImport/Convert/ConversionVersion.hpp"
 #include "MuImport/Convert/MaterialTagReading.hpp"
 #include "MuImport/Convert/NameEscaping.hpp"
 #include "Nexum/Core/Math.hpp"
@@ -173,7 +174,7 @@ ConvertMaterials(const std::vector<formats::SourceMesh>& meshes, std::vector<std
 
 ConvertedModel ConvertModel(const formats::SourceModel& model, const core::Sha256Digest& source) {
     ConvertedModel converted;
-    converted.model.conversionVersion = kModelConversionVersion;
+    converted.model.conversionVersion = kConversionVersion;
     converted.model.source = source;
     // In the order of the file: the meshes, with the names of their textures, and then the bones.
     converted.model.materials = ConvertMaterials(model.meshes, converted.warnings);

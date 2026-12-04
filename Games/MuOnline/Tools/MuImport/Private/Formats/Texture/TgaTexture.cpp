@@ -130,6 +130,7 @@ Result<SourceTexture> OpenTgaTexture(std::span<const std::byte> file) {
     }
 
     SourceTexture texture = EnlargedTexture(size, markScale, kTransparentBorder);
+    texture.hasAlpha = true;
     // The rows come from the bottom one up, and each pixel as blue, green, red and alpha.
     std::size_t at = 0;
     for (std::uint32_t row = 0; row < size.height; ++row) {

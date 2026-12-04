@@ -47,8 +47,12 @@ struct SourceTexture {
     // The enlarged size divided by the scale of the mark, which the game gives sprites, the interface and
     // part of the terrain. The meshes do not use it.
     TextureSize logical;
+    // Whether the file has an alpha channel, which follows its kind: every texture with transparency has
+    // one, even when all its pixels are opaque, and none without transparency has, because the original game
+    // draws the two kinds in different ways (the plan of slice 3, "A textura (.ktx2)").
+    bool hasAlpha = false;
     // Whether a pixel of the image of the file has an alpha of kLargestCutoutAlpha or less. The border does
-    // not count.
+    // not count, and a texture without an alpha channel never turns it on.
     bool cutout = false;
 };
 
@@ -56,14 +60,14 @@ struct SourceTexture {
 // them, and 1 otherwise, also for another value after "MUX".
 [[nodiscard]] std::uint32_t ReadMarkScale(std::span<const std::byte> file) noexcept;
 
-// Opens the bytes of a whole texture with transparency (.OZT). Refuses, with the reason, in this order: a
-// file cut before the end of the header of the TGA; an identification; a palette; a type of image other than
-// 2, true color without compression; bits per pixel other than 32; a first pixel other than the bottom-left
-// one; a width or a height of 0 or larger than the limit of the mark; and pixels cut. The original game
-// ignores the identification, the palette, the type and the corner of the first pixel, but all its files have
-// the values accepted here, and reading another one as it does could give a wrong image. The bytes after the
-// pixels are accepted, as in the original game. Nothing is reserved for the image before its pixels are found
-// in the file.
+// Opens the bytes of a whole texture with transparency (.OZT), with an alpha channel. Refuses, with the
+// reason, in this order: a file cut before the end of the header of the TGA; an identification; a palette; a
+// type of image other than 2, true color without compression; bits per pixel other than 32; a first pixel
+// other than the bottom-left one; a width or a height of 0 or larger than the limit of the mark; and pixels
+// cut. The original game ignores the identification, the palette, the type and the corner of the first
+// pixel, but all its files have the values accepted here, and reading another one as it does could give a
+// wrong image. The bytes after the pixels are accepted, as in the original game. Nothing is reserved for the
+// image before its pixels are found in the file.
 [[nodiscard]] nexum::core::Result<SourceTexture> OpenTgaTexture(std::span<const std::byte> file);
 
 // The JPEG inside the bytes of a whole texture without transparency (.OZJ): every byte after the prefix,
@@ -73,14 +77,13 @@ struct SourceTexture {
 [[nodiscard]] nexum::core::Result<std::span<const std::byte>> JpegOfTexture(std::span<const std::byte> file);
 
 // Opens the bytes of a whole texture without transparency (.OZJ): the JPEG after the prefix, with an alpha
-// of 255 in every pixel and the cutout off. The decoder reads the header first and stops at its first
-// warning, which counts as a failure, as an error does; it uses its most accurate calculations and has
-// limits of scans, of memory and of pixels. Refuses, with the reason, in this order: what JpegOfTexture
+// of 255 in every pixel, no alpha channel and the cutout off. The decoder reads the header first and stops at
+// its first warning, which counts as a failure, as an error does; it uses its most accurate calculations and
+// has limits of scans, of memory and of pixels. Refuses, with the reason, in this order: what JpegOfTexture
 // refuses; an error or a warning of the decoder in the header; a JPEG that ends before its image, with only
-// tables; a JPEG in CMYK or YCCK, which the decoder
-// does not turn into RGB; a width or a height larger than the limit of the mark; and an error or a warning
-// of the decoder in the image. Nothing is reserved for the image before the header gives its size and the
-// size is checked.
+// tables; a JPEG in CMYK or YCCK, which the decoder does not turn into RGB; a width or a height larger than
+// the limit of the mark; and an error or a warning of the decoder in the image. Nothing is reserved for the
+// image before the header gives its size and the size is checked.
 [[nodiscard]] nexum::core::Result<SourceTexture> OpenJpegTexture(std::span<const std::byte> file);
 
 } // namespace muimport::formats

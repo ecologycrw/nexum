@@ -21,8 +21,8 @@ namespace muimport::formats {
 // The texture for an image of the file of the size `original`, with both sides already checked by
 // CheckTextureSide: each side is enlarged to the next power of two, the whole image is filled with `border`,
 // and the logical size is the enlarged one divided by the scale of the mark, or by 1 when a side is smaller
-// than that scale. The reader then puts the pixels of the file in the top-left corner and decides the cutout,
-// which starts off.
+// than that scale. The reader then puts the pixels of the file in the top-left corner and decides the alpha
+// channel and the cutout, which start off.
 [[nodiscard]] SourceTexture EnlargedTexture(TextureSize original, std::uint32_t markScale,
                                             nexum::core::Rgba8 border);
 

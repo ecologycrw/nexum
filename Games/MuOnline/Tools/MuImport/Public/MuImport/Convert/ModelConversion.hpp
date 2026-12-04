@@ -19,9 +19,9 @@
 //   normals stay in the space of their own bones. What no corner gives is left out, and a mesh without
 //   triangles stays in the list, without vertices.
 //
-// The calculations use double, and are rounded to float only when they are kept.
+// The calculations use double, and are rounded to float only when they are kept. The model keeps the
+// conversion version of the importer (ConversionVersion.hpp).
 
-#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -30,9 +30,6 @@
 #include "Nexum/Core/Sha256.hpp"
 
 namespace muimport::convert {
-
-// Grows when the same model file starts to give another model of the engine.
-inline constexpr std::uint32_t kModelConversionVersion = 1;
 
 struct ConvertedModel {
     nexum::assets::Model model;

@@ -16,6 +16,7 @@
 #include <doctest/doctest.h>
 
 #include "Mu/Assets/MaterialTags.hpp"
+#include "MuImport/Convert/ConversionVersion.hpp"
 #include "MuImport/Convert/ModelConversion.hpp"
 #include "MuImport/Formats/Model/SourceModel.hpp"
 #include "Nexum/Assets/Model.hpp"
@@ -27,7 +28,7 @@ namespace {
 
 using muimport::convert::ConvertedModel;
 using muimport::convert::ConvertModel;
-using muimport::convert::kModelConversionVersion;
+using muimport::convert::kConversionVersion;
 using muimport::formats::ReadModelBody;
 using muimport::formats::SourceAction;
 using muimport::formats::SourceBone;
@@ -188,7 +189,7 @@ TEST_CASE("[0003-CA-07] the synthetic model becomes the 414 bytes that a calcula
 TEST_CASE("[0003-CA-07] the synthetic model keeps its bones, its clips, its material and its triangle") {
     const nexum::assets::Model model = ConvertModel(SyntheticSource(), SyntheticDigest()).model;
 
-    CHECK(model.conversionVersion == kModelConversionVersion);
+    CHECK(model.conversionVersion == kConversionVersion);
     CHECK(model.source == SyntheticDigest());
     // The dummy keeps its index, without a name, a parent or keys.
     CHECK(model.bones == std::vector{Bone("raiz", -1, false), Bone("", -1, true)});
