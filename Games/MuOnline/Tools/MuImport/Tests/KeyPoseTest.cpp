@@ -138,7 +138,9 @@ struct Key {
 // keys.
 [[nodiscard]] ModelClip Clip(const std::vector<std::vector<Key>>& keysOfBones) {
     ModelClip clip;
-    clip.keyCount = keysOfBones.empty() ? 0 : static_cast<std::uint16_t>(keysOfBones.front().size());
+    if (!keysOfBones.empty()) {
+        clip.keyCount = static_cast<std::uint16_t>(keysOfBones.front().size());
+    }
     for (const std::vector<Key>& keys : keysOfBones) {
         for (const Key& key : keys) {
             clip.positions.push_back(key.position);

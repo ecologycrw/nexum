@@ -146,7 +146,9 @@ void MarkChangedPairs(std::span<const core::DMat4> pose, const std::vector<BoneP
             continue;
         }
         const auto found = std::ranges::lower_bound(pairs, BonePair{vertex.positionBone, vertex.normalBone});
-        count += changed[static_cast<std::size_t>(std::distance(pairs.begin(), found))] ? 1 : 0;
+        if (changed[static_cast<std::size_t>(std::distance(pairs.begin(), found))]) {
+            ++count;
+        }
     }
     return count;
 }
