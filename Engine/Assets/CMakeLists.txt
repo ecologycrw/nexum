@@ -4,6 +4,9 @@
 nexum_add_library(nexum_assets
     ALIAS Nexum::Assets
     SOURCES
+        Private/CacheIndexReading.cpp
+        Private/CacheIndexRules.cpp
+        Private/CacheIndexWriting.cpp
         Private/ModelReading.cpp
         Private/ModelRules.cpp
         Private/ModelWriting.cpp

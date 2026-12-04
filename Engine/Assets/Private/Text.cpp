@@ -99,6 +99,28 @@ struct Character {
     return std::nullopt;
 }
 
+// The size, in a field of `Size`, and the bytes.
+template <typename Size>
+[[nodiscard]] core::Result<std::string> ReadText(core::ByteReader& reader, std::string_view what) {
+    const auto size = reader.Read<Size>(what);
+    if (!size) {
+        return tl::unexpected(size.error());
+    }
+    const auto bytes = reader.ReadBytes(*size, what);
+    if (!bytes) {
+        return tl::unexpected(bytes.error());
+    }
+    std::string text(bytes->size(), '\0');
+    std::ranges::transform(*bytes, text.begin(), [](std::byte unit) { return static_cast<char>(unit); });
+    return text;
+}
+
+template <typename Size>
+void WriteText(core::ByteWriter& writer, std::string_view text) {
+    writer.Write(static_cast<Size>(text.size()));
+    writer.WriteBytes(std::as_bytes(std::span(text)));
+}
+
 } // namespace
 
 core::Result<void> CheckText(std::string_view text, std::size_t longest, std::string_view what) {
@@ -116,22 +138,19 @@ core::Result<void> CheckText(std::string_view text, std::size_t longest, std::st
 }
 
 core::Result<std::string> ReadShortText(core::ByteReader& reader, std::string_view what) {
-    const auto size = reader.Read<std::uint8_t>(what);
-    if (!size) {
-        return tl::unexpected(size.error());
-    }
-    const auto bytes = reader.ReadBytes(*size, what);
-    if (!bytes) {
-        return tl::unexpected(bytes.error());
-    }
-    std::string text(bytes->size(), '\0');
-    std::ranges::transform(*bytes, text.begin(), [](std::byte unit) { return static_cast<char>(unit); });
-    return text;
+    return ReadText<std::uint8_t>(reader, what);
+}
+
+core::Result<std::string> ReadLongText(core::ByteReader& reader, std::string_view what) {
+    return ReadText<std::uint16_t>(reader, what);
 }
 
 void WriteShortText(core::ByteWriter& writer, std::string_view text) {
-    writer.Write(static_cast<std::uint8_t>(text.size()));
-    writer.WriteBytes(std::as_bytes(std::span(text)));
+    WriteText<std::uint8_t>(writer, text);
+}
+
+void WriteLongText(core::ByteWriter& writer, std::string_view text) {
+    WriteText<std::uint16_t>(writer, text);
 }
 
 } // namespace nexum::assets
