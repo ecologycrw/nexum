@@ -136,6 +136,18 @@ template <typename Value>
     return BodyBone{true, "", -1, {}};
 }
 
+// The floats of the keys of a bone, from the keys of each part in order: for each action with keys, its
+// positions and then its rotations.
+[[nodiscard]] std::vector<float> KeyFloats(std::initializer_list<std::vector<Vec3>> parts) {
+    std::vector<float> floats;
+    for (const std::vector<Vec3>& part : parts) {
+        for (const Vec3& key : part) {
+            floats.insert(floats.end(), {key.x, key.y, key.z});
+        }
+    }
+    return floats;
+}
+
 // The synthetic body.
 
 TEST_CASE("[0003-CA-05] the synthetic body reads as the knowledge center describes it") {
@@ -323,15 +335,12 @@ TEST_CASE("[0003-CA-05] parents that make a cycle are refused") {
     CHECK(Refusal(WriteModelBody(three)) == "in the body, bone 3 is in a cycle of parents");
 }
 
-TEST_CASE("[0003-CA-05] a used number that is infinite or not a number is refused") {
+TEST_CASE(
+    "[0003-CA-05] a vertex, a normal or a UV with a number that is infinite or not a number is refused") {
     CHECK(Refusal(SyntheticWith(84, kNotANumber)) ==
           "in the body, the position of vertex 2 of mesh 0 is not a finite number");
     CHECK(Refusal(SyntheticWith(104, kInfinity)) == "in the body, normal 0 of mesh 0 is not a finite number");
     CHECK(Refusal(SyntheticWith(128, -kInfinity)) == "in the body, UV 1 of mesh 0 is not a finite number");
-    CHECK(Refusal(SyntheticWith(301, kNotANumber)) ==
-          "in the body, the position of key 0 of action 0 of bone 0 is not a finite number");
-    CHECK(Refusal(SyntheticWith(393, kInfinity)) ==
-          "in the body, the rotation of key 1 of action 1 of bone 0 is not a finite number");
 }
 
 TEST_CASE("[0003-CA-05] a triangle without a repeated vertex that uses a bone the model does not have "
@@ -450,6 +459,98 @@ TEST_CASE("[0003-CA-06] bytes after the last bone are accepted with a warning") 
     body.resize(399);
     CHECK(Read(body).warnings ==
           std::vector<std::string>{"the body has 1 byte after the last bone, from byte 398"});
+}
+
+TEST_CASE("[0003-CA-06] in the synthetic body, a key number that is not finite takes the value of the key "
+          "before it in the same action, with a warning") {
+    const std::string_view notFinite = " of bone 0 is not a finite number, and takes the value of key ";
+
+    // The Y of the position of key 1 of action 0, 2 in the file (byte 317), takes the 0 of key 0.
+    SourceModel expected = ExpectedSynthetic();
+    expected.bones[0].positions[1] = Vec3{0.0F, 0.0F, 0.0F};
+    expected.warnings = {"the component Y of the position of key 1 of action 0" + std::string(notFinite) +
+                         "0"};
+    CHECK(Read(SyntheticWith(317, kNotANumber)) == expected);
+
+    // The Z of the rotation of key 1 of action 1, 0.5 in the file (byte 393), takes the 0 of key 0.
+    expected = ExpectedSynthetic();
+    expected.bones[0].rotations[3] = Vec3{0.0F, 0.0F, 0.0F};
+    expected.warnings = {"the component Z of the rotation of key 1 of action 1" + std::string(notFinite) +
+                         "0"};
+    CHECK(Read(SyntheticWith(393, kInfinity)) == expected);
+
+    // The X of the position of key 0 of action 1, 1 in the file (byte 349), takes the 1 of key 1 of the same
+    // action, and not the 0 of the key that comes before it in the bone, which is of action 0.
+    expected = ExpectedSynthetic();
+    expected.warnings = {"the component X of the position of key 0 of action 1" + std::string(notFinite) +
+                         "1"};
+    CHECK(Read(SyntheticWith(349, -kInfinity)) == expected);
+}
+
+TEST_CASE(
+    "[0003-CA-06] a key number that is not finite takes the value of the key before it; in key 0, of the "
+    "first next key where it is finite, or 0") {
+    BodyDescription description;
+    description.actions = {BodyAction{3, 0}, BodyAction{1, 0}};
+    // Action 0, of three keys, and action 1, of one key.
+    const std::vector<Vec3> positions{Vec3{kNotANumber, 5.0F, kInfinity}, Vec3{kNotANumber, 6.0F, 7.0F},
+                                      Vec3{8.0F, -kInfinity, 9.0F}};
+    const std::vector<Vec3> rotations{Vec3{1.0F, kNotANumber, 3.0F}, Vec3{4.0F, kNotANumber, 6.0F},
+                                      Vec3{7.0F, kNotANumber, 9.0F}};
+    const std::vector<Vec3> lastPosition{Vec3{kNotANumber, 10.0F, 11.0F}};
+    const std::vector<Vec3> lastRotation{Vec3{12.0F, 13.0F, 14.0F}};
+    description.bones = {Bone("raiz", -1, KeyFloats({positions, rotations, lastPosition, lastRotation}))};
+
+    const SourceModel model = Read(WriteModelBody(description));
+    REQUIRE(model.bones.size() == 1);
+    CHECK(model.bones[0].positions == std::vector<Vec3>{Vec3{8.0F, 5.0F, 7.0F}, Vec3{8.0F, 6.0F, 7.0F},
+                                                        Vec3{8.0F, 6.0F, 9.0F}, Vec3{0.0F, 10.0F, 11.0F}});
+    CHECK(model.bones[0].rotations == std::vector<Vec3>{Vec3{1.0F, 0.0F, 3.0F}, Vec3{4.0F, 0.0F, 6.0F},
+                                                        Vec3{7.0F, 0.0F, 9.0F}, Vec3{12.0F, 13.0F, 14.0F}});
+    const std::string_view notFinite = " of bone 0 is not a finite number, and ";
+    CHECK(model.warnings ==
+          std::vector<std::string>{
+              "the component X of the position of key 0 of action 0" + std::string(notFinite) +
+                  "takes the value of key 2",
+              "the component Z of the position of key 0 of action 0" + std::string(notFinite) +
+                  "takes the value of key 1",
+              "the component X of the position of key 1 of action 0" + std::string(notFinite) +
+                  "takes the value of key 0",
+              "the component Y of the position of key 2 of action 0" + std::string(notFinite) +
+                  "takes the value of key 1",
+              "the component Y of the rotation of key 0 of action 0" + std::string(notFinite) + "becomes 0",
+              "the component Y of the rotation of key 1 of action 0" + std::string(notFinite) +
+                  "takes the value of key 0",
+              "the component Y of the rotation of key 2 of action 0" + std::string(notFinite) +
+                  "takes the value of key 1",
+              "the component X of the position of key 0 of action 1" + std::string(notFinite) + "becomes 0"});
+}
+
+TEST_CASE("[0003-CA-06] a key number above 1000000 or below -1000000 is kept as it is, with a warning") {
+    // Near 1000000, the floats are 0.0625 apart. The NaN of key 2 takes the value of key 1, which is too
+    // large.
+    constexpr float kAbove = 1'000'000.0625F;
+    constexpr float kHuge = 2.03e34F;
+    BodyDescription description;
+    description.actions = {BodyAction{3, 0}};
+    const std::vector<Vec3> positions{Vec3{1'000'000.0F, -1'000'000.0F, kAbove}, Vec3{-kAbove, kHuge, 0.0F},
+                                      Vec3{kNotANumber, 0.0F, 0.0F}};
+    const std::vector<Vec3> rotations(3, Vec3{0.0F, 0.0F, 0.0F});
+    description.bones = {Bone("raiz", -1, KeyFloats({positions, rotations}))};
+
+    const SourceModel model = Read(WriteModelBody(description));
+    CHECK(model.bones[0].positions == std::vector<Vec3>{Vec3{1'000'000.0F, -1'000'000.0F, kAbove},
+                                                        Vec3{-kAbove, kHuge, 0.0F},
+                                                        Vec3{-kAbove, 0.0F, 0.0F}});
+    const std::string_view tooLarge = " of bone 0 is above 1000000 or below -1000000, and is kept as it is";
+    CHECK(model.warnings ==
+          std::vector<std::string>{
+              "the component Z of the position of key 0 of action 0" + std::string(tooLarge),
+              "the component X of the position of key 1 of action 0" + std::string(tooLarge),
+              "the component Y of the position of key 1 of action 0" + std::string(tooLarge),
+              "the component X of the position of key 2 of action 0 of bone 0 is not a finite number, and "
+              "takes the value of key 1",
+              "the component X of the position of key 2 of action 0" + std::string(tooLarge)});
 }
 
 // The unusual cases, without a warning.

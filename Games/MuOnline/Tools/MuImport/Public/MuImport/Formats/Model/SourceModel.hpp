@@ -132,13 +132,16 @@ struct SourceModel {
 // original game, and its items fit in the bytes that are left. Refuses, besides: a body cut anywhere; a
 // triangle that does not have 3 corners, or whose corners give a vertex, a normal or a UV that the mesh does
 // not have; a texture index that is not one of the meshes; a parent that is neither -1 nor another bone of
-// the model, or parents that make a cycle; a used float that is infinite or not a number (the positions of
-// the root and the 38 bytes of each triangle are not used); and a triangle without a repeated vertex that
-// uses a bone the model does not have.
+// the model, or parents that make a cycle; a vertex, a normal or a UV with a float that is infinite or not a
+// number (the positions of the root and the 38 bytes of each triangle are not used, so not checked); and a
+// triangle without a repeated vertex that uses a bone the model does not have.
 //
 // Accepts, with a warning: a texture index of another mesh; a triangle with a repeated vertex and a bone the
 // model does not have, which is discarded, and then the vertices and normals with such a bone, which no
-// triangle uses any more and are removed; a parent after its child; and bytes after the last bone. Accepts
+// triangle uses any more and are removed; a parent after its child; bytes after the last bone; a float of a
+// key that is infinite or not a number, which takes the value of the key before it in the same action (in key
+// 0, of the first next key where it is finite, or 0); and a float of a key above 1000000 or below -1000000,
+// which is kept as it is. Accepts
 // without a warning: several roots, empty bones and empty parents, meshes without triangles and names that
 // fill their 32 bytes.
 //

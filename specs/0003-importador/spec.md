@@ -100,11 +100,11 @@ Estes pontos pedem o seu "sim" junto com a spec. Cada um traz a opção recomend
   - um triângulo que não tenha 3 cantos ou que tenha um índice fora dos limites;
   - um pai inválido ou um ciclo entre os ossos;
   - um índice de textura que não seja o de uma malha do arquivo;
-  - um número usado que seja infinito ou não seja um número (NaN).
+  - um vértice, uma normal ou um UV com um número que seja infinito ou não seja um número (NaN).
 
   Um `.bmd` que não começa com `BMD` conta como "não é modelo", e não como falha.
 - CA-06: Os casos incomuns seguem a spec da central, cada um com um teste:
-  - **com aviso:** triângulos degenerados com um osso inválido, que são descartados; o índice de textura diferente do da malha; pais depois dos filhos; bytes que sobram no fim;
+  - **com aviso:** triângulos degenerados com um osso inválido, que são descartados; o índice de textura diferente do da malha; pais depois dos filhos; bytes que sobram no fim; um número infinito ou NaN na posição ou na rotação de uma chave, trocado pelo da chave anterior (na chave 0, pelo da primeira chave seguinte em que ele é finito, ou por 0); um número de chave acima de 1.000.000 ou abaixo de −1.000.000, que fica como está (decidido na T27, com o "sim" do dono);
   - **sem aviso:** várias raízes, ossos vazios (*dummy*) e pais vazios, com os índices mantidos; malhas sem triângulos, que continuam na lista; nomes sem o zero no fim.
 
   Um triângulo com um osso inválido e **sem** vértice repetido é recusado.

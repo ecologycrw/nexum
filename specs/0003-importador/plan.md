@@ -213,19 +213,21 @@ Todas com a base do cliente `c405ae907` e a do servidor `b53c704c6`. Nenhum acha
 | Ler as texturas, aumentá-las e o sentido do V | `docs/specs/formatos/texturas-ozj-ozt.md` ("Estrutura", "Ler a imagem", "Aumentar até potência de 2", "Vetores" e "Medições e casos incomuns") e `knowledge/formatos/2026-12-01-texturas-ozj-ozt.md` (`consolidado`) | `c405ae907` |
 | As letras no nome e o prefixo `hid` | `docs/specs/formatos/texturas-ozj-ozt.md` ("Achar o arquivo", só o prefixo `hid`, e "Texture Script", com os vetores) | `c405ae907` |
 | As contagens dos arquivos reais (CA-15) | as duas specs e os três achados acima | `c405ae907` |
+| Os números que não são finitos: a troca nas chaves, o aviso acima de 1.000.000 e a recusa nos vértices, nas normais e nos UVs (desde a T27) | `docs/specs/formatos/modelos-bmd.md` ("Leitura passo a passo", com o `trocar_nao_finitos`, e "Cuidados com os arquivos reais", com o `Item/dark_05.bmd`) e `knowledge/formatos/2026-12-04-bmd-numeros-nao-finitos-dark-05.md` (`valido`) | `c405ae907` |
 
 ## Suficiência das descrições
 
 Em 2026-12-01, um script temporário, feito só com as descrições e dados sintéticos, refez os exemplos desta seção que têm valores calculados. **As 36 conferências bateram.** Nenhum arquivo do jogo foi lido. O script ficou fora do repositório, e os exemplos viram testes no `/implementar`.
 
-**Quatro casos não têm descrição,** e o Nexum usa regras próprias, que não imitam o original:
+**Três casos não têm descrição,** e o Nexum usa regras próprias, que não imitam o original:
 
-- números infinitos ou NaN;
 - bytes fora do ASCII nos nomes;
 - avisos do decodificador de JPEG;
 - JPEG em CMYK ou YCCK.
 
-O nome é guardado sem perda, com aviso, e os outros três contam como falha. Se um arquivo real tiver qualquer um dos quatro, a fatia para nesse ponto, e a pergunta vai para a central.
+O nome é guardado sem perda, com aviso, e os outros dois contam como falha. Se um arquivo real tiver qualquer um dos três, a fatia para nesse ponto, e a pergunta vai para a central.
+
+**Os números infinitos ou NaN** eram o quarto caso. Na T27, o `Item/dark_05.bmd` tinha um, a fatia parou, e a central descreveu o caso em 2026-12-04 (veja "Fontes da central usadas"). O original lê as chaves sem conferir, mas nunca carrega esse arquivo, que não tem malhas. A regra é a que a spec da central dá ao importador, com o "sim" do dono: cada componente de uma chave (posição ou rotação) que não é finito toma o valor da chave anterior do mesmo osso e da mesma ação; na chave 0, o da primeira chave seguinte em que ele é finito; sem nenhuma, 0. Cada troca gera um aviso. Um componente finito acima de 1.000.000 ou abaixo de −1.000.000 fica como está, com aviso. Um vértice, uma normal ou um UV que não é finito continua recusado. As posições da raiz de uma ação travada continuam puladas, então não são conferidas.
 
 ### Comportamento: abrir o `.bmd` e decifrar a versão `0x0C`
 
