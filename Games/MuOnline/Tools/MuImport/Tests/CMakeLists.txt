@@ -19,3 +19,11 @@ nexum_add_tests(muimport_allocation_tests
     SOURCES
         SourceModelAllocationTest.cpp
     DEPS muimport_formats nexum_test_allocation_counter)
+
+# CA-14 of slice 3: a fuzz target for each reader of an original file. The one of the models also converts each
+# model it reads, writes it in the format of the engine and reads it back. Its seeds, all of them content of the
+# Nexum's own, run here as a test on every system.
+nexum_add_fuzz_target(muimport_model
+    SOURCES ModelFuzzTest.cpp
+    SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/Model"
+    DEPS muimport_formats muimport_output muimport_tool)
