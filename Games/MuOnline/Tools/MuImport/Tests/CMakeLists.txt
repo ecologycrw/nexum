@@ -1,9 +1,11 @@
 # CA-05 to CA-07 and CA-09 of slice 3: the map cipher, the opening of the model files and the reading of their body,
 # with the vectors of the knowledge center; the conversion: the model of the engine, the marks of the materials and
 # the names in the cache; the pose of one key, with the normals; and the textures, with the mark MUX and the
-# enlargement.
+# enlargement. The JPEG files of the tests are written by JpegWriter.hpp, without the decoder, which only
+# Private/Formats/Texture/ may use.
 nexum_add_tests(muimport_tests
     SOURCES
+        JpegTextureTest.cpp
         KeyPoseTest.cpp
         MapCipherTest.cpp
         MaterialTagReadingTest.cpp
@@ -15,11 +17,12 @@ nexum_add_tests(muimport_tests
     DEPS muimport_formats muimport_output muimport_tool)
 
 # CA-05 and CA-09 of slice 3: the reading of the body reserves nothing for a count before checking it, and the reading
-# of a texture nothing for its image before finding its pixels. It is a test program of its own, because the
-# allocation counter replaces the global allocation functions of C++ for the whole program that links it
+# of a texture nothing for its image before finding its pixels or checking its size. It is a test program of its own,
+# because the allocation counter replaces the global allocation functions of C++ for the whole program that links it
 # (tests/architecture/frame_allocations).
 nexum_add_tests(muimport_allocation_tests
     SOURCES
+        JpegTextureAllocationTest.cpp
         SourceModelAllocationTest.cpp
         TgaTextureAllocationTest.cpp
     DEPS muimport_formats nexum_test_allocation_counter)

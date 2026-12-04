@@ -3,21 +3,25 @@
 # build (INV-02): the top-level CMakeLists.txt adds this folder only inside its if(NEXUM_AUTHORING) block.
 #
 # The areas follow the plan of slice 3 ("A organização do MuImport"): Formats reads the original files and uses only
-# the core; Output writes the cache and the glTF with the engine alone; Convert, Report and App join them. Each
+# the core and libjpeg-turbo; Output writes the cache and the glTF with the engine alone; Convert, Report and App join them. Each
 # target is born with its first source: the muimport program comes with the task that writes it
 # (specs/0003-importador/tasks.md).
 
 # The readings of the original files, without converting anything: the map cipher, the opening of the models and the
-# reading of their body, and the textures, with the mark MUX and the enlargement to powers of two.
+# reading of their body, and the textures, with the mark MUX and the enlargement to powers of two. The decoder of the
+# JPEG of the textures (the TurboJPEG part of libjpeg-turbo, the only one its static build has on Windows) stays a
+# private dependency: only Private/Formats/Texture/ includes it (INV-10, ADR 0033).
 nexum_add_library(muimport_formats
     SOURCES
         Private/Formats/Crypto/MapCipher.cpp
         Private/Formats/Model/ModelFile.cpp
         Private/Formats/Model/SourceModelChecks.cpp
         Private/Formats/Model/SourceModelReading.cpp
+        Private/Formats/Texture/JpegTexture.cpp
         Private/Formats/Texture/TextureRules.cpp
         Private/Formats/Texture/TgaTexture.cpp
-    PUBLIC_DEPS Nexum::Core)
+    PUBLIC_DEPS Nexum::Core
+    PRIVATE_DEPS libjpeg-turbo::turbojpeg-static)
 
 # What the importer writes from the model of the engine alone, without anything of MU: for now, the pose of one key,
 # which the glTF and the warning about the approximate normals use. The cache and the glTF come with their tasks.

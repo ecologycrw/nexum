@@ -27,6 +27,8 @@ inline constexpr std::uint8_t kLargestCutoutAlpha = 63;
 // The bytes before the TGA of a texture with transparency, and the first byte of its pixels.
 inline constexpr std::size_t kTgaTexturePrefixSize = 4;
 inline constexpr std::size_t kTgaTexturePixelsStart = 22;
+// The bytes before the JPEG of a texture without transparency.
+inline constexpr std::size_t kJpegTexturePrefixSize = 24;
 
 struct TextureSize {
     std::uint32_t width = 0;
@@ -63,5 +65,22 @@ struct SourceTexture {
 // pixels are accepted, as in the original game. Nothing is reserved for the image before its pixels are found
 // in the file.
 [[nodiscard]] nexum::core::Result<SourceTexture> OpenTgaTexture(std::span<const std::byte> file);
+
+// The JPEG inside the bytes of a whole texture without transparency (.OZJ): every byte after the prefix,
+// whatever the prefix holds. Refuses, with the reason, a file cut before the first 2 bytes after the prefix,
+// and one whose bytes after the prefix do not start as a JPEG does (FF D8). The original game also refuses
+// both: it needs more than the 24 bytes of the prefix, and a JPEG after them.
+[[nodiscard]] nexum::core::Result<std::span<const std::byte>> JpegOfTexture(std::span<const std::byte> file);
+
+// Opens the bytes of a whole texture without transparency (.OZJ): the JPEG after the prefix, with an alpha
+// of 255 in every pixel and the cutout off. The decoder reads the header first and stops at its first
+// warning, which counts as a failure, as an error does; it uses its most accurate calculations and has
+// limits of scans, of memory and of pixels. Refuses, with the reason, in this order: what JpegOfTexture
+// refuses; an error or a warning of the decoder in the header; a JPEG that ends before its image, with only
+// tables; a JPEG in CMYK or YCCK, which the decoder
+// does not turn into RGB; a width or a height larger than the limit of the mark; and an error or a warning
+// of the decoder in the image. Nothing is reserved for the image before the header gives its size and the
+// size is checked.
+[[nodiscard]] nexum::core::Result<SourceTexture> OpenJpegTexture(std::span<const std::byte> file);
 
 } // namespace muimport::formats
