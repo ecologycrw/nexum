@@ -4,8 +4,8 @@
 #
 # The areas follow the plan of slice 3 ("A organização do MuImport"): Formats reads the original files and uses only
 # the core; Output writes the cache and the glTF with the engine alone; Convert, Report and App join them. Each
-# target is born with its first source: muimport_output, muimport_tool and the muimport program come with the tasks
-# that write them (specs/0003-importador/tasks.md).
+# target is born with its first source: muimport_output and the muimport program come with the tasks that write them
+# (specs/0003-importador/tasks.md).
 
 # The readings of the original files, without converting anything: the map cipher, the opening of the models and the
 # reading of their body.
@@ -16,5 +16,13 @@ nexum_add_library(muimport_formats
         Private/Formats/Model/SourceModelChecks.cpp
         Private/Formats/Model/SourceModelReading.cpp
     PUBLIC_DEPS Nexum::Core)
+
+# The conversion from the formats of MU to the data of the engine, and later the report and the commands. The marks
+# of the materials are numbers of the MU module (Mu/Assets/MaterialTags.hpp), which the game will also read.
+nexum_add_library(muimport_tool
+    SOURCES
+        Private/Convert/MaterialTagReading.cpp
+        Private/Convert/NameEscaping.cpp
+    PUBLIC_DEPS MuOnline)
 
 add_subdirectory(Tests)
