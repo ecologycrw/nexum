@@ -37,41 +37,55 @@ using nexum::assets::WriteCacheIndex;
     return bytes;
 }
 
-void Append(Bytes& bytes, const Bytes& more) {
-    bytes.insert(bytes.end(), more.begin(), more.end());
-}
-
 [[nodiscard]] nexum::core::Sha256Digest Sha256Of(std::string_view text) {
     return nexum::core::Sha256Of(std::as_bytes(std::span(text)));
+}
+
+// An entry with this source and outcome, a SHA-256 of zeros and nothing else. The other fields are set one by
+// one: GCC and Clang refuse a designated initializer that leaves fields out (-Wmissing-field-initializers).
+[[nodiscard]] CacheEntry Entry(std::string source, std::uint64_t size, CacheOutcome outcome) {
+    CacheEntry entry;
+    entry.source = std::move(source);
+    entry.sourceSize = size;
+    entry.outcome = outcome;
+    return entry;
+}
+
+// The entry `entry` with a result of this kind, path and size.
+[[nodiscard]] CacheEntry WithResult(CacheEntry entry, CacheResultKind kind, std::string result,
+                                    std::uint64_t size) {
+    entry.resultKind = kind;
+    entry.result = std::move(result);
+    entry.resultSize = size;
+    return entry;
+}
+
+// The entry `entry` with these messages.
+[[nodiscard]] CacheEntry WithMessages(CacheEntry entry, std::vector<std::string> messages) {
+    entry.messages = std::move(messages);
+    return entry;
 }
 
 // A small index of the engine's own: a model with two counts and a message, a file of another content, a
 // texture, a source that failed and one that a rule refused, in the order of the bytes of their paths.
 [[nodiscard]] CacheIndex SmallIndex() {
+    CacheEntry rock = WithResult(Entry("A/rock", 4'294'967'396U, CacheOutcome::Converted),
+                                 CacheResultKind::Model, "m/a/rock", 340);
+    rock.sourceHash = Sha256Of("abc");
+    rock.counts = {CacheCount{.name = "bones", .value = 3}, CacheCount{.name = "meshes", .value = 1}};
+    rock.messages = {"warn"};
+    CacheEntry sky =
+        WithResult(Entry("B/sky", 24, CacheOutcome::Converted), CacheResultKind::Texture, "t/b/sky", 332);
+    sky.sourceHash = Sha256Of("");
+
     CacheIndex index;
     index.conversionVersion = 3;
     index.entries = {
-        CacheEntry{
-            .source = "A/rock",
-            .sourceSize = 4'294'967'396U,
-            .sourceHash = Sha256Of("abc"),
-            .outcome = CacheOutcome::Converted,
-            .resultKind = CacheResultKind::Model,
-            .result = "m/a/rock",
-            .resultSize = 340,
-            .counts = {CacheCount{.name = "bones", .value = 3}, CacheCount{.name = "meshes", .value = 1}},
-            .messages = {"warn"}},
-        CacheEntry{.source = "B/old", .sourceSize = 7, .outcome = CacheOutcome::OtherContent},
-        CacheEntry{.source = "B/sky",
-                   .sourceSize = 24,
-                   .sourceHash = Sha256Of(""),
-                   .outcome = CacheOutcome::Converted,
-                   .resultKind = CacheResultKind::Texture,
-                   .result = "t/b/sky",
-                   .resultSize = 332},
-        CacheEntry{.source = "C/bad", .sourceSize = 3, .outcome = CacheOutcome::Failed, .messages = {"cut"}},
-        CacheEntry{
-            .source = "C/big", .sourceSize = 70'000, .outcome = CacheOutcome::Refused, .messages = {"big"}},
+        rock,
+        Entry("B/old", 7, CacheOutcome::OtherContent),
+        sky,
+        WithMessages(Entry("C/bad", 3, CacheOutcome::Failed), {"cut"}),
+        WithMessages(Entry("C/big", 70'000, CacheOutcome::Refused), {"big"}),
     };
     return index;
 }
@@ -564,15 +578,13 @@ void CheckWayBack(const CacheIndex& index) {
 
 // An entry that failed, with this source path and nothing else.
 [[nodiscard]] CacheEntry Failed(std::string source) {
-    return CacheEntry{.source = std::move(source), .outcome = CacheOutcome::Failed};
+    return Entry(std::move(source), 0, CacheOutcome::Failed);
 }
 
 // An entry converted into a model at this result path.
 [[nodiscard]] CacheEntry Converted(std::string source, std::string result) {
-    return CacheEntry{.source = std::move(source),
-                      .outcome = CacheOutcome::Converted,
-                      .resultKind = CacheResultKind::Model,
-                      .result = std::move(result)};
+    return WithResult(Entry(std::move(source), 0, CacheOutcome::Converted), CacheResultKind::Model,
+                      std::move(result), 0);
 }
 
 } // namespace
