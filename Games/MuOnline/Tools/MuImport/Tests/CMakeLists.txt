@@ -1,9 +1,11 @@
 # CA-05 to CA-07 of slice 3: the map cipher, the opening of the model files and the reading of their body, with the
-# vectors of the knowledge center, and the conversion: the marks of the materials and the names in the cache.
+# vectors of the knowledge center, and the conversion: the model of the engine, the marks of the materials and the
+# names in the cache.
 nexum_add_tests(muimport_tests
     SOURCES
         MapCipherTest.cpp
         MaterialTagReadingTest.cpp
+        ModelConversionTest.cpp
         ModelFileTest.cpp
         NameEscapingTest.cpp
         SourceModelTest.cpp

@@ -22,7 +22,8 @@ nexum_add_library(muimport_formats
 nexum_add_library(muimport_tool
     SOURCES
         Private/Convert/MaterialTagReading.cpp
+        Private/Convert/ModelConversion.cpp
         Private/Convert/NameEscaping.cpp
-    PUBLIC_DEPS MuOnline)
+    PUBLIC_DEPS muimport_formats Nexum::Assets MuOnline)
 
 add_subdirectory(Tests)
