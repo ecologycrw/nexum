@@ -23,14 +23,14 @@ As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo) e 2 (a gravação e 
 
 ## Próxima ação
 
-1. `/implementar` da fatia 3, a partir da T27, os arquivos reais: o `check` primeiro, as duas importações e as contagens do CA-15. O dono dá o caminho da pasta na hora, e ele nunca entra num arquivo do projeto. A [lista de tarefas](../specs/0003-importador/tasks.md) tem 29 tarefas, e o [PR #17](https://github.com/ecologycrw/nexum/pull/17) fica em rascunho até o `/fechar`.
+1. O dono leva à central a pergunta da T27 (abaixo, em "Bloqueios"). Com a resposta, o `/consultar-central` roda de novo e o `/implementar` retoma a T27, os arquivos reais, pelo `check`: depois vêm as duas importações e as contagens do CA-15. O dono dá o caminho da pasta na hora, e ele nunca entra num arquivo do projeto. A [lista de tarefas](../specs/0003-importador/tasks.md) tem 29 tarefas, e o [PR #17](https://github.com/ecologycrw/nexum/pull/17) fica em rascunho até o `/fechar`.
 2. Antes da fatia que animar os monstros, o dono leva à central a escolha dos 20 monstros do M1 e as exceções de velocidade e de modo de fim de cada um (agentes `formatos` e `render`). A fatia 3 não depende disso.
 3. Em paralelo, sem pressa: levar à central o bloco 3 (as pontas soltas da IV.12 e do Apêndice G). A data do front matter, que também estava nele, já foi corrigida na central.
 4. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
 
 ## Bloqueios
 
-Nenhum.
+**A T27 da fatia 3 espera a central (2026-12-04).** Nos arquivos reais, o `check` deu as contagens que a central mediu, menos num modelo: o `Item/dark_05.bmd` tem um número que não é finito (infinito ou NaN) numa chave de animação. A central não descreve o que o jogo original faz com esses números, e o plano manda parar e perguntar. A pergunta, para o agente `formatos`, está em "Bloqueios" na [lista de tarefas](../specs/0003-importador/tasks.md).
 
 ## Histórico
 
