@@ -8,13 +8,15 @@
 # (specs/0003-importador/tasks.md).
 
 # The readings of the original files, without converting anything: the map cipher, the opening of the models and the
-# reading of their body.
+# reading of their body, and the textures, with the mark MUX and the enlargement to powers of two.
 nexum_add_library(muimport_formats
     SOURCES
         Private/Formats/Crypto/MapCipher.cpp
         Private/Formats/Model/ModelFile.cpp
         Private/Formats/Model/SourceModelChecks.cpp
         Private/Formats/Model/SourceModelReading.cpp
+        Private/Formats/Texture/TextureRules.cpp
+        Private/Formats/Texture/TgaTexture.cpp
     PUBLIC_DEPS Nexum::Core)
 
 # What the importer writes from the model of the engine alone, without anything of MU: for now, the pose of one key,
