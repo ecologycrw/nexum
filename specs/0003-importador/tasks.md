@@ -127,6 +127,7 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **2026-12-04, antes da T26, na sessão nova:** "Sim, comece a T26", depois do `/situacao`, que dizia que o aviso automático da CI seria ligado de novo se a T26 começasse aqui. A T26 é feita nesta sessão, e o aviso automático da CI (Auto-fix) do PR #17 foi ligado nela.
 - **2026-12-04, entre a T26 e a T27:** "Em outra sessão (eu abro)". A T27 começa numa sessão nova, aberta pelo dono; lá, o aviso automático da CI (Auto-fix) do PR #17 precisa ser ligado de novo, e o dono dá o caminho da pasta dos arquivos reais na hora. O aviso continua ligado também na sessão da T26, como nas sessões anteriores.
 - **2026-12-04, antes da T27, na sessão nova:** "Sim, comece a T27", depois do `/situacao`, que perguntava se o aviso automático da CI seria ligado e a T27 começaria aqui. A T27 é feita nesta sessão, e o aviso automático da CI (Auto-fix) do PR #17 foi ligado nela.
+- **2026-12-04, na T27, depois do bloqueio do `Item/dark_05.bmd`:** "Não, espere", sobre adiantar as duas importações enquanto a central responde. Nada mais roda nos arquivos reais até a resposta; depois, a T27 é refeita inteira, desde o `check`.
 - **2026-12-03, depois da T07, sobre a queda da P-0028:** "Registrar na P-0028". O plano de investigação (a pilha de chamadas numa queda, os símbolos no build da CI e a reprodução no WARP) fica na proposta, e o destino é decidido na `/retrospectiva` da fatia 3. Nada dele entra na fatia 3 por enquanto.
 
 ## Bloqueios
