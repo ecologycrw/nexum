@@ -12,6 +12,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include <turbojpeg.h>
@@ -130,23 +131,23 @@ using Decoder = std::unique_ptr<void, DecoderDeleter>;
 
 } // namespace
 
-Result<std::span<const std::byte>> JpegOfTexture(std::span<const std::byte> file) {
+TextureResult<std::span<const std::byte>> JpegOfTexture(std::span<const std::byte> file) {
     ByteReader reader(file);
     if (auto prefix = reader.Skip(kJpegTexturePrefixSize, "the prefix"); !prefix) {
-        return tl::unexpected(prefix.error());
+        return RefusedLikeOriginal(std::move(prefix.error().message));
     }
     auto start = reader.ReadBytes(kJpegStart.size(), "the start of the JPEG");
     if (!start) {
-        return tl::unexpected(start.error());
+        return RefusedLikeOriginal(std::move(start.error().message));
     }
     if (!std::equal(kJpegStart.begin(), kJpegStart.end(), start->begin())) {
-        return MakeError("the bytes after the prefix are not a JPEG: they start with " + HexText(*start) +
-                         ", and a JPEG starts with " + HexText(kJpegStart));
+        return RefusedLikeOriginal("the bytes after the prefix are not a JPEG: they start with " +
+                                   HexText(*start) + ", and a JPEG starts with " + HexText(kJpegStart));
     }
     return file.subspan(kJpegTexturePrefixSize);
 }
 
-Result<SourceTexture> OpenJpegTexture(std::span<const std::byte> file) {
+TextureResult<SourceTexture> OpenJpegTexture(std::span<const std::byte> file) {
     const std::uint32_t markScale = ReadMarkScale(file);
     auto jpeg = JpegOfTexture(file);
     if (!jpeg) {
@@ -154,24 +155,24 @@ Result<SourceTexture> OpenJpegTexture(std::span<const std::byte> file) {
     }
     auto decoder = StartDecoder();
     if (!decoder) {
-        return tl::unexpected(decoder.error());
+        return Refused(std::move(decoder.error().message));
     }
     void* const handle = decoder->get();
     const std::vector<unsigned char> bytes = AsUnsignedChars(*jpeg);
 
     // The header first: the size is checked before any memory is reserved for the image.
     if (tj3DecompressHeader(handle, bytes.data(), bytes.size()) != 0) {
-        return MakeError(DecoderFailure(handle, "the header"));
+        return Refused(DecoderFailure(handle, "the header"));
     }
     // A JPEG that ends before its first scan has only tables, and the decoder does not refuse it: it gives no
     // size.
     const int jpegWidth = tj3Get(handle, TJPARAM_JPEGWIDTH);
     const int jpegHeight = tj3Get(handle, TJPARAM_JPEGHEIGHT);
     if (jpegWidth < 1 || jpegHeight < 1) {
-        return MakeError("the JPEG has no image, only tables");
+        return Refused("the JPEG has no image, only tables");
     }
     if (auto colors = CheckColors(tj3Get(handle, TJPARAM_COLORSPACE)); !colors) {
-        return tl::unexpected(colors.error());
+        return Refused(std::move(colors.error().message));
     }
     const TextureSize size{.width = static_cast<std::uint32_t>(jpegWidth),
                            .height = static_cast<std::uint32_t>(jpegHeight)};
@@ -186,12 +187,12 @@ Result<SourceTexture> OpenJpegTexture(std::span<const std::byte> file) {
     // the header gave.
     const std::size_t pixelCount = static_cast<std::size_t>(size.width) * size.height;
     if (tj3Set(handle, TJPARAM_MAXPIXELS, static_cast<int>(pixelCount)) != 0) {
-        return MakeError(std::string("could not set the limit of pixels of the JPEG decoder: ") +
-                         tj3GetErrorStr(handle));
+        return Refused(std::string("could not set the limit of pixels of the JPEG decoder: ") +
+                       tj3GetErrorStr(handle));
     }
     std::vector<unsigned char> decoded(pixelCount * kBytesPerDecodedPixel);
     if (tj3Decompress8(handle, bytes.data(), bytes.size(), decoded.data(), 0, TJPF_RGB) != 0) {
-        return MakeError(DecoderFailure(handle, "the image"));
+        return Refused(DecoderFailure(handle, "the image"));
     }
 
     // The rows of a JPEG already come from the top one down ("Sentido do U e do V"). The texture has no alpha

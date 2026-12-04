@@ -7,6 +7,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "MuImport/Formats/Texture/TextureFile.hpp"
 #include "Nexum/Core/ByteReader.hpp"
@@ -18,8 +19,6 @@ namespace muimport::formats {
 namespace {
 
 using nexum::core::ByteReader;
-using nexum::core::MakeError;
-using nexum::core::Result;
 using nexum::core::Rgba8;
 
 // The places of the fields of the header in the whole file, after the prefix. The palette data (5 bytes from
@@ -64,50 +63,51 @@ constexpr Rgba8 kTransparentBorder{.r = 0, .g = 0, .b = 0, .a = 0};
 
 // The fields of the header that the original game ignores: the Nexum accepts only the values of the files of
 // the original game, because reading another one as the original game does could give a wrong image
-// ("Ler a imagem"). The bits per pixel are checked as the original game checks them.
-[[nodiscard]] Result<void> CheckHeader(std::span<const std::byte> file) {
+// ("Ler a imagem"). The bits per pixel are checked as the original game checks them, and it refuses the same
+// files.
+[[nodiscard]] TextureResult<void> CheckHeader(std::span<const std::byte> file) {
     const std::uint8_t identificationSize = ByteAt(file, kIdentificationSizeAt);
     if (identificationSize != 0) {
-        return MakeError("the TGA has an identification of " + std::to_string(identificationSize) +
-                         (identificationSize == 1 ? " byte" : " bytes") +
-                         ", which the files of the original game do not have");
+        return Refused("the TGA has an identification of " + std::to_string(identificationSize) +
+                       (identificationSize == 1 ? " byte" : " bytes") +
+                       ", which the files of the original game do not have");
     }
     const std::uint8_t paletteType = ByteAt(file, kPaletteTypeAt);
     if (paletteType != 0) {
-        return MakeError("the TGA has a palette of type " + std::to_string(paletteType) +
-                         ", which the files of the original game do not have");
+        return Refused("the TGA has a palette of type " + std::to_string(paletteType) +
+                       ", which the files of the original game do not have");
     }
     const std::uint8_t imageType = ByteAt(file, kImageTypeAt);
     if (imageType != kTrueColorImageType) {
-        return MakeError("the TGA has the type of image " + std::to_string(imageType) +
-                         ": the Nexum reads only the type 2, true color without compression, the one of the "
-                         "files of the original game");
+        return Refused("the TGA has the type of image " + std::to_string(imageType) +
+                       ": the Nexum reads only the type 2, true color without compression, the one of the "
+                       "files of the original game");
     }
     const std::uint8_t bitsPerPixel = ByteAt(file, kBitsPerPixelAt);
     if (bitsPerPixel != kBitsPerPixel) {
-        return MakeError("the TGA has " + std::to_string(bitsPerPixel) +
-                         " bits per pixel, and the original game reads only 32");
+        return RefusedLikeOriginal("the TGA has " + std::to_string(bitsPerPixel) +
+                                   " bits per pixel, and the original game reads only 32");
     }
     const std::uint8_t descriptor = ByteAt(file, kDescriptorAt);
     if ((descriptor & (kRightToLeftBit | kTopToBottomBit)) != 0) {
-        return MakeError("the first pixel of the TGA is in the " + std::string(FirstPixelCorner(descriptor)) +
-                         " corner, and in the files of the original game it is in the bottom-left one");
+        return Refused("the first pixel of the TGA is in the " + std::string(FirstPixelCorner(descriptor)) +
+                       " corner, and in the files of the original game it is in the bottom-left one");
     }
     return {};
 }
 
 } // namespace
 
-Result<SourceTexture> OpenTgaTexture(std::span<const std::byte> file) {
+TextureResult<SourceTexture> OpenTgaTexture(std::span<const std::byte> file) {
     const std::uint32_t markScale = ReadMarkScale(file);
 
     ByteReader reader(file);
     if (auto prefix = reader.Skip(kTgaTexturePrefixSize, "the prefix"); !prefix) {
-        return tl::unexpected(prefix.error());
+        return Refused(std::move(prefix.error().message));
     }
     if (auto header = reader.Skip(kTgaTexturePixelsStart - kTgaTexturePrefixSize, "the header of the TGA");
         !header) {
-        return tl::unexpected(header.error());
+        return Refused(std::move(header.error().message));
     }
     // From here on, the file has the 22 bytes of the prefix and of the header.
     if (auto checked = CheckHeader(file); !checked) {
@@ -126,7 +126,7 @@ Result<SourceTexture> OpenTgaTexture(std::span<const std::byte> file) {
     const std::size_t pixelCount = static_cast<std::size_t>(size.width) * size.height;
     auto pixels = reader.ReadBytes(pixelCount * kBytesPerPixel, "the pixels");
     if (!pixels) {
-        return tl::unexpected(pixels.error());
+        return Refused(std::move(pixels.error().message));
     }
 
     SourceTexture texture = EnlargedTexture(size, markScale, kTransparentBorder);

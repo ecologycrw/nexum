@@ -1,0 +1,38 @@
+#pragma once
+
+// Which files of the installation the importer opens, and the names of their results in the cache (the plan
+// of slice 3, item 10 and "Os nomes no cache"). Every path here is relative, in UTF-8, with "/" between its
+// parts.
+
+#include <cstddef>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "MuImport/Convert/FileConversion.hpp"
+
+namespace muimport::app {
+
+// The extension of the last part of a path, without the dot, with the ASCII letters in small letters; empty
+// when the last part has no dot.
+[[nodiscard]] std::string ExtensionOf(std::string_view path);
+
+// The files that the importer opens, by their extensions, without case: the models (.bmd) and the textures
+// without transparency (.OZJ) and with it (.OZT). Nothing for any other file, which the importer never opens.
+[[nodiscard]] std::optional<convert::SourceKind> SourceKindOf(std::string_view path);
+
+// The path of the result of a source in the cache: models/<path>.nxmodel for a model, and
+// textures/<path>.jpg.ktx2 or textures/<path>.tga.ktx2 for a texture, with the extensions that the models ask
+// for. <path> is the path of the source without its extension, with the ASCII letters in small letters, as in
+// the VFS of destination; the other bytes do not change. So two textures with the same name and different
+// kinds stay apart. `source` has an extension of `kind`.
+[[nodiscard]] std::string CacheNameOf(std::string_view source, convert::SourceKind kind);
+
+// For each name, the positions of the other names in the list that are the same, in order: empty for a name
+// that no other has. Two sources with the same name in the cache would overwrite each other, so the importer
+// refuses each of them, with the other paths (CA-11 of slice 3).
+[[nodiscard]] std::vector<std::vector<std::size_t>> SameNames(std::span<const std::string> names);
+
+} // namespace muimport::app

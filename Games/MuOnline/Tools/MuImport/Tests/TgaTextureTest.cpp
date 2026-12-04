@@ -2,7 +2,7 @@
 // knowledge center ("Estrutura", "Marcador MUX", "Sentido do U e do V", "Ler a imagem", "Aumentar até
 // potência de 2" and "Vetores"): the .OZT of 2 × 2 with its pixels and its four samples; the mark MUX and the
 // enlargement, with the seven examples of the knowledge center and the one of the plan; the cutout; the limit
-// of the sides; and each refusal with its exact reason.
+// of the sides; and each refusal with its exact reason, and whether the original game refuses it too.
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -10,6 +10,7 @@
 #include <initializer_list>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -389,6 +390,38 @@ TEST_CASE("[0003-CA-09] a .OZT whose first pixel is not the bottom-left one is r
     const SourceTexture expected = Opened(file);
     CHECK(Opened(With(file, 21, 0x00)).image == expected.image);
     CHECK(Opened(With(file, 21, 0x0F)).image == expected.image);
+}
+
+TEST_CASE(
+    "[0003-CA-12] of the refusals of a .OZT, only the bits per pixel and a side larger than the limit are "
+    "those of the original game") {
+    struct Case {
+        Bytes file;
+        std::string_view reasonStart;
+        bool originalRefusesToo = false;
+    };
+    const Bytes file = KnowledgeCenterTexture();
+    const Bytes cut(file.begin(), file.begin() + 37);
+    for (const Case& refused : {
+             Case{With(file, 20, 24), "the TGA has 24 bits per pixel", true},
+             Case{With(file, 20, 16), "the TGA has 16 bits per pixel", true},
+             Case{TgaFile(1025, 1), "the width of the texture is 1025 pixels, more than", true},
+             Case{TgaFile(1, 2049, kMarkOf2), "the height of the texture is 2049 pixels, more than", true},
+             Case{Make({'M', 'U', 'X'}), "the data is cut in the prefix", false},
+             Case{Bytes(file.begin(), file.begin() + 21), "the data is cut in the header of the TGA", false},
+             Case{cut, "the data is cut in the pixels", false},
+             Case{With(file, 4, 1), "the TGA has an identification", false},
+             Case{With(file, 5, 1), "the TGA has a palette", false},
+             Case{With(file, 6, 10), "the TGA has the type of image 10", false},
+             Case{With(file, 21, 0x28), "the first pixel of the TGA is in the top-left corner", false},
+             Case{TgaFile(0, 2), "the width of the texture is 0 pixels", false},
+         }) {
+        CAPTURE(refused.reasonStart);
+        const auto opened = OpenTgaTexture(refused.file);
+        REQUIRE_FALSE(opened.has_value());
+        CHECK(opened.error().message.starts_with(refused.reasonStart));
+        CHECK(opened.error().originalRefusesToo == refused.originalRefusesToo);
+    }
 }
 
 } // namespace

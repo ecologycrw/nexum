@@ -8,15 +8,13 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <utility>
 
 #include "Nexum/Core/Assert.hpp"
 
 namespace muimport::formats {
 
 namespace {
-
-using nexum::core::MakeError;
-using nexum::core::Result;
 
 // The mark: "MUX" and the scale ("Marcador MUX").
 constexpr std::array<std::byte, 3> kMark{std::byte{'M'}, std::byte{'U'}, std::byte{'X'}};
@@ -36,6 +34,14 @@ constexpr std::size_t kMarkSize = kMark.size() + 1;
 
 } // namespace
 
+tl::unexpected<TextureRefusal> Refused(std::string message) {
+    return tl::unexpected(TextureRefusal{.message = std::move(message), .originalRefusesToo = false});
+}
+
+tl::unexpected<TextureRefusal> RefusedLikeOriginal(std::string message) {
+    return tl::unexpected(TextureRefusal{.message = std::move(message), .originalRefusesToo = true});
+}
+
 std::uint32_t ReadMarkScale(std::span<const std::byte> file) noexcept {
     if (file.size() < kMarkSize || !std::equal(kMark.begin(), kMark.end(), file.begin())) {
         return 1;
@@ -44,15 +50,15 @@ std::uint32_t ReadMarkScale(std::span<const std::byte> file) noexcept {
     return scale == 2U || scale == 4U ? scale : 1U;
 }
 
-Result<void> CheckTextureSide(std::uint32_t side, std::string_view what, std::uint32_t markScale) {
+TextureResult<void> CheckTextureSide(std::uint32_t side, std::string_view what, std::uint32_t markScale) {
     if (side == 0) {
-        return MakeError("the " + std::string(what) + " of the texture is 0 pixels");
+        return Refused("the " + std::string(what) + " of the texture is 0 pixels");
     }
     const std::uint32_t largest = LargestSide(markScale);
     if (side > largest) {
-        return MakeError("the " + std::string(what) + " of the texture is " + std::to_string(side) +
-                         " pixels, more than the " + std::to_string(largest) + " allowed " +
-                         LimitSource(markScale));
+        return RefusedLikeOriginal("the " + std::string(what) + " of the texture is " + std::to_string(side) +
+                                   " pixels, more than the " + std::to_string(largest) + " allowed " +
+                                   LimitSource(markScale));
     }
     return {};
 }

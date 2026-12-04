@@ -14,11 +14,26 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
+#include <string>
 
 #include "Nexum/Core/Image.hpp"
 #include "Nexum/Core/Result.hpp"
 
 namespace muimport::formats {
+
+// Why a reading refused a texture file, and whether the original game refuses it too. The knowledge center
+// describes three such cases, which the importer counts apart from the failures (CA-12 of slice 3): a texture
+// without transparency without a JPEG after its prefix, an image larger than the limit of the mark, and a
+// texture with transparency without 32 bits per pixel. Every other refusal is a rule of the Nexum's own.
+struct TextureRefusal {
+    std::string message;
+    bool originalRefusesToo = false;
+};
+
+// What the readings of a texture file give: a value, or why the file was refused. The reason is in `message`,
+// as in the other readings.
+template <typename Value>
+using TextureResult = tl::expected<Value, TextureRefusal>;
 
 // The largest side of a texture without the mark, in pixels. The mark multiplies it by its scale.
 inline constexpr std::uint32_t kLargestTextureSide = 1024;
@@ -67,14 +82,15 @@ struct SourceTexture {
 // cut. The original game ignores the identification, the palette, the type and the corner of the first
 // pixel, but all its files have the values accepted here, and reading another one as it does could give a
 // wrong image. The bytes after the pixels are accepted, as in the original game. Nothing is reserved for the
-// image before its pixels are found in the file.
-[[nodiscard]] nexum::core::Result<SourceTexture> OpenTgaTexture(std::span<const std::byte> file);
+// image before its pixels are found in the file. The original game refuses too the bits per pixel other than
+// 32 and a side larger than the limit.
+[[nodiscard]] TextureResult<SourceTexture> OpenTgaTexture(std::span<const std::byte> file);
 
 // The JPEG inside the bytes of a whole texture without transparency (.OZJ): every byte after the prefix,
 // whatever the prefix holds. Refuses, with the reason, a file cut before the first 2 bytes after the prefix,
-// and one whose bytes after the prefix do not start as a JPEG does (FF D8). The original game also refuses
-// both: it needs more than the 24 bytes of the prefix, and a JPEG after them.
-[[nodiscard]] nexum::core::Result<std::span<const std::byte>> JpegOfTexture(std::span<const std::byte> file);
+// and one whose bytes after the prefix do not start as a JPEG does (FF D8). The original game refuses both
+// too: it needs more than the 24 bytes of the prefix, and a JPEG after them.
+[[nodiscard]] TextureResult<std::span<const std::byte>> JpegOfTexture(std::span<const std::byte> file);
 
 // Opens the bytes of a whole texture without transparency (.OZJ): the JPEG after the prefix, with an alpha
 // of 255 in every pixel, no alpha channel and the cutout off. The decoder reads the header first and stops at
@@ -83,7 +99,8 @@ struct SourceTexture {
 // refuses; an error or a warning of the decoder in the header; a JPEG that ends before its image, with only
 // tables; a JPEG in CMYK or YCCK, which the decoder does not turn into RGB; a width or a height larger than
 // the limit of the mark; and an error or a warning of the decoder in the image. Nothing is reserved for the
-// image before the header gives its size and the size is checked.
-[[nodiscard]] nexum::core::Result<SourceTexture> OpenJpegTexture(std::span<const std::byte> file);
+// image before the header gives its size and the size is checked. The original game refuses too what
+// JpegOfTexture refuses and a side larger than the limit.
+[[nodiscard]] TextureResult<SourceTexture> OpenJpegTexture(std::span<const std::byte> file);
 
 } // namespace muimport::formats

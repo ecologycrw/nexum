@@ -4,8 +4,7 @@
 #
 # The areas follow the plan of slice 3 ("A organização do MuImport"): Formats reads the original files and uses only
 # the core and libjpeg-turbo; Output writes the cache and the glTF with the engine alone; Convert, Report and App join them. Each
-# target is born with its first source: the muimport program comes with the task that writes it
-# (specs/0003-importador/tasks.md).
+# target is born with its first source (specs/0003-importador/tasks.md).
 
 # The readings of the original files, without converting anything: the map cipher, the opening of the models and the
 # reading of their body, and the textures, with the mark MUX and the enlargement to powers of two. The decoder of the
@@ -30,15 +29,26 @@ nexum_add_library(muimport_output
         Private/Output/KeyPose.cpp
     PUBLIC_DEPS Nexum::Assets Nexum::Core)
 
-# The conversion from the formats of MU to the data of the engine, the models and the textures, and later the report
-# and the commands. The marks of the materials are numbers of the MU module (Mu/Assets/MaterialTags.hpp), which the
-# game will also read.
+# The conversion from the formats of MU to the data of the engine, the models and the textures, one whole file at a
+# time, and the commands: the options, the listing of the installation, the names in the cache and the check. The
+# report comes with its task. The marks of the materials are numbers of the MU module (Mu/Assets/MaterialTags.hpp),
+# which the game will also read.
 nexum_add_library(muimport_tool
     SOURCES
+        Private/App/CacheNames.cpp
+        Private/App/Installation.cpp
+        Private/App/InstallationCheck.cpp
+        Private/App/Options.cpp
+        Private/Convert/FileConversion.cpp
         Private/Convert/MaterialTagReading.cpp
         Private/Convert/ModelConversion.cpp
         Private/Convert/NameEscaping.cpp
         Private/Convert/TextureConversion.cpp
-    PUBLIC_DEPS muimport_formats Nexum::Assets MuOnline)
+    PUBLIC_DEPS muimport_formats muimport_output Nexum::Assets MuOnline)
+
+# The program: muimport check --data FOLDER (specs/0003-importador/spec.md, "Como o dono testa").
+nexum_add_program(muimport
+    SOURCES Private/App/Main.cpp
+    DEPS muimport_tool Nexum::Platform)
 
 add_subdirectory(Tests)

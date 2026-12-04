@@ -1,10 +1,16 @@
-# CA-05 to CA-07, CA-09 and CA-10 of slice 3: the map cipher, the opening of the model files and the reading of their
-# body, with the vectors of the knowledge center; the conversion: the model of the engine, the marks of the materials
-# and the names in the cache; the pose of one key, with the normals; the textures, with the mark MUX and the
-# enlargement; and their conversion to the texture of the engine. The JPEG files of the tests are written by
+# CA-05 to CA-07 and CA-09 to CA-12 of slice 3: the map cipher, the opening of the model files and the reading of
+# their body, with the vectors of the knowledge center; the conversion: the model of the engine, the marks of the
+# materials and the names in the cache; the pose of one key, with the normals; the textures, with the mark MUX and the
+# enlargement; their conversion to the texture of the engine; the conversion of a whole file, with its outcome; and
+# the command line, the listing of the installation, the names in the cache and the check, in installations of the
+# tests written in the build folder (InstallationFolder.hpp). The JPEG files of the tests are written by
 # JpegWriter.hpp, without the decoder, which only Private/Formats/Texture/ may use.
 nexum_add_tests(muimport_tests
     SOURCES
+        CacheNamesTest.cpp
+        FileConversionTest.cpp
+        InstallationCheckTest.cpp
+        InstallationTest.cpp
         JpegTextureTest.cpp
         KeyPoseTest.cpp
         MapCipherTest.cpp
@@ -12,10 +18,19 @@ nexum_add_tests(muimport_tests
         ModelConversionTest.cpp
         ModelFileTest.cpp
         NameEscapingTest.cpp
+        OptionsTest.cpp
         SourceModelTest.cpp
         TextureConversionTest.cpp
         TgaTextureTest.cpp
-    DEPS muimport_formats muimport_output muimport_tool)
+    DEPS muimport_formats muimport_output muimport_tool Nexum::Platform nexum_test_paths)
+
+# CA-11 of slice 3: the listing of the installation does not follow a symbolic link. It is a test program of its own,
+# because on Windows an account may not have the privilege to create a symbolic link: then the test says so, and CTest
+# reports this program as skipped, and not as passed.
+nexum_add_tests(muimport_link_tests
+    SOURCES InstallationLinkTest.cpp
+    DEPS muimport_tool Nexum::Platform nexum_test_paths)
+set_tests_properties(muimport_link_tests PROPERTIES SKIP_REGULAR_EXPRESSION "skipped: ")
 
 # CA-05 and CA-09 of slice 3: the reading of the body reserves nothing for a count before checking it, and the reading
 # of a texture nothing for its image before finding its pixels or checking its size. It is a test program of its own,

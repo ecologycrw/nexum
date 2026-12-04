@@ -3,7 +3,8 @@
 // potência de 2" and "Vetores"): the two prefixes of the knowledge center; the colors of a JPEG of the tests,
 // with tolerance, because the knowledge center has no vector of pixels for a JPEG; the border, the mark and
 // the limit of the sides; the most accurate calculations, the limits of the decoder and its stop at the first
-// warning; and each refusal with its exact reason. The JPEG files are written by Tests/JpegWriter.hpp.
+// warning; and each refusal with its exact reason, and whether the original game refuses it too. The JPEG
+// files are written by Tests/JpegWriter.hpp.
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -14,6 +15,7 @@
 #include <numbers>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -473,6 +475,49 @@ TEST_CASE("[0003-CA-09] a .OZJ in CMYK or YCCK is refused") {
           "the JPEG has its colors in CMYK, which the decoder does not turn into RGB");
     CHECK(Refusal(WithUsualPrefix(FlatJpeg(JpegImage{.colors = JpegColors::Ycck}))) ==
           "the JPEG has its colors in YCCK, which the decoder does not turn into RGB");
+}
+
+TEST_CASE(
+    "[0003-CA-12] of the refusals of a .OZJ, only a file without a JPEG after its prefix and a side larger "
+    "than the limit are those of the original game") {
+    struct Case {
+        Bytes file;
+        std::string_view reasonStart;
+        bool originalRefusesToo = false;
+    };
+    const Bytes jpeg = SixColorJpeg();
+    const Bytes tga = Joined(WithPrefix({}, {}), Make({0x00, 0x00, 0x02, 0x00}));
+    for (const Case& refused : {
+             Case{Bytes(kPrefixSize - 1, std::byte{0}), "the data is cut in the prefix", true},
+             Case{WithPrefix({}, {}), "the data is cut in the start of the JPEG", true},
+             Case{tga, "the bytes after the prefix are not a JPEG", true},
+             Case{WithUsualPrefix(GrayJpeg(1025, 1)), "the width of the texture is 1025 pixels, more than",
+                  true},
+             Case{WithMark(GrayJpeg(1, 2049), 2), "the height of the texture is 2049 pixels, more than",
+                  true},
+             Case{WithUsualPrefix(FirstBytes(jpeg, 30)), "the JPEG decoder warned while reading the header",
+                  false},
+             Case{WithUsualPrefix(FirstBytes(jpeg, jpeg.size() - 12)),
+                  "the JPEG decoder warned while reading the "
+                  "image",
+                  false},
+             Case{WithUsualPrefix(GrayJpeg(0, 8)), "the JPEG decoder failed while reading the header", false},
+             Case{WithUsualPrefix(FlatJpeg(JpegImage{.colors = JpegColors::Cmyk})),
+                  "the JPEG has its colors in "
+                  "CMYK",
+                  false},
+         }) {
+        CAPTURE(refused.reasonStart);
+        const auto opened = OpenJpegTexture(refused.file);
+        REQUIRE_FALSE(opened.has_value());
+        CHECK(opened.error().message.starts_with(refused.reasonStart));
+        CHECK(opened.error().originalRefusesToo == refused.originalRefusesToo);
+    }
+
+    // The JPEG of a file, which the reading of the decoder starts with, refuses the same files the same way.
+    const auto cut = JpegOfTexture(WithPrefix({}, {}));
+    REQUIRE_FALSE(cut.has_value());
+    CHECK(cut.error().originalRefusesToo);
 }
 
 } // namespace

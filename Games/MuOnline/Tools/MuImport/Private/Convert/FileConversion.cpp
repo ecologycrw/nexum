@@ -1,0 +1,113 @@
+#include "MuImport/Convert/FileConversion.hpp"
+
+#include <cstddef>
+#include <iterator>
+#include <numeric>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "MuImport/Convert/ModelConversion.hpp"
+#include "MuImport/Convert/TextureConversion.hpp"
+#include "MuImport/Formats/Model/ModelFile.hpp"
+#include "MuImport/Formats/Model/SourceModel.hpp"
+#include "MuImport/Formats/Texture/TextureFile.hpp"
+#include "MuImport/Output/KeyPose.hpp"
+#include "Nexum/Assets/Model.hpp"
+#include "Nexum/Assets/Texture.hpp"
+#include "Nexum/Core/Assert.hpp"
+#include "Nexum/Core/Result.hpp"
+
+namespace muimport::convert {
+
+namespace {
+
+using nexum::assets::CacheOutcome;
+using nexum::assets::CacheResultKind;
+using nexum::core::Sha256Digest;
+
+void Append(std::vector<std::string>& messages, std::vector<std::string> more) {
+    messages.insert(messages.end(), std::make_move_iterator(more.begin()),
+                    std::make_move_iterator(more.end()));
+}
+
+// The file ends without a result: refused or failed, with the reason after its warnings.
+[[nodiscard]] ConvertedFile Ended(ConvertedFile file, CacheOutcome outcome, std::string reason) {
+    file.outcome = outcome;
+    file.messages.push_back(std::move(reason));
+    return file;
+}
+
+// The writing of the engine refuses only what breaks its rules, and the conversions promise to keep them: a
+// refusal here would be a fault of the importer, which the file shows as a failure, with the reason.
+[[nodiscard]] ConvertedFile WithResult(ConvertedFile file, CacheResultKind kind,
+                                       nexum::core::Result<std::vector<std::byte>> written,
+                                       std::string_view what) {
+    if (!written) {
+        return Ended(std::move(file), CacheOutcome::Failed,
+                     "could not write the " + std::string(what) +
+                         " of the engine: " + written.error().message);
+    }
+    file.outcome = CacheOutcome::Converted;
+    file.resultKind = kind;
+    file.result = std::move(*written);
+    return file;
+}
+
+[[nodiscard]] ConvertedFile ConvertModelFile(std::span<const std::byte> bytes, const Sha256Digest& source) {
+    ConvertedFile file;
+    auto opened = formats::OpenModelFile(bytes);
+    if (!opened) {
+        return Ended(std::move(file), CacheOutcome::Failed, std::move(opened.error().message));
+    }
+    file.messages = std::move(opened->warnings);
+    if (opened->kind == formats::ModelFileKind::OtherContent) {
+        file.outcome = CacheOutcome::OtherContent;
+        return file;
+    }
+    auto model = formats::ReadModelBody(opened->body);
+    if (!model) {
+        return Ended(std::move(file), CacheOutcome::Failed, std::move(model.error().message));
+    }
+
+    ConvertedModel converted = ConvertModel(*model, source);
+    Append(file.messages, std::move(model->warnings));
+    Append(file.messages, std::move(converted.warnings));
+    const std::vector<std::size_t> perMesh = output::CountApproximateNormals(converted.model);
+    const std::size_t corners = std::accumulate(perMesh.begin(), perMesh.end(), std::size_t{0});
+    if (auto warning = output::ApproximateNormalWarning(corners)) {
+        file.messages.push_back(std::move(*warning));
+    }
+    return WithResult(std::move(file), CacheResultKind::Model, nexum::assets::WriteModel(converted.model),
+                      "model");
+}
+
+[[nodiscard]] ConvertedFile ConvertTextureFile(formats::TextureResult<formats::SourceTexture> opened,
+                                               const Sha256Digest& source) {
+    ConvertedFile file;
+    if (!opened) {
+        const CacheOutcome outcome =
+            opened.error().originalRefusesToo ? CacheOutcome::Refused : CacheOutcome::Failed;
+        return Ended(std::move(file), outcome, std::move(opened.error().message));
+    }
+    const nexum::assets::Texture texture = ConvertTexture(std::move(*opened), source);
+    return WithResult(std::move(file), CacheResultKind::Texture, nexum::assets::WriteTexture(texture),
+                      "texture");
+}
+
+} // namespace
+
+ConvertedFile ConvertFile(SourceKind kind, std::span<const std::byte> file, const Sha256Digest& source) {
+    if (kind == SourceKind::Model) {
+        return ConvertModelFile(file, source);
+    }
+    if (kind == SourceKind::JpegTexture) {
+        return ConvertTextureFile(formats::OpenJpegTexture(file), source);
+    }
+    NEXUM_ASSERT(kind == SourceKind::TgaTexture);
+    return ConvertTextureFile(formats::OpenTgaTexture(file), source);
+}
+
+} // namespace muimport::convert

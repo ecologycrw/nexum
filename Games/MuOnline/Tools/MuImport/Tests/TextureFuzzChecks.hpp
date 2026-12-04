@@ -17,7 +17,6 @@
 #include "MuImport/Formats/Texture/TextureFile.hpp"
 #include "Nexum/Assets/Texture.hpp"
 #include "Nexum/Core/Image.hpp"
-#include "Nexum/Core/Result.hpp"
 #include "Nexum/Core/Rgba8.hpp"
 #include "Nexum/Core/Sha256.hpp"
 
@@ -69,7 +68,7 @@ inline void RequireReadingPromises(const formats::SourceTexture& texture, bool h
 
 // Checks what a reading gave for `file`: a refusal has a reason; a texture keeps the promises of the reading,
 // and is converted, written and read back the same.
-inline void CheckOpenedTexture(nexum::core::Result<formats::SourceTexture> opened,
+inline void CheckOpenedTexture(formats::TextureResult<formats::SourceTexture> opened,
                                std::span<const std::byte> file, bool hasAlpha) {
     if (!opened) {
         Require(!opened.error().message.empty());
