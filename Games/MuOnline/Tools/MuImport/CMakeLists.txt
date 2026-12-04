@@ -7,11 +7,14 @@
 # target is born with its first source: muimport_output, muimport_tool and the muimport program come with the tasks
 # that write them (specs/0003-importador/tasks.md).
 
-# The readings of the original files, without converting anything: the map cipher and the opening of the models.
+# The readings of the original files, without converting anything: the map cipher, the opening of the models and the
+# reading of their body.
 nexum_add_library(muimport_formats
     SOURCES
         Private/Formats/Crypto/MapCipher.cpp
         Private/Formats/Model/ModelFile.cpp
+        Private/Formats/Model/SourceModelChecks.cpp
+        Private/Formats/Model/SourceModelReading.cpp
     PUBLIC_DEPS Nexum::Core)
 
 add_subdirectory(Tests)
