@@ -8,6 +8,9 @@ nexum_add_library(nexum_assets
         Private/ModelRules.cpp
         Private/ModelWriting.cpp
         Private/Text.cpp
+        Private/TextureReading.cpp
+        Private/TextureRules.cpp
+        Private/TextureWriting.cpp
     PUBLIC_DEPS Nexum::Core)
 
 add_subdirectory(Tests)
