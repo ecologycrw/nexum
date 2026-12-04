@@ -1,15 +1,16 @@
 # CA-05 to CA-07 of slice 3: the map cipher, the opening of the model files and the reading of their body, with the
-# vectors of the knowledge center, and the conversion: the model of the engine, the marks of the materials and the
-# names in the cache.
+# vectors of the knowledge center; the conversion: the model of the engine, the marks of the materials and the names
+# in the cache; and the pose of one key, with the normals.
 nexum_add_tests(muimport_tests
     SOURCES
+        KeyPoseTest.cpp
         MapCipherTest.cpp
         MaterialTagReadingTest.cpp
         ModelConversionTest.cpp
         ModelFileTest.cpp
         NameEscapingTest.cpp
         SourceModelTest.cpp
-    DEPS muimport_formats muimport_tool)
+    DEPS muimport_formats muimport_output muimport_tool)
 
 # CA-05 of slice 3: the reading of the body reserves nothing for a count before checking it. It is a test program of
 # its own, because the allocation counter replaces the global allocation functions of C++ for the whole program that
