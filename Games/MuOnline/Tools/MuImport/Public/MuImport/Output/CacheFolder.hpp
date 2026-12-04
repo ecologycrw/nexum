@@ -1,8 +1,9 @@
 #pragma once
 
-// The folder of the cache, as the import writes it (CA-11 of slice 3): the results and the index, always
-// inside the folder, and never in the installation. Every path of a result is relative to the folder of the
-// cache, in UTF-8, with "/" between its parts, and nexum::assets::CheckCachePath accepted it.
+// The folder of the cache, as the import writes it (CA-11 and CA-12 of slice 3): the results, the index and
+// the report, always inside the folder, and never in the installation. Every path of a result is relative to
+// the folder of the cache, in UTF-8, with "/" between its parts, and nexum::assets::CheckCachePath accepted
+// it.
 //
 // The folder is resolved with its links when it is checked, and again when it is created. Before a result is
 // written or removed, the folder it is in is resolved too, with the links that exist on the way: a result
@@ -27,6 +28,8 @@ namespace muimport::output {
 inline constexpr std::string_view kCacheIndexName = "cache.nxindex";
 // The file that the index is written to before it takes the place of the index.
 inline constexpr std::string_view kNewCacheIndexName = "cache.nxindex.new";
+// The whole report of the import (CA-12 of slice 3).
+inline constexpr std::string_view kImportReportName = "import-report.txt";
 
 class CacheFolder {
 public:
@@ -62,6 +65,11 @@ public:
     // index. So an import cut in the middle leaves the previous index whole, and the next one redoes what
     // changed.
     [[nodiscard]] nexum::core::Result<void> WriteIndex(std::span<const std::byte> bytes) const;
+
+    // Writes the text as the whole report of the import (kImportReportName), after the index. A file or a
+    // link that is already in its place is removed first, as for a result. Refuses, with the reason, a report
+    // that is a folder, and a writing that fails.
+    [[nodiscard]] nexum::core::Result<void> WriteReport(std::string_view text) const;
 
 private:
     explicit CacheFolder(std::filesystem::path folder) : m_folder(std::move(folder)) {}

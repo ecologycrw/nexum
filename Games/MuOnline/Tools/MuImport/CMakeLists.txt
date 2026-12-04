@@ -32,12 +32,14 @@ nexum_add_library(muimport_output
     PUBLIC_DEPS Nexum::Assets Nexum::Core Nexum::Platform)
 
 # The conversion from the formats of MU to the data of the engine, the models and the textures, one whole file at a
-# time, and the commands: the options, the listing of the installation and its fingerprint, the names in the cache,
-# the check and the import. The report comes with its task. The marks of the materials are numbers of the MU module
-# (Mu/Assets/MaterialTags.hpp), which the game will also read.
+# time, with the counts of each model; the report, its summary in the terminal and the whole report in the cache; and
+# the commands: the options, the listing of the installation and its fingerprint, the names in the cache, the check
+# and the import. The marks of the materials are numbers of the MU module (Mu/Assets/MaterialTags.hpp), which the game
+# will also read.
 nexum_add_library(muimport_tool
     SOURCES
         Private/App/CacheNames.cpp
+        Private/App/Commands.cpp
         Private/App/Installation.cpp
         Private/App/InstallationCheck.cpp
         Private/App/InstallationFingerprint.cpp
@@ -47,8 +49,10 @@ nexum_add_library(muimport_tool
         Private/Convert/FileConversion.cpp
         Private/Convert/MaterialTagReading.cpp
         Private/Convert/ModelConversion.cpp
+        Private/Convert/ModelCounts.cpp
         Private/Convert/NameEscaping.cpp
         Private/Convert/TextureConversion.cpp
+        Private/Report/ImportReport.cpp
     PUBLIC_DEPS muimport_formats muimport_output Nexum::Assets Nexum::Platform MuOnline)
 
 # The program: muimport check --data FOLDER and muimport import --data FOLDER --cache FOLDER

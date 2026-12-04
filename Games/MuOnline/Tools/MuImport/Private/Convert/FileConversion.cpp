@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "MuImport/Convert/ModelConversion.hpp"
+#include "MuImport/Convert/ModelCounts.hpp"
 #include "MuImport/Convert/TextureConversion.hpp"
 #include "MuImport/Formats/Model/ModelFile.hpp"
 #include "MuImport/Formats/Model/SourceModel.hpp"
@@ -80,8 +81,12 @@ void Append(std::vector<std::string>& messages, std::vector<std::string> more) {
     if (auto warning = output::ApproximateNormalWarning(corners)) {
         file.messages.push_back(std::move(*warning));
     }
-    return WithResult(std::move(file), CacheResultKind::Model, nexum::assets::WriteModel(converted.model),
+    file = WithResult(std::move(file), CacheResultKind::Model, nexum::assets::WriteModel(converted.model),
                       "model");
+    if (file.outcome == CacheOutcome::Converted) {
+        file.counts = CountModel(opened->version, *model, converted.model, corners);
+    }
+    return file;
 }
 
 [[nodiscard]] ConvertedFile ConvertTextureFile(formats::TextureResult<formats::SourceTexture> opened,

@@ -127,7 +127,11 @@ TEST_CASE(
                    .resultKind = CacheResultKind::Model,
                    .result = "models/monster/synthetic.nxmodel",
                    .resultSize = 414,
-                   .counts = {},
+                   .counts = {{"empty bones", 1},
+                              {"meshes", 1},
+                              {"meshes marked R, or named mu_rgb_lights.jpg", 1},
+                              {"models of version 0x0C", 1},
+                              {"triangles, the discarded ones included", 1}},
                    .messages = {}},
         Ended("Monster/Table.BMD", table.size(), Sha256Of(table), CacheOutcome::OtherContent, {}),
         Ended("Old.bmd", old.size(), Sha256Of(old), CacheOutcome::Failed,
@@ -139,14 +143,15 @@ TEST_CASE(
     CHECK(check.notOpened == std::map<std::string, std::uint64_t>{{"", 1}, {"mp3", 2}, {"txt", 2}});
     CHECK(check.notFollowed.empty());
 
-    // The index of these five entries has 658 bytes, a calculation made apart, as the format of the index
+    // The index of these five entries has 823 bytes, a calculation made apart, as the format of the index
     // says: 20 of the header and, for each entry, 58 bytes, its two paths and each message with its 2 bytes
-    // of size.
+    // of size (658 bytes); and the 5 counts of the model, each with 1 byte of size, its name and 8 bytes of
+    // value: 20 + 15 + 52 + 31 + 47 = 165 bytes.
     const auto index = nexum::assets::WriteCacheIndex(
         nexum::assets::CacheIndex{.conversionVersion = 1, .entries = expected});
     REQUIRE(index.has_value());
-    CHECK(index->size() == 658);
-    CHECK(check.cacheSize == 414 + 332 + 658);
+    CHECK(index->size() == 823);
+    CHECK(check.cacheSize == 414 + 332 + 823);
 }
 
 TEST_CASE(

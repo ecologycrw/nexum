@@ -16,7 +16,6 @@ namespace tags = mu::assets;
 constexpr char kLettersStart = '_';
 constexpr char kLettersEnd = '.';
 constexpr std::size_t kMostLetters = 4;
-constexpr std::string_view kGlowingName = "mu_rgb_lights.jpg";
 constexpr std::string_view kHiddenPrefix = "hid";
 
 struct LetterCode {
@@ -72,7 +71,7 @@ constexpr std::array<LetterCode, 6> kLetterCodes{{
 
 std::uint32_t ReadMaterialTags(std::string_view textureName) noexcept {
     std::uint32_t found = ReadLetters(LettersOf(textureName));
-    if (textureName == kGlowingName) {
+    if (textureName == kGlowingTextureName) {
         found |= tags::kMaterialMayGlow;
     }
     if (textureName.starts_with(kHiddenPrefix)) {

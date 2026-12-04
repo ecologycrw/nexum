@@ -50,6 +50,7 @@ void CheckEnded(const ConvertedFile& file, CacheOutcome outcome, const std::stri
     CHECK(file.resultKind == CacheResultKind::None);
     CHECK(file.result.empty());
     CHECK(file.messages == std::vector<std::string>{reason});
+    CHECK(file.counts.empty());
 }
 
 // A .OZJ: 24 bytes of prefix and the JPEG.
@@ -132,6 +133,7 @@ TEST_CASE(
     CHECK(other.resultKind == CacheResultKind::None);
     CHECK(other.result.empty());
     CHECK(other.messages.empty());
+    CHECK(other.counts.empty());
 
     CheckEnded(
         Converted(SourceKind::Model, Bytes{std::byte{'B'}, std::byte{'M'}, std::byte{'D'}, std::byte{0x0E}}),
@@ -168,6 +170,7 @@ TEST_CASE("[0003-CA-12] a texture is converted, refused as the original game ref
         CHECK(converted.resultKind == CacheResultKind::Texture);
         CHECK(converted.result.size() == 332);
         CHECK(converted.messages.empty());
+        CHECK(converted.counts.empty());
         const auto texture = nexum::assets::ParseTexture(converted.result);
         REQUIRE(texture.has_value());
         CHECK(texture->hasAlpha);

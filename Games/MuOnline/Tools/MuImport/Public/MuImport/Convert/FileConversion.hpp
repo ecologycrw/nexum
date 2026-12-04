@@ -39,6 +39,9 @@ struct ConvertedFile {
     // the ones of the opening, of the reading of the body and of the conversion, and the warning of the
     // approximate normals, with the corners of every mesh.
     std::vector<std::string> messages;
+    // The counts of a converted model for the report (ModelCounts.hpp), as the index keeps them. None for
+    // anything else.
+    std::vector<nexum::assets::CacheCount> counts;
 };
 
 // Converts the bytes of a whole file of the kind given. `source` is their SHA-256, which the result keeps.

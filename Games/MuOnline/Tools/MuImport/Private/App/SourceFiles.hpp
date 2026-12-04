@@ -54,8 +54,8 @@ struct SourceRead {
 [[nodiscard]] SourceRead ReadOpenedFile(const std::filesystem::path& folder, const OpenedFile& opened);
 
 // Converts the bytes of a file that was read, and keeps in its entry what the index keeps: the outcome, the
-// messages and, for a converted file, the kind, the path and the size of the result. Gives the result, with
-// its messages already moved to the entry.
+// messages, the counts and, for a converted file, the kind, the path and the size of the result. Gives the
+// result, with its messages and counts already moved to the entry.
 [[nodiscard]] convert::ConvertedFile ConvertSource(const OpenedFile& opened, std::span<const char> bytes,
                                                    nexum::assets::CacheEntry& entry);
 

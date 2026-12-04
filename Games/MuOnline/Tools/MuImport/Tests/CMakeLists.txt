@@ -3,14 +3,17 @@
 # materials and the names in the cache; the pose of one key, with the normals; the textures, with the mark MUX and the
 # enlargement; their conversion to the texture of the engine; the conversion of a whole file, with its outcome; and
 # the command line, the listing of the installation and its fingerprint, the names in the cache, the folder of the
-# cache, the check and the import, in installations of the tests written in the build folder (InstallationFolder.hpp).
+# cache, the check and the import, in installations of the tests written in the build folder (InstallationFolder.hpp);
+# and the counts of the models, the report and the exit codes of the commands.
 # The JPEG files of the tests are written by JpegWriter.hpp, without the decoder, which only Private/Formats/Texture/
 # may use.
 nexum_add_tests(muimport_tests
     SOURCES
         CacheFolderTest.cpp
         CacheNamesTest.cpp
+        CommandsTest.cpp
         FileConversionTest.cpp
+        ImportReportTest.cpp
         InstallationCheckTest.cpp
         InstallationFingerprintTest.cpp
         InstallationImportTest.cpp
@@ -20,6 +23,7 @@ nexum_add_tests(muimport_tests
         MapCipherTest.cpp
         MaterialTagReadingTest.cpp
         ModelConversionTest.cpp
+        ModelCountsTest.cpp
         ModelFileTest.cpp
         NameEscapingTest.cpp
         OptionsTest.cpp
@@ -28,8 +32,8 @@ nexum_add_tests(muimport_tests
         TgaTextureTest.cpp
     DEPS muimport_formats muimport_output muimport_tool Nexum::Platform nexum_test_paths)
 
-# CA-11 of slice 3: the listing of the installation does not follow a symbolic link, and the cache never writes or
-# removes through one in the place of a result. It is a test program of its own, because on Windows an account may not
+# CA-11 and CA-12 of slice 3: the listing of the installation does not follow a symbolic link, and the cache never
+# writes or removes through one in the place of a result or of the report. It is a test program of its own, because on Windows an account may not
 # have the privilege to create a symbolic link: then the test says so, and CTest reports this program as skipped, and
 # not as passed. The links to folders that any account of Windows can create, the junctions, are tested in
 # muimport_tests.

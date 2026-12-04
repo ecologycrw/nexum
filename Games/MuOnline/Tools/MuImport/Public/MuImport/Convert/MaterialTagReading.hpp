@@ -9,6 +9,9 @@
 
 namespace muimport::convert {
 
+// The exact name of texture that may glow, as R does, without the letter.
+inline constexpr std::string_view kGlowingTextureName = "mu_rgb_lights.jpg";
+
 // Gives the marks that the name asks for, from two readings of the same name:
 // - the letters: after the first "_", up to 4 characters, stopping before a ".", read from left to right.
 //   R, H, S and N take one character each, DC and DT two; anything else, a lower case letter included,

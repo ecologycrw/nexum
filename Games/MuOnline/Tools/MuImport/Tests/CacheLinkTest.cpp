@@ -1,5 +1,6 @@
-// A symbolic link in the place of a result of the cache (CA-11 of slice 3): the import never writes or
-// removes through it. It is not a result, and it is replaced, or removed, and never what it points to. On
+// A symbolic link in the place of a result or of the report of the cache (CA-11 and CA-12 of slice 3): the
+// import never writes or removes through it. It is not a result, and it is replaced, or removed, and never
+// what it points to. On
 // Windows, creating a symbolic link needs a privilege that an account may not have: then the test writes
 // "skipped:" and CTest reports this program as skipped, and not as passed (SKIP_REGULAR_EXPRESSION in
 // CMakeLists.txt).
@@ -56,6 +57,33 @@ TEST_CASE("[0003-CA-11] a symbolic link in the place of a result is replaced or 
     REQUIRE(cache->RemoveResult("models/b.nxmodel"));
     CHECK(fs::symlink_status(root / "Cache" / "models" / "b.nxmodel").type() == fs::file_type::not_found);
     CHECK(FileContent(root / "Outside" / "victim.nxmodel") == victim);
+}
+
+TEST_CASE("[0003-CA-12] a symbolic link in the place of the report is replaced, never followed") {
+    const fs::path root = FreshFolder("cache_report_link");
+    fs::create_directories(root / "Data");
+    const Bytes victim(4, std::byte{'V'});
+    WriteInstallationFile(root / "Outside", "victim.txt", victim);
+    auto cache = CacheFolder::Check(root / "Data", root / "Cache");
+    REQUIRE(cache.has_value());
+    REQUIRE(cache->Create());
+
+    std::error_code error;
+    const fs::path report = root / "Cache" / muimport::output::kImportReportName;
+    fs::create_symlink(root / "Outside" / "victim.txt", report, error);
+    if (error) {
+        const std::string message =
+            "skipped: the system did not let the test create a symbolic link: " + error.message() + "\n";
+        std::fputs(message.c_str(), stdout);
+        return;
+    }
+
+    REQUIRE(cache->WriteReport("the report\n"));
+    CHECK(fs::symlink_status(report).type() == fs::file_type::regular);
+    CHECK(FileContent(report) == Bytes{std::byte{'t'}, std::byte{'h'}, std::byte{'e'}, std::byte{' '},
+                                       std::byte{'r'}, std::byte{'e'}, std::byte{'p'}, std::byte{'o'},
+                                       std::byte{'r'}, std::byte{'t'}, std::byte{'\n'}});
+    CHECK(FileContent(root / "Outside" / "victim.txt") == victim);
 }
 
 } // namespace

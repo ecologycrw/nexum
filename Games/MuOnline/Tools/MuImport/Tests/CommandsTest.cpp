@@ -1,0 +1,331 @@
+// The commands of muimport as the program runs them (CA-12 of slice 3), in synthetic installations of content
+// of the Nexum's own: the summary in the output, the whole report in the cache, the same in two caches made
+// from nothing and complete for the kept files, and the exit codes: 0 when no file failed, a refusal of the
+// original game included; 1 when a file failed, a model of version 0x0E included, when the command did not
+// finish and when the installation changed while it ran; and 2 for a wrong command line.
+#include <cstddef>
+#include <filesystem>
+#include <functional>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include <doctest/doctest.h>
+
+#include "InstallationFolder.hpp"
+#include "KnowledgeCenterTexture.hpp"
+#include "MuImport/App/Commands.hpp"
+#include "MuImport/App/Installation.hpp"
+#include "MuImport/App/InstallationCheck.hpp"
+#include "MuImport/App/InstallationImport.hpp"
+#include "MuImport/App/Options.hpp"
+#include "MuImport/Formats/Texture/TextureFile.hpp"
+#include "MuImport/Output/CacheFolder.hpp"
+#include "MuImport/Report/ImportReport.hpp"
+#include "Nexum/Assets/CacheIndex.hpp"
+#include "SyntheticModel.hpp"
+
+namespace {
+
+namespace fs = std::filesystem;
+
+using Bytes = std::vector<std::byte>;
+using muimport::app::kExitFailed;
+using muimport::app::kExitFinished;
+using muimport::app::kExitUsageError;
+using muimport::tests::FileContent;
+using muimport::tests::FolderSnapshot;
+using muimport::tests::FreshFolder;
+using muimport::tests::KnowledgeCenterTgaTexture;
+using muimport::tests::WriteInstallationFile;
+
+constexpr std::string_view kStartLine = "The fingerprint of the installation at the start: ";
+constexpr std::string_view kRefusalLine =
+    "  Interface/Tga.OZJ: refused as the original game refuses it: the bytes "
+    "after the prefix are not a JPEG: they start with 00 00, and a JPEG "
+    "starts with FF D8\n";
+
+// What a command wrote. When `atStart` is given, it runs once, as the fingerprint of the start is written: so
+// a test changes the installation while the command runs.
+class KeptOutput final : public muimport::app::CommandOutput {
+public:
+    std::string output;
+    std::string errors;
+    std::function<void()> atStart;
+
+    void WriteOutput(std::string_view text) override {
+        output += text;
+        if (atStart && text.starts_with(kStartLine)) {
+            const std::function<void()> action = std::exchange(atStart, nullptr);
+            action();
+        }
+    }
+
+    void WriteError(std::string_view text) override { errors += text; }
+};
+
+struct Ran {
+    int exitCode = -1;
+    std::string output;
+    std::string errors;
+};
+
+[[nodiscard]] Ran Run(const std::vector<std::string>& arguments, std::function<void()> atStart = nullptr) {
+    std::vector<std::string_view> views{"muimport"};
+    views.insert(views.end(), arguments.begin(), arguments.end());
+    KeptOutput output;
+    output.atStart = std::move(atStart);
+    const int exitCode = muimport::app::RunCommand(views, output);
+    return Ran{.exitCode = exitCode, .output = std::move(output.output), .errors = std::move(output.errors)};
+}
+
+// An installation with a model, a texture, a texture that the original game refuses too, a .bmd of another
+// content and a file that is not opened, and the place of its cache.
+struct Scene {
+    fs::path root;
+    fs::path data;
+    fs::path cache;
+};
+
+[[nodiscard]] Scene MakeScene(std::string_view name) {
+    const fs::path root = FreshFolder(name);
+    Scene scene{.root = root, .data = root / "Data", .cache = root / "Cache"};
+    WriteInstallationFile(scene.data, "Monster/Synthetic.bmd",
+                          muimport::tests::MapCipherModelFile(muimport::tests::SyntheticModelBody()));
+    WriteInstallationFile(scene.data, "Interface/Two.OZT", KnowledgeCenterTgaTexture());
+    Bytes refused(muimport::formats::kJpegTexturePrefixSize, std::byte{0});
+    const Bytes tga = KnowledgeCenterTgaTexture();
+    refused.insert(refused.end(), tga.begin(), tga.end());
+    WriteInstallationFile(scene.data, "Interface/Tga.OZJ", refused);
+    WriteInstallationFile(scene.data, "Monster/Table.BMD", Bytes{std::byte{'T'}, std::byte{'A'}});
+    WriteInstallationFile(scene.data, "readme.txt", Bytes{std::byte{1}});
+    return scene;
+}
+
+[[nodiscard]] Ran Check(const Scene& scene, std::function<void()> atStart = nullptr) {
+    return Run({"check", "--data", scene.data.string()}, std::move(atStart));
+}
+
+[[nodiscard]] Ran Import(const Scene& scene, const fs::path& cache, std::function<void()> atStart = nullptr) {
+    return Run({"import", "--data", scene.data.string(), "--cache", cache.string()}, std::move(atStart));
+}
+
+[[nodiscard]] std::string ReportIn(const fs::path& cache) {
+    const Bytes bytes = FileContent(cache / muimport::output::kImportReportName);
+    std::string text;
+    for (const std::byte unit : bytes) {
+        text.push_back(static_cast<char>(unit));
+    }
+    return text;
+}
+
+// The import of the scene into `cache` without the command, as the command runs it.
+[[nodiscard]] muimport::app::InstallationImport ImportedInto(const Scene& scene, const fs::path& cache) {
+    auto folder = muimport::output::CacheFolder::Check(scene.data, cache);
+    REQUIRE(folder.has_value());
+    REQUIRE(folder->Create().has_value());
+    const auto listing = muimport::app::ListInstallation(scene.data);
+    REQUIRE(listing.has_value());
+    auto imported = muimport::app::ImportInstallation(scene.data, *listing, *folder);
+    REQUIRE_MESSAGE(imported.has_value(), (imported ? std::string{} : imported.error().message));
+    return std::move(*imported);
+}
+
+void WriteOldModel(const Scene& scene) {
+    WriteInstallationFile(scene.data, "Old.bmd",
+                          Bytes{std::byte{'B'}, std::byte{'M'}, std::byte{'D'}, std::byte{0x0E}});
+}
+
+// A file added to the installation, as if the game were updated while the command ran.
+void ChangeInstallation(const Scene& scene) {
+    WriteInstallationFile(scene.data, "Added.txt", Bytes{std::byte{2}});
+}
+
+constexpr std::string_view kChangedError = "muimport: the installation changed while the command ran: its "
+                                           "fingerprint at the end is not the one at the start\n";
+
+TEST_CASE("[0003-CA-12] the check and the import end with 0 when no file failed, a refusal of the original "
+          "game included") {
+    const Scene scene = MakeScene("commands_finish");
+    const auto listing = muimport::app::ListInstallation(scene.data);
+    REQUIRE(listing.has_value());
+    const auto check = muimport::app::CheckInstallation(scene.data, *listing);
+    REQUIRE(check.has_value());
+
+    const Ran checked = Check(scene);
+    CHECK(checked.exitCode == kExitFinished);
+    CHECK(checked.errors.empty());
+    CHECK(checked.output.starts_with(kStartLine));
+    CHECK(checked.output.find(muimport::report::CheckSummary(*check)) != std::string::npos);
+    CHECK(checked.output.find(kRefusalLine) != std::string::npos);
+
+    const Ran imported = Import(scene, scene.cache);
+    CHECK(imported.exitCode == kExitFinished);
+    CHECK(imported.errors.empty());
+    CHECK(imported.output.find("The whole report is import-report.txt, in the cache.\n") !=
+          std::string::npos);
+    CHECK(imported.output.find("The fingerprint of the installation at the end: ") != std::string::npos);
+}
+
+TEST_CASE("[0003-CA-12] the import writes the whole report in the cache, and its summary in the output") {
+    const Scene scene = MakeScene("commands_report");
+    REQUIRE(Import(scene, scene.cache).exitCode == kExitFinished);
+    const muimport::app::InstallationImport same = ImportedInto(scene, scene.root / "Same");
+
+    CHECK(ReportIn(scene.cache) == muimport::report::ImportReport(same));
+    CHECK(ReportIn(scene.cache).find(kRefusalLine) != std::string::npos);
+    // The fingerprint is shown only in the output, never in the report.
+    CHECK(ReportIn(scene.cache).find("fingerprint") == std::string::npos);
+
+    SUBCASE("the same in a second cache made from nothing, byte by byte") {
+        const fs::path other = scene.root / "Other";
+        REQUIRE(Import(scene, other).exitCode == kExitFinished);
+        CHECK(FileContent(other / muimport::output::kImportReportName) ==
+              FileContent(scene.cache / muimport::output::kImportReportName));
+    }
+    SUBCASE("a file in the place of the report is replaced") {
+        WriteInstallationFile(scene.cache, muimport::output::kImportReportName, Bytes{std::byte{'X'}});
+        REQUIRE(Import(scene, scene.cache).exitCode == kExitFinished);
+        CHECK(ReportIn(scene.cache).starts_with("The report of muimport import"));
+    }
+}
+
+TEST_CASE("[0003-CA-12] a second import reports the kept files, with the messages that the index kept") {
+    const Scene scene = MakeScene("commands_kept");
+    REQUIRE(Import(scene, scene.cache).exitCode == kExitFinished);
+    const fs::path same = scene.root / "Same";
+    static_cast<void>(ImportedInto(scene, same));
+
+    const Ran again = Import(scene, scene.cache);
+    CHECK(again.exitCode == kExitFinished);
+    const muimport::app::InstallationImport sameAgain = ImportedInto(scene, same);
+    const std::string report = ReportIn(scene.cache);
+    CHECK(report == muimport::report::ImportReport(sameAgain));
+    CHECK(report.find("  converted in this import: 0\n"
+                      "  kept from the previous import, without converting them again: 4\n") !=
+          std::string::npos);
+    // The refused texture was kept, and its reason came from the index.
+    CHECK(report.find(kRefusalLine) != std::string::npos);
+    // The counts of the kept model came from the index too.
+    CHECK(report.find("  meshes: 1, in 1 file\n") != std::string::npos);
+    CHECK(again.output.find("  kept from the previous import, without converting them again: 4\n") !=
+          std::string::npos);
+}
+
+TEST_CASE("[0003-CA-12] a file that fails, a model of version 0x0E included, ends the check and the import "
+          "with 1") {
+    const Scene scene = MakeScene("commands_failed");
+    WriteOldModel(scene);
+    const std::string failure =
+        "  Old.bmd: failed: the model has the version 0x0E, which exists in the original "
+        "game but the Nexum does not read yet (ADR 0045)\n";
+
+    const Ran checked = Check(scene);
+    CHECK(checked.exitCode == kExitFailed);
+    CHECK(checked.errors.empty());
+    CHECK(checked.output.find(failure) != std::string::npos);
+
+    const Ran imported = Import(scene, scene.cache);
+    CHECK(imported.exitCode == kExitFailed);
+    CHECK(imported.errors.empty());
+    // The import finished: its index and its report are written, and the report shows the failure.
+    CHECK(fs::exists(scene.cache / muimport::output::kCacheIndexName));
+    CHECK(ReportIn(scene.cache).find(failure) != std::string::npos);
+}
+
+TEST_CASE("[0003-CA-12] an installation that changes while the command runs ends it with 1") {
+    const Scene scene = MakeScene("commands_changed");
+
+    const Ran checked = Check(scene, [&scene] { ChangeInstallation(scene); });
+    CHECK(checked.exitCode == kExitFailed);
+    CHECK(checked.errors == kChangedError);
+
+    fs::remove(scene.data / "Added.txt");
+    const Ran imported = Import(scene, scene.cache, [&scene] { ChangeInstallation(scene); });
+    CHECK(imported.exitCode == kExitFailed);
+    CHECK(imported.errors == kChangedError);
+
+    // Without a change, the same commands end with 0.
+    fs::remove(scene.data / "Added.txt");
+    CHECK(Check(scene).exitCode == kExitFinished);
+    CHECK(Import(scene, scene.cache).exitCode == kExitFinished);
+}
+
+TEST_CASE("[0003-CA-12] an import that does not finish ends with 1, without a report") {
+    const Scene scene = MakeScene("commands_unfinished");
+    const Bytes garbage{std::byte{'X'}, std::byte{'Y'}};
+    WriteInstallationFile(scene.cache, muimport::output::kCacheIndexName, garbage);
+
+    const Ran imported = Import(scene, scene.cache);
+    CHECK(imported.exitCode == kExitFailed);
+    CHECK(imported.errors ==
+          "muimport: the import did not finish, and the index of the cache was not written: "
+          "the index of the cache is not valid: " +
+              nexum::assets::ParseCacheIndex(garbage).error().message + "\n");
+    CHECK_FALSE(fs::exists(scene.cache / muimport::output::kImportReportName));
+}
+
+TEST_CASE("[0003-CA-12] a report that cannot be written ends the import with 1, after its index") {
+    const Scene scene = MakeScene("commands_report_folder");
+    fs::create_directories(scene.cache / muimport::output::kImportReportName);
+
+    const Ran imported = Import(scene, scene.cache);
+    CHECK(imported.exitCode == kExitFailed);
+    CHECK(imported.errors ==
+          "muimport: the report of the import could not be written in the cache: the report "
+          "of the import is a folder, and the importer removes only files\n");
+    CHECK(imported.output.find("The whole report is") == std::string::npos);
+    CHECK(fs::exists(scene.cache / muimport::output::kCacheIndexName));
+}
+
+TEST_CASE("[0003-CA-12] a wrong command line ends with 2, before anything is read or written") {
+    const Scene scene = MakeScene("commands_usage");
+    const std::string data = scene.data.string();
+    const std::string usage(muimport::app::kUsage);
+    struct Case {
+        std::vector<std::string> arguments;
+        std::string reason;
+    };
+    const std::vector<Case> cases{
+        {{}, "muimport needs a command"},
+        {{"convert", "--data", data}, "unknown command 'convert'"},
+        {{"check"}, "--data is missing: check needs the folder of the installation"},
+        {{"import", "--data", data}, "--cache is missing: import needs the folder of the cache"},
+        {{"check", "--data", data, "--cache", (scene.root / "Cache").string()},
+         "unknown option '--cache' for check"},
+    };
+    const auto before = FolderSnapshot(scene.root);
+    for (const Case& wrong : cases) {
+        CAPTURE(wrong.reason);
+        const Ran ran = Run(wrong.arguments);
+        CHECK(ran.exitCode == kExitUsageError);
+        CHECK(ran.output.empty());
+        CHECK(ran.errors == "muimport: " + wrong.reason + "\n" + usage);
+    }
+
+    struct Folder {
+        std::vector<std::string> arguments;
+        std::string error;
+    };
+    const std::vector<Folder> folders{
+        {{"check", "--data", (scene.root / "Missing").string()},
+         "muimport: the folder of the installation does not exist\n"},
+        {{"import", "--data", data, "--cache", (scene.data / "Cache").string()},
+         "muimport: the cache is the folder of the installation or is inside it, and the importer never "
+         "writes in the installation\n"},
+        {{"import", "--data", data, "--cache", scene.root.string()},
+         "muimport: the cache holds the folder of the installation, and the importer never writes in the "
+         "installation\n"},
+    };
+    for (const Folder& wrong : folders) {
+        CAPTURE(wrong.error);
+        const Ran ran = Run(wrong.arguments);
+        CHECK(ran.exitCode == kExitUsageError);
+        CHECK(ran.output.empty());
+        CHECK(ran.errors == wrong.error);
+    }
+    CHECK(FolderSnapshot(scene.root) == before);
+}
+
+} // namespace

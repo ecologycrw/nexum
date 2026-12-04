@@ -93,6 +93,8 @@ convert::ConvertedFile ConvertSource(const OpenedFile& opened, std::span<const c
     entry.outcome = converted.outcome;
     entry.messages = std::move(converted.messages);
     converted.messages.clear();
+    entry.counts = std::move(converted.counts);
+    converted.counts.clear();
     if (converted.outcome == CacheOutcome::Converted) {
         entry.resultKind = converted.resultKind;
         entry.result = opened.cacheName;

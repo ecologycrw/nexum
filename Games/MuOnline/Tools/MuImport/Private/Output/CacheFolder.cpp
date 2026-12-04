@@ -229,4 +229,12 @@ core::Result<void> CacheFolder::WriteIndex(std::span<const std::byte> bytes) con
     return {};
 }
 
+core::Result<void> CacheFolder::WriteReport(std::string_view text) const {
+    const fs::path file = m_folder / kImportReportName;
+    if (auto removed = RemoveFile(file, "the report of the import"); !removed) {
+        return removed;
+    }
+    return nexum::platform::WriteFileBytes(file, std::as_bytes(std::span(text.data(), text.size())));
+}
+
 } // namespace muimport::output
