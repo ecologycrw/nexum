@@ -115,6 +115,7 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **2026-12-04, antes da T22, na sessão nova:** "Sim, comece", depois do `/situacao`, que perguntava se o aviso automático da CI seria ligado e a T22 começaria aqui. A T22 é feita nesta sessão, e o aviso automático da CI (Auto-fix) do PR #17 foi ligado nela.
 - **2026-12-04, entre a T22 e a T23:** "Em outra sessão (eu abro)". A T23 começa numa sessão nova, aberta pelo dono; lá, o aviso automático da CI (Auto-fix) do PR #17 precisa ser ligado de novo. O aviso continua ligado também na sessão da T22, como nas sessões anteriores.
 - **2026-12-04, antes da T23, na sessão nova:** "Sim, comece", depois do `/situacao`, que perguntava se o aviso automático da CI seria ligado e a T23 começaria aqui. A T23 é feita nesta sessão, e o aviso automático da CI (Auto-fix) do PR #17 foi ligado nela.
+- **2026-12-04, entre a T23 e a T24:** "Em outra sessão (eu abro)". A T24 começa numa sessão nova, aberta pelo dono; lá, o aviso automático da CI (Auto-fix) do PR #17 precisa ser ligado de novo. O aviso continua ligado também na sessão da T23, como nas sessões anteriores.
 - **2026-12-03, depois da T07, sobre a queda da P-0028:** "Registrar na P-0028". O plano de investigação (a pilha de chamadas numa queda, os símbolos no build da CI e a reprodução no WARP) fica na proposta, e o destino é decidido na `/retrospectiva` da fatia 3. Nada dele entra na fatia 3 por enquanto.
 
 ## Bloqueios
