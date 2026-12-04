@@ -6,11 +6,13 @@
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <cstdlib>
 #include <filesystem>
 #include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -45,6 +47,25 @@ inline void WriteInstallationFile(const std::filesystem::path& folder, std::stri
     std::filesystem::create_directories(file.parent_path());
     const auto written = nexum::platform::WriteFileBytes(file, bytes);
     REQUIRE_MESSAGE(written.has_value(), (written ? std::string{} : written.error().message));
+}
+
+// The whole content of a file, which a test compares.
+[[nodiscard]] inline std::vector<std::byte> FileContent(const std::filesystem::path& file) {
+    auto bytes = nexum::platform::ReadFileBytes(file, std::size_t{64} * 1024 * 1024);
+    REQUIRE_MESSAGE(bytes.has_value(), (bytes ? std::string{} : bytes.error().message));
+    return std::move(*bytes);
+}
+
+// Makes `link` a link to the folder `target`: on Windows, a junction, which any account can create with the
+// command of the system, because the standard library cannot; elsewhere, a symbolic link.
+inline void LinkFolder(const std::filesystem::path& link, const std::filesystem::path& target) {
+#ifdef _WIN32
+    const std::string command = "mklink /J \"" + link.string() + "\" \"" + target.string() + "\" >NUL";
+    REQUIRE(std::system(command.c_str()) == 0);
+#else
+    std::filesystem::create_directory_symlink(target, link);
+#endif
+    REQUIRE(std::filesystem::exists(link));
 }
 
 // Every entry under a folder, with its kind and, for a file, its size and the time of its last change, in the

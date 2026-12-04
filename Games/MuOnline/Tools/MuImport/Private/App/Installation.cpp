@@ -7,6 +7,7 @@
 #include <fstream>
 #include <ios>
 #include <string>
+#include <string_view>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -124,6 +125,14 @@ core::Result<InstallationListing> ListInstallation(const fs::path& folder) {
     std::ranges::sort(listing.files, {}, &InstallationFile::path);
     std::ranges::sort(listing.notFollowed);
     return listing;
+}
+
+fs::path InstallationPath(const fs::path& folder, std::string_view relative) {
+    std::u8string text;
+    for (const char unit : relative) {
+        text.push_back(static_cast<char8_t>(unit));
+    }
+    return folder / fs::path(text);
 }
 
 core::Result<std::vector<char>> ReadSourceFile(const fs::path& file, std::uint64_t limit) {

@@ -3,6 +3,7 @@ nexum_add_tests(nexum_platform_tests
         ApplicationTest.cpp
         FailureReportsTest.cpp
         FileBytesTest.cpp
+        PathStatusTest.cpp
         PlatformInfoTest.cpp
         PngTest.cpp
         SdlLogRouteTest.cpp

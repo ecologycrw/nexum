@@ -1,0 +1,189 @@
+// The folder of the cache (CA-11 of slice 3): a cache that is the installation, is inside it or holds it is
+// refused, also through a link; and the results and the index are written and removed only inside the cache,
+// also when a link in the cache points outside it.
+#include <cstddef>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+#include <doctest/doctest.h>
+
+#include "InstallationFolder.hpp"
+#include "MuImport/Output/CacheFolder.hpp"
+#include "Nexum/Assets/CacheIndex.hpp"
+
+namespace {
+
+using Bytes = std::vector<std::byte>;
+using muimport::output::CacheFolder;
+using muimport::tests::FileContent;
+using muimport::tests::FolderSnapshot;
+using muimport::tests::FreshFolder;
+using muimport::tests::LinkFolder;
+using muimport::tests::WriteInstallationFile;
+
+constexpr const char* kInside =
+    "the cache is the folder of the installation or is inside it, and the importer never writes in the "
+    "installation";
+constexpr const char* kHolds =
+    "the cache holds the folder of the installation, and the importer never writes in the installation";
+
+[[nodiscard]] Bytes Filled(std::size_t size, std::byte value) {
+    return Bytes(size, value);
+}
+
+[[nodiscard]] std::string Refusal(const std::filesystem::path& installation,
+                                  const std::filesystem::path& cache) {
+    const auto checked = CacheFolder::Check(installation, cache);
+    REQUIRE_FALSE(checked.has_value());
+    return checked.error().message;
+}
+
+[[nodiscard]] CacheFolder Created(const std::filesystem::path& installation,
+                                  const std::filesystem::path& cache) {
+    auto checked = CacheFolder::Check(installation, cache);
+    REQUIRE_MESSAGE(checked.has_value(), (checked ? std::string{} : checked.error().message));
+    const auto created = checked->Create();
+    REQUIRE_MESSAGE(created.has_value(), (created ? std::string{} : created.error().message));
+    return std::move(*checked);
+}
+
+TEST_CASE("[0003-CA-11] a cache that is the installation, is inside it or holds it is refused") {
+    const std::filesystem::path root = FreshFolder("cache_place");
+    const std::filesystem::path data = root / "Data";
+    WriteInstallationFile(data, "Sub/a.bmd", Filled(1, std::byte{1}));
+    WriteInstallationFile(root, "file.txt", Filled(1, std::byte{1}));
+    LinkFolder(root / "Link", data);
+
+    CHECK(Refusal(data, data) == kInside);
+    CHECK(Refusal(data, data / "cache") == kInside);
+    CHECK(Refusal(data, data / "Sub" / "deeper" / "cache") == kInside);
+    CHECK(Refusal(data, root / "Other" / ".." / "Data" / "cache") == kInside);
+    // Through a link to the installation, which only the resolved path shows.
+    CHECK(Refusal(data, root / "Link" / "cache") == kInside);
+    // The capitals count as small letters, so a cache that might be inside the installation is refused.
+    CHECK(Refusal(data, root / "DATA" / "cache") == kInside);
+    CHECK(Refusal(data, root) == kHolds);
+    CHECK(Refusal(data / "Sub", root / "Data") == kHolds);
+    CHECK(Refusal(data, root / "file.txt") == "the cache is not a folder");
+
+    // A folder whose name starts with the name of the installation is another folder.
+    CHECK(CacheFolder::Check(data, root / "Data2").has_value());
+    CHECK(CacheFolder::Check(data, root / "Cache" / "mu").has_value());
+}
+
+TEST_CASE("[0003-CA-11] the results and the index are written and removed inside the cache") {
+    const std::filesystem::path root = FreshFolder("cache_writing");
+    std::filesystem::create_directories(root / "Data");
+    CacheFolder cache = Created(root / "Data", root / "Cache" / "mu");
+    const std::filesystem::path folder = root / "Cache" / "mu";
+    CHECK(std::filesystem::is_directory(folder));
+
+    const Bytes result = Filled(5, std::byte{7});
+    REQUIRE(cache.WriteResult("models/monster/a.nxmodel", result));
+    CHECK(FileContent(folder / "models" / "monster" / "a.nxmodel") == result);
+    CHECK(cache.HasResult("models/monster/a.nxmodel", 5));
+    CHECK_FALSE(cache.HasResult("models/monster/a.nxmodel", 4));
+    CHECK_FALSE(cache.HasResult("models/monster/b.nxmodel", 0));
+
+    // Written again over the file that is there.
+    const Bytes other = Filled(3, std::byte{9});
+    REQUIRE(cache.WriteResult("models/monster/a.nxmodel", other));
+    CHECK(FileContent(folder / "models" / "monster" / "a.nxmodel") == other);
+
+    REQUIRE(cache.RemoveResult("models/monster/a.nxmodel"));
+    CHECK_FALSE(std::filesystem::exists(folder / "models" / "monster" / "a.nxmodel"));
+    // Nothing to remove.
+    CHECK(cache.RemoveResult("models/monster/a.nxmodel"));
+
+    const auto none = cache.ReadIndex();
+    REQUIRE(none.has_value());
+    CHECK_FALSE(none->has_value());
+    const nexum::assets::CacheIndex index{.conversionVersion = 1, .entries = {}};
+    const auto bytes = nexum::assets::WriteCacheIndex(index);
+    REQUIRE(bytes.has_value());
+    REQUIRE(cache.WriteIndex(*bytes));
+    CHECK(FileContent(folder / "cache.nxindex") == *bytes);
+    CHECK_FALSE(std::filesystem::exists(folder / "cache.nxindex.new"));
+    const auto read = cache.ReadIndex();
+    REQUIRE(read.has_value());
+    CHECK(*read == index);
+}
+
+TEST_CASE("[0003-CA-11] a folder in the place of a result is neither replaced nor removed") {
+    const std::filesystem::path root = FreshFolder("cache_folder_result");
+    std::filesystem::create_directories(root / "Data");
+    const CacheFolder cache = Created(root / "Data", root / "Cache");
+    WriteInstallationFile(root / "Cache" / "models" / "a.nxmodel", "inside.txt", Filled(1, std::byte{1}));
+
+    const std::string reason = "the result models/a.nxmodel is a folder, and the importer removes only files";
+    const auto written = cache.WriteResult("models/a.nxmodel", Filled(2, std::byte{2}));
+    REQUIRE_FALSE(written.has_value());
+    CHECK(written.error().message == reason);
+    const auto removed = cache.RemoveResult("models/a.nxmodel");
+    REQUIRE_FALSE(removed.has_value());
+    CHECK(removed.error().message == reason);
+    CHECK_FALSE(cache.HasResult("models/a.nxmodel", 0));
+    CHECK(std::filesystem::exists(root / "Cache" / "models" / "a.nxmodel" / "inside.txt"));
+}
+
+TEST_CASE(
+    "[0003-CA-11] a result whose folder is a link to outside the cache is neither written nor removed") {
+    const std::filesystem::path root = FreshFolder("cache_link_out");
+    std::filesystem::create_directories(root / "Data");
+    const std::filesystem::path outside = root / "Outside";
+    const Bytes victim = Filled(4, std::byte{4});
+    WriteInstallationFile(outside, "monster/a.nxmodel", victim);
+    const CacheFolder cache = Created(root / "Data", root / "Cache");
+    LinkFolder(root / "Cache" / "models", outside);
+    const auto before = FolderSnapshot(outside);
+
+    const std::string reason =
+        "the result models/monster/a.nxmodel is not inside the folder of the cache after "
+        "the links of its folders are resolved";
+    const auto written = cache.WriteResult("models/monster/a.nxmodel", Filled(2, std::byte{2}));
+    REQUIRE_FALSE(written.has_value());
+    CHECK(written.error().message == reason);
+    const auto created = cache.WriteResult("models/other/b.nxmodel", Filled(2, std::byte{2}));
+    REQUIRE_FALSE(created.has_value());
+    CHECK(created.error().message ==
+          "the result models/other/b.nxmodel is not inside the folder of the cache after the links of its "
+          "folders are resolved");
+    const auto removed = cache.RemoveResult("models/monster/a.nxmodel");
+    REQUIRE_FALSE(removed.has_value());
+    CHECK(removed.error().message == reason);
+    CHECK_FALSE(cache.HasResult("models/monster/a.nxmodel", victim.size()));
+
+    CHECK(FolderSnapshot(outside) == before);
+    CHECK(FileContent(outside / "monster" / "a.nxmodel") == victim);
+}
+
+TEST_CASE("[0003-CA-11] a result whose folder is a link to another folder of the cache is written there") {
+    const std::filesystem::path root = FreshFolder("cache_link_in");
+    std::filesystem::create_directories(root / "Data");
+    const CacheFolder cache = Created(root / "Data", root / "Cache");
+    std::filesystem::create_directories(root / "Cache" / "real");
+    LinkFolder(root / "Cache" / "models", root / "Cache" / "real");
+
+    const Bytes result = Filled(6, std::byte{6});
+    REQUIRE(cache.WriteResult("models/a.nxmodel", result));
+    CHECK(FileContent(root / "Cache" / "real" / "a.nxmodel") == result);
+    CHECK(cache.HasResult("models/a.nxmodel", result.size()));
+    REQUIRE(cache.RemoveResult("models/a.nxmodel"));
+    CHECK_FALSE(std::filesystem::exists(root / "Cache" / "real" / "a.nxmodel"));
+}
+
+TEST_CASE("[0003-CA-11] an index that cannot be used is refused with the reason") {
+    const std::filesystem::path root = FreshFolder("cache_bad_index");
+    std::filesystem::create_directories(root / "Data");
+    const CacheFolder cache = Created(root / "Data", root / "Cache");
+    const Bytes garbage = Filled(3, std::byte{'X'});
+    WriteInstallationFile(root / "Cache", "cache.nxindex", garbage);
+
+    const auto read = cache.ReadIndex();
+    REQUIRE_FALSE(read.has_value());
+    CHECK(read.error().message ==
+          "the index of the cache is not valid: " + nexum::assets::ParseCacheIndex(garbage).error().message);
+}
+
+} // namespace

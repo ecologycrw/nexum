@@ -22,31 +22,37 @@ nexum_add_library(muimport_formats
     PUBLIC_DEPS Nexum::Core
     PRIVATE_DEPS libjpeg-turbo::turbojpeg-static)
 
-# What the importer writes from the model of the engine alone, without anything of MU: for now, the pose of one key,
-# which the glTF and the warning about the approximate normals use. The cache and the glTF come with their tasks.
+# What the importer writes with the engine alone, without anything of MU: the folder of the cache, with its results and
+# its index, and the pose of one key, which the glTF and the warning about the approximate normals use. The glTF comes
+# with its task.
 nexum_add_library(muimport_output
     SOURCES
+        Private/Output/CacheFolder.cpp
         Private/Output/KeyPose.cpp
-    PUBLIC_DEPS Nexum::Assets Nexum::Core)
+    PUBLIC_DEPS Nexum::Assets Nexum::Core Nexum::Platform)
 
 # The conversion from the formats of MU to the data of the engine, the models and the textures, one whole file at a
-# time, and the commands: the options, the listing of the installation, the names in the cache and the check. The
-# report comes with its task. The marks of the materials are numbers of the MU module (Mu/Assets/MaterialTags.hpp),
-# which the game will also read.
+# time, and the commands: the options, the listing of the installation and its fingerprint, the names in the cache,
+# the check and the import. The report comes with its task. The marks of the materials are numbers of the MU module
+# (Mu/Assets/MaterialTags.hpp), which the game will also read.
 nexum_add_library(muimport_tool
     SOURCES
         Private/App/CacheNames.cpp
         Private/App/Installation.cpp
         Private/App/InstallationCheck.cpp
+        Private/App/InstallationFingerprint.cpp
+        Private/App/InstallationImport.cpp
         Private/App/Options.cpp
+        Private/App/SourceFiles.cpp
         Private/Convert/FileConversion.cpp
         Private/Convert/MaterialTagReading.cpp
         Private/Convert/ModelConversion.cpp
         Private/Convert/NameEscaping.cpp
         Private/Convert/TextureConversion.cpp
-    PUBLIC_DEPS muimport_formats muimport_output Nexum::Assets MuOnline)
+    PUBLIC_DEPS muimport_formats muimport_output Nexum::Assets Nexum::Platform MuOnline)
 
-# The program: muimport check --data FOLDER (specs/0003-importador/spec.md, "Como o dono testa").
+# The program: muimport check --data FOLDER and muimport import --data FOLDER --cache FOLDER
+# (specs/0003-importador/spec.md, "Como o dono testa").
 nexum_add_program(muimport
     SOURCES Private/App/Main.cpp
     DEPS muimport_tool Nexum::Platform)

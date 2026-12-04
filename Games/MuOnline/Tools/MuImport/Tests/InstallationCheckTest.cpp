@@ -18,6 +18,7 @@
 #include <doctest/doctest.h>
 
 #include "InstallationFolder.hpp"
+#include "KnowledgeCenterTexture.hpp"
 #include "MuImport/App/Installation.hpp"
 #include "MuImport/App/InstallationCheck.hpp"
 #include "MuImport/Formats/Texture/TextureFile.hpp"
@@ -36,6 +37,7 @@ using muimport::app::kLargestSourceFile;
 using muimport::app::ListInstallation;
 using muimport::tests::FolderSnapshot;
 using muimport::tests::FreshFolder;
+using muimport::tests::KnowledgeCenterTgaTexture;
 using muimport::tests::WriteInstallationFile;
 using nexum::assets::CacheEntry;
 using nexum::assets::CacheOutcome;
@@ -48,13 +50,6 @@ using nexum::core::Sha256Of;
         bytes.push_back(std::byte{value});
     }
     return bytes;
-}
-
-// The .OZT of 2 × 2 of the knowledge center ("Vetores", ".OZT de 2 × 2").
-[[nodiscard]] Bytes KnowledgeCenterTgaTexture() {
-    return Make({0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-                 0x00, 0x00, 0x00, 0x02, 0x00, 0x02, 0x00, 0x20, 0x08, 0x01, 0x02, 0x03, 0xFF,
-                 0x04, 0x05, 0x06, 0x40, 0x07, 0x08, 0x09, 0x3F, 0x0A, 0x0B, 0x0C, 0x00});
 }
 
 // A .OZJ with a TGA after its prefix, as eight files of the original game, which refuses them too.

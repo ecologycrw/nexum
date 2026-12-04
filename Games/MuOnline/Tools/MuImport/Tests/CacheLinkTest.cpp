@@ -1,0 +1,61 @@
+// A symbolic link in the place of a result of the cache (CA-11 of slice 3): the import never writes or
+// removes through it. It is not a result, and it is replaced, or removed, and never what it points to. On
+// Windows, creating a symbolic link needs a privilege that an account may not have: then the test writes
+// "skipped:" and CTest reports this program as skipped, and not as passed (SKIP_REGULAR_EXPRESSION in
+// CMakeLists.txt).
+#include <cstddef>
+#include <cstdio>
+#include <filesystem>
+#include <string>
+#include <system_error>
+#include <vector>
+
+#include <doctest/doctest.h>
+
+#include "InstallationFolder.hpp"
+#include "MuImport/Output/CacheFolder.hpp"
+
+namespace {
+
+namespace fs = std::filesystem;
+
+using Bytes = std::vector<std::byte>;
+using muimport::output::CacheFolder;
+using muimport::tests::FileContent;
+using muimport::tests::FreshFolder;
+using muimport::tests::WriteInstallationFile;
+
+TEST_CASE("[0003-CA-11] a symbolic link in the place of a result is replaced or removed, never followed") {
+    const fs::path root = FreshFolder("cache_file_link");
+    fs::create_directories(root / "Data");
+    const Bytes victim(4, std::byte{'V'});
+    WriteInstallationFile(root / "Outside", "victim.nxmodel", victim);
+    auto cache = CacheFolder::Check(root / "Data", root / "Cache");
+    REQUIRE(cache.has_value());
+    REQUIRE(cache->Create());
+    fs::create_directories(root / "Cache" / "models");
+
+    std::error_code error;
+    fs::create_symlink(root / "Outside" / "victim.nxmodel", root / "Cache" / "models" / "a.nxmodel", error);
+    if (!error) {
+        fs::create_symlink(root / "Outside" / "victim.nxmodel", root / "Cache" / "models" / "b.nxmodel",
+                           error);
+    }
+    if (error) {
+        const std::string message =
+            "skipped: the system did not let the test create a symbolic link: " + error.message() + "\n";
+        std::fputs(message.c_str(), stdout);
+        return;
+    }
+
+    CHECK_FALSE(cache->HasResult("models/a.nxmodel", victim.size()));
+    const Bytes result(2, std::byte{'R'});
+    REQUIRE(cache->WriteResult("models/a.nxmodel", result));
+    CHECK(fs::symlink_status(root / "Cache" / "models" / "a.nxmodel").type() == fs::file_type::regular);
+    CHECK(FileContent(root / "Cache" / "models" / "a.nxmodel") == result);
+    REQUIRE(cache->RemoveResult("models/b.nxmodel"));
+    CHECK(fs::symlink_status(root / "Cache" / "models" / "b.nxmodel").type() == fs::file_type::not_found);
+    CHECK(FileContent(root / "Outside" / "victim.nxmodel") == victim);
+}
+
+} // namespace

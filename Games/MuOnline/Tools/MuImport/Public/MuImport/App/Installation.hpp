@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "Nexum/Core/Result.hpp"
@@ -48,6 +49,11 @@ struct InstallationListing {
 // reason, what CheckInstallationFolder refuses, a folder inside that the system cannot list and a name that
 // cannot be written in UTF-8.
 [[nodiscard]] nexum::core::Result<InstallationListing> ListInstallation(const std::filesystem::path& folder);
+
+// The path of a file of the installation `folder`, from its path relative to it, in UTF-8, with "/" between
+// its parts, as the listing gives it.
+[[nodiscard]] std::filesystem::path InstallationPath(const std::filesystem::path& folder,
+                                                     std::string_view relative);
 
 // Reads a whole file. Its size is checked first, at the end of the open file: a file larger than `limit`
 // bytes is refused before its content is read and before any memory is asked for it. Refuses too a file that

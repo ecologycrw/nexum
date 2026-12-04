@@ -1,0 +1,114 @@
+#include "SourceFiles.hpp"
+
+#include <cstddef>
+#include <filesystem>
+#include <optional>
+#include <span>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include "MuImport/App/CacheNames.hpp"
+#include "MuImport/Convert/ConversionVersion.hpp"
+#include "Nexum/Core/Sha256.hpp"
+
+namespace muimport::app {
+
+namespace core = nexum::core;
+namespace fs = std::filesystem;
+
+namespace {
+
+using nexum::assets::CacheEntry;
+using nexum::assets::CacheOutcome;
+
+constexpr std::string_view kSourcePathName = "the path of the file";
+
+[[nodiscard]] SourceRead Failed(CacheEntry entry, std::string reason) {
+    entry.outcome = CacheOutcome::Failed;
+    entry.messages.push_back(std::move(reason));
+    return SourceRead{.entry = std::move(entry), .bytes = std::nullopt};
+}
+
+// The reason of a file whose name in the cache the files at `others` give too.
+[[nodiscard]] std::string SameNameReason(const std::vector<OpenedFile>& opened, std::size_t at,
+                                         const std::vector<std::size_t>& others) {
+    std::string reason = "gives the same name in the cache, " + opened[at].cacheName + ", as ";
+    for (std::size_t other = 0; other < others.size(); ++other) {
+        if (other > 0) {
+            reason += other + 1 == others.size() ? " and " : ", ";
+        }
+        reason += opened[others[other]].file->path;
+    }
+    return reason;
+}
+
+} // namespace
+
+SortedFiles SortFiles(const InstallationListing& listing) {
+    SortedFiles sorted;
+    std::vector<std::string> cacheNames;
+    for (const InstallationFile& file : listing.files) {
+        if (const auto kind = SourceKindOf(file.path)) {
+            cacheNames.push_back(CacheNameOf(file.path, *kind));
+            sorted.opened.push_back(
+                OpenedFile{.file = &file, .kind = *kind, .cacheName = cacheNames.back(), .sameName = {}});
+        } else {
+            ++sorted.notOpened[ExtensionOf(file.path)];
+        }
+    }
+    const std::vector<std::vector<std::size_t>> sameNames = SameNames(cacheNames);
+    for (std::size_t at = 0; at < sorted.opened.size(); ++at) {
+        if (!sameNames[at].empty()) {
+            sorted.opened[at].sameName = SameNameReason(sorted.opened, at, sameNames[at]);
+        }
+    }
+    return sorted;
+}
+
+SourceRead ReadOpenedFile(const fs::path& folder, const OpenedFile& opened) {
+    CacheEntry entry;
+    entry.source = opened.file->path;
+    if (auto path = nexum::assets::CheckCachePath(entry.source, kSourcePathName); !path) {
+        return Failed(std::move(entry), std::move(path.error().message));
+    }
+    if (opened.sameName) {
+        return Failed(std::move(entry), *opened.sameName);
+    }
+    auto bytes = ReadSourceFile(InstallationPath(folder, entry.source), kLargestSourceFile);
+    if (!bytes) {
+        return Failed(std::move(entry), std::move(bytes.error().message));
+    }
+    const std::span<const std::byte> file = std::as_bytes(std::span<const char>(*bytes));
+    entry.sourceSize = file.size();
+    entry.sourceHash = core::Sha256Of(file);
+    return SourceRead{.entry = std::move(entry), .bytes = std::move(*bytes)};
+}
+
+convert::ConvertedFile ConvertSource(const OpenedFile& opened, std::span<const char> bytes,
+                                     CacheEntry& entry) {
+    convert::ConvertedFile converted =
+        convert::ConvertFile(opened.kind, std::as_bytes(bytes), entry.sourceHash);
+    entry.outcome = converted.outcome;
+    entry.messages = std::move(converted.messages);
+    converted.messages.clear();
+    if (converted.outcome == CacheOutcome::Converted) {
+        entry.resultKind = converted.resultKind;
+        entry.result = opened.cacheName;
+        entry.resultSize = converted.result.size();
+    }
+    return converted;
+}
+
+nexum::assets::CacheIndex IndexOf(const std::vector<CacheEntry>& entries) {
+    nexum::assets::CacheIndex index{.conversionVersion = convert::kConversionVersion, .entries = {}};
+    for (const CacheEntry& entry : entries) {
+        if (nexum::assets::CheckCachePath(entry.source, kSourcePathName)) {
+            index.entries.push_back(entry);
+        }
+    }
+    return index;
+}
+
+} // namespace muimport::app

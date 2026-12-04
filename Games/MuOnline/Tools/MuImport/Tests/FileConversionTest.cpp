@@ -10,6 +10,7 @@
 #include <doctest/doctest.h>
 
 #include "JpegWriter.hpp"
+#include "KnowledgeCenterTexture.hpp"
 #include "ModelBodyWriter.hpp"
 #include "MuImport/Convert/FileConversion.hpp"
 #include "MuImport/Convert/ModelConversion.hpp"
@@ -29,6 +30,7 @@ using Bytes = std::vector<std::byte>;
 using muimport::convert::ConvertedFile;
 using muimport::convert::ConvertFile;
 using muimport::convert::SourceKind;
+using muimport::tests::KnowledgeCenterTgaTexture;
 using nexum::assets::CacheOutcome;
 using nexum::assets::CacheResultKind;
 using nexum::core::Sha256Of;
@@ -48,18 +50,6 @@ void CheckEnded(const ConvertedFile& file, CacheOutcome outcome, const std::stri
     CHECK(file.resultKind == CacheResultKind::None);
     CHECK(file.result.empty());
     CHECK(file.messages == std::vector<std::string>{reason});
-}
-
-// The .OZT of 2 × 2 of the knowledge center ("Vetores", ".OZT de 2 × 2").
-[[nodiscard]] Bytes KnowledgeCenterTgaTexture() {
-    Bytes file;
-    for (const std::uint8_t value : std::initializer_list<std::uint8_t>{
-             0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-             0x00, 0x00, 0x00, 0x02, 0x00, 0x02, 0x00, 0x20, 0x08, 0x01, 0x02, 0x03, 0xFF,
-             0x04, 0x05, 0x06, 0x40, 0x07, 0x08, 0x09, 0x3F, 0x0A, 0x0B, 0x0C, 0x00}) {
-        file.push_back(std::byte{value});
-    }
-    return file;
 }
 
 // A .OZJ: 24 bytes of prefix and the JPEG.

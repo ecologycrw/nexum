@@ -16,6 +16,7 @@
 
 #include <doctest/doctest.h>
 
+#include "KnowledgeCenterTexture.hpp"
 #include "MuImport/Formats/Texture/TextureFile.hpp"
 #include "Nexum/Core/Image.hpp"
 #include "Nexum/Core/Rgba8.hpp"
@@ -42,9 +43,7 @@ using nexum::core::Rgba8;
 
 // The .OZT of 2 × 2 of the knowledge center ("Vetores", ".OZT de 2 × 2").
 [[nodiscard]] Bytes KnowledgeCenterTexture() {
-    return Make({0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
-                 0x00, 0x00, 0x00, 0x02, 0x00, 0x02, 0x00, 0x20, 0x08, 0x01, 0x02, 0x03, 0xFF,
-                 0x04, 0x05, 0x06, 0x40, 0x07, 0x08, 0x09, 0x3F, 0x0A, 0x0B, 0x0C, 0x00});
+    return muimport::tests::KnowledgeCenterTgaTexture();
 }
 
 // Its pixels in RGBA, from the top row.

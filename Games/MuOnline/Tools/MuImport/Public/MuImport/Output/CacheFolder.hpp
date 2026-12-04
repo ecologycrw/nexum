@@ -1,0 +1,78 @@
+#pragma once
+
+// The folder of the cache, as the import writes it (CA-11 of slice 3): the results and the index, always
+// inside the folder, and never in the installation. Every path of a result is relative to the folder of the
+// cache, in UTF-8, with "/" between its parts, and nexum::assets::CheckCachePath accepted it.
+//
+// The folder is resolved with its links when it is checked, and again when it is created. Before a result is
+// written or removed, the folder it is in is resolved too, with the links that exist on the way: a result
+// whose folder is not inside the folder of the cache after that is refused. The result itself is never
+// followed: a link in its place is removed, and not what it points to. So a link inside the cache never makes
+// the import write or remove anything outside it.
+
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <optional>
+#include <span>
+#include <string_view>
+#include <utility>
+
+#include "Nexum/Assets/CacheIndex.hpp"
+#include "Nexum/Core/Result.hpp"
+
+namespace muimport::output {
+
+// The name of the index in the folder of the cache.
+inline constexpr std::string_view kCacheIndexName = "cache.nxindex";
+// The file that the index is written to before it takes the place of the index.
+inline constexpr std::string_view kNewCacheIndexName = "cache.nxindex.new";
+
+class CacheFolder {
+public:
+    // Refuses, with the reason, a cache that is the folder of the installation, is inside it or holds it,
+    // after the links of both are resolved, and a cache that exists and is not a folder. In this comparison,
+    // an ASCII letter and its capital count as the same on every system, so a cache that might be inside the
+    // installation on a system that ignores the case is refused. Creates nothing.
+    [[nodiscard]] static nexum::core::Result<CacheFolder> Check(const std::filesystem::path& installation,
+                                                                const std::filesystem::path& cache);
+
+    // Creates the folder, with the folders above it that are missing, and resolves it again.
+    [[nodiscard]] nexum::core::Result<void> Create();
+
+    // The index that the previous import wrote, or nothing when there is none. Refuses, with the reason, an
+    // index that cannot be read or is not valid (nexum::assets::ParseCacheIndex).
+    [[nodiscard]] nexum::core::Result<std::optional<nexum::assets::CacheIndex>> ReadIndex() const;
+
+    // Whether the result is a file inside the cache, and not a link, with this size.
+    [[nodiscard]] bool HasResult(std::string_view result, std::uint64_t size) const;
+
+    // Writes the bytes as the whole result, with the folders it needs. A file or a link that is already in
+    // its place is removed first, so nothing is written through a link or through another name of a file
+    // somewhere else. Refuses, with the reason, a result that is not inside the cache or is a folder, and a
+    // writing that fails.
+    [[nodiscard]] nexum::core::Result<void> WriteResult(std::string_view result,
+                                                        std::span<const std::byte> bytes) const;
+
+    // Removes the result. Nothing happens when it does not exist. Refuses, with the reason, a result that is
+    // not inside the cache or is a folder, and a removal that fails.
+    [[nodiscard]] nexum::core::Result<void> RemoveResult(std::string_view result) const;
+
+    // Writes the bytes of the index, last: first to kNewCacheIndexName, which then takes the place of the
+    // index. So an import cut in the middle leaves the previous index whole, and the next one redoes what
+    // changed.
+    [[nodiscard]] nexum::core::Result<void> WriteIndex(std::span<const std::byte> bytes) const;
+
+private:
+    explicit CacheFolder(std::filesystem::path folder) : m_folder(std::move(folder)) {}
+
+    // The path of the result in the cache: its folder resolved with its links, which must be the folder of
+    // the cache or be inside it, and its own name, which is not followed. The reason why it is refused
+    // otherwise.
+    [[nodiscard]] nexum::core::Result<std::filesystem::path> PathOf(std::string_view result) const;
+
+    // The folder of the cache, with its links resolved.
+    std::filesystem::path m_folder;
+};
+
+} // namespace muimport::output
