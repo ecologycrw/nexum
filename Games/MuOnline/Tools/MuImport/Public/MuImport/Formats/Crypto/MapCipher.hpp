@@ -1,0 +1,24 @@
+#pragma once
+
+// The map cipher of the original files: the models of version 0x0C use it on their whole body. It is
+// described in the spec of the terrain attributes of the knowledge center
+// (docs/specs/formatos/atributos-de-terreno-att.md, section 4.1), and the spec of the models points there;
+// the models do not use the second step of that spec.
+//
+// Each byte is mixed with a fixed key of 16 bytes, taken in turn, and with a running key, which starts at
+// 0x5E and becomes the last encrypted byte plus 0x3D. The size never changes.
+
+#include <cstddef>
+#include <span>
+
+namespace muimport::formats {
+
+// Decrypts the bytes in place. The running key always comes from the encrypted byte, read before it is
+// replaced.
+void DecryptMapCipher(std::span<std::byte> bytes) noexcept;
+
+// Encrypts the bytes in place, so that DecryptMapCipher gives them back. The tests and the fuzzing seeds
+// build the files of version 0x0C with it.
+void EncryptMapCipher(std::span<std::byte> bytes) noexcept;
+
+} // namespace muimport::formats
