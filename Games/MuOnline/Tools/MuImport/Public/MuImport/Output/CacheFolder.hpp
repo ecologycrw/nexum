@@ -1,15 +1,15 @@
 #pragma once
 
-// The folder of the cache, as the import writes it (CA-11 and CA-12 of slice 3): the results, the index and
-// the report, always inside the folder, and never in the installation. Every path of a result is relative to
-// the folder of the cache, in UTF-8, with "/" between its parts, and nexum::assets::CheckCachePath accepted
-// it.
+// The folder of the cache, as the import writes it (CA-11 and CA-12 of slice 3) and the export reads it
+// (CA-13): the results, the index and the report, always inside the folder, and never in the installation.
+// Every path of a result is relative to the folder of the cache, in UTF-8, with "/" between its parts, and
+// nexum::assets::CheckCachePath accepted it.
 //
-// The folder is resolved with its links when it is checked, and again when it is created. Before a result is
-// written or removed, the folder it is in is resolved too, with the links that exist on the way: a result
-// whose folder is not inside the folder of the cache after that is refused. The result itself is never
-// followed: a link in its place is removed, and not what it points to. So a link inside the cache never makes
-// the import write or remove anything outside it.
+// The folder is resolved with its links when it is checked or opened, and again when it is created. Before a
+// result is read, written or removed, the folder it is in is resolved too, with the links that exist on the
+// way: a result whose folder is not inside the folder of the cache after that is refused. The result itself
+// is never followed: a link in its place is removed, and not what it points to, and is never read. So a link
+// inside the cache never makes the importer read, write or remove anything outside it.
 
 #include <cstddef>
 #include <cstdint>
@@ -18,6 +18,7 @@
 #include <span>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Core/Result.hpp"
@@ -40,8 +41,23 @@ public:
     [[nodiscard]] static nexum::core::Result<CacheFolder> Check(const std::filesystem::path& installation,
                                                                 const std::filesystem::path& cache);
 
+    // The folder of a cache that the import already wrote, for the export, which only reads it. Refuses, with
+    // the reason, a cache that does not exist or is not a folder.
+    [[nodiscard]] static nexum::core::Result<CacheFolder> Open(const std::filesystem::path& cache);
+
     // Creates the folder, with the folders above it that are missing, and resolves it again.
     [[nodiscard]] nexum::core::Result<void> Create();
+
+    // Refuses, with the reason, a file of the export that would be inside the cache, which only the import
+    // writes, after the links of its folder are resolved. As in Check, an ASCII letter and its capital count
+    // as the same.
+    [[nodiscard]] nexum::core::Result<void> CheckOutside(const std::filesystem::path& file) const;
+
+    // The whole content of the result, or nothing when it does not exist. Refuses, with the reason, a result
+    // that is not inside the cache, that is a folder or a link, that is larger than `largest` bytes, checked
+    // before any of it is read, and a reading that fails.
+    [[nodiscard]] nexum::core::Result<std::optional<std::vector<std::byte>>>
+    ReadResult(std::string_view result, std::size_t largest) const;
 
     // The index that the previous import wrote, or nothing when there is none. Refuses, with the reason, an
     // index that cannot be read or is not valid (nexum::assets::ParseCacheIndex).

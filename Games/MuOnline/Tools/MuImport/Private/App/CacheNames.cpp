@@ -45,8 +45,9 @@ constexpr std::array<OpenedKind, 3> kOpenedKinds{{
     return *found;
 }
 
-// The text with its ASCII letters in small letters, and every other byte as it was.
-[[nodiscard]] std::string SmallAsciiLetters(std::string_view text) {
+} // namespace
+
+std::string SmallAsciiLetters(std::string_view text) {
     std::string small(text);
     for (char& letter : small) {
         if (letter >= 'A' && letter <= 'Z') {
@@ -55,8 +56,6 @@ constexpr std::array<OpenedKind, 3> kOpenedKinds{{
     }
     return small;
 }
-
-} // namespace
 
 std::string ExtensionOf(std::string_view path) {
     const std::size_t slash = path.rfind('/');

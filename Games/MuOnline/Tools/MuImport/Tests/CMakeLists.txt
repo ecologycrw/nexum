@@ -4,7 +4,8 @@
 # enlargement; their conversion to the texture of the engine; the conversion of a whole file, with its outcome; and
 # the command line, the listing of the installation and its fingerprint, the names in the cache, the folder of the
 # cache, the check and the import, in installations of the tests written in the build folder (InstallationFolder.hpp);
-# and the counts of the models, the report and the exit codes of the commands.
+# and the counts of the models, the report and the exit codes of the commands. The folder of the cache is also read by
+# the export (CA-13), whose glTF has its own program below.
 # The JPEG files of the tests are written by JpegWriter.hpp, without the decoder, which only Private/Formats/Texture/
 # may use.
 nexum_add_tests(muimport_tests
@@ -31,6 +32,20 @@ nexum_add_tests(muimport_tests
         TextureConversionTest.cpp
         TgaTextureTest.cpp
     DEPS muimport_formats muimport_output muimport_tool Nexum::Platform nexum_test_paths)
+
+# CA-13 of slice 3: the glTF of the export, read by cgltf, which parses the .glb, loads its binary chunk and validates
+# it: the pose and the keys of the knowledge center in the axes of glTF, the normals, the meshes, the materials and
+# their PNG images; and the command export, in caches of the tests written in the build folder, with the search of the
+# textures, the meshes left out, the warnings and the exit codes. cgltf exists only in these tests (ADR 0044): its
+# folder is a system one, so the warnings of its code are not ours. It is a single header, and its code comes in where
+# CGLTF_IMPLEMENTATION is defined: only in GltfExportTest.cpp, so the other file sees only the declarations.
+nexum_add_tests(muimport_gltf_tests
+    SOURCES
+        GltfExportTest.cpp
+        ModelExportTest.cpp
+    DEPS muimport_formats muimport_output muimport_tool Nexum::Platform nexum_test_paths)
+target_include_directories(muimport_gltf_tests SYSTEM PRIVATE "${CGLTF_INCLUDE_DIRS}")
+set_source_files_properties(GltfExportTest.cpp PROPERTIES COMPILE_DEFINITIONS CGLTF_IMPLEMENTATION)
 
 # CA-11 and CA-12 of slice 3: the listing of the installation does not follow a symbolic link, and the cache never
 # writes or removes through one in the place of a result or of the report. It is a test program of its own, because on Windows an account may not

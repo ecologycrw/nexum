@@ -15,6 +15,10 @@
 
 namespace muimport::app {
 
+// The text with its ASCII letters in small letters, as the names of the cache have them, and every other byte
+// as it was.
+[[nodiscard]] std::string SmallAsciiLetters(std::string_view text);
+
 // The extension of the last part of a path, without the dot, with the ASCII letters in small letters; empty
 // when the last part has no dot.
 [[nodiscard]] std::string ExtensionOf(std::string_view path);

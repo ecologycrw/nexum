@@ -23,7 +23,8 @@ public:
 
 } // namespace
 
-// muimport check --data FOLDER and muimport import --data FOLDER --cache FOLDER (CA-11 and CA-12 of slice 3).
+// muimport check --data FOLDER, muimport import --data FOLDER --cache FOLDER and
+// muimport export --cache FOLDER --model NAME [--textures FOLDER]... --out FILE (CA-11 to CA-13 of slice 3).
 int main(int argc, char* argv[]) {
     nexum::platform::WriteFailuresAsTextWhenAsked();
     const std::span<char*> given(argv, static_cast<std::size_t>(argc));

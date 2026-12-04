@@ -129,6 +129,63 @@ core::Result<CacheFolder> CacheFolder::Check(const fs::path& installation, const
     return CacheFolder(std::move(*folder));
 }
 
+core::Result<CacheFolder> CacheFolder::Open(const fs::path& cache) {
+    std::error_code error;
+    const fs::file_type type = fs::status(cache, error).type();
+    if (type == fs::file_type::not_found) {
+        return core::MakeError("the folder of the cache does not exist");
+    }
+    if (error) {
+        return core::MakeError("could not open the folder of the cache: " + error.message());
+    }
+    if (type != fs::file_type::directory) {
+        return core::MakeError("the cache is not a folder");
+    }
+    fs::path resolved = fs::canonical(cache, error);
+    if (error) {
+        return core::MakeError("could not resolve the folder of the cache: " + error.message());
+    }
+    return CacheFolder(std::move(resolved));
+}
+
+core::Result<void> CacheFolder::CheckOutside(const fs::path& file) const {
+    // The file itself is resolved too: writing it follows a link in its place.
+    const auto resolved = Resolved(file, "the file of the glTF");
+    if (!resolved) {
+        return tl::unexpected(resolved.error());
+    }
+    if (IsWithin(PartsOf(*resolved, true), PartsOf(m_folder, true))) {
+        return core::MakeError(
+            "the file of the glTF would be inside the cache, which only the import writes");
+    }
+    return {};
+}
+
+core::Result<std::optional<std::vector<std::byte>>> CacheFolder::ReadResult(std::string_view result,
+                                                                            std::size_t largest) const {
+    const auto path = PathOf(result);
+    if (!path) {
+        return tl::unexpected(path.error());
+    }
+    const std::string what = "the result " + std::string(result);
+    std::error_code error;
+    const fs::file_type type = fs::symlink_status(*path, error).type();
+    if (type == fs::file_type::not_found) {
+        return std::optional<std::vector<std::byte>>{};
+    }
+    if (error) {
+        return core::MakeError("could not read the kind of " + what + ": " + error.message());
+    }
+    if (type != fs::file_type::regular) {
+        return core::MakeError(what + " is not a file, and the export reads only files");
+    }
+    auto bytes = nexum::platform::ReadFileBytes(*path, largest);
+    if (!bytes) {
+        return core::MakeError("could not read " + what + ": " + bytes.error().message);
+    }
+    return std::optional(std::move(*bytes));
+}
+
 core::Result<void> CacheFolder::Create() {
     std::error_code error;
     fs::create_directories(m_folder, error);

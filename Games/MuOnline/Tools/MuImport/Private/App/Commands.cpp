@@ -1,22 +1,27 @@
 #include "MuImport/App/Commands.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <filesystem>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 #include "MuImport/App/Installation.hpp"
 #include "MuImport/App/InstallationCheck.hpp"
 #include "MuImport/App/InstallationFingerprint.hpp"
 #include "MuImport/App/InstallationImport.hpp"
+#include "MuImport/App/ModelExport.hpp"
 #include "MuImport/App/Options.hpp"
 #include "MuImport/Output/CacheFolder.hpp"
 #include "MuImport/Report/ImportReport.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
+#include "Nexum/Core/Result.hpp"
 #include "Nexum/Core/Sha256.hpp"
+#include "Nexum/Platform/FileBytes.hpp"
 
 namespace muimport::app {
 
@@ -146,6 +151,73 @@ struct Start {
     return written && unchanged && !AnyFailed(imported->check) ? kExitFinished : kExitFailed;
 }
 
+// "1 bone" or "2 bones".
+[[nodiscard]] std::string Counted(std::size_t count, std::string_view one, std::string_view many) {
+    return std::to_string(count) + " " + std::string(count == 1 ? one : many);
+}
+
+// The paths in the cache of the model and of the folders of textures that the export was given.
+struct ExportPaths {
+    std::string model;
+    std::vector<std::string> textureFolders;
+};
+
+// The paths, or the reason why a name does not make a path of the cache.
+[[nodiscard]] nexum::core::Result<ExportPaths> ExportPathsOf(const Options& options) {
+    ExportPaths paths;
+    auto model = ModelPathOf(options.model);
+    if (!model) {
+        return tl::unexpected(model.error());
+    }
+    paths.model = std::move(*model);
+    for (const std::string& folder : options.textures) {
+        auto path = TextureFolderPathOf(folder);
+        if (!path) {
+            return tl::unexpected(path.error());
+        }
+        paths.textureFolders.push_back(std::move(*path));
+    }
+    return paths;
+}
+
+// muimport export: writes the glTF of a model of the cache, reading only the cache.
+[[nodiscard]] int RunExport(const Options& options, CommandOutput& output) {
+    const auto cache = muimport::output::CacheFolder::Open(options.cache);
+    if (!cache) {
+        WriteError(output, cache.error().message);
+        return kExitUsageError;
+    }
+    const auto paths = ExportPathsOf(options);
+    if (!paths) {
+        WriteError(output, paths.error().message);
+        return kExitUsageError;
+    }
+    if (auto outside = cache->CheckOutside(options.out); !outside) {
+        WriteError(output, outside.error().message);
+        return kExitUsageError;
+    }
+    const auto exported = ExportModel(*cache, paths->model, paths->textureFolders);
+    if (!exported) {
+        WriteError(output, exported.error().message);
+        return kExitFailed;
+    }
+    for (const std::string& line : exported->lines) {
+        WriteLine(output, line);
+    }
+    for (const std::string& error : exported->errors) {
+        WriteError(output, error);
+    }
+    if (auto written = nexum::platform::WriteFileBytes(options.out, exported->glb); !written) {
+        WriteError(output, "the glTF could not be written: " + written.error().message);
+        return kExitFailed;
+    }
+    WriteLine(output, "The glTF was written, with " + Counted(exported->bones, "bone", "bones") + ", " +
+                          Counted(exported->meshes, "mesh", "meshes") + ", " +
+                          Counted(exported->animations, "animation", "animations") + " and " +
+                          Counted(exported->images, "image", "images") + ".");
+    return exported->errors.empty() ? kExitFinished : kExitFailed;
+}
+
 } // namespace
 
 int RunCommand(std::span<const std::string_view> arguments, CommandOutput& output) {
@@ -154,6 +226,9 @@ int RunCommand(std::span<const std::string_view> arguments, CommandOutput& outpu
         WriteError(output, options.error().message);
         output.WriteError(kUsage);
         return kExitUsageError;
+    }
+    if (options->command == Command::Export) {
+        return RunExport(*options, output);
     }
     if (auto folder = CheckInstallationFolder(options->data); !folder) {
         WriteError(output, folder.error().message);

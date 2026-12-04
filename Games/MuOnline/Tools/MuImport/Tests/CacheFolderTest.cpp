@@ -1,6 +1,7 @@
-// The folder of the cache (CA-11 of slice 3): a cache that is the installation, is inside it or holds it is
-// refused, also through a link; and the results and the index are written and removed only inside the cache,
-// also when a link in the cache points outside it.
+// The folder of the cache (CA-11 and CA-13 of slice 3): a cache that is the installation, is inside it or
+// holds it is refused, also through a link; the results and the index are written, removed and read only
+// inside the cache, also when a link in the cache points outside it; and the glTF of the export is never
+// written inside the cache.
 #include <cstddef>
 #include <filesystem>
 #include <string>
@@ -184,6 +185,80 @@ TEST_CASE("[0003-CA-11] an index that cannot be used is refused with the reason"
     REQUIRE_FALSE(read.has_value());
     CHECK(read.error().message ==
           "the index of the cache is not valid: " + nexum::assets::ParseCacheIndex(garbage).error().message);
+}
+
+TEST_CASE("[0003-CA-13] the export opens only a cache that exists, and reads its results") {
+    const std::filesystem::path root = FreshFolder("cache_open");
+    const Bytes result = Filled(6, std::byte{6});
+    WriteInstallationFile(root / "Cache", "models/a.nxmodel", result);
+    WriteInstallationFile(root, "file.txt", Filled(1, std::byte{1}));
+
+    const auto missing = CacheFolder::Open(root / "None");
+    REQUIRE_FALSE(missing.has_value());
+    CHECK(missing.error().message == "the folder of the cache does not exist");
+    const auto file = CacheFolder::Open(root / "file.txt");
+    REQUIRE_FALSE(file.has_value());
+    CHECK(file.error().message == "the cache is not a folder");
+
+    const auto cache = CacheFolder::Open(root / "Cache");
+    REQUIRE(cache.has_value());
+    const auto read = cache->ReadResult("models/a.nxmodel", result.size());
+    REQUIRE(read.has_value());
+    REQUIRE(read->has_value());
+    CHECK(**read == result);
+    const auto absent = cache->ReadResult("models/b.nxmodel", result.size());
+    REQUIRE(absent.has_value());
+    CHECK_FALSE(absent->has_value());
+    const auto absentFolder = cache->ReadResult("textures/none/b.jpg.ktx2", result.size());
+    REQUIRE(absentFolder.has_value());
+    CHECK_FALSE(absentFolder->has_value());
+
+    // Larger than the limit, which is checked before anything is read.
+    const auto large = cache->ReadResult("models/a.nxmodel", result.size() - 1);
+    REQUIRE_FALSE(large.has_value());
+    CHECK(large.error().message.starts_with("could not read the result models/a.nxmodel: "));
+    // A folder in the place of the result.
+    const auto folder = cache->ReadResult("models", result.size());
+    REQUIRE_FALSE(folder.has_value());
+    CHECK(folder.error().message == "the result models is not a file, and the export reads only files");
+}
+
+TEST_CASE(
+    "[0003-CA-13] the export reads nothing through a folder of the cache that is a link to outside it") {
+    const std::filesystem::path root = FreshFolder("cache_read_link_out");
+    WriteInstallationFile(root / "Outside", "a.jpg.ktx2", Filled(4, std::byte{4}));
+    std::filesystem::create_directories(root / "Cache" / "textures");
+    LinkFolder(root / "Cache" / "textures" / "monster", root / "Outside");
+    const auto cache = CacheFolder::Open(root / "Cache");
+    REQUIRE(cache.has_value());
+
+    const auto read = cache->ReadResult("textures/monster/a.jpg.ktx2", 4);
+    REQUIRE_FALSE(read.has_value());
+    CHECK(read.error().message ==
+          "the result textures/monster/a.jpg.ktx2 is not inside the folder of the cache after the links of "
+          "its folders are resolved");
+}
+
+TEST_CASE("[0003-CA-13] the glTF is never written inside the cache") {
+    const std::filesystem::path root = FreshFolder("cache_outside");
+    std::filesystem::create_directories(root / "Cache" / "models");
+    std::filesystem::create_directories(root / "Build");
+    LinkFolder(root / "ToCache", root / "Cache");
+    const auto cache = CacheFolder::Open(root / "Cache");
+    REQUIRE(cache.has_value());
+
+    const std::string reason = "the file of the glTF would be inside the cache, which only the import writes";
+    for (const std::filesystem::path& inside :
+         {root / "Cache" / "a.glb", root / "Cache" / "models" / "a.glb", root / "Cache" / "new" / "a.glb",
+          root / "Build" / ".." / "Cache" / "a.glb", root / "ToCache" / "a.glb", root / "CACHE" / "a.glb"}) {
+        CAPTURE(inside.string());
+        const auto checked = cache->CheckOutside(inside);
+        REQUIRE_FALSE(checked.has_value());
+        CHECK(checked.error().message == reason);
+    }
+    CHECK(cache->CheckOutside(root / "Build" / "a.glb").has_value());
+    CHECK(cache->CheckOutside(root / "Cache2" / "a.glb").has_value());
+    CHECK(cache->CheckOutside(root / "a.glb").has_value());
 }
 
 } // namespace

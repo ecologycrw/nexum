@@ -17,13 +17,10 @@
 
 #include <doctest/doctest.h>
 
-#include "MuImport/Convert/ModelConversion.hpp"
-#include "MuImport/Formats/Model/SourceModel.hpp"
+#include "EngineModels.hpp"
 #include "MuImport/Output/KeyPose.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Core/Math.hpp"
-#include "Nexum/Core/Sha256.hpp"
-#include "SyntheticModel.hpp"
 
 namespace {
 
@@ -35,8 +32,15 @@ using muimport::output::PlacedPosition;
 using muimport::output::PoseOfKey;
 using muimport::output::ReferenceKey;
 using muimport::output::ReferencePose;
+using muimport::tests::Bone;
+using muimport::tests::Checked;
+using muimport::tests::Clip;
+using muimport::tests::Key;
+using muimport::tests::Radians;
+using muimport::tests::Synthetic;
+using muimport::tests::ThreeBones;
+using muimport::tests::Vertex;
 using nexum::assets::Model;
-using nexum::assets::ModelBone;
 using nexum::assets::ModelClip;
 using nexum::assets::ModelMesh;
 using nexum::assets::ModelVertex;
@@ -44,7 +48,6 @@ using nexum::core::DMat4;
 using nexum::core::DQuat;
 using nexum::core::DVec3;
 using nexum::core::Quat;
-using nexum::core::Vec2;
 using nexum::core::Vec3;
 
 // The tolerance of the knowledge center for the pose, per value.
@@ -66,40 +69,6 @@ constexpr double kTolerance = 0.0001;
     return nexum::core::TransformPoint(matrix, DVec3{0.0, 0.0, 0.0});
 }
 
-[[nodiscard]] ModelVertex Vertex(Vec3 position, std::uint16_t positionBone, Vec3 normal,
-                                 std::uint16_t normalBone) {
-    ModelVertex vertex;
-    vertex.position = position;
-    vertex.normal = normal;
-    vertex.uv = Vec2{0.0F, 0.0F};
-    vertex.positionBone = positionBone;
-    vertex.normalBone = normalBone;
-    return vertex;
-}
-
-// Models made through the conversion.
-
-// The pose of three bones of the knowledge center, made from the Euler angles of its table by the conversion,
-// as a file would give them: one action with one key.
-[[nodiscard]] Model ThreeBones() {
-    muimport::formats::SourceModel source;
-    muimport::formats::SourceAction action;
-    action.keyCount = 1;
-    source.actions = {action};
-    const auto bone = [](const char* name, std::int16_t parent, Vec3 position, Vec3 angles) {
-        muimport::formats::SourceBone made;
-        made.name = name;
-        made.parent = parent;
-        made.positions = {position};
-        made.rotations = {angles};
-        return made;
-    };
-    source.bones = {bone("raiz", -1, Vec3{10.0F, 20.0F, 30.0F}, Vec3{0.3F, -0.4F, 0.5F}),
-                    bone("filho", 0, Vec3{4.0F, -1.0F, 2.0F}, Vec3{-0.6F, 0.2F, 0.7F}),
-                    bone("neto", 1, Vec3{0.5F, 3.0F, -2.0F}, Vec3{0.8F, 0.9F, -0.1F})};
-    return muimport::convert::ConvertModel(source, nexum::core::Sha256Of({})).model;
-}
-
 // The three bones with each rotation made from the Euler angles by `make`, to reproduce an error.
 template <typename MakeRotation>
 [[nodiscard]] Model ThreeBonesTurnedBy(MakeRotation make) {
@@ -109,58 +78,6 @@ template <typename MakeRotation>
         clip.rotations[bone] = Quat{make(DVec3{clip.eulerAngles[bone]})};
     }
     return model;
-}
-
-// The synthetic model of the knowledge center, through the reading and the conversion.
-[[nodiscard]] Model Synthetic() {
-    auto source = muimport::formats::ReadModelBody(muimport::tests::SyntheticModelBody());
-    REQUIRE(source.has_value());
-    return muimport::convert::ConvertModel(*source, nexum::core::Sha256Of({})).model;
-}
-
-// Models written by hand.
-
-// A key of a bone: the position and the Euler angles, in radians. The quaternion is turned Rz × Ry × Rx in
-// double and rounded to float, as the conversion does.
-struct Key {
-    Vec3 position;
-    Vec3 angles;
-};
-
-[[nodiscard]] ModelBone Bone(std::int16_t parent, bool empty) {
-    ModelBone bone;
-    bone.parent = parent;
-    bone.empty = empty;
-    return bone;
-}
-
-// A clip with the keys of each bone that is not empty, in the order of the bones; every bone has as many
-// keys.
-[[nodiscard]] ModelClip Clip(const std::vector<std::vector<Key>>& keysOfBones) {
-    ModelClip clip;
-    if (!keysOfBones.empty()) {
-        clip.keyCount = static_cast<std::uint16_t>(keysOfBones.front().size());
-    }
-    for (const std::vector<Key>& keys : keysOfBones) {
-        for (const Key& key : keys) {
-            clip.positions.push_back(key.position);
-            clip.rotations.push_back(Quat{nexum::core::RotationFromEuler(DVec3{key.angles})});
-            clip.eulerAngles.push_back(key.angles);
-        }
-    }
-    return clip;
-}
-
-// The model of the engine accepts it, as the pose asks.
-[[nodiscard]] Model Checked(Model model) {
-    const auto bytes = nexum::assets::WriteModel(model);
-    INFO((bytes ? std::string{} : bytes.error().message));
-    REQUIRE(bytes.has_value());
-    return model;
-}
-
-[[nodiscard]] float Radians(double degrees) {
-    return static_cast<float>(degrees * std::numbers::pi / 180.0);
 }
 
 // A turn of `degrees` around X, at the origin.

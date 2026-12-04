@@ -1,6 +1,6 @@
-// The command line of muimport (CA-11 and CA-12 of slice 3): the command check with its folder, the command
-// import with its two folders, and each wrong command line refused with its exact reason, which the program
-// ends with the code 2.
+// The command line of muimport (CA-11 to CA-13 of slice 3): the command check with its folder, the command
+// import with its two folders, the command export with its cache, its model, its folders of textures and its
+// file, and each wrong command line refused with its exact reason, which the program ends with the code 2.
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -43,6 +43,27 @@ TEST_CASE("[0003-CA-11] the command import reads the folders of the installation
     }
 }
 
+TEST_CASE(
+    "[0003-CA-13] the command export reads the cache, the model, the folders of textures and the file") {
+    const std::vector<std::string_view> given{"muimport", "export",      "--textures", "Monster",
+                                              "--cache",  "cache/mu",    "--model",    "Monster/Monster97",
+                                              "--out",    "build/m.glb", "--textures", "monster/extra"};
+    const auto options = ParseOptions(given);
+    REQUIRE(options.has_value());
+    CHECK(options->command == Command::Export);
+    CHECK(options->cache == std::filesystem::path("cache/mu"));
+    CHECK(options->model == "Monster/Monster97");
+    CHECK(options->textures == std::vector<std::string>{"Monster", "monster/extra"});
+    CHECK(options->out == std::filesystem::path("build/m.glb"));
+    CHECK(options->data.empty());
+
+    const std::vector<std::string_view> without{"muimport", "export", "--cache", "c",
+                                                "--model",  "m",      "--out",   "f.glb"};
+    const auto plain = ParseOptions(without);
+    REQUIRE(plain.has_value());
+    CHECK(plain->textures.empty());
+}
+
 TEST_CASE("[0003-CA-12] a wrong command line is refused with the reason") {
     struct Case {
         std::vector<std::string_view> arguments;
@@ -70,6 +91,32 @@ TEST_CASE("[0003-CA-12] a wrong command line is refused with the reason") {
               "--cache was given twice"},
              {{"muimport", "import", "--data", "x", "--cache", "c", "--model", "m"},
               "unknown option '--model' for import"},
+             {{"muimport", "check", "--data", "x", "--textures", "t"},
+              "unknown option '--textures' for check"},
+             {{"muimport", "export", "--model", "m", "--out", "f"},
+              "--cache is missing: export needs the folder of the cache"},
+             {{"muimport", "export", "--cache", "c", "--out", "f"},
+              "--model is missing: export needs the name of a model in the cache"},
+             {{"muimport", "export", "--cache", "c", "--model", "m"},
+              "--out is missing: export needs the file of the glTF"},
+             {{"muimport", "export", "--cache", "c", "--model", "", "--out", "f"},
+              "--model needs a name, not an empty text"},
+             {{"muimport", "export", "--cache", "c", "--model", "m", "--out", ""},
+              "--out needs a file, not an empty text"},
+             {{"muimport", "export", "--cache", "", "--model", "m", "--out", "f"},
+              "--cache needs a folder, not an empty text"},
+             {{"muimport", "export", "--cache", "c", "--model", "m", "--textures", "", "--out", "f"},
+              "--textures needs a folder, not an empty text"},
+             {{"muimport", "export", "--cache", "c", "--model", "m", "--model", "n", "--out", "f"},
+              "--model was given twice"},
+             {{"muimport", "export", "--cache", "c", "--model", "m", "--out", "f", "--out", "g"},
+              "--out was given twice"},
+             {{"muimport", "export", "--cache", "c", "--model", "m", "--out", "f", "--textures"},
+              "--textures needs a value"},
+             {{"muimport", "export", "--data", "x", "--cache", "c", "--model", "m", "--out", "f"},
+              "unknown option '--data' for export"},
+             {{"muimport", "export", "--cache", "c", "--model", "m", "--out", "f", "extra"},
+              "unexpected argument 'extra'"},
          }) {
         CAPTURE(refused.reason);
         CHECK(Refusal(refused.arguments) == refused.reason);
