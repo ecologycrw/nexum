@@ -1,4 +1,5 @@
-// The pose of one key (CA-07 of slice 3). The expected values come from the knowledge center
+// The pose of one key (CA-07 of slice 3), and the reference key and the approximate normals (CA-13). The
+// expected values come from the knowledge center
 // (docs/specs/formatos/modelos-bmd.md, "Vetores": the pose of three bones, with the five probable errors of
 // the pose, the vertex and the normal in different bones, with the three wrong normals, and the front of the
 // triangle of the synthetic model) and from the plan of the slice (the vertex (1, 0, 0) of the synthetic
@@ -282,7 +283,7 @@ TEST_CASE("[0003-CA-07] an empty bone is the identity, also as a parent, and a p
                           (DVec3{0.0, 1.0, 0.0}));
 }
 
-TEST_CASE("[0003-CA-07] the reference is the first key of the first clip with keys, or the identity without "
+TEST_CASE("[0003-CA-13] the reference is the first key of the first clip with keys, or the identity without "
           "keys") {
     Model model;
     model.bones = {Bone(-1, false), Bone(0, false)};
@@ -310,7 +311,7 @@ TEST_CASE("[0003-CA-07] the reference is the first key of the first clip with ke
     }
 }
 
-TEST_CASE("[0003-CA-07] a normal is approximate when the turn between its two bones changes more than 0.1 "
+TEST_CASE("[0003-CA-13] a normal is approximate when the turn between its two bones changes more than 0.1 "
           "degree from the reference key") {
     // In each case, the root stays still and the child turns around X: the turn between the two bones is the
     // turn of the child. Mesh 0 has two corners with the two bones, and mesh 1 none.
@@ -348,7 +349,7 @@ TEST_CASE("[0003-CA-07] a normal is approximate when the turn between its two bo
     }
 }
 
-TEST_CASE("[0003-CA-07] a model without keys, or without corners in different bones, has no approximate "
+TEST_CASE("[0003-CA-13] a model without keys, or without corners in different bones, has no approximate "
           "normal") {
     // With its keys, the child turns 1 degree, and the two corners of mesh 0 count.
     Model model = RootAndChild({Still(1), Still(1)}, {{TurnAroundX(0.0)}, {TurnAroundX(1.0)}});
@@ -370,7 +371,7 @@ TEST_CASE("[0003-CA-07] a model without keys, or without corners in different bo
     }
 }
 
-TEST_CASE("[0003-CA-07] the warning about the approximate normals says how many corners they are") {
+TEST_CASE("[0003-CA-13] the warning about the approximate normals says how many corners they are") {
     CHECK(ApproximateNormalWarning(0) == std::nullopt);
     CHECK(
         ApproximateNormalWarning(1) ==

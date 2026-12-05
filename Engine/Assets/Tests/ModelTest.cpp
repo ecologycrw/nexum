@@ -396,9 +396,8 @@ TEST_CASE(
 
     // The block ends before its content.
     CHECK(Refusal(Patched(kSkeletonSizeAt, {0x14})) ==
-          "in the block SKEL, the data is cut in the name of bone 2: 1 byte from byte 80, but the data ends "
-          "at byte "
-          "80");
+          "in the block SKEL, the data is cut in the name of bone 2: 1 byte from byte 80, "
+          "but the data ends at byte 80");
     // The block goes on after its content.
     Bytes longer = Patched(kSkeletonSizeAt, {0x16});
     longer.insert(longer.begin() + static_cast<std::ptrdiff_t>(kClipsAt), std::byte{0x00});
@@ -414,28 +413,23 @@ TEST_CASE(
 
 TEST_CASE("[0003-CA-08] the reading checks each count against the bytes that are left, with the reason") {
     CHECK(Refusal(Patched(kBoneCountAt, {0x00, 0x04})) ==
-          "in the block SKEL, the data is cut in the bones: 1024 items of 4 bytes from byte 62, but the data "
-          "ends at "
-          "byte 81");
+          "in the block SKEL, the data is cut in the bones: 1024 items of 4 bytes from byte 62, "
+          "but the data ends at byte 81");
     CHECK(Refusal(Patched(kClip0KeyCountAt, {0xFF, 0xFF})) ==
           "in the block CLIP, the data is cut in the keys of clip 0: 131070 items of 40 bytes from byte 94, "
-          "but the "
-          "data ends at byte 177");
+          "but the data ends at byte 177");
     CHECK(Refusal(Patched(kMaterialCountAt, {0xFF, 0xFF})) ==
-          "in the block MATL, the data is cut in the materials: 65535 items of 5 bytes from byte 187, but "
-          "the data "
-          "ends at byte 200");
+          "in the block MATL, the data is cut in the materials: 65535 items of 5 bytes from byte 187, "
+          "but the data ends at byte 200");
     CHECK(Refusal(Patched(kMeshCountAt, {0xFF, 0xFF})) ==
-          "in the block MESH, the data is cut in the meshes: 65535 items of 10 bytes from byte 210, but the "
-          "data "
-          "ends at byte 340");
-    CHECK(Refusal(Patched(kVertexCountAt, {0xFF, 0xFF, 0xFF, 0xFF})) ==
-          "in the block MESH, the data is cut in the vertices of mesh 0: 4294967295 items of 36 bytes from "
-          "byte 220, "
+          "in the block MESH, the data is cut in the meshes: 65535 items of 10 bytes from byte 210, "
           "but the data ends at byte 340");
-    CHECK(Refusal(Patched(kIndexCountAt, {0x04})) == "in the block MESH, the data is cut in the indices of "
-                                                     "mesh 0: 4 items of 4 bytes from byte 328, but the "
-                                                     "data ends at byte 340");
+    CHECK(Refusal(Patched(kVertexCountAt, {0xFF, 0xFF, 0xFF, 0xFF})) ==
+          "in the block MESH, the data is cut in the vertices of mesh 0: 4294967295 items of 36 bytes "
+          "from byte 220, but the data ends at byte 340");
+    CHECK(Refusal(Patched(kIndexCountAt, {0x04})) ==
+          "in the block MESH, the data is cut in the indices of mesh 0: 4 items of 4 bytes from byte 328, "
+          "but the data ends at byte 340");
 }
 
 TEST_CASE("[0003-CA-08] the reading refuses bones outside the rules, with the reason") {

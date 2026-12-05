@@ -30,9 +30,12 @@ struct PathStatus {
     friend bool operator==(const PathStatus&, const PathStatus&) = default;
 };
 
-// The status of the path. A symbolic link is followed: the status is the one of what it points to. Refuses,
-// with the reason of the system, a path that does not exist and one that the system cannot read. The reason
-// never names the path: the caller names it, so a tool can keep a folder of the developer out of its output.
+// The status of the path. A symbolic link is not the same on every system: on Linux and on macOS, SDL
+// follows it and gives the status of what it points to; on Windows, it gives the status of the link itself.
+// So a caller that must know whether the path is a link asks std::filesystem::symlink_status first, as the
+// importer does. Refuses, with the reason of the system, a path that does not exist and one that the system
+// cannot read. The reason never names the path: the caller names it, so a tool can keep a folder of the
+// developer out of its output.
 [[nodiscard]] core::Result<PathStatus> ReadPathStatus(const std::filesystem::path& path);
 
 } // namespace nexum::platform

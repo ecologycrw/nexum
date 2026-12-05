@@ -703,30 +703,26 @@ TEST_CASE("[0003-CA-11] the reading refuses an index larger than 64 MiB before i
 
 TEST_CASE("[0003-CA-11] the reading checks each count against the bytes that are left, with the reason") {
     CHECK(Refusal(Patched(kEntryCountAt, {0xFF, 0xFF, 0xFF, 0xFF})) ==
-          "the data is cut in the entries: 4294967295 items of 58 bytes from byte 20, but the data ends at "
-          "byte "
-          "396");
-    CHECK(
-        Refusal(Patched(kCountNumber0At, {0xFF, 0xFF})) ==
-        "the data is cut in the counts of entry 0: 65535 items of 9 bytes from byte 90, but the data ends at "
-        "byte 396");
+          "the data is cut in the entries: 4294967295 items of 58 bytes from byte 20, "
+          "but the data ends at byte 396");
+    CHECK(Refusal(Patched(kCountNumber0At, {0xFF, 0xFF})) ==
+          "the data is cut in the counts of entry 0: 65535 items of 9 bytes from byte 90, "
+          "but the data ends at byte 396");
     CHECK(Refusal(Patched(kMessageNumber0At, {0xFF, 0xFF})) ==
-          "the data is cut in the messages of entry 0: 65535 items of 2 bytes from byte 121, but the data "
-          "ends at "
-          "byte 396");
-    CHECK(
-        Refusal(Patched(kSource0At, {0xFF, 0xFF})) ==
-        "the data is cut in the source path of entry 0: 65535 bytes from byte 22, but the data ends at byte "
-        "396");
+          "the data is cut in the messages of entry 0: 65535 items of 2 bytes from byte 121, "
+          "but the data ends at byte 396");
+    CHECK(Refusal(Patched(kSource0At, {0xFF, 0xFF})) ==
+          "the data is cut in the source path of entry 0: 65535 bytes from byte 22, "
+          "but the data ends at byte 396");
     // One entry more than the data holds, and one less.
-    CHECK(Refusal(Patched(kEntryCountAt, {0x06})) == "the data is cut in the source path of entry 5: 2 bytes "
-                                                     "from byte 396, but the data ends at byte 396");
+    CHECK(Refusal(Patched(kEntryCountAt, {0x06})) ==
+          "the data is cut in the source path of entry 5: 2 bytes from byte 396, "
+          "but the data ends at byte 396");
     CHECK(Refusal(Patched(kEntryCountAt, {0x04})) == "the data has 68 bytes too many, from byte 328");
     Bytes cut = SmallIndexBytes();
     cut.resize(kSmallIndexSize - 1);
     CHECK(Refusal(cut) ==
-          "the data is cut in message 0 of entry 4: 3 bytes from byte 393, but the data ends at "
-          "byte 395");
+          "the data is cut in message 0 of entry 4: 3 bytes from byte 393, but the data ends at byte 395");
     Bytes after = SmallIndexBytes();
     after.push_back(std::byte{0x00});
     CHECK(Refusal(after) == "the data has 1 byte too many, from byte 396");

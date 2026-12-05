@@ -3,13 +3,12 @@
 // The math vocabulary of the engine: the vector, quaternion and matrix types of GLM under the names of the
 // engine, and the operations the engine uses. Only this header and the private part of the core name GLM
 // (INV-10, ADR 0033): the rest of the code writes nexum::core::Vec3 and the functions below. The operators
-// (+, -, * and
-// ==) are those of GLM and need no name.
+// (+, -, * and ==) are those of GLM and need no name.
 //
 // The conventions are those of docs/CONVENTIONS.md and ADR 0038: right-handed, Z up, angles in radians, and
 // the Euler angles turned in the order Rz × Ry × Rx. Points and directions are columns, so a matrix product
-// applies the right-hand matrix first: the model matrix of a bone is parent × local, and a local matrix is T
-// × R.
+// applies the right-hand matrix first: the model matrix of a bone is parent × local, and a local matrix is
+// T × R.
 //
 // GLM is configured by Engine/Core/CMakeLists.txt, the same way for every file that sees this header:
 // - GLM_FORCE_EXPLICIT_CTOR: a double becomes a float, and a float a double, only where the code says so;

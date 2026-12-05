@@ -8,19 +8,15 @@
 //
 // The layout, all in little-endian. A short text is a byte with its size, from 0 to 255, and then the bytes:
 // UTF-8 without control characters. Every float is finite, and every reserved bit and field is 0.
-// - The header, 52 bytes: the mark "NXMODEL" and the byte 1A; the format version (2); a reserved field (2);
-// the
-//   conversion version (4); the SHA-256 of the source (32); and the block count (4), always 4.
-// - The blocks, in the order SKEL, CLIP, MATL and MESH: the type (4 ASCII letters), the size of the content
-// (4)
-//   and the content, which ends exactly there.
+// - The header, 52 bytes: the mark "NXMODEL" and the byte 1A; the format version (2); a reserved field
+//   (2); the conversion version (4); the SHA-256 of the source (32); and the block count (4), always 4.
+// - The blocks, in the order SKEL, CLIP, MATL and MESH: the type (4 ASCII letters), the size of the
+//   content (4) and the content, which ends exactly there.
 // - SKEL: the bone count (2, up to 1,024). For each bone: the options (1; bit 0, the bone is empty), the
-// parent
-//   (2, signed; -1 for a root) and the name (short text).
+//   parent (2, signed; -1 for a root) and the name (short text).
 // - CLIP: the clip count (2). For each clip: the options (1; bit 0, the root keeps its X and Y), the key
-// count N
-//   (2) and then, for each bone that is not empty, in the order of the bones, N positions (3 floats), N
-//   rotations (quaternions x, y, z and w) and N Euler angles (x, y and z, in radians).
+//   count N (2) and then, for each bone that is not empty, in the order of the bones, N positions (3
+//   floats), N rotations (quaternions x, y, z and w) and N Euler angles (x, y and z, in radians).
 // - MATL: the material count (2). For each material: the tags (4) and the name of the texture (short text).
 // - MESH: the mesh count (2). For each mesh: the material (2), the vertex count (4) and the index count (4);
 //   then its vertices, 36 bytes each (the position and the normal, 3 floats each; U and V; the bone of the

@@ -14,14 +14,12 @@
 //   the triangles, 64 bytes each (the corner count, 1 byte of padding, 4 indices of vertices, 4 of normals
 //   and 4 of UVs, of which only the first 3 count, and 38 bytes the game does not use); and the name of the
 //   texture (a text of 32 bytes);
-// - each action: the key count (2 bytes, signed) and the lock of the root (1 byte). When the root is locked
-// and
-//   the action has keys, a position of the root follows for each key (3 floats): the animation does not need
-//   them, and the reading skips them;
-// - each bone: a first byte that, when it is not 0, makes the bone empty and ends it. Otherwise, the name (a
-// text
-//   of 32 bytes), the parent (2 bytes, signed; -1 for a root) and, for each action with keys, its positions
-//   and then its rotations, 3 floats per key, the rotations as Euler angles in radians.
+// - each action: the key count (2 bytes, signed) and the lock of the root (1 byte). When the root is
+//   locked and the action has keys, a position of the root follows for each key (3 floats): the animation
+//   does not need them, and the reading skips them;
+// - each bone: a first byte that, when it is not 0, makes the bone empty and ends it. Otherwise, the name
+//   (a text of 32 bytes), the parent (2 bytes, signed; -1 for a root) and, for each action with keys, its
+//   positions and then its rotations, 3 floats per key, the rotations as Euler angles in radians.
 //
 // A text of 32 bytes is kept up to its first zero, or whole when it has none. The floats are 32 bits.
 

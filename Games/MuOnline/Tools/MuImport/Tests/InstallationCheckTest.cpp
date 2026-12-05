@@ -141,9 +141,8 @@ TEST_CASE(
                    .messages = {}},
         Ended("Monster/Table.BMD", table.size(), Sha256Of(table), CacheOutcome::OtherContent, {}),
         Ended("Old.bmd", old.size(), Sha256Of(old), CacheOutcome::Failed,
-              {"the model has the version 0x0E, which exists in the original game but the Nexum does not "
-               "read yet "
-               "(ADR 0045)"}),
+              {"the model has the version 0x0E, which exists in the original game "
+               "but the Nexum does not read yet (ADR 0045)"}),
     };
     CHECK(check.entries == expected);
     CHECK(check.notOpened == std::map<std::string, std::uint64_t>{{"", 1}, {"mp3", 2}, {"txt", 2}});

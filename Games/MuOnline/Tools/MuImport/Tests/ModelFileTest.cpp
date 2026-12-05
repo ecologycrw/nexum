@@ -129,17 +129,20 @@ TEST_CASE("[0003-CA-05] the version 0x0E is refused with a reason of its own (AD
 
 TEST_CASE(
     "[0003-CA-05] an unknown version is refused, with a reason that is not the one of the version 0x0E") {
-    for (const std::uint8_t version : std::initializer_list<std::uint8_t>{0x00, 0x0B, 0x0D, 0x0F, 0xFF}) {
-        CAPTURE(version);
-        const std::string refusal = Refusal(Start(version, {38, 0, 0, 0}));
-        CHECK(refusal != kTwoStageRefusal);
+    struct Case {
+        std::uint8_t version;
+        std::string_view hex;
+    };
+    // With and without the 4 bytes that the version 0x0C would read as the size of its encrypted data.
+    for (const Case& unknown :
+         {Case{0x00, "00"}, Case{0x0B, "0B"}, Case{0x0D, "0D"}, Case{0x0F, "0F"}, Case{0xFF, "FF"}}) {
+        CAPTURE(unknown.hex);
+        const std::string reason = "the model has the unknown version 0x" + std::string(unknown.hex) +
+                                   ": the Nexum reads only the versions 0x0A and 0x0C";
+        CHECK(Refusal(Start(unknown.version, {38, 0, 0, 0})) == reason);
+        CHECK(Refusal(Start(unknown.version)) == reason);
+        CHECK(reason != kTwoStageRefusal);
     }
-    CHECK(Refusal(Start(0x0B)) ==
-          "the model has the unknown version 0x0B: the Nexum reads only the versions 0x0A "
-          "and 0x0C");
-    CHECK(Refusal(Start(0xFF)) ==
-          "the model has the unknown version 0xFF: the Nexum reads only the versions 0x0A "
-          "and 0x0C");
 }
 
 TEST_CASE("[0003-CA-05] a model cut before its version or before the size of its encrypted data is refused") {
