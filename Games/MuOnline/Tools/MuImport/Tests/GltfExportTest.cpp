@@ -568,6 +568,48 @@ TEST_CASE(
     CHECK(reader.Remaining() == binarySize);
 }
 
+TEST_CASE("[0003-CA-13] a reference pose beyond the largest float is refused with the reason, and one just "
+          "below it is exported") {
+    // Each bone moves 3e38 from its parent: the child is at 6e38, beyond the 3.4e38 of a float, which glTF
+    // needs finite.
+    const float far = 3.0e38F;
+    Model model;
+    model.bones = {Bone(-1, false), Bone(0, false)};
+    const Key moved{Vec3{far, 0.0F, 0.0F}, Vec3{0.0F, 0.0F, 0.0F}};
+    model.clips = {Clip({{moved}, {moved}})};
+    model.materials = {Material("a.jpg")};
+
+    SUBCASE("a vertex in the child") {
+        model.meshes = {Triangle(0, 0), Triangle(0, 1)};
+        model = Checked(std::move(model));
+        const auto file = ExportGltf(model, OptionsFor(model, "far"));
+        REQUIRE_FALSE(file.has_value());
+        CHECK(file.error().message ==
+              "in the reference pose, the position of vertex 0 of mesh 1 does not fit a float of glTF");
+    }
+    SUBCASE("every vertex in the root, and the child without vertices") {
+        model.meshes = {Triangle(0, 0)};
+        model = Checked(std::move(model));
+        const auto file = ExportGltf(model, OptionsFor(model, "far"));
+        REQUIRE_FALSE(file.has_value());
+        CHECK(file.error().message ==
+              "in the reference pose, the inverse of bone 1 does not fit a float of glTF");
+    }
+    SUBCASE("only the root, at 3e38") {
+        model.bones = {Bone(-1, false)};
+        model.clips = {Clip({{moved}})};
+        model.meshes = {Triangle(0, 0)};
+        model = Checked(std::move(model));
+        const GltfFile file = Exported(model, OptionsFor(model, "far"));
+        const ReadGltf gltf(file.bytes);
+        const std::vector<float> positions =
+            Floats(AttributeOf(gltf->meshes[0].primitives[0], cgltf_attribute_type_position));
+        CHECK(positions.front() == far);
+        const std::vector<float> inverses = Floats(gltf->skins[0].inverse_bind_matrices);
+        CHECK(inverses[12] == -far);
+    }
+}
+
 TEST_CASE("[0003-CA-13] a model without meshes and without bones still gives a valid glTF") {
     Model model;
     const GltfFile file = Exported(model, OptionsFor(model, "nothing"));

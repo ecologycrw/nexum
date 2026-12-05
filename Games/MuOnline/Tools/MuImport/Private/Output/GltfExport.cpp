@@ -1,6 +1,7 @@
 #include "MuImport/Output/GltfExport.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -85,6 +86,15 @@ constexpr std::uint32_t kRepeatWrap = 10497;
 [[nodiscard]] double Dot(const core::Quat& left, const core::Quat& right) {
     return (double{left.x} * double{right.x}) + (double{left.y} * double{right.y}) +
            (double{left.z} * double{right.z}) + (double{left.w} * double{right.w});
+}
+
+// A number of the pose, calculated in double, as a float of glTF, which asks for finite numbers. The keys of
+// the bones are finite floats, but their sum along the tree can pass the largest float: then there is none.
+[[nodiscard]] std::optional<float> FloatOf(double value) {
+    if (std::isnan(value) || std::abs(value) > double{std::numeric_limits<float>::max()}) {
+        return std::nullopt;
+    }
+    return static_cast<float>(value);
 }
 
 // The pieces of the glTF, before the text.
@@ -247,20 +257,25 @@ template <typename Value>
 
 // The inverse of each bone in the reference pose, in the axes of glTF, column by column. The bone is a turn
 // and a move, so the last row of its inverse is exactly (0, 0, 0, 1), as glTF asks.
-[[nodiscard]] std::vector<float> InverseBindMatrices(std::span<const core::DMat4> pose) {
+[[nodiscard]] core::Result<std::vector<float>> InverseBindMatrices(std::span<const core::DMat4> pose) {
     const core::DMat4 toGltf = AxesToGltf();
     const core::DMat4 fromGltf = AxesFromGltf();
     std::vector<float> values;
     values.reserve(pose.size() * 16);
-    for (const core::DMat4& bone : pose) {
-        core::DMat4 inverse = toGltf * core::Inverse(bone) * fromGltf;
+    for (std::size_t bone = 0; bone < pose.size(); ++bone) {
+        core::DMat4 inverse = toGltf * core::Inverse(pose[bone]) * fromGltf;
         inverse[0][3] = 0.0;
         inverse[1][3] = 0.0;
         inverse[2][3] = 0.0;
         inverse[3][3] = 1.0;
         for (int column = 0; column < 4; ++column) {
             for (int row = 0; row < 4; ++row) {
-                values.push_back(static_cast<float>(inverse[column][row]));
+                const std::optional<float> value = FloatOf(inverse[column][row]);
+                if (!value) {
+                    return core::MakeError("in the reference pose, the inverse of bone " +
+                                           std::to_string(bone) + " does not fit a float of glTF");
+                }
+                values.push_back(*value);
             }
         }
     }
@@ -269,9 +284,10 @@ template <typename Value>
 
 // The meshes.
 
-[[nodiscard]] Primitive AddPrimitive(Gltf& gltf, const assets::ModelMesh& mesh,
-                                     std::span<const core::DMat4> pose, std::size_t material,
-                                     std::size_t& zeroNormals) {
+// `meshIndex` is the position of the mesh in the model, for the reason of a refusal.
+[[nodiscard]] core::Result<Primitive> AddPrimitive(Gltf& gltf, const assets::ModelMesh& mesh,
+                                                   std::size_t meshIndex, std::span<const core::DMat4> pose,
+                                                   std::size_t material, std::size_t& zeroNormals) {
     std::vector<float> positions;
     std::vector<float> normals;
     std::vector<float> uvs;
@@ -282,10 +298,18 @@ template <typename Value>
     uvs.reserve(mesh.vertices.size() * 2);
     joints.reserve(mesh.vertices.size() * 4);
     weights.reserve(mesh.vertices.size() * 4);
-    for (const assets::ModelVertex& vertex : mesh.vertices) {
+    for (std::size_t at = 0; at < mesh.vertices.size(); ++at) {
+        const assets::ModelVertex& vertex = mesh.vertices[at];
         const core::DVec3 position = ToGltf(PlacedPosition(pose, vertex));
-        positions.insert(positions.end(), {static_cast<float>(position.x), static_cast<float>(position.y),
-                                           static_cast<float>(position.z)});
+        const std::optional<float> x = FloatOf(position.x);
+        const std::optional<float> y = FloatOf(position.y);
+        const std::optional<float> z = FloatOf(position.z);
+        if (!x || !y || !z) {
+            return core::MakeError("in the reference pose, the position of vertex " + std::to_string(at) +
+                                   " of mesh " + std::to_string(meshIndex) + " does not fit a float of glTF");
+        }
+        positions.insert(positions.end(), {*x, *y, *z});
+        // The turn of the pose keeps the length of the normal, a finite float, and the normal is normalized.
         core::DVec3 normal = ToGltf(PlacedNormal(pose, vertex));
         const double length = core::Length(normal);
         if (length > 0.0) {
@@ -814,7 +838,11 @@ core::Result<GltfFile> ExportGltf(const assets::Model& model, const GltfOptions&
         const assets::ModelMesh& source = model.meshes[mesh];
         const std::optional<std::size_t> material = materialOf[source.material];
         NEXUM_ASSERT(material.has_value());
-        gltf.primitives.push_back(AddPrimitive(gltf, source, pose, *material, file.zeroNormals));
+        auto primitive = AddPrimitive(gltf, source, mesh, pose, *material, file.zeroNormals);
+        if (!primitive) {
+            return tl::unexpected(primitive.error());
+        }
+        gltf.primitives.push_back(*primitive);
         file.approximateNormals += approximate[mesh];
     }
     if (!gltf.primitives.empty()) {
@@ -823,8 +851,11 @@ core::Result<GltfFile> ExportGltf(const assets::Model& model, const GltfOptions&
         holder.name = options.name;
         holder.holdsMesh = true;
         gltf.nodes.push_back(std::move(holder));
-        gltf.inverseBindMatrices =
-            AddFloats(gltf, InverseBindMatrices(pose), "MAT4", 16, std::nullopt, false);
+        const auto inverses = InverseBindMatrices(pose);
+        if (!inverses) {
+            return tl::unexpected(inverses.error());
+        }
+        gltf.inverseBindMatrices = AddFloats(gltf, *inverses, "MAT4", 16, std::nullopt, false);
     }
     AddAnimations(gltf, model);
 

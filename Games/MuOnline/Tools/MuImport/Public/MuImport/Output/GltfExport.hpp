@@ -81,7 +81,10 @@ struct GltfFile {
 
 // The .glb of the model. The model passes the rules of nexum::assets::WriteModel; `leftOut` has one value for
 // each mesh, and `textureOfMaterial` one for each material, each a position in `textures`. Refuses, with the
-// reason, a texture that cannot become a PNG and a file that would be larger than the 4 GiB of a .glb.
+// reason, a texture that cannot become a PNG, a file that would be larger than the 4 GiB of a .glb, and a
+// position of a vertex or an inverse bind matrix of the reference pose that does not fit a float: the keys
+// are finite floats, but their sum along the bones can pass the largest float, and glTF asks for finite
+// numbers.
 [[nodiscard]] nexum::core::Result<GltfFile> ExportGltf(const nexum::assets::Model& model,
                                                        const GltfOptions& options);
 

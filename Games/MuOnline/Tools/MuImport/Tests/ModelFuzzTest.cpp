@@ -2,16 +2,19 @@
 // give a model, another content or an error, never a crash. Each model that the opening and the reading of
 // its body accept is converted, written in the format of the engine and read back, which must give the same
 // model: the conversion promises a model that passes the rules of the writing (ModelConversion.hpp). The
-// count of the approximate normals, which the import gives for every model, runs on it too.
+// count of the approximate normals, which the import gives for every model, runs on it too, and so does the
+// glTF of the export, which gives a .glb or a reason.
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <optional>
 #include <span>
 #include <vector>
 
 #include "MuImport/Convert/ModelConversion.hpp"
 #include "MuImport/Formats/Model/ModelFile.hpp"
 #include "MuImport/Formats/Model/SourceModel.hpp"
+#include "MuImport/Output/GltfExport.hpp"
 #include "MuImport/Output/KeyPose.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Core/Sha256.hpp"
@@ -32,6 +35,16 @@ void CheckApproximateNormals(const nexum::assets::Model& model) {
     for (std::size_t mesh = 0; mesh < counts.size(); ++mesh) {
         Require(counts[mesh] <= model.meshes[mesh].indices.size());
     }
+}
+
+// Every mesh in, and no texture: the export gives a .glb or a refusal with its reason.
+void CheckGltf(const nexum::assets::Model& model) {
+    muimport::output::GltfOptions options;
+    options.name = "fuzz";
+    options.leftOut.assign(model.meshes.size(), false);
+    options.textureOfMaterial.assign(model.materials.size(), std::nullopt);
+    const auto file = muimport::output::ExportGltf(model, options);
+    Require(file ? !file->bytes.empty() : !file.error().message.empty());
 }
 
 } // namespace
@@ -58,5 +71,6 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     const auto readBack = nexum::assets::ParseModel(*written);
     Require(readBack.has_value() && *readBack == converted.model);
     CheckApproximateNormals(converted.model);
+    CheckGltf(converted.model);
     return 0;
 }
