@@ -23,14 +23,14 @@ As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo) e 2 (a gravação e 
 
 ## Próxima ação
 
-1. `/implementar` da fatia 3, na T27, os arquivos reais: a central já respondeu sobre o `Item/dark_05.bmd`, o leitor troca os números das chaves que não são finitos, com aviso, e o `check`, as duas importações e as contagens do CA-15 são refeitos desde o começo. O dono dá o caminho da pasta na hora, e ele nunca entra num arquivo do projeto. A [lista de tarefas](../specs/0003-importador/tasks.md) tem 29 tarefas, e o [PR #17](https://github.com/ecologycrw/nexum/pull/17) fica em rascunho até o `/fechar`.
+1. O dono leva à central a pergunta da T27 sobre os nomes de ossos com bytes fora do ASCII (abaixo, em "Bloqueios"). Com a resposta, o `/consultar-central` roda de novo e o `/implementar` fecha a T27: com os números da segunda rodada, se o importador não mudar, ou refazendo-a desde o `check`. O dono dá o caminho da pasta na hora, e ele nunca entra num arquivo do projeto. A [lista de tarefas](../specs/0003-importador/tasks.md) tem 29 tarefas, e o [PR #17](https://github.com/ecologycrw/nexum/pull/17) fica em rascunho até o `/fechar`.
 2. Antes da fatia que animar os monstros, o dono leva à central a escolha dos 20 monstros do M1 e as exceções de velocidade e de modo de fim de cada um (agentes `formatos` e `render`). A fatia 3 não depende disso.
 3. Em paralelo, sem pressa: levar à central o bloco 3 (as pontas soltas da IV.12 e do Apêndice G). A data do front matter, que também estava nele, já foi corrigida na central.
 4. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
 
 ## Bloqueios
 
-Nenhum. O da T27 (um NaN numa chave do `Item/dark_05.bmd`) foi resolvido em 2026-12-04: a central descreveu o caso, e o dono aprovou a mudança no CA-05 e no CA-06 da spec.
+**A T27 da fatia 3 espera a central de novo (2026-12-04).** O primeiro bloqueio, um NaN numa chave do `Item/dark_05.bmd`, foi resolvido no mesmo dia: a central descreveu o caso, e o dono aprovou a mudança no CA-05 e no CA-06 da spec. Na segunda rodada, todos os números do CA-15 bateram com a central, mas 10 modelos têm um nome de osso com bytes fora do ASCII, que a central não descreve, e o dono escolheu parar e perguntar. A pergunta, para o agente `formatos`, está em "Bloqueios" na [lista de tarefas](../specs/0003-importador/tasks.md).
 
 ## Histórico
 
