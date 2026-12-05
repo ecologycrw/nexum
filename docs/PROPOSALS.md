@@ -85,6 +85,18 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa (só deixa legíveis os nomes no visualizador e no glTF; analisar antes da fatia do M1 que mostrar nomes de ossos)
 - Status: aberta
 
+### P-0030: o pacote de assets que o dev entrega com o jogo, montado pelo VFS
+- Origem: feedback do dono, em 2026-12-05, depois da T29 da fatia 3
+- Tipo: decisão
+- Evidência: o dono perguntou: "Digamos que o DEV decida que os assets do muimportar vão virar conteudo do jogo. Atualmente isso não está definido correto. Mas se fosse definido, como seria isso ? Usaríamos o VFS para permitir, colocaríamos uma funcionalidade no muimporter ?". Depois da resposta da IA, pediu: "deixa isso registrado como proposta. Para a gente não esquecer depois". Hoje o `muimport` grava o cache numa pasta solta, só no computador do dev, e nenhum documento diz como esse conteúdo chegaria ao jogador.
+  - **A resposta da IA, as duas peças:**
+    1. **Empacotar, no computador do dev.** Um passo depois da importação pega só os resultados prontos do cache (os modelos, as texturas e, nas fatias seguintes, os mapas e os sons), deixa de fora o que só serve ao desenvolvimento (o índice, o relatório e os avisos) e grava um pacote com versão e uma lista com o SHA-256 de cada arquivo, para o jogo saber se algo chegou estragado. A recomendação da IA é uma ferramenta geral em `Tools/`, e não um comando novo do `muimport`: juntar o cache num pacote não tem nada de MU, e qualquer jogo da engine faria igual. O `muimport` continua só convertendo os arquivos do MU.
+    2. **Ler, no computador do jogador.** O VFS do `Engine/Assets`, previsto para o M1, monta as fontes em camadas, nesta ordem: o pacote do jogo, o conteúdo próprio e, por cima, os mods, que podem trocar um arquivo do pacote, sem diferenciar maiúsculas ([D-08 da spec de referência](referencia/especificacao-engine-propria-caminho-b.md#d-08--assets-conversão-offline-para-formatos-próprios)). O jogo pede um nome e não sabe de onde ele veio: no computador do dev, o VFS monta a pasta do cache; no do jogador, o pacote. Os leitores são os mesmos de hoje, e conferem tudo de novo ao carregar, porque no computador do jogador o pacote é dado de fora (INV-12). O `muimport` nunca vai para o jogador (INV-02), e o pacote nunca entra no repositório (INV-17).
+  - **O que a fatia 3 já deixou pronto:** os formatos do cache têm um só jeito de ser gravados e guardam a versão e o SHA-256 da fonte, e os nomes no cache já ficam com as letras ASCII minúsculas, como o VFS vai procurar ([Assets](modules/assets.md) e [MuImport](modules/muimport.md)).
+  - **Em aberto, para a decisão:** o formato do pacote (um arquivo só ou vários, com ou sem compressão), onde fica a ferramenta de empacotar, o que um mod pode trocar, e como o jogador recebe uma versão nova do pacote.
+- Prioridade sugerida: baixa para o pacote, que já tem destino na aprovação da spec da fatia 3 (decisão 10: o ponto de decisão depois do M7, antes de qualquer distribuição); média para uma parte só: o plano da fatia do M1 que criar o VFS deixa as montagens prontas para receber um pacote depois, sem mudar quem lê.
+- Status: aberta
+
 ## Processadas
 
 ### P-0027: trocar a cópia da spec de referência pela versão da central de 2026-12-03
