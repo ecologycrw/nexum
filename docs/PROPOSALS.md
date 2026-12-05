@@ -78,6 +78,13 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (uma queda que volta deixa a CI vermelha sem motivo e pode esconder um defeito real; investigar antes do `/fechar` da fatia 3, se ela voltar)
 - Status: aberta
 
+### P-0029: os nomes dos modelos em UTF-8, convertidos de CP949, no `muimport`
+- Origem: fatia 3, T27 (2026-12-04), decisão do dono depois da resposta da central
+- Tipo: fatia
+- Evidência: na T27, 10 nomes de ossos dos arquivos reais tinham bytes fora do ASCII. A central descreveu o caso em `docs/specs/formatos/modelos-bmd.md` ("Leitura passo a passo", com o `ler_nome`, e "Nomes: codificação e uso") e no achado `knowledge/formatos/2026-12-04-bmd-nomes-coreanos-cp949.md` (`valido`): os nomes estão em CP949, o coreano do Windows, e o original só procura ossos por nomes ASCII escritos no código, então nada muda no jogo. A spec da central sugere converter os nomes para UTF-8, com `%XX` só no byte que não converte e `%25` no `%`. Hoje o Nexum escreve cada byte fora do ASCII como `%XX` (CA-07 da fatia 3), o que a central diz ser "também correto, só que ilegível". O dono escolheu "Manter o %XX e fechar a T27". Converter pede uma tabela do coreano (uma biblioteca nova, que pede aprovação, ou uma tabela própria das letras do KS X 1001) e muda a versão da conversão, então o cache inteiro é refeito.
+- Prioridade sugerida: baixa (só deixa legíveis os nomes no visualizador e no glTF; analisar antes da fatia do M1 que mostrar nomes de ossos)
+- Status: aberta
+
 ## Processadas
 
 ### P-0027: trocar a cópia da spec de referência pela versão da central de 2026-12-03
