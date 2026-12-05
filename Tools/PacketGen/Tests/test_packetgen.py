@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextlib
 import io
+import re
 import sys
 import tempfile
 import unittest
@@ -31,6 +32,11 @@ def _definitions(packets: str, structures: str = "") -> packetgen.DefinitionFile
         return packetgen.read_definitions(path)
 
 
+def _exactly(reason: str) -> str:
+    """The pattern that takes only the whole reason of a refusal, never a part of it (docs/CONVENTIONS.md)."""
+    return f"^{re.escape(reason)}$"
+
+
 def _packet(fields: str, header: str = "C1Header", sub_code: str = "") -> str:
     return (f"<Packet><HeaderType>{header}</HeaderType><Code>10</Code>{sub_code}<Name>Test</Name>"
             f"<Direction>ServerToClient</Direction><SentWhen /><CausedReaction /><Fields>{fields}</Fields></Packet>")
@@ -44,7 +50,7 @@ class NamesTest(unittest.TestCase):
         self.assertEqual(packetgen.cpp_name("3D"), "Value3D")
 
     def test_a_name_without_letters_is_refused(self) -> None:
-        with self.assertRaises(packetgen.DefinitionError):
+        with self.assertRaisesRegex(packetgen.DefinitionError, _exactly("the name '__' has no letters")):
             packetgen.cpp_name("__")
 
     def test_numbers_are_hexadecimal_only_with_0x(self) -> None:
@@ -75,33 +81,36 @@ class SizesTest(unittest.TestCase):
 
 class RefusalsTest(unittest.TestCase):
     def test_an_unknown_field_type_is_refused(self) -> None:
-        with self.assertRaisesRegex(packetgen.DefinitionError, "unknown field type 'Triple'"):
+        with self.assertRaisesRegex(packetgen.DefinitionError, _exactly("unknown field type 'Triple'")):
             _definitions(_packet("<Field><Index>3</Index><Type>Triple</Type><Name>A</Name></Field>"))
 
     def test_a_subcode_without_room_in_the_header_is_refused(self) -> None:
-        with self.assertRaisesRegex(packetgen.DefinitionError, "has a subcode"):
+        reason = "the packet Test has a subcode, but its header C1Header has none"
+        with self.assertRaisesRegex(packetgen.DefinitionError, _exactly(reason)):
             _definitions(_packet("", sub_code="<SubCode>01</SubCode>"))
 
     def test_a_field_larger_than_its_bits_is_refused(self) -> None:
         definitions = _definitions(_packet(
             "<Field><Index>3</Index><LeftShifted>6</LeftShifted><Type>Byte</Type><Name>A</Name>"
             "<Length>4</Length></Field>"))
-        with self.assertRaisesRegex(packetgen.DefinitionError, "does not fit in its 8 bits"):
+        with self.assertRaisesRegex(packetgen.DefinitionError, _exactly("the field A does not fit in its 8 bits")):
             packetgen.generate_headers(definitions, "test", None, None, "Test")
 
     def test_two_definitions_with_one_name_are_refused(self) -> None:
         definitions = _definitions(_packet("") + _packet(""))
-        with self.assertRaisesRegex(packetgen.DefinitionError, "two definitions are named Test"):
+        with self.assertRaisesRegex(packetgen.DefinitionError, _exactly("two definitions are named Test")):
             packetgen.generate_headers(definitions, "test", None, None, "Test")
 
     def test_a_packet_named_like_the_shared_header_is_refused(self) -> None:
         definitions = _definitions(_packet("").replace("<Name>Test</Name>", "<Name>Types</Name>"))
-        with self.assertRaisesRegex(packetgen.DefinitionError, "the packet Types would have the file"):
+        reason = "the packet Types would have the file of another definition"
+        with self.assertRaisesRegex(packetgen.DefinitionError, _exactly(reason)):
             packetgen.generate_headers(definitions, "test", None, None, "Test")
 
     def test_two_packets_whose_files_differ_only_in_case_are_refused(self) -> None:
         definitions = _definitions(_packet("") + _packet("").replace("<Name>Test</Name>", "<Name>TEST</Name>"))
-        with self.assertRaisesRegex(packetgen.DefinitionError, "the packet TEST would have the file"):
+        reason = "the packet TEST would have the file of another definition"
+        with self.assertRaisesRegex(packetgen.DefinitionError, _exactly(reason)):
             packetgen.generate_headers(definitions, "test", None, None, "Test")
 
 

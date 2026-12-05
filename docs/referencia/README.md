@@ -10,10 +10,10 @@ A cópia não é editada. Ela é a fonte das decisões que o projeto adotou, e m
 | Item | Valor |
 |---|---|
 | Origem | central de conhecimento do dono, `docs/specs/arquitetura/especificacao-engine-propria-caminho-b.md` |
-| Data da cópia | 2026-11-20, trocada em 2026-11-25 e em 2026-12-01 |
-| Versão na central | commit `f200d26`, com `atualizado: 2026-12-01` no front matter; o hash abaixo identifica o texto |
+| Data da cópia | 2026-11-20, trocada em 2026-11-25, em 2026-12-01 e em 2026-12-03 |
+| Versão na central | a de 2026-12-03, com `atualizado: 2026-12-01` no front matter; o hash abaixo identifica o texto |
 | Base analisada pela spec | Server (OpenMU) `b53c704c6` e Client (MuMain) `c405ae907` |
-| SHA-256 do texto (finais de linha LF) | `8f2641e7f39e48fe62a26063a25625360ed428e5c737a2db395fe6a78db49b22` |
+| SHA-256 do texto (finais de linha LF) | `cf2117724a3bfecf2630bc51901cdd07aeb6df5a142d3dc4ffd66006662c69ca` |
 | Status na central | proposta |
 
 O hook do início da sessão compara este hash com a versão atual da spec na central. Se forem diferentes, ele avisa, e a atualização da cópia vira uma proposta para o dono decidir.
@@ -27,6 +27,7 @@ Quando a spec muda na central e o dono aprova, a cópia é trocada inteira, sem 
 | 2026-11-20 | O Enhanced foi reescrito a partir da doc oficial do MuMain: os 7 recursos, os ambientes por mapa, o defeito do D3D12, o Classic sem MSAA e o áudio 3D como opção à parte (0.3, I.5, I.12, D-04, D-09, D-12, IV.9.1, IV.9.7, IV.13, IV.17, V.2.3, M14, Partes VII e VIII, Apêndice A) | Os ADRs [0029](../adr/0029-sdl3-e-sdl-gpu.md), [0030](../adr/0030-render-forward-classic-e-enhanced.md) e [0031](../adr/0031-audio-paridade-primeiro-e-audio-3d.md) substituem os 0004, 0009 e 0012 |
 | 2026-11-25 | A central corrigiu, em 2026-11-22, o que a spec dizia do `.att` (1 ou 2 bytes por célula) e da regra de bloqueio do A\* (I.3.2 e I.3.3), e ligou a IV.15.1 à spec de protocolo nova, com uma nota sobre os 13 passos | Nenhuma decisão mudou, e nenhum ADR novo foi preciso. A cópia foi trocada pela proposta P-0011 |
 | 2026-12-01 | As versões `1b314af` e `f200d26` trouxeram os formatos dos modelos, das texturas e das alturas, as tabelas por etapas, os dados de animação, os sons e músicas, o catálogo próprio de sons, as candidatas para o Ogg Vorbis, a mão direita e a ordem de Euler (I.3, I.6, I.7.2, I.10, I.11, I.12, D-08, D-12, D-16, D-19, III.2, IV.5, IV.9.3, IV.10, IV.13, M1, M4, M7, Parte VIII, Apêndices A, D e G) | Os ADRs [0036](../adr/0036-conversao-offline-por-etapas.md), [0037](../adr/0037-dados-do-jogo-e-animacoes.md), [0038](../adr/0038-convencoes-mao-direita-e-euler.md) e [0039](../adr/0039-audio-com-catalogo-proprio.md) substituem os 0008, 0016, 0019 e 0031. O [ADR 0040](../adr/0040-pasta-de-dados-do-modulo-mu.md) trata da pasta de dados do módulo MU. A cópia foi trocada pela proposta P-0025 |
+| 2026-12-03 | Ajustes de texto feitos pelo dono na central | Nenhuma decisão do Nexum mudou, e nenhum ADR novo foi preciso. A cópia foi trocada pela proposta P-0027 |
 
 ## Como ler a cópia
 
@@ -64,7 +65,7 @@ Pontos em que o Nexum escolheu um caminho que a spec deixava em aberto, ou em qu
 | Módulos do kit e do jogo | subpastas `Grid/`, `Protocol/`... | um alvo por camada; as áreas ficam em subpastas de `Public/` e `Private/` | Mantém a convenção `Public/` e `Private/` |
 | Teste de mutação | não fala | fica de fora | Ferramenta extra do Lemuria; pode voltar por proposta |
 | Ordem do roteiro | o M1 antes do M2 (Parte VI) | o M2 dividido: a parte 1 (a rede sem mapa) antes do M1, e a parte 2 (a grade e o andar) depois dele | A rede é o maior risco do produto, e só a segunda metade do M2 depende do ImGui e do importador do M1 ([ADR 0032](../adr/0032-rede-antes-do-importador.md)) |
-| Quem importa os assets | o usuário, na própria instalação (D-08 e D-20) | o dev converte os assets e só distribui os que tem direito de distribuir, nunca os da Webzen, mesmo convertidos; o jogador não importa nada | O jogador recebe o jogo pronto, e as ferramentas continuam fora do build de jogador (ADRs [0041](../adr/0041-assets-por-conta-do-dev.md) e [0042](../adr/0042-conversao-offline-pelo-dev.md)) |
+| Quem importa os assets | o usuário, na própria instalação (D-08 e D-20) | o dev converte os assets; o jogador não importa nada | O jogador recebe o jogo pronto, e as ferramentas continuam fora do build de jogador (ADRs [0041](../adr/0041-assets-por-conta-do-dev.md) e [0042](../adr/0042-conversao-offline-pelo-dev.md)) |
 | Ferramentas de cada jogo | todas em `Tools/` (III.2) | as gerais em `Tools/` e as de cada jogo em `Games/<Jogo>/Tools/`, começando pelo `MuImport`; o `PacketGen` continua em `Tools/`, como exceção | Outro jogo não precisa das ferramentas do MU ([ADR 0043](../adr/0043-ferramentas-de-cada-jogo.md)) |
 | Gravação e replay | em `Tools/capture-replay/` (III.2) | no módulo MU: a gravação em `Mu/Recording`, e o replay em `Mu/Online` | O próprio `MuClient` grava e reproduz, e o jogo não pode depender de `Tools/` ([ADR 0035](../adr/0035-adaptador-de-servidor-gravacao-e-replay.md)) |
 | Código das regras do MU | em `Games/MuOnline/Rules/` (III.2 e D-16) | em subpastas de `Public/` e `Private/` do módulo MU | Mantém a separação entre `Public/` e `Private/` ([ADR 0040](../adr/0040-pasta-de-dados-do-modulo-mu.md)) |

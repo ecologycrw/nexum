@@ -79,7 +79,8 @@ Formato: `tipo(escopo): descrição curta em inglês`
 - **`[[nodiscard]]`** em toda função cujo resultado não pode ser ignorado.
 - **Buffers com tamanho:** use `std::span`, `std::string_view` e `std::array`. Funções de C sem limite de tamanho, como `strcpy` e `sprintf`, são proibidas.
 - **Conversões explícitas:** nada de conversão de inteiros que possa perder valor sem checar.
-- **Dados externos passam por um leitor com limites.** Nunca transforme bytes de rede ou de arquivo em struct com `reinterpret_cast` ou `memcpy` direto.
+- **Dados externos passam por um leitor com limites.** Nunca transforme bytes de rede ou de arquivo em struct com `reinterpret_cast` ou `memcpy` direto. Num formato binário novo, use o `ByteReader` do Core, que confere os bytes que restam antes de cada acesso, e chame o `CheckFits` antes de pedir memória para uma contagem lida: o arquivo nunca pede mais memória do que os bytes dele podem conter.
+- **Matemática pelo Core.** Use os tipos e as funções de `Nexum/Core/Math.hpp`, nunca `glm::` direto. Os tipos em `float` são o que a engine guarda; as contas que só se arredondam no fim, como a conversão de um modelo, usam os tipos em `double` (`DVec3`, `DQuat` e `DMat4`). A troca entre os dois é sempre escrita no código.
 - **Sem estado global mutável.** O clang-tidy recusa variáveis globais que podem mudar (`cppcoreguidelines-avoid-non-const-global-variables`) no código da engine, do kit, dos jogos e das ferramentas; as pastas de testes ficam de fora da análise. Uma exceção só existe quando uma biblioteca de fora não deixa outro caminho, com um `NOLINTNEXTLINE` e o motivo num comentário na linha de cima, como o `currentLaunch` de `Engine/Platform/Private/Application.cpp` (o SDL chama a primeira função do programa sem nenhum dado próprio) e os pontos do profiler em `Engine/Debug/Private/Profiler.cpp` (o Tracy guarda o endereço de cada ponto até o fim do programa). O código do profiler só compila com `NEXUM_PROFILER=ON`, e a análise estática roda sem ele: uma global nova ali passa sem aviso, e fica com a revisão ([TD-0012](TECH_DEBT.md)). Vale para todo `NOLINT`: a checagem `cpp-rules` recusa um que não diga entre parênteses cada regra que desliga, ou que não tenha o motivo na linha de cima, e o resumo de segurança do PR lista cada `NOLINT` novo para o dono ([P-0015](PROPOSALS.md)).
 - **Tempo e sorteios** vêm das fontes da engine. Relógios do sistema só em `Engine/Time` e nas ferramentas (`Tools/` e `Games/<Jogo>/Tools/`); `rand` e `srand` são proibidos em todo lugar ([ADR 0015](adr/0015-aleatoriedade-deterministica.md)).
 - **O caminho quente não pede memória.** Arenas por quadro e por tick; reserve ao criar e reutilize.
@@ -134,21 +135,31 @@ A IA imita o código que já existe. Por isso, os melhores exemplos de cada padr
 | um alvo de fuzzing cujas sementes rodam nos testes comuns | `cmake/NexumFuzzing.cmake` e `Games/MuOnline/Tests/FrameReaderFuzzTest.cpp` |
 | pôr uma fronteira atrás de um contrato com duas implementações, e provar com uma terceira, de teste, que quem usa não sabe qual é | `Games/MuOnline/Public/Mu/Online/ServerAdapter.hpp`, com o `LiveServer.hpp` e o `ReplayServer.hpp`, e o adaptador de teste em `Games/MuOnline/Tests/OnlineClientTest.cpp` |
 | um formato binário próprio, com versão desde o primeiro byte, escrito num espaço reservado e lido com cada recusa e o motivo exato | `Games/MuOnline/Private/Recording/Recording.cpp`, com os bytes fixos e as recusas em `Games/MuOnline/Tests/RecordingTest.cpp` |
+| um formato binário com um só jeito de ser escrito, lido pelo `ByteReader` com a forma dos bytes primeiro e as regras do conteúdo depois, iguais às da escrita | `Engine/Assets/Private/ModelReading.cpp` e `ModelRules.cpp`, com os bytes fixos e as recusas em `Engine/Assets/Tests/ModelTest.cpp` |
+| provar que uma leitura não pede memória além dos bytes do arquivo | `Engine/Assets/Tests/ModelAllocationTest.cpp`, num programa próprio com o contador de memória |
+| um alvo de fuzzing que, além de ler, escreve de novo e confere a ida e a volta | `Engine/Assets/Tests/ModelFuzzTest.cpp`; com a conversão no meio, `Games/MuOnline/Tools/MuImport/Tests/ModelFuzzTest.cpp` |
+| uma ferramenta de um jogo dividida em alvos que não se conhecem (as leituras, a parte da engine e o que junta as duas) | `Games/MuOnline/Tools/MuImport/CMakeLists.txt` |
+| um programa de linha de comando testado sem terminal: a saída e os erros vêm de quem chama | `Games/MuOnline/Tools/MuImport/Public/MuImport/App/Commands.hpp`, com os testes em `Games/MuOnline/Tools/MuImport/Tests/CommandsTest.cpp` |
 
 ## Testes
 
 - O framework é o **doctest**. O nome do teste descreve o comportamento: `"the tick clock runs 25 ticks per second"`.
-- Um teste que prova um critério de aceitação leva a etiqueta no começo do nome: `TEST_CASE("[0000-CA-04] ...")`.
+- Um teste que prova um critério de aceitação leva a etiqueta `[NNNN-CA-xx]`, e a checagem `docs` a procura nas pastas `tests/`, `Tests/` e `scripts/checks/tests/` ([P-0024](PROPOSALS.md)):
+  - em C++, no começo do nome: `TEST_CASE("[0000-CA-04] ...")`;
+  - em Python, no começo da docstring de uma função de teste (`test...`): `"""[0003-CA-01] ..."""`. Uma etiqueta num texto de exemplo, num comentário ou no meio da docstring não conta;
+  - em CMake, sozinha num comentário de linha: `# [0003-CA-02]`. Uma etiqueta dentro de um texto entre aspas ou entre colchetes (`[[ ]]`) não conta.
 - Tempo e sorteios nos testes vêm das fontes injetadas, nunca do sistema.
 - Todo leitor de dados externos tem testes com dados inválidos.
 - **Um teste de recusa confere o motivo exato** (a mensagem ou o código do erro), nunca só que falhou. Um teste que só espera "falhou" passa também quando a recusa vem de outro lugar ([P-0020](PROPOSALS.md)).
-- **A sabotagem**, onde há risco real de o teste passar pelo motivo errado: nos critérios críticos, nos testes de integração, nos leitores de dados de fora, nos checksums e na cifra, e nas medições de memória. Quando o teste nasce, a conferência que ele prova é desligada de propósito, o teste tem de falhar, e a conferência volta. O resultado vai no corpo do commit da tarefa. Quando não dá para desligar o que o teste mede, porque não é código do Nexum (a memória que o SDL pede, por exemplo), o teste ganha um caso de controle, que só passa se o instrumento enxergar o que mede. Os testes unitários simples, cujo resultado se confere à vista, dispensam a sabotagem.
+- **A sabotagem**, onde há risco real de o teste passar pelo motivo errado: nos critérios críticos, nos testes de integração, nos leitores de dados de fora, nos checksums e na cifra, e nas medições de memória. Quando o teste nasce, a conferência que ele prova é desligada de propósito, o teste tem de falhar, e a conferência volta. O resultado vai no corpo do commit da tarefa. Para a sabotagem valer, recompile depois de desligar a conferência, rode o caso pelo nome exato e confira que foi ele que falhou, pelo motivo esperado. Se falhar outro caso, ou nenhum, a sabotagem é refeita ([P-0034](PROPOSALS.md)). Quando não dá para desligar o que o teste mede, porque não é código do Nexum (a memória que o SDL pede, por exemplo), o teste ganha um caso de controle, que só passa se o instrumento enxergar o que mede. Os testes unitários simples, cujo resultado se confere à vista, dispensam a sabotagem.
+- **Um teste que o sistema pode não deixar rodar,** como criar um link simbólico numa conta do Windows sem esse privilégio, fica num programa próprio que diz que pulou, e o CTest o conta como pulado (`SKIP_REGULAR_EXPRESSION`), nunca como aprovado. O exemplo é o `muimport_link_tests`, em `Games/MuOnline/Tools/MuImport/Tests/CMakeLists.txt`.
 - Decodificadores de pacote são conferidos contra os vetores dos documentos da central: os testes do próprio OpenMU e as capturas reais. O programa em C# que geraria vetores com a biblioteca do OpenMU ainda não existe ([TD-0035](TECH_DEBT.md)).
 - Um teste nunca é apagado ou enfraquecido para "fazer passar".
 
 ## Documentação
 
 - Curta. Aponta para outro documento em vez de repetir o que está nele.
+- **Um número medido** (uma contagem, um tamanho ou um tempo), num documento ou num commit, é copiado da saída do comando que o mediu, nunca escrito de memória ([P-0032](PROPOSALS.md)).
 - Diagramas Mermaid quando ajudarem:
 
 | Tipo | Para quê |
@@ -171,7 +182,6 @@ A IA imita o código que já existe. Por isso, os melhores exemplos de cada padr
 
 - **Sala limpa:** nada do código do MuMain, nem copiado nem adaptado. Nomes de variáveis, comentários e estruturas dele também não ([WORKFLOW](WORKFLOW.md#sala-limpa)).
 - **OpenMU (MIT):** código, XML de pacotes e documentos podem ser reaproveitados, com o aviso da licença junto do arquivo.
-- **Linha vermelha:** nomes do MU (mapas, classes, itens, códigos de pacote, o namespace `mu`) nunca em `Engine/` nem em `Kit/`. Os nomes dos formatos originais (`.bmd`, `.ozj`...) só nas ferramentas (`Tools/` e `Games/<Jogo>/Tools/`). As checagens ainda não liberam a pasta de ferramentas do jogo ([TD-0042](TECH_DEBT.md)).
-- **Nada da Webzen no repositório:** nenhum modelo, textura, som, tabela ou imagem com a arte do jogo. O conteúdo de teste é próprio e fica em `Content/`.
-- Assets externos só com licença compatível (CC0, CC-BY com atribuição, MIT), registrada junto do asset.
+- **Linha vermelha:** nomes do MU (mapas, classes, itens, códigos de pacote, o namespace `mu`) nunca em `Engine/` nem em `Kit/`. Os nomes dos formatos originais (`.bmd`, `.ozj`...) só nas ferramentas (`Tools/` e `Games/<Jogo>/Tools/`).
+- **Nada do MuMain no repositório público:** nenhum modelo, textura, som, tabela ou imagem com a arte do jogo. O conteúdo de teste é próprio e fica em `Content/`.
 - Bibliotecas externas ficam registradas, com a licença, em [THIRD_PARTY.md](THIRD_PARTY.md).

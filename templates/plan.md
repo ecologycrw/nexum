@@ -63,6 +63,7 @@ Perguntas abertas para a central: nenhuma
 ## Riscos
 
 - O que pode dar errado e como o plano reduz esse risco.
+- **A interrupção:** para cada comando ou operação que grava ou lê arquivos ou uma sequência de dados, o que acontece se ela parar no meio (o programa fechado, o arquivo cortado, o disco cheio): o que fica gravado, o que a próxima rodada faz com isso, e o teste que prova ([P-0035](../docs/PROPOSALS.md)).
 
 ## Testes
 

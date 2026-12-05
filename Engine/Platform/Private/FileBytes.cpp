@@ -1,5 +1,6 @@
 #include "Nexum/Platform/FileBytes.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -43,11 +44,14 @@ namespace {
     return {};
 }
 
-} // namespace
+// A file open for reading, with its size.
+struct OpenToRead {
+    Stream stream;
+    std::uint64_t size = 0;
+};
 
-core::Result<std::vector<std::byte>> ReadFileBytes(const std::filesystem::path& path, std::size_t limit) {
-    const std::string file = ToUtf8(path);
-    const Stream stream{SDL_IOFromFile(file.c_str(), "rb")};
+[[nodiscard]] core::Result<OpenToRead> Open(const std::string& file) {
+    Stream stream{SDL_IOFromFile(file.c_str(), "rb")};
     if (!stream) {
         return core::MakeError(ReadFailure(file));
     }
@@ -55,17 +59,42 @@ core::Result<std::vector<std::byte>> ReadFileBytes(const std::filesystem::path& 
     if (size < 0) {
         return core::MakeError(ReadFailure(file));
     }
-    const auto bytes = static_cast<std::uint64_t>(size);
-    if (bytes > limit) {
-        return core::MakeError("the file " + file + " has " + std::to_string(bytes) +
-                               " bytes, more than the limit of " + std::to_string(limit));
-    }
-    std::vector<std::byte> content(static_cast<std::size_t>(bytes));
-    auto read = ReadAll(stream.get(), content, file);
+    return OpenToRead{.stream = std::move(stream), .size = static_cast<std::uint64_t>(size)};
+}
+
+// The first `count` bytes of the open file, which has at least that many.
+[[nodiscard]] core::Result<std::vector<std::byte>> ReadFirst(const OpenToRead& open, std::uint64_t count,
+                                                             const std::string& file) {
+    std::vector<std::byte> content(static_cast<std::size_t>(count));
+    auto read = ReadAll(open.stream.get(), content, file);
     if (!read) {
         return core::MakeError(std::move(read.error().message));
     }
     return content;
+}
+
+} // namespace
+
+core::Result<std::vector<std::byte>> ReadFileBytes(const std::filesystem::path& path, std::size_t limit) {
+    const std::string file = ToUtf8(path);
+    const auto open = Open(file);
+    if (!open) {
+        return tl::unexpected(open.error());
+    }
+    if (open->size > limit) {
+        return core::MakeError("the file " + file + " has " + std::to_string(open->size) +
+                               " bytes, more than the limit of " + std::to_string(limit));
+    }
+    return ReadFirst(*open, open->size, file);
+}
+
+core::Result<std::vector<std::byte>> ReadFileStart(const std::filesystem::path& path, std::size_t count) {
+    const std::string file = ToUtf8(path);
+    const auto open = Open(file);
+    if (!open) {
+        return tl::unexpected(open.error());
+    }
+    return ReadFirst(*open, std::min(open->size, std::uint64_t{count}), file);
 }
 
 core::Result<void> WriteFileBytes(const std::filesystem::path& path, std::span<const std::byte> bytes) {

@@ -3,4 +3,4 @@ nexum_add_tests(visualproof_tests
     SOURCES
         ImageComparisonTest.cpp
         ProofOptionsTest.cpp
-    DEPS visualproof_comparison Nexum::Platform)
+    DEPS visualproof_comparison Nexum::Platform nexum_test_paths)

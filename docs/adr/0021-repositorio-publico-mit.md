@@ -16,7 +16,7 @@ O Nexum deve poder ser publicado, e o código que ele reaproveita (o OpenMU) usa
 ## Decisão
 
 - O código do Nexum usa a licença **MIT** ([LICENSE](../../LICENSE)).
-- O repositório foi pensado para ser **público**: nada pessoal, nenhum caminho do computador do dono, nenhum segredo, nenhum asset da Webzen.
+- O repositório foi pensado para ser **público**: nada pessoal, nenhum caminho do computador do dono, nenhum segredo, nenhum asset do MuMain.
 - Código de outros projetos só entra com licença compatível com a MIT e com o aviso da licença junto do arquivo. O OpenMU é a fonte principal.
 - Bibliotecas com licença GPL não entram no jogo distribuído. Toda biblioteca fica registrada em [THIRD_PARTY.md](../THIRD_PARTY.md), e a checagem `structure` confere.
 

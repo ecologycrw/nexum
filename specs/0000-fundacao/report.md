@@ -55,7 +55,7 @@ A fatia implementa um único comportamento que vem do original: o ritmo de 25 ti
 - [x] Nenhum nome de variável, comentário ou estrutura copiado do MuMain.
 - [x] Constantes numéricas com a fonte citada numa spec: os 40 ms, os 25 ticks por segundo e os 5 ticks por quadro vêm da D-05, e a faixa de 8 ms do histograma vem da D-06. Os números do cartão de teste (640×480, as cores, os 4 pixels por tick) são escolhas da spec da fatia, não do original.
 - [x] Código ou XML do OpenMU com o aviso da licença MIT: não se aplica, porque nenhum código do OpenMU foi usado.
-- [x] Nenhum asset da Webzen no commit. A única imagem é o cartão de teste, desenhado pelo próprio Nexum.
+- [x] Nenhum asset do cliente MuMain no commit. A única imagem é o cartão de teste, desenhado pelo próprio Nexum.
 - [x] Lacunas levadas à central antes de implementar: não houve. O plano registra "Perguntas abertas para a central: nenhuma". O tratamento da pausa é uma decisão da engine, não do original.
 
 Na T15, a IA leu no GitHub o código do SDL 3.4.20 (`src/gpu/metal/SDL_gpu_metal.m` e `src/gpu/SDL_gpu.c`) para entender o estoque de buffers do Metal. O SDL é uma biblioteca externa, com a licença zlib, e não é código do original. Nada dele foi copiado.

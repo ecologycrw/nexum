@@ -37,5 +37,15 @@ def relative(root: Path, path: Path) -> str:
     return path.resolve().relative_to(root.resolve()).as_posix()
 
 
+def is_game_tool(where: str) -> bool:
+    """Whether a path relative to the root, with "/", lies inside Games/<Game>/Tools/, the tools of one game (ADR 0043).
+
+    The parts of the path are compared one by one and with the exact case. A shell pattern such as
+    "Games/*/Tools/*" would not do: its "*" also matches "/", and it would take in Games/<Game>/Private/Tools/.
+    """
+    parts = where.split("/")
+    return len(parts) > 3 and parts[0] == "Games" and bool(parts[1]) and parts[2] == "Tools"
+
+
 def read_text(path: Path) -> str:
     return path.read_text(encoding="utf-8", errors="replace")

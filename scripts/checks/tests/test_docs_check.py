@@ -133,7 +133,8 @@ class DocsCheckTests(TempRepositoryTest):
 
     def test_a_tagged_test_of_any_layer_is_a_proof(self) -> None:
         for path in ("Engine/Core/Tests/ATest.cpp", "Kit/GridRpg/Tests/ATest.cpp", "Games/MuOnline/Tests/ATest.cpp",
-                     "Tools/MuImport/Tests/ATest.cpp", "tests/architecture/ATest.cpp"):
+                     "Games/MuOnline/Tools/MuImport/Tests/ATest.cpp", "Tools/VisualProof/Tests/ATest.cpp",
+                     "tests/architecture/ATest.cpp"):
             with self.subTest(path=path):
                 self.spec("concluida", extra=("tasks.md",))
                 self.report("| CA-01 | test |\n")
@@ -152,6 +153,104 @@ class DocsCheckTests(TempRepositoryTest):
         self.report("| CA-01 | test |\n")
         self.write("Engine/Core/Tests/ATest.cpp", 'TEST_CASE("[0002-CA-01] it works") {}\n')
         self.assert_refused(self.run_check(), "has no proof")
+
+    def assert_proof(self, path: str, content: str) -> None:
+        self.spec("concluida", extra=("tasks.md",))
+        self.report("| CA-01 | test |\n")
+        self.write(path, content)
+        self.assertEqual(self.run_check(), [])
+        (self.root / path).unlink()
+
+    def assert_no_proof(self, path: str, content: str) -> None:
+        self.spec("concluida", extra=("tasks.md",))
+        self.report("| CA-01 | test |\n")
+        self.write(path, content)
+        self.assert_refused(self.run_check(), "CA-01 has no proof: no test tagged [0001-CA-01]")
+        (self.root / path).unlink()
+
+    def test_a_python_test_that_opens_its_docstring_with_the_tag_is_a_proof(self) -> None:
+        """[0003-CA-04] The Python tests of each test folder, the checks' own included (P-0024)."""
+        method = 'import unittest\n\nclass A(unittest.TestCase):\n    def test_it_works(self):\n        """{}"""\n'
+        for path in ("scripts/checks/tests/test_a.py", "tests/hooks/test_a.py", "Tools/PacketGen/Tests/test_a.py",
+                     "Games/MuOnline/Tools/MuImport/Tests/test_a.py"):
+            with self.subTest(path=path):
+                self.assert_proof(path, method.format("[0001-CA-01] It works.\n\n        More words."))
+        for docstring in ("[0001-CA-01]", "\n        [0001-CA-01] Its text starts on the second line.\n        "):
+            with self.subTest(docstring=docstring):
+                self.assert_proof("tests/hooks/test_a.py", method.format(docstring))
+        functions = ('def test_it_works():\n    """[0001-CA-01] A test outside a class."""\n',
+                     'async def test_it_works():\n    """[0001-CA-01] An asynchronous test."""\n')
+        for function in functions:
+            with self.subTest(function=function):
+                self.assert_proof("tests/hooks/test_a.py", function)
+
+    def test_a_tag_in_an_example_of_a_python_test_is_not_a_proof(self) -> None:
+        """[0003-CA-04] Only the docstring of a test counts: the tests of the checks write tags in their examples."""
+        examples = {
+            "a string": 'def test_it_works():\n    write("A.cpp", \'TEST_CASE("[0001-CA-01] x") {}\')\n',
+            "a string first": 'def test_it_works():\n    x = "[0001-CA-01]"\n',
+            "a second string": 'def test_it_works():\n    """It works."""\n    """[0001-CA-01] Not a docstring."""\n',
+            "a comment": "def test_it_works():\n    # [0001-CA-01]\n    pass\n",
+            "a docstring that does not open with it": 'def test_it_works():\n    """It works, [0001-CA-01]."""\n',
+            "a docstring of the module": '"""[0001-CA-01] The module."""\n\ndef test_it_works():\n    pass\n',
+            "a docstring of the class": 'class TestA:\n    """[0001-CA-01] The class."""\n',
+            "a function that is not a test": 'def helper():\n    """[0001-CA-01] A helper."""\n',
+            "a broken tag": 'def test_it_works():\n    """[0001-CA-1] It works."""\n',
+        }
+        for case, content in examples.items():
+            with self.subTest(case=case):
+                self.assert_no_proof("scripts/checks/tests/test_a.py", content)
+
+    def test_a_cmake_test_with_the_tag_in_a_comment_of_its_own_is_a_proof(self) -> None:
+        """[0003-CA-04] The CMake scripts of the test folders, such as the integration tests (P-0024)."""
+        script = "# Runs the program and checks what it writes.\n{}\nexecute_process(COMMAND x)\n"
+        for path in ("tests/integration/openmu/CheckA.cmake", "Engine/Core/Tests/CheckA.cmake"):
+            with self.subTest(path=path):
+                self.assert_proof(path, script.format("# [0001-CA-01]"))
+        for comment in ("#[0001-CA-01]", "    #   [0001-CA-01]   ", 'message("a # b") # [0001-CA-01]',
+                        "#[[ The bracket comment ends here. ]]\n# [0001-CA-01]"):
+            with self.subTest(comment=comment):
+                self.assert_proof("tests/support/CheckA.cmake", script.format(comment))
+
+    def test_a_tag_in_an_example_of_a_cmake_test_is_not_a_proof(self) -> None:
+        """[0003-CA-04] Only a comment with the tag alone counts, and never the text of a string or a bracket."""
+        examples = {
+            "a string": 'message("[0001-CA-01]")\n',
+            "a comment inside a string": 'set(expected "line one\n# [0001-CA-01]\nline three")\n',
+            "an escaped quote": 'set(expected "a \\" quote\n# [0001-CA-01]\n")\n',
+            "a bracket argument": "set(expected [[\n# [0001-CA-01]\n]])\n",
+            "a bracket argument with a level": "set(expected [==[\n]]\n# [0001-CA-01]\n]==])\n",
+            "a bracket comment": "#[[\n# [0001-CA-01]\n]]\n",
+            "a bracket comment with a level": "#[=[\n]]\n# [0001-CA-01]\n]=]\n",
+            "a comment with more words": "# [0001-CA-01] The seed that fails on purpose.\n",
+            "a comment that cites it": "# Proves [0001-CA-01].\n",
+        }
+        for case, content in examples.items():
+            with self.subTest(case=case):
+                self.assert_no_proof("tests/support/CheckA.cmake", content)
+
+    def test_only_the_python_and_cmake_tests_of_the_test_folders_count(self) -> None:
+        """[0003-CA-04] Scripts outside tests/, Tests/ and scripts/checks/tests/ are not tests (P-0024)."""
+        python = 'def test_it_works():\n    """[0001-CA-01] It works."""\n'
+        for path in ("scripts/checks/test_a.py", "scripts/test_a.py", "Tools/PacketGen/Private/test_a.py",
+                     "Games/MuOnline/Tools/MuImport/Private/test_a.py", "docs/tests/test_a.py"):
+            with self.subTest(path=path):
+                self.assert_no_proof(path, python)
+        for path in ("Games/MuOnline/App/CheckA.cmake", "Engine/Debug/A.cmake", "cmake/A.cmake"):
+            with self.subTest(path=path):
+                self.assert_no_proof(path, "# [0001-CA-01]\n")
+
+    def test_a_python_test_that_cannot_be_read_is_refused(self) -> None:
+        """[0003-CA-04] A test file the ast module cannot read is reported, never skipped in silence."""
+        self.spec("aprovada")
+        self.write("tests/hooks/test_a.py", 'def test_it_works(:\n    """[0001-CA-01] It works."""\n')
+        self.assert_refused(self.run_check(), "tests/hooks/test_a.py: the tags of its tests cannot be read")
+
+    def test_a_python_file_outside_the_test_folders_is_not_read(self) -> None:
+        """[0003-CA-04] Only the test folders are read: a broken script elsewhere is not a matter of this check."""
+        self.spec("aprovada")
+        self.write("scripts/a.py", "def broken(:\n")
+        self.assertEqual(self.run_check(), [])
 
     def test_a_manual_verification_is_a_proof(self) -> None:
         self.spec("concluida", extra=("tasks.md",))

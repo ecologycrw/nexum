@@ -6,6 +6,9 @@ from support import TempRepositoryTest
 from nexum_checks import structure_check
 
 CORE = "Engine/Core"
+GAME = "Games/MuOnline"
+TOOL = "Games/MuOnline/Tools/MuImport"
+ROOT_TOOL = "Tools/Importer"
 
 
 class StructureCheckTests(TempRepositoryTest):
@@ -24,8 +27,18 @@ class StructureCheckTests(TempRepositoryTest):
         self.write(f"{where}/Public/{headers}/{name}.hpp", "")
         self.write(f"{where}/Tests/{name}Test.cpp", "")
 
-    def add_to_build(self, *modules: str) -> None:
-        self.write("CMakeLists.txt", "".join(f"add_subdirectory({module})\n" for module in (CORE, *modules)))
+    def add_to_build(self, *modules: str, tools: tuple[str, ...] = ()) -> None:
+        text = "".join(f"add_subdirectory({module})\n" for module in (CORE, *modules))
+        if tools:
+            text += "if(NEXUM_AUTHORING)\n" + "".join(f"    add_subdirectory({tool})\n" for tool in tools) + "endif()\n"
+        self.write("CMakeLists.txt", text)
+
+    def game_tool(self, where: str = TOOL, headers: str = "MuImport") -> None:
+        self.module(GAME, "Mu", "ModuleIdentity")
+        self.write(f"{where}/CMakeLists.txt", "add_subdirectory(Tests)\n")
+        self.write(f"{where}/Private/App/Main.cpp", "")
+        self.write(f"{where}/Public/{headers}/Formats/ModelFile.hpp", "")
+        self.write(f"{where}/Tests/ModelFileTest.cpp", "")
 
     def test_a_valid_repository_has_no_findings(self) -> None:
         self.assertEqual(structure_check.run(self.root), [])
@@ -90,17 +103,105 @@ class StructureCheckTests(TempRepositoryTest):
         self.assert_refused(structure_check.run(self.root), "Public/Mu")
 
     def test_a_tool_needs_private_code_and_tests_but_no_public_headers(self) -> None:
-        self.write("Tools/MuImport/CMakeLists.txt", "add_subdirectory(Tests)\n")
-        self.write("Tools/MuImport/Private/Main.cpp", "")
-        self.write("Tools/MuImport/Tests/ImporterTest.cpp", "")
-        self.add_to_build("Tools/MuImport")
+        self.write(f"{ROOT_TOOL}/CMakeLists.txt", "add_subdirectory(Tests)\n")
+        self.write(f"{ROOT_TOOL}/Private/Main.cpp", "")
+        self.write(f"{ROOT_TOOL}/Tests/ImporterTest.cpp", "")
+        self.add_to_build(tools=(ROOT_TOOL,))
         self.assertEqual(structure_check.run(self.root), [])
 
     def test_a_tool_without_tests_is_refused(self) -> None:
-        self.write("Tools/MuImport/CMakeLists.txt", "")
-        self.write("Tools/MuImport/Private/Main.cpp", "")
-        self.add_to_build("Tools/MuImport")
+        self.write(f"{ROOT_TOOL}/CMakeLists.txt", "")
+        self.write(f"{ROOT_TOOL}/Private/Main.cpp", "")
+        self.add_to_build(tools=(ROOT_TOOL,))
         self.assert_refused(structure_check.run(self.root), "needs tests")
+
+    def test_a_tool_of_a_game_follows_the_layout_of_the_modules(self) -> None:
+        """[0003-CA-01] Games/<Game>/Tools/<Tool>: Private, Public/<Tool>, tests and the entry in the build."""
+        self.game_tool()
+        self.add_to_build(GAME, tools=(TOOL,))
+        self.assertEqual(structure_check.run(self.root), [])
+
+    def test_a_tool_of_a_game_with_a_wrong_layout_is_refused(self) -> None:
+        """[0003-CA-01] Each part of the layout is checked, with the exact reason."""
+        cases = (
+            (lambda: shutil.rmtree(self.root / f"{TOOL}/Public"), "public headers must live in Public/MuImport"),
+            (lambda: shutil.rmtree(self.root / f"{TOOL}/Private"), "the module needs a Private folder"),
+            (lambda: shutil.rmtree(self.root / f"{TOOL}/Tests"), "the module needs tests in its Tests folder"),
+            (lambda: (self.root / f"{TOOL}/CMakeLists.txt").unlink(), "the module needs a CMakeLists.txt"),
+            (lambda: self.add_to_build(GAME), "the module is not added to the top-level CMakeLists.txt"),
+        )
+        for damage, reason in cases:
+            with self.subTest(reason=reason):
+                self.game_tool()
+                self.add_to_build(GAME, tools=(TOOL,))
+                damage()
+                self.assertIn(f"[structure] {TOOL}: {reason}", self.messages(structure_check.run(self.root)))
+                shutil.rmtree(self.root / TOOL)
+
+    def test_a_tool_of_a_game_named_against_the_rules_is_refused(self) -> None:
+        """[0003-CA-01] The name of a tool of a game is PascalCase, like every module."""
+        self.game_tool("Games/MuOnline/Tools/mu_import", "mu_import")
+        self.add_to_build(GAME, tools=("Games/MuOnline/Tools/mu_import",))
+        self.assertEqual(self.message_list(structure_check.run(self.root)),
+                         ["[structure] Games/MuOnline/Tools/mu_import: modules must be named in PascalCase"])
+
+    def test_the_headers_of_a_tool_of_a_game_live_in_a_folder_named_after_it(self) -> None:
+        """[0003-CA-01] Public/<Tool>/, as in the ADR 0022."""
+        self.game_tool(headers="Mu")
+        self.add_to_build(GAME, tools=(TOOL,))
+        self.assertEqual(self.message_list(structure_check.run(self.root)),
+                         [f"[structure] {TOOL}: public headers must live in Public/MuImport"])
+
+    def test_folders_that_only_resemble_the_tools_of_a_game_are_part_of_the_game(self) -> None:
+        """[0003-CA-01] Games/<Game>/Private/Tools/ is a folder of the game, not a tool to check."""
+        self.module(GAME, "Mu", "ModuleIdentity")
+        self.write(f"{GAME}/Private/Tools/Helper.cpp", "")
+        self.add_to_build(GAME)
+        self.assertEqual(structure_check.run(self.root), [])
+
+    def test_every_tool_enters_the_build_only_inside_the_authoring_block(self) -> None:
+        """[0003-CA-01] No tool of either folder enters the player build (INV-02, ADR 0043)."""
+        self.game_tool()
+        self.write(f"{ROOT_TOOL}/CMakeLists.txt", "add_subdirectory(Tests)\n")
+        self.write(f"{ROOT_TOOL}/Private/Main.cpp", "")
+        self.write(f"{ROOT_TOOL}/Tests/ImporterTest.cpp", "")
+        accepted = (
+            f"if(NEXUM_AUTHORING)\n  add_subdirectory({ROOT_TOOL})\n  add_subdirectory({TOOL})\nendif()\n",
+            f"IF( NEXUM_AUTHORING )\n  if(WIN32)\n    add_subdirectory( {ROOT_TOOL} )\n  endif()\n"
+            f'  add_subdirectory("{TOOL}")\nendif()\n',
+            f"if(NEXUM_AUTHORING) # the tools\n  add_subdirectory({ROOT_TOOL})\nendif()\n"
+            f"if(NEXUM_AUTHORING)\n  add_subdirectory({TOOL})\nendif()\n",
+        )
+        for block in accepted:
+            with self.subTest(block=block):
+                self.write("CMakeLists.txt", f"add_subdirectory({CORE})\nadd_subdirectory({GAME})\n{block}")
+                self.assertEqual(structure_check.run(self.root), [])
+        refused = (
+            f"add_subdirectory({TOOL})\nif(NEXUM_AUTHORING)\n  add_subdirectory({ROOT_TOOL})\nendif()\n",
+            f"if(NEXUM_AUTHORING)\n  add_subdirectory({ROOT_TOOL})\nendif()\nadd_subdirectory({TOOL})\n",
+            f"if(NEXUM_AUTHORING)\n  add_subdirectory({ROOT_TOOL})\nelse()\n  add_subdirectory({TOOL})\nendif()\n",
+            f"if(NOT NEXUM_AUTHORING)\n  add_subdirectory({TOOL})\nendif()\n"
+            f"if(NEXUM_AUTHORING)\n  add_subdirectory({ROOT_TOOL})\nendif()\n",
+            f"if(WIN32)\n  add_subdirectory({TOOL})\nendif()\nif(NEXUM_AUTHORING)\n  add_subdirectory({ROOT_TOOL})\nendif()\n",
+            f"if(NEXUM_AUTHORING)\n  add_subdirectory({ROOT_TOOL})\n  add_subdirectory({TOOL})\nendif()\n"
+            f"add_subdirectory({TOOL})\n",
+            f"if(NEXUM_AUTHORING)\n  add_subdirectory({ROOT_TOOL})\nelseif(WIN32)\n  add_subdirectory({TOOL})\nendif()\n",
+        )
+        for block in refused:
+            with self.subTest(block=block):
+                self.write("CMakeLists.txt", f"add_subdirectory({CORE})\nadd_subdirectory({GAME})\n{block}")
+                self.assertEqual(self.message_list(structure_check.run(self.root)),
+                                 [f"[structure] {TOOL}: the tool enters the build outside the if(NEXUM_AUTHORING) "
+                                  "block: no tool enters the player build (INV-02)"])
+        self.write("CMakeLists.txt",
+                   f"add_subdirectory({CORE})\nadd_subdirectory({GAME})\nadd_subdirectory({ROOT_TOOL})\n"
+                   f"if(NEXUM_AUTHORING)\n  add_subdirectory({TOOL})\nendif()\n")
+        self.assertEqual(self.message_list(structure_check.run(self.root)),
+                         [f"[structure] {ROOT_TOOL}: the tool enters the build outside the if(NEXUM_AUTHORING) "
+                          "block: no tool enters the player build (INV-02)"])
+
+    def message_list(self, findings: list) -> list[str]:
+        return [str(finding) for finding in findings]
 
     def test_a_module_must_be_added_to_the_build(self) -> None:
         self.write("CMakeLists.txt", "")
@@ -158,7 +259,7 @@ class StructureCheckTests(TempRepositoryTest):
         self.assert_refused(structure_check.run(self.root), "Test.cpp")
 
     def test_files_of_the_original_game_are_refused_anywhere(self) -> None:
-        for path in ("Content/Player.bmd", "Content/Grass.OZJ", "docs/sample.ozt", "Tools/MuImport/Tests/Light.ozb",
+        for path in ("Content/Player.bmd", "Content/Grass.OZJ", "docs/sample.ozt", f"{TOOL}/Tests/Light.ozb",
                      "Content/World1/EncTerrain1.att", "Content/World1/EncTerrain1.map", "Content/terrain1.att",
                      "Content/TerrainHeight.OZB"):
             with self.subTest(path=path):

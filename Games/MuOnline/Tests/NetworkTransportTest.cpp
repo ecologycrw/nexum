@@ -129,16 +129,24 @@ TEST_CASE("[0001-CA-07] the network transport takes the session from the Connect
     gameServer->CloseClient();
     REQUIRE(run.DeliverEvents(1));
     CHECK(run.session.State() == SessionState::Disconnected);
-    CHECK(run.session.Failure().starts_with("the connection to the Game Server closed: "));
+    CHECK(run.session.Failure() ==
+          "the connection to the Game Server closed: the server closed the connection");
 }
 
 TEST_CASE("[0001-CA-07] a Connect Server that refuses the connection ends the session with the reason") {
     const auto connectServer = StartServer();
+    // The port is taken before the server stops listening: after that, the server has no port, and a session
+    // with the port 0 never tries to connect.
+    const std::uint16_t port = connectServer->Port();
     connectServer->StopListening();
-    Run run(connectServer->Port());
+    Run run(port);
 
     run.session.Start(kNow);
     REQUIRE(run.DeliverEvents(1));
     CHECK(run.session.State() == SessionState::Disconnected);
-    CHECK(run.session.Failure().starts_with("the connection to the Connect Server closed: "));
+    MESSAGE(run.session.Failure());
+    // After the address, the reason is the text of the system, which changes from one system to another.
+    CHECK(run.session.Failure().starts_with(
+        "the connection to the Connect Server closed: could not connect to 127.0.0.1:" +
+        std::to_string(port) + ": "));
 }

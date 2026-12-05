@@ -145,20 +145,14 @@ registra com os motivos e o custo.
 
 **Os motivos, em ordem de peso:**
 
-1. **Jurídico.** O MuMain não tem arquivo de licença e é um fork das fontes do cliente Season 5.2
-   publicadas por terceiros. O próprio README o descreve assim (`Client/README.md:5-6`), e não há
-   `LICENSE` em `Client/`. Tudo o que for construído **dentro** dele herda essa origem. Uma engine
-   escrita do zero, a partir de descrições de comportamento, não herda.
-   - **Interpretação:** este é o argumento mais forte para o Caminho B, e a versão original da spec
-     não o citava.
-2. **Arquitetural.** O MuMain tem cerca de 450 mil linhas. Cerca de 17% delas estão nos arquivos
+1. **Arquitetural.** O MuMain tem cerca de 450 mil linhas. Cerca de 17% delas estão nos arquivos
    `Zzz*` herdados do original: só o `WSclient.cpp` tem 15.750 linhas e 1.384 `case`. O fator de FPS
    aparece 3.043 vezes em 63 arquivos (contagens no código, `C/Engine/AI/ZzzAI.cpp:835`).
    - **Interpretação:** acoplar uma engine moderna aos poucos dentro do MuMain significaria seguir as
      regras dele (o fator por frame, as globais, a ordem do desenho) enquanto se tenta trocá-las. O
      próprio MuMain mostra o custo disso: separar o desenho do estado levou cinco etapas de trabalho,
      e a última ainda está planejada (`CD/adr/0003-draw-does-not-change-game-state.md:72-79`).
-3. **Aprendizado e controle.** O objetivo do usuário é dominar a construção de um cliente otimizado
+2. **Aprendizado e controle.** O objetivo do usuário é dominar a construção de um cliente otimizado
    ou de uma engine moderna. O Caminho C (por exemplo, Godot com extensão C++) daria editor, render e
    UI prontos, mas tiraria justamente a parte que se quer aprender e controlar.
 
@@ -215,7 +209,7 @@ Resumo das mudanças grandes. A tabela completa, item a item, está no Apêndice
 | Status do documento | "Aprovado / Especificação Mestre" | "Proposta para revisão" | Os fatos não tinham fonte e parte deles estava errada |
 | Fronteira engine × jogo | Duas camadas, com sistemas de MU no núcleo | Três camadas (engine, kit do gênero, módulo MU) | Resolve a contradição entre "a engine não sabe o que é MU" e "sistemas de MU no núcleo" |
 | Threads | Laço único (4.1) **e** simulação em thread própria (4.8.1) | Uma decisão: tick fixo na thread principal; rede e carregamento em threads auxiliares | Os dois modelos se contradiziam |
-| Arquivos originais | Leitores de `.bmd`/`.ozj` dentro do runtime | Conversão offline (`muimport`) para formatos próprios | Engine neutra de verdade, carga mais rápida, separação jurídica |
+| Arquivos originais | Leitores de `.bmd`/`.ozj` dentro do runtime | Conversão offline (`muimport`) para formatos próprios | Engine neutra de verdade, carga mais rápida |
 | Rede | Portas, códigos e formato de item errados; anti-speedhack descrito errado | Contrato completo e conferido: dialeto 106.3, item estendido, ping, aviso de pronto, ordem, época | Auditoria (Parte I.13) |
 | Editor | Qt 6 com plugins em DLL, desde o início | Modo de autoria em ImGui dentro da engine; Qt e plugins adiados | O MuMain prova que ImGui basta; DLL C++ tem ABI frágil |
 | Render | GBuffer ou forward indefinido; render graph | Forward, pipeline fixa de passes, Classic em espaço gama | O conteúdo é aditivo e transparente; a paridade exige espaço gama |
@@ -1006,7 +1000,7 @@ não se apaga.
 | D-17 | Segurança | Modelo honesto: o servidor é a única defesa; nada de falsas garantias no cliente |
 | D-18 | Configuração e diagnóstico | Pasta do usuário via SDL, JSON versionado, logs por categoria, profiler |
 | D-19 | Convenções | Z para cima, unidades do MU, graus em dados, radianos no código, UTF-8 |
-| D-20 | Conteúdo original | Nada da Webzen no repositório; o usuário aponta a própria instalação |
+| D-20 | Conteúdo original | Nada do MuMain no repositório público; o dev offline aponta a própria instalação para converter os formatos e os entrega já com os formatos da engine |
 
 ## D-01 — Caminho B: engine do zero, em sala limpa
 
@@ -1018,8 +1012,7 @@ não se apaga.
 | **B** | Engine própria |
 | **C** | Engine pronta (Godot, Unreal, O3DE...) mais um módulo MU |
 
-O MuMain não tem licença e deriva de fontes publicadas por terceiros (`Client/README.md:5-6`). O usuário
-considera o Caminho A inviável ("acoplar uma engine aos poucos dentro do MuMain seria terrível") e
+O usuário considera o Caminho A inviável ("acoplar uma engine aos poucos dentro do MuMain seria terrível") e
 aceita o custo do B.
 
 **Decisão.** Caminho B. A implementação segue o **processo de sala limpa**:
@@ -1036,9 +1029,9 @@ aceita o custo do B.
 
 | Caminho | Por que não |
 |---|---|
-| **A**, evoluir o MuMain | Herda a origem sem licença; obriga a seguir o fator por frame, as globais e a ordem de desenho enquanto se tenta trocá-los |
+| **A**, evoluir o MuMain | Obriga a seguir o fator por frame, as globais e a ordem de desenho enquanto se tenta trocá-los |
 | **C**, Godot com GDExtension em C++ | Ganharia editor, UI e render prontos, mas perderia o controle e o aprendizado que são o objetivo; e o visual clássico exigiria lutar contra o pipeline da engine |
-| **Híbrido**, aproveitar partes do MuMain (o renderer, por exemplo) | Mesmo problema jurídico do A |
+| **Híbrido**, aproveitar partes do MuMain (o renderer, por exemplo) | As partes aproveitadas trazem junto o fator por frame, as globais e a ordem de desenho do MuMain, como no A |
 
 **Consequências**
 
@@ -1383,7 +1376,7 @@ clássico. Forward+ ou clustered: desnecessário com a grade de luz.
    permite, para não esbarrar no balde de 5 fichas do servidor (I.13.12).
 
 **Alternativas.** Reusar a biblioteca .NET de pacotes do OpenMU por NativeAOT, como faz o MuMain. É
-juridicamente possível (MIT), mas traz o runtime .NET para dentro de um projeto C++. Fica como plano
+possível (MIT), mas traz o runtime .NET para dentro de um projeto C++. Fica como plano
 de reserva se o gerador atrasar.
 
 **Consequências.** O gerador de código vira uma peça do M2. Os vetores de teste do OpenMU validam o
@@ -1447,8 +1440,8 @@ para o jogo: não serve para UI temática. UI própria: trabalho demais.
 
 - O áudio 3D com 4 barramentos já na base, como na versão original. Ele muda a experiência original e
   não é paridade.
-- **Catálogo:** copiar ou converter os JSONs do MuMain (ele não declara licença, e converter o formato não
-  muda a origem) ou montar tudo só ouvindo o jogo (lento, e sons raros podem ficar de fora).
+- **Catálogo:** copiar ou converter os JSONs do MuMain (eles trazem os nomes e a estrutura do MuMain,
+  e a sala limpa pede JSONs próprios só com as ações necessárias) ou montar tudo só ouvindo o jogo (lento, e sons raros podem ficar de fora).
 - **Vorbis:** usar o `stb_vorbis` desde o início. Ele leu as 3 músicas, mas a versão 1.22, usada no
   laboratório, aparece como afetada na
   [CVE-2023-45676](https://www.incibe.es/en/incibe-cert/early-warning/vulnerabilities/cve-2023-45676). A
@@ -1547,9 +1540,7 @@ MuMain.
   - **outros jogadores:** cada personagem calcula a própria velocidade, e uma opção define de quem são os
     atributos usados. A escolha final sai do teste no laboratório, antes do fim do M4.
 - **Sala limpa:** os JSONs próprios têm só as ações necessárias, com os **números** delas e nomes
-  próprios, e nunca com nomes de variáveis do MuMain (Apêndice E). Citar a fonte não garante que copiar
-  centenas de valores seja juridicamente seguro. **Recomendação:** consultar um advogado antes de
-  distribuir o Nexum.
+  próprios, e nunca com nomes de variáveis do MuMain (Apêndice E).
 - **Formato:** JSON legível no repositório de conteúdo e no cache. Um binário compacto só se a
   medição de carga pedir.
 - **Regra de ouro** (o comportamento já adotado pelo MuMain, I.14): vai para dados o que alguém teria
@@ -1584,7 +1575,7 @@ regras (criaria quase uma linguagem de programação dentro do JSON).
 **Decisão.**
 
 - **Pasta do usuário** via `SDL_GetPrefPath`, com nomes **nossos** de organização e aplicativo, por
-  exemplo `SDL_GetPrefPath("Nexum", "MuClient")` (não "Webzen" nem "OpenMU", para não confundir com
+  exemplo `SDL_GetPrefPath("Nexum", "MuClient")` (não "OpenMU", para não confundir com
   produtos de terceiros).
   - **Fato:** no Linux essa pasta fica em `~/.local/share/...` (`C/Core/Platform/Adapters/UserFolderSdl.cpp:11-12`).
     A versão original dizia `~/.config`.
@@ -1617,7 +1608,7 @@ regras (criaria quase uma linguagem de programação dentro do JSON).
 
 **Decisão.**
 
-- **Nada da Webzen no repositório:** nem modelos, nem texturas, nem sons, nem tabelas de dados, nem
+- **Nada do MuMain no repositório público:** nem modelos, nem texturas, nem sons, nem tabelas de dados, nem
   imagens de referência com a arte do jogo.
 - O usuário aponta o `muimport` para a **própria instalação**. O cache convertido fica na máquina dele.
 - O repositório tem **conteúdo de teste próprio** (malhas simples, texturas geradas, um mapa pequeno),
@@ -1713,7 +1704,7 @@ Nexum/                         (raiz do repositório)
 │   ├── packetgen/        gerador do codec a partir dos XML do OpenMU
 │   ├── capture-replay/   gravação e reprodução de sessões (.mucap)
 │   └── parity/           cenas de referência e comparação de imagens
-├── Content/              conteúdo próprio de teste (sem nada da Webzen)
+├── Content/              conteúdo próprio de teste
 └── tests/                testes por módulo + fuzzers
 ```
 
@@ -3137,7 +3128,7 @@ Antes de cada commit que implementa comportamento do MU:
       pacotes e campos de formato** do jogo podem aparecer, porque são o objeto de estudo.
 - [ ] Constantes numéricas (tamanhos, offsets, tempos) vêm de uma spec, com a fonte citada lá.
 - [ ] Se usei código ou XML do **OpenMU**, mantive o aviso da licença MIT.
-- [ ] Nenhum asset da Webzen entrou no commit (modelos, texturas, sons, tabelas, imagens de referência).
+- [ ] Nenhum asset do cliente do MuMain entrou no commit (modelos, texturas, sons, tabelas, imagens de referência).
 - [ ] Quando a spec não bastou, voltei ao `/investigar`, registrei o achado e atualizei a spec antes de
       implementar.
 

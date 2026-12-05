@@ -6,6 +6,7 @@ nexum_add_library(nexum_platform
         Private/Application.cpp
         Private/FailureReports.cpp
         Private/FileBytes.cpp
+        Private/PathStatus.cpp
         Private/PlatformInfo.cpp
         Private/Png.cpp
         Private/SdlLogRoute.cpp

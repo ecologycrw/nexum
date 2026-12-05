@@ -58,6 +58,50 @@ constexpr std::size_t kHeightOffset = 20;
     return value;
 }
 
+// Every chunk after the signature, from the same specification (section 5.3): the length of its data, a
+// big-endian number of 4 bytes, then its type (4 bytes), the data and a CRC of 4 bytes. The last chunk is
+// IEND.
+constexpr std::size_t kChunkLengthSize = 4;
+constexpr std::size_t kChunkStartSize = 8;
+constexpr std::uint64_t kChunkCrcSize = 4;
+constexpr std::array<std::byte, 4> kEndChunkType{std::byte{0x49}, std::byte{0x45}, std::byte{0x4E},
+                                                 std::byte{0x44}};
+
+// SDL asks for memory by the length that a chunk declares, before it sees whether the data is there: a file
+// of 84 bytes whose second IDAT chunk declared 1 GiB made it ask for 2 GiB (found by the fuzzing of this
+// reader). So the chunks are walked first, reading only the length and the type of each, and a file with a
+// chunk that does not fit in the bytes left, or that ends before IEND, is refused. After that, the data of
+// the chunks that SDL keeps is never much larger than the file.
+[[nodiscard]] core::Result<void> CheckChunks(SDL_IOStream* stream, const std::string& file) {
+    const Sint64 size = SDL_GetIOSize(stream);
+    if (size < 0) {
+        return core::MakeError("could not read the PNG file " + file + ": " + SDL_GetError());
+    }
+    const auto end = static_cast<std::uint64_t>(size);
+    std::uint64_t position = kSignature.size();
+    std::array<std::byte, kChunkStartSize> start{};
+    const std::span<const std::byte> chunk(start);
+    while (position <= end && end - position >= kChunkStartSize) {
+        if (SDL_SeekIO(stream, static_cast<Sint64>(position), SDL_IO_SEEK_SET) < 0 ||
+            SDL_ReadIO(stream, start.data(), start.size()) != start.size()) {
+            return core::MakeError("could not read the PNG file " + file + ": " + SDL_GetError());
+        }
+        const std::uint64_t length = ReadBigEndian(chunk, 0);
+        const std::uint64_t left = end - position - kChunkStartSize;
+        if (length + kChunkCrcSize > left) {
+            return core::MakeError("the PNG file " + file + " has a chunk at byte " +
+                                   std::to_string(position) + " that declares " + std::to_string(length) +
+                                   " bytes, but only " + std::to_string(left) +
+                                   " bytes follow its type, the CRC of 4 bytes included");
+        }
+        if (std::ranges::equal(kEndChunkType, chunk.subspan(kChunkLengthSize))) {
+            return {};
+        }
+        position += kChunkStartSize + length + kChunkCrcSize;
+    }
+    return core::MakeError("the PNG file " + file + " ends before its IEND chunk");
+}
+
 // Locks the pixels of a surface while they are read or written, when the surface needs it.
 class SurfaceLock {
 public:
@@ -93,6 +137,12 @@ private:
                                " pixels; an image must be between 1 and " + std::to_string(kMaxPngSide) +
                                " pixels on each side");
     }
+    if (const auto chunks = CheckChunks(stream.get(), file); !chunks) {
+        return tl::unexpected(chunks.error());
+    }
+    if (SDL_SeekIO(stream.get(), 0, SDL_IO_SEEK_SET) != 0) {
+        return core::MakeError("could not read the PNG file " + file + ": " + SDL_GetError());
+    }
     const Surface loaded{SDL_LoadPNG_IO(stream.release(), true)};
     if (!loaded) {
         return core::MakeError("could not read the PNG file " + file + ": " + SDL_GetError());
@@ -122,6 +172,38 @@ private:
         std::memcpy(line.data(), source + (row * pitch), line.size_bytes());
     }
     return core::Image::FromPixels(width, height, std::move(pixels));
+}
+
+// A surface of SDL with the pixels of the image, ready for SDL to write. An image outside the limit is
+// refused before any memory is asked for it.
+[[nodiscard]] core::Result<Surface> SurfaceOf(const core::Image& image, const std::string& file) {
+    const std::uint32_t width = image.Width();
+    const std::uint32_t height = image.Height();
+    if (!FitsTheLimit(width, height)) {
+        return core::MakeError("cannot write the PNG file " + file + ": the image is " +
+                               SizeText(width, height) + " pixels, and it must be between 1 and " +
+                               std::to_string(kMaxPngSide) + " pixels on each side");
+    }
+
+    Surface surface{
+        SDL_CreateSurface(static_cast<int>(width), static_cast<int>(height), SDL_PIXELFORMAT_RGBA32)};
+    if (!surface) {
+        return core::MakeError("could not prepare the PNG file " + file + ": " + SDL_GetError());
+    }
+    {
+        const SurfaceLock lock{surface.get()};
+        if (!lock.Locked()) {
+            return core::MakeError("could not prepare the PNG file " + file + ": " + SDL_GetError());
+        }
+        const std::span<const core::Rgba8> source = image.Pixels();
+        auto* destination = static_cast<std::byte*>(surface->pixels);
+        const auto pitch = static_cast<std::size_t>(surface->pitch);
+        for (std::size_t row = 0; row < height; ++row) {
+            const std::span<const core::Rgba8> line = source.subspan(row * width, width);
+            std::memcpy(destination + (row * pitch), line.data(), line.size_bytes());
+        }
+    }
+    return surface;
 }
 
 } // namespace
@@ -165,36 +247,39 @@ core::Result<core::Image> DecodePng(std::span<const std::byte> bytes) {
 
 core::Result<void> SavePng(const core::Image& image, const std::filesystem::path& path) {
     const std::string file = ToUtf8(path);
-    const std::uint32_t width = image.Width();
-    const std::uint32_t height = image.Height();
-    if (!FitsTheLimit(width, height)) {
-        return core::MakeError("cannot write the PNG file " + file + ": the image is " +
-                               SizeText(width, height) + " pixels, and it must be between 1 and " +
-                               std::to_string(kMaxPngSide) + " pixels on each side");
-    }
-
-    const Surface surface{
-        SDL_CreateSurface(static_cast<int>(width), static_cast<int>(height), SDL_PIXELFORMAT_RGBA32)};
+    const auto surface = SurfaceOf(image, file);
     if (!surface) {
-        return core::MakeError("could not prepare the PNG file " + file + ": " + SDL_GetError());
+        return tl::unexpected(surface.error());
     }
-    {
-        const SurfaceLock lock{surface.get()};
-        if (!lock.Locked()) {
-            return core::MakeError("could not prepare the PNG file " + file + ": " + SDL_GetError());
-        }
-        const std::span<const core::Rgba8> source = image.Pixels();
-        auto* destination = static_cast<std::byte*>(surface->pixels);
-        const auto pitch = static_cast<std::size_t>(surface->pitch);
-        for (std::size_t row = 0; row < height; ++row) {
-            const std::span<const core::Rgba8> line = source.subspan(row * width, width);
-            std::memcpy(destination + (row * pitch), line.data(), line.size_bytes());
-        }
-    }
-    if (!SDL_SavePNG(surface.get(), file.c_str())) {
+    if (!SDL_SavePNG(surface->get(), file.c_str())) {
         return core::MakeError("could not write the PNG file " + file + ": " + SDL_GetError());
     }
     return {};
+}
+
+core::Result<std::vector<std::byte>> EncodePng(const core::Image& image) {
+    const std::string file = "in memory";
+    const auto surface = SurfaceOf(image, file);
+    if (!surface) {
+        return tl::unexpected(surface.error());
+    }
+    // A stream of SDL that grows as it is written. Its memory belongs to it and goes away with it, so the
+    // bytes are copied out before it closes.
+    const Stream stream{SDL_IOFromDynamicMem()};
+    if (!stream) {
+        return core::MakeError("could not prepare the PNG file " + file + ": " + SDL_GetError());
+    }
+    if (!SDL_SavePNG_IO(surface->get(), stream.get(), false)) {
+        return core::MakeError("could not write the PNG file " + file + ": " + SDL_GetError());
+    }
+    const Sint64 size = SDL_GetIOSize(stream.get());
+    const auto* memory = static_cast<const std::byte*>(SDL_GetPointerProperty(
+        SDL_GetIOProperties(stream.get()), SDL_PROP_IOSTREAM_DYNAMIC_MEMORY_POINTER, nullptr));
+    if (size <= 0 || memory == nullptr) {
+        return core::MakeError("could not take the bytes of the PNG file " + file + ": " + SDL_GetError());
+    }
+    const std::span<const std::byte> written(memory, static_cast<std::size_t>(size));
+    return std::vector<std::byte>(written.begin(), written.end());
 }
 
 } // namespace nexum::platform

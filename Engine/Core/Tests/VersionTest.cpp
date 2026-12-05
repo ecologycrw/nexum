@@ -32,15 +32,31 @@ TEST_CASE("versions are ordered by major, then minor, then patch") {
 }
 
 TEST_CASE("invalid version text is refused with a reason") {
-    constexpr std::array<std::string_view, 12> kInvalidTexts{"",       "1",      "1.2",    "1.2.",
-                                                             ".1.2",   "1..2",   "a.b.c",  "1.2.3.4",
-                                                             "1.2.3 ", " 1.2.3", "-1.2.3", "1.2.99999999999"};
+    struct Invalid {
+        std::string_view text;
+        std::string_view reason;
+    };
+    // The reason names the part that failed and the text left from there on.
+    constexpr std::array<Invalid, 12> kInvalidTexts{{
+        {.text = "", .reason = "expected a number in the version, found ''"},
+        {.text = "1", .reason = "expected a dot in the version, found ''"},
+        {.text = "1.2", .reason = "expected a dot in the version, found ''"},
+        {.text = "1.2.", .reason = "expected a number in the version, found ''"},
+        {.text = ".1.2", .reason = "expected a number in the version, found '.1.2'"},
+        {.text = "1..2", .reason = "expected a number in the version, found '.2'"},
+        {.text = "a.b.c", .reason = "expected a number in the version, found 'a.b.c'"},
+        {.text = "1.2.3.4", .reason = "unexpected text after the version: '.4'"},
+        {.text = "1.2.3 ", .reason = "unexpected text after the version: ' '"},
+        {.text = " 1.2.3", .reason = "expected a number in the version, found ' 1.2.3'"},
+        {.text = "-1.2.3", .reason = "expected a number in the version, found '-1.2.3'"},
+        {.text = "1.2.99999999999", .reason = "expected a number in the version, found '99999999999'"},
+    }};
 
-    for (const std::string_view text : kInvalidTexts) {
-        CAPTURE(text);
-        const auto version = ParseVersion(text);
+    for (const Invalid& invalid : kInvalidTexts) {
+        CAPTURE(invalid.text);
+        const auto version = ParseVersion(invalid.text);
 
         REQUIRE_FALSE(version.has_value());
-        CHECK_FALSE(version.error().message.empty());
+        CHECK(version.error().message == invalid.reason);
     }
 }

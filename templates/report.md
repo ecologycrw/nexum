@@ -28,7 +28,7 @@ Seção obrigatória. A checklist de sala limpa, conferida para as tarefas que i
 - [ ] Nenhum nome de variável, comentário ou estrutura copiado do MuMain.
 - [ ] Constantes numéricas com a fonte citada numa spec.
 - [ ] Código ou XML do OpenMU com o aviso da licença MIT.
-- [ ] Nenhum asset da Webzen no commit.
+- [ ] Nenhum asset do MuMain no commit.
 - [ ] Lacunas levadas à central antes de implementar.
 
 ## O que você deve testar

@@ -264,7 +264,9 @@ TEST_CASE("[0001-CA-06] the outgoing queue refuses a message when it has no room
 TEST_CASE("a connection needs a host, a port and a codec") {
     CHECK(Connection::Open({"", 9}, std::make_unique<SizedCodec>()).error().message ==
           "a connection needs a host and a port");
-    CHECK_FALSE(Connection::Open({"127.0.0.1", 0}, std::make_unique<SizedCodec>()).has_value());
+    const auto withoutPort = Connection::Open({"127.0.0.1", 0}, std::make_unique<SizedCodec>());
+    REQUIRE_FALSE(withoutPort.has_value());
+    CHECK(withoutPort.error().message == "a connection needs a host and a port");
     CHECK(Connection::Open({"127.0.0.1", 9}, nullptr).error().message ==
           "a connection needs the codec of the game");
     nexum::net::ConnectionOptions small{"127.0.0.1", 9};

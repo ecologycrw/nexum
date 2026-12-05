@@ -17,7 +17,7 @@ A versão nova da spec ([D-12](../referencia/especificacao-engine-propria-caminh
 
 ## Decisão
 
-1. **`Games/MuOnline/Data/` guarda só JSON próprio:** os dados de animação ([ADR 0037](0037-dados-do-jogo-e-animacoes.md)) e o catálogo de sons ([ADR 0039](0039-audio-com-catalogo-proprio.md)), com as fontes. Código, arquivos da Webzen e JSONs do MuMain não entram nela.
+1. **`Games/MuOnline/Data/` guarda só JSON próprio:** os dados de animação ([ADR 0037](0037-dados-do-jogo-e-animacoes.md)) e o catálogo de sons ([ADR 0039](0039-audio-com-catalogo-proprio.md)), com as fontes. Código, arquivos e JSONs do cliente do MuMain não entram nela.
 2. **O código das regras segue o ADR 0022.** A área `Rules` fica em subpastas de `Public/` e `Private/`, e não em `Games/MuOnline/Rules/`.
 3. **A exceção vale só para o módulo MU.** O ADR 0022 continua valendo no resto e não é substituído.
 4. **A pasta nasce na fatia que precisar dela.** O plano dessa fatia define como o jogo carrega os dados pelo VFS.

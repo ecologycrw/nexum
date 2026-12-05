@@ -26,7 +26,7 @@ nexum_add_tests(muonline_tests
         TickReportTextTest.cpp
         TranslatorTest.cpp
         WorldViewTest.cpp
-    DEPS MuOnline nexum_test_log Nexum::NetTestServer)
+    DEPS MuOnline nexum_test_log nexum_test_paths Nexum::NetTestServer)
 # CA-07 of slice 2: the reference recording of the local OpenMU 0.10.1, which the replay tests read.
 target_compile_definitions(muonline_tests PRIVATE
     NEXUM_REFERENCE_RECORDING="${CMAKE_CURRENT_SOURCE_DIR}/Recordings/openmu-two-players.mucap")

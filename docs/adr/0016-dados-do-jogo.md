@@ -27,7 +27,7 @@ O cliente precisa de dados visuais (modelos, nomes, ícones) e de alguns dados p
 
 ## Consequências
 
-- Nenhuma tabela de dados da Webzen entra no repositório (INV-17).
+- Nenhuma tabela de dados do MuMain entra no repositório público (INV-17).
 
 ## Alternativas consideradas
 

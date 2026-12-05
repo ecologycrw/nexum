@@ -12,9 +12,12 @@
 #include <vector>
 
 #include "Nexum/Platform/FileBytes.hpp"
+#include "Nexum/TestSupport/Utf8Path.hpp"
 
 using nexum::platform::ReadFileBytes;
+using nexum::platform::ReadFileStart;
 using nexum::platform::WriteFileBytes;
+using nexum::test_support::Utf8;
 
 namespace {
 
@@ -43,14 +46,6 @@ void WriteWithTheLibrary(const std::filesystem::path& file, std::size_t size) {
     for (std::size_t index = 0; index < size; ++index) {
         output.put(static_cast<char>('a' + (index % 26)));
     }
-}
-
-std::string Utf8(const std::filesystem::path& path) {
-    std::string text;
-    for (const char8_t unit : path.u8string()) {
-        text.push_back(static_cast<char>(unit));
-    }
-    return text;
 }
 
 } // namespace
@@ -95,6 +90,32 @@ TEST_CASE("[0002-CA-03] a file larger than the limit is refused, and one of exac
     const auto read = ReadFileBytes(folder / "sixteen.bin", 16);
     REQUIRE_MESSAGE(read.has_value(), (read ? "" : read.error().message));
     CHECK(read->size() == 16);
+}
+
+TEST_CASE("[0003-CA-11] the start of a file is read, and a file shorter than it is read whole") {
+    const std::filesystem::path file = FreshFolder("start") / "bytes.bin";
+    const std::array<std::byte, 256> written = EveryByte();
+    REQUIRE(WriteFileBytes(file, written).has_value());
+
+    const auto start = ReadFileStart(file, 10);
+    REQUIRE_MESSAGE(start.has_value(), (start ? "" : start.error().message));
+    CHECK(std::ranges::equal(*start, std::span(written).first(10)));
+
+    const auto whole = ReadFileStart(file, 1000);
+    REQUIRE_MESSAGE(whole.has_value(), (whole ? "" : whole.error().message));
+    CHECK(std::ranges::equal(*whole, written));
+
+    const auto none = ReadFileStart(file, 0);
+    REQUIRE_MESSAGE(none.has_value(), (none ? "" : none.error().message));
+    CHECK(none->empty());
+}
+
+TEST_CASE("[0003-CA-11] reading the start of a file that does not exist gives an error with its path") {
+    const std::filesystem::path file = FreshFolder("missing_start") / "nothing.bin";
+    const auto read = ReadFileStart(file, 16);
+    REQUIRE_FALSE(read.has_value());
+    MESSAGE(read.error().message);
+    CHECK(read.error().message.starts_with("could not read the file " + Utf8(file) + ": "));
 }
 
 TEST_CASE("an empty file is read as no bytes, even with a limit of zero") {

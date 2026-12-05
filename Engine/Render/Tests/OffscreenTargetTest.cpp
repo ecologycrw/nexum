@@ -83,7 +83,9 @@ TEST_CASE("an offscreen target refuses an empty or oversized size") {
         CAPTURE(size.height);
         const auto target = OffscreenTarget::Create(gpu.device, size);
         REQUIRE_FALSE(target.has_value());
-        CHECK(target.error().message.starts_with("an offscreen target must be between 1 and 16384 pixels"));
+        CHECK(target.error().message ==
+              "an offscreen target must be between 1 and 16384 pixels on each side, not " +
+                  std::to_string(size.width) + "x" + std::to_string(size.height));
     }
 }
 

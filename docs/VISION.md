@@ -26,9 +26,8 @@ Primeiro, para o próprio dono: o objetivo é **dominar a construção de um cli
 
 Havia três caminhos: evoluir o MuMain por dentro (A), escrever uma engine própria (B) ou usar uma engine pronta (C). O Nexum é o **Caminho B** ([ADR 0001](adr/0001-caminho-b-sala-limpa.md)). Os motivos, em ordem de peso:
 
-1. **Jurídico.** O MuMain não tem licença e deriva de fontes publicadas por terceiros. Uma engine escrita do zero, a partir de descrições de comportamento, não herda essa origem.
-2. **Arquitetural.** Acoplar uma engine moderna aos poucos dentro do MuMain obrigaria a seguir as regras antigas dele enquanto se tenta trocá-las.
-3. **Aprendizado e controle.** Uma engine pronta daria editor, render e interface, mas tiraria justamente a parte que se quer aprender.
+1. **Arquitetural.** Acoplar uma engine moderna aos poucos dentro do MuMain obrigaria a seguir as regras antigas dele enquanto se tenta trocá-las.
+2. **Aprendizado e controle.** Uma engine pronta daria editor, render e interface, mas tiraria justamente a parte que se quer aprender.
 
 **O custo é assumido:** é o caminho mais caro. Ele é contido com fatias verticais curtas, reaproveitando o **conhecimento** da central (nunca o código do MuMain), reaproveitando o OpenMU (MIT) e adiando tudo o que não é necessário para jogar.
 
@@ -87,7 +86,6 @@ O que o SDL GPU 3.4.20, a versão adotada, exige em cada sistema (conferido no `
 - **Editor externo em Qt e plugins em DLL**, adiados ([ADR 0013](adr/0013-ferramentas-de-autoria-em-imgui.md)).
 - **Render graph e thread de simulação**, até que uma medição justifique.
 - **Reproduzir a sequência exata dos sorteios do original.** A distribuição importa; a sequência, não.
-- **Distribuir qualquer asset da Webzen, mesmo convertido.**
 
 ## Ainda não decidido
 

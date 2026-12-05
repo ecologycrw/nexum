@@ -1,0 +1,472 @@
+// The import of an installation (CA-11 of slice 3), in synthetic installations of content of the Nexum's own:
+// the results and the index that the check finds, the same bytes in two caches, nothing written again when
+// nothing changed, only what changed converted again, a result whose header gives another source or version
+// converted again too, the results that left removed, and only they, and an index or a link that would make
+// the import write or remove outside the cache refused before it does so.
+#include <algorithm>
+#include <chrono>
+#include <cstddef>
+#include <filesystem>
+#include <string>
+#include <string_view>
+#include <utility>
+#include <vector>
+
+#include <doctest/doctest.h>
+
+#include "InstallationFolder.hpp"
+#include "KnowledgeCenterTexture.hpp"
+#include "MuImport/App/Installation.hpp"
+#include "MuImport/App/InstallationCheck.hpp"
+#include "MuImport/App/InstallationImport.hpp"
+#include "MuImport/Convert/ConversionVersion.hpp"
+#include "MuImport/Convert/FileConversion.hpp"
+#include "MuImport/Formats/Texture/TextureFile.hpp"
+#include "MuImport/Output/CacheFolder.hpp"
+#include "Nexum/Assets/CacheIndex.hpp"
+#include "Nexum/Assets/Model.hpp"
+#include "Nexum/Core/Sha256.hpp"
+#include "Nexum/Platform/FileBytes.hpp"
+#include "SyntheticModel.hpp"
+
+namespace {
+
+namespace fs = std::filesystem;
+
+using Bytes = std::vector<std::byte>;
+using muimport::app::ImportInstallation;
+using muimport::app::InstallationImport;
+using muimport::app::ListInstallation;
+using muimport::output::CacheFolder;
+using muimport::tests::FileContent;
+using muimport::tests::FolderEntry;
+using muimport::tests::FolderSnapshot;
+using muimport::tests::FreshFolder;
+using muimport::tests::KnowledgeCenterTgaTexture;
+using muimport::tests::LinkFolder;
+using muimport::tests::WriteInstallationFile;
+using nexum::assets::CacheIndex;
+
+constexpr std::string_view kModel = "Monster/Synthetic.bmd";
+constexpr std::string_view kTexture = "Interface/Two.OZT";
+constexpr std::string_view kModelResult = "models/monster/synthetic.nxmodel";
+constexpr std::string_view kTextureResult = "textures/interface/two.tga.ktx2";
+// The end of the reason of an index that cannot be used.
+constexpr std::string_view kStartAgain =
+    "; to start the cache again, delete its folder or choose another one";
+
+// An installation with a model, a texture, a texture that the original game refuses too, a .bmd of another
+// content and a file that is not opened, and the place of its cache.
+struct Scene {
+    fs::path root;
+    fs::path data;
+    fs::path cache;
+};
+
+[[nodiscard]] Bytes ModelFile() {
+    return muimport::tests::MapCipherModelFile(muimport::tests::SyntheticModelBody());
+}
+
+[[nodiscard]] Scene MakeScene(std::string_view name) {
+    const fs::path root = FreshFolder(name);
+    Scene scene{.root = root, .data = root / "Data", .cache = root / "Cache"};
+    WriteInstallationFile(scene.data, kModel, ModelFile());
+    WriteInstallationFile(scene.data, kTexture, KnowledgeCenterTgaTexture());
+    Bytes refused(muimport::formats::kJpegTexturePrefixSize, std::byte{0});
+    const Bytes tga = KnowledgeCenterTgaTexture();
+    refused.insert(refused.end(), tga.begin(), tga.end());
+    WriteInstallationFile(scene.data, "Interface/Tga.OZJ", refused);
+    WriteInstallationFile(scene.data, "Monster/Table.BMD", Bytes{std::byte{'T'}, std::byte{'A'}});
+    WriteInstallationFile(scene.data, "readme.txt", Bytes{std::byte{1}});
+    return scene;
+}
+
+[[nodiscard]] CacheFolder CreatedCache(const Scene& scene, const fs::path& cache) {
+    auto folder = CacheFolder::Check(scene.data, cache);
+    REQUIRE_MESSAGE(folder.has_value(), (folder ? std::string{} : folder.error().message));
+    const auto created = folder->Create();
+    REQUIRE_MESSAGE(created.has_value(), (created ? std::string{} : created.error().message));
+    return std::move(*folder);
+}
+
+[[nodiscard]] nexum::core::Result<InstallationImport> ImportInto(const Scene& scene, const fs::path& cache) {
+    const CacheFolder folder = CreatedCache(scene, cache);
+    const auto listing = ListInstallation(scene.data);
+    REQUIRE(listing.has_value());
+    return ImportInstallation(scene.data, *listing, folder);
+}
+
+[[nodiscard]] InstallationImport Imported(const Scene& scene) {
+    auto imported = ImportInto(scene, scene.cache);
+    REQUIRE_MESSAGE(imported.has_value(), (imported ? std::string{} : imported.error().message));
+    return std::move(*imported);
+}
+
+[[nodiscard]] std::string Refusal(const Scene& scene) {
+    const auto imported = ImportInto(scene, scene.cache);
+    REQUIRE_FALSE(imported.has_value());
+    return imported.error().message;
+}
+
+[[nodiscard]] fs::path CachePath(const Scene& scene, std::string_view relative) {
+    return scene.cache / muimport::tests::Utf8Path(relative);
+}
+
+// Puts the time of every file of the cache one hour back, so a result written again shows in its time.
+void AgeCache(const Scene& scene) {
+    for (const fs::directory_entry& entry : fs::recursive_directory_iterator(scene.cache)) {
+        if (entry.is_regular_file()) {
+            fs::last_write_time(entry.path(), fs::last_write_time(entry.path()) - std::chrono::hours{1});
+        }
+    }
+}
+
+// The path of an entry of a snapshot with "/" between its parts, as the names of the cache write it: the
+// snapshot writes it as the system does.
+[[nodiscard]] std::string GenericPath(const FolderEntry& entry) {
+    std::string text;
+    for (const char8_t unit : muimport::tests::Utf8Path(entry.path).generic_u8string()) {
+        text.push_back(static_cast<char>(unit));
+    }
+    return text;
+}
+
+// The entry of the snapshot of the cache for one path.
+[[nodiscard]] FolderEntry EntryOf(const std::vector<FolderEntry>& snapshot, std::string_view path) {
+    const auto found = std::ranges::find_if(
+        snapshot, [path](const FolderEntry& entry) { return GenericPath(entry) == path; });
+    REQUIRE(found != snapshot.end());
+    return *found;
+}
+
+[[nodiscard]] Bytes IndexBytes(const Scene& scene) {
+    return FileContent(scene.cache / "cache.nxindex");
+}
+
+[[nodiscard]] CacheIndex IndexOf(const Scene& scene) {
+    auto index = nexum::assets::ParseCacheIndex(IndexBytes(scene));
+    REQUIRE(index.has_value());
+    return std::move(*index);
+}
+
+void WriteIndex(const Scene& scene, const CacheIndex& index) {
+    const auto bytes = nexum::assets::WriteCacheIndex(index);
+    REQUIRE(bytes.has_value());
+    REQUIRE(nexum::platform::WriteFileBytes(scene.cache / "cache.nxindex", *bytes));
+}
+
+// The index with the result path of the model replaced by `path`, of the same size, byte by byte: an index
+// that WriteCacheIndex would refuse.
+[[nodiscard]] Bytes IndexWithModelResult(const Scene& scene, std::string_view path) {
+    Bytes bytes = IndexBytes(scene);
+    REQUIRE(path.size() == kModelResult.size());
+    const auto from = std::as_bytes(std::span(kModelResult.data(), kModelResult.size()));
+    const auto found = std::ranges::search(bytes, from);
+    REQUIRE_FALSE(found.empty());
+    std::ranges::copy(std::as_bytes(std::span(path.data(), path.size())), found.begin());
+    return bytes;
+}
+
+TEST_CASE(
+    "[0003-CA-11] the import writes the results and the index that the check finds, and the installation "
+    "does not change") {
+    const Scene scene = MakeScene("import_first");
+    const auto before = FolderSnapshot(scene.data);
+    const auto listing = ListInstallation(scene.data);
+    REQUIRE(listing.has_value());
+    const auto check = muimport::app::CheckInstallation(scene.data, *listing);
+    REQUIRE(check.has_value());
+
+    const InstallationImport imported = Imported(scene);
+    CHECK(FolderSnapshot(scene.data) == before);
+    CHECK(imported.check.entries == check->entries);
+    CHECK(imported.check.notOpened == check->notOpened);
+    CHECK(imported.check.cacheSize == check->cacheSize);
+    CHECK(imported.kept.empty());
+    CHECK(imported.removed.empty());
+
+    const Bytes model = ModelFile();
+    CHECK(FileContent(CachePath(scene, kModelResult)) ==
+          muimport::convert::ConvertFile(muimport::convert::SourceKind::Model, model,
+                                         nexum::core::Sha256Of(model))
+              .result);
+    const Bytes texture = KnowledgeCenterTgaTexture();
+    CHECK(FileContent(CachePath(scene, kTextureResult)) ==
+          muimport::convert::ConvertFile(muimport::convert::SourceKind::TgaTexture, texture,
+                                         nexum::core::Sha256Of(texture))
+              .result);
+    CHECK(IndexOf(scene) ==
+          CacheIndex{.conversionVersion = muimport::convert::kConversionVersion, .entries = check->entries});
+
+    std::vector<std::string> paths;
+    for (const FolderEntry& entry : FolderSnapshot(scene.cache)) {
+        paths.push_back(GenericPath(entry));
+    }
+    CHECK(paths == std::vector<std::string>{"cache.nxindex", "models", "models/monster",
+                                            "models/monster/synthetic.nxmodel", "textures",
+                                            "textures/interface", "textures/interface/two.tga.ktx2"});
+    // The size of the cache is the one of its files.
+    CHECK(imported.check.cacheSize == FileContent(CachePath(scene, kModelResult)).size() +
+                                          FileContent(CachePath(scene, kTextureResult)).size() +
+                                          IndexBytes(scene).size());
+}
+
+TEST_CASE("[0003-CA-11] the same installation gives the same files, byte by byte, in two caches") {
+    const Scene scene = MakeScene("import_twice_from_nothing");
+    const fs::path other = scene.root / "Other";
+    REQUIRE(ImportInto(scene, scene.cache).has_value());
+    REQUIRE(ImportInto(scene, other).has_value());
+
+    const auto first = FolderSnapshot(scene.cache);
+    const auto second = FolderSnapshot(other);
+    REQUIRE(first.size() == second.size());
+    for (std::size_t at = 0; at < first.size(); ++at) {
+        CAPTURE(first[at].path);
+        CHECK(first[at].path == second[at].path);
+        CHECK(first[at].type == second[at].type);
+        if (first[at].type == fs::file_type::regular) {
+            CHECK(FileContent(scene.cache / first[at].path) == FileContent(other / second[at].path));
+        }
+    }
+}
+
+TEST_CASE("[0003-CA-11] a second import keeps every file, writes no result again and gives the same index") {
+    const Scene scene = MakeScene("import_again");
+    const InstallationImport first = Imported(scene);
+    const Bytes index = IndexBytes(scene);
+    AgeCache(scene);
+    const auto before = FolderSnapshot(scene.cache);
+
+    const InstallationImport second = Imported(scene);
+    // Every file that was read: the refused texture, the texture, the model and the other content.
+    CHECK(second.kept == std::vector<std::size_t>{0, 1, 2, 3});
+    CHECK(second.removed.empty());
+    CHECK(second.check.entries == first.check.entries);
+    CHECK(second.check.cacheSize == first.check.cacheSize);
+    CHECK(IndexBytes(scene) == index);
+    const auto after = FolderSnapshot(scene.cache);
+    CHECK(EntryOf(after, kModelResult) == EntryOf(before, kModelResult));
+    CHECK(EntryOf(after, kTextureResult) == EntryOf(before, kTextureResult));
+}
+
+TEST_CASE("[0003-CA-11] only a file that changed is converted again, and so is a result that is gone or has "
+          "another size") {
+    const Scene scene = MakeScene("import_changes");
+    const InstallationImport first = Imported(scene);
+
+    SUBCASE("a file of the installation that changed") {
+        AgeCache(scene);
+        const auto before = FolderSnapshot(scene.cache);
+        Bytes texture = KnowledgeCenterTgaTexture();
+        texture[22] = std::byte{0x7F};
+        WriteInstallationFile(scene.data, kTexture, texture);
+
+        const InstallationImport second = Imported(scene);
+        CHECK(second.kept == std::vector<std::size_t>{0, 2, 3});
+        const auto after = FolderSnapshot(scene.cache);
+        CHECK(EntryOf(after, kModelResult) == EntryOf(before, kModelResult));
+        CHECK(EntryOf(after, kTextureResult).lastWrite != EntryOf(before, kTextureResult).lastWrite);
+        CHECK(FileContent(CachePath(scene, kTextureResult)) ==
+              muimport::convert::ConvertFile(muimport::convert::SourceKind::TgaTexture, texture,
+                                             nexum::core::Sha256Of(texture))
+                  .result);
+        CHECK(second.check.entries[1].sourceHash == nexum::core::Sha256Of(texture));
+    }
+    SUBCASE("a result that is gone") {
+        const Bytes model = FileContent(CachePath(scene, kModelResult));
+        fs::remove(CachePath(scene, kModelResult));
+
+        const InstallationImport second = Imported(scene);
+        CHECK(second.kept == std::vector<std::size_t>{0, 1, 3});
+        CHECK(FileContent(CachePath(scene, kModelResult)) == model);
+        CHECK(second.check.entries == first.check.entries);
+    }
+    SUBCASE("a result with another size") {
+        const Bytes model = FileContent(CachePath(scene, kModelResult));
+        Bytes longer = model;
+        longer.push_back(std::byte{0});
+        REQUIRE(nexum::platform::WriteFileBytes(CachePath(scene, kModelResult), longer));
+
+        const InstallationImport second = Imported(scene);
+        CHECK(second.kept == std::vector<std::size_t>{0, 1, 3});
+        CHECK(FileContent(CachePath(scene, kModelResult)) == model);
+    }
+}
+
+TEST_CASE(
+    "[0003-CA-11] a result of the same size that came from another source or another conversion version is "
+    "converted again") {
+    // What an import cut in the middle leaves: a result written again, with the same size, and the previous
+    // index, which says the result came from the source as it is now (the review of slice 3).
+    const Scene scene = MakeScene("import_cut");
+    const InstallationImport first = Imported(scene);
+    const Bytes model = FileContent(CachePath(scene, kModelResult));
+    const Bytes texture = FileContent(CachePath(scene, kTextureResult));
+    auto parsed = nexum::assets::ParseModel(model);
+    REQUIRE(parsed.has_value());
+
+    // Writes `other`, of the same size as `result` and with other bytes, in its place.
+    const auto writeOver = [&scene](std::string_view path, const Bytes& result, const Bytes& other) {
+        REQUIRE(other.size() == result.size());
+        REQUIRE(other != result);
+        REQUIRE(nexum::platform::WriteFileBytes(CachePath(scene, path), other));
+    };
+
+    SUBCASE("a texture from another source of the same size") {
+        // The import of a texture whose pixels changed was cut before its index, and the source went back.
+        Bytes changed = KnowledgeCenterTgaTexture();
+        changed[22] = std::byte{0x7F};
+        writeOver(kTextureResult, texture,
+                  muimport::convert::ConvertFile(muimport::convert::SourceKind::TgaTexture, changed,
+                                                 nexum::core::Sha256Of(changed))
+                      .result);
+
+        const InstallationImport second = Imported(scene);
+        CHECK(second.kept == std::vector<std::size_t>{0, 2, 3});
+        CHECK(FileContent(CachePath(scene, kTextureResult)) == texture);
+        CHECK(second.check.entries == first.check.entries);
+    }
+    SUBCASE("a model of another conversion version") {
+        // The import of a newer importer was cut before its index, and the older one runs again.
+        parsed->conversionVersion = muimport::convert::kConversionVersion + 1;
+        const auto other = nexum::assets::WriteModel(*parsed);
+        REQUIRE(other.has_value());
+        writeOver(kModelResult, model, *other);
+
+        const InstallationImport second = Imported(scene);
+        CHECK(second.kept == std::vector<std::size_t>{0, 1, 3});
+        CHECK(FileContent(CachePath(scene, kModelResult)) == model);
+    }
+    SUBCASE("a model from another source") {
+        parsed->source.bytes[0] ^= std::byte{0x01};
+        const auto other = nexum::assets::WriteModel(*parsed);
+        REQUIRE(other.has_value());
+        writeOver(kModelResult, model, *other);
+
+        const InstallationImport second = Imported(scene);
+        CHECK(second.kept == std::vector<std::size_t>{0, 1, 3});
+        CHECK(FileContent(CachePath(scene, kModelResult)) == model);
+    }
+    SUBCASE("a result that is not a file of the engine") {
+        writeOver(kModelResult, model, Bytes(model.size(), std::byte{'X'}));
+
+        const InstallationImport second = Imported(scene);
+        CHECK(second.kept == std::vector<std::size_t>{0, 1, 3});
+        CHECK(FileContent(CachePath(scene, kModelResult)) == model);
+    }
+}
+
+TEST_CASE("[0003-CA-11] with another conversion version in the index, every file is converted again") {
+    const Scene scene = MakeScene("import_new_version");
+    static_cast<void>(Imported(scene));
+    CacheIndex index = IndexOf(scene);
+    index.conversionVersion = muimport::convert::kConversionVersion + 1;
+    WriteIndex(scene, index);
+    AgeCache(scene);
+    const auto before = FolderSnapshot(scene.cache);
+
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept.empty());
+    CHECK(second.removed.empty());
+    const auto after = FolderSnapshot(scene.cache);
+    CHECK(EntryOf(after, kModelResult).lastWrite != EntryOf(before, kModelResult).lastWrite);
+    CHECK(EntryOf(after, kTextureResult).lastWrite != EntryOf(before, kTextureResult).lastWrite);
+    CHECK(IndexOf(scene).conversionVersion == muimport::convert::kConversionVersion);
+}
+
+TEST_CASE(
+    "[0003-CA-11] the result of a file that left the installation, or that is now refused, is removed, and "
+    "only it") {
+    const Scene scene = MakeScene("import_removals");
+    static_cast<void>(Imported(scene));
+    WriteInstallationFile(scene.cache, "notes.txt", Bytes{std::byte{1}});
+    WriteInstallationFile(scene.cache, "models/monster/mine.nxmodel", Bytes{std::byte{2}});
+    fs::remove(scene.data / "Monster" / "Synthetic.bmd");
+    Bytes bits24 = KnowledgeCenterTgaTexture();
+    bits24[20] = std::byte{24};
+    WriteInstallationFile(scene.data, kTexture, bits24);
+
+    const InstallationImport second = Imported(scene);
+    // In the order of the previous index: the texture comes before the model.
+    CHECK(second.removed == std::vector<std::string>{std::string(kTextureResult), std::string(kModelResult)});
+    CHECK_FALSE(fs::exists(CachePath(scene, kModelResult)));
+    CHECK_FALSE(fs::exists(CachePath(scene, kTextureResult)));
+    // A file of the cache that no index names stays.
+    CHECK(fs::exists(scene.cache / "notes.txt"));
+    CHECK(fs::exists(scene.cache / "models" / "monster" / "mine.nxmodel"));
+    CHECK(IndexOf(scene).entries == second.check.entries);
+    CHECK(second.check.entries.size() == 3);
+}
+
+TEST_CASE("[0003-CA-11] an index that is not valid is refused, and nothing is written or removed") {
+    const Scene scene = MakeScene("import_bad_index");
+    static_cast<void>(Imported(scene));
+    // A model that left the installation, so the import would remove its result.
+    fs::remove(scene.data / "Monster" / "Synthetic.bmd");
+    const Bytes victim{std::byte{'V'}};
+    WriteInstallationFile(scene.root, "outside/aaaaaaaaaaaaa.nxmodel", victim);
+    WriteInstallationFile(scene.root, "outside/aaaaaaaaaaaaaaa.nxmodel", victim);
+
+    struct Case {
+        std::string_view path;
+        std::string_view reason;
+    };
+    for (const Case& refused : {
+             Case{"../outside/aaaaaaaaaaaaa.nxmodel",
+                  "the result path of entry 2 has the part .. at its byte 0"},
+             Case{"/outside/aaaaaaaaaaaaaaa.nxmodel",
+                  "the result path of entry 2 has an empty part at its byte 0"},
+         }) {
+        CAPTURE(refused.path);
+        const Bytes index = IndexBytes(scene);
+        const Bytes bad = IndexWithModelResult(scene, refused.path);
+        REQUIRE(nexum::platform::WriteFileBytes(scene.cache / "cache.nxindex", bad));
+        const auto before = FolderSnapshot(scene.root);
+
+        CHECK(Refusal(scene) == "the index of the cache is not valid: " + std::string(refused.reason) +
+                                    std::string(kStartAgain));
+        CHECK(FolderSnapshot(scene.root) == before);
+        REQUIRE(nexum::platform::WriteFileBytes(scene.cache / "cache.nxindex", index));
+    }
+    CHECK(FileContent(scene.root / "outside" / "aaaaaaaaaaaaa.nxmodel") == victim);
+    CHECK(FileContent(scene.root / "outside" / "aaaaaaaaaaaaaaa.nxmodel") == victim);
+
+    const Bytes garbage{std::byte{'X'}, std::byte{'Y'}};
+    REQUIRE(nexum::platform::WriteFileBytes(scene.cache / "cache.nxindex", garbage));
+    const auto before = FolderSnapshot(scene.root);
+    CHECK(Refusal(scene) ==
+          "the index of the cache is not valid: " + nexum::assets::ParseCacheIndex(garbage).error().message +
+              std::string(kStartAgain));
+    CHECK(FolderSnapshot(scene.root) == before);
+}
+
+TEST_CASE("[0003-CA-11] a result whose folder is a link to outside the cache stops the import, which neither "
+          "writes nor removes it") {
+    const Scene scene = MakeScene("import_link_out");
+    static_cast<void>(Imported(scene));
+    const Bytes index = IndexBytes(scene);
+    const fs::path outside = scene.root / "Outside";
+    const Bytes victim{std::byte{'V'}};
+    WriteInstallationFile(outside, "monster/synthetic.nxmodel", victim);
+    fs::remove_all(scene.cache / "models");
+    LinkFolder(scene.cache / "models", outside);
+    const std::string reason = "the result models/monster/synthetic.nxmodel is not inside the folder of the "
+                               "cache after the links of its folders are resolved";
+
+    SUBCASE("to write it") {
+        // Without a previous index, the import has nothing to remove: the refusal comes from the writing, and
+        // the import stops there, before its index.
+        fs::remove(scene.cache / "cache.nxindex");
+        CHECK(Refusal(scene) == reason);
+        CHECK_FALSE(fs::exists(scene.cache / "cache.nxindex"));
+    }
+    SUBCASE("to remove it") {
+        fs::remove(scene.data / "Monster" / "Synthetic.bmd");
+        CHECK(Refusal(scene) == reason);
+        // The import stopped before its index.
+        CHECK(IndexBytes(scene) == index);
+    }
+    CHECK(FileContent(outside / "monster" / "synthetic.nxmodel") == victim);
+}
+
+} // namespace
