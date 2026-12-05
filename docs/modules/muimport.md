@@ -112,7 +112,7 @@ No Windows, com o build de desenvolvimento compilado (`py scripts/dev.py build`)
 .\build\windows-dev\Games\MuOnline\Tools\MuImport\muimport.exe export --cache cache\mu --model monster/monster01 --textures monster --out build\monstro.glb
 ```
 
-O `CAMINHO_DA_PASTA` é a pasta `Data` de uma instalação do jogo. O caminho nunca entra num arquivo do projeto, e nada dessa pasta entra no repositório. O [guia de desenvolvimento](../setup/DEV.md#o-importador-muimport) tem os detalhes. Nos arquivos reais medidos na fatia 3, cada comando levou de 2 a 6 minutos, e o cache ocupou 1,13 GiB.
+O `CAMINHO_DA_PASTA` é a pasta `Data` de uma instalação do jogo. O caminho nunca entra num arquivo do projeto, e nada dessa pasta entra no repositório. O [guia de desenvolvimento](../setup/DEV.md#o-importador-muimport) tem os detalhes. Nos arquivos reais medidos na fatia 3, cada comando levou de 2 a 6 minutos, e o cache ocupou 1,10 GiB.
 
 ## Fontes da central
 
