@@ -51,6 +51,9 @@ constexpr std::string_view kModel = "Monster/Synthetic.bmd";
 constexpr std::string_view kTexture = "Interface/Two.OZT";
 constexpr std::string_view kModelResult = "models/monster/synthetic.nxmodel";
 constexpr std::string_view kTextureResult = "textures/interface/two.tga.ktx2";
+// The end of the reason of an index that cannot be used.
+constexpr std::string_view kStartAgain =
+    "; to start the cache again, delete its folder or choose another one";
 
 // An installation with a model, a texture, a texture that the original game refuses too, a .bmd of another
 // content and a file that is not opened, and the place of its cache.
@@ -420,7 +423,8 @@ TEST_CASE("[0003-CA-11] an index that is not valid is refused, and nothing is wr
         REQUIRE(nexum::platform::WriteFileBytes(scene.cache / "cache.nxindex", bad));
         const auto before = FolderSnapshot(scene.root);
 
-        CHECK(Refusal(scene) == "the index of the cache is not valid: " + std::string(refused.reason));
+        CHECK(Refusal(scene) == "the index of the cache is not valid: " + std::string(refused.reason) +
+                                    std::string(kStartAgain));
         CHECK(FolderSnapshot(scene.root) == before);
         REQUIRE(nexum::platform::WriteFileBytes(scene.cache / "cache.nxindex", index));
     }
@@ -431,7 +435,8 @@ TEST_CASE("[0003-CA-11] an index that is not valid is refused, and nothing is wr
     REQUIRE(nexum::platform::WriteFileBytes(scene.cache / "cache.nxindex", garbage));
     const auto before = FolderSnapshot(scene.root);
     CHECK(Refusal(scene) ==
-          "the index of the cache is not valid: " + nexum::assets::ParseCacheIndex(garbage).error().message);
+          "the index of the cache is not valid: " + nexum::assets::ParseCacheIndex(garbage).error().message +
+              std::string(kStartAgain));
     CHECK(FolderSnapshot(scene.root) == before);
 }
 

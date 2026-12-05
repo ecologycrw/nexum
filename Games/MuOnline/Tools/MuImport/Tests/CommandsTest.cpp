@@ -262,7 +262,8 @@ TEST_CASE("[0003-CA-12] an import that does not finish ends with 1, without a re
     CHECK(imported.errors ==
           "muimport: the import did not finish, and the index of the cache was not written: "
           "the index of the cache is not valid: " +
-              nexum::assets::ParseCacheIndex(garbage).error().message + "\n");
+              nexum::assets::ParseCacheIndex(garbage).error().message +
+              "; to start the cache again, delete its folder or choose another one\n");
     CHECK_FALSE(fs::exists(scene.cache / muimport::output::kImportReportName));
 }
 

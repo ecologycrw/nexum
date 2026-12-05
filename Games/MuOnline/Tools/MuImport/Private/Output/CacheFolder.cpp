@@ -24,6 +24,10 @@ namespace {
 
 using NativeText = fs::path::string_type;
 
+// What the dev does when the index cannot be used: the import never changes a cache without a valid index.
+constexpr std::string_view kStartAgain =
+    "; to start the cache again, delete its folder or choose another one";
+
 // The path of a result from its text in UTF-8, which CheckCachePath has accepted.
 [[nodiscard]] fs::path NativePath(std::string_view relative) {
     std::u8string text;
@@ -203,8 +207,17 @@ core::Result<void> CacheFolder::Create() {
 core::Result<std::optional<nexum::assets::CacheIndex>> CacheFolder::ReadIndex() const {
     const fs::path file = m_folder / kCacheIndexName;
     std::error_code error;
-    if (fs::symlink_status(file, error).type() == fs::file_type::not_found) {
+    const fs::file_type type = fs::symlink_status(file, error).type();
+    if (type == fs::file_type::not_found) {
         return std::nullopt;
+    }
+    if (error) {
+        return core::MakeError("could not read the kind of the index of the cache: " + error.message());
+    }
+    // A link is not followed: it could point outside the cache, or to something that never ends.
+    if (type != fs::file_type::regular) {
+        return core::MakeError("the index of the cache is not a file, and the importer reads only files" +
+                               std::string(kStartAgain));
     }
     const auto bytes = nexum::platform::ReadFileBytes(file, nexum::assets::kLargestCacheIndex);
     if (!bytes) {
@@ -212,7 +225,8 @@ core::Result<std::optional<nexum::assets::CacheIndex>> CacheFolder::ReadIndex() 
     }
     auto index = nexum::assets::ParseCacheIndex(*bytes);
     if (!index) {
-        return core::MakeError("the index of the cache is not valid: " + index.error().message);
+        return core::MakeError("the index of the cache is not valid: " + index.error().message +
+                               std::string(kStartAgain));
     }
     return std::optional(std::move(*index));
 }

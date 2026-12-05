@@ -1,9 +1,8 @@
-// A symbolic link in the place of a result or of the report of the cache (CA-11 and CA-12 of slice 3): the
-// import never writes or removes through it. It is not a result, and it is replaced, or removed, and never
-// what it points to. On
-// Windows, creating a symbolic link needs a privilege that an account may not have: then the test writes
-// "skipped:" and CTest reports this program as skipped, and not as passed (SKIP_REGULAR_EXPRESSION in
-// CMakeLists.txt).
+// A symbolic link in the place of a result, of the index or of the report of the cache (CA-11 and CA-12 of
+// slice 3): the import never reads, writes or removes through it. It is not a result, and it is replaced, or
+// removed, and never what it points to; in the place of the index, it is refused. On Windows, creating a
+// symbolic link needs a privilege that an account may not have: then the test writes "skipped:" and CTest
+// reports this program as skipped, and not as passed (SKIP_REGULAR_EXPRESSION in CMakeLists.txt).
 #include <cstddef>
 #include <cstdio>
 #include <filesystem>
@@ -57,6 +56,31 @@ TEST_CASE("[0003-CA-11] a symbolic link in the place of a result is replaced or 
     REQUIRE(cache->RemoveResult("models/b.nxmodel"));
     CHECK(fs::symlink_status(root / "Cache" / "models" / "b.nxmodel").type() == fs::file_type::not_found);
     CHECK(FileContent(root / "Outside" / "victim.nxmodel") == victim);
+}
+
+TEST_CASE("[0003-CA-11] a symbolic link in the place of the index is refused, never followed") {
+    const fs::path root = FreshFolder("cache_index_link");
+    fs::create_directories(root / "Data");
+    WriteInstallationFile(root / "Outside", "victim.nxindex", Bytes(4, std::byte{'V'}));
+    auto cache = CacheFolder::Check(root / "Data", root / "Cache");
+    REQUIRE(cache.has_value());
+    REQUIRE(cache->Create());
+
+    std::error_code error;
+    fs::create_symlink(root / "Outside" / "victim.nxindex", root / "Cache" / "cache.nxindex", error);
+    if (error) {
+        const std::string message =
+            "skipped: the system did not let the test create a symbolic link: " + error.message() + "\n";
+        std::fputs(message.c_str(), stdout);
+        return;
+    }
+
+    const auto read = cache->ReadIndex();
+    REQUIRE_FALSE(read.has_value());
+    CHECK(
+        read.error().message ==
+        "the index of the cache is not a file, and the importer reads only files; to start the cache again, "
+        "delete its folder or choose another one");
 }
 
 TEST_CASE("[0003-CA-12] a symbolic link in the place of the report is replaced, never followed") {

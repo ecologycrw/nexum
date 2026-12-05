@@ -203,10 +203,19 @@ TEST_CASE("[0003-CA-11] an index that cannot be used is refused with the reason"
     const Bytes garbage = Filled(3, std::byte{'X'});
     WriteInstallationFile(root / "Cache", "cache.nxindex", garbage);
 
+    const std::string startAgain = "; to start the cache again, delete its folder or choose another one";
     const auto read = cache.ReadIndex();
     REQUIRE_FALSE(read.has_value());
-    CHECK(read.error().message ==
-          "the index of the cache is not valid: " + nexum::assets::ParseCacheIndex(garbage).error().message);
+    CHECK(read.error().message == "the index of the cache is not valid: " +
+                                      nexum::assets::ParseCacheIndex(garbage).error().message + startAgain);
+
+    // A folder in the place of the index.
+    std::filesystem::remove(root / "Cache" / "cache.nxindex");
+    std::filesystem::create_directories(root / "Cache" / "cache.nxindex");
+    const auto folder = cache.ReadIndex();
+    REQUIRE_FALSE(folder.has_value());
+    CHECK(folder.error().message ==
+          "the index of the cache is not a file, and the importer reads only files" + startAgain);
 }
 
 TEST_CASE("[0003-CA-13] the export opens only a cache that exists, and reads its results") {
@@ -239,6 +248,7 @@ TEST_CASE("[0003-CA-13] the export opens only a cache that exists, and reads its
     const auto large = cache->ReadResult("models/a.nxmodel", result.size() - 1);
     REQUIRE_FALSE(large.has_value());
     CHECK(large.error().message.starts_with("could not read the result models/a.nxmodel: "));
+    CHECK(large.error().message.ends_with(" has 6 bytes, more than the limit of 5"));
     // A folder in the place of the result.
     const auto folder = cache->ReadResult("models", result.size());
     REQUIRE_FALSE(folder.has_value());

@@ -76,14 +76,15 @@ struct SourceTexture {
 [[nodiscard]] std::uint32_t ReadMarkScale(std::span<const std::byte> file) noexcept;
 
 // Opens the bytes of a whole texture with transparency (.OZT), with an alpha channel. Refuses, with the
-// reason, in this order: a file cut before the end of the header of the TGA; an identification; a palette; a
-// type of image other than 2, true color without compression; bits per pixel other than 32; a first pixel
-// other than the bottom-left one; a width or a height of 0 or larger than the limit of the mark; and pixels
-// cut. The original game ignores the identification, the palette, the type and the corner of the first
-// pixel, but all its files have the values accepted here, and reading another one as it does could give a
-// wrong image. The bytes after the pixels are accepted, as in the original game. Nothing is reserved for the
-// image before its pixels are found in the file. The original game refuses too the bits per pixel other than
-// 32 and a side larger than the limit.
+// reason, in this order: a file cut before the end of the header of the TGA; bits per pixel other than 32; a
+// width or a height of 0 or larger than the limit of the mark; an identification; a palette; a type of image
+// other than 2, true color without compression; a first pixel other than the bottom-left one; and pixels cut.
+// The original game refuses too the bits per pixel other than 32 and a side larger than the limit, which come
+// first, so such a file counts as refused like the original even with another unusual field. The original
+// game ignores the identification, the palette, the type and the corner of the first pixel, but all its files
+// have the values accepted here, and reading another one as it does could give a wrong image. The bytes after
+// the pixels are accepted, as in the original game. Nothing is reserved for the image before its pixels are
+// found in the file.
 [[nodiscard]] TextureResult<SourceTexture> OpenTgaTexture(std::span<const std::byte> file);
 
 // The JPEG inside the bytes of a whole texture without transparency (.OZJ): every byte after the prefix,

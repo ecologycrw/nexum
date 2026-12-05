@@ -406,6 +406,10 @@ TEST_CASE(
              Case{With(file, 20, 16), "the TGA has 16 bits per pixel", true},
              Case{TgaFile(1025, 1), "the width of the texture is 1025 pixels, more than", true},
              Case{TgaFile(1, 2049, kMarkOf2), "the height of the texture is 2049 pixels, more than", true},
+             // What the original game refuses comes first, even with a field that it ignores and that the
+             // Nexum refuses (the review of slice 3).
+             Case{With(With(file, 6, 10), 20, 24), "the TGA has 24 bits per pixel", true},
+             Case{With(TgaFile(1025, 1), 4, 1), "the width of the texture is 1025 pixels, more than", true},
              Case{Make({'M', 'U', 'X'}), "the data is cut in the prefix", false},
              Case{Bytes(file.begin(), file.begin() + 21), "the data is cut in the header of the TGA", false},
              Case{cut, "the data is cut in the pixels", false},

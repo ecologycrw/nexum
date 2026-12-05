@@ -60,7 +60,9 @@ public:
     ReadResult(std::string_view result, std::size_t largest) const;
 
     // The index that the previous import wrote, or nothing when there is none. Refuses, with the reason, an
-    // index that cannot be read or is not valid (nexum::assets::ParseCacheIndex).
+    // index that is a folder or a link, which is not followed, that cannot be read or that is not valid
+    // (nexum::assets::ParseCacheIndex). The reason of an index that is not a file or not valid ends with what
+    // the dev does: start the cache again.
     [[nodiscard]] nexum::core::Result<std::optional<nexum::assets::CacheIndex>> ReadIndex() const;
 
     // Whether the result is a file inside the cache, and not a link, with this size.

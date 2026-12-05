@@ -61,11 +61,21 @@ constexpr Rgba8 kTransparentBorder{.r = 0, .g = 0, .b = 0, .a = 0};
     return right ? "bottom-right" : "bottom-left";
 }
 
+// The bits per pixel, checked as the original game checks them: it refuses the same files.
+[[nodiscard]] TextureResult<void> CheckBitsPerPixel(std::span<const std::byte> file) {
+    const std::uint8_t bitsPerPixel = ByteAt(file, kBitsPerPixelAt);
+    if (bitsPerPixel != kBitsPerPixel) {
+        return RefusedLikeOriginal("the TGA has " + std::to_string(bitsPerPixel) +
+                                   " bits per pixel, and the original game reads only 32");
+    }
+    return {};
+}
+
 // The fields of the header that the original game ignores: the Nexum accepts only the values of the files of
 // the original game, because reading another one as the original game does could give a wrong image
-// ("Ler a imagem"). The bits per pixel are checked as the original game checks them, and it refuses the same
-// files.
-[[nodiscard]] TextureResult<void> CheckHeader(std::span<const std::byte> file) {
+// ("Ler a imagem"). They are checked after the fields that the original game reads, so a file that it refuses
+// counts as refused like the original even when one of these fields is unusual too.
+[[nodiscard]] TextureResult<void> CheckIgnoredFields(std::span<const std::byte> file) {
     const std::uint8_t identificationSize = ByteAt(file, kIdentificationSizeAt);
     if (identificationSize != 0) {
         return Refused("the TGA has an identification of " + std::to_string(identificationSize) +
@@ -82,11 +92,6 @@ constexpr Rgba8 kTransparentBorder{.r = 0, .g = 0, .b = 0, .a = 0};
         return Refused("the TGA has the type of image " + std::to_string(imageType) +
                        ": the Nexum reads only the type 2, true color without compression, the one of the "
                        "files of the original game");
-    }
-    const std::uint8_t bitsPerPixel = ByteAt(file, kBitsPerPixelAt);
-    if (bitsPerPixel != kBitsPerPixel) {
-        return RefusedLikeOriginal("the TGA has " + std::to_string(bitsPerPixel) +
-                                   " bits per pixel, and the original game reads only 32");
     }
     const std::uint8_t descriptor = ByteAt(file, kDescriptorAt);
     if ((descriptor & (kRightToLeftBit | kTopToBottomBit)) != 0) {
@@ -109,9 +114,10 @@ TextureResult<SourceTexture> OpenTgaTexture(std::span<const std::byte> file) {
         !header) {
         return Refused(std::move(header.error().message));
     }
-    // From here on, the file has the 22 bytes of the prefix and of the header.
-    if (auto checked = CheckHeader(file); !checked) {
-        return tl::unexpected(checked.error());
+    // From here on, the file has the 22 bytes of the prefix and of the header. First what the original game
+    // reads, the bits per pixel and the sides, and then the fields it ignores.
+    if (auto bits = CheckBitsPerPixel(file); !bits) {
+        return tl::unexpected(bits.error());
     }
     const TextureSize size{.width = Uint16At(file, kWidthAt), .height = Uint16At(file, kHeightAt)};
     if (auto width = CheckTextureSide(size.width, "width", markScale); !width) {
@@ -119,6 +125,9 @@ TextureResult<SourceTexture> OpenTgaTexture(std::span<const std::byte> file) {
     }
     if (auto height = CheckTextureSide(size.height, "height", markScale); !height) {
         return tl::unexpected(height.error());
+    }
+    if (auto ignored = CheckIgnoredFields(file); !ignored) {
+        return tl::unexpected(ignored.error());
     }
 
     // At most 4,096 × 4,096 pixels of 4 bytes, so the product fits in a std::size_t on every system. The
