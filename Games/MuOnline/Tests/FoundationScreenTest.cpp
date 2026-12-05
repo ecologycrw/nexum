@@ -204,6 +204,8 @@ TEST_CASE("a store without room for every texture leaves the screen unmade and t
     nexum::debug::Logger log(sink);
     auto screen = FoundationScreen::Create(gpu.store, log, Seconds{0.0});
     REQUIRE_FALSE(screen.has_value());
-    CHECK(screen.error().message.starts_with("could not send the square to the GPU: "));
+    // The test card and two squares fill the 3 places; the third square finds no room.
+    CHECK(screen.error().message ==
+          "could not send the square to the GPU: the texture store is full (3 textures)");
     CHECK(gpu.store.Count() == 0);
 }

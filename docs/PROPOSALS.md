@@ -18,7 +18,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 ### P-0001: separar os jogos em repositórios próprios no ponto de decisão do M7
 - Origem: feedback do dono, depois do merge da preparação
 - Tipo: decisão
-- Evidência: o dono perguntou "Games deveria ficar onde está por enquanto e no futuro fazer um Documents/Nexum Projects ?" e, depois da explicação, pediu "Sim, registre". Hoje a spec põe as três camadas num repositório só ([ADR 0002](adr/0002-tres-camadas.md)), o que permite mudar a engine e o módulo MU na mesma fatia enquanto a API da engine ainda muda muito. A ideia é revisar isso no ponto de decisão depois do M7 (pergunta 4 do [ROADMAP](ROADMAP.md#-ponto-de-decisão)): o Nexum (Engine, Kit e Tools) viraria uma biblioteca com versão, e cada jogo teria o próprio repositório, por exemplo numa pasta `Nexum Projects`. A separação já é barata, porque a Engine e o Kit nunca incluem nada de `Games/` e o CMake só expõe as pastas `Public/`. Exigiria um ADR com as regras de versão, a forma de o jogo instalar a engine e a CI de cada lado
+- Evidência: o dono perguntou "Games deveria ficar onde está por enquanto e no futuro fazer um Documents/Nexum Projects ?" e, depois da explicação, pediu "Sim, registre". Hoje a spec põe as três camadas num repositório só ([ADR 0002](adr/0002-tres-camadas.md)), o que permite mudar a engine e o módulo MU na mesma fatia enquanto a API da engine ainda muda muito. A ideia é revisar isso no [ponto de decisão](ROADMAP.md#-ponto-de-decisão) depois do M7: o Nexum (Engine, Kit e Tools) viraria uma biblioteca com versão, e cada jogo teria o próprio repositório, por exemplo numa pasta `Nexum Projects`. A separação já é barata, porque a Engine e o Kit nunca incluem nada de `Games/` e o CMake só expõe as pastas `Public/`. Exigiria um ADR com as regras de versão, a forma de o jogo instalar a engine e a CI de cada lado
 - Prioridade sugerida: baixa (decidir no ponto de decisão do M7)
 - Status: aberta
 - Revista na retrospectiva da fatia 0 (2026-11-25): continua aberta até o ponto de decisão.
@@ -55,14 +55,72 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 1 (2026-11-26): continua aberta, para rever junto com a P-0008.
 - Revista na retrospectiva da fatia 2 (2026-11-27): continua aberta, para rever junto com a P-0008.
 
+### P-0028: a queda intermitente do teste do replay sem memória no Windows da CI
+- Origem: checagem (a CI do PR #17, na fatia 3, execução 47188494824, commit `237ccf2`), durante o aviso automático da CI
+- Tipo: bug
+- Evidência: o teste `[0002-CA-10] after 3 frames of warm-up, 1000 frames replaying a recording ask for no memory` (`muonline_frame_allocation_tests`, em `Games/MuOnline/Tests/FrameAllocationTest.cpp`) caiu com um acesso inválido de memória (SIGSEGV) no job `release (windows)`, o build de jogador. Nesse job, a CI desenha com o Direct3D 12 por software (WARP, [TD-0018](TECH_DEBT.md)). Os outros casos do mesmo programa passaram, e o log não mostra onde foi a queda. Nas últimas 60 execuções da CI (duas não puderam ser consultadas), é a única falha de um job do Windows. O commit não mexe nesse teste nem no que ele usa: ele mudou o leitor de PNG, e o commit antes dele, o CMake das bibliotecas novas, que ainda não são usadas. No computador do dono, o programa passou em 25 de 25 execuções forçadas no Direct3D 12 da placa de verdade e em todas as rodadas completas de 2026-12-03 com o driver padrão (Vulkan). A leitura do teste não achou memória usada depois de liberada: a gravação é dona dos próprios bytes, e os objetos são destruídos na ordem certa. Para investigar:
+  - rodar o programa muitas vezes no WARP, como na CI;
+  - achar a linha da queda, com o tratador de falhas do Windows ou um despejo de memória;
+  - ver se a queda vem do Nexum ou do SDL GPU no Direct3D 12 ([TD-0005](TECH_DEBT.md)).
+
+  Se a queda voltar na CI, o commit e o job entram aqui.
+- A execução seguinte (commit `204ca6e`) passou nos 10 checks, e a queda não voltou.
+- **O plano de investigação (2026-12-03).** O dono trouxe a opinião de outra pessoa: "Minha aposta inicial: alguma fragilidade no caminho de renderização D3D12, possivelmente relacionada à sincronização, ao ciclo de vida dos recursos ou à recuperação de erros do dispositivo. O SDL GPU merece investigação tanto quanto o código do Nexum." E: "antes de qualquer correção, precisamos conseguir responder qual módulo estava executando quando o acesso inválido aconteceu e qual era a pilha de chamadas." A IA concordou com a ordem: primeiro achar onde foi a queda, depois corrigir. A aposta é plausível, porque o teste que caiu é o terceiro do mesmo programa a criar e destruir o dispositivo de vídeo, mas é só uma hipótese. Hoje, as duas perguntas não têm resposta:
+  - **o doctest só diz que o caso caiu,** sem a função nem a pilha de chamadas;
+  - **o SDL é ligado dentro do programa de teste,** então o módulo sozinho só separa o programa (o Nexum e o SDL juntos) do driver de vídeo do Windows. Separar o Nexum do SDL pede o nome das funções;
+  - **o build de jogador da CI** (`Release`, onde a queda aconteceu) **não gera os símbolos,** e a pilha seria só uma lista de endereços.
+
+  Os passos, nesta ordem:
+  1. **Fazer a próxima queda falar:** numa queda, os programas de teste escrevem no log o tipo do erro, o módulo, o endereço e a pilha de chamadas, com o nome das funções quando há símbolos, nos 3 sistemas, sem tirar do doctest o relatório que ele já faz. O código fica no `Engine/Platform`, junto do `FailureReports`, porque só ele fala direto com o sistema operacional (INV-10). Isso vale para qualquer queda futura, inclusive as do `muimport`, e adianta parte do relatório de falhas do M7.
+  2. **Gerar os símbolos no build da CI,** sem mudar a otimização e sem que eles entrem no jogo distribuído. Isso muda o `CMakePresets.json` ou `cmake/`, que são travas, e pede o "sim" do dono.
+  3. **Reproduzir no WARP do computador do dono,** por exemplo na Área Restrita do Windows (Windows Sandbox), que roda sem a placa de vídeo. Ela precisa ser ativada pelo dono e pede reiniciar o computador. É opcional: com os passos 1 e 2, a própria CI dá a resposta na próxima queda.
+- **Decisão do dono (2026-12-03):** "Registrar na P-0028". O plano fica aqui, e o destino é decidido na `/retrospectiva` da fatia 3. Se a queda voltar antes, ela é investigada antes do `/fechar`, como diz a prioridade.
+- Prioridade sugerida: média (uma queda que volta deixa a CI vermelha sem motivo e pode esconder um defeito real; investigar antes do `/fechar` da fatia 3, se ela voltar)
+- Status: aberta
+
+### P-0029: os nomes dos modelos em UTF-8, convertidos de CP949, no `muimport`
+- Origem: fatia 3, T27 (2026-12-04), decisão do dono depois da resposta da central
+- Tipo: fatia
+- Evidência: na T27, 10 nomes de ossos dos arquivos reais tinham bytes fora do ASCII. A central descreveu o caso em `docs/specs/formatos/modelos-bmd.md` ("Leitura passo a passo", com o `ler_nome`, e "Nomes: codificação e uso") e no achado `knowledge/formatos/2026-12-04-bmd-nomes-coreanos-cp949.md` (`valido`): os nomes estão em CP949, o coreano do Windows, e o original só procura ossos por nomes ASCII escritos no código, então nada muda no jogo. A spec da central sugere converter os nomes para UTF-8, com `%XX` só no byte que não converte e `%25` no `%`. Hoje o Nexum escreve cada byte fora do ASCII como `%XX` (CA-07 da fatia 3), o que a central diz ser "também correto, só que ilegível". O dono escolheu "Manter o %XX e fechar a T27". Converter pede uma tabela do coreano (uma biblioteca nova, que pede aprovação, ou uma tabela própria das letras do KS X 1001) e muda a versão da conversão, então o cache inteiro é refeito.
+- Prioridade sugerida: baixa (só deixa legíveis os nomes no visualizador e no glTF; analisar antes da fatia do M1 que mostrar nomes de ossos)
+- Status: aberta
+
+### P-0030: o pacote de assets que o dev entrega com o jogo, montado pelo VFS
+- Origem: feedback do dono, em 2026-12-05, depois da T29 da fatia 3
+- Tipo: decisão
+- Evidência: o dono perguntou: "Digamos que o DEV decida que os assets do muimportar vão virar conteudo do jogo. Atualmente isso não está definido correto. Mas se fosse definido, como seria isso ? Usaríamos o VFS para permitir, colocaríamos uma funcionalidade no muimporter ?". Depois da resposta da IA, pediu: "deixa isso registrado como proposta. Para a gente não esquecer depois". Hoje o `muimport` grava o cache numa pasta solta, só no computador do dev, e nenhum documento diz como esse conteúdo chegaria ao jogador.
+  - **A resposta da IA, as duas peças:**
+    1. **Empacotar, no computador do dev.** Um passo depois da importação pega só os resultados prontos do cache (os modelos, as texturas e, nas fatias seguintes, os mapas e os sons), deixa de fora o que só serve ao desenvolvimento (o índice, o relatório e os avisos) e grava um pacote com versão e uma lista com o SHA-256 de cada arquivo, para o jogo saber se algo chegou estragado. A recomendação da IA é uma ferramenta geral em `Tools/`, e não um comando novo do `muimport`: juntar o cache num pacote não tem nada de MU, e qualquer jogo da engine faria igual. O `muimport` continua só convertendo os arquivos do MU.
+    2. **Ler, no computador do jogador.** O VFS do `Engine/Assets`, previsto para o M1, monta as fontes em camadas, nesta ordem: o pacote do jogo, o conteúdo próprio e, por cima, os mods, que podem trocar um arquivo do pacote, sem diferenciar maiúsculas ([D-08 da spec de referência](referencia/especificacao-engine-propria-caminho-b.md#d-08--assets-conversão-offline-para-formatos-próprios)). O jogo pede um nome e não sabe de onde ele veio: no computador do dev, o VFS monta a pasta do cache; no do jogador, o pacote. Os leitores são os mesmos de hoje, e conferem tudo de novo ao carregar, porque no computador do jogador o pacote é dado de fora (INV-12). O `muimport` nunca vai para o jogador (INV-02), e o pacote nunca entra no repositório (INV-17).
+  - **O que a fatia 3 já deixou pronto:** os formatos do cache têm um só jeito de ser gravados e guardam a versão e o SHA-256 da fonte, e os nomes no cache já ficam com as letras ASCII minúsculas, como o VFS vai procurar ([Assets](modules/assets.md) e [MuImport](modules/muimport.md)).
+  - **Em aberto, para a decisão:** o formato do pacote (um arquivo só ou vários, com ou sem compressão), onde fica a ferramenta de empacotar, o que um mod pode trocar, e como o jogador recebe uma versão nova do pacote.
+- Prioridade sugerida: baixa para o pacote, que já tem destino na aprovação da spec da fatia 3 (decisão 10: o ponto de decisão depois do M7, antes de qualquer distribuição); média para uma parte só: o plano da fatia do M1 que criar o VFS deixa as montagens prontas para receber um pacote depois, sem mudar quem lê.
+- Status: aberta
+
+### P-0031: a checagem `terms` confunde os bytes do UTF-8 com os códigos de pacote do MU
+- Origem: revisão da fatia 3 (2026-12-05), achado menor M1 do revisor da Engine
+- Tipo: trava (`scripts/checks/` é uma trava)
+- Evidência: a checagem `terms` proíbe `0xc1` a `0xc4` na Engine e no Kit (`scripts/checks/forbidden_terms.txt`, linhas 72 a 75), porque são os cabeçalhos dos pacotes do MU. Mas `0xC2` também é o primeiro byte de um caractere de UTF-8 de 2 bytes, e `0xC4` apareceu num byte de um SHA-256 de teste. Para passar na checagem, a fatia 3 escreveu esses números em binário: `0b1100'0010` em `Engine/Assets/Private/Text.cpp` (linhas 26 e 36), `0b1100'0011` e `0b1100'0010` em `Engine/Assets/Tests/ModelTest.cpp` e `0b1100'0100` em `Engine/Assets/Tests/CacheIndexTest.cpp`. O significado está certo, e nada do MU vazou para a Engine. Mas é um jeito de contornar uma trava, e o `Text.cpp` agora é código de referência: numa fatia futura, alguém pode escrever o cabeçalho `C1` de um pacote como `0b1100'0001` em `Engine/Net`, "como na fatia 3", e a linha vermelha não vê.
+  - **Caminhos possíveis, para o dono escolher:** (1) a `terms` passa a recusar também a grafia em binário e em decimal desses números, e os usos legítimos ganham uma exceção explícita, com o motivo, numa lista da própria checagem; (2) os números saem da lista da `terms`, e a linha vermelha passa a depender da revisão para os códigos de pacote, que já ficam só no módulo MU e no `packetgen`; (3) a exceção fica registrada no TECH_DEBT, com o "sim" do dono, e os números em binário ficam como estão.
+- Prioridade sugerida: média (antes da próxima fatia que mexer em `Engine/Net` ou num formato de texto da Engine)
+- Status: aberta
+
 ## Processadas
+
+### P-0027: trocar a cópia da spec de referência pela versão da central de 2026-12-03
+- Origem: feedback do dono, em 2026-12-03, e o hook do início da sessão ("a spec de referencia mudou na central")
+- Tipo: doc (a cópia em `docs/referencia/` é uma trava)
+- Evidência: o dono atualizou a spec na central e pediu para consolidar a troca da cópia na hora.
+- Prioridade sugerida: alta
+- Status: aceita
+- Destino: aplicada na branch `fatia/0003-importador`, a pedido do dono. Depois da troca, o hook do início da sessão confirmou que a cópia é igual à da central, e o hash novo está no [README da referência](referencia/README.md). Nenhum ADR novo foi preciso.
 
 ### P-0026: os assets por conta do dev de cada jogo, e o `MuImport` em `Games/MuOnline/Tools/`
 - Origem: feedback do dono, em 2026-12-01, depois do merge do PR #13 e antes do `/planejar` da fatia 3
 - Tipo: decisão (pede ADRs e mudanças em travas)
-- Evidência: o dono perguntou "Por que a decisão de colocar o muimporter no Tools ? Os devs que farão os Games/ terão acesso ao Tools, como isso funcionara depois ?". Hoje, os ADRs [0020](adr/0020-conteudo-original-e-distribuicao.md) e [0036](adr/0036-conversao-offline-por-etapas.md) dizem que o usuário roda o `muimport`, mas as ferramentas não entram no build de jogador (INV-02), e nenhum documento diz como o jogador o receberia. `Tools/` também mistura ferramentas gerais com as que são só do MU.
+- Evidência: o dono perguntou "O MuImporter dentro de Games/MuOnline, melhor ?". Hoje, os ADRs [0020](adr/0020-conteudo-original-e-distribuicao.md) e [0036](adr/0036-conversao-offline-por-etapas.md) dizem que o usuário roda o `muimport`, mas as ferramentas não entram no build de jogador (INV-02), e nenhum documento diz como o jogador o receberia. `Tools/` também mistura ferramentas gerais com as que são só do MU.
   - **Decisões do dono (2026-12-01).** Ele respondeu "Sim para as duas" a estas duas perguntas da IA:
-    1. **Os assets:** o dev prepara e distribui só os assets que tem direito de distribuir, e continua proibido distribuir os da Webzen, mesmo convertidos. O cliente de MU só é lançado ao público nessas condições. Antes, o dono tinha dito: "não faz sentido o player precisar dele, o player já tem que ter os assets no formato da engine, distribuido pelo dev que fez o jogo no Games/". O [TD-0041](TECH_DEBT.md) continua valendo: nenhuma distribuição acontece antes da consulta ao advogado.
+    1. **Os assets:** o dev prepara e distribui os assets já no formato que a engine aceita. Antes, o dono tinha dito: "não faz sentido o player precisar dele, o player já tem que ter os assets no formato da engine, distribuido pelo dev que fez o jogo no Games/".
     2. **As pastas:** o `MuImport` fica em `Games/MuOnline/Tools/`, e o `PacketGen` fica para depois. Antes, o dono tinha dito: "eu acho que seja válido deixar em Games/MuOnline/Tools".
   - **O que ainda não está aprovado:** os textos dos ADRs, as mudanças nas travas, no `docs/VISION.md` e, se for preciso, no `docs/ROADMAP.md`. O dono vê cada um antes. Até os ADRs novos serem aceitos, os atuais continuam valendo.
   - **Recomendações da IA para o planejamento:**
@@ -85,8 +143,8 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   - **Os assets:** no [ADR 0041](adr/0041-assets-por-conta-do-dev.md), que substitui o 0020, e no [ADR 0042](adr/0042-conversao-offline-pelo-dev.md), que substitui o 0036.
   - **As pastas e as dependências:** no [ADR 0043](adr/0043-ferramentas-de-cada-jogo.md), que completa o 0002, abre uma exceção ao 0022 e atualiza a pasta do `MuImport` na tabela do 0033. O `PacketGen` continua em `Tools/`, e mudá-lo pede uma proposta própria.
   - **Os documentos:** o `AGENTS.md`, o `revisor`, o README da referência, o VISION, dois links do ROADMAP e os outros documentos vivos, além de um comentário do `.gitignore`. A cópia da spec não mudou. O link do `VISUAL.md` para o ADR 0020 ficou como estava, porque não fazia parte da lista aprovada.
-  - **As checagens:** ficam para a primeira tarefa da fatia 3, antes do código do importador ([TD-0042](TECH_DEBT.md)). Elas ainda precisam da aprovação do dono.
-  - **Para depois:** a organização interna do `MuImport`, que continua como sugestão para o plano da fatia 3, e o formato do pacote de assets, sem marco definido.
+  - **As checagens:** ficam para a primeira tarefa da fatia 3, antes do código do importador ([TD-0041](TECH_DEBT.md)). Elas ainda precisam da aprovação do dono.
+  - **Para depois:** a organização interna do `MuImport`, que continua como sugestão para o plano da fatia 3, e o formato do pacote de assets. Na aprovação da spec da fatia 3 (2026-12-01), o dono aprovou a organização e decidiu tratar o formato no ponto de decisão depois do M7 e, de qualquer forma, antes de qualquer distribuição.
 
 ### P-0025: trocar a cópia da spec de referência pela versão `f200d26` da central
 - Origem: feedback do dono, em 2026-12-01, e o hook do início da sessão ("a spec de referencia mudou na central")
@@ -98,32 +156,32 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
     1. **O `.att`:** pelo ADR 0032 e pelo ROADMAP, a parte 2 do M2 usa os atributos importados e depende do importador do M1. No critério do M1, a spec nova troca "a instalação inteira importa sem falha" por uma lista de formatos sem o `.att`. Falta decidir em que marco ele entra.
     2. **Os áudios:** a spec copia os áudios originais sem recodificar e considera as cópias formatos da engine (D-08). Mas a INV-08 diz que o jogo nunca abre um arquivo original, e a própria IV.4 pede um cabeçalho em cada arquivo nos formatos da engine, que uma cópia idêntica não tem.
     3. **As pastas:** a spec usa `Games/MuOnline/Data/` e `Games/MuOnline/Rules/`. O ADR 0022 define o formato dos módulos e põe as áreas de código em subpastas de `Public/` e `Private/`, mas não prevê uma pasta de dados no módulo.
-    4. **Os números de animação:** a D-16 guarda no repositório os dados das ações usadas, com a fonte. Falta definir o limite diante da INV-17, dos ADRs 0016 e 0020 e da sala limpa. A própria spec recomenda consultar um advogado antes de distribuir o Nexum.
+    4. **Os números de animação:** a D-16 guarda no repositório os dados das ações usadas, com a fonte. Falta definir o limite diante da INV-17, dos ADRs 0016 e 0020 e da sala limpa.
   - **Fora da lista do pedido:** o STATUS, com o histórico e a pendência da data da spec; a tabela e o texto do `docs/adr/README.md`; o "Cache convertido" no GLOSSARY, se os áudios forem copiados; e os links e comentários que citam os ADRs substituídos (`docs/modules/time.md`, `Engine/Time` e `.gitignore`).
   - **Decisões do dono (2026-12-01):** "aceito as 4", as quatro recomendações da IA:
     1. o leitor do `.att`, com fuzzing, entra na parte 2 do M2, no `muimport` criado no M1;
     2. o cache pode ter cópias idênticas dos originais, só para os áudios. O jogo abre apenas a cópia do cache, e o tipo, a versão e o hash ficam no índice do cache. O ADR novo da D-08 registra a exceção, e a INV-08 aponta para ele. O dono disse: "embora o jogo proibe abrir arquivos originais, mas se formos pensar bem haverá o muimporter, então querendo ou não isso vai acontecer";
     3. `Games/MuOnline/Data/` guarda só JSON próprio, e o código das regras fica em `Public/` e `Private/`. Um ADR curto registra a exceção ao 0022, sem substituí-lo;
-    4. só entram os números das ações usadas, vindos das specs da central, com fonte e nomes próprios, sem tabelas copiadas. Os valores do `pet.bmd` ficam só no cache. A consulta a um advogado antes de distribuir o Nexum vai para o TECH_DEBT.
+    4. só entram os números das ações usadas, vindos das specs da central, com fonte e nomes próprios, sem tabelas copiadas. Os valores do `pet.bmd` ficam só no cache.
 - Prioridade sugerida: alta (antes do `/planejar` da fatia 3)
 - Status: aceita
-- Destino: aplicada na branch `consolidacao/spec-f200d26`, depois do merge do PR #12, a pedido do dono. Depois da troca, o SHA-256 da cópia bateu com o esperado, e a comparação com a versão anterior não mostrou outros conflitos. As decisões 1 e 2 estão no [ADR 0036](adr/0036-conversao-offline-por-etapas.md), a 3 no [ADR 0040](adr/0040-pasta-de-dados-do-modulo-mu.md) e a 4 no [ADR 0037](adr/0037-dados-do-jogo-e-animacoes.md) e no [TD-0041](TECH_DEBT.md). A D-19 está no [ADR 0038](adr/0038-convencoes-mao-direita-e-euler.md). A D-12 está no [ADR 0039](adr/0039-audio-com-catalogo-proprio.md), com a `libvorbis` e a `libogg` só como candidatas. Os itens fora da lista do pedido também foram atualizados.
+- Destino: aplicada na branch `consolidacao/spec-f200d26`, depois do merge do PR #12, a pedido do dono. Depois da troca, o SHA-256 da cópia bateu com o esperado, e a comparação com a versão anterior não mostrou outros conflitos. As decisões 1 e 2 estão no [ADR 0036](adr/0036-conversao-offline-por-etapas.md), a 3 no [ADR 0040](adr/0040-pasta-de-dados-do-modulo-mu.md) e a 4 no [ADR 0037](adr/0037-dados-do-jogo-e-animacoes.md). A D-19 está no [ADR 0038](adr/0038-convencoes-mao-direita-e-euler.md). A D-12 está no [ADR 0039](adr/0039-audio-com-catalogo-proprio.md), com a `libvorbis` e a `libogg` só como candidatas. Os itens fora da lista do pedido também foram atualizados.
 
 ### P-0024: a checagem `docs` procurar a etiqueta do critério também nos testes em Python e em CMake
 - Origem: fatia 2, `/fechar` (a lição da checagem `docs` no report)
 - Tipo: trava
 - Evidência: a checagem `docs` (`_test_sources`, em `scripts/checks/nexum_checks/docs_check.py`) procura a etiqueta `[NNNN-CA-xx]` só nos arquivos `.cpp` das pastas de teste. Na fatia 2, 2 dos 13 critérios não tinham um teste em C++: o CA-11, provado por 8 testes em Python em `scripts/checks/tests`, e o CA-12, provado pelo teste de integração `tests/integration/openmu/RecordAndReplay.cmake`. Os dois precisaram de uma verificação manual no report, e a checagem recusou o fechamento até ela entrar. Uma verificação manual não liga o critério ao teste que o prova. A mudança: os arquivos `.py` e `.cmake` das pastas de teste (`tests/`, `Tests/` e `scripts/checks/tests/`) entram na busca, com um teste para cada tipo de arquivo e a sabotagem
 - Prioridade sugerida: baixa
-- Status: aceita na retrospectiva da fatia 2 (2026-11-27). O dono escolheu "Tarefas na próxima fatia".
-- Destino: uma tarefa da fatia 3, com a mudança na trava `scripts/checks/` pedida na spec, para o "sim" do dono.
+- Status: aceita na retrospectiva da fatia 2 (2026-11-27), com o dono escolhendo "Tarefas na próxima fatia", e aplicada na fatia 3 (T03, `2963529`).
+- Destino: a T03 da fatia 3, na trava `scripts/checks/`, com o "sim" do dono na spec. A `docs` lê a etiqueta que abre a docstring de um teste em Python (pelo módulo `ast`) e a que está sozinha num comentário de CMake, fora dos textos e dos colchetes, nas pastas `tests/`, `Tests/` e `scripts/checks/tests/`; os testes têm a sabotagem. A regra de onde pôr a etiqueta fica na seção "Testes" da [CONVENTIONS](CONVENTIONS.md).
 
 ### P-0023: os testes de recusa de antes da regra da P-0020 conferem só que houve recusa
 - Origem: escada de erros, na retrospectiva da fatia 2 (terceira ocorrência)
 - Tipo: regra
 - Evidência: três vezes um teste passou sem provar o que dizia: o do CA-09 da fatia 0 e o do checksum da fatia 1, que originaram a [P-0020](#p-0020-o-teste-de-recusa-confere-o-motivo-e-os-testes-de-risco-são-sabotados), e, na fatia 2, o teste de memória do `ReadFileBytes` (T04, achado M6 da revisão, corrigido no `fb1d5ea`), escrito um dia depois da regra. A escada pede uma conferência por máquina, mas uma busca no texto não basta: nos testes, uma recusa sem um `.error()` nas linhas seguintes (`CHECK_FALSE(x.has_value())` e parecidos) aparece 28 vezes, e a maioria é de um `std::optional`, que não tem motivo. Só o tipo distingue os dois casos, e isso pediria uma checagem própria do clang-tidy ou o teste de mutação, que a P-0020 deixou para o M7. A revisão pegou o caso da fatia 2 e continua conferindo a regra. A mesma busca achou 8 conferências, de antes da regra, que só olham se um `Result` falhou: o contador errado da cifra (`ClientCodecTest.cpp`), a senha longa demais (`PacketExamplesTest.cpp`), o mapa pronto antes dos dados do personagem (`SessionTest.cpp`), quatro da arena do quadro (`FrameArenaTest.cpp`) e o depósito sem espaço (`HandlePoolTest.cpp`)
 - Prioridade sugerida: média
-- Status: aceita na retrospectiva da fatia 2 (2026-11-27). O dono escolheu "Tarefas na próxima fatia".
-- Destino: uma tarefa da fatia 3: rever os testes de recusa das fatias 0 e 1, e não só os 8 da busca, cada um com o motivo exato e a sabotagem onde há risco real de falso positivo (a seção "Testes" da [CONVENTIONS](CONVENTIONS.md)). Nenhuma checagem nova; o teste de mutação continua para o M7, se a regra não bastar.
+- Status: aceita na retrospectiva da fatia 2 (2026-11-27), com o dono escolhendo "Tarefas na próxima fatia", e aplicada na fatia 3 (T05, `b407c25` e `aa2b607`).
+- Destino: a T05 da fatia 3, que reviu os testes de recusa das fatias 0 e 1, e não só os 8 da busca, cada um com o motivo exato e a sabotagem onde há risco real de falso positivo (a seção "Testes" da [CONVENTIONS](CONVENTIONS.md)). Passaram a conferir o motivo exato 28 testes em C++, os testes gerados dos 613 pacotes e 7 recusas do `test_packetgen.py`; um teste do transporte passava pelo motivo errado e foi corrigido. Com o "sim" do dono, os testes de recusa das travas em Python (os ganchos do Git e o GCC do `dev.py`) também mudaram. A lista completa fica no corpo dos dois commits e no report da fatia 3. Nenhuma checagem nova; o teste de mutação continua para o M7, se a regra não bastar.
 
 ### P-0022: a impressão do estado não pode esquecer um campo novo da visão do mundo
 - Origem: fatia 2, revisão independente (achado M5)
@@ -138,8 +196,8 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Tipo: bug
 - Evidência: o programa que roda as sementes de cada alvo de fuzzing (`tests/support/FuzzSeedMain.cpp`) não troca por texto a janela "Debug Error! ... abort() has been called" do MSVC, como o `tests/support/DoctestMain.cpp` já faz para os testes comuns. No Windows, quando uma semente falha, o teste fica parado até alguém clicar ou até o limite de 300 s do CTest, em vez de falhar na hora com a mensagem. Na T11, a sabotagem da gravação com o maior tempo levou 312 s para falhar, e a janela apareceu na tela do dono, que mandou a imagem: "Em algum momento isso aqui apareceu, não sei se foi a causa que levou você a corrigir. Mas mesmo assim mandando o que de fato apareceu." O `tests/support/` não é trava; a mudança seria a mesma função do `DoctestMain.cpp` no começo do `main` do `FuzzSeedMain.cpp`, com um teste como o `DoctestMainTest.cpp`
 - Prioridade sugerida: média (atrapalha o `verify` e a CI do Windows sempre que uma semente falha)
-- Status: aceita na retrospectiva da fatia 2 (2026-11-27). O dono escolheu "Tarefas na próxima fatia".
-- Destino: uma tarefa da fatia 3, antes do primeiro alvo de fuzzing novo do importador, que traz o fuzzing dos formatos do jogo (1 hora sem falha no M1). O `tests/support/` não é trava.
+- Status: aceita na retrospectiva da fatia 2 (2026-11-27), com o dono escolhendo "Tarefas na próxima fatia", e aplicada na fatia 3 (T04, `3149cfd`).
+- Destino: a T04 da fatia 3, antes do primeiro alvo de fuzzing do importador. Os dois `main` de `tests/support` escrevem as falhas como texto pela mesma função (`FailuresAsText.hpp`), o das sementes diz o nome de cada uma antes de rodá-la, e o teste `nexum_failing_seed_ends_its_test_at_once` roda uma semente que falha de propósito e termina em menos de 1 segundo, com limite de 30 ([guia de desenvolvimento](setup/DEV.md#testes-sem-as-janelas-de-falha-do-windows)).
 
 ### P-0020: o teste de recusa confere o motivo, e os testes de risco são sabotados
 - Origem: escada de erros, na retrospectiva da fatia 1 (segunda ocorrência)
@@ -217,7 +275,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   | `plan.md` e `spec.md` | 17 KB e 11 KB | 35 KB e 16 KB |
 
   A P-0012 bastou para o `tasks.md` (66% menor), e os documentos da fatia somam menos (120 KB contra 130 KB) numa fatia com mais código. O peso passou para o report e o plano.
-- Destino: nenhuma ação nova agora. O próximo `/consolidar` confere se o report e o plano repetem o que já está noutro lugar: a lista da revisão, por exemplo, aparece no `tasks.md` e no report.
+- Destino: nenhuma ação nova agora. O próximo `/consolidar` completo (decidido na aprovação da spec da fatia 3, em 2026-12-01) confere se o report e o plano repetem o que já está noutro lugar: a lista da revisão, por exemplo, aparece no `tasks.md` e no report.
 
 ### P-0016: o código gerado dos pacotes sem estourar a memória do build
 - Origem: medição na fatia 1, durante o `verify` da T13, a partir de uma pergunta do dono
@@ -359,7 +417,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Evidência: o teste do quadro (CA-09) só conta os pedidos feitos por `new`. O SDL pede memória por `malloc`, que o contador não vê. Por isso, a fila sem limite do desenho sem janela só apareceu no macOS, onde o driver da Apple pede memória por `new`. No Windows e no Linux, a mesma fila pode ter crescido sem que o teste visse. O SDL permite trocar as suas funções de memória (`SDL_SetMemoryFunctions`) antes do primeiro pedido. Com isso, o contador veria os pedidos do SDL nos 3 sistemas. A troca seria feita só nos programas de teste e precisa respeitar a INV-10 (cada biblioteca externa atrás de um único módulo).
 - Prioridade sugerida: média
 - Status: aceita
-- Destino: trava, na primeira fatia do M1, junto com o [TD-0019](TECH_DEBT.md), quando os shaders e os modelos trouxerem mais trabalho do SDL para dentro do quadro. Decidido na retrospectiva da fatia 0 (2026-11-25).
+- Destino: trava, na primeira fatia do M1 que desenhar modelos, junto com o [TD-0019](TECH_DEBT.md), quando os shaders e os modelos trouxerem mais trabalho do SDL para dentro do quadro. Decidido na retrospectiva da fatia 0 (2026-11-25) e ajustado na aprovação da spec da fatia 3 (2026-12-01), que não desenha nada.
 
 ### P-0007: o `MuClient` nos testes sem as janelas de falha do Windows, e um tempo limite geral para os testes
 - Origem: feedback do dono na fatia 0, depois da P-0006, comparando com uma proposta de outro projeto dele

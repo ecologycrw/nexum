@@ -22,7 +22,7 @@ De 2 a 4 frases, sem jargão: o que muda e o que dá para ver funcionando no fim
 
 ## Critérios de aceitação
 
-Cada critério é verificável: por um teste automático com a etiqueta `[NNNN-CA-xx]` no nome ou por uma verificação manual descrita.
+Cada critério é verificável: por um teste automático com a etiqueta `[NNNN-CA-xx]` (onde ela vai, em cada linguagem, está em `docs/CONVENTIONS.md`, "Testes") ou por uma verificação manual descrita.
 
 - CA-01: Descrição verificável.
 - CA-02: Descrição verificável.

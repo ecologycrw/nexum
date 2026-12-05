@@ -20,7 +20,7 @@
 
 ## Agora
 
-Nenhuma fatia em andamento. A fatia 2 está na `main`, e a próxima é a fatia 3, a primeira do M1, que começa pelo `/planejar`.
+- **Fatia 3, o importador de modelos e texturas** (M1): [spec](../specs/0003-importador/spec.md). O `muimport` lê os modelos e as texturas da instalação do jogo, grava o cache da engine e exporta glTF, com fuzzing, ainda sem desenhar. Antes do código do importador, as checagens passam a conhecer as ferramentas de cada jogo ([TD-0041](TECH_DEBT.md)). A fatia traz também três correções pequenas ([P-0021](PROPOSALS.md), [P-0023](PROPOSALS.md) e [P-0024](PROPOSALS.md)). É a primeira fatia do M1.
 
 ## Próximas
 
@@ -28,7 +28,7 @@ Nenhuma fatia em andamento. A fatia 2 está na `main`, e a próxima é a fatia 3
 
 A ordem segue o [ADR 0032](adr/0032-rede-antes-do-importador.md): a rede do M2 vem antes do M1, e o M2 fica dividido em duas partes. Só a segunda parte depende do ImGui e do importador do M1.
 
-A parte 1 do M2 está feita, com a fatia 1 (a rede até o mundo) e a fatia 2 (a gravação `.mucap` e o replay). A próxima é a **fatia 3, o importador do M1** (`muimport`), recomendada na retrospectiva da fatia 2 e escolhida pelo dono: ele lê os modelos e as texturas da instalação do jogo, grava o cache da engine e exporta glTF, com fuzzing, ainda sem desenhar. O mais arriscado do M1, os formatos e as cifras, vem primeiro. Ela traz também três correções pequenas ([P-0021](PROPOSALS.md), [P-0023](PROPOSALS.md) e [P-0024](PROPOSALS.md)). A central já descreveu os formatos dos modelos e das texturas (veja a linha do M1).
+A parte 1 do M2 está feita, com a fatia 1 (a rede até o mundo) e a fatia 2 (a gravação `.mucap` e o replay). O M1 começa pela **fatia 3, o importador** (em [Agora](#agora)), recomendada na retrospectiva da fatia 2 e escolhida pelo dono, porque o mais arriscado do M1, os formatos e as cifras, vem primeiro. A central já descreveu os formatos dos modelos e das texturas (veja a linha do M1).
 
 | Marco | Tamanho | O que entrega, do ponto de vista de quem testa | Investigar antes (central) |
 |---|---|---|---|
@@ -47,7 +47,6 @@ Antes da Fase 2, um ADR novo responde por escrito:
 1. A arquitetura aguentou? Qual decisão precisa mudar?
 2. Qual é a velocidade real de entrega, e o que ela diz sobre a Fase 2?
 3. A paridade P0–P2 foi atingida? Onde não foi, por quê?
-4. Seguir com o conteúdo do MU, ou usar a engine e o kit para outro jogo do gênero?
 
 ## Depois
 

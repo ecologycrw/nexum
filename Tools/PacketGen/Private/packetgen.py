@@ -774,6 +774,7 @@ _TEST_PREAMBLE = """\
 // the same packet one byte shorter (specs/0001-rede-ate-o-mundo/spec.md, CA-03). Part {part} of {parts}.
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -781,6 +782,21 @@ _TEST_PREAMBLE = """\
 {includes}
 
 namespace {{
+
+// Why the packet one byte shorter is refused: for its size, unless the cut took its code or its subcode, and then
+// it is no longer this packet (CheckPacket, in Mu/Protocol/PacketFields.hpp).
+[[nodiscard]] std::string ShorterRefusal(const ::mu::protocol::PacketShape& shape, std::size_t size) {{
+    const std::string name(shape.name);
+    const std::size_t codeOffset = ::mu::protocol::HeaderSize(shape.header);
+    if (size <= codeOffset) {{
+        return "the message is not a " + name + ": wrong header";
+    }}
+    if (shape.hasSubCode && size == codeOffset + 1) {{
+        return "the message is not a " + name + ": wrong subcode";
+    }}
+    return "the " + name + " needs at least " + std::to_string(shape.minimumLength) + " bytes, but it has " +
+           std::to_string(size);
+}}
 
 template <typename Packet>
 void CheckPacketShape() {{
@@ -804,7 +820,9 @@ void CheckPacketShape() {{
         shorter[1] = std::byte{{static_cast<std::uint8_t>(shorter.size() >> 8U)}};
         shorter[2] = std::byte{{static_cast<std::uint8_t>(shorter.size())}};
     }}
-    CHECK_FALSE(Packet::View::Read(shorter).has_value());
+    const auto refused = Packet::View::Read(shorter);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().message == ShorterRefusal(shape, shorter.size()));
 }}
 
 }} // namespace

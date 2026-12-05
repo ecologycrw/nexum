@@ -14,7 +14,7 @@ Ao lado delas fica a ferramenta `muimport`, usada só pelo dev do cliente de MU:
 
 ## Estado atual
 
-**Em desenvolvimento, ainda sem versão jogável.** O `MuClient` já entra num OpenMU sem modificações e fica no mundo. No build de desenvolvimento, ele também grava a sessão e a reproduz sem servidor. A janela ainda mostra só um cartão de teste, sem o mundo do jogo, e o `muimport` ainda não existe. O andamento e os próximos passos estão em [docs/STATUS.md](docs/STATUS.md) e [docs/ROADMAP.md](docs/ROADMAP.md).
+**Em desenvolvimento, ainda sem versão jogável.** O `MuClient` já entra num OpenMU sem modificações e fica no mundo. No build de desenvolvimento, ele também grava a sessão e a reproduz sem servidor. A janela ainda mostra só um cartão de teste, sem o mundo do jogo. O `muimport` já converte os modelos e as texturas e exporta um modelo para glTF, mas o jogo ainda não os desenha. O andamento e os próximos passos estão em [docs/STATUS.md](docs/STATUS.md) e [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Documentação
 
@@ -49,4 +49,4 @@ Para relatar uma vulnerabilidade, veja [SECURITY.md](SECURITY.md).
 
 ## Aviso
 
-O Nexum é um projeto independente, sem afiliação com a Webzen, com o OpenMU ou com qualquer outra empresa ou marca. MU Online é uma marca da Webzen. **Nenhum asset da Webzen faz parte deste repositório:** nem modelos, nem texturas, nem sons, nem tabelas de dados. Eles também não são distribuídos com o jogo, nem convertidos: o dev só distribui os assets que tem direito de distribuir ([ADR 0041](docs/adr/0041-assets-por-conta-do-dev.md)).
+O Nexum é um projeto independente, sem afiliação com outras empresas, com o OpenMU ou com qualquer outra empresa ou marca.

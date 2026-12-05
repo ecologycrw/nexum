@@ -1,6 +1,7 @@
 """Refuses dangerous C++ that the compiler accepts (INV-05, INV-07, INV-11, INV-12 and INV-14, docs/CONVENTIONS.md).
 
 Each rule lists the only folders where the construct is allowed. An empty list means it is forbidden everywhere.
+The rules that free the tools hold in both of their folders: Tools/ and Games/<Game>/Tools/ (ADR 0043).
 Every NOLINT, NOLINTNEXTLINE and NOLINTBEGIN must name each check it turns off and have the reason in a comment
 on the line above, so that no exception to the static analysis comes in silently (P-0015).
 """
@@ -12,7 +13,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from .findings import Finding
-from .repository import iter_files, read_text, relative
+from .repository import is_game_tool, iter_files, read_text, relative
 
 NAME = "cpp-rules"
 
@@ -20,6 +21,8 @@ _SCANNED_FOLDERS = ("Engine", "Kit", "Games", "Tools", "tests")
 _EXEMPT_FOLDER = "tests/architecture/sanitizer_canary/"
 # Counting allocations (INV-13) requires replacing the global allocation functions. Every other rule still applies.
 _ALLOCATION_COUNTER_FOLDER = "tests/architecture/frame_allocations/"
+# Stands for both folders of the tools in a list of allowed folders: Tools/ and Games/<Game>/Tools/.
+_TOOLS = "Tools/"
 
 
 @dataclass(frozen=True)
@@ -27,6 +30,9 @@ class Rule:
     pattern: re.Pattern[str]
     message: str
     allowed_in: tuple[str, ...] = ()
+
+    def allows(self, where: str) -> bool:
+        return any(where.startswith(place) or (place == _TOOLS and is_game_tool(where)) for place in self.allowed_in)
 
 
 _MEMORY_RULES = (
@@ -48,7 +54,7 @@ _OTHER_RULES = (
     Rule(
         re.compile(r"\b(system_clock|steady_clock|high_resolution_clock)\b"),
         "time must come from the engine's clocks (INV-05)",
-        ("Engine/Time/Private/", "Tools/"),
+        ("Engine/Time/Private/", _TOOLS),
     ),
     Rule(
         re.compile(r"\breinterpret_cast\b"),
@@ -58,7 +64,7 @@ _OTHER_RULES = (
     Rule(
         re.compile(r"\bthrow\b"),
         "exceptions never leave a runtime module: return a Result (INV-14)",
-        ("Tools/", "tests/"),
+        (_TOOLS, "tests/"),
     ),
 )
 
@@ -104,7 +110,7 @@ def _is_real_delete(code: str, position: int) -> bool:
 
 def _rules_for(where: str) -> tuple[Rule, ...]:
     rules = _OTHER_RULES if where.startswith(_ALLOCATION_COUNTER_FOLDER) else _MEMORY_RULES + _OTHER_RULES
-    return tuple(rule for rule in rules if not any(where.startswith(place) for place in rule.allowed_in))
+    return tuple(rule for rule in rules if not rule.allows(where))
 
 
 def _without_include_new(code: str) -> str:

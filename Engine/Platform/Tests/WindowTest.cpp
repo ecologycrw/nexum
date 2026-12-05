@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <string>
 #include <utility>
 
 #include "Nexum/Platform/VideoSystem.hpp"
@@ -67,8 +68,8 @@ TEST_CASE("a window refuses to be resized to an empty or oversized size") {
         CAPTURE(height);
         const auto resized = window->Resize(width, height);
         REQUIRE_FALSE(resized.has_value());
-        CHECK(
-            resized.error().message.starts_with("a window must be between 1 and 16384 points on each side"));
+        CHECK(resized.error().message == "a window must be between 1 and 16384 points on each side, not " +
+                                             std::to_string(width) + "x" + std::to_string(height));
     }
 }
 
@@ -81,6 +82,7 @@ TEST_CASE("a window refuses an empty or oversized size") {
         const auto window =
             Window::Open(video, WindowOptions{.title = "Nexum", .width = width, .height = height});
         REQUIRE_FALSE(window.has_value());
-        CHECK(window.error().message.starts_with("a window must be between 1 and 16384 points on each side"));
+        CHECK(window.error().message == "a window must be between 1 and 16384 points on each side, not " +
+                                            std::to_string(width) + "x" + std::to_string(height));
     }
 }

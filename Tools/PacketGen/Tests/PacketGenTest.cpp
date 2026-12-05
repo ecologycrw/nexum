@@ -3,10 +3,12 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include <doctest/doctest.h>
 
+#include "Nexum/Core/Result.hpp"
 #include "PacketGen/Fixture/EveryField.hpp"
 #include "PacketGen/Fixture/Fixed.hpp"
 #include "PacketGen/Fixture/PointList.hpp"
@@ -24,6 +26,13 @@ template <std::size_t Size>
         bytes[index] = std::byte{values[index]};
     }
     return bytes;
+}
+
+// The reason of a refusal; the test stops when there was none.
+template <typename Value>
+[[nodiscard]] std::string ReasonOf(const nexum::core::Result<Value>& result) {
+    REQUIRE_FALSE(result.has_value());
+    return result.error().message;
 }
 
 } // namespace
@@ -78,38 +87,40 @@ TEST_CASE(
     // One byte shorter than the last fixed field, with the length corrected: refused, with the reason.
     std::vector<std::byte> shorter(bytes.begin(), bytes.end() - 1);
     shorter[1] = std::byte{27};
-    const auto refused = EveryField::View::Read(shorter);
-    REQUIRE_FALSE(refused.has_value());
-    CHECK(refused.error().message == "the EveryField needs at least 28 bytes, but it has 27");
+    CHECK(ReasonOf(EveryField::View::Read(shorter)) ==
+          "the EveryField needs at least 28 bytes, but it has 27");
 
     auto wrongLength = bytes;
     wrongLength[1] = std::byte{29};
-    CHECK_FALSE(EveryField::View::Read(wrongLength).has_value());
+    CHECK(ReasonOf(EveryField::View::Read(wrongLength)) == "the EveryField declares 29 bytes, but it has 28");
     auto wrongCode = bytes;
     wrongCode[2] = std::byte{0xA2};
-    CHECK(EveryField::View::Read(wrongCode).error().message ==
+    CHECK(ReasonOf(EveryField::View::Read(wrongCode)) ==
           "the message is not a EveryField: code A2 instead of A1");
     auto wrongSubCode = bytes;
     wrongSubCode[3] = std::byte{0x03};
-    CHECK_FALSE(EveryField::View::Read(wrongSubCode).has_value());
+    CHECK(ReasonOf(EveryField::View::Read(wrongSubCode)) == "the message is not a EveryField: wrong subcode");
+    // A C2 reads its length from two bytes, which here say 7329: without the check of the header, the length
+    // would refuse it, for another reason.
     auto wrongHeader = bytes;
     wrongHeader[0] = std::byte{0xC2};
-    CHECK_FALSE(EveryField::View::Read(wrongHeader).has_value());
-    CHECK_FALSE(EveryField::View::Read(std::span<const std::byte>(bytes).first(2)).has_value());
+    CHECK(ReasonOf(EveryField::View::Read(wrongHeader)) == "the message is not a EveryField: wrong header");
+    // Two bytes cannot hold the header and the code.
+    CHECK(ReasonOf(EveryField::View::Read(std::span<const std::byte>(bytes).first(2))) ==
+          "the message is not a EveryField: wrong header");
 }
 
 TEST_CASE("[0001-CA-03] a generated writer refuses a text or a buffer that does not fit") {
     std::array<std::byte, 28> buffer{};
     const auto writer = EveryField::Writer::Create(buffer);
     REQUIRE(writer.has_value());
-    CHECK_FALSE(writer->SetLabel("sixsix").has_value());
+    CHECK(ReasonOf(writer->SetLabel("sixsix")) == "the text has 6 bytes, and the field only 5");
     CHECK(writer->SetLabel("five5").has_value());
 
     std::array<std::byte, 27> small{};
-    CHECK(EveryField::Writer::Create(small).error().message ==
-          "a EveryField has from 28 to 255 bytes, not 27");
+    CHECK(ReasonOf(EveryField::Writer::Create(small)) == "a EveryField has from 28 to 255 bytes, not 27");
     std::vector<std::byte> large(256);
-    CHECK_FALSE(EveryField::Writer::Create(large).has_value());
+    CHECK(ReasonOf(EveryField::Writer::Create(large)) == "a EveryField has from 28 to 255 bytes, not 256");
 }
 
 TEST_CASE("[0001-CA-03] a generated list counts by its count field and refuses an item past the end") {
@@ -127,7 +138,7 @@ TEST_CASE("[0001-CA-03] a generated list counts by its count field and refuses a
     REQUIRE(second.has_value());
     CHECK(second->X() == 3);
     CHECK(second->Y() == 4);
-    CHECK_FALSE(view->Points(2).has_value());
+    CHECK(ReasonOf(view->Points(2)) == "the Point needs 3 bytes, but only 0 are left");
 
     // The same packet cut in the middle of the second point: the count still says 2, and the second point is
     // refused.
@@ -136,7 +147,7 @@ TEST_CASE("[0001-CA-03] a generated list counts by its count field and refuses a
     REQUIRE(cutView.has_value());
     CHECK(cutView->PointsCount() == 2);
     CHECK(cutView->Points(0).has_value());
-    CHECK(cutView->Points(1).error().message == "the Point needs 3 bytes, but only 2 are left");
+    CHECK(ReasonOf(cutView->Points(1)) == "the Point needs 3 bytes, but only 2 are left");
 
     std::vector<std::byte> buffer(8);
     const auto writer = PointList::Writer::Create(buffer);

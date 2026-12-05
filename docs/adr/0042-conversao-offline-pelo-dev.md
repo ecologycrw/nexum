@@ -13,7 +13,7 @@ Decisão do dono na [P-0026](../PROPOSALS.md). Substitui o [ADR 0036](0036-conve
 
 ## Contexto
 
-Ler os arquivos originais dentro do jogo deixaria a lógica de decifrar os arquivos de outra empresa no runtime, obrigaria a engine a carregar formatos ineficientes e amarraria as ferramentas a eles. Por isso, a conversão é offline.
+Ler os arquivos originais dentro do jogo deixaria a lógica de decifrar no runtime, obrigaria a engine a carregar formatos ineficientes e amarraria as ferramentas a eles. Por isso, a conversão é offline.
 
 Pelo ADR 0036, o usuário importava os arquivos uma vez e depois jogava, com o `muimport` em `Tools/`. Agora, quem prepara os assets é o dev ([ADR 0041](0041-assets-por-conta-do-dev.md)), e cada jogo tem as próprias ferramentas ([ADR 0043](0043-ferramentas-de-cada-jogo.md)).
 
@@ -29,7 +29,7 @@ Pelo ADR 0036, o usuário importava os arquivos uma vez e depois jogava, com o `
 | tabelas de dados, **por etapas** | JSON da engine |
 | sons e músicas | WAV, MP3 ou Ogg Vorbis, **copiados sem recodificar** |
 
-- O jogo lê **só** os formatos da engine, por um **VFS** com montagens (cache convertido, conteúdo próprio, mods) e resolução de nomes sem diferenciar maiúsculas. O cache feito com os arquivos da Webzen é só para o desenvolvimento e não é distribuído (ADR 0041).
+- O jogo lê **só** os formatos da engine, por um **VFS** com montagens (cache convertido, conteúdo próprio, mods) e resolução de nomes sem diferenciar maiúsculas. O cache feito com os arquivos do cliente do MuMain é só para o desenvolvimento e não é distribuído (ADR 0041).
 - O cache é indexado pelo hash do arquivo de entrada mais a versão do importador. Reimportar só refaz o que mudou.
 - O `muimport` também **exporta glTF** de qualquer modelo convertido, para conferir no Blender. O caminho inverso (glTF para o modelo da engine) é a porta para conteúdo novo e mods.
 - **Tabelas por etapas.** No M1, o `muimport` só reconhece e confere as tabelas descritas na spec da central. Cada uma é convertida quando um recurso precisa dela, na ordem da D-08. Ficam de fora o `Gameguard.csr`, o `Enc1.dat`, o `Dec2.dat` e os arquivos com campos desconhecidos, até haver uma spec.
@@ -43,7 +43,7 @@ Pelo ADR 0036, o usuário importava os arquivos uma vez e depois jogava, com o `
 
 - Importar é um passo do dev. O jogador não importa nada.
 - O importador vira uma peça crítica, com testes contra arquivos reais (locais, fora do repositório) e fuzzing.
-- A engine fica neutra. Os nomes dos formatos originais só aparecem nas ferramentas. Hoje, a checagem `terms` só os aceita em `Tools/` e os recusa em todo `Games/`. Ela precisa aceitar a pasta nova antes do código do importador ([TD-0042](../TECH_DEBT.md)).
+- A engine fica neutra. Os nomes dos formatos originais só aparecem nas ferramentas. A checagem `terms` os aceita em `Tools/` e em `Games/<Jogo>/Tools/`, e os recusa no resto de `Games/` desde a fatia 3.
 - O M1 fica menor e não converte dados sem uso. O relatório dele mostra o que a instalação tem e o que difere das specs.
 - O leitor de áudio recebe bytes que o Nexum não gerou. Eles não são confiáveis: precisam de limites e testes com dados inválidos, e os leitores passam por fuzzing (INV-12).
 - O `muimport` testa cada áudio até o fim pelo `Engine/Audio`, sem usar a miniaudio diretamente. Assim, o dono da biblioteca continua o mesmo (INV-10 e [ADR 0033](0033-dono-de-cada-biblioteca-externa.md)).

@@ -28,10 +28,20 @@ find_package(SDL3 CONFIG REQUIRED)
 find_package(asio CONFIG REQUIRED)
 find_package(tl-expected CONFIG REQUIRED)
 find_package(doctest CONFIG REQUIRED)
+# The math of the engine: only the headers of GLM (glm::glm-header-only), behind the math header of the core
+# (ADR 0033).
+find_package(glm CONFIG REQUIRED)
+# The libraries of the importer never enter the player build (INV-02, ADR 0044): libjpeg-turbo opens the JPEG of the
+# textures, and cgltf, a single header with no target, checks the glTF in the tests of the importer.
+if(NEXUM_AUTHORING)
+    find_package(libjpeg-turbo CONFIG REQUIRED)
+    find_path(CGLTF_INCLUDE_DIRS "cgltf.h" REQUIRED)
+endif()
 
 enable_testing()
 
 add_subdirectory(Engine/Core)
+add_subdirectory(Engine/Assets)
 add_subdirectory(Engine/Time)
 add_subdirectory(Engine/Debug)
 add_subdirectory(Engine/Net)
@@ -43,5 +53,6 @@ add_subdirectory(Games/MuOnline)
 if(NEXUM_AUTHORING)
     add_subdirectory(Tools/PacketGen)
     add_subdirectory(Tools/VisualProof)
+    add_subdirectory(Games/MuOnline/Tools/MuImport)
 endif()
 add_subdirectory(tests)

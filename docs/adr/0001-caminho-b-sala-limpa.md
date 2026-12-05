@@ -13,7 +13,7 @@ Fonte: [D-01 da spec](../referencia/especificacao-engine-propria-caminho-b.md#d-
 
 ## Contexto
 
-Havia três caminhos para um cliente moderno de MU: evoluir o MuMain por dentro (A), escrever uma engine própria (B) ou usar uma engine pronta com um módulo MU (C). O MuMain não tem arquivo de licença e é um fork de fontes do cliente original publicadas por terceiros. Tudo o que for construído dentro dele herda essa origem. O dono considera o Caminho A inviável e aceita o custo do B.
+Havia dois caminhos para um cliente moderno de MU: evoluir o cliente da central por dentro (A), escrever uma engine própria (B) ou um possível (C). O dono considera o Caminho A inviável e aceita o custo do B.
 
 ## Decisão
 
@@ -35,4 +35,3 @@ Caminho B, com o **processo de sala limpa**:
 
 - **Caminho A, evoluir o MuMain:** herda a origem sem licença e obriga a seguir o fator por quadro, as globais e a ordem de desenho enquanto se tenta trocá-los.
 - **Caminho C, Godot com extensão em C++:** daria editor, UI e render prontos, mas tiraria o controle e o aprendizado que são o objetivo; o visual clássico exigiria lutar contra o pipeline da engine.
-- **Híbrido, aproveitando partes do MuMain:** o mesmo problema jurídico do Caminho A.

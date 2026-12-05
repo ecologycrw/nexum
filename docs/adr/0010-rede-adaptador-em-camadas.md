@@ -42,4 +42,4 @@ A rede concentra os erros mais caros: um contador errado fecha a conexão sem re
 
 ## Alternativas consideradas
 
-- **Reusar a biblioteca .NET de pacotes do OpenMU por NativeAOT:** juridicamente possível (MIT), mas traz o runtime .NET para dentro de um projeto C++. Fica como plano de reserva se o gerador atrasar.
+- **Reusar a biblioteca .NET de pacotes do OpenMU por NativeAOT:** é possível (MIT), mas traz o runtime .NET para dentro de um projeto C++. Fica como plano de reserva se o gerador atrasar.

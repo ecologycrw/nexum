@@ -43,12 +43,15 @@ Termos usados no projeto, em português simples.
 | **GridRpg** | O kit do gênero do Nexum: os sistemas de um RPG de ação em grade, sem nada específico do MU |
 | **Handle geracional** | Uma referência a algo que pode deixar de existir, feita de um índice e de uma "geração". Um handle velho nunca aponta para um objeto novo que ocupou o mesmo lugar |
 | **Hook** | Um script que roda automaticamente antes ou depois de uma ação (um commit, um comando da IA) e pode bloqueá-la |
+| **Índice do cache** | O arquivo `cache.nxindex`, dentro do cache convertido, que diz o que cada arquivo da instalação virou: convertido, outro conteúdo, recusado ou com falha. Com ele, a importação seguinte refaz só o que mudou |
 | **Interpolação de render** | Com o tick fixo, a tela desenha "entre" dois ticks, misturando o estado anterior e o atual. Assim o movimento fica liso a 144 Hz, com a lógica a 25 Hz |
 | **Invariante** | Uma regra que nenhuma mudança pode violar (`INV-01`…, em [ARCHITECTURE.md](ARCHITECTURE.md#invariantes)) |
+| **KTX2** | Um formato aberto de texturas, da mesma organização que criou o glTF (a Khronos). O cache guarda as texturas num pedaço dele |
 | **Light mood** | A luz própria de cada mapa no Enhanced: deixa a luz fixa do chão mais escura, para tochas, fogueiras e magias se destacarem. No Classic fica desligado |
 | **Linha vermelha** | A regra de que a Engine e o Kit não sabem o que é MU: nenhum nome, número ou código de pacote do jogo dentro deles. Uma checagem automática confere |
 | **LUT de cor** | Uma tabela que troca cada cor da tela por outra, para dar um tom próprio a cada mapa. No Enhanced é opcional e nunca clareia a imagem |
 | **`main`** | A branch principal: a versão oficial, aprovada pelo dono |
+| **Marcas do material** | O que o nome da textura de uma malha pede ao desenho, como "pode brilhar" ou "fica escondida". O `muimport` as lê do nome e as grava no modelo; a engine só as guarda, e o módulo MU sabe o que cada uma quer dizer |
 | **Marco** | Um objetivo grande do roteiro (M0 a M15), como "rede sem gráficos". Pode virar várias fatias |
 | **Merge (squash)** | Juntar uma branch na `main`. O *squash* transforma todos os commits da branch num commit só |
 | **Modo de autoria (Authoring)** | O modo do build de desenvolvimento com as ferramentas em ImGui: inspetores, visualizadores, editores e console |
@@ -56,9 +59,11 @@ Termos usados no projeto, em português simples.
 | **Módulo MU** | A camada de cima, em `Games/MuOnline`: tudo o que é específico do MU e do OpenMU |
 | **muimport** | A ferramenta do dev do cliente de MU: lê os arquivos originais da instalação dele e grava o cache convertido. O jogador não a usa |
 | **MuMain** | O cliente open source em C++ estudado pela central. Não tem licença, e o Nexum nunca lê o código dele |
+| **Normal aproximada** | A normal diz para que lado cada ponto de uma malha está virado, e a luz depende dela. No MU, ela pode seguir um osso diferente do osso do ponto; no glTF, cada ponto tem um osso só. Por isso, quando os dois ossos giram de jeitos diferentes, a normal só fica exata na pose de referência, e o `muimport` avisa quantos cantos isso afeta |
 | **OpenMU** | O servidor open source em C#, com licença MIT. É o servidor do Nexum, sem modificações |
 | **Paridade (P0 a P3)** | Os níveis de fidelidade ao original: P0 protocolo, P1 comportamento, P2 visual clássico, P3 visual aprimorado. Cada nível tem um teste |
 | **Picking** | Descobrir o que está sob o cursor do mouse: uma célula do chão ou um objeto |
+| **Pose de referência** | A posição dos ossos em que o glTF exportado mostra o modelo parado: a primeira chave da primeira animação que tem chaves |
 | **Ponto de controle** | O retrato resumido do mundo (a impressão do estado, os objetos na visão e os itens) que a gravação guarda a cada 5 segundos e no fim. O replay confere se chegou ao mesmo retrato |
 | **Pilha de passes** | O jeito de descrever um material clássico: o modelo é desenhado mais de uma vez, com modos diferentes, e o nível do item escolhe quantos passes extras ele recebe |
 | **PR** | *Pull Request*: o pedido para juntar uma branch na `main`. É onde o dono revisa e aprova |
@@ -69,6 +74,7 @@ Termos usados no projeto, em português simples.
 | **Push** | Enviar os commits para o GitHub |
 | **Quadro** | Uma imagem da janela. O quadro roda no ritmo do monitor; a lógica roda em ticks |
 | **RAII** | Uma regra de C++: todo recurso tem um dono, e ele é liberado automaticamente quando o dono deixa de existir |
+| **Recusado como no original** | Um arquivo da instalação que o `muimport` não converte porque, segundo a central, o jogo original também não o abre, como uma imagem maior que o limite. O relatório o conta à parte das falhas |
 | **Render graph** | Uma descrição automática dos passes de desenho. Adiado: o Nexum usa uma lista fixa de passes |
 | **Replay** | Reproduzir uma sessão gravada (`.mucap`) sem servidor, conferindo cada tick e cada ponto de controle, para saber que o jogo chega ao mesmo estado com as mesmas mensagens |
 | **Retrato** | A cópia interpolada do mundo que o desenho recebe. O desenho só lê o retrato |
@@ -78,7 +84,9 @@ Termos usados no projeto, em português simples.
 | **Sala limpa** | Escrever um programa novo a partir de **descrições** de comportamento, sem copiar o código do original. Regra central do Nexum |
 | **Sanitizer** | Uma ferramenta que roda junto com os testes e detecta erros de memória |
 | **SDL3 e SDL GPU** | A biblioteca que cuida da janela, da entrada e da placa de vídeo, em Windows, Linux e macOS |
+| **Semente (fuzzing)** | Um arquivo pequeno de exemplo, feito pelo próprio Nexum, de onde o fuzzing parte para criar os dados estragados. As sementes também rodam como um teste comum em todo build |
 | **Servidor autoritativo** | O servidor é o único que decide o resultado (dano, posição, drop). O cliente só pede e mostra |
+| **SHA-256** | Uma "impressão digital" de 32 bytes de um arquivo: qualquer mudança no arquivo muda a impressão. O `muimport` a usa para saber se um arquivo mudou desde a última importação |
 | **Shader** | Um programa pequeno que roda na placa de vídeo e decide onde e com que cor cada ponto aparece |
 | **Skinning** | Deformar a malha de um personagem de acordo com os ossos do esqueleto |
 | **Spec** | Uma especificação: na central, a descrição completa de um formato ou sistema; no Nexum, o que uma fatia entrega e como saber que está pronta |
@@ -86,4 +94,3 @@ Termos usados no projeto, em português simples.
 | **Trava** | Qualquer proteção automática: hook, permissão, teste de arquitetura, CI, regra do GitHub |
 | **vcpkg** | O programa que baixa e compila as bibliotecas externas de C++ nas versões combinadas |
 | **VFS** | Sistema de arquivos virtual: o jeito único de o jogo abrir arquivos, juntando o cache convertido, o conteúdo próprio e os mods, sem diferenciar maiúsculas |
-| **Webzen** | A empresa dona do MU Online. Nenhum asset dela entra no repositório |

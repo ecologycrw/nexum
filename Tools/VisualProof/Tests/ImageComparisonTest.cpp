@@ -10,10 +10,12 @@
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Core/Rgba8.hpp"
 #include "Nexum/Platform/Png.hpp"
+#include "Nexum/TestSupport/Utf8Path.hpp"
 #include "VisualProof/ImageComparison.hpp"
 
 using nexum::core::Image;
 using nexum::core::Rgba8;
+using nexum::test_support::Utf8;
 using visualproof::Approval;
 using visualproof::CheckHasContent;
 using visualproof::CompareFiles;
@@ -134,8 +136,10 @@ TEST_CASE("visualproof compares two PNG files") {
         CompareFiles(folder / "capture.png", folder / "approved.png", Tolerance{.levels = 1});
     REQUIRE_MESSAGE(approval.has_value(), (approval ? "" : approval.error().message));
     CHECK(approval->largestDifference == 1);
-    CHECK(ErrorOf(CompareFiles(folder / "capture.png", folder / "approved.png", Tolerance{.levels = 0}))
-              .starts_with("1 of 12 pixels is beyond the tolerance of 0 levels; the first is at (1, 0): "));
+    CHECK(ErrorOf(CompareFiles(folder / "capture.png", folder / "approved.png", Tolerance{.levels = 0})) ==
+          "1 of 12 pixels is beyond the tolerance of 0 levels; the first is at (1, 0): (21, 2, 11, 249) "
+          "instead of "
+          "(21, 1, 11, 249)");
 }
 
 TEST_CASE("[0000-CA-08] visualproof refuses a file it cannot read, and says which one") {
@@ -148,11 +152,12 @@ TEST_CASE("[0000-CA-08] visualproof refuses a file it cannot read, and says whic
 
     const std::string missing =
         ErrorOf(CompareFiles(folder / "nothing.png", folder / "scene.png", Tolerance{.levels = 1}));
-    CHECK(missing.starts_with("the capture cannot be read: "));
-    CHECK(missing.find("nothing.png") != std::string::npos);
+    // After the file, the reason is the text of the system, which changes from one system to another.
+    CHECK(missing.starts_with("the capture cannot be read: could not read the PNG file " +
+                              Utf8(folder / "nothing.png") + ": "));
 
     const std::string notPng =
         ErrorOf(CompareFiles(folder / "scene.png", folder / "text.png", Tolerance{.levels = 1}));
-    CHECK(notPng.starts_with("the approved image cannot be read: "));
-    CHECK(notPng.find("text.png") != std::string::npos);
+    CHECK(notPng == "the approved image cannot be read: could not read the PNG file " +
+                        Utf8(folder / "text.png") + ": it has 22 bytes, fewer than the 24 of a PNG header");
 }
