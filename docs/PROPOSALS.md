@@ -24,6 +24,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 0 (2026-11-25): continua aberta até o ponto de decisão.
 - Revista na retrospectiva da fatia 1 (2026-11-26): continua aberta até o ponto de decisão.
 - Revista na retrospectiva da fatia 2 (2026-11-27): continua aberta até o ponto de decisão.
+- Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta até o ponto de decisão.
 
 ### P-0008: a prova visual do M3 com as placas de vídeo por software da CI
 - Origem: feedback do dono, depois da revisão da fatia 0 (a pergunta sobre placa de vídeo nas máquinas do GitHub)
@@ -39,6 +40,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 0 (2026-11-25): continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 1 (2026-11-26): continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 2 (2026-11-27): continua aberta até o planejamento do M3.
+- Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta até o planejamento do M3.
 
 ### P-0009: as opções para a CI ter uma placa de vídeo de verdade
 - Origem: feedback do dono, na mesma conversa da P-0008
@@ -54,6 +56,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 0 (2026-11-25): continua aberta, para rever junto com a P-0008.
 - Revista na retrospectiva da fatia 1 (2026-11-26): continua aberta, para rever junto com a P-0008.
 - Revista na retrospectiva da fatia 2 (2026-11-27): continua aberta, para rever junto com a P-0008.
+- Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta, para rever junto com a P-0008.
 
 ### P-0028: a queda intermitente do teste do replay sem memória no Windows da CI
 - Origem: checagem (a CI do PR #17, na fatia 3, execução 47188494824, commit `237ccf2`), durante o aviso automático da CI
@@ -77,6 +80,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - **Decisão do dono (2026-12-03):** "Registrar na P-0028". O plano fica aqui, e o destino é decidido na `/retrospectiva` da fatia 3. Se a queda voltar antes, ela é investigada antes do `/fechar`, como diz a prioridade.
 - Prioridade sugerida: média (uma queda que volta deixa a CI vermelha sem motivo e pode esconder um defeito real; investigar antes do `/fechar` da fatia 3, se ela voltar)
 - Status: aberta
+- Revista na retrospectiva da fatia 3 (2026-12-05): a queda não voltou. Desde o `237ccf2`, o job `release (windows)` passou nas 33 execuções da CI que chegaram ao fim; as outras foram canceladas, e as três vermelhas foram o Linux e o macOS do `9e557a3` (o código da T13, corrigido no `abed26c`) e dois jobs do macOS sem máquina no GitHub. O dono escolheu "Sim (Recomendado)": continua aberta. Se a queda voltar, ela é investigada antes da tarefa seguinte, a partir do passo 1 do plano.
 
 ### P-0029: os nomes dos modelos em UTF-8, convertidos de CP949, no `muimport`
 - Origem: fatia 3, T27 (2026-12-04), decisão do dono depois da resposta da central
@@ -84,6 +88,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Evidência: na T27, 10 nomes de ossos dos arquivos reais tinham bytes fora do ASCII. A central descreveu o caso em `docs/specs/formatos/modelos-bmd.md` ("Leitura passo a passo", com o `ler_nome`, e "Nomes: codificação e uso") e no achado `knowledge/formatos/2026-12-04-bmd-nomes-coreanos-cp949.md` (`valido`): os nomes estão em CP949, o coreano do Windows, e o original só procura ossos por nomes ASCII escritos no código, então nada muda no jogo. A spec da central sugere converter os nomes para UTF-8, com `%XX` só no byte que não converte e `%25` no `%`. Hoje o Nexum escreve cada byte fora do ASCII como `%XX` (CA-07 da fatia 3), o que a central diz ser "também correto, só que ilegível". O dono escolheu "Manter o %XX e fechar a T27". Converter pede uma tabela do coreano (uma biblioteca nova, que pede aprovação, ou uma tabela própria das letras do KS X 1001) e muda a versão da conversão, então o cache inteiro é refeito.
 - Prioridade sugerida: baixa (só deixa legíveis os nomes no visualizador e no glTF; analisar antes da fatia do M1 que mostrar nomes de ossos)
 - Status: aberta
+- Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta. O `/planejar` da fatia que mostrar os nomes dos ossos decide se a conversão entra nela.
 
 ### P-0030: o pacote de assets que o dev entrega com o jogo, montado pelo VFS
 - Origem: feedback do dono, em 2026-12-05, depois da T29 da fatia 3
@@ -96,6 +101,41 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   - **Em aberto, para a decisão:** o formato do pacote (um arquivo só ou vários, com ou sem compressão), onde fica a ferramenta de empacotar, o que um mod pode trocar, e como o jogador recebe uma versão nova do pacote.
 - Prioridade sugerida: baixa para o pacote, que já tem destino na aprovação da spec da fatia 3 (decisão 10: o ponto de decisão depois do M7, antes de qualquer distribuição); média para uma parte só: o plano da fatia do M1 que criar o VFS deixa as montagens prontas para receber um pacote depois, sem mudar quem lê.
 - Status: aberta
+- Revista na retrospectiva da fatia 3 (2026-12-05): o dono escolheu "Sim (Recomendado)". O plano da fatia que criar o VFS (provavelmente a fatia 4, o visualizador) deixa as montagens prontas para um pacote, sem criá-lo. O pacote continua aberto, com o destino no ponto de decisão depois do M7.
+
+## Processadas
+
+### P-0035: o plano diz o que acontece quando um comando para no meio
+- Origem: escada de erros, na retrospectiva da fatia 3 (segunda ocorrência)
+- Tipo: regra
+- Evidência: duas vezes, o caso de uma operação interrompida só foi achado na revisão. Na fatia 2, o replay interrompido terminava com sucesso (achado M2, corrigido na própria fatia). Na fatia 3, depois de uma importação interrompida, um resultado errado do mesmo tamanho podia ficar no cache como certo (achado I1 do revisor dos comandos, corrigido no `9afbec8`). Nos dois, o plano não dizia o que devia acontecer quando a operação para no meio. Uma checagem por máquina não sabe quais operações podem parar no meio, então a regra fica no plano.
+- Prioridade sugerida: média
+- Status: aceita e aplicada na retrospectiva da fatia 3 (2026-12-05). O dono escolheu "Interrupção no plano".
+- Destino: a seção "Riscos" do modelo do plano (`templates/plan.md`): para cada comando ou operação que grava ou lê arquivos ou uma sequência de dados, o plano diz o que fica gravado, o que a próxima rodada faz e o teste que prova.
+
+### P-0034: a sabotagem vale só com o teste recompilado e o caso certo falhando
+- Origem: escada de erros, na retrospectiva da fatia 3 (mais de uma ocorrência na fatia)
+- Tipo: regra
+- Evidência: na fatia 3, quatro tarefas tiveram sabotagens refeitas (report, "Erros e lições", item 5): na T09, um filtro de nomes pegava outros testes; na T17, a sabotagem só falhou em outro teste; e na T19 e na T21, três sabotagens rodaram com a anterior ainda compilada. Todas foram refeitas e registradas nos commits. Uma sabotagem que não derruba o caso certo dá uma prova falsa.
+- Prioridade sugerida: média
+- Status: aceita e aplicada na retrospectiva da fatia 3 (2026-12-05). O dono escolheu "Sabotagem certa".
+- Destino: a regra da sabotagem na seção "Testes" da [CONVENTIONS](CONVENTIONS.md): recompilar depois de desligar a conferência, rodar o caso pelo nome exato e conferir que foi ele que falhou, pelo motivo esperado. Nenhuma ferramenta nova; se o erro voltar, um comando do `scripts/dev.py` (trava) pode fazer as três coisas.
+
+### P-0033: os programas de teste gravam os arquivos na pasta de build, de onde quer que rodem
+- Origem: escada de erros, na retrospectiva da fatia 3 (segunda ocorrência)
+- Tipo: bug
+- Evidência: duas vezes, na T10 e na T23, rodar um programa de testes fora da pasta de build criou uma pasta de saída na raiz do repositório (`png_test_output/` e `muimport_test_output/`). As duas foram apagadas antes do commit. Hoje, sete arquivos de teste montam a pasta de saída a partir da pasta atual (`std::filesystem::current_path()`): `FileBytesTest.cpp`, `FileBytesAllocationTest.cpp`, `PathStatusTest.cpp` e `PngTest.cpp` (`Engine/Platform/Tests`), `RecordingTest.cpp` (`Games/MuOnline/Tests`), `InstallationFolder.hpp` (`Games/MuOnline/Tools/MuImport/Tests`) e `ImageComparisonTest.cpp` (`Tools/VisualProof/Tests`). A página `muimport` e o guia de desenvolvimento pedem para rodar de dentro da pasta de build, mas é só texto.
+- Prioridade sugerida: baixa
+- Status: aceita na retrospectiva da fatia 3 (2026-12-05). O dono escolheu "Pastas de teste".
+- Destino: uma tarefa da fatia 4: um ajudante em `tests/support` (que não é trava) dá a pasta de saída dentro da pasta de build, os sete testes passam a usá-lo, e o texto sobre de onde rodar sai da página `muimport` e do guia. O plano da fatia 4 decide se uma checagem também recusa o `current_path()` nos testes; ela mudaria uma trava (`scripts/checks/`).
+
+### P-0032: um número medido é copiado da saída do comando
+- Origem: escada de erros, na retrospectiva da fatia 3 (segunda ocorrência)
+- Tipo: regra
+- Evidência: duas vezes na fatia 3, um número escrito à mão saiu errado: o commit da T22 dizia 29 sementes do `muimport_ozj`, e são 26 (corrigido na T29); e o tamanho do cache estava como 1,13 GiB, e é 1,10 GiB (corrigido no `/fechar`). Os dois foram escritos de memória, e não copiados da medição. Uma checagem por máquina não sabe de onde veio cada número de um texto.
+- Prioridade sugerida: média
+- Status: aceita e aplicada na retrospectiva da fatia 3 (2026-12-05). O dono escolheu "Números da medição".
+- Destino: a seção "Documentação" da [CONVENTIONS](CONVENTIONS.md): um número medido, num documento ou num commit, é copiado da saída do comando que o mediu.
 
 ### P-0031: a checagem `terms` confunde os bytes do UTF-8 com os códigos de pacote do MU
 - Origem: revisão da fatia 3 (2026-12-05), achado menor M1 do revisor da Engine
@@ -103,9 +143,8 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Evidência: a checagem `terms` proíbe `0xc1` a `0xc4` na Engine e no Kit (`scripts/checks/forbidden_terms.txt`, linhas 72 a 75), porque são os cabeçalhos dos pacotes do MU. Mas `0xC2` também é o primeiro byte de um caractere de UTF-8 de 2 bytes, e `0xC4` apareceu num byte de um SHA-256 de teste. Para passar na checagem, a fatia 3 escreveu esses números em binário: `0b1100'0010` em `Engine/Assets/Private/Text.cpp` (linhas 26 e 36), `0b1100'0011` e `0b1100'0010` em `Engine/Assets/Tests/ModelTest.cpp` e `0b1100'0100` em `Engine/Assets/Tests/CacheIndexTest.cpp`. O significado está certo, e nada do MU vazou para a Engine. Mas é um jeito de contornar uma trava, e o `Text.cpp` agora é código de referência: numa fatia futura, alguém pode escrever o cabeçalho `C1` de um pacote como `0b1100'0001` em `Engine/Net`, "como na fatia 3", e a linha vermelha não vê.
   - **Caminhos possíveis, para o dono escolher:** (1) a `terms` passa a recusar também a grafia em binário e em decimal desses números, e os usos legítimos ganham uma exceção explícita, com o motivo, numa lista da própria checagem; (2) os números saem da lista da `terms`, e a linha vermelha passa a depender da revisão para os códigos de pacote, que já ficam só no módulo MU e no `packetgen`; (3) a exceção fica registrada no TECH_DEBT, com o "sim" do dono, e os números em binário ficam como estão.
 - Prioridade sugerida: média (antes da próxima fatia que mexer em `Engine/Net` ou num formato de texto da Engine)
-- Status: aberta
-
-## Processadas
+- Status: aceita na retrospectiva da fatia 3 (2026-12-05). O dono escolheu "Fechar o atalho (Recomendado)", o caminho 1.
+- Destino: uma tarefa da fatia 4, com a mudança na trava `scripts/checks/` pedida na spec, para o "sim" do dono: a `terms` recusa também a grafia em binário de `0xC1` a `0xC4` na Engine e no Kit, e os 5 usos de hoje entram numa lista de exceções da própria checagem, cada um com o motivo, com os testes da checagem e a sabotagem. A grafia em decimal (193 a 196) fica de fora, porque esses números aparecem em código comum; o plano confere quantos casos ela pegaria, e a revisão continua olhando.
 
 ### P-0027: trocar a cópia da spec de referência pela versão da central de 2026-12-03
 - Origem: feedback do dono, em 2026-12-03, e o hook do início da sessão ("a spec de referencia mudou na central")

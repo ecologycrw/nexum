@@ -18,9 +18,11 @@
 
 - **Fatia 2, a gravação e o replay** (M2, parte 1): [spec](../specs/0002-gravacao-e-replay/spec.md) e [report](../specs/0002-gravacao-e-replay/report.md). O `MuClient` grava a sessão no mundo num arquivo `.mucap` e a reproduz sem servidor, conferindo o estado do mundo a cada tick e ponto de controle. Ela trouxe também o adaptador de servidor ([P-0018](PROPOSALS.md)), a época nos eventos neutros (o TD-0037, resolvido na fatia) e a conferência dos `NOLINT` novos ([P-0015](PROPOSALS.md)). Com ela, a parte 1 do M2 está feita.
 
+- **Fatia 3, o importador de modelos e texturas** (M1): [spec](../specs/0003-importador/spec.md) e [report](../specs/0003-importador/report.md). O `muimport`, a ferramenta do dev, lê os modelos e as texturas da instalação do jogo sem mudar nada nela, grava o cache da engine com um relatório e exporta glTF, que abre no Blender. Nos arquivos reais, todos os números batem com a central, sem nenhuma falha. As checagens passaram a conhecer as ferramentas de cada jogo ([TD-0041](TECH_DEBT.md)), e vieram três correções pequenas ([P-0021](PROPOSALS.md), [P-0023](PROPOSALS.md) e [P-0024](PROPOSALS.md)). É a primeira fatia do M1.
+
 ## Agora
 
-- **Fatia 3, o importador de modelos e texturas** (M1): [spec](../specs/0003-importador/spec.md). O `muimport` lê os modelos e as texturas da instalação do jogo, grava o cache da engine e exporta glTF, com fuzzing, ainda sem desenhar. Antes do código do importador, as checagens passam a conhecer as ferramentas de cada jogo ([TD-0041](TECH_DEBT.md)). A fatia traz também três correções pequenas ([P-0021](PROPOSALS.md), [P-0023](PROPOSALS.md) e [P-0024](PROPOSALS.md)). É a primeira fatia do M1.
+Nenhuma fatia em andamento. A fatia 3 espera o merge do dono, e a próxima é a fatia 4, o visualizador do M1, que começa pelo `/planejar`.
 
 ## Próximas
 
@@ -28,7 +30,7 @@
 
 A ordem segue o [ADR 0032](adr/0032-rede-antes-do-importador.md): a rede do M2 vem antes do M1, e o M2 fica dividido em duas partes. Só a segunda parte depende do ImGui e do importador do M1.
 
-A parte 1 do M2 está feita, com a fatia 1 (a rede até o mundo) e a fatia 2 (a gravação `.mucap` e o replay). O M1 começa pela **fatia 3, o importador** (em [Agora](#agora)), recomendada na retrospectiva da fatia 2 e escolhida pelo dono, porque o mais arriscado do M1, os formatos e as cifras, vem primeiro. A central já descreveu os formatos dos modelos e das texturas (veja a linha do M1).
+A parte 1 do M2 está feita, com a fatia 1 (a rede até o mundo) e a fatia 2 (a gravação `.mucap` e o replay). O M1 começou pela fatia 3, o importador, porque o mais arriscado dele, os formatos e as cifras, vinha primeiro. A próxima é a **fatia 4, o visualizador**, recomendada na retrospectiva da fatia 3 e escolhida pelo dono: no modo de autoria, o `MuClient` carrega um modelo do cache e o desenha com as texturas, tocando uma animação. É o mais arriscado que falta no M1, o primeiro desenho 3D de verdade, e traz o VFS e as animações. A escolha dos 20 monstros e as velocidades próprias de cada um ficam para a fatia que os animar (veja a linha do M1). A fatia 4 traz também duas correções pequenas: a checagem `terms` sem o atalho dos números em binário ([P-0031](PROPOSALS.md)) e as pastas de saída dos testes sempre dentro da pasta de build ([P-0033](PROPOSALS.md)).
 
 | Marco | Tamanho | O que entrega, do ponto de vista de quem testa | Investigar antes (central) |
 |---|---|---|---|

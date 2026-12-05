@@ -151,7 +151,7 @@ A IA imita o código que já existe. Por isso, os melhores exemplos de cada padr
 - Tempo e sorteios nos testes vêm das fontes injetadas, nunca do sistema.
 - Todo leitor de dados externos tem testes com dados inválidos.
 - **Um teste de recusa confere o motivo exato** (a mensagem ou o código do erro), nunca só que falhou. Um teste que só espera "falhou" passa também quando a recusa vem de outro lugar ([P-0020](PROPOSALS.md)).
-- **A sabotagem**, onde há risco real de o teste passar pelo motivo errado: nos critérios críticos, nos testes de integração, nos leitores de dados de fora, nos checksums e na cifra, e nas medições de memória. Quando o teste nasce, a conferência que ele prova é desligada de propósito, o teste tem de falhar, e a conferência volta. O resultado vai no corpo do commit da tarefa. Quando não dá para desligar o que o teste mede, porque não é código do Nexum (a memória que o SDL pede, por exemplo), o teste ganha um caso de controle, que só passa se o instrumento enxergar o que mede. Os testes unitários simples, cujo resultado se confere à vista, dispensam a sabotagem.
+- **A sabotagem**, onde há risco real de o teste passar pelo motivo errado: nos critérios críticos, nos testes de integração, nos leitores de dados de fora, nos checksums e na cifra, e nas medições de memória. Quando o teste nasce, a conferência que ele prova é desligada de propósito, o teste tem de falhar, e a conferência volta. O resultado vai no corpo do commit da tarefa. Para a sabotagem valer, recompile depois de desligar a conferência, rode o caso pelo nome exato e confira que foi ele que falhou, pelo motivo esperado. Se falhar outro caso, ou nenhum, a sabotagem é refeita ([P-0034](PROPOSALS.md)). Quando não dá para desligar o que o teste mede, porque não é código do Nexum (a memória que o SDL pede, por exemplo), o teste ganha um caso de controle, que só passa se o instrumento enxergar o que mede. Os testes unitários simples, cujo resultado se confere à vista, dispensam a sabotagem.
 - **Um teste que o sistema pode não deixar rodar,** como criar um link simbólico numa conta do Windows sem esse privilégio, fica num programa próprio que diz que pulou, e o CTest o conta como pulado (`SKIP_REGULAR_EXPRESSION`), nunca como aprovado. O exemplo é o `muimport_link_tests`, em `Games/MuOnline/Tools/MuImport/Tests/CMakeLists.txt`.
 - Decodificadores de pacote são conferidos contra os vetores dos documentos da central: os testes do próprio OpenMU e as capturas reais. O programa em C# que geraria vetores com a biblioteca do OpenMU ainda não existe ([TD-0035](TECH_DEBT.md)).
 - Um teste nunca é apagado ou enfraquecido para "fazer passar".
@@ -159,6 +159,7 @@ A IA imita o código que já existe. Por isso, os melhores exemplos de cada padr
 ## Documentação
 
 - Curta. Aponta para outro documento em vez de repetir o que está nele.
+- **Um número medido** (uma contagem, um tamanho ou um tempo), num documento ou num commit, é copiado da saída do comando que o mediu, nunca escrito de memória ([P-0032](PROPOSALS.md)).
 - Diagramas Mermaid quando ajudarem:
 
 | Tipo | Para quê |

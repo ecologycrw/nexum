@@ -1,6 +1,6 @@
 ---
-fase: em-andamento
-spec-atual: 0003
+fase: entre-fatias
+spec-atual:
 branch: fatia/0003-importador
 atualizado-em: 2026-12-05
 ---
@@ -9,7 +9,9 @@ atualizado-em: 2026-12-05
 
 ## Agora
 
-**Fatia 3 fechada e testada pelo dono, esperando a retrospectiva: o importador de modelos e texturas** ([spec](../specs/0003-importador/spec.md) e [report](../specs/0003-importador/report.md)), na branch `fatia/0003-importador`. É a primeira fatia do M1. O `muimport`, a ferramenta do dev, lê os modelos (`.bmd`) e as texturas (`.OZJ` e `.OZT`) da instalação do jogo sem mudar nada nela, grava o cache da engine com um relatório e exporta um modelo para glTF, que abre no Blender. O `MuClient` ainda não desenha os modelos. Nos arquivos reais da pasta liberada pelo dono, todos os números batem com a central, sem nenhuma falha, e dois caches feitos do zero ficam iguais byte a byte, com 1,10 GiB. As ferramentas oficiais da Khronos aprovaram as texturas e os modelos gravados. O dono testou o [PR #17](https://github.com/ecologycrw/nexum/pull/17) em 2026-12-05, e tudo passou.
+**Fatia 3 concluída, esperando o merge do dono: o importador de modelos e texturas** ([spec](../specs/0003-importador/spec.md) e [report](../specs/0003-importador/report.md)), na branch `fatia/0003-importador`. O dono testou, e a retrospectiva foi feita. É a primeira fatia do M1. O `muimport`, a ferramenta do dev, lê os modelos (`.bmd`) e as texturas (`.OZJ` e `.OZT`) da instalação do jogo sem mudar nada nela, grava o cache da engine com um relatório e exporta um modelo para glTF, que abre no Blender. O `MuClient` ainda não desenha os modelos. Nos arquivos reais da pasta liberada pelo dono, todos os números batem com a central, sem nenhuma falha, e dois caches feitos do zero ficam iguais byte a byte, com 1,10 GiB. As ferramentas oficiais da Khronos aprovaram as texturas e os modelos gravados. O dono testou o [PR #17](https://github.com/ecologycrw/nexum/pull/17) em 2026-12-05, e tudo passou. O PR está pronto para a aprovação.
+
+A próxima é a **fatia 4, o visualizador do M1**: no modo de autoria, o `MuClient` carrega um modelo do cache e o desenha com as texturas, tocando uma animação. Ela traz o VFS e as animações, e também duas correções pequenas: a checagem `terms` sem o atalho dos números em binário ([P-0031](PROPOSALS.md)) e as pastas de saída dos testes sempre dentro da pasta de build ([P-0033](PROPOSALS.md)). A escolha dos 20 monstros e as velocidades próprias de cada um ficam para a fatia que os animar.
 
 O que a fatia trouxe está no report, critério por critério, e nas páginas novas [Assets](modules/assets.md), [MU: Assets](modules/mu-assets.md) e [MuImport](modules/muimport.md). Os formatos do cache estão no [ADR 0044](adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md), a recusa dos modelos `0x0E` no [ADR 0045](adr/0045-recusa-dos-modelos-da-versao-0x0e.md), e a revisão dos textos que o dono fez em 2026-12-03 no [ADR 0046](adr/0046-revisao-dos-textos-pelo-dono.md).
 
@@ -19,8 +21,8 @@ As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo) e 2 (a gravação e 
 
 ## Próxima ação
 
-1. `/retrospectiva` da fatia 3, numa sessão nova que o dono abre, na mesma branch: o dono testou em 2026-12-05, e tudo passou, inclusive os três modelos no Blender (o CA-16). Depois dela, o dono aprova o [PR #17](https://github.com/ecologycrw/nexum/pull/17) e faz o squash merge, colando na caixa do "Squash and merge" a mensagem curta que está no fim da descrição do PR.
-2. Antes da fatia que animar os monstros, o dono leva à central a escolha dos 20 monstros do M1 e as exceções de velocidade e de modo de fim de cada um (agentes `formatos` e `render`).
+1. O dono lê o resumo de segurança, aprova o [PR #17](https://github.com/ecologycrw/nexum/pull/17) e faz o squash merge, colando na caixa do "Squash and merge" a mensagem curta que está no fim da descrição do PR. Depois, `/planejar` da fatia 4, o visualizador, a partir da `main`: ele confere na central o que o desenho e a animação de um modelo precisam e escreve a spec para o dono aprovar.
+2. Antes da fatia que animar os 20 monstros, o dono leva à central a escolha dos 20 monstros do M1 e as exceções de velocidade e de modo de fim de cada um (agentes `formatos` e `render`).
 3. Em paralelo, sem pressa: levar à central o bloco 3 (as pontas soltas da IV.12 e do Apêndice G).
 4. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
 
@@ -87,3 +89,4 @@ Nenhum. Os dois da T27 (o NaN do `Item/dark_05.bmd` e os nomes de ossos em CP949
 | 2026-12-05 | Revisão independente da fatia 3, dividida entre três revisores: nenhum achado crítico, 3 importantes e 17 menores. Os dois importantes de código foram corrigidos, e o terceiro, o registro da revisão dos textos que o dono fez em 2026-12-03, virou o ADR 0046. As correções vão até o commit `f27d5e6` |
 | 2026-12-05 | Fatia 3 fechada: report com a prova dos 17 critérios, a medição dos arquivos reais, as ferramentas da Khronos, a revisão dos testes de recusa e a checklist de sala limpa. A seção "Agora" do STATUS virou um resumo curto, e o tamanho do cache foi corrigido para 1,10 GiB. O PR #17 saiu do rascunho para o teste do dono |
 | 2026-12-05 | Teste do dono da fatia 3: tudo passou, o `check`, as duas importações, a pasta errada e os três modelos no Blender, com as texturas e as animações. A CI do fechamento ficou verde nos 10 checks |
+| 2026-12-05 | Retrospectiva da fatia 3: a próxima é a fatia 4, o visualizador do M1. A escada de erros trouxe três regras, aplicadas: os números medidos copiados da saída do comando (P-0032), a sabotagem com o teste recompilado e o caso certo falhando (P-0034) e o plano dizendo o que acontece quando um comando para no meio (P-0035). O código que passa no Windows e quebra no Linux voltou, e a CI do PR em rascunho o pegou antes da revisão (P-0019). A P-0031 e a P-0033 foram aceitas para a fatia 4. A P-0028 continua aberta, porque a queda não voltou, e a P-0030 entra no plano da fatia que criar o VFS |
