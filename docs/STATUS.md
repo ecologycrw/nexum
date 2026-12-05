@@ -23,7 +23,7 @@ As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo) e 2 (a gravação e 
 
 ## Próxima ação
 
-1. `/revisar` da fatia 3: as 29 tarefas estão feitas, e a revisão independente vem antes do `/fechar`. Os caches da T27 ficam em `cache/t27-a` e `cache/t27-b`, e os `.glb` do teste do dono no Blender, em `cache/t28`, fora do Git. O dono dá o caminho da pasta na hora, e ele nunca entra num arquivo do projeto. O [PR #17](https://github.com/ecologycrw/nexum/pull/17) fica em rascunho até o `/fechar`.
+1. Terminar o `/revisar` da fatia 3: a revisão rodou em 2026-12-05, e os dois achados importantes de código e 10 menores foram corrigidos ([tasks.md](../specs/0003-importador/tasks.md), "Revisão"). Falta a resposta do dono sobre o commit `8e8903d`, que mudou textos de travas, de ADRs aceitos e de históricos sem registro da decisão ("Bloqueios" do `tasks.md`). Depois vem o `/fechar`. Os caches da T27 ficam em `cache/t27-a` e `cache/t27-b`, e os `.glb` do teste do dono no Blender, em `cache/t28`, fora do Git. O dono dá o caminho da pasta na hora, e ele nunca entra num arquivo do projeto. O [PR #17](https://github.com/ecologycrw/nexum/pull/17) fica em rascunho até o `/fechar`.
 2. Antes da fatia que animar os monstros, o dono leva à central a escolha dos 20 monstros do M1 e as exceções de velocidade e de modo de fim de cada um (agentes `formatos` e `render`). A fatia 3 não depende disso.
 3. Em paralelo, sem pressa: levar à central o bloco 3 (as pontas soltas da IV.12 e do Apêndice G). A data do front matter, que também estava nele, já foi corrigida na central.
 4. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.

@@ -97,6 +97,14 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa para o pacote, que já tem destino na aprovação da spec da fatia 3 (decisão 10: o ponto de decisão depois do M7, antes de qualquer distribuição); média para uma parte só: o plano da fatia do M1 que criar o VFS deixa as montagens prontas para receber um pacote depois, sem mudar quem lê.
 - Status: aberta
 
+### P-0031: a checagem `terms` confunde os bytes do UTF-8 com os códigos de pacote do MU
+- Origem: revisão da fatia 3 (2026-12-05), achado menor M1 do revisor da Engine
+- Tipo: trava (`scripts/checks/` é uma trava)
+- Evidência: a checagem `terms` proíbe `0xc1` a `0xc4` na Engine e no Kit (`scripts/checks/forbidden_terms.txt`, linhas 72 a 75), porque são os cabeçalhos dos pacotes do MU. Mas `0xC2` também é o primeiro byte de um caractere de UTF-8 de 2 bytes, e `0xC4` apareceu num byte de um SHA-256 de teste. Para passar na checagem, a fatia 3 escreveu esses números em binário: `0b1100'0010` em `Engine/Assets/Private/Text.cpp` (linhas 26 e 36), `0b1100'0011` e `0b1100'0010` em `Engine/Assets/Tests/ModelTest.cpp` e `0b1100'0100` em `Engine/Assets/Tests/CacheIndexTest.cpp`. O significado está certo, e nada do MU vazou para a Engine. Mas é um jeito de contornar uma trava, e o `Text.cpp` agora é código de referência: numa fatia futura, alguém pode escrever o cabeçalho `C1` de um pacote como `0b1100'0001` em `Engine/Net`, "como na fatia 3", e a linha vermelha não vê.
+  - **Caminhos possíveis, para o dono escolher:** (1) a `terms` passa a recusar também a grafia em binário e em decimal desses números, e os usos legítimos ganham uma exceção explícita, com o motivo, numa lista da própria checagem; (2) os números saem da lista da `terms`, e a linha vermelha passa a depender da revisão para os códigos de pacote, que já ficam só no módulo MU e no `packetgen`; (3) a exceção fica registrada no TECH_DEBT, com o "sim" do dono, e os números em binário ficam como estão.
+- Prioridade sugerida: média (antes da próxima fatia que mexer em `Engine/Net` ou num formato de texto da Engine)
+- Status: aberta
+
 ## Processadas
 
 ### P-0027: trocar a cópia da spec de referência pela versão da central de 2026-12-03
