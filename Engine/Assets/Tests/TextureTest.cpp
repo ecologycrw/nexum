@@ -20,7 +20,10 @@
 namespace {
 
 using Bytes = std::vector<std::byte>;
+using nexum::assets::kTextureHeaderSize;
+using nexum::assets::Origin;
 using nexum::assets::ParseTexture;
+using nexum::assets::ParseTextureOrigin;
 using nexum::assets::Texture;
 using nexum::assets::TextureSize;
 using nexum::assets::WriteTexture;
@@ -422,6 +425,32 @@ TEST_CASE("[0003-CA-10] the way back keeps what the format allows") {
         texture.hasAlpha = true;
         texture.image.At(2, 4) = Rgba8{.r = 0, .g = 0, .b = 0, .a = 0};
         CheckWayBack(texture);
+    }
+}
+
+TEST_CASE("[0003-CA-11] the origin of a texture comes from the bytes before its pixels") {
+    const Bytes bytes = SmallTextureBytes();
+    const Origin expected{.conversionVersion = 3, .source = SmallTexture().source};
+    const auto whole = ParseTextureOrigin(bytes);
+    REQUIRE_MESSAGE(whole.has_value(), (whole ? "" : whole.error().message));
+    CHECK(*whole == expected);
+    const auto start = ParseTextureOrigin(std::span(bytes).first(kTextureHeaderSize));
+    REQUIRE_MESSAGE(start.has_value(), (start ? "" : start.error().message));
+    CHECK(*start == expected);
+
+    // These bytes are checked as ParseTexture checks them, with the same reasons.
+    const auto originRefusal = [](std::span<const std::byte> part) {
+        const auto origin = ParseTextureOrigin(part);
+        REQUIRE_FALSE(origin.has_value());
+        return origin.error().message;
+    };
+    const Bytes cut(bytes.begin(), bytes.begin() + kTextureHeaderSize - 1);
+    CHECK(originRefusal(cut) == Refusal(cut));
+    CHECK(originRefusal(cut) ==
+          "the data is cut in the key/value data: 120 bytes from byte 196, but the data ends at byte 315");
+    for (const Bytes& patched : {Patched(0, {0xAC}), Patched(kWidthAt, {0x00}), Patched(kTransferAt, {0x02}),
+                                 Patched(kDataVersionAt, {0x02}), Patched(kNexumPaddingAt, {0x01})}) {
+        CHECK(originRefusal(patched) == Refusal(patched));
     }
 }
 

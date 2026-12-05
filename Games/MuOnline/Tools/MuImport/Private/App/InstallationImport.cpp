@@ -10,6 +10,9 @@
 #include <vector>
 
 #include "MuImport/Convert/ConversionVersion.hpp"
+#include "Nexum/Assets/Model.hpp"
+#include "Nexum/Assets/Origin.hpp"
+#include "Nexum/Assets/Texture.hpp"
 #include "SourceFiles.hpp"
 
 namespace muimport::app {
@@ -22,6 +25,7 @@ namespace {
 using nexum::assets::CacheEntry;
 using nexum::assets::CacheIndex;
 using nexum::assets::CacheOutcome;
+using nexum::assets::CacheResultKind;
 using output::CacheFolder;
 
 // The entry of one file after the import, and whether it was kept from the previous index.
@@ -37,8 +41,25 @@ struct ImportedFile {
     return found != previous.entries.end() && found->source == source ? &*found : nullptr;
 }
 
+// Whether the header of the result says that it came from this source and this conversion version. An import
+// cut in the middle may have written over the result, with the same size, what another source or another
+// version gave, and left the previous index in place.
+[[nodiscard]] bool ResultCameFrom(const CacheEntry& previous, const CacheFolder& cache) {
+    const bool model = previous.resultKind == CacheResultKind::Model;
+    const auto start = cache.ReadResultStart(previous.result, model ? nexum::assets::kModelHeaderSize
+                                                                    : nexum::assets::kTextureHeaderSize);
+    if (!start) {
+        return false;
+    }
+    const auto origin =
+        model ? nexum::assets::ParseModelOrigin(*start) : nexum::assets::ParseTextureOrigin(*start);
+    return origin && *origin == nexum::assets::Origin{.conversionVersion = convert::kConversionVersion,
+                                                      .source = previous.sourceHash};
+}
+
 // Whether the entry of the previous index can stay for the file that was read: the same size and SHA-256 and,
-// for a converted file, the same result, still in the cache with its size.
+// for a converted file, the same result, still in the cache with its size and with this source and this
+// conversion version in its header.
 [[nodiscard]] bool CanKeep(const CacheEntry& previous, const CacheEntry& read, const OpenedFile& opened,
                            const CacheFolder& cache) {
     if (previous.sourceSize != read.sourceSize || previous.sourceHash != read.sourceHash) {
@@ -47,7 +68,8 @@ struct ImportedFile {
     if (previous.outcome != CacheOutcome::Converted) {
         return true;
     }
-    return previous.result == opened.cacheName && cache.HasResult(previous.result, previous.resultSize);
+    return previous.result == opened.cacheName && cache.HasResult(previous.result, previous.resultSize) &&
+           ResultCameFrom(previous, cache);
 }
 
 // Reads one file and keeps its previous entry or converts it, writing its result in the cache.

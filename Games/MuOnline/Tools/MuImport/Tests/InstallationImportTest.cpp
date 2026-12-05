@@ -1,7 +1,8 @@
 // The import of an installation (CA-11 of slice 3), in synthetic installations of content of the Nexum's own:
 // the results and the index that the check finds, the same bytes in two caches, nothing written again when
-// nothing changed, only what changed converted again, the results that left removed, and only they, and an
-// index or a link that would make the import write or remove outside the cache refused before it does so.
+// nothing changed, only what changed converted again, a result whose header gives another source or version
+// converted again too, the results that left removed, and only they, and an index or a link that would make
+// the import write or remove outside the cache refused before it does so.
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
@@ -23,6 +24,7 @@
 #include "MuImport/Formats/Texture/TextureFile.hpp"
 #include "MuImport/Output/CacheFolder.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
+#include "Nexum/Assets/Model.hpp"
 #include "Nexum/Core/Sha256.hpp"
 #include "Nexum/Platform/FileBytes.hpp"
 #include "SyntheticModel.hpp"
@@ -281,6 +283,69 @@ TEST_CASE("[0003-CA-11] only a file that changed is converted again, and so is a
         Bytes longer = model;
         longer.push_back(std::byte{0});
         REQUIRE(nexum::platform::WriteFileBytes(CachePath(scene, kModelResult), longer));
+
+        const InstallationImport second = Imported(scene);
+        CHECK(second.kept == std::vector<std::size_t>{0, 1, 3});
+        CHECK(FileContent(CachePath(scene, kModelResult)) == model);
+    }
+}
+
+TEST_CASE(
+    "[0003-CA-11] a result of the same size that came from another source or another conversion version is "
+    "converted again") {
+    // What an import cut in the middle leaves: a result written again, with the same size, and the previous
+    // index, which says the result came from the source as it is now (the review of slice 3).
+    const Scene scene = MakeScene("import_cut");
+    const InstallationImport first = Imported(scene);
+    const Bytes model = FileContent(CachePath(scene, kModelResult));
+    const Bytes texture = FileContent(CachePath(scene, kTextureResult));
+    auto parsed = nexum::assets::ParseModel(model);
+    REQUIRE(parsed.has_value());
+
+    // Writes `other`, of the same size as `result` and with other bytes, in its place.
+    const auto writeOver = [&scene](std::string_view path, const Bytes& result, const Bytes& other) {
+        REQUIRE(other.size() == result.size());
+        REQUIRE(other != result);
+        REQUIRE(nexum::platform::WriteFileBytes(CachePath(scene, path), other));
+    };
+
+    SUBCASE("a texture from another source of the same size") {
+        // The import of a texture whose pixels changed was cut before its index, and the source went back.
+        Bytes changed = KnowledgeCenterTgaTexture();
+        changed[22] = std::byte{0x7F};
+        writeOver(kTextureResult, texture,
+                  muimport::convert::ConvertFile(muimport::convert::SourceKind::TgaTexture, changed,
+                                                 nexum::core::Sha256Of(changed))
+                      .result);
+
+        const InstallationImport second = Imported(scene);
+        CHECK(second.kept == std::vector<std::size_t>{0, 2, 3});
+        CHECK(FileContent(CachePath(scene, kTextureResult)) == texture);
+        CHECK(second.check.entries == first.check.entries);
+    }
+    SUBCASE("a model of another conversion version") {
+        // The import of a newer importer was cut before its index, and the older one runs again.
+        parsed->conversionVersion = muimport::convert::kConversionVersion + 1;
+        const auto other = nexum::assets::WriteModel(*parsed);
+        REQUIRE(other.has_value());
+        writeOver(kModelResult, model, *other);
+
+        const InstallationImport second = Imported(scene);
+        CHECK(second.kept == std::vector<std::size_t>{0, 1, 3});
+        CHECK(FileContent(CachePath(scene, kModelResult)) == model);
+    }
+    SUBCASE("a model from another source") {
+        parsed->source.bytes[0] ^= std::byte{0x01};
+        const auto other = nexum::assets::WriteModel(*parsed);
+        REQUIRE(other.has_value());
+        writeOver(kModelResult, model, *other);
+
+        const InstallationImport second = Imported(scene);
+        CHECK(second.kept == std::vector<std::size_t>{0, 1, 3});
+        CHECK(FileContent(CachePath(scene, kModelResult)) == model);
+    }
+    SUBCASE("a result that is not a file of the engine") {
+        writeOver(kModelResult, model, Bytes(model.size(), std::byte{'X'}));
 
         const InstallationImport second = Imported(scene);
         CHECK(second.kept == std::vector<std::size_t>{0, 1, 3});

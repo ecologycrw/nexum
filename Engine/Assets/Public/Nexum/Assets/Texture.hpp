@@ -27,6 +27,7 @@
 #include <span>
 #include <vector>
 
+#include "Nexum/Assets/Origin.hpp"
 #include "Nexum/Core/Image.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Core/Sha256.hpp"
@@ -38,6 +39,13 @@ namespace nexum::assets {
 inline constexpr std::uint16_t kTextureDataVersion = 1;
 // The largest side of the image of a texture, in pixels.
 inline constexpr std::uint32_t kLargestTextureSide = 16384;
+// The bytes before the pixels, from the identifier to the end of the key/value data, which give the size and
+// the origin of the texture.
+inline constexpr std::size_t kTextureHeaderSize = 316;
+// The largest file of a texture: the bytes before the pixels and an image of kLargestTextureSide on each
+// side, 4 bytes per pixel.
+inline constexpr std::size_t kLargestTextureFile =
+    kTextureHeaderSize + (std::size_t{kLargestTextureSide} * kLargestTextureSide * 4);
 
 struct TextureSize {
     std::uint32_t width = 0;
@@ -80,5 +88,9 @@ struct Texture {
 // asked for them; the bytes left over at the end; and then the rules of WriteTexture. Gives the first reason
 // it found.
 [[nodiscard]] core::Result<Texture> ParseTexture(std::span<const std::byte> bytes);
+
+// The origin of the texture, from the start of its file: its first kTextureHeaderSize bytes, or more. Checks
+// these bytes as ParseTexture does, and nothing after them. Gives the first reason it found.
+[[nodiscard]] core::Result<Origin> ParseTextureOrigin(std::span<const std::byte> start);
 
 } // namespace nexum::assets

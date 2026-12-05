@@ -31,12 +31,6 @@ constexpr std::string_view kModelEnding = ".nxmodel";
 constexpr std::string_view kTexturesFolder = "textures/";
 constexpr std::string_view kTextureEnding = ".ktx2";
 
-// The largest texture of the cache, in bytes: its pixels start at byte 316 (Nexum/Assets/Texture.hpp), and
-// its image has at most kLargestTextureSide pixels on each side, of 4 bytes each.
-constexpr std::size_t kTexturePixelsStart = 316;
-constexpr std::size_t kLargestCacheTexture =
-    kTexturePixelsStart + (std::size_t{assets::kLargestTextureSide} * assets::kLargestTextureSide * 4);
-
 constexpr std::string_view kWithoutImage = "the material goes without an image";
 
 // "1 mesh" or "2 meshes".
@@ -130,7 +124,7 @@ private:
                 static_cast<std::size_t>(std::distance(m_found.begin(), known));
             return true;
         }
-        const auto bytes = m_cache.ReadResult(path, kLargestCacheTexture);
+        const auto bytes = m_cache.ReadResult(path, assets::kLargestTextureFile);
         if (!bytes) {
             m_result.errors.push_back(about + " cannot be read: " + bytes.error().message + "; " +
                                       std::string(kWithoutImage));

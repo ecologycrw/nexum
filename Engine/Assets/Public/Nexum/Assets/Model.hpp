@@ -32,6 +32,7 @@
 #include <string>
 #include <vector>
 
+#include "Nexum/Assets/Origin.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Core/Sha256.hpp"
@@ -40,6 +41,8 @@ namespace nexum::assets {
 
 // The version of the format that this Nexum writes and reads. It grows when the layout of the file changes.
 inline constexpr std::uint16_t kModelFormatVersion = 1;
+// The bytes of the header, which give the origin of the model.
+inline constexpr std::size_t kModelHeaderSize = 52;
 // The most bones a model may have.
 inline constexpr std::size_t kMostModelBones = 1024;
 
@@ -126,5 +129,9 @@ struct Model {
 // any memory is asked for it; the bytes left over at the end; and then the rules of WriteModel. Gives the
 // first reason it found.
 [[nodiscard]] core::Result<Model> ParseModel(std::span<const std::byte> bytes);
+
+// The origin of the model, from the start of its file: its first kModelHeaderSize bytes, or more. Checks the
+// header as ParseModel does, and nothing after it. Gives the first reason it found.
+[[nodiscard]] core::Result<Origin> ParseModelOrigin(std::span<const std::byte> start);
 
 } // namespace nexum::assets

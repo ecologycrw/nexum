@@ -66,6 +66,12 @@ public:
     // Whether the result is a file inside the cache, and not a link, with this size.
     [[nodiscard]] bool HasResult(std::string_view result, std::uint64_t size) const;
 
+    // The first `count` bytes of the result, or all of it when it is shorter. Refuses, with the reason, a
+    // result that is not inside the cache, that does not exist, that is a folder or a link, and a reading
+    // that fails.
+    [[nodiscard]] nexum::core::Result<std::vector<std::byte>> ReadResultStart(std::string_view result,
+                                                                              std::size_t count) const;
+
     // Writes the bytes as the whole result, with the folders it needs. A file or a link that is already in
     // its place is removed first, so nothing is written through a link or through another name of a file
     // somewhere else. Refuses, with the reason, a result that is not inside the cache or is a folder, and a

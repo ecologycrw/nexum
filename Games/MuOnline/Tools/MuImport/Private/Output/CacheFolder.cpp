@@ -245,6 +245,31 @@ bool CacheFolder::HasResult(std::string_view result, std::uint64_t size) const {
     return status && status->kind == nexum::platform::PathKind::File && status->size == size;
 }
 
+core::Result<std::vector<std::byte>> CacheFolder::ReadResultStart(std::string_view result,
+                                                                  std::size_t count) const {
+    const auto path = PathOf(result);
+    if (!path) {
+        return tl::unexpected(path.error());
+    }
+    const std::string what = "the result " + std::string(result);
+    std::error_code error;
+    const fs::file_type type = fs::symlink_status(*path, error).type();
+    if (type == fs::file_type::not_found) {
+        return core::MakeError(what + " does not exist");
+    }
+    if (error) {
+        return core::MakeError("could not read the kind of " + what + ": " + error.message());
+    }
+    if (type != fs::file_type::regular) {
+        return core::MakeError(what + " is not a file, and the importer reads only files");
+    }
+    auto bytes = nexum::platform::ReadFileStart(*path, count);
+    if (!bytes) {
+        return core::MakeError("could not read " + what + ": " + bytes.error().message);
+    }
+    return std::move(*bytes);
+}
+
 core::Result<void> CacheFolder::WriteResult(std::string_view result, std::span<const std::byte> bytes) const {
     const auto path = PathOf(result);
     if (!path) {

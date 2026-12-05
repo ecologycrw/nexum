@@ -405,4 +405,18 @@ Result<Model> ParseModel(std::span<const std::byte> bytes) {
     return model;
 }
 
+// The mark, the format version, the reserved field, the conversion version, the SHA-256 of the source and
+// the block count.
+static_assert(kModelHeaderSize ==
+              layout::kMark.size() + 2 + 2 + 4 + std::tuple_size_v<decltype(core::Sha256Digest::bytes)> + 4);
+
+Result<Origin> ParseModelOrigin(std::span<const std::byte> start) {
+    ByteReader reader(start);
+    Model model;
+    if (auto header = ReadHeader(reader, model); !header) {
+        return tl::unexpected(header.error());
+    }
+    return Origin{.conversionVersion = model.conversionVersion, .source = model.source};
+}
+
 } // namespace nexum::assets

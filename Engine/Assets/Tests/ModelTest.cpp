@@ -19,13 +19,16 @@
 namespace {
 
 using Bytes = std::vector<std::byte>;
+using nexum::assets::kModelHeaderSize;
 using nexum::assets::Model;
 using nexum::assets::ModelBone;
 using nexum::assets::ModelClip;
 using nexum::assets::ModelMaterial;
 using nexum::assets::ModelMesh;
 using nexum::assets::ModelVertex;
+using nexum::assets::Origin;
 using nexum::assets::ParseModel;
+using nexum::assets::ParseModelOrigin;
 using nexum::assets::WriteModel;
 using nexum::core::Quat;
 using nexum::core::Vec2;
@@ -348,6 +351,30 @@ TEST_CASE("[0003-CA-08] the reading refuses a header outside the format, with th
     CHECK(
         Refusal(cut) ==
         "the data is cut in the SHA-256 of the source: 32 bytes from byte 16, but the data ends at byte 20");
+}
+
+TEST_CASE("[0003-CA-11] the origin of a model comes from its header, without the rest of the file") {
+    const Bytes bytes = SmallModelBytes();
+    const Origin expected{.conversionVersion = 3, .source = SmallModel().source};
+    const auto whole = ParseModelOrigin(bytes);
+    REQUIRE_MESSAGE(whole.has_value(), (whole ? "" : whole.error().message));
+    CHECK(*whole == expected);
+    const auto header = ParseModelOrigin(std::span(bytes).first(kModelHeaderSize));
+    REQUIRE_MESSAGE(header.has_value(), (header ? "" : header.error().message));
+    CHECK(*header == expected);
+
+    // The header is checked as ParseModel checks it, with the same reasons.
+    const auto originRefusal = [](std::span<const std::byte> start) {
+        const auto origin = ParseModelOrigin(start);
+        REQUIRE_FALSE(origin.has_value());
+        return origin.error().message;
+    };
+    CHECK(originRefusal(std::span(bytes).first(kModelHeaderSize - 1)) ==
+          "the data is cut in the block count: 4 bytes from byte 48, but the data ends at byte 51");
+    CHECK(originRefusal(Patched(0, {0x4F})) == "the data does not start with the mark NXMODEL");
+    CHECK(originRefusal(Patched(kFormatVersionAt, {0x02})) ==
+          "the format version 2 is unknown: this Nexum reads the version 1");
+    CHECK(originRefusal(Patched(kBlockCountAt, {0x05})) == "the header declares 5 blocks, not 4");
 }
 
 TEST_CASE(

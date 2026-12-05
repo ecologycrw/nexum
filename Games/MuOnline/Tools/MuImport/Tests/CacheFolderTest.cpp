@@ -128,6 +128,28 @@ TEST_CASE("[0003-CA-11] a folder in the place of a result is neither replaced no
     CHECK(std::filesystem::exists(root / "Cache" / "models" / "a.nxmodel" / "inside.txt"));
 }
 
+TEST_CASE("[0003-CA-11] the start of a result is read inside the cache, and only of a file") {
+    const std::filesystem::path root = FreshFolder("cache_result_start");
+    std::filesystem::create_directories(root / "Data");
+    const CacheFolder cache = Created(root / "Data", root / "Cache");
+    const Bytes result{std::byte{1}, std::byte{2}, std::byte{3}, std::byte{4}, std::byte{5}, std::byte{6}};
+    REQUIRE(cache.WriteResult("models/a.nxmodel", result));
+
+    const auto start = cache.ReadResultStart("models/a.nxmodel", 4);
+    REQUIRE_MESSAGE(start.has_value(), (start ? std::string{} : start.error().message));
+    CHECK(*start == Bytes(result.begin(), result.begin() + 4));
+    const auto whole = cache.ReadResultStart("models/a.nxmodel", 100);
+    REQUIRE_MESSAGE(whole.has_value(), (whole ? std::string{} : whole.error().message));
+    CHECK(*whole == result);
+
+    const auto missing = cache.ReadResultStart("models/b.nxmodel", 4);
+    REQUIRE_FALSE(missing.has_value());
+    CHECK(missing.error().message == "the result models/b.nxmodel does not exist");
+    const auto folder = cache.ReadResultStart("models", 4);
+    REQUIRE_FALSE(folder.has_value());
+    CHECK(folder.error().message == "the result models is not a file, and the importer reads only files");
+}
+
 TEST_CASE(
     "[0003-CA-11] a result whose folder is a link to outside the cache is neither written nor removed") {
     const std::filesystem::path root = FreshFolder("cache_link_out");

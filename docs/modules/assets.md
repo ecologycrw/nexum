@@ -30,7 +30,7 @@ Tudo em little-endian. Os `float` têm 32 bits e são números finitos. Um **tex
 
 ### O modelo (`.nxmodel`), versão 1
 
-`ParseModel` e `WriteModel` (`Model.hpp`).
+`ParseModel` e `WriteModel` (`Model.hpp`). O `ParseModelOrigin` lê só o cabeçalho (`kModelHeaderSize`, 52 bytes) e dá a origem do modelo (`Origin.hpp`): a versão da conversão e o SHA-256 da fonte. Ele confere o cabeçalho como o `ParseModel`, com os mesmos motivos.
 
 **Cabeçalho, 52 bytes:**
 
@@ -69,7 +69,7 @@ Tudo em little-endian. Os `float` têm 32 bits e são números finitos. Um **tex
 
 **A chave `NexumTexture`, 56 bytes:** a versão dos dados (2, com o valor `1`); as opções (2; bit 0, a fonte tem canal alfa; bit 1, o recorte está ligado); a largura e a altura da imagem original (4 cada); a largura e a altura lógicas (4 cada); a versão da conversão (4); e o SHA-256 da fonte (32).
 
-**As regras do conteúdo:** o tamanho original e o lógico têm pelo menos 1 pixel de cada lado e cabem na imagem; o recorte só liga numa textura com canal alfa. Uma textura de 2 × 2 ocupa 332 bytes. A repetição e o filtro não ficam no arquivo, porque dependem de quem carrega a textura. A compressão e os mipmaps ainda não existem ([TD-0042](../TECH_DEBT.md)). O `ktx validate` só avisa da chave `NexumTexture`, porque a norma recomenda o prefixo do fabricante nas chaves próprias.
+**As regras do conteúdo:** o tamanho original e o lógico têm pelo menos 1 pixel de cada lado e cabem na imagem; o recorte só liga numa textura com canal alfa. Uma textura de 2 × 2 ocupa 332 bytes. A repetição e o filtro não ficam no arquivo, porque dependem de quem carrega a textura. A compressão e os mipmaps ainda não existem ([TD-0042](../TECH_DEBT.md)). O `ktx validate` só avisa da chave `NexumTexture`, porque a norma recomenda o prefixo do fabricante nas chaves próprias. O `ParseTextureOrigin` lê só os bytes antes dos pixels (`kTextureHeaderSize`, 316 bytes) e dá a origem da textura, conferindo esses bytes como o `ParseTexture`, com os mesmos motivos. O `kLargestTextureFile` é o maior arquivo de textura possível.
 
 ### O índice do cache (`cache.nxindex`), versão 1
 
@@ -89,7 +89,7 @@ Tudo em little-endian. Os `float` têm 32 bits e são números finitos. Um **tex
 
 ## Como usar
 
-O [muimport](muimport.md) escreve os três formatos na importação e lê o modelo e as texturas no `export`, sempre pelo `WriteModel`, `WriteTexture`, `WriteCacheIndex` e as leituras correspondentes. O código de referência de um formato próprio com cada recusa e o motivo exato é o `Engine/Assets/Private/ModelReading.cpp`, com os testes em `Engine/Assets/Tests/ModelTest.cpp` ([CONVENTIONS](../CONVENTIONS.md#código-de-referência)).
+O [muimport](muimport.md) escreve os três formatos na importação e lê o modelo e as texturas no `export`, sempre pelo `WriteModel`, `WriteTexture`, `WriteCacheIndex` e as leituras correspondentes. Antes de reaproveitar um resultado, ele confere a origem no cabeçalho, pelo `ParseModelOrigin` e pelo `ParseTextureOrigin`. O código de referência de um formato próprio com cada recusa e o motivo exato é o `Engine/Assets/Private/ModelReading.cpp`, com os testes em `Engine/Assets/Tests/ModelTest.cpp` ([CONVENTIONS](../CONVENTIONS.md#código-de-referência)).
 
 ## Fontes da central
 

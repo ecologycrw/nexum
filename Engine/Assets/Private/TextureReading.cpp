@@ -289,10 +289,9 @@ template <typename Value, std::size_t Count>
     return core::Image::FromPixels(size.width, size.height, std::move(pixels));
 }
 
-} // namespace
-
-Result<Texture> ParseTexture(std::span<const std::byte> bytes) {
-    ByteReader reader(bytes);
+// Everything before the pixels: the header, the index, the level index, the data format descriptor and the
+// key/value data. Gives the size of the image.
+[[nodiscard]] Result<TextureSize> ReadBeforePixels(ByteReader& reader, Texture& texture) {
     const auto size = ReadHeader(reader);
     if (!size) {
         return tl::unexpected(size.error());
@@ -300,9 +299,25 @@ Result<Texture> ParseTexture(std::span<const std::byte> bytes) {
     if (auto descriptor = ReadDescriptor(reader); !descriptor) {
         return tl::unexpected(descriptor.error());
     }
-    Texture texture;
     if (auto entries = ReadKeyValueData(reader, texture); !entries) {
         return tl::unexpected(entries.error());
+    }
+    return size;
+}
+
+static_assert(kTextureHeaderSize == layout::kPixelsOffset);
+static_assert(kTextureHeaderSize == layout::kKeyValueOffset + layout::kKeyValueLength);
+static_assert(kLargestTextureFile ==
+              layout::kPixelsOffset + layout::PixelBytes(kLargestTextureSide, kLargestTextureSide));
+
+} // namespace
+
+Result<Texture> ParseTexture(std::span<const std::byte> bytes) {
+    ByteReader reader(bytes);
+    Texture texture;
+    const auto size = ReadBeforePixels(reader, texture);
+    if (!size) {
+        return tl::unexpected(size.error());
     }
     auto image = ReadPixels(reader, *size);
     if (!image) {
@@ -316,6 +331,15 @@ Result<Texture> ParseTexture(std::span<const std::byte> bytes) {
         return tl::unexpected(rules.error());
     }
     return texture;
+}
+
+Result<Origin> ParseTextureOrigin(std::span<const std::byte> start) {
+    ByteReader reader(start);
+    Texture texture;
+    if (auto size = ReadBeforePixels(reader, texture); !size) {
+        return tl::unexpected(size.error());
+    }
+    return Origin{.conversionVersion = texture.conversionVersion, .source = texture.source};
 }
 
 } // namespace nexum::assets
