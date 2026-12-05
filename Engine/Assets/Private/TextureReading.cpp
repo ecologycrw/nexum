@@ -292,7 +292,7 @@ template <typename Value, std::size_t Count>
 // Everything before the pixels: the header, the index, the level index, the data format descriptor and the
 // key/value data. Gives the size of the image.
 [[nodiscard]] Result<TextureSize> ReadBeforePixels(ByteReader& reader, Texture& texture) {
-    const auto size = ReadHeader(reader);
+    auto size = ReadHeader(reader);
     if (!size) {
         return tl::unexpected(size.error());
     }
