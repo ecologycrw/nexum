@@ -1,7 +1,7 @@
 ---
 id: 0004
 titulo: O visualizador de modelos
-status: aprovada
+status: em-andamento
 aprovada-em: 2026-12-05
 marco: M1
 ---

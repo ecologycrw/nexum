@@ -19,7 +19,7 @@ As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo), 2 (a gravação e o
 
 ## Próxima ação
 
-1. `/implementar` da fatia 4: cria o `tasks.md`, abre o PR em rascunho e começa pelas correções aceitas (a primeira é a P-0031).
+1. `/implementar` da fatia 4, a partir da T01, a checagem `terms` com a grafia em binário ([P-0031](PROPOSALS.md)). A [lista de tarefas](../specs/0004-visualizador/tasks.md) tem 30 tarefas, e o PR fica em rascunho desde ela.
 2. Antes do M3, o dono leva à central quatro perguntas sobre o desenho dos modelos (agente `render`), registradas no [plano da fatia 4](../specs/0004-visualizador/plan.md#suficiência-das-descrições): como o original ilumina um modelo no Classic; como uma malha com textura `.OZT` é misturada (o recorte e o limite, ou a mistura pelo alfa, e a profundidade); o valor do `blendMeshLight` num desenho comum, e se o brilho grava a profundidade; e qual rotação fica quando o NLERP pula a mistura.
 3. Antes da fatia que animar os 20 monstros, o dono leva à central a escolha dos 20 monstros do M1 e as exceções de velocidade e de modo de fim de cada um (agentes `formatos` e `render`).
 4. Em paralelo, sem pressa: levar à central o bloco 3 (as pontas soltas da IV.12 e do Apêndice G).

@@ -1,0 +1,80 @@
+# Tarefas da fatia 4
+
+Este arquivo é a memória entre sessões: quem chegar depois lê aqui o que foi feito e continua daqui. Por isso ele é curto. O detalhe de cada tarefa vai para a mensagem do commit, e as provas, para o report.
+
+Legenda: `[ ]` pendente · `[~]` em andamento · `[x]` concluída · `[!]` bloqueada
+
+Cada tarefa tem a primeira linha no formato abaixo, que o hook do início da sessão lê, e no máximo 2 linhas depois dela: o resultado em uma frase e o commit.
+
+- [ ] T01: A `terms` recusa a grafia em binário de `0xC1` a `0xC4` na Engine e no Kit, com a lista de exceções dos 5 usos de hoje, cada um com o arquivo, a linha e o motivo (P-0031, trava `scripts/checks/`) (CA-01). Verificação: testes `[0004-CA-01]` da checagem, com a sabotagem, e todas as checagens no repositório.
+- [ ] T02: O ajudante de `tests/support` que dá a pasta de saída dentro da pasta de build, usado pelos sete testes da P-0033; o texto sobre de onde rodar sai da página `muimport` e do guia de desenvolvimento (CA-02). Verificação: o teste `[0004-CA-02]`, que roda um programa de teste a partir de uma pasta temporária e confere que nada foi criado nela.
+- [ ] T03: A `structure` confere as bibliotecas das opções do `vcpkg.json` com o THIRD_PARTY, nos dois sentidos, e o Tracy, hoje numa lista à parte, passa a ser conferido (P-0005, trava `scripts/checks/`) (CA-03). Verificação: testes `[0004-CA-03]` da checagem, com a sabotagem.
+- [ ] T04: O `Engine/Platform` oferece a troca das funções de memória do SDL, só para os testes, e o contador de alocações passa a ver os pedidos do SDL (P-0004 e TD-0019, trava `tests/architecture/frame_allocations/`) (CA-04). Verificação: o teste `[0004-CA-04]`, que falha com a troca desligada de propósito, e a CI nos 3 sistemas.
+- [ ] T05: As ferramentas de shader: a opção `shader-tools` no `vcpkg.json`, só no Windows e no Linux x64, ligada só nos presets de desenvolvimento (travas `vcpkg.json` e `CMakePresets.json`), as licenças lidas nos pacotes instalados, o THIRD_PARTY e o ADR 0047 (decisão 2). Verificação: `verify`, com o build de jogador sem as ferramentas e a `structure` vendo a opção nova.
+- [ ] T06: O HLSL do desenho de modelos em `Engine/Render/Private/Shaders/` e o alvo `nexum_render_shaders`, que grava os `.inc` do SPIR-V, do DXIL e do MSL, cada um trocado inteiro no fim; o build só embute os `.inc` (CA-05). Verificação: o alvo roda no Windows, e o `nexum_render` compila nos 3 sistemas sem as ferramentas.
+- [ ] T07: O teste `nexum_render_shaders_match`, que compila de novo na pasta de build e compara com os `.inc` gravados: o SPIR-V e o MSL no Windows e no Linux, o DXIL só no Windows, e pulado no macOS (CA-05). Verificação: o teste `[0004-CA-05]`, com a sabotagem num `.inc`, e a CI mostrando o pulado no macOS.
+- [ ] T08: O módulo `Engine/Jobs`: N = núcleos − 1 workers (de 1 a 8), a fila de tarefas, a fila de conclusões lida pela principal e o fechamento com tarefas na fila (CA-07). Verificação: testes `[0004-CA-07]` em `Engine/Jobs/Tests/`, também com os sanitizers.
+- [ ] T09: A lista dos arquivos de uma pasta no `Engine/Platform`, sem seguir links (CA-06). Verificação: testes da lista no `verify` e na CI dos 3 sistemas.
+- [ ] T10: O VFS no `Engine/Assets`: a montagem de uma pasta como uma fonte (pronta para um pacote depois, P-0030), a prioridade, a procura sem diferenciar as maiúsculas do ASCII, a recusa dos nomes inválidos e dos nomes repetidos, e a leitura de um arquivo inteiro (CA-06). Verificação: testes `[0004-CA-06]` em `Engine/Assets/Tests/`, com a sabotagem.
+- [ ] T11: O módulo `Engine/Animation`: o esqueleto e os clipes a partir do modelo do cache, e a pose de uma chave, que sai do `muimport` (TD-0043); o glTF do `export` passa a usá-la (CA-09). Verificação: testes `[0004-CA-09]` com os vetores da central e a comparação com o glTF lido pela `cgltf`.
+- [ ] T12: O avanço por tick, com os modos `Repetir` e `ParaNoFim` e a trava da raiz (CA-10). Verificação: testes `[0004-CA-10]` com a tabela "Avanço a 25 FPS" da central.
+- [ ] T13: A pose mostrada: o atraso de uma chave, o LERP e o NLERP pelo caminho mais curto, a trava de X e Y do osso 0, a pose entre dois ticks com o α e a paleta de ossos (CA-11). Verificação: testes `[0004-CA-11]` com os exemplos do plano.
+- [ ] T14: As malhas na placa no `Engine/Render`: os buffers de vértices e de índices, a profundidade e a câmera (CA-12). Verificação: testes em `Engine/Render/Tests/`, com uma cena sem ossos igual à mesma cena calculada na CPU.
+- [ ] T15: O skinning na placa: a paleta de ossos num buffer de leitura do shader de vértices, a posição e a normal cada uma no seu osso, e as texturas no filtro mais próximo e repetidas (CA-12). Verificação: testes `[0004-CA-12]`, iguais à cena calculada na CPU, pixel a pixel, em cada backend do sistema.
+- [ ] T16: Os materiais neutros (a mistura, a textura, os dois lados, o recorte e a gravação da profundidade), o cache de pipelines e a ordem de desenho: os opacos agrupados, e os transparentes e aditivos na ordem de envio (CA-13). Verificação: testes `[0004-CA-13]` da ordem e das costas em `Engine/Render/Tests/`.
+- [ ] T17: As estatísticas do quadro no build de desenvolvimento: os samplers, os desenhos, os triângulos e as trocas de pipeline, com o aviso acima de 2.048 samplers (TD-0017) (CA-14). Verificação: testes `[0004-CA-14]`.
+- [ ] T18: As teclas e o mouse chegam ao jogo como eventos neutros do `Engine/Platform` (CA-15). Verificação: testes dos eventos no `verify`.
+- [ ] T19: A janela aberta escondida e o `Show` no `Engine/Platform` (P-0010) (CA-16). Verificação: o teste `[0004-CA-16]` de que a janela escondida não aparece até ser mostrada.
+- [ ] T20: A carga em duas fases: um worker lê e confere o modelo e as texturas pelo VFS, e a principal os envia à placa até 2 ms por quadro; a textura que falta vira o xadrez magenta, e um arquivo inválido, um erro com o nome e o motivo (CA-08). Verificação: testes `[0004-CA-08]`, com a leitura atrasada em 2 segundos e os arquivos cortados e inválidos.
+- [ ] T21: A regra dos nomes do cache sai do `muimport` (`App/CacheNames.hpp`) e vai para `Mu/Assets`, usada pelo `muimport` e pelo jogo (decisão 6). Verificação: `verify`, com os testes do `muimport` dando os mesmos resultados.
+- [ ] T22: A aparência dos materiais em `Mu/Assets`: das marcas do MU (`hid`, `H`, `R`, `.OZT`, `.OZJ`, `N`, `S`, `DC` e `DT`) para o material neutro da engine (CA-13). Verificação: testes `[0004-CA-13]` em `Games/MuOnline/Tests/`, com a tabela do plano.
+- [ ] T23: A tela do visualizador em `Mu/Viewer`, só no build de desenvolvimento: a câmera que gira em volta do modelo, as teclas das animações, da velocidade, do modo de fim e da luz, o "carregando" e o título (CA-15). Verificação: testes da tela com um modelo de teste; as teclas, conferidas à mão.
+- [ ] T24: As opções do `MuClient`: `--authoring`, `--cache`, `--model` e `--textures`, o modelo que não existe (código 1), a linha errada e a mistura com `--connect`, `--replay` ou `--record` (código 2), e o build de jogador recusando as quatro (CA-15). Verificação: testes `[0004-CA-15]` no CTest, com um modelo de teste aberto e desenhado com `--frames`.
+- [ ] T25: A janela sem a tela preta em todo `MuClient`: a placa de vídeo liga antes da janela, e a janela só aparece com o primeiro quadro, no cartão de teste e no visualizador (P-0010) (CA-16). Verificação: o teste `[0004-CA-16]` do `MuClient`, que confere a ordem pelo log.
+- [ ] T26: O quadro sem memória com um modelo carregado e animando: depois de 3 quadros de aquecimento, 1.000 quadros sem pedir memória, contando o SDL (CA-17). Verificação: o teste `[0004-CA-17]` em `Games/MuOnline/Tests/`, nos 3 sistemas.
+- [ ] T27: A cena de prova `visual_proof_0004_model_viewer` (o boneco próprio, com o "F", os furos e o brilho) e a `--capture` com `--authoring`, com e sem `--model` (CA-18). Verificação: a IA abre a imagem e a compara com o `docs/VISUAL.md`; o dono aprova e a copia para `tests/visual/approved/`.
+- [ ] T28: A conferência do build de jogador: a marca que só o código do modo de autoria tem não aparece no `MuClient` do build de jogador e aparece no de desenvolvimento (TD-0007) (CA-19). Verificação: o teste `[0004-CA-19]` nos dois builds, com a sabotagem.
+- [ ] T29: Os modelos reais: pelo menos 8 modelos de famílias diferentes do cache abertos no visualizador, com o tempo de carga e o de quadro copiados da saída, e as capturas olhadas pela IA, fora do repositório (CA-20). Verificação: manual, com os números no corpo do commit, sem o caminho da pasta.
+- [ ] T30: A documentação: as páginas novas (Jobs, Animation e o visualizador), as que mudam (Assets, Render, Platform, MU Assets e MuImport), o ARCHITECTURE, a CONVENTIONS (o visualizador como código de referência do quadro em 3D), o guia de desenvolvimento, o glossário, o TECH_DEBT e as propostas (P-0031, P-0033, P-0005, P-0004 e P-0010). Verificação: as checagens `docs` e `structure` no `verify`.
+
+## Etapas
+
+Depois das tarefas, cada etapa do ciclo marca a sua linha quando termina, com a data e, na revisão, o commit. O hook do início da sessão lê esta lista para dizer a etapa e o próximo passo (`docs/WORKFLOW.md`).
+
+- [ ] Revisão (`/revisar`)
+- [ ] Fechamento (`/fechar`)
+- [ ] Teste do dono
+- [ ] Retrospectiva (`/retrospectiva`)
+
+## Decisões do dono
+
+Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o que mudou e por quê. Nenhuma decisão do dono fica só no meio do texto de uma tarefa.
+
+- **2026-12-05, antes da lista de tarefas:** "Sim, rode agora". O `/implementar` começou na mesma sessão do `/situacao`.
+
+## Bloqueios
+
+*(nenhum)*
+
+## Prova visual
+
+Uma linha por imagem da cena de prova: o que a IA viu, inclusive o que ficou ruim. A descrição completa vai para o report.
+
+*(nenhuma imagem ainda)*
+
+## Revisão
+
+Achados do revisor e o que foi feito com cada um, uma linha por achado. Preenchido pelo `/revisar`.
+
+## Notas para a próxima sessão
+
+Contexto que a próxima sessão precisa saber e que não está em outro lugar.
+
+Os desvios do plano e as travas alteradas não ficam aqui: vão direto para o report.
+
+- **As travas (decisão 4 da spec):** a T01 e a T03 mudam `scripts/checks/`; a T04, `tests/architecture/frame_allocations/`; a T05, o `vcpkg.json` e o `CMakePresets.json`; a T06 só muda `cmake/` se embutir os shaders pedir uma função nova, explicada antes. Cada mudança numa trava ainda pede a confirmação do dono na hora. A imagem aprovada da T27 só o dono copia para `tests/visual/approved/`.
+- **Onde parar e trazer opções ao dono** (os riscos do plano): o `sdl3-shadercross` não compila ou não traduz (T05 a T07); uma placa por software da CI não aceita o buffer de leitura no shader de vértices (T15); as placas por software dão pixels diferentes na cena de prova (T27, ligada à P-0008); o SDL pede memória a cada quadro sem saída (T26). Nesses casos, a tarefa vira `[!]`, com o motivo em "Bloqueios".
+- **Os itens provisórios do plano** entram no TECH_DEBT na tarefa que os cria: os workers sem prioridade e as poses só na principal (T08), os shaders sem a recompilação com o programa aberto (T06), a mistura das rotações sem o pulo de 0,001 (T13), a aparência própria (T22), e a troca de animação sem mistura, a velocidade escolhida, o comando pelo teclado com o título e as teclas fixas (T23). Saem o TD-0019 (T04), o TD-0043 (T11), o TD-0017 (T17) e o TD-0007 (T28).
+- **Os arquivos reais:** o visualizador lê só o cache convertido (INV-08). O cache, as capturas dos modelos reais e o caminho da pasta do dono nunca entram num arquivo do projeto, num commit ou no report (INV-17). Só o `muimport` lê a pasta, e só `.bmd`, `.OZJ` e `.OZT`.
+- **Rodar um programa do Nexum à mão:** com `NEXUM_FAILURES_AS_TEXT=1`, uma falha vira texto em vez de abrir a janela do Windows.
+- **Onde parou (2026-12-05):** a lista de tarefas está pronta, e o PR da branch está em rascunho desde ela (`gh pr view`). A próxima é a T01. O aviso automático da CI (Auto-fix) vale só para a sessão que o ligou: numa sessão nova, ligue de novo.
