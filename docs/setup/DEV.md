@@ -35,7 +35,7 @@ git config core.hooksPath .githooks
 
 A identidade dos commits da IA e a assinatura estão no [guia do GitHub](GITHUB.md).
 
-A primeira compilação baixa e compila as bibliotecas externas e leva alguns minutos. As seguintes usam o cache do vcpkg.
+A primeira compilação baixa e compila as bibliotecas externas e leva alguns minutos. As seguintes usam o cache do vcpkg. No Windows, o vcpkg baixa sozinho o NASM, só para compilar a `libjpeg-turbo`.
 
 ## Comandos do dia a dia
 
@@ -141,9 +141,23 @@ A gravação de referência (`Games/MuOnline/Tests/Recordings/openmu-two-players
 5. Copie o arquivo para `Games/MuOnline/Tests/FuzzSeeds/Recording/openmu-two-players.bin`, a semente do fuzzing, que é uma cópia igual.
 6. Mude os números que os testes conferem: o teste da biblioteca em `Games/MuOnline/Tests/ReplayServerTest.cpp` e o `muclient_replays_the_reference_recording` em `Games/MuOnline/App/CMakeLists.txt` (as mensagens, os ticks, os pontos de controle, o id e a posição da `test1Dk` e os objetos na visão no fim).
 
+### O importador (`muimport`)
+
+O `muimport` só existe no build de desenvolvimento ([muimport](../modules/muimport.md)). Ele lê a pasta `Data` de uma instalação do jogo, que nunca entra no repositório, e grava o cache em `cache\mu`, que o `.gitignore` deixa fora do Git. Troque `CAMINHO_DA_PASTA` pelo caminho da pasta, com as aspas, e nunca o escreva num arquivo do projeto:
+
+```powershell
+.\build\windows-dev\Games\MuOnline\Tools\MuImport\muimport.exe check --data "CAMINHO_DA_PASTA"
+.\build\windows-dev\Games\MuOnline\Tools\MuImport\muimport.exe import --data "CAMINHO_DA_PASTA" --cache cache\mu
+.\build\windows-dev\Games\MuOnline\Tools\MuImport\muimport.exe export --cache cache\mu --model monster/monster01 --textures monster --out build\monstro.glb
+```
+
+O `check` confere tudo sem gravar e mostra o tamanho que o cache teria. O `import` grava o cache, o índice e o relatório completo em `cache\mu\import-report.txt`; a segunda importação só refaz o que mudou. O `export` lê só o cache e grava o `.glb` de um modelo, procurando as texturas nas pastas do cache pedidas com `--textures`. Os três terminam com 0 quando dá tudo certo, 1 quando algum arquivo falhou e 2 quando a linha de comando está errada. Para abrir o `.glb` no Blender, use **File > Import > glTF 2.0**; a velocidade da animação é de 10 chaves por segundo e não é a do jogo.
+
+Rodado à mão, o `muimport` mostra a janela de falha do Windows num assert. Para ver a falha como texto, ligue a variável antes, no mesmo terminal: `$env:NEXUM_FAILURES_AS_TEXT = "1"`. Os testes que gravam arquivos criam as instalações e os caches em `muimport_test_output/`, dentro da pasta onde o programa de testes roda: rode-o à mão só de dentro da pasta de build dos testes, ou a pasta aparece na raiz do repositório.
+
 ### Fuzzing
 
-Cada leitor de dados de fora tem um alvo de fuzzing (`cmake/NexumFuzzing.cmake`): um arquivo `*FuzzTest.cpp` e uma pasta de sementes em `Tests/FuzzSeeds/`. Em todo build, as sementes rodam como um teste comum (`*_seeds`). O fuzzing de verdade, com o libFuzzer, só existe no Linux com Clang, pelo preset `linux-fuzz`. A CI roda cada alvo por 60 segundos ([TD-0026](../TECH_DEBT.md)). Para rodar no Linux, como a CI:
+Cada leitor de dados de fora tem um alvo de fuzzing (`cmake/NexumFuzzing.cmake`): um arquivo `*FuzzTest.cpp` e uma pasta de sementes em `Tests/FuzzSeeds/`. Em todo build, as sementes rodam como um teste comum (`*_seeds`). O fuzzing de verdade, com o libFuzzer, só existe no Linux com Clang, pelo preset `linux-fuzz`. A CI roda cada alvo por 60 segundos. A rodada de 1 hora por alvo acontece antes de fechar o marco: o M1 para os alvos do importador e dos formatos do cache ([TD-0044](../TECH_DEBT.md)), e o M2 para os da rede ([TD-0026](../TECH_DEBT.md)). As sementes são sempre de conteúdo próprio, nunca um arquivo do jogo. Para rodar no Linux, como a CI:
 
 ```bash
 cmake --preset linux-fuzz
@@ -157,7 +171,7 @@ Os programas ficam em `build/linux-fuzz/fuzz/`, e o `targets.txt` dessa pasta di
 No Windows, um assert da biblioteca do C++, um `abort` ou uma queda abrem uma janela que deixa o programa parado até alguém clicar. Nos testes, isso nunca acontece:
 
 - **Os programas de teste** escrevem essas falhas como texto e terminam na hora, sempre, pelo doctest e pela função comum `ReportFailuresAsText` (`tests/support/Public/Nexum/TestSupport/FailuresAsText.hpp`), chamada no começo dos dois `main` de `tests/support`: o dos testes comuns (`DoctestMain.cpp`) e o que roda as sementes do fuzzing (`FuzzSeedMain.cpp`). Este último também escreve o nome de cada semente antes de rodá-la, então a falha diz qual semente foi. O teste `nexum_failing_seed_ends_its_test_at_once` roda uma semente que falha de propósito e confere que o teste termina com erro em até 30 segundos, com a falha escrita ([P-0021](../PROPOSALS.md)).
-- **O `MuClient` e o `visualproof`** fazem o mesmo quando a variável de ambiente `NEXUM_FAILURES_AS_TEXT` está ligada (`Nexum/Platform/FailureReports.hpp`). Os presets de teste a ligam. Rodando o `MuClient` à mão, a janela continua aparecendo, porque ela ajuda a investigar.
+- **O `MuClient`, o `visualproof` e o `muimport`** fazem o mesmo quando a variável de ambiente `NEXUM_FAILURES_AS_TEXT` está ligada (`Nexum/Platform/FailureReports.hpp`). Os presets de teste a ligam. Rodando um deles à mão, a janela continua aparecendo, porque ela ajuda a investigar.
 - **Tempo limite:** os presets de teste dão a cada teste no máximo 300 segundos. Um teste que travar por outro motivo é encerrado e aparece como falha, em vez de parar a verificação e a CI.
 
 Os dois valores ficam no `CMakePresets.json`, que é uma trava.
@@ -177,11 +191,11 @@ O `scripts/checks` confere o que o compilador não confere:
 
 | Checagem | O que recusa |
 |---|---|
-| `docs` | links quebrados, specs incompletas, critério de aceitação sem prova, seções "Prova visual", "Fontes da central usadas", "Suficiência das descrições", "Sala limpa" e "Travas alteradas e testes removidos" ausentes (esta última pode estar dividida em duas nos relatórios antigos), plano aprovado com perguntas abertas para a central, ADRs fora de sequência, item provisório sem destino |
-| `structure` | arquivos obrigatórios faltando, módulos fora do padrão, nomes de arquivo errados, biblioteca sem licença registrada, arquivos originais do jogo no repositório |
-| `architecture` | dependência proibida entre camadas, e bibliotecas externas ou o sistema operacional fora do módulo dono |
-| `cpp-rules` | `new` e `delete` soltos (o `#include <new>` é aceito), funções perigosas de C, `rand`, relógios do sistema fora de `Engine/Time/Private` e de `Tools/`, `reinterpret_cast` fora de `Engine/Platform/Private`, `throw` no runtime. A troca do `operator new` global só é aceita no contador de `tests/architecture/frame_allocations/`. Em todo o código, inclusive nos testes e em `Tools/`, um `NOLINT`, `NOLINTNEXTLINE` ou `NOLINTBEGIN` que não diga entre parênteses cada regra que desliga, sem `*`, ou que não tenha um comentário com o motivo na linha de cima |
-| `terms` | a linha vermelha: nomes do MU em `Engine/` e `Kit/`, e nomes dos formatos originais fora de `Tools/` |
+| `docs` | links quebrados, specs incompletas, critério de aceitação sem prova (a etiqueta do critério é procurada nos testes em C++, em Python e em CMake), seções "Prova visual", "Fontes da central usadas", "Suficiência das descrições", "Sala limpa" e "Travas alteradas e testes removidos" ausentes (esta última pode estar dividida em duas nos relatórios antigos), plano aprovado com perguntas abertas para a central, ADRs fora de sequência, item provisório sem destino |
+| `structure` | arquivos obrigatórios faltando, módulos e ferramentas fora do padrão, uma ferramenta que o `CMakeLists.txt` principal junta fora do bloco `if(NEXUM_AUTHORING)`, nomes de arquivo errados, biblioteca sem licença registrada, arquivos originais do jogo no repositório |
+| `architecture` | dependência proibida entre camadas e ferramentas, e bibliotecas externas ou o sistema operacional fora do módulo dono |
+| `cpp-rules` | `new` e `delete` soltos (o `#include <new>` é aceito), funções perigosas de C, `rand`, relógios do sistema fora de `Engine/Time/Private` e das ferramentas (`Tools/` e `Games/<Jogo>/Tools/`), `reinterpret_cast` fora de `Engine/Platform/Private`, `throw` no runtime. A troca do `operator new` global só é aceita no contador de `tests/architecture/frame_allocations/`. Em todo o código, inclusive nos testes e em `Tools/`, um `NOLINT`, `NOLINTNEXTLINE` ou `NOLINTBEGIN` que não diga entre parênteses cada regra que desliga, sem `*`, ou que não tenha um comentário com o motivo na linha de cima |
+| `terms` | a linha vermelha: nomes do MU em `Engine/` e `Kit/`, e nomes dos formatos originais fora das ferramentas (`Tools/` e `Games/<Jogo>/Tools/`) |
 
 ## Central de conhecimento
 

@@ -2,16 +2,17 @@
 
 > Documento vivo: descreve como o Nexum é **agora** e para onde vai. É atualizado no mesmo PR do código que muda o que ele descreve. A fonte é a Parte III da [especificação de referência](referencia/especificacao-engine-propria-caminho-b.md#parte-iii--arquitetura).
 
-**Como é agora (fatia 2, a gravação e o replay):** a engine tem estas peças:
+**Como é agora (fatia 3, o importador):** a engine tem estas peças:
 
-- a base (`nexum_core`);
+- a base (`nexum_core`), com a matemática, o SHA-256 e a leitura e a escrita de bytes com limites;
 - o tempo e o laço de ticks (`nexum_time`);
 - o log e o profiler (`nexum_debug`);
 - a plataforma com a janela (`nexum_platform`);
 - a placa de vídeo pelo SDL GPU (`nexum_render`);
-- as conexões TCP (`nexum_net`).
+- as conexões TCP (`nexum_net`);
+- os formatos do cache: o modelo, a textura e o índice (`nexum_assets`), ainda sem o VFS.
 
-O kit (`nexum_gridrpg`) ainda é mínimo. O módulo MU fala o protocolo do cliente 106.3, com o código dos pacotes gerado pelo `packetgen` a partir dos XML do OpenMU. Com `--connect`, o `MuClient` entra num OpenMU sem modificações, fica no mundo e conta no log o que vê. No build de desenvolvimento, com `--record`, ele grava a sessão no mundo num arquivo `.mucap`, e com `--replay` a reproduz sem servidor, conferindo o estado do mundo a cada tick e ponto de controle. A janela continua com o cartão de teste da fatia 0, e o build de desenvolvimento tem a prova visual (`--capture` e `visualproof`). Cada módulo da engine, cada ferramenta e cada área do módulo MU com uma peça de verdade do jogo que já existem têm a sua página em [docs/modules](modules/README.md); a do kit nasce com o primeiro sistema do gênero. Todo o resto desta página é o destino.
+O kit (`nexum_gridrpg`) ainda é mínimo. O módulo MU fala o protocolo do cliente 106.3, com o código dos pacotes gerado pelo `packetgen` a partir dos XML do OpenMU. Com `--connect`, o `MuClient` entra num OpenMU sem modificações, fica no mundo e conta no log o que vê. No build de desenvolvimento, com `--record`, ele grava a sessão no mundo num arquivo `.mucap`, e com `--replay` a reproduz sem servidor, conferindo o estado do mundo a cada tick e ponto de controle. A janela continua com o cartão de teste da fatia 0, e o build de desenvolvimento tem a prova visual (`--capture` e `visualproof`). Também no build de desenvolvimento, o `muimport` lê os modelos e as texturas da instalação do jogo, grava o cache convertido e exporta um modelo para glTF; o `MuClient` ainda não lê o cache. Cada módulo da engine, cada ferramenta e cada área do módulo MU com uma peça de verdade do jogo que já existem têm a sua página em [docs/modules](modules/README.md); a do kit nasce com o primeiro sistema do gênero. Todo o resto desta página é o destino.
 
 ## Visão geral
 
@@ -92,15 +93,17 @@ Cada módulo segue o mesmo formato:
 
 | Pasta | O que guarda | Alvos do build | Camada |
 |---|---|---|---|
-| `Engine/Core` | tipos básicos, `Result`, versão, `NEXUM_ASSERT`, handles geracionais e pools, a arena do quadro, a imagem RGBA e o FNV-1a de 64 bits | `nexum_core` (`Nexum::Core`), `nexum_core_tests`, `nexum_core_assert_failure_program`, `nexum_core_assert_failure_tests`, o alvo de fuzzing `nexum_core_parse_version` | Engine |
+| `Engine/Core` | tipos básicos, `Result`, versão, `NEXUM_ASSERT`, handles geracionais e pools, a arena do quadro, a imagem RGBA, o FNV-1a de 64 bits, a matemática com os nomes da engine para a GLM, o SHA-256 e a leitura e a escrita de bytes com limites | `nexum_core` (`Nexum::Core`), `nexum_core_tests`, `nexum_core_assert_failure_program`, `nexum_core_assert_failure_tests`, o alvo de fuzzing `nexum_core_parse_version` | Engine |
 | `Engine/Time` | o relógio de ticks, os temporizadores de parede e de tick, o diagnóstico do laço e o relógio monotônico | `nexum_time` (`Nexum::Time`), `nexum_time_tests` | Engine |
 | `Engine/Debug` | o log com categorias e níveis, a linha de log montada sem pedir memória (`LogLine`) e as marcações do profiler (o Tracy, opcional) | `nexum_debug` (`Nexum::Debug`), `nexum_debug_tests`, `nexum_debug_terminal_log_tests`, `nexum_debug_profiler_*` | Engine |
-| `Engine/Platform` | a fronteira com o SDL3 e o sistema operacional: a entrada pelos *main callbacks*, o vídeo, a janela, a espera precisa, a linha do terminal lida sem eco, o PNG, a leitura e a escrita de um arquivo inteiro e as falhas escritas como texto nos testes | `nexum_platform` (`Nexum::Platform`), `nexum_platform_tests`, `nexum_platform_file_bytes_allocation_tests`, `nexum_platform_hidden_line_program`, `nexum_platform_hidden_line_tests`, o alvo de fuzzing `nexum_platform_load_png` | Engine |
+| `Engine/Platform` | a fronteira com o SDL3 e o sistema operacional: a entrada pelos *main callbacks*, o vídeo, a janela, a espera precisa, a linha do terminal lida sem eco, o PNG em arquivo e na memória, a leitura e a escrita de um arquivo inteiro, o estado de um caminho e as falhas escritas como texto nos testes | `nexum_platform` (`Nexum::Platform`), `nexum_platform_tests`, `nexum_platform_file_bytes_allocation_tests`, `nexum_platform_hidden_line_program`, `nexum_platform_hidden_line_tests`, o alvo de fuzzing `nexum_platform_load_png` | Engine |
 | `Engine/Render` | a placa de vídeo pelo SDL GPU: o dispositivo e a escolha do backend, o alvo da janela, o alvo sem janela com a leitura dos pixels, as texturas por handle, a lista de cópias e o cartão de teste | `nexum_render` (`Nexum::Render`), `nexum_render_tests` | Engine |
 | `Engine/Net` | as conexões TCP, cada uma numa thread própria com o Asio, com a fila de entrada, a única fila de saída e a interface da transformação de bytes que o jogo implementa; um servidor TCP local, só para os testes | `nexum_net` (`Nexum::Net`), `nexum_net_test_server` (`Nexum::NetTestServer`), `nexum_net_tests` | Engine |
+| `Engine/Assets` | os formatos do cache, com a escrita e a leitura: o modelo (`.nxmodel`), a textura (`.ktx2`) e o índice (`cache.nxindex`) ([ADR 0044](adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md)); o VFS e a carga em segundo plano chegam no M1 | `nexum_assets` (`Nexum::Assets`), `nexum_assets_tests`, `nexum_assets_allocation_tests`, os alvos de fuzzing `nexum_assets_*` | Engine |
 | `Kit/GridRpg` | o kit do gênero | `nexum_gridrpg` (`Nexum::GridRpg`), `nexum_gridrpg_tests` | Kit |
-| `Games/MuOnline` | o módulo MU: o protocolo do 106.3 (`Mu/Protocol`, com os pacotes gerados), a sessão (`Mu/Session`), a tradução em eventos neutros (`Mu/Translate`), a visão do mundo (`Mu/World`), o cliente online com o adaptador de servidor e o replay (`Mu/Online`), a gravação `.mucap` (`Mu/Recording`), a tela da fundação e a cena de prova | `MuOnline`, `muonline_tests`, `muonline_packet_tests`, `muonline_frame_allocation_tests`, os alvos de fuzzing `muonline_*` | Games |
+| `Games/MuOnline` | o módulo MU: o protocolo do 106.3 (`Mu/Protocol`, com os pacotes gerados), a sessão (`Mu/Session`), a tradução em eventos neutros (`Mu/Translate`), a visão do mundo (`Mu/World`), o cliente online com o adaptador de servidor e o replay (`Mu/Online`), a gravação `.mucap` (`Mu/Recording`), as marcas dos materiais (`Mu/Assets`), a tela da fundação e a cena de prova | `MuOnline`, `muonline_tests`, `muonline_packet_tests`, `muonline_frame_allocation_tests`, os alvos de fuzzing `muonline_*` | Games |
 | `Games/MuOnline/App` | o ponto de entrada do jogo | `MuClient`, `muclient_*` | Games |
+| `Games/MuOnline/Tools/MuImport` | o importador do dev: lê os modelos e as texturas da instalação, grava o cache e exporta glTF ([ADR 0042](adr/0042-conversao-offline-pelo-dev.md)); só no build de desenvolvimento | `muimport_formats`, `muimport_output`, `muimport_tool`, `muimport`, `muimport_tests`, `muimport_gltf_tests`, `muimport_link_tests`, `muimport_allocation_tests`, os alvos de fuzzing `muimport_model`, `muimport_ozj` e `muimport_ozt` | Ferramentas do jogo |
 | `Tools/PacketGen` | o gerador do codec, em Python, que todo build roda pelo `cmake/NexumPacketGen.cmake`; a pasta do build só tem os testes do gerador, no build de desenvolvimento | `packetgen_tests`, `packetgen_script_tests` | Tools |
 | `Tools/VisualProof` | a comparação de imagens da prova visual; só no build de desenvolvimento | `visualproof_comparison`, `visualproof`, `visualproof_tests` | Tools |
 | `third_party/openmu` | os XML de pacotes e o esquema do OpenMU (MIT), da base `b53c704c6`, com o aviso da licença | — | terceiros |
@@ -116,8 +119,7 @@ Pastas que ainda não existem e quando entram:
 
 | Pasta | O que vai guardar | Marco |
 |---|---|---|
-| `Engine/Jobs`, `Engine/Assets` | workers; VFS e cache | M1 |
-| `Games/MuOnline/Tools/MuImport` (programa `muimport`) | o conversor offline, usado pelo dev ([ADR 0042](adr/0042-conversao-offline-pelo-dev.md)) | M1 |
+| `Engine/Jobs` | workers | M1 |
 | `Games/MuOnline/Data` | só JSON próprio: os dados de animação e, no M7, o catálogo de sons, com as fontes ([ADR 0040](adr/0040-pasta-de-dados-do-modulo-mu.md)) | M1 |
 | `Engine/Animation`, `Engine/World` | esqueletos e clipes; a fachada sobre o EnTT | M1 (o `World`, na primeira fatia que precisar de entidades, no máximo no M4: [TD-0029](TECH_DEBT.md)) |
 | `Tools/Parity`, `Content/` | cenas de referência; conteúdo próprio de teste, sem nada do MuMain (o jogo convertido fica no cache, fora do Git: [ADR 0042](adr/0042-conversao-offline-pelo-dev.md)) | M3 |
@@ -174,7 +176,7 @@ Interfaces conceituais. Os nomes finais nascem nas fatias.
 | Fronteira | O que a camada de baixo vê | Decisão |
 |---|---|---|
 | Rede | só bytes. O módulo MU implementa a transformação (tamanho da mensagem, abrir, fechar): o `MessageCodec` do `Engine/Net`, que o `ClientCodec` do `Mu/Protocol` implementa | [ADR 0010](adr/0010-rede-adaptador-em-camadas.md) |
-| Recursos | só formatos da engine, pelo VFS; carga assíncrona com handles | [ADR 0042](adr/0042-conversao-offline-pelo-dev.md) |
+| Recursos | só formatos da engine, pelo VFS; carga assíncrona com handles. Os formatos do modelo, da textura e do índice já estão no `Engine/Assets` | [ADR 0042](adr/0042-conversao-offline-pelo-dev.md) e [ADR 0044](adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md) |
 | Kit | regras injetadas: "andável", "zona segura", tamanho do inventário, tipos de texto flutuante | [ADR 0002](adr/0002-tres-camadas.md) |
 | Desenho | o jogo descreve (malha, pilha de passes, pose, transformação, luz); o render decide | [ADR 0030](adr/0030-render-forward-classic-e-enhanced.md) |
 
@@ -187,7 +189,7 @@ Interfaces conceituais. Os nomes finais nascem nas fatias.
 | Escrita em disco | só configuração e logs | formatos da engine, as gravações `.mucap` e o `.att` do servidor |
 | Ferramentas | nenhuma (removidas na compilação) | ImGui: inspetores, editores, console, profiler |
 
-A opção do CMake `NEXUM_AUTHORING` liga o modo de autoria no build de desenvolvimento e o desliga no build de jogador. Hoje o `MuClient --version` já diz qual dos dois é. A captura da prova visual (`--capture`), a gravação e o replay (`--record`, `--server-version` e `--replay`) e o `Tools/VisualProof` só existem no build de desenvolvimento, e o build de jogador recusa as opções.
+A opção do CMake `NEXUM_AUTHORING` liga o modo de autoria no build de desenvolvimento e o desliga no build de jogador. Hoje o `MuClient --version` já diz qual dos dois é. A captura da prova visual (`--capture`), a gravação e o replay (`--record`, `--server-version` e `--replay`), o `Tools/VisualProof` e o `muimport` só existem no build de desenvolvimento, e o build de jogador recusa as opções.
 
 ## Invariantes
 
@@ -204,9 +206,9 @@ Regras que nunca mudam sem um ADR. A coluna **Garantia** diz quem confere cada u
 | INV-07 | **Aleatoriedade determinística:** gerador próprio, com fluxos separados para simulação, desenho e UI; o `rand()` do sistema é proibido | checagem `cpp-rules` e testes |
 | INV-08 | **O jogo nunca abre um arquivo original:** só os formatos da engine, pelo VFS. Só o `muimport` lê os originais. A única exceção à conversão são os áudios: o `muimport` os copia sem recodificar, e o jogo abre só a cópia do cache ([ADR 0042](adr/0042-conversao-offline-pelo-dev.md)) | checagem `terms` (recusa os nomes de formato na Engine, no Kit e no resto de `Games/`, e os aceita só nas ferramentas, em `Tools/` e `Games/<Jogo>/Tools/`) e revisão |
 | INV-09 | **Rede em ordem:** os eventos recebidos são aplicados um a um, na ordem de chegada, com a época; toda saída passa por uma única fila, e a cifra e o contador só existem na thread de rede | testes e o replay das gravações `.mucap` (desde a fatia 2) |
-| INV-10 | **Cada biblioteca externa tem um dono declarado** e só aparece nele: SDL em Platform e Render (o SDL GPU só no Render); Asio em Net; EnTT em World; RmlUi em Ui; ImGui e Tracy em Debug; miniaudio em Audio. Os cabeçalhos públicos não a expõem. A exceção são os **tipos de vocabulário** (`tl::expected` e GLM): eles aparecem num único cabeçalho do Core, que lhes dá nomes da engine. Os donos das bibliotecas planejadas estão no [ADR 0033](adr/0033-dono-de-cada-biblioteca-externa.md); o [ADR 0043](adr/0043-ferramentas-de-cada-jogo.md) só muda a pasta do `MuImport` nessa tabela, para `Games/MuOnline/Tools/MuImport` | checagem `architecture` |
+| INV-10 | **Cada biblioteca externa tem um dono declarado** e só aparece nele: SDL em Platform e Render (o SDL GPU só no Render); Asio em Net; EnTT em World; RmlUi em Ui; ImGui e Tracy em Debug; miniaudio em Audio; a `libjpeg-turbo` no `MuImport`, só em `Private/Formats/Texture/`; e a `cgltf` só nos testes do `MuImport`. Os cabeçalhos públicos não a expõem. A exceção são os **tipos de vocabulário** (`tl::expected` e GLM): cada um aparece num único cabeçalho do Core, que lhes dá nomes da engine (`Result.hpp` e `Math.hpp`); a GLM também aparece na pasta `Private/` do Core. Os donos das bibliotecas planejadas estão no [ADR 0033](adr/0033-dono-de-cada-biblioteca-externa.md); o [ADR 0043](adr/0043-ferramentas-de-cada-jogo.md) só muda a pasta do `MuImport` nessa tabela, para `Games/MuOnline/Tools/MuImport` | checagem `architecture` |
 | INV-11 | **Memória com dono claro:** RAII; handles geracionais para tudo o que pode morrer; sem `new` e `delete` soltos | checagem `cpp-rules`, clang-tidy e sanitizers |
-| INV-12 | **Dados de fora não são confiáveis:** todo dado de rede ou de arquivo é validado, com limites, antes do uso; leitores e decodificadores passam por fuzzing | testes com dados inválidos, sanitizers e fuzzing (M1 e M2) |
+| INV-12 | **Dados de fora não são confiáveis:** todo dado de rede ou de arquivo é validado, com limites, antes do uso; leitores e decodificadores passam por fuzzing | testes com dados inválidos, testes de memória das leituras, sanitizers e fuzzing (60 segundos por alvo na CI; 1 hora por alvo antes de fechar o M1 e o M2: [TD-0044](TECH_DEBT.md) e [TD-0026](TECH_DEBT.md)) |
 | INV-13 | **Caminho quente sem alocação solta:** arenas por quadro e por tick; pools com orçamento | teste de alocação do quadro (`Games/MuOnline/Tests/FrameAllocationTest.cpp`, com o contador de `tests/architecture/frame_allocations`) e revisão |
 | INV-14 | **Erros esperados por valor** (`Result`); exceções só nas ferramentas offline, nunca atravessando um módulo do runtime | checagem `cpp-rules` (`throw` só nas ferramentas, em `Tools/` e `Games/<Jogo>/Tools/`, e nos testes de `tests/`) e revisão |
 | INV-15 | **Três compiladores, três sistemas:** o código compila em MSVC, Clang e GCC, e os testes rodam em Windows, Linux e macOS | CI |
