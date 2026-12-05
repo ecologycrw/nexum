@@ -65,6 +65,10 @@ constexpr std::size_t kNoLimit = std::numeric_limits<std::int16_t>::max();
 // file with a key that is not finite, the real keys stay below 77,859.
 constexpr std::int32_t kLargestKeyNumber = 1'000'000;
 constexpr std::array<std::string_view, 3> kComponentNames{"X", "Y", "Z"};
+// The most warnings about the numbers of the keys that one model lists one by one; the others are only
+// counted. A rule of the Nexum's own: a file full of such numbers would otherwise give millions of warnings,
+// more than the memory and the index of the cache hold. The one real model with such numbers gives 2.
+constexpr std::size_t kMostKeyWarnings = 100;
 
 // The counts.
 
@@ -441,6 +445,35 @@ struct MeshCounts {
     return {};
 }
 
+// The warnings about the numbers of the keys of one model: the first kMostKeyWarnings, one by one, and then
+// only how many more there are.
+struct KeyWarnings {
+    std::vector<std::string> listed;
+    std::size_t more = 0;
+
+    // The text is made only for a warning that is listed.
+    template <typename MakeText>
+    void Add(const MakeText& makeText) {
+        if (listed.size() < kMostKeyWarnings) {
+            listed.push_back(makeText());
+        } else {
+            ++more;
+        }
+    }
+
+    // Moves the listed warnings to the end of `warnings`, and then the one with how many more there are.
+    void MoveTo(std::vector<std::string>& warnings) {
+        std::ranges::move(listed, std::back_inserter(warnings));
+        listed.clear();
+        if (more > 0) {
+            warnings.push_back(
+                "the keys have " + Counted(more, "more component that is", "more components that are") +
+                " not finite or above " + std::to_string(kLargestKeyNumber) + " or below -" +
+                std::to_string(kLargestKeyNumber) + ", treated in the same way and not listed one by one");
+        }
+    }
+};
+
 // Where a key is, for a warning.
 struct KeyPlace {
     std::string_view kind;
@@ -479,20 +512,24 @@ struct Replacement {
 // float above the largest key number, or below its negative, is kept. Each gives a warning. The original game
 // reads the keys without checking them; the one real model with such a float has no meshes, and the game
 // never opens it.
-void CheckKeyNumbers(std::span<Vec3> keys, const KeyPlace& place, std::vector<std::string>& warnings) {
+void CheckKeyNumbers(std::span<Vec3> keys, const KeyPlace& place, KeyWarnings& warnings) {
     for (std::size_t key = 0; key < keys.size(); ++key) {
         for (int component = 0; component < Vec3::length(); ++component) {
             float& value = keys[key][component];
             if (!std::isfinite(value)) {
                 const Replacement replacement = ReplacementOf(keys, key, component);
                 value = replacement.value;
-                warnings.push_back(ComponentOfKey(component, key, place) + " is not a finite number, and " +
-                                   replacement.from);
+                warnings.Add([&] {
+                    return ComponentOfKey(component, key, place) + " is not a finite number, and " +
+                           replacement.from;
+                });
             }
             if (std::fabs(value) > static_cast<float>(kLargestKeyNumber)) {
-                warnings.push_back(ComponentOfKey(component, key, place) + " is above " +
-                                   std::to_string(kLargestKeyNumber) + " or below -" +
-                                   std::to_string(kLargestKeyNumber) + ", and is kept as it is");
+                warnings.Add([&] {
+                    return ComponentOfKey(component, key, place) + " is above " +
+                           std::to_string(kLargestKeyNumber) + " or below -" +
+                           std::to_string(kLargestKeyNumber) + ", and is kept as it is";
+                });
             }
         }
     }
@@ -500,7 +537,7 @@ void CheckKeyNumbers(std::span<Vec3> keys, const KeyPlace& place, std::vector<st
 
 // The keys of one kind of one action, one after the other. Their bytes were checked before.
 [[nodiscard]] Result<void> ReadKeys(ByteReader& reader, std::size_t keyCount, const KeyPlace& place,
-                                    std::vector<Vec3>& keys, std::vector<std::string>& warnings) {
+                                    std::vector<Vec3>& keys, KeyWarnings& warnings) {
     const std::size_t first = keys.size();
     for (std::size_t key = 0; key < keyCount; ++key) {
         const auto value = ReadVec3(reader, "the keys");
@@ -515,8 +552,7 @@ void CheckKeyNumbers(std::span<Vec3> keys, const KeyPlace& place, std::vector<st
 
 // For each action with keys: its positions and then its rotations.
 [[nodiscard]] Result<void> ReadBoneKeys(ByteReader& reader, const std::vector<SourceAction>& actions,
-                                        const std::string& name, SourceBone& bone,
-                                        std::vector<std::string>& warnings) {
+                                        const std::string& name, SourceBone& bone, KeyWarnings& warnings) {
     const std::size_t keyCount = actions.empty() ? 0 : actions.back().firstKey + actions.back().keyCount;
     if (auto fits = reader.CheckFits(keyCount, kKeySize, "the keys of " + name); !fits) {
         return fits;
@@ -538,8 +574,7 @@ void CheckKeyNumbers(std::span<Vec3> keys, const KeyPlace& place, std::vector<st
 }
 
 [[nodiscard]] Result<SourceBone> ReadBone(ByteReader& reader, std::size_t index, std::size_t boneCount,
-                                          const std::vector<SourceAction>& actions,
-                                          std::vector<std::string>& warnings) {
+                                          const std::vector<SourceAction>& actions, KeyWarnings& warnings) {
     const std::string name = Numbered("bone", index);
     const auto first = reader.Read<std::int8_t>("the first byte of " + name);
     if (!first) {
@@ -582,10 +617,16 @@ void CheckKeyNumbers(std::span<Vec3> keys, const KeyPlace& place, std::vector<st
     if (auto actions = ReadActions(reader, counts.actions, model); !actions) {
         return actions;
     }
-    return ReadList(reader, counts.bones, kSmallestBone, "the bones", model.bones,
-                    [&counts, &model](ByteReader& from, std::size_t index) {
-                        return ReadBone(from, index, counts.bones, model.actions, model.warnings);
-                    });
+    KeyWarnings keyWarnings;
+    if (auto bones = ReadList(reader, counts.bones, kSmallestBone, "the bones", model.bones,
+                              [&counts, &model, &keyWarnings](ByteReader& from, std::size_t index) {
+                                  return ReadBone(from, index, counts.bones, model.actions, keyWarnings);
+                              });
+        !bones) {
+        return bones;
+    }
+    keyWarnings.MoveTo(model.warnings);
+    return {};
 }
 
 [[nodiscard]] Result<SourceModel> ReadAndCheck(std::span<const std::byte> body) {

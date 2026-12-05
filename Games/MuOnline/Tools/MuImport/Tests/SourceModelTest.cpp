@@ -553,6 +553,56 @@ TEST_CASE("[0003-CA-06] a key number above 1000000 or below -1000000 is kept as 
               "the component X of the position of key 2 of action 0" + std::string(tooLarge)});
 }
 
+TEST_CASE("[0003-CA-06] the warnings about the key numbers are listed one by one only up to 100 for each "
+          "model, and the others are counted") {
+    // Keys 0 to 34 of bone 0 have their three components of position above 1000000 (105 warnings), and the
+    // NaN of key 35 takes the 2000000 of key 34 (2 more); bone 1 has one more key above the limit. The
+    // numbers are treated in the same way after the 100th warning.
+    constexpr float kLarge = 2'000'000.0F;
+    BodyDescription description;
+    description.actions = {BodyAction{36, 0}};
+    std::vector<Vec3> positions(35, Vec3{kLarge, kLarge, kLarge});
+    positions.push_back(Vec3{kNotANumber, 0.0F, 0.0F});
+    const std::vector<Vec3> rotations(36, Vec3{0.0F, 0.0F, 0.0F});
+    std::vector<Vec3> otherPositions(36, Vec3{0.0F, 0.0F, 0.0F});
+    otherPositions[0].z = -kLarge;
+    description.bones = {Bone("a", -1, KeyFloats({positions, rotations})),
+                         Bone("b", -1, KeyFloats({otherPositions, rotations}))};
+
+    const SourceModel model = Read(WriteModelBody(description));
+    REQUIRE(model.bones.size() == 2);
+    CHECK(model.bones[0].positions[35] == Vec3{kLarge, 0.0F, 0.0F});
+    CHECK(model.bones[1].positions[0] == Vec3{0.0F, 0.0F, -kLarge});
+    REQUIRE(model.warnings.size() == 101);
+    const std::string tooLarge =
+        " of action 0 of bone 0 is above 1000000 or below -1000000, and is kept as it is";
+    CHECK(model.warnings[0] == "the component X of the position of key 0" + tooLarge);
+    // The 100th is the X of key 33.
+    CHECK(model.warnings[99] == "the component X of the position of key 33" + tooLarge);
+    // The Y and the Z of key 33, the three of key 34, the two of the NaN of key 35 and the one of bone 1.
+    CHECK(
+        model.warnings[100] ==
+        "the keys have 8 more components that are not finite or above 1000000 or below -1000000, treated in "
+        "the same way and not listed one by one");
+}
+
+TEST_CASE("[0003-CA-06] the warning with the key numbers that are not listed says 1 component") {
+    // 101 components above the limit: the three of keys 0 to 32, and the Y and the Z of key 33.
+    constexpr float kLarge = 2'000'000.0F;
+    BodyDescription description;
+    description.actions = {BodyAction{34, 0}};
+    std::vector<Vec3> positions(33, Vec3{kLarge, kLarge, kLarge});
+    positions.push_back(Vec3{0.0F, kLarge, kLarge});
+    const std::vector<Vec3> rotations(34, Vec3{0.0F, 0.0F, 0.0F});
+    description.bones = {Bone("a", -1, KeyFloats({positions, rotations}))};
+
+    const SourceModel model = Read(WriteModelBody(description));
+    REQUIRE(model.warnings.size() == 101);
+    CHECK(model.warnings[100] == "the keys have 1 more component that is not finite or above 1000000 or "
+                                 "below -1000000, treated in the "
+                                 "same way and not listed one by one");
+}
+
 // The unusual cases, without a warning.
 
 TEST_CASE("[0003-CA-06] several roots, empty bones and empty parents keep their indices, without a warning") {

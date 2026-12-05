@@ -141,9 +141,9 @@ struct SourceModel {
 // triangle uses any more and are removed; a parent after its child; bytes after the last bone; a float of a
 // key that is infinite or not a number, which takes the value of the key before it in the same action (in key
 // 0, of the first next key where it is finite, or 0); and a float of a key above 1000000 or below -1000000,
-// which is kept as it is. Accepts
-// without a warning: several roots, empty bones and empty parents, meshes without triangles and names that
-// fill their 32 bytes.
+// which is kept as it is. The warnings about the floats of the keys are listed one by one only up to 100 for
+// each model, and the others are counted in one more warning, after them. Accepts without a warning: several
+// roots, empty bones and empty parents, meshes without triangles and names that fill their 32 bytes.
 //
 // Each reason starts with "in the body, ", and its places count from the first byte of the body, not of the
 // file.

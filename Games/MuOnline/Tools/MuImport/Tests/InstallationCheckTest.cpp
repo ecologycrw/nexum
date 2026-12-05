@@ -2,7 +2,7 @@
 // every file that the importer opens gives the entry that the index would keep, the other files are counted
 // by extension, the cache would have the models, the textures and the index, and nothing is written. Two
 // files that would give the same name in the cache fail, with the other paths, and so does a file above the
-// limit and a path that the index cannot keep.
+// limit and a path that the index cannot keep. A model with very many warnings still fits in the index.
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -19,6 +19,7 @@
 
 #include "InstallationFolder.hpp"
 #include "KnowledgeCenterTexture.hpp"
+#include "ModelBodyWriter.hpp"
 #include "MuImport/App/Installation.hpp"
 #include "MuImport/App/InstallationCheck.hpp"
 #include "MuImport/Formats/Texture/TextureFile.hpp"
@@ -35,10 +36,15 @@ using muimport::app::InstallationFile;
 using muimport::app::InstallationListing;
 using muimport::app::kLargestSourceFile;
 using muimport::app::ListInstallation;
+using muimport::tests::BodyAction;
+using muimport::tests::BodyBone;
+using muimport::tests::BodyDescription;
 using muimport::tests::FolderSnapshot;
 using muimport::tests::FreshFolder;
 using muimport::tests::KnowledgeCenterTgaTexture;
+using muimport::tests::MapCipherModelFile;
 using muimport::tests::WriteInstallationFile;
+using muimport::tests::WriteModelBody;
 using nexum::assets::CacheEntry;
 using nexum::assets::CacheOutcome;
 using nexum::assets::CacheResultKind;
@@ -220,6 +226,33 @@ TEST_CASE(
     CHECK(reason.size() > std::string_view("could not open the file: ").size());
     // Printable ASCII only: each other byte of the system is written as %XX.
     CHECK(std::ranges::all_of(reason, [](char letter) { return letter >= ' ' && letter <= '~'; }));
+}
+
+TEST_CASE(
+    "[0003-CA-11] a model with 98301 key numbers above the limit is converted, and its entry fits in the "
+    "index") {
+    // The case of the review of slice 3: one bone and one action of 32767 keys, all with their positions
+    // above 1000000. Each such number gave a warning, more than the 65535 messages of an entry of the index,
+    // and the whole check failed. Now the reading lists 100 of them and counts the others.
+    constexpr std::size_t kKeys = 32'767;
+    BodyDescription description;
+    description.actions = {BodyAction{static_cast<std::int16_t>(kKeys), 0}};
+    std::vector<float> keys(3 * kKeys, 2'000'000.0F);
+    keys.resize(6 * kKeys, 0.0F);
+    description.bones = {BodyBone{.empty = false, .name = "a", .parent = -1, .keys = std::move(keys)}};
+    const std::filesystem::path data = FreshFolder("many_key_warnings");
+    WriteInstallationFile(data, "Many.bmd", MapCipherModelFile(WriteModelBody(description)));
+
+    const auto listing = ListInstallation(data);
+    REQUIRE(listing.has_value());
+    const InstallationCheck check = Checked(data, *listing);
+    REQUIRE(check.entries.size() == 1);
+    const CacheEntry& entry = check.entries[0];
+    CHECK(entry.outcome == CacheOutcome::Converted);
+    CHECK(entry.messages.size() == 101);
+    CHECK(std::ranges::count(entry.messages,
+                             "the keys have 98201 more components that are not finite or above 1000000 or "
+                             "below -1000000, treated in the same way and not listed one by one") == 1);
 }
 
 TEST_CASE("[0003-CA-11] a file whose path the index cannot keep fails, and stays out of the index") {
