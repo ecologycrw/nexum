@@ -58,4 +58,4 @@ Os ADRs 0001 a 0020 são as decisões D-01 a D-20 da [especificação de referê
 | [0043](0043-ferramentas-de-cada-jogo.md) | As ferramentas de cada jogo em Games/<Jogo>/Tools | aceita |
 | [0044](0044-formatos-do-cache-e-bibliotecas-do-importador.md) | Os três formatos do cache, o KTX2 sem a KTX-Software e as bibliotecas do importador | aceita |
 | [0045](0045-recusa-dos-modelos-da-versao-0x0e.md) | A recusa dos modelos da versão 0x0E | aceita |
-| [0046](0046-revisao-dos-textos-pelo-dono.md) | A revisão dos textos sobre a empresa do jogo original e a consulta jurídica, feita pelo dono | aceita |
+| [0046](0046-revisao-dos-textos-pelo-dono.md) | A revisão dos textos feita pelo dono em 2026-12-03 | aceita |
