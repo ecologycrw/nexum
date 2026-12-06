@@ -103,6 +103,18 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aberta
 - Revista na retrospectiva da fatia 3 (2026-12-05): o dono escolheu "Sim (Recomendado)". O plano da fatia que criar o VFS (provavelmente a fatia 4, o visualizador) deixa as montagens prontas para um pacote, sem criá-lo. O pacote continua aberto, com o destino no ponto de decisão depois do M7.
 
+### P-0036: trocar a cópia da spec de referência pela versão da central de 2026-12-05
+- Origem: o hook do início da sessão, em 2026-12-06, na fatia 4 depois da T01 ("a spec de referencia mudou na central"), e o resumo da central que o dono colou na conversa
+- Tipo: doc (a cópia em `docs/referencia/` é uma trava)
+- Evidência: o dono levou à central as 9 perguntas da fatia 4 (os 20 monstros do M1, o desenho dos modelos no Classic e o bloco 3). A central mudou a spec de referência nos commits `37a1ceb` e `873da3a`, e uma parte ainda está sem commit. O front matter passou para `atualizado: 2026-12-05` e ganhou os dois achados novos de render. Os trechos que mudaram:
+  - **I.5, IV.7.6 e Apêndice C:** a luz dos modelos é a luz do corpo **multiplicada** pelo fator de direção, e não somada; a grade de luz pode passar de 1, e o corte é feito por vértice (esta parte ainda está sem commit);
+  - **IV.12:** o radar de canto sai do Enhanced e vira um recurso novo da interface;
+  - **Parte VIII:** as lacunas respondidas;
+  - **Apêndice G:** ganha o `light-mood.md`, o que fecha o bloco 3.
+  Nenhuma decisão da Parte II parece mudar; a troca confere isso.
+- Prioridade sugerida: média. A troca espera a central fazer o commit da parte que falta, para o hash do README da referência ficar estável. A fatia 4 não depende dela: as respostas que a fatia usa estão nas specs da central (`render/luz-e-materiais-dos-modelos.md` e `render/animacoes.md`).
+- Status: aberta
+
 ## Processadas
 
 ### P-0035: o plano diz o que acontece quando um comando para no meio

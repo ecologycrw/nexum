@@ -97,7 +97,7 @@ Não se aplica: os três formatos são do próprio Nexum. O KTX 2.0 e o *Khronos
 
 ## Invariantes relevantes
 
-- **INV-03:** a linha vermelha. O módulo não tem nenhum nome do MU nem dos formatos originais. O primeiro byte de UTF-8 de dois bytes, que a checagem `terms` recusaria escrito em hexadecimal porque é também um código da rede, fica escrito em binário (`Private/Text.cpp`), com o motivo num comentário.
+- **INV-03:** a linha vermelha. O módulo não tem nenhum nome do MU nem dos formatos originais. O primeiro byte de UTF-8 de dois bytes é também um código da rede, que a checagem `terms` recusa em hexadecimal e em binário. Ele fica escrito em binário (`Private/Text.cpp`), numa exceção da própria checagem, com o motivo (`scripts/checks/terms_exceptions.txt`, [P-0031](../PROPOSALS.md)).
 - **INV-08:** o jogo só vai abrir estes formatos, pelo VFS que vem no M1.
 - **INV-12:** cada leitura confere o arquivo inteiro antes do uso, nunca pede memória além dos bytes que restam e passa por fuzzing.
 - **INV-14:** os erros voltam por valor (`Result`).

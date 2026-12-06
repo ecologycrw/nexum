@@ -22,7 +22,7 @@
 
 ## Agora
 
-Nenhuma fatia em andamento. A fatia 3 espera o merge do dono, e a próxima é a fatia 4, o visualizador do M1, que começa pelo `/planejar`.
+- **Fatia 4, o visualizador de modelos** (M1): [spec](../specs/0004-visualizador/spec.md). No modo de autoria, o `MuClient` carrega um modelo do cache convertido, desenha-o com as texturas e toca as animações dele, comandado pelo teclado e pelo mouse. Ela traz o VFS, os workers (`Engine/Jobs`), as animações (`Engine/Animation`) e o desenho de modelos com shaders próprios, e a janela deixa de abrir preta. A luz e os materiais ainda são provisórios, e o ImGui fica para a fatia 5.
 
 ## Próximas
 

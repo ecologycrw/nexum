@@ -326,8 +326,8 @@ constexpr std::size_t kSmallIndexSize = 396;
         0x00,
         0x00,
         0x00, // 24 bytes
-        // The SHA-256 of nothing (FIPS 180-4). Its third byte is written in binary: its hexadecimal form is a
-        // term that the red line keeps out of the engine (INV-03).
+        // The SHA-256 of nothing (FIPS 180-4). Its third byte is in binary, an exception of the terms check:
+        // its hexadecimal form is a term of the red line (INV-03, P-0031).
         0xE3,
         0xB0,
         0b1100'0100,
