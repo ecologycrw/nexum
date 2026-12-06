@@ -4,6 +4,8 @@
 
 Primeiro saem as quatro correções já aceitas e o caminho dos shaders, que é o maior risco técnico. Depois vêm as peças da engine, uma por vez e cada uma com os seus testes: os workers, o VFS, as animações e o desenho de modelos. Só então o módulo MU junta tudo no visualizador, e a fatia termina com a cena de prova e os modelos reais abertos no seu computador.
 
+**Revisado em 2026-12-06,** com as respostas da central de 2026-12-05 (a revisão da spec explica): a luz e os estados das malhas seguem a central, a mistura das rotações ganha a regra do pulo, e entra a correção da marca "tem buracos" no `muimport`.
+
 ## Abordagem
 
 1. **As correções aceitas,** antes do código novo: a `terms` com os números em binário (P-0031), a pasta de saída dos testes (P-0033), a `structure` com as opções do `vcpkg.json` (P-0005) e o contador que vê a memória do SDL (P-0004 e TD-0019).
@@ -11,10 +13,10 @@ Primeiro saem as quatro correções já aceitas e o caminho dos shaders, que é 
 3. **`Engine/Jobs`:** os workers, a fila de tarefas e a fila de conclusões.
 4. **O VFS:** a montagem de uma pasta, com a lista dos arquivos lida uma vez, a resolução dos nomes e a leitura de um arquivo inteiro. O `Engine/Platform` ganha a lista de uma pasta, porque só ele fala com o sistema de arquivos do sistema operacional.
 5. **`Engine/Animation`:** o esqueleto e os clipes montados a partir do modelo do cache; a pose de uma chave, que sai do `muimport` (TD-0043); o avanço por tick; a pose mostrada; e a pose entre dois ticks.
-6. **O desenho de modelos no `Engine/Render`,** em três passos: as malhas na placa e a profundidade; o skinning com os shaders, comparado com a CPU; e os materiais, a ordem de desenho e as estatísticas do quadro.
+6. **O desenho de modelos no `Engine/Render`,** em três passos: as malhas na placa e a profundidade; o skinning e a luz com os shaders, comparados com a CPU; e os três estados das malhas, a ordem de desenho e as estatísticas do quadro.
 7. **O `Engine/Platform`:** as teclas e o mouse como eventos neutros, e a janela aberta escondida.
 8. **A carga em duas fases** (`Engine/Assets`): um worker lê o modelo e as texturas pelo VFS, e a principal os envia à placa com o orçamento por quadro.
-9. **O visualizador no módulo MU:** os nomes do cache e a aparência dos materiais em `Mu/Assets`, a tela do visualizador em `Mu/Viewer` e as opções do `MuClient`.
+9. **O visualizador no módulo MU:** os nomes do cache em `Mu/Assets`; a marca "tem buracos" com o nome certo e o glTF que recorta toda textura com alfa (decisão 8 da spec); o estado de cada malha e os números da luz em `Mu/Assets`; a tela do visualizador em `Mu/Viewer`; e as opções do `MuClient`.
 10. **A janela sem a tela preta** em todo `MuClient` (P-0010).
 11. **O quadro sem memória** com um modelo animando (CA-17).
 12. **A cena de prova** e a captura de um modelo do cache.
@@ -33,12 +35,12 @@ Como na fatia 3, o PR abre em rascunho logo depois do commit da lista de tarefas
 | `tests/architecture/frame_allocations` (trava) | o contador troca as funções de memória do SDL pela função do `Engine/Platform` (P-0004) |
 | `nexum_platform` | as teclas e o mouse; a janela aberta escondida e o `Show`; a troca das funções de memória do SDL, só para os testes; a lista dos arquivos de uma pasta |
 | `nexum_jobs` (novo) | os workers, a fila de tarefas e a fila de conclusões |
-| `nexum_assets` | o VFS; a leitura do modelo e das texturas pelo VFS, pronta para um worker |
+| `nexum_assets` | o VFS; a leitura do modelo e das texturas pelo VFS, pronta para um worker; o bit 1 da chave `NexumTexture` passa a se chamar "tem buracos", sem mudar nenhum byte |
 | `nexum_animation` (novo) | o esqueleto, os clipes, a pose de uma chave, o avanço, a pose mostrada e a paleta de ossos |
-| `nexum_render` | as malhas na placa, a profundidade, os shaders embutidos, o pipeline com skinning, a câmera, os materiais, a lista do quadro em 3D e as estatísticas |
-| `MuOnline` | `Mu/Assets`: os nomes do cache e a aparência dos materiais; `Mu/Viewer` (só no build de desenvolvimento): a tela do visualizador e a cena de prova |
+| `nexum_render` | as malhas na placa, a profundidade, os shaders embutidos, o pipeline com skinning, a luz com os números que o jogo passa, a câmera, os três estados das malhas, a lista do quadro em 3D e as estatísticas |
+| `MuOnline` | `Mu/Assets`: os nomes do cache, o estado de cada malha e os números da luz; `Mu/Viewer` (só no build de desenvolvimento): a tela do visualizador e a cena de prova |
 | `MuClient` | `--authoring`, `--cache`, `--model` e `--textures`; a janela sem a tela preta; o "carregando"; a captura da cena nova; a marca do modo de autoria |
-| `muimport_*` | a pose de uma chave vem do `Engine/Animation`, e os nomes do cache, do `Mu/Assets` |
+| `muimport_*` | a pose de uma chave vem do `Engine/Animation`, e os nomes do cache, do `Mu/Assets`; a marca "tem buracos" com o nome certo, e o glTF que recorta toda textura com canal alfa (decisão 8 da spec) |
 | `tests/visual` | a cena `visual_proof_0004_model_viewer`, com a imagem aprovada (trava) |
 | `vcpkg.json` e `CMakePresets.json` (travas) | a opção `shader-tools` |
 
@@ -55,9 +57,8 @@ Como na fatia 3, o PR abre em rascunho logo depois do commit da lista de tarefas
 
 | Item provisório | Por que é provisório | Destino |
 |---|---|---|
-| A aparência do visualizador é própria: a luz simples, o recorte das texturas `.OZT` em 25% e o brilho com força 1 | a central não descreve a luz dos modelos, a mistura das texturas transparentes nem a força do brilho (decisão 3 da spec). Isso só importa para comparar com o original | M3 |
+| A luz do corpo do modelo é fixa em 0,7 (um monstro de nível 0 num chão de luz 0,5), com `BlendMeshLight` 1 e o alfa do objeto 1 | o visualizador não tem mapa: a luz do chão, as luzes das magias, o nível de cada monstro e o fade-in chegam com o mundo (decisão 3 da spec) | M3 (o chão) e M4 (os monstros) |
 | A troca de animação recomeça a nova do começo, sem a mistura entre as duas, sem o `PoseFade` e sem o giro da cabeça; o `BodyHeight` vale 0, e as escalas valem 1 | o visualizador toca um clipe por vez. A mistura entre ações e o resto chegam com os personagens | M4 |
-| A mistura das rotações sempre acontece, sem o pulo do original quando cada componente difere até 0,001 | a central não diz qual rotação o original usa quando pula. A diferença fica abaixo de 0,001 por componente | M4 |
 | A velocidade da animação é escolhida no visualizador, com padrão de 0,25 chave por tick | os dados próprios de cada ação (D-16) chegam com a fatia que animar as classes e os monstros | M1 |
 | O visualizador é comandado só pelo teclado e pelo mouse, com as informações no título da janela | o ImGui fica para a fatia 5 (decisão 1 da spec) | M1 |
 | As teclas ficam fixas no código, sem a camada de ações configurável | a camada de ações (IV.1) chega com a interface do jogo | M6 |
@@ -69,7 +70,8 @@ Como na fatia 3, o PR abre em rascunho logo depois do commit da lista de tarefas
 - **ADR 0047, os shaders compilados pelo dev e gravados no repositório.** Completa o [ADR 0029](../../docs/adr/0029-sdl3-e-sdl-gpu.md), que dizia "compilados no build". O motivo é o DXC, que o vcpkg não tem para o macOS, e o build de jogador sem o tradutor.
 - **Bibliotecas novas,** só como ferramenta do dev, na opção `shader-tools`, com o filtro `windows | (linux & x64)`: `sdl3-shadercross` 3.0.0-preview2, `directx-dxc` 2026-09-29 e `spirv-cross`, nas versões da linha de base fixada. As licenças são conferidas nos pacotes instalados e registradas no THIRD_PARTY. Nenhuma entra no jogo, e nenhum código as inclui: o build só roda o programa `shadercross`.
 - **Os dois módulos novos,** `Engine/Jobs` e `Engine/Animation`, já estão previstos no ARCHITECTURE para o M1 e seguem a spec de referência (IV.3 e IV.10). Não pedem ADR.
-- **Os formatos da engine e o contrato de rede** não mudam. O modelo da fatia 3 já tem o que o desenho precisa: os vértices de 36 bytes com os dois ossos, as marcas dos materiais e a trava da raiz em cada clipe. Os vértices vão para a placa como estão no arquivo.
+- **Os formatos da engine e o contrato de rede** não mudam. O modelo da fatia 3 já tem o que o desenho precisa: os vértices de 36 bytes com os dois ossos, as marcas dos materiais e a trava da raiz em cada clipe. Os vértices vão para a placa como estão no arquivo. O bit 1 da chave `NexumTexture` só muda de nome, de "recorte ligado" para "tem buracos", com os mesmos bytes (decisão 8 da spec).
+- **A luz na engine é neutra:** o shader recebe a direção da luz, os três números do fator (0,8, 0,4 e 0,2) e a luz do corpo como dados do quadro, e não sabe que são do MU. Os números ficam em `Mu/Assets`, com a fonte da central (INV-03).
 - **A regra dos nomes do cache** sai do `muimport` (`App/CacheNames.hpp`) e vai para `Mu/Assets`, porque o jogo não pode depender de uma ferramenta (INV-02). O `muimport` passa a usar a do módulo MU.
 - **As travas** estão na decisão 4 da spec.
 
@@ -80,9 +82,9 @@ A fatia 3 resolveu partes do mesmo problema, e o visualizador as reaproveita em 
 - **A pose de uma chave** (`Output/KeyPose`), com os testes dos vetores da central, passa para o `Engine/Animation` (TD-0043). O glTF do `export` passa a usá-la de lá, e por isso o CA-09 compara a mesma conta nos dois caminhos.
 - **Os nomes do cache** (`App/CacheNames.hpp`) passam para o `Mu/Assets`, e o `muimport` e o jogo usam a mesma regra.
 - **A busca das texturas do `export`:** pelo nome do material, só nas pastas pedidas, na ordem pedida. O visualizador repete a regra com o `--textures`, e o TD-0046 continua valendo para os dois.
-- **As regras do glTF para os materiais:** as malhas `hid` ficam de fora, e as texturas com alfa mostram os dois lados e cortam abaixo de 0,25. O visualizador usa as mesmas, para um modelo aparecer igual no Blender e no visualizador.
+- **As regras do glTF para os materiais:** as malhas `hid` ficam de fora, e as texturas com alfa mostram os dois lados. Hoje o glTF só recorta quando a marca "tem buracos" está ligada; com a decisão 8 da spec, ele recorta em 0,25 toda textura com alfa. O visualizador vai um passo além, como o original: recorta e mistura pelo alfa, o que o glTF não sabe fazer ao mesmo tempo.
 - **A pose de referência do glTF** é a primeira chave da primeira ação que tem chaves. A câmera do visualizador começa enquadrando o modelo nessa mesma pose.
-- **As informações de cada textura** que o `muimport` grava na chave `NexumTexture` (se a fonte tem alfa e se o recorte está ligado) decidem o material, sem abrir de novo o arquivo original.
+- **As informações de cada textura** que o `muimport` grava na chave `NexumTexture` (se a fonte tem alfa e se tem buracos) ficam no cache, sem abrir de novo o arquivo original. Só o canal alfa decide o estado da malha; a marca "tem buracos" vai servir às camadas dos itens, num marco futuro.
 
 ### Os shaders
 
@@ -90,6 +92,7 @@ A fatia 3 resolveu partes do mesmo problema, e o visualizador as reaproveita em 
 - **A gravação:** cada `.inc` é escrito num arquivo temporário e trocado no fim. Uma rodada interrompida deixa os antigos inteiros ou um novo inteiro, e o teste do CA-05 acusa a diferença até a próxima rodada.
 - **O teste do CA-05** compila de novo, na pasta de build, e compara o texto com os `.inc` gravados. O DXIL é comparado só no Windows, porque só lá o DXC assina o resultado, e o Direct3D 12 só existe lá.
 - **A paleta de ossos** vai para a placa num buffer de leitura do shader de vértices (até 1.024 ossos por modelo, de 48 bytes cada), porque não cabe no espaço das constantes.
+- **A luz** é calculada no shader de vértices, com os números do quadro (a direção, os três números do fator e a luz do corpo) nas constantes, e o recorte, no shader de pixels.
 
 ### O VFS
 
@@ -123,7 +126,7 @@ A fatia 3 resolveu partes do mesmo problema, e o visualizador as reaproveita em 
   | `.` | com a pausa, avança um tick |
   | `+` e `-` | velocidade 0,05 chave por tick maior ou menor, de 0 a 5 |
   | `E` | troca o modo de fim entre `Repetir` e `ParaNoFim` |
-  | `L` | liga e desliga a luz provisória |
+  | `L` | liga e desliga o fator de direção da luz; desligado, a cor fica chapada (a textura vezes a luz do corpo), como o original com a luz desligada |
   | `Home` | a câmera de volta ao começo |
   | `Esc` | fecha o visualizador |
 
@@ -131,20 +134,34 @@ A fatia 3 resolveu partes do mesmo problema, e o visualizador as reaproveita em 
 - **O "carregando":** enquanto o worker lê, a janela mostra só a cor de fundo, e o título diz "carregando".
 - **A captura** (`--capture ARQUIVO.png` junto com `--authoring`): sem `--model`, grava a cena de prova (CA-18); com `--model`, grava aquele modelo do cache, com a câmera do começo, no tick 10 e com α 0,5. A captura de um modelo real fica fora do repositório (INV-17) e serve para a IA e o revisor olharem.
 
-### A aparência dos materiais
+### A luz e os materiais
 
-As regras ficam em `Mu/Assets`, porque dependem das marcas do MU. A engine recebe só um material neutro: a mistura, a textura, os dois lados ou não, o limite do recorte e a gravação da profundidade.
+As regras ficam em `Mu/Assets`, porque dependem das marcas e dos números do MU. A engine recebe só um material neutro (a mistura, a textura, os dois lados ou não, o limite do recorte, a gravação da profundidade e se o fator de direção vale) e os números da luz.
 
-| Malha | Desenho | De onde vem |
-|---|---|---|
-| prefixo `hid` | fora do desenho | central (Texture Script e "Achar o arquivo") |
-| letra `H` | fora do desenho do corpo | central (Texture Script) |
-| letra `R`, ou o nome `mu_rgb_lights.jpg` | aditiva (`ONE, ONE`), os dois lados, sem gravar a profundidade, força 1 | a mistura e os dois lados são da central; a força 1 e a profundidade são próprias |
-| textura `.OZT` | os dois lados, recorte abaixo de 25% do alfa | os dois lados são da central; o recorte é próprio, igual ao do glTF da fatia 3 |
-| textura `.OZJ` | opaca, as costas somem | central ("Frente do triângulo") |
-| letras `N`, `S`, `DC` e `DT` | sem efeito no visualizador; `DC` e `DT` escrevem um aviso | central: `N` só bloqueia reflexos, `S` precisa de um deslocamento que ninguém passa, e `DC` e `DT` não aparecem nos arquivos reais |
+| Malha | Estado | Desenho | De onde vem |
+|---|---|---|---|
+| prefixo `hid` | — | fora do desenho | central (Texture Script e "Achar o arquivo") |
+| letra `H` | — | fora do desenho do corpo | central (Texture Script) |
+| letra `R`, ou o nome `mu_rgb_lights.jpg` | brilho | somada (`ONE, ONE`), os dois lados, testa e não grava a profundidade, sem o fator de direção; cor = textura × limitar(luz do corpo × `BlendMeshLight`, 0, 1), com `BlendMeshLight` 1; alfa do vértice 1 | central (luz e materiais, seções 4 a 6) |
+| textura com canal alfa (`.OZT`) | recorte e mistura | mistura `SRC_ALPHA, 1 − SRC_ALPHA`; o pixel some se alfa da textura × alfa do vértice ≤ 0,25; os dois lados; grava e testa a profundidade | central (luz e materiais, seção 5) |
+| textura sem canal alfa (`.OZJ`) | opaca | sem mistura e sem recorte, só a frente, grava e testa a profundidade | central (luz e materiais, seção 5, e "Frente do triângulo") |
+| letras `N`, `S`, `DC` e `DT` | — | sem efeito no visualizador; `DC` e `DT` escrevem um aviso | central: `N` só bloqueia reflexos, `S` precisa de um deslocamento que ninguém passa, e `DC` e `DT` não aparecem nos arquivos reais |
 
-**A luz provisória:** cor = textura × (0,35 + 0,65 × max(0, n · l)), com `n` a normal depois do skinning, normalizada, e `l` a direção da câmera para o modelo. Desligada, a cor é a da textura. A conta é feita em espaço gama, sem conversão. São números próprios, só para dar volume ao modelo.
+O teste da profundidade é "menor ou igual" nos três estados. O estado vem do canal alfa da textura, e não da marca "tem buracos". Uma malha sem textura no cache usa a textura de "falta", opaca.
+
+**A luz** (central, luz e materiais, seções 1 a 4):
+
+```
+fator(N)        = max(0,8 × (N · L) + 0,4; 0,2)        // L = (1,3; 0; 2), fixo no mundo, sem normalizar
+luz             = limitar(luz_do_corpo, 0, 1)          // o corte antes, como a placa de vídeo do original
+cor_do_vértice  = limitar(luz × fator(N), 0, 1)        // com o fator ligado; desligado, só a luz
+pixel           = textura × cor_do_vértice             // também no alfa
+```
+
+- `N` é a normal depois do skinning, girada pelo osso dela, sem normalizar, como no original (spec do `.bmd`, "Osso da normal").
+- **A luz do corpo** é 0,7 nas três cores: um monstro de nível 0 num chão de luz 0,5 (0,5 + 0,2), como a central recomenda para o visualizador sem mapa. É o único número próprio da luz.
+- **A conta é feita em espaço gama,** sem conversão, como no Classic (IV.9.2).
+- **A luz não segue a câmera:** girar a câmera não muda a cor do modelo.
 
 ## Fontes da central usadas
 
@@ -156,6 +173,10 @@ Todas com a base do cliente `c405ae907` e do servidor `b53c704c6`, na pasta da c
 | O osso da normal: a normal girada pelo osso dela, sem translação e sem normalizar | `docs/specs/formatos/modelos-bmd.md` ("Osso da normal" e o vetor "Vértice e normal em ossos diferentes") | `c405ae907` |
 | O avanço por tick, os modos de fim e a trava da raiz no período | `docs/specs/render/animacoes.md` ("2. O avanço e o modo de fim" e "Vetores: Avanço a 25 FPS"); `docs/specs/formatos/modelos-bmd.md` (`LockPositions`, "Na contagem do tempo") | `c405ae907` |
 | A pose mostrada: os casos normal e salto, o atraso de uma chave, o LERP e o NLERP pelo caminho mais curto | `docs/specs/render/animacoes.md` ("7. A mistura das poses"); `knowledge/render/2026-12-01-texture-script-animacao-e-skinning.md` (`valido`: "A escolha da pose" e "A mistura em cada osso") | `c405ae907` |
+| O pulo da mistura das rotações: fica a rotação da chave de baixo quando cada componente difere até 0,001, ou quando a soma do NLERP tem comprimento ao quadrado até 10⁻⁶ | `docs/specs/render/animacoes.md` ("7. A mistura das poses" e os vetores do NLERP), atualizada pela central em 2026-12-05 (commit `37a1ceb`); o mesmo achado do Texture Script (`valido`) | `c405ae907` |
+| A luz dos modelos: L fixo no mundo, o fator de direção, o corte da luz do corpo antes de multiplicar, e quando o fator fica desligado | `docs/specs/render/luz-e-materiais-dos-modelos.md` (seções 1 a 4 e os vetores), nova na central em 2026-12-05 (commits `37a1ceb` e `873da3a`); `knowledge/render/2026-12-05-luz-e-materiais-dos-modelos-no-classic.md` (`valido`) | `c405ae907` |
+| Os três estados das malhas (opaca, recorte e mistura, brilho), o limite 0,25 com "maior que", a profundidade de cada um e a força do brilho | `docs/specs/render/luz-e-materiais-dos-modelos.md` (seções 5 a 7 e "Valores comuns de `BlendMesh` e `BlendMeshLight`"); o mesmo achado de luz (`valido`) | `c405ae907` |
+| A marca "tem buracos" (alfa até 63) não liga o recorte | `docs/specs/formatos/texturas-ozj-ozt.md` (a correção de 2026-12-05 em "Marca 'tem buracos'") | `c405ae907` |
 | A trava de X e Y do osso 0 | `docs/specs/formatos/modelos-bmd.md` (`LockPositions`, "Durante a animação"); o mesmo achado ("`LockPositions`: a regra completa", itens 1 a 3 e 8) | `c405ae907` |
 | As costas dos triângulos e a frente | `docs/specs/formatos/modelos-bmd.md` ("Frente do triângulo") | `c405ae907` |
 | O filtro e a repetição das texturas, e o sentido do U e do V | `docs/specs/formatos/texturas-ozj-ozt.md` ("Sentido do U e do V" e o último parágrafo de "Pastas por família de modelo") | `c405ae907` |
@@ -164,7 +185,9 @@ Todas com a base do cliente `c405ae907` e do servidor `b53c704c6`, na pasta da c
 | Os eixos: Z para cima e a frente em −Y | `docs/specs/formatos/modelos-bmd.md` ("Eixos e rotações") | `c405ae907` |
 | A pasta das texturas: a do modelo na maioria dos itens, e `Player` nos corpos | `docs/specs/formatos/texturas-ozj-ozt.md` ("Pastas por família de modelo"); `knowledge/formatos/2026-12-01-pastas-das-texturas-por-familia.md` (`valido`) | `c405ae907` |
 
-**O que não vem da central,** e por isso não promete o visual do original: a luz provisória, o recorte em 25%, a força 1 do brilho e a profundidade dele, a velocidade padrão, a câmera, a pose entre dois ticks com o α (que é do desenho do Nexum, IV.10 da spec de referência), a mistura sem o pulo de 0,001, a troca de animação sem mistura, a textura de "falta" e as teclas.
+**O que não vem da central,** e por isso não promete o visual do original: a luz do corpo fixa em 0,7 (o valor é a recomendação da central para o visualizador, mas no jogo ela vem do mapa), a velocidade padrão, a câmera, a pose entre dois ticks com o α (que é do desenho do Nexum, IV.10 da spec de referência), a troca de animação sem mistura, a textura de "falta", as teclas e o recorte do glTF sem a mistura. A central avisa que nada da luz e dos materiais foi testado no jogo: a comparação de imagem fica para o M3.
+
+**A parte da central ainda sem commit** (a grade de luz do chão que passa de 1) não muda nada aqui: o visualizador não tem a grade.
 
 ## Suficiência das descrições
 
@@ -209,7 +232,7 @@ Todas com a base do cliente `c405ae907` e do servidor `b53c704c6`, na pasta da c
 | Ordem dos passos | no caso normal, mistura a chave anterior e a atual pela fração do quadro; no salto (2 chaves ou mais), uma amostra em quadro − 1; a trava de X e Y do osso 0 vem depois da mistura | idem e `modelos-bmd.md`, `LockPositions` |
 | Tempos | a pose do tick mostra o quadro − 1; entre dois ticks, o Nexum interpola o quadro com o α (IV.10) | idem |
 | Limites e casos de erro | menos de 2 chaves usa o caso normal; o período com a trava é N − 1, mesmo com `ParaNoFim`; o osso 0 dummy não tem trava | o achado, "`LockPositions`: a regra completa", item 8 |
-| Números | LERP nas posições; NLERP nas rotações, trocando o sinal quando o produto escalar é negativo | `modelos-bmd.md`, "Eixos e rotações" |
+| Números | LERP nas posições; NLERP nas rotações, trocando o sinal quando o produto escalar é negativo; o pulo: com cada um dos 4 componentes diferindo até 0,001 (sem considerar o sinal trocado), ou com a soma ponderada de comprimento ao quadrado até 10⁻⁶, fica a rotação da chave de baixo | `modelos-bmd.md`, "Eixos e rotações"; `animacoes.md`, seção 7 (2026-12-05) |
 
 **A conta que sai da descrição.** Como a chave anterior é guardada cada vez que a parte inteira do quadro muda, a mistura da chave anterior com a atual pela fração é a amostra contínua em `quadro − 1`, módulo o período. O mesmo vale para o salto. No começo de um clipe, antes da primeira volta, a chave anterior é a 0, e a amostra fica em `max(quadro − 1, 0)`. Os exemplos usam um clipe de N = 4 chaves, com dois ossos. O osso 0 tem a posição `(10k, 20k, k)` na chave k, e o osso 1 é filho dele. As rotações são a identidade, menos onde o exemplo diz outra coisa. A velocidade é 0,5 chave por tick, a partir do quadro 0.
 
@@ -222,6 +245,8 @@ Todas com a base do cliente `c405ae907` e do servidor `b53c704c6`, na pasta da c
 | com trava, depois da volta (quadro 0,5, chave anterior 2) | osso 0 em `(0, 0, 1,0)` | calculado pela descrição |
 | rotação do osso 1: chave 0 na identidade e chave 1 com 90° em Z, fração 0,25 | quaternion `(0; 0; 0,187365; 0,982290)`, ou 21,60°; o slerp daria 22,5° | calculado pela descrição (NLERP) |
 | o mesmo, com a chave 1 escrita como `(0; 0; −0,707107; −0,707107)` | o mesmo resultado: o sinal é trocado antes da mistura | calculado pela descrição |
+| rotações `(0; 0; 0; 1)` e `(0; 0; 0,0009; 0,9999996)`, fração 0,5 | `(0; 0; 0; 1)`: cada componente difere até 0,001, e fica a primeira | central (vetores do NLERP) |
+| rotações `(0; 0; 0; 1)` e `(0; 0; 0,0011; 0,9999994)`, fração 0,5 | `(0; 0; 0,00055; 1,0)`: o z difere 0,0011, e o NLERP acontece | central (vetores do NLERP) |
 | entre dois ticks, sem trava: quadro 3,5 no tick anterior, 0,0 no atual (voltou), α = 0,5 | quadro desenhado 3,75; osso 0 em `(27,5, 55, 2,75)`: a amostra em 2,75 | calculado pela descrição e pela IV.10 |
 
 ### Comportamento: as costas dos triângulos
@@ -264,36 +289,74 @@ Todas com a base do cliente `c405ae907` e do servidor `b53c704c6`, na pasta da c
 | Ordem dos passos | `hid` nem carrega a textura; `H` pula a malha no desenho do corpo; `R` dá brilho quando a textura é a da própria malha, o que vale em todos os modelos medidos | idem e o achado |
 | Tempos | não se aplica | — |
 | Limites e casos de erro | `N` só bloqueia reflexos; `S` só move com um deslocamento; `DC` e `DT` não aparecem nos arquivos reais | idem |
-| Números | a força do brilho vem do `blendMeshLight`, que a central não descreve: o visualizador usa 1 (regra própria) | o achado, "efeito de cada código" |
+| Números | a força do brilho é `limitar(luz do corpo × BlendMeshLight, 0, 1)`, com `BlendMeshLight` 1 no desenho comum | `luz-e-materiais-dos-modelos.md`, seção 6 e "Valores comuns" |
 
 | Entrada | Resultado esperado | De onde veio |
 |---|---|---|
 | a marca `hid` | a malha fica fora do desenho | central |
 | a marca `H` | a malha fica fora do desenho do corpo | central |
-| a marca `R` | a malha é somada à imagem, com os dois lados | central (a força é própria) |
+| a marca `R` | a malha é somada à imagem, com os dois lados, com a força da luz do corpo (0,7 no visualizador) | central (o 0,7 é próprio) |
+
+### Comportamento: a luz do modelo
+
+| O que a descrição precisa dizer | O que ela diz | Fonte |
+|---|---|---|
+| Entradas e saídas | entram a normal depois da pose, a luz do corpo e se o fator vale; sai a cor do vértice, que multiplica a textura | `luz-e-materiais-dos-modelos.md`, seções 2 a 4 |
+| Ordem dos passos | a luz do corpo é cortada em [0, 1]; depois, vezes o fator; depois, outro corte em [0, 1] | idem, seção 4 ("Duas ordens de corte": vale a da placa de vídeo) |
+| Tempos | a cada quadro; a luz não depende da câmera | idem, seção 1 e "Pontos fracos", item 1 |
+| Limites e casos de erro | sem limite de cima no fator; o fator fica desligado na malha de brilho e com a luz do objeto desligada; L não é normalizado | idem, seções 1, 2 e 4 |
+| Números | L = (1,3; 0; 2); o fator `max(0,8 × (N · L) + 0,4; 0,2)`; a luz de um monstro de nível 0 é a do chão mais 0,2 | idem, seções 1 a 3 |
+
+| Entrada | Resultado esperado | De onde veio |
+|---|---|---|
+| fator, N = (0; 0; 1) | 2,0 | central |
+| fator, N = (1; 0; 0) | 1,44 | central |
+| fator, N = (0; 1; 0) | 0,4 | central |
+| fator, N = (0; 0; −1) | 0,2 (o mínimo) | central |
+| fator, N = (0,6; 0; 0,8) | 2,304 | central |
+| luz do corpo 0,7 (monstro de nível 0, chão 0,5), N = (1; 0; 0) | 1,008, cortado em 1,0 | central |
+| luz do corpo 0,7, N = (0; 1; 0) | 0,28 | central |
+| luz do corpo 0,7, N = (0; 0; −1) | 0,14 | central |
+| luz do corpo 1,1 (item no chão, chão 0,9 mais 0,2), N = (0; 1; 0) | 0,40: o corte vem antes do fator (a conta antiga da CPU daria 0,44) | central |
+| luz do corpo 0,7, com o fator desligado | 0,7 em qualquer N | calculado pela descrição |
+| luz do corpo 0,7, a câmera girada em 90° em volta do modelo | as mesmas cores | calculado pela descrição |
+
+### Comportamento: o estado de cada malha
+
+| O que a descrição precisa dizer | O que ela diz | Fonte |
+|---|---|---|
+| Entradas e saídas | entram a textura, o alfa do desenho e se a malha é de brilho; sai o estado: opaca, recorte e mistura, ou brilho | `luz-e-materiais-dos-modelos.md`, seção 5 |
+| Ordem dos passos | o brilho primeiro; depois, a textura de 4 canais ou o alfa do desenho abaixo de 0,99 dão recorte e mistura; senão, opaca | idem |
+| Tempos | a cada desenho | — |
+| Limites e casos de erro | o pixel fica só com alfa > 0,25; a `.OZT` grava a profundidade mesmo nas bordas semitransparentes; a marca "tem buracos" não muda o estado | idem, seção 5; `texturas-ozj-ozt.md`, correção de 2026-12-05 |
+| Números | o limite 0,25; a mistura `SRC_ALPHA, 1 − SRC_ALPHA`; o brilho `ONE, ONE`; o teste da profundidade "menor ou igual" | idem, seção 5 e a tabela dos estados |
+
+| Entrada | Resultado esperado | De onde veio |
+|---|---|---|
+| `.OZT`, alfa 63, alfa do vértice 1 | 0,247: o pixel some | central |
+| `.OZT`, alfa 64, alfa do vértice 1 | 0,251: o pixel fica, misturado a 25,1% | central |
+| `.OZT`, alfa 127, alfa do vértice 0,5 | 0,249: o pixel some | central |
+| `.OZT` toda opaca, sem buracos | recorte e mistura, com os dois lados, e não opaca | central |
+| `.OZJ`, alfa do desenho 1 | opaca, só a frente | central |
+| malha `R` | brilho: soma, sem gravar a profundidade | central |
 
 ### Comportamento: a ordem de desenho
 
 | O que a descrição precisa dizer | O que ela diz | Fonte |
 |---|---|---|
 | Entradas e saídas | entram os desenhos do quadro; sai a ordem em que vão à placa | I.7.4 da spec de referência |
-| Ordem dos passos | os opacos agrupados por pipeline e textura; os transparentes e aditivos na ordem em que foram enviados | idem |
+| Ordem dos passos | os opacos agrupados por pipeline e textura; os recortados e misturados e os de brilho na ordem em que foram enviados | idem |
 | Tempos | a cada quadro | — |
 | Limites e casos de erro | um transparente nunca muda de lugar com outro | idem |
 | Números | o brilho é `ONE, ONE` | I.7.1 |
 
 | Entrada | Resultado esperado | De onde veio |
 |---|---|---|
-| enviados: aditivo A, opaco B, aditivo C, opaco D (B e D com a mesma textura) | B e D juntos primeiro; depois A e C, nessa ordem | calculado pela descrição |
+| enviados: brilho A, opaco B, recortado C, opaco D (B e D com a mesma textura) | B e D juntos primeiro; depois A e C, nessa ordem | calculado pela descrição |
 
 Perguntas abertas para a central: nenhuma
 
-**Perguntas para depois, sem bloquear esta fatia.** Elas entram no STATUS, para você levar à central antes do M3 (agente `render`):
-
-1. Como o original ilumina um modelo no Classic: a fórmula da cor de cada vértice, de onde vêm a luz do corpo e a direção da luz, e o que muda entre personagens, monstros, itens e objetos do mapa.
-2. Como uma malha com textura `.OZT` é misturada: o recorte (alpha-test) com que limite, ou a mistura pelo alfa, e se ela grava a profundidade.
-3. O valor do `blendMeshLight` num desenho comum de monstro, de item e de objeto, e se o brilho grava a profundidade.
-4. Quando o NLERP pula a mistura (diferença até 0,001), qual das duas rotações fica.
+**As quatro perguntas para depois,** que a primeira versão deste plano deixava para antes do M3 (a luz, a `.OZT`, o `BlendMeshLight` e o pulo do NLERP), foram respondidas pela central em 2026-12-05 e estão nas tabelas acima. A central deixou três lacunas que não tocam esta fatia: o brilho de um monstro depois de um fade-in, a cintilação acima de 25 FPS e a diferença de corte entre a placa de vídeo e a CPU na tela.
 
 ## Riscos
 
@@ -304,6 +367,8 @@ Perguntas abertas para a central: nenhuma
 - **As placas por software podem desenhar alguns pixels diferentes nas bordas** da cena de prova. Se isso acontecer, eu paro e trago as opções, que se ligam à P-0008.
 - **O SDL pode pedir memória a cada quadro** no caminho novo do desenho, e agora o contador vê isso (CA-04). Se aparecer, o plano é reservar antes; se for dentro do SDL, sem saída, eu trago o caso.
 - **O tamanho dos modelos reais:** o maior modelo do cache define o tamanho dos buffers e o tempo de carga. O CA-20 mede.
+- **A `.OZT` grava a profundidade mesmo nas bordas semitransparentes:** o que for desenhado depois, atrás dela, some. É assim no original (a armadilha 3 da spec de luz da central), e o visualizador não corrige. Se uma asa real parecer "cortar" o corpo atrás dela, o report mostra o caso, e a correção fica como opção do Enhanced.
+- **A luz e os materiais não foram testados no jogo pela central:** eles vêm da leitura do código, com confiança alta na fórmula, nos estados e no limite 0,25. A comparação de imagem com o original continua no M3.
 - **Um teste que passa no Windows e quebra no Linux,** como nas fatias anteriores: o PR em rascunho desde a primeira tarefa (P-0019).
 - **A interrupção:**
   - **o comando que grava os shaders** troca cada `.inc` inteiro no fim; uma rodada interrompida deixa os antigos ou os novos, nunca um pela metade, e o teste do CA-05 acusa qualquer diferença com o HLSL até a próxima rodada;
@@ -325,9 +390,9 @@ Perguntas abertas para a central: nenhuma
 | CA-08 | testes da carga em `Engine/Assets/Tests/` (a leitura atrasada e os arquivos cortados e inválidos) |
 | CA-09 | testes em `Engine/Animation/Tests/` com os vetores; a comparação com o glTF em `muimport_gltf_tests` |
 | CA-10 | testes em `Engine/Animation/Tests/` com a tabela da central |
-| CA-11 | testes em `Engine/Animation/Tests/` com os exemplos deste plano |
+| CA-11 | testes em `Engine/Animation/Tests/` com os exemplos deste plano, também os do pulo do NLERP |
 | CA-12 | testes em `Engine/Render/Tests/`: cenas de quadrados alinhados aos pixels, numa câmera ortográfica, movidos por ossos, comparadas com a mesma cena preenchida na CPU, em cada backend |
-| CA-13 | testes em `Engine/Render/Tests/` (a ordem e as costas) e em `Games/MuOnline/Tests/` (as marcas para o material) |
+| CA-13 | testes em `Engine/Render/Tests/` (os três estados, o limite 0,25, a profundidade, a ordem e as costas, comparados com a CPU) e em `Games/MuOnline/Tests/` (as marcas e o canal alfa para o estado), com a sabotagem que usa a marca "tem buracos" no lugar do canal alfa |
 | CA-14 | testes em `Engine/Render/Tests/` |
 | CA-15 | testes do `MuClient` no CTest (as opções, os códigos de saída e um modelo de teste aberto e desenhado com `--frames`), e a verificação manual das teclas no report |
 | CA-16 | um teste do `Engine/Platform` (a janela escondida) e um teste do `MuClient` (a ordem pelo log) |
@@ -335,6 +400,8 @@ Perguntas abertas para a central: nenhuma
 | CA-18 | a cena `visual_proof_0004_model_viewer` em `tests/visual`, com a imagem aprovada |
 | CA-19 | um teste do `MuClient` no build de jogador e no de desenvolvimento, com a sabotagem |
 | CA-20 | verificação manual no report: os comandos, as capturas que a IA abriu (fora do repositório) e os tempos copiados da saída |
+| CA-21 | testes em `Games/MuOnline/Tests/` (os números da luz e os vetores da central, na conta da CPU) e em `Engine/Render/Tests/` (a imagem da placa igual à conta da CPU, com a câmera em dois ângulos) |
+| CA-22 | testes do `muimport` (os bytes do cache iguais aos de antes e o glTF que recorta toda textura com alfa, lido pela `cgltf`), com a sabotagem que volta a recortar só com a marca |
 
 ## Diagramas
 
