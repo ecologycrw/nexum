@@ -5,6 +5,8 @@
 # "allowed: Games/<Game>/Tools" frees the term in the tools of each game (ADR 0043). It is the only exception, and
 # the folder is compared part by part: Games/<Game>/Private/Tools/, for example, keeps the rules of the game.
 # Matching ignores letter case and needs whole words: "mu" matches "mu::" and "MU", not "mutex".
+# A hexadecimal term is refused also written in binary (P-0031). A use with another meaning goes, with the reason,
+# on the list of terms_exceptions.txt, which frees only that binary spelling on that line.
 
 # The game, its makers and the projects studied by the knowledge center
 mu

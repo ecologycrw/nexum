@@ -6,7 +6,8 @@ Legenda: `[ ]` pendente · `[~]` em andamento · `[x]` concluída · `[!]` bloqu
 
 Cada tarefa tem a primeira linha no formato abaixo, que o hook do início da sessão lê, e no máximo 2 linhas depois dela: o resultado em uma frase e o commit.
 
-- [ ] T01: A `terms` recusa a grafia em binário de `0xC1` a `0xC4` na Engine e no Kit, com a lista de exceções dos 5 usos de hoje, cada um com o arquivo, a linha e o motivo (P-0031, trava `scripts/checks/`) (CA-01). Verificação: testes `[0004-CA-01]` da checagem, com a sabotagem, e todas as checagens no repositório.
+- [x] T01: A `terms` recusa a grafia em binário de `0xC1` a `0xC4` na Engine e no Kit, com a lista de exceções dos 5 usos de hoje, cada um com o arquivo, a linha e o motivo (P-0031, trava `scripts/checks/`) (CA-01). Verificação: testes `[0004-CA-01]` da checagem, com a sabotagem, e todas as checagens no repositório.
+  - Todo termo hexadecimal da lista passa a ser recusado também em binário, e o `terms_exceptions.txt` libera os 5 usos, um por linha, com o motivo; uma exceção sem uso, repetida ou sem motivo é recusada; 11 testes novos, 6 sabotagens. Commit: este.
 - [ ] T02: O ajudante de `tests/support` que dá a pasta de saída dentro da pasta de build, usado pelos sete testes da P-0033; o texto sobre de onde rodar sai da página `muimport` e do guia de desenvolvimento (CA-02). Verificação: o teste `[0004-CA-02]`, que roda um programa de teste a partir de uma pasta temporária e confere que nada foi criado nela.
 - [ ] T03: A `structure` confere as bibliotecas das opções do `vcpkg.json` com o THIRD_PARTY, nos dois sentidos, e o Tracy, hoje numa lista à parte, passa a ser conferido (P-0005, trava `scripts/checks/`) (CA-03). Verificação: testes `[0004-CA-03]` da checagem, com a sabotagem.
 - [ ] T04: O `Engine/Platform` oferece a troca das funções de memória do SDL, só para os testes, e o contador de alocações passa a ver os pedidos do SDL (P-0004 e TD-0019, trava `tests/architecture/frame_allocations/`) (CA-04). Verificação: o teste `[0004-CA-04]`, que falha com a troca desligada de propósito, e a CI nos 3 sistemas.
@@ -51,6 +52,7 @@ Depois das tarefas, cada etapa do ciclo marca a sua linha quando termina, com a 
 Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o que mudou e por quê. Nenhuma decisão do dono fica só no meio do texto de uma tarefa.
 
 - **2026-12-05, antes da lista de tarefas:** "Sim, rode agora". O `/implementar` começou na mesma sessão do `/situacao`.
+- **2026-12-05, antes da T01:** "Nesta sessão, porém eu preciso das perguntas certinho para levar pra central. Me envie em um único prompt todas as perguntas que você precisa que eu faça na central com o investigar." A T01 foi feita nesta sessão, e o dono recebeu um prompt único com 9 perguntas em 3 blocos: os 20 monstros do M1, o desenho dos modelos no Classic (antes do M3) e as pontas soltas da spec de referência (o bloco 3). O aviso automático da CI (Auto-fix) do PR #18 não foi ligado.
 
 ## Bloqueios
 
@@ -77,4 +79,5 @@ Os desvios do plano e as travas alteradas não ficam aqui: vão direto para o re
 - **Os itens provisórios do plano** entram no TECH_DEBT na tarefa que os cria: os workers sem prioridade e as poses só na principal (T08), os shaders sem a recompilação com o programa aberto (T06), a mistura das rotações sem o pulo de 0,001 (T13), a aparência própria (T22), e a troca de animação sem mistura, a velocidade escolhida, o comando pelo teclado com o título e as teclas fixas (T23). Saem o TD-0019 (T04), o TD-0043 (T11), o TD-0017 (T17) e o TD-0007 (T28).
 - **Os arquivos reais:** o visualizador lê só o cache convertido (INV-08). O cache, as capturas dos modelos reais e o caminho da pasta do dono nunca entram num arquivo do projeto, num commit ou no report (INV-17). Só o `muimport` lê a pasta, e só `.bmd`, `.OZJ` e `.OZT`.
 - **Rodar um programa do Nexum à mão:** com `NEXUM_FAILURES_AS_TEXT=1`, uma falha vira texto em vez de abrir a janela do Windows.
-- **Onde parou (2026-12-05):** a lista de tarefas está pronta, e o PR da branch está em rascunho desde ela (`gh pr view`). A próxima é a T01. O aviso automático da CI (Auto-fix) vale só para a sessão que o ligou: numa sessão nova, ligue de novo.
+- **A lista de exceções da `terms` (desde a T01):** `scripts/checks/terms_exceptions.txt`, uma linha por uso (`caminho:linha ; termo ; motivo`). Ela libera só a grafia em binário naquela linha, e uma exceção que não acha mais o seu uso é recusada. Quem mudar o número da linha de um dos 5 usos (`Text.cpp`, `CacheIndexTest.cpp` e `ModelTest.cpp`, no `Engine/Assets`) precisa corrigir a linha na lista, que é uma trava.
+- **Onde parou (2026-12-05):** a lista de tarefas está pronta, e o [PR #18](https://github.com/ecologycrw/nexum/pull/18) está em rascunho desde ela. A próxima é a T02. O aviso automático da CI (Auto-fix) não está ligado em nenhuma sessão; numa sessão nova, ofereça ligá-lo.

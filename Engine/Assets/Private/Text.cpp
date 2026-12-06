@@ -12,8 +12,8 @@ namespace {
 
 // RFC 3629, section 4: the first byte of a character of 2 to 4 bytes, and the range of its second byte, which
 // keeps out the longer forms of a shorter character, the surrogates and what is past U+10FFFF. Every other
-// byte after the first is from 80 to BF. The lowest lead of two bytes is written in binary: its hexadecimal
-// form is a term that the red line keeps out of the engine (INV-03).
+// byte after the first is from 80 to BF. The lowest lead of two bytes is in binary, an exception of the
+// terms check: its hexadecimal form is a term of the red line (INV-03, P-0031).
 struct Utf8Lead {
     std::uint8_t first;
     std::uint8_t last;
