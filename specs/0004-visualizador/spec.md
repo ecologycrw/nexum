@@ -3,6 +3,7 @@ id: 0004
 titulo: O visualizador de modelos
 status: em-andamento
 aprovada-em: 2026-12-05
+revisao-aprovada-em: 2026-12-06
 marco: M1
 ---
 
@@ -16,7 +17,7 @@ No fim desta fatia, o `MuClient` do build de desenvolvimento abre um modelo do c
 
 ## Revisão de 2026-12-06
 
-O dono aprovou esta spec em 2026-12-05, com a luz e os materiais provisórios até o M3, porque a central ainda não os descrevia. Depois da T01, o dono levou as perguntas à central, que respondeu no mesmo dia, e o dono pediu a revisão ("Sim, revise"). O que mudou, e que espera de novo o "sim" do dono:
+O dono aprovou esta spec em 2026-12-05, com a luz e os materiais provisórios até o M3, porque a central ainda não os descrevia. Depois da T01, o dono levou as perguntas à central, que respondeu no mesmo dia, e o dono pediu a revisão ("Sim, revise"). O dono aprovou a revisão em 2026-12-06 ("Sim, aprovo"). O que mudou:
 
 - **A decisão 3:** a luz dos modelos e os três estados de cada malha seguem a spec de luz e materiais da central; só a luz do corpo do modelo é um valor próprio.
 - **A decisão 8, nova:** a marca "tem buracos" do `muimport` deixa de ser chamada de recorte, e o glTF passa a recortar toda textura com canal alfa.
