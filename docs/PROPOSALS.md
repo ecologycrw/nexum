@@ -103,6 +103,8 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aberta
 - Revista na retrospectiva da fatia 3 (2026-12-05): o dono escolheu "Sim (Recomendado)". O plano da fatia que criar o VFS (provavelmente a fatia 4, o visualizador) deixa as montagens prontas para um pacote, sem criá-lo. O pacote continua aberto, com o destino no ponto de decisão depois do M7.
 
+## Processadas
+
 ### P-0036: trocar a cópia da spec de referência pela versão da central de 2026-12-05
 - Origem: o hook do início da sessão, em 2026-12-06, na fatia 4 depois da T01 ("a spec de referencia mudou na central"), e o resumo da central que o dono colou na conversa
 - Tipo: doc (a cópia em `docs/referencia/` é uma trava)
@@ -113,9 +115,8 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   - **Apêndice G:** ganha o `light-mood.md`, o que fecha o bloco 3.
   Nenhuma decisão da Parte II parece mudar; a troca confere isso.
 - Prioridade sugerida: média. A troca espera a central fazer o commit da parte que falta, para o hash do README da referência ficar estável. A fatia 4 não depende dela: as respostas que a fatia usa estão nas specs da central (`render/luz-e-materiais-dos-modelos.md` e `render/animacoes.md`).
-- Status: aberta
-
-## Processadas
+- Status: aceita
+- Destino: aplicada na branch `fatia/0004-visualizador` em 2026-12-09, a pedido do dono, com a confirmação dele em cada troca da trava. O dono trouxe a resposta da central: a versão nova está no commit `a8f8460` (2026-12-09), que também trouxe o contorno de seleção desenhado antes do corpo (I.7.4 e a linha 8 da IV.9.1), e "não há outra mudança planejada". Depois da troca, o hook do início da sessão confirmou que a cópia é igual à da central, e o hash novo está no [README da referência](referencia/README.md). Nenhuma decisão da Parte II mudou, e nenhum ADR novo foi preciso.
 
 ### P-0035: o plano diz o que acontece quando um comando para no meio
 - Origem: escada de erros, na retrospectiva da fatia 3 (segunda ocorrência)

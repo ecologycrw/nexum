@@ -58,6 +58,7 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **2026-12-06, a revisão:** "Sim, aprovo". A revisão da spec vale a partir da T02.
 - **2026-12-06, antes da T02:** "Em outra sessão (eu abro)". A T02 começa numa sessão nova, aberta pelo dono; lá, o aviso automático da CI (Auto-fix) do PR #18 pode ser ligado.
 - **2026-12-09, a asa com fundo preto:** o dono mostrou duas asas exportadas para o glTF e perguntou se a marca "tem buracos" explicava a segunda. Não explicava: a `elfin_wing.jpg` não tem transparência. O dono levou à central uma pergunta geral sobre os modos de mistura fora dos três estados, e a central respondeu (a seção 8 da spec de luz e materiais): o brilho da Wings of Elf vem dos dados do item. Diante da recomendação de só registrar, sem mudar regras, o dono respondeu "Sim, registre". Entraram um item em "Fora do escopo" da spec, um item provisório no plano e as asas do CA-20 (uma `.OZT` e a Wings of Soul).
+- **2026-12-09, a cópia da spec de referência:** o dono perguntou à central se o Caminho B tinha mudança pendente ("Pergunto à central") e trouxe a resposta: versão nova no commit `a8f8460`, sem outra mudança planejada. A cópia em `docs/referencia/` (trava) foi trocada trecho a trecho, com a confirmação do dono em cada troca, e o hook confirmou que ficou igual à da central. A P-0036 foi aplicada; nenhuma decisão mudou.
 
 ## Bloqueios
 
