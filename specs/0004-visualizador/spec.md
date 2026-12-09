@@ -24,6 +24,8 @@ O dono aprovou esta spec em 2026-12-05, com a luz e os materiais provisórios at
 - **Os critérios:** o CA-11 ganha a regra do pulo da mistura das rotações, o CA-13 ganha os três estados das malhas, e entram o CA-21 (a luz) e o CA-22 (a marca "tem buracos").
 - **O escopo, o "Fora do escopo", a paridade e a prova visual** acompanham essas mudanças.
 
+**Registro de 2026-12-09:** a central respondeu a uma segunda pergunta do dono, sobre a asa com fundo preto (a Wings of Elf), e mostrou que o brilho também pode vir dos dados de cada item, monstro e objeto. O dono aprovou registrar isso ("Sim, registre"). Nenhuma regra nem critério da fatia muda: entra um item em "Fora do escopo", e o CA-20 e o teste do dono passam a dizer quais asas usar.
+
 ## Decisões desta fatia
 
 Estes pontos pedem o seu "sim" junto com a spec. Cada um traz a opção recomendada.
@@ -93,6 +95,8 @@ Estes pontos pedem o seu "sim" junto com a spec. Cada um traz a opção recomend
 - **A mistura entre duas animações** quando a animação muda (o crossfade e o `PoseFade`), o giro da cabeça, o `BodyHeight` e as escalas: o M4, com os personagens. No visualizador, trocar de animação recomeça a nova do começo, sem mistura.
 - **A luz do corpo que vem do mapa** (a luz do chão, as luzes das magias e das tochas, o nível de cada monstro e a luz dos itens): o M3 e o M4. No visualizador, a luz do corpo é fixa (decisão 3).
 - **Os reflexos dos itens, as camadas por nível de item, o brilho que pisca e os efeitos:** os marcos dos itens e dos efeitos, depois do M3.
+- **O brilho que vem dos dados de cada item, monstro e objeto** (registrado em 2026-12-09). No original, a malha de brilho e a força também vêm da ficha de efeitos e dos estilos de desenho de cada item, da ficha de cada monstro e do código de cada tipo de objeto e de NPC (a seção 8 da spec de luz e materiais da central). O visualizador abre um modelo sozinho, sem saber a que item, monstro ou objeto ele pertence, e só reconhece o brilho pela letra `R` do nome da textura. Por isso, a Wings of Elf e a Wings of Spirits aparecem com o fundo preto, e os monstros, os objetos e os NPCs com brilho próprio aparecem sem ele. Esses dados são próprios do Nexum e chegam com quem os usa: os 20 monstros, na fatia que animá-los (M1); os objetos de Lorencia, no M3; e os itens, no M4.
+- **Os passes por situação e a luz do inventário** (o contorno ao passar o mouse, o gelo, a sombra no chão, o doppelganger, a invisibilidade, o item excelente, e o item no chão e no inventário): do M4 ao M6, com os personagens, o combate e a interface.
 - **A escolha automática da pasta das texturas de cada família** ([TD-0046](../../docs/TECH_DEBT.md)): fica no M1, depois desta fatia.
 - **O pacote de assets do jogo** (P-0030): o ponto de decisão depois do M7.
 - **As alturas (`.ozb`), o relatório das tabelas e dos áudios e a rodada de 1 hora de fuzzing:** outras fatias do M1.
@@ -120,7 +124,7 @@ Cada critério é provado por um teste automático com a etiqueta `[0004-CA-xx]`
 - **CA-17:** com um modelo carregado e animando, depois de 3 quadros de aquecimento, 1.000 quadros desenhados não pedem memória, contando também o SDL (INV-13).
 - **CA-18:** a cena de prova do visualizador (o boneco próprio, numa chave e num α fixos, com a câmera fixa) é igual à imagem aprovada por você, com tolerância de 1 nível por canal, nos 3 sistemas da CI.
 - **CA-19:** o programa do build de jogador não contém o modo de autoria: um teste procura nele a marca que só o código do modo de autoria tem e não a acha; no build de desenvolvimento, o mesmo teste a acha (TD-0007).
-- **CA-20 (verificação manual):** na sua pasta de arquivos reais, já importada no cache, pelo menos 8 modelos de famílias diferentes (monstros, itens, asas com transparência, um com brilho, um com a letra `H` e o maior modelo do cache) abrem no visualizador com as texturas e animam. O report traz o tempo de carga e o tempo de quadro de cada um, copiados da saída do programa.
+- **CA-20 (verificação manual):** na sua pasta de arquivos reais, já importada no cache, pelo menos 8 modelos de famílias diferentes (monstros, itens, asas com transparência, um com brilho, um com a letra `H` e o maior modelo do cache) abrem no visualizador com as texturas e animam. A asa com transparência tem textura `.OZT`, como a 12,1, e o modelo com brilho tem a letra `R`, como a Wings of Soul. A Wings of Elf entra à parte, como o caso conhecido do fundo preto ("Fora do escopo"). O report traz o tempo de carga e o tempo de quadro de cada um, copiados da saída do programa.
 - **CA-21:** a cor de cada vértice segue a luz da central: a luz do corpo, cortada entre 0 e 1, vezes o fator `max(0,8 × (N · L) + 0,4; 0,2)`, com L = (1,3; 0; 2) fixo no mundo e sem normalizar, e o resultado cortado em 1; na malha de brilho, a força é a luz do corpo, sem o fator. Com a luz do corpo 0,7, a conta dá os vetores da central ("fator" e "monstro de nível 0, terreno 0,5"), com tolerância de 0,001. A imagem da placa de vídeo é igual à conta na CPU, com tolerância de 1 nível por canal, e girar a câmera não muda a cor.
 - **CA-22:** o `muimport` chama a marca de uma `.OZT` com alfa até 63 de "tem buracos", sem mudar nenhum byte do cache (os caches e os arquivos de teste de antes continuam iguais, byte a byte), e o glTF exportado recorta em 0,25 toda textura com canal alfa, com ou sem buracos. Testes do `muimport`, com a sabotagem.
 
@@ -162,7 +166,8 @@ Toca a base da P2 (visual clássico) sem medi-la. A pose dos ossos, o avanço da
    - Gire a câmera em volta do monstro: a luz vem sempre do mesmo lado do mundo, então o lado claro do monstro não acompanha a câmera. Com a tecla `L`, o monstro fica com a cor chapada.
 5. **Abra outros modelos,** com a pasta das texturas quando ela for outra. O report traz a lista dos 8 modelos do CA-20, com o comando de cada um. Veja principalmente:
    - uma asa ou uma roupa com partes transparentes: os furos devem aparecer, as bordas devem se misturar ao fundo, e as costas também aparecem;
-   - um modelo com brilho: a parte que brilha deve somar luz à imagem, sem um retângulo preto em volta.
+   - um modelo com brilho, como a Wings of Soul: a parte que brilha deve somar luz à imagem, sem um retângulo preto em volta;
+   - a Wings of Elf, se quiser ver o caso conhecido: ela aparece com o fundo preto, porque o brilho dela vem dos dados do item, que o visualizador ainda não tem.
 6. **Um nome errado:** troque o nome do modelo por um que não existe. A mensagem deve dizer qual nome não foi achado, e a janela não deve abrir.
 7. **O build de jogador recusa o visualizador:**
 

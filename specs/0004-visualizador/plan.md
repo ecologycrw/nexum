@@ -4,7 +4,7 @@
 
 Primeiro saem as quatro correções já aceitas e o caminho dos shaders, que é o maior risco técnico. Depois vêm as peças da engine, uma por vez e cada uma com os seus testes: os workers, o VFS, as animações e o desenho de modelos. Só então o módulo MU junta tudo no visualizador, e a fatia termina com a cena de prova e os modelos reais abertos no seu computador.
 
-**Revisado em 2026-12-06,** com as respostas da central de 2026-12-05 (a revisão da spec explica): a luz e os estados das malhas seguem a central, a mistura das rotações ganha a regra do pulo, e entra a correção da marca "tem buracos" no `muimport`.
+**Revisado em 2026-12-06,** com as respostas da central de 2026-12-05 (a revisão da spec explica): a luz e os estados das malhas seguem a central, a mistura das rotações ganha a regra do pulo, e entra a correção da marca "tem buracos" no `muimport`. **Em 2026-12-09,** a segunda resposta da central (os modos de mistura fora dos três estados) entrou como fonte e como item provisório, sem mudar nenhuma regra.
 
 ## Abordagem
 
@@ -58,6 +58,7 @@ Como na fatia 3, o PR abre em rascunho logo depois do commit da lista de tarefas
 | Item provisório | Por que é provisório | Destino |
 |---|---|---|
 | A luz do corpo do modelo é fixa em 0,7 (um monstro de nível 0 num chão de luz 0,5), com `BlendMeshLight` 1 e o alfa do objeto 1 | o visualizador não tem mapa: a luz do chão, as luzes das magias, o nível de cada monstro e o fade-in chegam com o mundo (decisão 3 da spec) | M3 (o chão) e M4 (os monstros) |
+| O visualizador só reconhece a malha de brilho pela letra `R` do nome da textura. A malha de brilho e a força que vêm dos dados de cada item (a ficha de efeitos e os estilos de desenho), de cada monstro (a malha de brilho da ficha) e do código de cada tipo de objeto e de NPC ficam de fora: a Wings of Elf e a Wings of Spirits aparecem com o fundo preto | o visualizador abre um modelo sozinho, sem saber a que item, monstro ou objeto ele pertence. Esses dados são próprios do Nexum (D-16) e chegam com quem os usa (seção 8 da spec de luz e materiais da central) | M1 (os 20 monstros), M3 (Lorencia) e M4 (os itens) |
 | A troca de animação recomeça a nova do começo, sem a mistura entre as duas, sem o `PoseFade` e sem o giro da cabeça; o `BodyHeight` vale 0, e as escalas valem 1 | o visualizador toca um clipe por vez. A mistura entre ações e o resto chegam com os personagens | M4 |
 | A velocidade da animação é escolhida no visualizador, com padrão de 0,25 chave por tick | os dados próprios de cada ação (D-16) chegam com a fatia que animar as classes e os monstros | M1 |
 | O visualizador é comandado só pelo teclado e pelo mouse, com as informações no título da janela | o ImGui fica para a fatia 5 (decisão 1 da spec) | M1 |
@@ -149,6 +150,8 @@ As regras ficam em `Mu/Assets`, porque dependem das marcas e dos números do MU.
 
 O teste da profundidade é "menor ou igual" nos três estados. O estado vem do canal alfa da textura, e não da marca "tem buracos". Uma malha sem textura no cache usa a textura de "falta", opaca.
 
+**O que o visualizador não usa da regra completa** (seção 8.2 da spec de luz e materiais): a malha de brilho e a força decididas pelos dados de cada item, monstro e objeto, os reflexos, o escurecimento (`Subtract`), a soma sem textura e os passes por situação. O visualizador só conhece o que está no cache: as marcas do nome da textura e o canal alfa. Fica como item provisório (abaixo), e a Wings of Elf aparece com o fundo preto.
+
 **A luz** (central, luz e materiais, seções 1 a 4):
 
 ```
@@ -174,8 +177,9 @@ Todas com a base do cliente `c405ae907` e do servidor `b53c704c6`, na pasta da c
 | O avanço por tick, os modos de fim e a trava da raiz no período | `docs/specs/render/animacoes.md` ("2. O avanço e o modo de fim" e "Vetores: Avanço a 25 FPS"); `docs/specs/formatos/modelos-bmd.md` (`LockPositions`, "Na contagem do tempo") | `c405ae907` |
 | A pose mostrada: os casos normal e salto, o atraso de uma chave, o LERP e o NLERP pelo caminho mais curto | `docs/specs/render/animacoes.md` ("7. A mistura das poses"); `knowledge/render/2026-12-01-texture-script-animacao-e-skinning.md` (`valido`: "A escolha da pose" e "A mistura em cada osso") | `c405ae907` |
 | O pulo da mistura das rotações: fica a rotação da chave de baixo quando cada componente difere até 0,001, ou quando a soma do NLERP tem comprimento ao quadrado até 10⁻⁶ | `docs/specs/render/animacoes.md` ("7. A mistura das poses" e os vetores do NLERP), atualizada pela central em 2026-12-05 (commit `37a1ceb`); o mesmo achado do Texture Script (`valido`) | `c405ae907` |
-| A luz dos modelos: L fixo no mundo, o fator de direção, o corte da luz do corpo antes de multiplicar, e quando o fator fica desligado | `docs/specs/render/luz-e-materiais-dos-modelos.md` (seções 1 a 4 e os vetores), nova na central em 2026-12-05 (commits `37a1ceb` e `873da3a`); `knowledge/render/2026-12-05-luz-e-materiais-dos-modelos-no-classic.md` (`valido`) | `c405ae907` |
-| Os três estados das malhas (opaca, recorte e mistura, brilho), o limite 0,25 com "maior que", a profundidade de cada um e a força do brilho | `docs/specs/render/luz-e-materiais-dos-modelos.md` (seções 5 a 7 e "Valores comuns de `BlendMesh` e `BlendMeshLight`"); o mesmo achado de luz (`valido`) | `c405ae907` |
+| A luz dos modelos: L fixo no mundo, o fator de direção, o corte da luz do corpo antes de multiplicar, e quando o fator fica desligado | `docs/specs/render/luz-e-materiais-dos-modelos.md` (seções 1 a 4 e os vetores), nova na central em 2026-12-05 (commits `37a1ceb` e `873da3a`); `knowledge/render/2026-12-05-luz-e-materiais-dos-modelos-no-classic.md` (`consolidado` desde 2026-12-09) | `c405ae907` |
+| Os três estados das malhas (opaca, recorte e mistura, brilho), o limite 0,25 com "maior que", a profundidade de cada um e a força do brilho | `docs/specs/render/luz-e-materiais-dos-modelos.md` (seções 5 a 7 e "Valores comuns de `BlendMesh` e `BlendMeshLight`"); o mesmo achado de luz (`consolidado`) | `c405ae907` |
+| O que fica fora desta fatia: o brilho decidido pelos dados de cada item, monstro e objeto, os outros modos de mistura e os passes por situação, com a Wings of Elf como exemplo | `docs/specs/render/luz-e-materiais-dos-modelos.md` (seção 8, de 8.1 a 8.7), consolidada pela central em 2026-12-09 (commits `abe39cc` e `458fe1d`); `knowledge/render/2026-12-06-modos-de-mistura-fora-dos-tres-estados.md` (`consolidado`) | `c405ae907` |
 | A marca "tem buracos" (alfa até 63) não liga o recorte | `docs/specs/formatos/texturas-ozj-ozt.md` (a correção de 2026-12-05 em "Marca 'tem buracos'") | `c405ae907` |
 | A trava de X e Y do osso 0 | `docs/specs/formatos/modelos-bmd.md` (`LockPositions`, "Durante a animação"); o mesmo achado ("`LockPositions`: a regra completa", itens 1 a 3 e 8) | `c405ae907` |
 | As costas dos triângulos e a frente | `docs/specs/formatos/modelos-bmd.md` ("Frente do triângulo") | `c405ae907` |
