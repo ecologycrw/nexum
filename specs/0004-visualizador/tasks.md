@@ -62,6 +62,7 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **2026-12-09, a cópia da spec de referência:** o dono perguntou à central se o Caminho B tinha mudança pendente ("Pergunto à central") e trouxe a resposta: versão nova no commit `a8f8460`, sem outra mudança planejada. A cópia em `docs/referencia/` (trava) foi trocada trecho a trecho, com a confirmação do dono em cada troca, e o hook confirmou que ficou igual à da central. A P-0036 foi aplicada; nenhuma decisão mudou.
 - **2026-12-09, antes da T02:** depois do `/situacao`, "Sim, comece aqui". A T02 foi feita nesta sessão, aberta pelo dono.
 - **2026-12-09, depois da T02:** "Em outra sessão (eu abro)" para a T03, e "Sim, ligue aqui" para o aviso automático da CI (Auto-fix) do PR #18, ligado na sessão da T02.
+- **2026-12-09, o ROADMAP:** o `/situacao` mostrou que a seção "Agora" do ROADMAP ainda dizia que a luz e os materiais eram provisórios, o que mudou com a revisão de 2026-12-06. O dono respondeu "pode arrumar aqui mesmo nessa sessão": a frase passou a dizer que eles seguem a central, só com a luz do corpo fixa até o M3.
 
 ## Bloqueios
 
