@@ -142,7 +142,7 @@ As regras que a central não descreve, como os limites do decodificador do JPEG,
 
 ## Testes
 
-Em `Games/MuOnline/Tools/MuImport/Tests/`. Os testes que gravam arquivos criam as instalações e os caches na pasta de build, em `muimport_test_output/`: rode o programa à mão de dentro da pasta de build dos testes.
+Em `Games/MuOnline/Tools/MuImport/Tests/`. Os testes que gravam arquivos criam as instalações e os caches na pasta de build dos testes, em `muimport_test_output/`, de qualquer pasta de onde o programa rode.
 
 - **`muimport_tests`:** a cifra com os vetores da central (`MapCipherTest.cpp`), a abertura e o corpo do modelo, com o modelo sintético da central (`ModelFileTest.cpp` e `SourceModelTest.cpp`), as marcas e os nomes (`MaterialTagReadingTest.cpp` e `NameEscapingTest.cpp`), a conversão e as contagens (`ModelConversionTest.cpp`, `ModelCountsTest.cpp` e `FileConversionTest.cpp`), a pose (`KeyPoseTest.cpp`), as texturas (`TgaTextureTest.cpp`, `JpegTextureTest.cpp` e `TextureConversionTest.cpp`), a linha de comando, a instalação, a impressão, os nomes, a pasta do cache, o `check` e o `import` (`OptionsTest.cpp`, `InstallationTest.cpp`, `InstallationFingerprintTest.cpp`, `CacheNamesTest.cpp`, `CacheFolderTest.cpp`, `InstallationCheckTest.cpp` e `InstallationImportTest.cpp`), o relatório (`ImportReportTest.cpp`) e os códigos de saída (`CommandsTest.cpp`). As junções do Windows são testadas aqui.
 - **`muimport_gltf_tests`:** o `.glb` lido pela `cgltf`, que o valida, com os valores da central nos eixos do glTF (`GltfExportTest.cpp`), e o comando `export` (`ModelExportTest.cpp`).

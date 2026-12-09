@@ -8,13 +8,13 @@
 #include <fstream>
 #include <span>
 #include <string>
-#include <system_error>
 #include <utility>
 #include <vector>
 
 #include "Nexum/Core/Image.hpp"
 #include "Nexum/Core/Rgba8.hpp"
 #include "Nexum/Platform/Png.hpp"
+#include "Nexum/TestSupport/OutputFolder.hpp"
 #include "Nexum/TestSupport/Utf8Path.hpp"
 
 using nexum::core::Image;
@@ -29,13 +29,9 @@ using nexum::test_support::Utf8;
 
 namespace {
 
-// A folder of its own inside the build folder, where CTest runs the tests, emptied at the start of each test.
+// A folder of its own inside the build folder of the tests, emptied at the start of each test.
 std::filesystem::path FreshFolder(const char* name) {
-    const std::filesystem::path folder = std::filesystem::current_path() / "png_test_output" / name;
-    std::error_code ignored;
-    std::filesystem::remove_all(folder, ignored);
-    std::filesystem::create_directories(folder);
-    return folder;
+    return nexum::test_support::FreshFolder("png_test_output", name);
 }
 
 // Every pixel different, and every channel used, the alpha included, so a swapped channel or a lost row

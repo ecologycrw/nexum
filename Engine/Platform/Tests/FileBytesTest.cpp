@@ -8,10 +8,10 @@
 #include <ios>
 #include <span>
 #include <string>
-#include <system_error>
 #include <vector>
 
 #include "Nexum/Platform/FileBytes.hpp"
+#include "Nexum/TestSupport/OutputFolder.hpp"
 #include "Nexum/TestSupport/Utf8Path.hpp"
 
 using nexum::platform::ReadFileBytes;
@@ -21,13 +21,9 @@ using nexum::test_support::Utf8;
 
 namespace {
 
-// A folder of its own inside the build folder, where CTest runs the tests, emptied at the start of each test.
+// A folder of its own inside the build folder of the tests, emptied at the start of each test.
 std::filesystem::path FreshFolder(const char* name) {
-    const std::filesystem::path folder = std::filesystem::current_path() / "file_bytes_test_output" / name;
-    std::error_code ignored;
-    std::filesystem::remove_all(folder, ignored);
-    std::filesystem::create_directories(folder);
-    return folder;
+    return nexum::test_support::FreshFolder("file_bytes_test_output", name);
 }
 
 // Every value of a byte, in order, so a byte changed on the way, such as a line end turned into two bytes or

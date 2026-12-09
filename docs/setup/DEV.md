@@ -153,7 +153,7 @@ O `muimport` só existe no build de desenvolvimento ([muimport](../modules/muimp
 
 O `check` confere tudo sem gravar e mostra o tamanho que o cache teria. O `import` grava o cache, o índice e o relatório completo em `cache\mu\import-report.txt`; a segunda importação só refaz o que mudou. Se o `import` disser que o índice do cache não é válido (por exemplo, depois de uma queda de energia ou de copiar o cache pela metade), ele não muda nada no cache: apague a pasta do cache, ou escolha outra, e importe de novo. O `export` lê só o cache e grava o `.glb` de um modelo, procurando as texturas nas pastas do cache pedidas com `--textures`. Os três terminam com 0 quando dá tudo certo, 1 quando algum arquivo falhou e 2 quando a linha de comando está errada. Para abrir o `.glb` no Blender, use **File > Import > glTF 2.0**; a velocidade da animação é de 10 chaves por segundo e não é a do jogo.
 
-Rodado à mão, o `muimport` mostra a janela de falha do Windows num assert. Para ver a falha como texto, ligue a variável antes, no mesmo terminal: `$env:NEXUM_FAILURES_AS_TEXT = "1"`. Os testes que gravam arquivos criam as instalações e os caches em `muimport_test_output/`, dentro da pasta onde o programa de testes roda: rode-o à mão só de dentro da pasta de build dos testes, ou a pasta aparece na raiz do repositório.
+Rodado à mão, o `muimport` mostra a janela de falha do Windows num assert. Para ver a falha como texto, ligue a variável antes, no mesmo terminal: `$env:NEXUM_FAILURES_AS_TEXT = "1"`. Os testes que gravam arquivos criam as instalações e os caches em `muimport_test_output/`, dentro da pasta de build dos testes, de qualquer pasta de onde o programa de testes rode.
 
 ### Fuzzing
 

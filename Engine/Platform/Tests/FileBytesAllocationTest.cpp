@@ -6,11 +6,11 @@
 #include <fstream>
 #include <ios>
 #include <string>
-#include <system_error>
 #include <utility>
 
 #include "AllocationCounter.hpp"
 #include "Nexum/Platform/FileBytes.hpp"
+#include "Nexum/TestSupport/OutputFolder.hpp"
 #include "Nexum/TestSupport/Utf8Path.hpp"
 
 using frame_allocations::AllocationCounter;
@@ -27,10 +27,7 @@ constexpr std::uint64_t kMostBytesWithoutTheContent = 64U * 1024U;
 
 std::filesystem::path MakeFileOfOneMebibyte() {
     const std::filesystem::path folder =
-        std::filesystem::current_path() / "file_bytes_allocation_test_output";
-    std::error_code ignored;
-    std::filesystem::remove_all(folder, ignored);
-    std::filesystem::create_directories(folder);
+        nexum::test_support::FreshFolder("file_bytes_allocation_test_output");
     const std::filesystem::path file = folder / "big.bin";
     std::ofstream output(file, std::ios::binary);
     const std::string block(1024, 'x');

@@ -2,7 +2,7 @@
 fase: em-andamento
 spec-atual: 0004
 branch: fatia/0004-visualizador
-atualizado-em: 2026-12-05
+atualizado-em: 2026-12-09
 ---
 
 # Status
@@ -19,7 +19,7 @@ As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo), 2 (a gravação e o
 
 ## Próxima ação
 
-1. `/implementar` da fatia 4, a partir da T02, a pasta de saída dos testes dentro da pasta de build ([P-0033](PROPOSALS.md)). A [lista de tarefas](../specs/0004-visualizador/tasks.md) tem 31 tarefas, e o [PR #18](https://github.com/ecologycrw/nexum/pull/18) fica em rascunho desde ela.
+1. `/implementar` da fatia 4, a partir da T03, a checagem `structure` com as opções do `vcpkg.json` ([P-0005](PROPOSALS.md)). A [lista de tarefas](../specs/0004-visualizador/tasks.md) tem 31 tarefas, e o [PR #18](https://github.com/ecologycrw/nexum/pull/18) fica em rascunho desde ela.
 2. Os 20 monstros do M1 estão na seção 8 da spec das animações da central, para a fatia que animá-los. As perguntas que estavam aqui (a luz e os materiais dos modelos, os 20 monstros e o bloco 3) foram respondidas pela central, e a cópia da spec de referência foi trocada em 2026-12-09 ([P-0036](PROPOSALS.md)).
 3. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
 
