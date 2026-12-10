@@ -90,9 +90,12 @@ TEST_CASE("a name with letters outside ASCII comes in UTF-8") {
     WriteFile(folder / std::filesystem::path(u8"pasta-ç") / std::filesystem::path(u8"gravação-ñ-日本.bin"));
 
     const FolderListing listing = ListingOf(folder);
-    const std::u8string_view expected = u8"pasta-ç/gravação-ñ-日本.bin";
+    std::string expected;
+    for (const char8_t unit : std::u8string_view(u8"pasta-ç/gravação-ñ-日本.bin")) {
+        expected.push_back(static_cast<char>(unit));
+    }
     REQUIRE(listing.files.size() == 1);
-    CHECK(listing.files.front() == std::string(expected.begin(), expected.end()));
+    CHECK(listing.files.front() == expected);
 }
 
 TEST_CASE("[0004-CA-06] a link to a folder outside is not followed, and nothing outside is listed") {

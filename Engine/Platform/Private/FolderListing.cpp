@@ -104,8 +104,8 @@ core::Result<FolderListing> ListFolderFiles(const fs::path& folder, std::size_t 
     if (type != fs::file_type::directory) {
         return core::MakeError("it is not a folder");
     }
-    Walk walk{.folder = folder, .limit = limit};
-    walk.pending.push_back(Pending{});
+    // Every member is named: GCC and Clang refuse a designated initializer that leaves one out.
+    Walk walk{.folder = folder, .limit = limit, .entries = 0, .listing = {}, .pending = {Pending{}}};
     while (!walk.pending.empty()) {
         const Pending current = std::move(walk.pending.back());
         walk.pending.pop_back();
