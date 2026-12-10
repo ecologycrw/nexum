@@ -65,8 +65,12 @@ if(NOT bytes MATCHES "\n$")
     string(APPEND bytes "\n")
 endif()
 
-file(WRITE "${text}"
-    "// ${FORMAT} of ${source_name}, written by the target nexum_render_shaders. Do not edit: change the shader\n"
-    "// and run the target (docs/adr/0047-shaders-compilados-pelo-dev.md).\n"
-    "${bytes}")
+# The lines end with LF on every system, as Git keeps them (.gitattributes): file(WRITE) would write CRLF on
+# Windows, and the file in the repository would never match the one written again. The content has no @, so
+# CONFIGURE copies it unchanged.
+file(CONFIGURE OUTPUT "${text}"
+    CONTENT
+        "// ${FORMAT} of ${source_name}, written by the target nexum_render_shaders. Do not edit: change the shader\n// and run the target (docs/adr/0047-shaders-compilados-pelo-dev.md).\n${bytes}"
+    @ONLY
+    NEWLINE_STYLE UNIX)
 file(RENAME "${text}" "${OUTPUT}")
