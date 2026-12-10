@@ -11,7 +11,7 @@ O importador do MU, a ferramenta do dev ([ADR 0042](../adr/0042-conversao-offlin
 | Alvo do build | Camada | Papel |
 |---|---|---|
 | `muimport_formats` | Ferramentas do jogo | as leituras dos arquivos originais, sem converter nada (`Formats`); liga só o `Nexum::Core` e, por dentro, a `libjpeg-turbo` |
-| `muimport_output` | Ferramentas do jogo | o que a engine escreve e lê, sem nada do MU (`Output`): a pasta do cache, a pose de uma chave e o glTF; liga o `Nexum::Assets`, o `Nexum::Core` e o `Nexum::Platform` |
+| `muimport_output` | Ferramentas do jogo | o que a engine escreve e lê, sem nada do MU (`Output`): a pasta do cache, as normais aproximadas e o glTF; liga o `Nexum::Assets`, o `Nexum::Core` e o `Nexum::Platform` e, por dentro, o `Nexum::Animation`, que dá a pose de uma chave |
 | `muimport_tool` | Ferramentas do jogo | a conversão (`Convert`), o relatório (`Report`) e os comandos (`App`); liga as duas anteriores e o `MuOnline`, pelas marcas dos materiais |
 | `muimport` | Ferramentas do jogo | o programa (`Private/App/Main.cpp`) |
 | `muimport_tests`, `muimport_gltf_tests`, `muimport_link_tests` e `muimport_allocation_tests` | Ferramentas do jogo | os testes |
@@ -24,7 +24,7 @@ Formats/Crypto    a cifra de mapa
 Formats/Model     a abertura do .bmd e a leitura do corpo
 Formats/Texture   as leituras do .OZJ e do .OZT e o marcador MUX
 Convert           do formato do MU para os dados da engine, um arquivo inteiro por vez
-Output            a pasta do cache, a pose de uma chave e o glTF
+Output            a pasta do cache, as normais aproximadas e o glTF
 Report            o resumo e o relatório completo
 App               as opções, a instalação, os nomes do cache e os comandos
 ```
@@ -73,7 +73,7 @@ A saída nunca mostra a pasta da instalação: os caminhos são sempre relativos
 
 - **O modelo** (`Convert/ModelConversion.hpp`): cada vértice guarda o osso da posição e o da normal, e cada combinação de vértice, normal e UV vira um vértice só, na ordem em que aparece. U, V e a ordem dos cantos não mudam. Cada chave guarda a posição, o quaternion (`Rz × Ry × Rx`) e os ângulos de Euler, e as ações sem chaves continuam na lista. Há um material por malha, com as marcas lidas do nome da textura ([MU: Assets](mu-assets.md)). As contas usam `double` e só viram `float` na hora de gravar.
 - **Os nomes com bytes fora do ASCII,** como os nomes de ossos em coreano (CP949) de alguns modelos reais, ficam guardados sem perda: cada um desses bytes vira `%XX`, um `%` do próprio nome vira `%25`, e o relatório avisa. A conversão para UTF-8 é a [P-0029](../PROPOSALS.md).
-- **A pose de uma chave** (`Output/KeyPose.hpp`) põe cada osso, vértice e normal no lugar numa chave exata. Ela conta os **cantos com a normal aproximada**: aqueles em que o giro entre o osso do vértice e o da normal muda mais de 0,1° em alguma chave. O glTF dá a cada vértice um osso só, então a normal desses cantos só fica exata na pose de referência. O `import` e o `export` dizem quantos são.
+- **A pose de uma chave** põe cada osso, vértice e normal no lugar numa chave exata. Desde a fatia 4, ela fica no `Engine/Animation` (`Nexum/Animation/KeyPose.hpp`), de onde o glTF a usa. Com ela, o `Output/ApproximateNormals.hpp` conta os **cantos com a normal aproximada**: aqueles em que o giro entre o osso do vértice e o da normal muda mais de 0,1° em alguma chave. O glTF dá a cada vértice um osso só, então a normal desses cantos só fica exata na pose de referência. O `import` e o `export` dizem quantos são.
 - **A versão da conversão** (`Convert/ConversionVersion.hpp`) é uma só para os modelos e as texturas. Quando ela muda, a importação seguinte refaz tudo.
 
 ### O cache
@@ -144,8 +144,8 @@ As regras que a central não descreve, como os limites do decodificador do JPEG,
 
 Em `Games/MuOnline/Tools/MuImport/Tests/`. Os testes que gravam arquivos criam as instalações e os caches na pasta de build dos testes, em `muimport_test_output/`, de qualquer pasta de onde o programa rode.
 
-- **`muimport_tests`:** a cifra com os vetores da central (`MapCipherTest.cpp`), a abertura e o corpo do modelo, com o modelo sintético da central (`ModelFileTest.cpp` e `SourceModelTest.cpp`), as marcas e os nomes (`MaterialTagReadingTest.cpp` e `NameEscapingTest.cpp`), a conversão e as contagens (`ModelConversionTest.cpp`, `ModelCountsTest.cpp` e `FileConversionTest.cpp`), a pose (`KeyPoseTest.cpp`), as texturas (`TgaTextureTest.cpp`, `JpegTextureTest.cpp` e `TextureConversionTest.cpp`), a linha de comando, a instalação, a impressão, os nomes, a pasta do cache, o `check` e o `import` (`OptionsTest.cpp`, `InstallationTest.cpp`, `InstallationFingerprintTest.cpp`, `CacheNamesTest.cpp`, `CacheFolderTest.cpp`, `InstallationCheckTest.cpp` e `InstallationImportTest.cpp`), o relatório (`ImportReportTest.cpp`) e os códigos de saída (`CommandsTest.cpp`). As junções do Windows são testadas aqui.
-- **`muimport_gltf_tests`:** o `.glb` lido pela `cgltf`, que o valida, com os valores da central nos eixos do glTF (`GltfExportTest.cpp`), e o comando `export` (`ModelExportTest.cpp`).
+- **`muimport_tests`:** a cifra com os vetores da central (`MapCipherTest.cpp`), a abertura e o corpo do modelo, com o modelo sintético da central (`ModelFileTest.cpp` e `SourceModelTest.cpp`), as marcas e os nomes (`MaterialTagReadingTest.cpp` e `NameEscapingTest.cpp`), a conversão e as contagens (`ModelConversionTest.cpp`, que põe o modelo sintético na pose do `Engine/Animation`, `ModelCountsTest.cpp` e `FileConversionTest.cpp`), as normais aproximadas (`ApproximateNormalsTest.cpp`), as texturas (`TgaTextureTest.cpp`, `JpegTextureTest.cpp` e `TextureConversionTest.cpp`), a linha de comando, a instalação, a impressão, os nomes, a pasta do cache, o `check` e o `import` (`OptionsTest.cpp`, `InstallationTest.cpp`, `InstallationFingerprintTest.cpp`, `CacheNamesTest.cpp`, `CacheFolderTest.cpp`, `InstallationCheckTest.cpp` e `InstallationImportTest.cpp`), o relatório (`ImportReportTest.cpp`) e os códigos de saída (`CommandsTest.cpp`). As junções do Windows são testadas aqui.
+- **`muimport_gltf_tests`:** o `.glb` lido pela `cgltf`, que o valida, com os valores da central nos eixos do glTF e, em cada chave de cada clipe, os ossos onde a pose do `Engine/Animation` os põe (`GltfExportTest.cpp`), e o comando `export` (`ModelExportTest.cpp`).
 - **`muimport_link_tests`:** os links simbólicos na instalação e no lugar de um resultado (`InstallationLinkTest.cpp` e `CacheLinkTest.cpp`). Num Windows em que a conta não pode criar links simbólicos, o programa diz que pulou, e o CTest o conta como pulado, nunca como aprovado.
 - **`muimport_allocation_tests`:** a leitura do corpo do modelo e das duas texturas sem pedir memória antes de conferir as contagens e o tamanho, com o contador de memória.
 - **O fuzzing:** `ModelFuzzTest.cpp` abre, lê, converte, grava e lê de novo cada modelo, que tem de voltar igual, e também exporta o glTF; `TgaTextureFuzzTest.cpp` e `JpegTextureFuzzTest.cpp` fazem o mesmo com as texturas (`TextureFuzzChecks.hpp`). As sementes ficam em `FuzzSeeds/Model` (34), `FuzzSeeds/TgaTexture` (21) e `FuzzSeeds/JpegTexture` (26).
@@ -156,7 +156,6 @@ Os arquivos reais e as ferramentas da Khronos foram conferidos à mão, e os nú
 
 - [TD-0013](../TECH_DEBT.md): no Windows, os argumentos chegam na página de código do sistema; um nome com letras fora dela, como os nomes em coreano, não é achado pelo `export`.
 - [TD-0042](../TECH_DEBT.md): as texturas sem compressão nem mipmaps, até o M3.
-- [TD-0043](../TECH_DEBT.md): a pose de uma chave fica aqui até o `Engine/Animation` nascer.
 - [TD-0044](../TECH_DEBT.md): os alvos de fuzzing rodam 60 segundos na CI; a rodada de 1 hora fica para antes de o M1 fechar.
 - [TD-0045](../TECH_DEBT.md): um arquivo por vez, num núcleo só, medido no build sem otimização.
 - [TD-0046](../TECH_DEBT.md): o `export` só procura as texturas nas pastas pedidas.

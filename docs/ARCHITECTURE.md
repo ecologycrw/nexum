@@ -101,6 +101,7 @@ Cada módulo segue o mesmo formato:
 | `Engine/Render` | a placa de vídeo pelo SDL GPU: o dispositivo e a escolha do backend, o alvo da janela, o alvo sem janela com a leitura dos pixels, as texturas por handle, a lista de cópias e o cartão de teste | `nexum_render` (`Nexum::Render`), `nexum_render_tests` | Engine |
 | `Engine/Net` | as conexões TCP, cada uma numa thread própria com o Asio, com a fila de entrada, a única fila de saída e a interface da transformação de bytes que o jogo implementa; um servidor TCP local, só para os testes | `nexum_net` (`Nexum::Net`), `nexum_net_test_server` (`Nexum::NetTestServer`), `nexum_net_tests` | Engine |
 | `Engine/Assets` | os formatos do cache, com a escrita e a leitura: o modelo (`.nxmodel`), a textura (`.ktx2`) e o índice (`cache.nxindex`) ([ADR 0044](adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md)); o VFS, com as montagens em ordem de prioridade e a fonte de uma pasta; a carga em segundo plano chega no M1 | `nexum_assets` (`Nexum::Assets`), `nexum_assets_tests`, `nexum_assets_allocation_tests`, os alvos de fuzzing `nexum_assets_*` | Engine |
+| `Engine/Animation` | o esqueleto de um modelo do cache, com a ordem em que os ossos são postos, e a pose de uma chave, que veio do importador; o avanço por tick e a pose mostrada chegam no M1 | `nexum_animation` (`Nexum::Animation`), `nexum_animation_tests` | Engine |
 | `Kit/GridRpg` | o kit do gênero | `nexum_gridrpg` (`Nexum::GridRpg`), `nexum_gridrpg_tests` | Kit |
 | `Games/MuOnline` | o módulo MU: o protocolo do 106.3 (`Mu/Protocol`, com os pacotes gerados), a sessão (`Mu/Session`), a tradução em eventos neutros (`Mu/Translate`), a visão do mundo (`Mu/World`), o cliente online com o adaptador de servidor e o replay (`Mu/Online`), a gravação `.mucap` (`Mu/Recording`), as marcas dos materiais (`Mu/Assets`), a tela da fundação e a cena de prova | `MuOnline`, `muonline_tests`, `muonline_packet_tests`, `muonline_frame_allocation_tests`, os alvos de fuzzing `muonline_*` | Games |
 | `Games/MuOnline/App` | o ponto de entrada do jogo | `MuClient`, `muclient_*` | Games |
@@ -121,7 +122,7 @@ Pastas que ainda não existem e quando entram:
 | Pasta | O que vai guardar | Marco |
 |---|---|---|
 | `Games/MuOnline/Data` | só JSON próprio: os dados de animação e, no M7, o catálogo de sons, com as fontes ([ADR 0040](adr/0040-pasta-de-dados-do-modulo-mu.md)) | M1 |
-| `Engine/Animation`, `Engine/World` | esqueletos e clipes; a fachada sobre o EnTT | M1 (o `World`, na primeira fatia que precisar de entidades, no máximo no M4: [TD-0029](TECH_DEBT.md)) |
+| `Engine/World` | a fachada sobre o EnTT | na primeira fatia que precisar de entidades, no máximo no M4 ([TD-0029](TECH_DEBT.md)) |
 | `Tools/Parity`, `Content/` | cenas de referência; conteúdo próprio de teste, sem nada do MuMain (o jogo convertido fica no cache, fora do Git: [ADR 0042](adr/0042-conversao-offline-pelo-dev.md)) | M3 |
 | `Engine/Vfx`, `Engine/Ui`, `Engine/Audio` | partículas e rastros; host do RmlUi; miniaudio | M5 a M7 |
 

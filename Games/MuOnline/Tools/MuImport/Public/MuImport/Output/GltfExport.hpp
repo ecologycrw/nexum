@@ -7,7 +7,8 @@
 //   (x, z, -y, w). It is a turn of -90 degrees around X, from Z up to Y up, which does not mirror the model
 //   and keeps the front of the triangles. It applies to the vertices, the normals, the bones and the keys;
 //   the scale does not change;
-// - the reference pose is the first key of the first clip with keys (KeyPose.hpp), or the identity without
+// - the reference pose is the first key of the first clip with keys (Nexum/Animation/KeyPose.hpp), or the
+// identity without
 //   keys. The vertices go to the space of the model in that pose, and the inverse bind matrix of each bone is
 //   the inverse of the bone in it, so the model also shows whole in a program that ignores the skeleton;
 // - each normal goes to the space of the model turned by the rotation of its own bone in the reference pose,

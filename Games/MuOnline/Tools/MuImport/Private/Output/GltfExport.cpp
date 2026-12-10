@@ -13,7 +13,9 @@
 #include <vector>
 
 #include "JsonWriter.hpp"
-#include "MuImport/Output/KeyPose.hpp"
+#include "MuImport/Output/ApproximateNormals.hpp"
+#include "Nexum/Animation/KeyPose.hpp"
+#include "Nexum/Animation/Skeleton.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Core/ByteWriter.hpp"
 #include "Nexum/Core/Math.hpp"
@@ -23,6 +25,7 @@ namespace muimport::output {
 
 namespace {
 
+namespace animation = nexum::animation;
 namespace assets = nexum::assets;
 namespace core = nexum::core;
 
@@ -230,7 +233,8 @@ template <typename Value>
 
 // The skeleton.
 
-[[nodiscard]] std::vector<Node> BoneNodes(const assets::Model& model, std::optional<ClipKey> reference) {
+[[nodiscard]] std::vector<Node> BoneNodes(const assets::Model& model,
+                                          std::optional<animation::ClipKey> reference) {
     std::vector<Node> nodes(model.bones.size());
     std::size_t animated = 0;
     for (std::size_t bone = 0; bone < model.bones.size(); ++bone) {
@@ -300,7 +304,7 @@ template <typename Value>
     weights.reserve(mesh.vertices.size() * 4);
     for (std::size_t at = 0; at < mesh.vertices.size(); ++at) {
         const assets::ModelVertex& vertex = mesh.vertices[at];
-        const core::DVec3 position = ToGltf(PlacedPosition(pose, vertex));
+        const core::DVec3 position = ToGltf(animation::PlacedPosition(pose, vertex));
         const std::optional<float> x = FloatOf(position.x);
         const std::optional<float> y = FloatOf(position.y);
         const std::optional<float> z = FloatOf(position.z);
@@ -310,7 +314,7 @@ template <typename Value>
         }
         positions.insert(positions.end(), {*x, *y, *z});
         // The turn of the pose keeps the length of the normal, a finite float, and the normal is normalized.
-        core::DVec3 normal = ToGltf(PlacedNormal(pose, vertex));
+        core::DVec3 normal = ToGltf(animation::PlacedNormal(pose, vertex));
         const double length = core::Length(normal);
         if (length > 0.0) {
             normal /= length;
@@ -810,10 +814,11 @@ core::Result<GltfFile> ExportGltf(const assets::Model& model, const GltfOptions&
     NEXUM_ASSERT(options.leftOut.size() == model.meshes.size());
     NEXUM_ASSERT(options.textureOfMaterial.size() == model.materials.size());
 
-    const std::vector<core::DMat4> pose = ReferencePose(model);
+    std::vector<core::DMat4> pose(model.bones.size());
+    animation::ReferencePose(animation::Skeleton(model.bones), model.clips, pose);
     Gltf gltf;
     gltf.name = options.name;
-    gltf.nodes = BoneNodes(model, ReferenceKey(model));
+    gltf.nodes = BoneNodes(model, animation::ReferenceKey(model.clips));
     gltf.joints = model.bones.size();
 
     // The root of the bones, after them.

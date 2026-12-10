@@ -12,8 +12,8 @@
 
 #include "Mu/Assets/MaterialTags.hpp"
 #include "MuImport/App/CacheNames.hpp"
+#include "MuImport/Output/ApproximateNormals.hpp"
 #include "MuImport/Output/GltfExport.hpp"
-#include "MuImport/Output/KeyPose.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Texture.hpp"

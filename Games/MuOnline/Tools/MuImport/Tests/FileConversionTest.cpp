@@ -17,7 +17,7 @@
 #include "MuImport/Formats/Model/ModelFile.hpp"
 #include "MuImport/Formats/Model/SourceModel.hpp"
 #include "MuImport/Formats/Texture/TextureFile.hpp"
-#include "MuImport/Output/KeyPose.hpp"
+#include "MuImport/Output/ApproximateNormals.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Texture.hpp"

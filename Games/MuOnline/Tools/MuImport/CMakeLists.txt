@@ -23,15 +23,16 @@ nexum_add_library(muimport_formats
     PRIVATE_DEPS libjpeg-turbo::turbojpeg-static)
 
 # What the importer writes and reads with the engine alone, without anything of MU: the folder of the cache, with its
-# results and its index; the pose of one key, which the glTF and the warning about the approximate normals use; and the
-# glTF of a model of the engine, with its text in JSON.
+# results and its index; the normals that a format with one bone per vertex gets only approximately, which the glTF and
+# its warning use; and the glTF of a model of the engine, with its text in JSON. The poses come from Engine/Animation.
 nexum_add_library(muimport_output
     SOURCES
+        Private/Output/ApproximateNormals.cpp
         Private/Output/CacheFolder.cpp
         Private/Output/GltfExport.cpp
         Private/Output/JsonWriter.cpp
-        Private/Output/KeyPose.cpp
-    PUBLIC_DEPS Nexum::Assets Nexum::Core Nexum::Platform)
+    PUBLIC_DEPS Nexum::Assets Nexum::Core Nexum::Platform
+    PRIVATE_DEPS Nexum::Animation)
 
 # The conversion from the formats of MU to the data of the engine, the models and the textures, one whole file at a
 # time, with the counts of each model; the report, its summary in the terminal and the whole report in the cache; and

@@ -37,7 +37,7 @@ inline constexpr std::string_view kCountMarkedDT = "meshes marked DT";
 inline constexpr std::string_view kCountTriangles = "triangles, the discarded ones included";
 inline constexpr std::string_view kCountDiscardedTriangles = "triangles discarded";
 // The corners of the triangles that stay whose vertex and normal have different bones, and the ones among
-// them whose normal is approximate in the glTF (KeyPose.hpp, CountApproximateNormals).
+// them whose normal is approximate in the glTF (ApproximateNormals.hpp, CountApproximateNormals).
 inline constexpr std::string_view kCountDifferentBones =
     "corners whose vertex and normal have different bones";
 inline constexpr std::string_view kCountApproximateNormals = "corners with an approximate normal";

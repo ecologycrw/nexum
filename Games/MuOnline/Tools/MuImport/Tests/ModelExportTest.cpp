@@ -22,7 +22,7 @@
 #include "Mu/Assets/MaterialTags.hpp"
 #include "MuImport/App/Commands.hpp"
 #include "MuImport/App/ModelExport.hpp"
-#include "MuImport/Output/KeyPose.hpp"
+#include "MuImport/Output/ApproximateNormals.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Texture.hpp"
 #include "Nexum/Platform/Png.hpp"

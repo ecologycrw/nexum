@@ -44,6 +44,7 @@ enable_testing()
 
 add_subdirectory(Engine/Core)
 add_subdirectory(Engine/Assets)
+add_subdirectory(Engine/Animation)
 add_subdirectory(Engine/Time)
 add_subdirectory(Engine/Jobs)
 add_subdirectory(Engine/Debug)
