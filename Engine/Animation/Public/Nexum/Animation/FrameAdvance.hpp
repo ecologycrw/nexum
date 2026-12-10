@@ -52,11 +52,32 @@ struct FrameAdvance {
     bool keyChanged = false;
 };
 
-// The period of a clip that repeats, in keys: N, or N − 1 when the root keeps its X and Y; at least 1.
+// The period of a clip that repeats, in keys: N, or N − 1 when the root keeps its X and Y; at least 1. The
+// displayed pose takes its samples with the same period, whatever the end of the clip.
 [[nodiscard]] std::uint16_t RepeatPeriod(std::uint16_t keyCount, bool lockRootXY) noexcept;
 
 // Moves the frame by one tick at `speed` keys per tick. The frame, the speed and `timing.endNotice` are
 // finite and not negative.
 [[nodiscard]] FrameAdvance AdvanceFrame(float frame, float speed, const ClipTiming& timing) noexcept;
+
+// Where a clip is: its frame, and the key that the frame left the last time it changed key, which the
+// displayed pose blends from (the spec of the animations, "7. A mistura das poses"). A clip starts at {0, 0}.
+struct ClipCursor {
+    float frame = 0.0F;
+    std::uint16_t previousKey = 0;
+
+    friend bool operator==(const ClipCursor&, const ClipCursor&) = default;
+};
+
+// One tick: moves the frame as AdvanceFrame does and, when the frame leaves its key, keeps that key, the
+// whole part of the frame before the tick. Gives whether the clip finished (FrameAdvance::finished).
+bool AdvanceCursor(ClipCursor& cursor, float speed, const ClipTiming& timing) noexcept;
+
+// The cursor drawn between two ticks (IV.10 of the reference spec): `before`, the cursor of the tick before,
+// moved by `alpha` (from 0 to 1) of the speed of the tick that followed it, with the same rules. With alpha 0
+// it is `before`, and with alpha 1 the cursor of that tick; a clip that repeats goes back to the start
+// between the two ticks as in a tick.
+[[nodiscard]] ClipCursor CursorBetweenTicks(ClipCursor before, float speed, const ClipTiming& timing,
+                                            float alpha) noexcept;
 
 } // namespace nexum::animation

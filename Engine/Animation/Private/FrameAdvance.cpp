@@ -51,4 +51,22 @@ FrameAdvance AdvanceFrame(float frame, float speed, const ClipTiming& timing) no
     return {advanced, false, keyChanged};
 }
 
+bool AdvanceCursor(ClipCursor& cursor, float speed, const ClipTiming& timing) noexcept {
+    const FrameAdvance advanced = AdvanceFrame(cursor.frame, speed, timing);
+    if (advanced.keyChanged) {
+        // The frame of a clip is below N, which fits the 16 bits of the key count.
+        NEXUM_ASSERT(cursor.frame < static_cast<float>(timing.keyCount));
+        cursor.previousKey = static_cast<std::uint16_t>(cursor.frame);
+    }
+    cursor.frame = advanced.frame;
+    return advanced.finished;
+}
+
+ClipCursor CursorBetweenTicks(ClipCursor before, float speed, const ClipTiming& timing,
+                              float alpha) noexcept {
+    NEXUM_ASSERT(alpha >= 0.0F && alpha <= 1.0F);
+    AdvanceCursor(before, alpha * speed, timing);
+    return before;
+}
+
 } // namespace nexum::animation
