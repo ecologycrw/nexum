@@ -14,6 +14,11 @@ struct WindowOptions {
     // The size of the drawing area, in points. On a high density screen it holds more pixels.
     std::uint32_t width = 0;
     std::uint32_t height = 0;
+    // Opens the window without showing it: nothing of it appears on the screen until Show, so the program can
+    // get ready before anyone sees the window.
+    // Not every GPU backend draws into a hidden window: with Vulkan on Windows, SDL skips the frames until
+    // the window is shown.
+    bool hidden = false;
 };
 
 struct PixelSize {
@@ -57,6 +62,9 @@ public:
     // Whether the window shows its drawing on the screen: false while it is minimized, hidden or covered by
     // other windows, as the system last told SDL. Not every system says when a window is covered.
     [[nodiscard]] bool IsVisible() const noexcept;
+
+    // Shows a window opened hidden. Showing a window that is already shown changes nothing.
+    [[nodiscard]] core::Result<void> Show();
 
     // Asks for a new size of the drawing area, in points, with the limits of Open. The window may take a few
     // frames to change; the program learns the new size from the WindowResized event

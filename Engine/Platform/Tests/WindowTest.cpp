@@ -44,6 +44,25 @@ TEST_CASE("[0001-CA-13] a window that opens shows its drawing on the screen") {
     CHECK(window->IsVisible());
 }
 
+TEST_CASE("[0004-CA-16] a window opened hidden does not appear until it is shown") {
+    const VideoSystem video = StartVideo();
+    auto window = Window::Open(
+        video, WindowOptions{.title = "Nexum hidden", .width = 160, .height = 120, .hidden = true});
+    REQUIRE_MESSAGE(window.has_value(), (window ? "" : window.error().message));
+    CHECK_FALSE(window->IsVisible());
+    // A hidden window already has its drawing area, ready for the first frame.
+    CHECK(window->SizeInPixels().width >= 160);
+    CHECK(window->SizeInPixels().height >= 120);
+
+    const auto shown = window->Show();
+    REQUIRE_MESSAGE(shown.has_value(), (shown ? "" : shown.error().message));
+    CHECK(window->IsVisible());
+
+    const auto again = window->Show();
+    REQUIRE_MESSAGE(again.has_value(), (again ? "" : again.error().message));
+    CHECK(window->IsVisible());
+}
+
 TEST_CASE("each open window has an id of its own") {
     const VideoSystem video = StartVideo();
     const auto first =

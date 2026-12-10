@@ -40,9 +40,13 @@ core::Result<Window> Window::Open(const VideoSystem& /*video*/, const WindowOpti
     if (auto valid = CheckSize(options.width, options.height); !valid) {
         return tl::unexpected(valid.error());
     }
+    SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE;
+    if (options.hidden) {
+        flags |= SDL_WINDOW_HIDDEN;
+    }
     auto state = std::make_unique<State>();
     state->window.reset(SDL_CreateWindow(options.title.c_str(), static_cast<int>(options.width),
-                                         static_cast<int>(options.height), SDL_WINDOW_RESIZABLE));
+                                         static_cast<int>(options.height), flags));
     if (!state->window) {
         return core::MakeError(std::string("could not open the window: ") + SDL_GetError());
     }
@@ -73,6 +77,14 @@ WindowId Window::Id() const noexcept {
 bool Window::IsVisible() const noexcept {
     constexpr SDL_WindowFlags kUnseen = SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN | SDL_WINDOW_OCCLUDED;
     return (SDL_GetWindowFlags(m_state->window.get()) & kUnseen) == 0;
+}
+
+// SDL clears its hidden mark before it returns, so IsVisible answers at once.
+core::Result<void> Window::Show() {
+    if (!SDL_ShowWindow(m_state->window.get())) {
+        return core::MakeError(std::string("could not show the window: ") + SDL_GetError());
+    }
+    return {};
 }
 
 core::Result<void> Window::Resize(std::uint32_t width, std::uint32_t height) {
