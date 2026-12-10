@@ -84,6 +84,7 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **2026-12-10, depois da T08:** "Em outra sessão (eu abro)" para a T09. O aviso automático da CI (Auto-fix) do PR #18 continua ligado na sessão da T07 e da T08.
 - **2026-12-10, antes da T09:** depois do `/situacao`, "Sim, comece aqui". A T09 foi feita nesta sessão, aberta pelo dono.
 - **2026-12-10, depois da T09:** "Nesta sessão" para a T10, e "Sim, ligue aqui" para o aviso automático da CI (Auto-fix) do PR #18, ligado na sessão da T09 e da T10.
+- **2026-12-10, depois da T10:** "Em outra sessão (eu abro)" para a T11. O aviso automático da CI (Auto-fix) do PR #18 continua ligado na sessão da T09 e da T10.
 
 ## Bloqueios
 
