@@ -37,6 +37,7 @@ using nexum::core::Vec3;
 using nexum::core::Vec4;
 using nexum::platform::CurrentOperatingSystem;
 using nexum::platform::VideoSystem;
+using nexum::render::Blending;
 using nexum::render::Blit;
 using nexum::render::DrawList;
 using nexum::render::GpuBackend;
@@ -45,6 +46,7 @@ using nexum::render::GpuDeviceOptions;
 using nexum::render::MeshDraw;
 using nexum::render::MeshHandle;
 using nexum::render::MeshLight;
+using nexum::render::MeshMaterial;
 using nexum::render::MeshStore;
 using nexum::render::MeshVertex;
 using nexum::render::OffscreenTarget;
@@ -86,8 +88,9 @@ Mat4 TurnedCamera() {
 // The order of the corners of a square as seen from +Z, where the camera is: counterclockwise is its front.
 enum class Winding : std::uint8_t { Counterclockwise, Clockwise };
 
-// A square in a plane of constant z, with its sides along x and y, filled with one color. With the corners on
-// whole pixels, every pixel is either inside or outside: no edge passes through the center of a pixel.
+// A square in a plane of constant z, with its sides along x and y, filled with one color and drawn as its
+// material says. With the corners on whole pixels, every pixel is either inside or outside: no edge passes
+// through the center of a pixel.
 struct Square {
     float left = 0.0F;
     float bottom = 0.0F;
@@ -96,6 +99,7 @@ struct Square {
     float z = 0.0F;
     Rgba8 color;
     Winding winding = Winding::Counterclockwise;
+    MeshMaterial material;
 };
 
 // The corners from the bottom-left, counterclockwise seen from +Z, and the corners of its two triangles.
@@ -226,13 +230,46 @@ bool FacesTheCamera(const Mat4& viewProjection, const Square& square) {
     return turn < 0.0F;
 }
 
-// Fills the pixels whose centers are inside each square that faces the camera, in order, where the square is
-// as near as what is there or nearer. The depth starts at the far end, 1.
+std::uint8_t MixedChannel(std::uint8_t pixel, std::uint8_t target, float alpha) {
+    return static_cast<std::uint8_t>(
+        std::lround((static_cast<float>(pixel) * alpha) + (static_cast<float>(target) * (1.0F - alpha))));
+}
+
+std::uint8_t AddedChannel(std::uint8_t pixel, std::uint8_t target) {
+    return static_cast<std::uint8_t>(std::min(255, int{pixel} + int{target}));
+}
+
+// The color a pixel of a mesh leaves on the target. A mesh that blends keeps the alpha of the target.
+Rgba8 Blended(Blending blending, Rgba8 pixel, Rgba8 target) {
+    switch (blending) {
+    case Blending::Alpha: {
+        const float alpha = static_cast<float>(pixel.a) / 255.0F;
+        return Rgba8{.r = MixedChannel(pixel.r, target.r, alpha),
+                     .g = MixedChannel(pixel.g, target.g, alpha),
+                     .b = MixedChannel(pixel.b, target.b, alpha),
+                     .a = target.a};
+    }
+    case Blending::Add:
+        return Rgba8{.r = AddedChannel(pixel.r, target.r),
+                     .g = AddedChannel(pixel.g, target.g),
+                     .b = AddedChannel(pixel.b, target.b),
+                     .a = target.a};
+    case Blending::None:
+        break;
+    }
+    return pixel;
+}
+
+// Fills the pixels whose centers are inside each square that faces the camera (or that has both sides), in
+// order, where the square is as near as what is there or nearer, blending as its material says; only the
+// squares that write their depth change it. The depth starts at the far end, 1. The cut is left to the
+// tests: they list only the squares whose pixels it keeps.
 Image ExpectedScene(const Mat4& viewProjection, std::span<const Square> squares) {
     Image expected(kTargetSize.width, kTargetSize.height, kBackground);
     std::vector<float> depth(std::size_t{kTargetSize.width} * kTargetSize.height, 1.0F);
     for (const Square& square : squares) {
-        if (!FacesTheCamera(viewProjection, square)) {
+        REQUIRE(static_cast<float>(square.color.a) / 255.0F > square.material.cut);
+        if (!square.material.twoSided && !FacesTheCamera(viewProjection, square)) {
             continue;
         }
         const Vec3 corner = OnTarget(viewProjection, Vec3{square.left, square.bottom, square.z});
@@ -246,8 +283,10 @@ Image ExpectedScene(const Mat4& viewProjection, std::span<const Square> squares)
                     centerY > std::min(corner.y, opposite.y) && centerY < std::max(corner.y, opposite.y);
                 float& nearest = depth[(std::size_t{y} * kTargetSize.width) + x];
                 if (inside && corner.z <= nearest) {
-                    nearest = corner.z;
-                    expected.At(x, y) = square.color;
+                    if (square.material.writesDepth) {
+                        nearest = corner.z;
+                    }
+                    expected.At(x, y) = Blended(square.material.blending, square.color, expected.At(x, y));
                 }
             }
         }
@@ -336,10 +375,13 @@ struct SceneSetup {
     OffscreenTarget target;
 };
 
+// Room for every scene of the backend test, which draws them all on one target.
+constexpr std::uint32_t kStoreRoom = 32;
+
 SceneSetup MakeSetup(GpuDevice& device) {
-    auto meshes = MeshStore::Create(device, 16);
+    auto meshes = MeshStore::Create(device, kStoreRoom);
     REQUIRE_MESSAGE(meshes.has_value(), (meshes ? "" : meshes.error().message));
-    auto textures = TextureStore::Create(device, 16);
+    auto textures = TextureStore::Create(device, kStoreRoom);
     REQUIRE_MESSAGE(textures.has_value(), (textures ? "" : textures.error().message));
     auto target = OffscreenTarget::Create(device, kTargetSize);
     REQUIRE_MESSAGE(target.has_value(), (target ? "" : target.error().message));
@@ -387,8 +429,17 @@ TextureHandle UploadColor(TextureStore& textures, Rgba8 color) {
 }
 
 MeshDraw DrawOf(MeshHandle mesh, TextureHandle texture, std::uint32_t firstBone = 0,
-                const MeshLight& light = MeshLight{}) {
-    return MeshDraw{.mesh = mesh, .texture = texture, .firstBone = firstBone, .light = light};
+                const MeshLight& light = MeshLight{}, const MeshMaterial& material = MeshMaterial{}) {
+    return MeshDraw{
+        .mesh = mesh, .texture = texture, .firstBone = firstBone, .light = light, .material = material};
+}
+
+// The square becomes a mesh at bone 0 of the list, with the texture and the material of the square, after the
+// others.
+void AddSquare(SceneSetup& setup, SceneList& list, const Square& square, TextureHandle texture,
+               const MeshLight& light = MeshLight{}) {
+    REQUIRE(
+        list.Add(DrawOf(UploadSquare(setup.meshes, square), texture, 0, light, square.material)).has_value());
 }
 
 // Adds the bones to the list and checks where they start.
@@ -414,9 +465,7 @@ SceneList MakeScene(SceneSetup& setup, const Mat4& viewProjection, std::span<con
     list.SetViewProjection(viewProjection);
     AddIdentityBone(list);
     for (const Square& square : squares) {
-        REQUIRE(
-            list.Add(DrawOf(UploadSquare(setup.meshes, square), UploadColor(setup.textures, square.color)))
-                .has_value());
+        AddSquare(setup, list, square, UploadColor(setup.textures, square.color));
     }
     return list;
 }
@@ -462,28 +511,32 @@ const std::vector<Square> kOverlapping{
      .top = 30,
      .z = -80,
      .color = kRed,
-     .winding = Winding::Counterclockwise},
+     .winding = Winding::Counterclockwise,
+     .material = MeshMaterial{}},
     {.left = 20,
      .bottom = 10,
      .right = 56,
      .top = 40,
      .z = -10,
      .color = kGreen,
-     .winding = Winding::Counterclockwise},
+     .winding = Winding::Counterclockwise,
+     .material = MeshMaterial{}},
     {.left = 10,
      .bottom = 20,
      .right = 30,
      .top = 44,
      .z = -40,
      .color = kBlue,
-     .winding = Winding::Counterclockwise},
+     .winding = Winding::Counterclockwise,
+     .material = MeshMaterial{}},
     {.left = 50,
      .bottom = -6,
      .right = 70,
      .top = 12,
      .z = -60,
      .color = kYellow,
-     .winding = Winding::Counterclockwise},
+     .winding = Winding::Counterclockwise,
+     .material = MeshMaterial{}},
 };
 
 Square SquareAt(float left, float bottom, float right, float top, float z) {
@@ -493,7 +546,8 @@ Square SquareAt(float left, float bottom, float right, float top, float z) {
                   .top = top,
                   .z = z,
                   .color = kBackground,
-                  .winding = Winding::Counterclockwise};
+                  .winding = Winding::Counterclockwise,
+                  .material = MeshMaterial{}};
 }
 
 // Two models in one palette. The first has three bones: its first square stays at the identity, the second is
@@ -649,6 +703,45 @@ void CheckLightScene(SceneSetup& setup, const Mat4& camera) {
                       kLightTolerance);
 }
 
+// --- The three states of the meshes ----------------------------------------------------------------------
+// The states of the central (specs/0004-visualizador/plan.md, "A luz e os materiais"), in the words of the
+// engine; the game makes them from its own marks.
+
+constexpr MeshMaterial kOpaque{};
+constexpr MeshMaterial kCutAndBlend{
+    .blending = Blending::Alpha, .twoSided = true, .writesDepth = true, .cut = 0.25F};
+constexpr MeshMaterial kGlow{.blending = Blending::Add, .twoSided = true, .writesDepth = false, .cut = -1.0F};
+
+// The blended pixels take a tolerance of 1 level for each channel: the GPU may round the mix the other way.
+constexpr int kBlendTolerance = 1;
+
+constexpr Rgba8 kHalfGreen{.r = 20, .g = 200, .b = 60, .a = 128};
+constexpr Rgba8 kHalfBlue{.r = 30, .g = 70, .b = 230, .a = 128};
+constexpr Rgba8 kDimGlow{.r = 60, .g = 50, .b = 40, .a = 255};
+constexpr Rgba8 kBrightGlow{.r = 250, .g = 250, .b = 250, .a = 255};
+
+Square StateSquare(const Square& place, Rgba8 color, const MeshMaterial& material) {
+    Square square = place;
+    square.color = color;
+    square.material = material;
+    return square;
+}
+
+// One square of each state, in the order they are drawn: a red opaque one far away, a green one at half alpha
+// in front of it, and two glows nearer still, the second bright enough to reach 255 in a channel.
+std::vector<Square> StatesScene() {
+    return {StateSquare(SquareAt(4, 4, 40, 30, -80), kRed, kOpaque),
+            StateSquare(SquareAt(20, 10, 56, 40, -40), kHalfGreen, kCutAndBlend),
+            StateSquare(SquareAt(10, 20, 30, 44, -20), kDimGlow, kGlow),
+            StateSquare(SquareAt(44, 30, 60, 46, -30), kBrightGlow, kGlow)};
+}
+
+void CheckStatesScene(SceneSetup& setup) {
+    const std::vector<Square> squares = StatesScene();
+    const SceneList list = MakeScene(setup, PixelCamera(), squares);
+    CheckSimilarImage(DrawAndRead(setup, list), ExpectedScene(PixelCamera(), squares), kBlendTolerance);
+}
+
 } // namespace
 
 TEST_CASE("[0004-CA-12] squares aligned to the pixels are drawn as on the CPU, the nearest in front whatever "
@@ -681,14 +774,16 @@ TEST_CASE(
          .top = 36,
          .z = -80,
          .color = kRed,
-         .winding = Winding::Counterclockwise},
+         .winding = Winding::Counterclockwise,
+         .material = MeshMaterial{}},
         {.left = 24,
          .bottom = 16,
          .right = 56,
          .top = 44,
          .z = -10,
          .color = kGreen,
-         .winding = Winding::Clockwise},
+         .winding = Winding::Clockwise,
+         .material = MeshMaterial{}},
     };
     REQUIRE_FALSE(FacesTheCamera(PixelCamera(), squares[1]));
     DrawAndCheck(setup, PixelCamera(), squares);
@@ -775,7 +870,110 @@ TEST_CASE("[0004-CA-21] turning the camera does not change the color of the mesh
     }
 }
 
-TEST_CASE("[0004-CA-12] every backend this system offers draws the scene as on the CPU") {
+TEST_CASE(
+    "[0004-CA-13] an opaque mesh takes the place of the color: a cut and blended one mixes by its alpha "
+    "and a glow adds to it") {
+    GpuFixture gpu = StartGpu();
+    SceneSetup setup = MakeSetup(gpu.device);
+    CheckStatesScene(setup);
+    // The second time, the pipelines come from the cache.
+    CheckStatesScene(setup);
+}
+
+TEST_CASE("[0004-CA-13] a cut and blended mesh writes its depth and a glow only tests it") {
+    GpuFixture gpu = StartGpu();
+    SceneSetup setup = MakeSetup(gpu.device);
+    // The red square is far. The green one is near, and the glow behind it is hidden where they meet, even
+    // with the green at half alpha. The glow writes no depth, so the blue square behind it is mixed over it.
+    // The last glow is behind the red square: hidden there, and added to the background past its right edge.
+    const std::vector<Square> squares{StateSquare(SquareAt(4, 4, 60, 44, -80), kRed, kOpaque),
+                                      StateSquare(SquareAt(8, 8, 28, 28, -20), kHalfGreen, kCutAndBlend),
+                                      StateSquare(SquareAt(18, 18, 40, 38, -50), kDimGlow, kGlow),
+                                      StateSquare(SquareAt(30, 24, 50, 42, -60), kHalfBlue, kCutAndBlend),
+                                      StateSquare(SquareAt(50, 0, 64, 14, -90), kDimGlow, kGlow)};
+    const SceneList list = MakeScene(setup, PixelCamera(), squares);
+    CheckSimilarImage(DrawAndRead(setup, list), ExpectedScene(PixelCamera(), squares), kBlendTolerance);
+}
+
+TEST_CASE(
+    "[0004-CA-13] the cut takes a pixel whose alpha is at most 0.25: 63 goes and 64 stays mixed and 127 "
+    "with a vertex alpha of 0.5 goes") {
+    // The examples of the plan: the alpha of the texel times the alpha of the vertex.
+    CheckNear(63.0F / 255.0F, 0.247F);
+    CheckNear(64.0F / 255.0F, 0.251F);
+    CheckNear(127.0F / 255.0F * 0.5F, 0.249F);
+    CHECK(63.0F / 255.0F <= kCutAndBlend.cut);
+    CHECK(64.0F / 255.0F > kCutAndBlend.cut);
+    CHECK(127.0F / 255.0F * 0.5F <= kCutAndBlend.cut);
+
+    GpuFixture gpu = StartGpu();
+    SceneSetup setup = MakeSetup(gpu.device);
+    const Square base = StateSquare(SquareAt(4, 4, 60, 44, -80), kBlue, kOpaque);
+    const Square alpha63 =
+        StateSquare(SquareAt(8, 10, 20, 30, -30), Rgba8{.r = 200, .g = 180, .b = 120, .a = 63}, kCutAndBlend);
+    const Square alpha64 = StateSquare(SquareAt(24, 10, 36, 30, -30),
+                                       Rgba8{.r = 200, .g = 180, .b = 120, .a = 64}, kCutAndBlend);
+    const Square alpha127 = StateSquare(SquareAt(40, 10, 52, 30, -30),
+                                        Rgba8{.r = 200, .g = 180, .b = 120, .a = 127}, kCutAndBlend);
+    // Behind the three, and drawn after them: it shows only where the cut took the pixels, which then wrote
+    // no depth.
+    const Square glow = StateSquare(SquareAt(6, 16, 56, 24, -50), kDimGlow, kGlow);
+
+    const std::array cut{base, alpha63, alpha64};
+    SceneList list = MakeScene(setup, PixelCamera(), cut);
+    AddSquare(setup, list, alpha127, UploadColor(setup.textures, alpha127.color),
+              MeshLight{.color = Vec3{1.0F, 1.0F, 1.0F}, .alpha = 0.5F, .usesDirection = false});
+    AddSquare(setup, list, glow, UploadColor(setup.textures, glow.color));
+
+    const std::array kept{base, alpha64, glow};
+    CheckSimilarImage(DrawAndRead(setup, list), ExpectedScene(PixelCamera(), kept), kBlendTolerance);
+}
+
+TEST_CASE(
+    "[0004-CA-13] the back of a triangle is hidden on an opaque mesh and shown on a cut and blended one "
+    "and on a glow") {
+    GpuFixture gpu = StartGpu();
+    SceneSetup setup = MakeSetup(gpu.device);
+    std::vector<Square> squares{StateSquare(SquareAt(4, 4, 20, 20, -50), kRed, kOpaque),
+                                StateSquare(SquareAt(24, 4, 40, 20, -50), kGreen, kCutAndBlend),
+                                StateSquare(SquareAt(44, 4, 60, 20, -50), kDimGlow, kGlow)};
+    for (Square& square : squares) {
+        square.winding = Winding::Clockwise;
+        REQUIRE_FALSE(FacesTheCamera(PixelCamera(), square));
+    }
+    const SceneList list = MakeScene(setup, PixelCamera(), squares);
+    // Only the opaque square is missing.
+    const std::span<const Square> shown = std::span(squares).last(2);
+    CheckSimilarImage(DrawAndRead(setup, list), ExpectedScene(PixelCamera(), shown), kBlendTolerance);
+}
+
+TEST_CASE(
+    "[0004-CA-13] the meshes that blend are drawn after the others and in the order they were added: the "
+    "example of the plan") {
+    GpuFixture gpu = StartGpu();
+    SceneSetup setup = MakeSetup(gpu.device);
+    // Added: the glow A, the opaque B, the cut and blended C and the opaque D, with the texture of B. Drawn:
+    // B and D, then A and C. With A before B, B would cover the glow; with C before A, C would hide A behind
+    // it.
+    const TextureHandle red = UploadColor(setup.textures, kRed);
+    const Square glowA = StateSquare(SquareAt(20, 10, 50, 30, -40), kDimGlow, kGlow);
+    const Square opaqueB = StateSquare(SquareAt(4, 4, 36, 40, -80), kRed, kOpaque);
+    const Square blendedC = StateSquare(SquareAt(28, 16, 44, 36, -20), kHalfGreen, kCutAndBlend);
+    const Square opaqueD = StateSquare(SquareAt(40, 4, 60, 20, -80), kRed, kOpaque);
+
+    SceneList list(kBackground);
+    list.SetViewProjection(PixelCamera());
+    AddIdentityBone(list);
+    AddSquare(setup, list, glowA, UploadColor(setup.textures, glowA.color));
+    AddSquare(setup, list, opaqueB, red);
+    AddSquare(setup, list, blendedC, UploadColor(setup.textures, blendedC.color));
+    AddSquare(setup, list, opaqueD, red);
+
+    const std::array drawn{opaqueB, opaqueD, glowA, blendedC};
+    CheckSimilarImage(DrawAndRead(setup, list), ExpectedScene(PixelCamera(), drawn), kBlendTolerance);
+}
+
+TEST_CASE("[0004-CA-12] [0004-CA-13] every backend this system offers draws the scenes as on the CPU") {
     const VideoSystem video = StartVideo();
     int started = 0;
     for (const GpuBackend backend : PreferredBackends(CurrentOperatingSystem())) {
@@ -792,6 +990,7 @@ TEST_CASE("[0004-CA-12] every backend this system offers draws the scene as on t
         CheckBonesScene(setup);
         CheckSampledScene(setup);
         CheckLightScene(setup, TurnedCamera());
+        CheckStatesScene(setup);
     }
     CHECK(started >= 1);
 }
@@ -891,6 +1090,28 @@ TEST_CASE("a scene with a mesh beyond the bones of the list is refused and draws
     REQUIRE_FALSE(withoutBones.has_value());
     CHECK(withoutBones.error().message ==
           "the scene draws a mesh that reaches bone 0 of the palette, but the list has 0 bones");
+
+    const auto image = setup.target.ReadImage();
+    REQUIRE(image.has_value());
+    CheckSameImage(*image, Image(kTargetSize.width, kTargetSize.height, kGreen));
+}
+
+TEST_CASE("a scene with a mesh of an unknown blending is refused and draws nothing") {
+    GpuFixture gpu = StartGpu();
+    SceneSetup setup = MakeSetup(gpu.device);
+    REQUIRE(setup.target.Clear(kGreen).has_value());
+    const MeshHandle mesh = UploadSquare(setup.meshes, kOverlapping[0]);
+    const TextureHandle texture = UploadColor(setup.textures, kRed);
+
+    SceneList list(kBackground);
+    AddIdentityBone(list);
+    REQUIRE(list.Add(DrawOf(mesh, texture)).has_value());
+    MeshMaterial unknown;
+    unknown.blending = static_cast<Blending>(3);
+    REQUIRE(list.Add(DrawOf(mesh, texture, 0, MeshLight{}, unknown)).has_value());
+    const auto refused = setup.target.DrawScene(list, setup.meshes, setup.textures);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().message == "the scene draws a mesh with an unknown blending (3)");
 
     const auto image = setup.target.ReadImage();
     REQUIRE(image.has_value());

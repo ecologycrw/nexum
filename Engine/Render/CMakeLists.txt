@@ -10,6 +10,7 @@ nexum_add_library(nexum_render
         Private/GpuDevice.cpp
         Private/MeshStore.cpp
         Private/OffscreenTarget.cpp
+        Private/PipelineCache.cpp
         Private/SceneList.cpp
         Private/ScenePass.cpp
         Private/ShaderCode.cpp

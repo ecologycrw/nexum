@@ -117,17 +117,20 @@ struct OffscreenTarget::State {
     // Waits for the GPU to finish the oldest frame, if it was sent kFramesInFlight frames ago.
     [[nodiscard]] core::Result<void> WaitForTurn() { return WaitAndRelease(device, inFlight[nextFrame]); }
 
-    // What the scenes need, made by the first one.
-    [[nodiscard]] core::Result<const ScenePass*> PrepareScene() {
-        if (scene) {
-            return &*scene;
+    // What the scenes need, made by the first one, with the pipelines that this list needs.
+    [[nodiscard]] core::Result<const ScenePass*> PrepareScene(const SceneList& list) {
+        if (!scene) {
+            auto made = ScenePass::Create(device, kColorFormat,
+                                          TextureSize{.width = size.width, .height = size.height});
+            if (!made) {
+                return tl::unexpected(made.error());
+            }
+            scene.emplace(std::move(*made));
         }
-        auto made =
-            ScenePass::Create(device, kColorFormat, TextureSize{.width = size.width, .height = size.height});
-        if (!made) {
-            return tl::unexpected(made.error());
+        if (auto prepared = scene->Prepare(list); !prepared) {
+            return tl::unexpected(prepared.error());
         }
-        return &scene.emplace(std::move(*made));
+        return &*scene;
     }
 
     // Sends the commands of a frame to the GPU and keeps their fence for the frame that comes kFramesInFlight
@@ -215,7 +218,7 @@ core::Result<void> OffscreenTarget::DrawScene(const SceneList& list, const MeshS
     if (auto valid = CheckScene(m_state->device, list, meshes, textures); !valid) {
         return valid;
     }
-    const auto scene = m_state->PrepareScene();
+    const auto scene = m_state->PrepareScene(list);
     if (!scene) {
         return tl::unexpected(scene.error());
     }

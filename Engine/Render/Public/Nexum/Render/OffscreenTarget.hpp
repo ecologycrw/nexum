@@ -55,12 +55,14 @@ public:
     // refused. A frame never asks for memory (INV-13), and it may wait for the GPU (kFramesInFlight).
     [[nodiscard]] core::Result<void> Draw(const DrawList& list, const TextureStore& store);
 
-    // Draws a frame of 3D: the clear color of the list, then its meshes, placed by the bones of the list, lit
-    // by its light and seen by its camera. The handles of the list must come from `meshes` and `textures`,
-    // stores of the same device. Nothing is drawn when the list or a store is refused, or when a mesh reaches
-    // beyond the bones of the list. The first scene of a target prepares what the GPU needs to draw scenes,
-    // which asks for memory; the later ones never do (INV-13), and they may wait for the GPU
-    // (kFramesInFlight).
+    // Draws a frame of 3D: the clear color of the list, then its meshes in the order of
+    // SceneList::DrawingOrder, placed by the bones of the list, lit by its light, seen by its camera and
+    // drawn as their materials say. The handles of the list must come from `meshes` and `textures`, stores of
+    // the same device. Nothing is drawn when the list or a store is refused, when a material has a blending
+    // the engine does not know, or when a mesh reaches beyond the bones of the list. The first scene of a
+    // target prepares what the GPU needs to draw scenes, and the first scene with a way of drawing a mesh
+    // (the blending, the sides and the depth of its material) makes its pipeline; both ask for memory. The
+    // other scenes never do (INV-13), and they may wait for the GPU (kFramesInFlight).
     [[nodiscard]] core::Result<void> DrawScene(const SceneList& list, const MeshStore& meshes,
                                                const TextureStore& textures);
 

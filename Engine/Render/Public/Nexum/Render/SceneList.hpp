@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <vector>
 
@@ -51,6 +52,34 @@ struct MeshLight {
     friend bool operator==(const MeshLight&, const MeshLight&) = default;
 };
 
+// How the pixels of a mesh join the color already on the target.
+enum class Blending : std::uint8_t {
+    // The pixel takes the place of the color there.
+    None,
+    // Mixed by the alpha of the pixel: pixel × alpha + target × (1 − alpha).
+    Alpha,
+    // Added to the color there, each channel up to 1.
+    Add,
+};
+
+// How a mesh is drawn, in the words of the engine: the game turns its own marks into it. Every mesh tests the
+// depth: a pixel stays only where it is as near to the camera as what is already there, or nearer. A mesh
+// that blends changes only the color of the target, never its alpha. With the defaults, a mesh is opaque: its
+// pixels take the place of the color, only the front of each triangle is drawn, and its depth is written.
+struct MeshMaterial {
+    Blending blending = Blending::None;
+    // Both sides of each triangle. Without it, only the front, where the corners 0, 1 and 2 turn
+    // counterclockwise on the screen.
+    bool twoSided = false;
+    // Whether the pixels that stay write their depth, which hides what comes later behind them.
+    bool writesDepth = true;
+    // A pixel whose alpha, the texel's times the vertex's, is at most this disappears: it changes neither the
+    // color nor the depth. Below 0, no pixel does.
+    float cut = -1.0F;
+
+    friend bool operator==(const MeshMaterial&, const MeshMaterial&) = default;
+};
+
 // One mesh to draw, with its texture. Each vertex takes its bones from the palette of the list, from
 // `firstBone` on: the bone b of a vertex is the bone firstBone + b of the list.
 struct MeshDraw {
@@ -58,18 +87,22 @@ struct MeshDraw {
     TextureHandle texture;
     std::uint32_t firstBone = 0;
     MeshLight light;
+    MeshMaterial material;
 };
 
-// What one frame draws in 3D, in order: the whole target filled with the clear color, then the meshes, seen
-// by the camera, placed by the bones of the palette and lit by the light of the scene. A pixel of a mesh
-// stays only where it is as near to the camera as what is already there, or nearer. The list holds a fixed
-// number of meshes and bones: creating it asks for memory once, and filling it again each frame never does
-// (INV-13). The drawing only reads it (INV-04).
+// What one frame draws in 3D: the whole target filled with the clear color, then the meshes in the order of
+// DrawingOrder, seen by the camera, placed by the bones of the palette, lit by the light of the scene and
+// drawn as their materials say. The list holds a fixed number of meshes and bones: creating it asks for
+// memory once, and filling it again each frame never does (INV-13). The drawing only reads it (INV-04).
 class SceneList {
 public:
     static constexpr std::size_t kMaxDraws = 256;
     // The bones of every model of the frame; a model of the cache has at most 1,024.
     static constexpr std::size_t kMaxBones = 4096;
+
+    // Room for the place of every mesh of a list.
+    using DrawOrder = std::array<std::uint16_t, kMaxDraws>;
+    static_assert(kMaxDraws - 1 <= std::numeric_limits<std::uint16_t>::max());
 
     explicit SceneList(core::Rgba8 clearColor = core::Rgba8{.r = 0, .g = 0, .b = 0, .a = 255})
         : m_clearColor(clearColor), m_bones(kMaxBones) {}
@@ -100,6 +133,12 @@ public:
     [[nodiscard]] std::span<const MeshDraw> Draws() const noexcept {
         return std::span(m_draws).first(m_count);
     }
+
+    // Writes the places of the meshes of Draws() in the order they go to the GPU, and returns them: first the
+    // meshes that do not blend, grouped by how they are drawn (the sides and the depth) and by texture, each
+    // group in the order the meshes were added; then the meshes that blend, in the order they were added,
+    // never swapped (passes 3 and 6 of IV.9.1 of the reference spec). Asks for no memory.
+    [[nodiscard]] std::span<const std::uint16_t> DrawingOrder(DrawOrder& order) const noexcept;
 
     // Empties the meshes and the bones for a new frame. The camera and the light stay.
     void Reset(core::Rgba8 clearColor) noexcept {
