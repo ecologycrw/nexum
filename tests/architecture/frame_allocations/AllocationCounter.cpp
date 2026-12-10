@@ -1,6 +1,6 @@
 // Replaces the global allocation functions of C++ for the test program that links the counter, to count the
-// requests for memory (CA-09 of specs/0000-fundacao/spec.md). The cpp-rules check allows this only in this
-// folder.
+// requests for memory (CA-09 of specs/0000-fundacao/spec.md), and gives SDL memory functions that count the
+// same way (CA-04 of specs/0004-visualizador/spec.md). The cpp-rules check allows this only in this folder.
 
 #include "AllocationCounter.hpp"
 
@@ -9,8 +9,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstdlib>
+#include <limits>
 #include <new>
 #include <string>
+
+#include "Nexum/Platform/SdlMemory.hpp"
 
 #if defined(_MSC_VER)
 #include <malloc.h>
@@ -134,6 +137,25 @@ void ReleaseAligned(void* pointer) noexcept {
 #endif
 }
 
+// The memory functions of SDL besides Allocate and Release. A zeroed request counts its whole size, and one
+// too large to count, which the C library refuses, counts as the largest size. Each resize counts as a
+// request of its new size, because it may move the memory.
+void* AllocateZeroed(std::size_t count, std::size_t size) noexcept {
+    constexpr std::size_t kLargest = std::numeric_limits<std::size_t>::max();
+    Record(size != 0 && count > kLargest / size ? kLargest : count * size);
+    return std::calloc(std::max<std::size_t>(count, 1), std::max<std::size_t>(size, 1));
+}
+
+void* Resize(void* memory, std::size_t size) noexcept {
+    Record(size);
+    return std::realloc(memory, std::max<std::size_t>(size, 1));
+}
+
+// SDL takes the functions before main, before it asks for any memory: memory given by one set of functions
+// cannot go back through another. Every program that links the counter is a test program of its own.
+const bool kSdlRequestsCounted = nexum::platform::ReplaceSdlMemoryFunctions(
+    {.allocate = Allocate, .allocateZeroed = AllocateZeroed, .resize = Resize, .release = Release});
+
 void* AllocateOrThrow(std::size_t size) {
     void* const pointer = Allocate(size);
     if (pointer == nullptr) {
@@ -167,6 +189,10 @@ AllocationCounter::~AllocationCounter() {
 
 AllocationTally AllocationCounter::Tally() const noexcept {
     return tCount.tally;
+}
+
+bool CountsSdlRequests() noexcept {
+    return kSdlRequestsCounted;
 }
 
 std::string DescribeCountedRequests() {

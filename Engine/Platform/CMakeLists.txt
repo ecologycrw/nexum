@@ -10,6 +10,7 @@ nexum_add_library(nexum_platform
         Private/PlatformInfo.cpp
         Private/Png.cpp
         Private/SdlLogRoute.cpp
+        Private/SdlMemory.cpp
         Private/Terminal.cpp
         Private/VideoSystem.cpp
         Private/Wait.cpp

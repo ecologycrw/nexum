@@ -21,10 +21,11 @@ struct AllocationTally {
 
 // While it exists, counts the requests for memory that its thread makes through the global allocation
 // functions of C++ (new and new[], with their aligned and nothrow forms), which the test program that links
-// the counter replaces (CA-09 of specs/0000-fundacao/spec.md). The Nexum asks for memory only through them:
-// the cpp-rules check refuses malloc in its code. Not counted are the requests of other threads, such as the
-// inner ones of a graphics driver, and the memory that SDL and the drivers ask straight from the C library.
-// One counter per thread at a time.
+// the counter replaces (CA-09 of specs/0000-fundacao/spec.md), and through the memory functions of SDL, which
+// the counter gives SDL before main (CA-04 of specs/0004-visualizador/spec.md). The Nexum asks for memory
+// only through new: the cpp-rules check refuses malloc in its code. Not counted are the requests of other
+// threads, such as the inner ones of a graphics driver, and the memory that the drivers ask straight from the
+// C library. One counter per thread at a time.
 class AllocationCounter {
 public:
     // Starts counting from zero.
@@ -39,6 +40,9 @@ public:
     // What was counted since the counter started.
     [[nodiscard]] AllocationTally Tally() const noexcept;
 };
+
+// Whether SDL took the memory functions of the counter, before main.
+[[nodiscard]] bool CountsSdlRequests() noexcept;
 
 // Where the first 8 requests counted by the last counter of this thread came from: for each one, its size and
 // the functions of its call stack, one per line, from the allocation function outwards. Empty when nothing

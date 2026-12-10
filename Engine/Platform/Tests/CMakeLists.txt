@@ -19,6 +19,12 @@ nexum_add_tests(nexum_platform_file_bytes_allocation_tests
     SOURCES FileBytesAllocationTest.cpp
     DEPS Nexum::Platform nexum_test_allocation_counter nexum_test_paths)
 
+# CA-04 of slice 4: the allocation counter also sees the memory that SDL asks for. A test program of its own, for
+# the same reason.
+nexum_add_tests(nexum_platform_sdl_memory_tests
+    SOURCES SdlMemoryTest.cpp
+    DEPS Nexum::Platform nexum_test_allocation_counter)
+
 # A fuzz target for each reader of outside data: its seeds run here as a test on every system.
 nexum_add_fuzz_target(nexum_platform_load_png
     SOURCES LoadPngFuzzTest.cpp
