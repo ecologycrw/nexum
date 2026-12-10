@@ -4,6 +4,7 @@ nexum_add_tests(nexum_platform_tests
         FailureReportsTest.cpp
         FileBytesTest.cpp
         FolderListingTest.cpp
+        InputTest.cpp
         PathStatusTest.cpp
         PlatformInfoTest.cpp
         PngTest.cpp

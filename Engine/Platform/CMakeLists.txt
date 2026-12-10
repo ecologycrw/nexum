@@ -7,6 +7,7 @@ nexum_add_library(nexum_platform
         Private/FailureReports.cpp
         Private/FileBytes.cpp
         Private/FolderListing.cpp
+        Private/Input.cpp
         Private/PathStatus.cpp
         Private/PlatformInfo.cpp
         Private/Png.cpp

@@ -215,6 +215,14 @@ AppStatus FoundationApp::OnEvent(const platform::Event& event) {
     case platform::EventKind::WindowRestored:
         m_log->Info(kPlatform, "the window was restored");
         return AppStatus::Continue;
+    case platform::EventKind::KeyPressed:
+    case platform::EventKind::KeyReleased:
+    case platform::EventKind::MouseButtonPressed:
+    case platform::EventKind::MouseButtonReleased:
+    case platform::EventKind::PointerMoved:
+    case platform::EventKind::WheelTurned:
+        // The foundation screen takes no input.
+        return AppStatus::Continue;
     }
     return AppStatus::Continue;
 }
