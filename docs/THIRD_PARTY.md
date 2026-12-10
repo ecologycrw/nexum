@@ -27,9 +27,11 @@ No Windows, para compilar a `libjpeg-turbo`, o vcpkg baixa também o montador NA
 
 ## Opcionais
 
-Ficam numa opção (*feature*) do `vcpkg.json` e só entram no build quando ela é ligada. A checagem `structure` ainda não confere esta lista: ela lê só as bibliotecas principais do `vcpkg.json`.
+Ficam numa opção (*feature*) do `vcpkg.json` e só entram no build quando ela é ligada. A checagem `structure` confere esta tabela como a de cima: uma biblioteca de uma opção precisa de registro com a licença, e a recusa diz qual opção a trouxe ([P-0005](PROPOSALS.md)).
 
-- **Tracy 0.15.0** (BSD-3-Clause, BSD-2-Clause e MIT): o profiler, atrás do `Engine/Debug`. Entra só no build de desenvolvimento e só com `NEXUM_PROFILER=ON` (a opção `profiler` do `vcpkg.json`), no modo "sob demanda", sem as ferramentas gráficas e sem o tratador de falhas. Não entra no jogo distribuído. Aprovado pelo dono na fatia 0.
+| Biblioteca | Licença | Opção do `vcpkg.json` | Para quê | Entra no jogo distribuído |
+|---|---|---|---|---|
+| `tracy` | BSD-3-Clause, BSD-2-Clause e MIT | `profiler` | o profiler, na versão 0.15.0, atrás do `Engine/Debug`. Entra só no build de desenvolvimento e só com `NEXUM_PROFILER=ON`, no modo "sob demanda", sem as ferramentas gráficas e sem o tratador de falhas. Aprovado pelo dono na fatia 0 | não |
 
 ## Conteúdo de terceiros fora do vcpkg
 

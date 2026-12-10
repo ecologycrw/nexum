@@ -51,6 +51,7 @@ _CMAKE_COMMENT = re.compile(r"#[^\n]*")
 _CMAKE_COMMAND = re.compile(r"\b(?P<command>\w+)\s*\((?P<arguments>[^()]*)\)")
 _CPP_NAME = re.compile(r"^[A-Z][A-Za-z0-9]*\.(cpp|hpp)$")
 _MODULE_NAME = re.compile(r"^[A-Z][A-Za-z0-9]*$")
+_MANIFEST_FORM = "the dependencies and the features are not in the form vcpkg reads"
 _REGISTERED_LIBRARY = re.compile(r"^\|\s*`(?P<name>[^`]+)`\s*\|(?P<license>[^|]*)\|", re.MULTILINE)
 
 # Files of the original game never enter the repository (INV-17).
@@ -88,21 +89,62 @@ def _check_third_party(root: Path, findings: list[Finding]) -> None:
     if not manifest.is_file() or not registry.is_file():
         return  # The missing file was already reported.
     try:
-        dependencies = json.loads(read_text(manifest)).get("dependencies", [])
+        libraries = _libraries_of(json.loads(read_text(manifest)))
     except json.JSONDecodeError:
         findings.append(Finding(NAME, "vcpkg.json", "the file is not valid JSON"))
         return
-    libraries = {item if isinstance(item, str) else item.get("name", "") for item in dependencies}
+    if libraries is None:
+        findings.append(Finding(NAME, "vcpkg.json", _MANIFEST_FORM))
+        return
+    main, optional = libraries
     licenses = {
         match.group("name"): match.group("license").strip()
         for match in _REGISTERED_LIBRARY.finditer(read_text(registry))
     }
-    for library in sorted(library for library in libraries if not licenses.get(library)):
-        findings.append(Finding(NAME, THIRD_PARTY_FILE, f"the library '{library}' has no license registered"))
-    for library in sorted(set(licenses) - libraries):
+    for library in sorted((main | set(optional)) - {name for name, text in licenses.items() if text}):
+        brought_by = "" if library in main else f" of the feature '{optional[library]}'"
         findings.append(
-            Finding(NAME, THIRD_PARTY_FILE, f"the library '{library}' is registered but is not in vcpkg.json")
+            Finding(NAME, THIRD_PARTY_FILE, f"the library '{library}'{brought_by} has no license registered")
         )
+    for library in sorted(set(licenses) - main - set(optional)):
+        findings.append(Finding(NAME, THIRD_PARTY_FILE, f"the library '{library}' is registered but is not in "
+                                                        "vcpkg.json, neither in the dependencies nor in a feature"))
+
+
+def _libraries_of(manifest: object) -> tuple[set[str], dict[str, str]] | None:
+    """The main libraries of vcpkg.json, and each library of its features with the feature that brings it (the first
+    by name, when more than one does).
+
+    The features asked of a library, such as the vulkan of sdl3, are not libraries. None when the file is not in the
+    form vcpkg reads, because a library hidden by a wrong form would never be compared with the list (P-0005).
+    """
+    if not isinstance(manifest, dict):
+        return None
+    main = _dependency_names(manifest.get("dependencies", []))
+    features = manifest.get("features", {})
+    if main is None or not isinstance(features, dict):
+        return None
+    optional: dict[str, str] = {}
+    for feature, body in sorted(features.items()):
+        names = _dependency_names(body.get("dependencies", [])) if isinstance(body, dict) else None
+        if names is None:
+            return None
+        for name in names:
+            optional.setdefault(name, feature)
+    return main, optional
+
+
+def _dependency_names(dependencies: object) -> set[str] | None:
+    """The names in a list of dependencies, each written as a name or as an object with one; None in another form."""
+    if not isinstance(dependencies, list):
+        return None
+    names: set[str] = set()
+    for item in dependencies:
+        name = item.get("name") if isinstance(item, dict) else item
+        if not isinstance(name, str) or not name:
+            return None
+        names.add(name)
+    return names
 
 
 def _check_retired_folders(root: Path, findings: list[Finding]) -> None:
