@@ -10,6 +10,10 @@
 # SHADERS, FORMATS and ENDINGS are the lists of Engine/Render/Shaders.cmake; COMPARED is the part of FORMATS that this
 # system compiles and compares. The .inc files are written with the same script as the target (WriteShader.cmake).
 
+# A script run with -P is outside the project, so it states the version of CMake of the repository itself. Without
+# it, CMake 3 reads the script with its oldest rules, in which if() does not know IN_LIST.
+cmake_minimum_required(VERSION 3.28)
+
 foreach(name IN ITEMS SHADERCROSS WRITER SHADER_FOLDER SHADERS FORMATS ENDINGS COMPARED TEST_FOLDER)
     if(NOT DEFINED ${name} OR "${${name}}" STREQUAL "")
         message(FATAL_ERROR "CheckShaders.cmake needs -D ${name}=...")

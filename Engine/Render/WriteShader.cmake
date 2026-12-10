@@ -12,6 +12,10 @@
 # the old file or the new one whole, never half of one. WORK_FOLDER and OUTPUT must be on the same disk, as the
 # build folders of the presets are.
 
+# A script run with -P is outside the project, so it states the version of CMake of the repository itself. Without
+# it, CMake 3 reads the script with its oldest rules, in which a quoted variable in if() can be read twice.
+cmake_minimum_required(VERSION 3.28)
+
 foreach(name IN ITEMS SHADERCROSS SOURCE FORMAT WORK_FOLDER OUTPUT)
     if(NOT DEFINED ${name} OR "${${name}}" STREQUAL "")
         message(FATAL_ERROR "WriteShader.cmake needs -D ${name}=...")
