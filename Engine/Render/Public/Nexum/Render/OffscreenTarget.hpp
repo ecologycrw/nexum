@@ -9,6 +9,8 @@
 #include "Nexum/Core/Rgba8.hpp"
 #include "Nexum/Render/DrawList.hpp"
 #include "Nexum/Render/GpuDevice.hpp"
+#include "Nexum/Render/MeshStore.hpp"
+#include "Nexum/Render/SceneList.hpp"
 #include "Nexum/Render/TextureStore.hpp"
 
 namespace nexum::render {
@@ -52,6 +54,14 @@ public:
     // caught, and may name another texture of `store`. Nothing is drawn when the list or the store is
     // refused. A frame never asks for memory (INV-13), and it may wait for the GPU (kFramesInFlight).
     [[nodiscard]] core::Result<void> Draw(const DrawList& list, const TextureStore& store);
+
+    // Draws a frame of 3D: the clear color of the list, then its meshes, seen by its camera. The handles of
+    // the list must come from `meshes` and `textures`, stores of the same device. Nothing is drawn when the
+    // list or a store is refused. The first scene of a target prepares what the GPU needs to draw scenes,
+    // which asks for memory; the later ones never do (INV-13), and they may wait for the GPU
+    // (kFramesInFlight).
+    [[nodiscard]] core::Result<void> DrawScene(const SceneList& list, const MeshStore& meshes,
+                                               const TextureStore& textures);
 
     // Waits for the GPU and copies the image back, with the pixels of everything drawn before.
     [[nodiscard]] core::Result<core::Image> ReadImage();

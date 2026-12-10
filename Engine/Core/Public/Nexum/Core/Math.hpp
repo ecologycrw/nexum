@@ -24,6 +24,7 @@
 
 #include <cmath>
 
+#include <glm/ext/matrix_clip_space.hpp>
 #include <glm/ext/matrix_transform.hpp>
 #include <glm/geometric.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -38,6 +39,7 @@ namespace nexum::core {
 // The types stored by the engine, in float.
 using Vec2 = glm::vec2;
 using Vec3 = glm::vec3;
+using Vec4 = glm::vec4;
 using Quat = glm::quat;
 using Mat4 = glm::mat4;
 
@@ -119,6 +121,44 @@ template <typename T>
 template <typename T>
 [[nodiscard]] glm::qua<T> Inverse(const glm::qua<T>& rotation) noexcept {
     return glm::inverse(rotation);
+}
+
+// The cameras. An eye looks down its own -Z, with its +Y up on the screen. The clip space is the one of the
+// GPU (SDL GPU, Direct3D 12 and Metal): after the division by w, x goes from -1 on the left to 1 on the
+// right, y from -1 at the bottom to 1 at the top, and z from 0 at the near distance to 1 at the far one.
+
+// The view of an eye at `eye` looking at `target`, with `up` up on the screen. The eye and the target must
+// differ, and `up` must not be parallel to the line between them.
+template <typename T>
+[[nodiscard]] glm::mat<4, 4, T> LookAt(const glm::vec<3, T>& eye, const glm::vec<3, T>& target,
+                                       const glm::vec<3, T>& up) noexcept {
+    return glm::lookAtRH(eye, target, up);
+}
+
+// The parallel projection of the box of the view from `left` to `right` and from `bottom` to `top`, between
+// the distances `nearDistance` and `farDistance` in front of the eye.
+template <typename T>
+[[nodiscard]] glm::mat<4, 4, T> Orthographic(T left, T right, T bottom, T top, T nearDistance,
+                                             T farDistance) noexcept {
+    return glm::orthoRH_ZO(left, right, bottom, top, nearDistance, farDistance);
+}
+
+// The perspective projection with the vertical angle `fieldOfViewY`, in radians, and the width of the image
+// over its height, `aspect`, between the distances `nearDistance` and `farDistance` in front of the eye. The
+// near distance must be above 0.
+template <typename T>
+[[nodiscard]] glm::mat<4, 4, T> Perspective(T fieldOfViewY, T aspect, T nearDistance,
+                                            T farDistance) noexcept {
+    return glm::perspectiveRH_ZO(fieldOfViewY, aspect, nearDistance, farDistance);
+}
+
+// The point after a projection, divided by w: for a view and a projection, where the point lands in the clip
+// space of the GPU. A point with w = 0, in the plane of the eye, gives values that are not finite.
+template <typename T>
+[[nodiscard]] glm::vec<3, T> ProjectPoint(const glm::mat<4, 4, T>& matrix,
+                                          const glm::vec<3, T>& point) noexcept {
+    const glm::vec<4, T> clip = matrix * glm::vec<4, T>{point, T{1}};
+    return glm::vec<3, T>{clip} / clip.w;
 }
 
 } // namespace nexum::core

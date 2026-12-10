@@ -3,11 +3,15 @@
 nexum_add_library(nexum_render
     ALIAS Nexum::Render
     SOURCES
+        Private/BufferUpload.cpp
         Private/DrawList.cpp
         Private/DrawRecording.cpp
         Private/GpuBackend.cpp
         Private/GpuDevice.cpp
+        Private/MeshStore.cpp
         Private/OffscreenTarget.cpp
+        Private/SceneList.cpp
+        Private/ScenePass.cpp
         Private/ShaderCode.cpp
         Private/TestCard.cpp
         Private/TextureStore.cpp
