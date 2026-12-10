@@ -16,6 +16,7 @@
 #include "Nexum/Platform/PlatformInfo.hpp"
 #include "Nexum/Platform/VideoSystem.hpp"
 #include "Nexum/Render/DrawList.hpp"
+#include "Nexum/Render/FrameStats.hpp"
 #include "Nexum/Render/GpuBackend.hpp"
 #include "Nexum/Render/GpuDevice.hpp"
 #include "Nexum/Render/MeshStore.hpp"
@@ -40,9 +41,11 @@ using nexum::platform::VideoSystem;
 using nexum::render::Blending;
 using nexum::render::Blit;
 using nexum::render::DrawList;
+using nexum::render::FrameStats;
 using nexum::render::GpuBackend;
 using nexum::render::GpuDevice;
 using nexum::render::GpuDeviceOptions;
+using nexum::render::kFrameStatsEnabled;
 using nexum::render::MeshDraw;
 using nexum::render::MeshHandle;
 using nexum::render::MeshLight;
@@ -1136,4 +1139,101 @@ TEST_CASE("a scene with the meshes or the textures of another device is refused"
     const auto texturesRefused = setup.target.DrawScene(list, setup.meshes, *otherTextures);
     REQUIRE_FALSE(texturesRefused.has_value());
     CHECK(texturesRefused.error().message == "the textures of the scene belong to another GPU device");
+}
+
+// --- The statistics of each frame (CA-14) ----------------------------------------------------------------
+
+namespace {
+
+// What a frame counts: the numbers in the development build, and 0 in the player build.
+FrameStats Counted(const FrameStats& stats) {
+    return kFrameStatsEnabled ? stats : FrameStats{};
+}
+
+void CheckStats(const FrameStats& actual, const FrameStats& expected) {
+    CHECK(actual.samplers == expected.samplers);
+    CHECK(actual.draws == expected.draws);
+    CHECK(actual.triangles == expected.triangles);
+    CHECK(actual.pipelineChanges == expected.pipelineChanges);
+}
+
+// Added: the cut and blended A, the opaque B, the glow C, the opaque D, of two squares, and the cut and
+// blended E. Drawn: B and D with the opaque pipeline, then A, C and E in the order they were added, each with
+// the pipeline of its state. So 5 meshes, each with its sampler, 12 triangles and 4 pipelines bound: the
+// opaque one, the cut and blended one, the glow and the cut and blended one again.
+SceneList CountedScene(SceneSetup& setup) {
+    const TextureHandle red = UploadColor(setup.textures, kRed);
+    const MeshHandle square = UploadSquare(setup.meshes, SquareAt(4, 4, 20, 20, -50));
+    const std::array twoSquares{FlatPart(SquareAt(24, 4, 40, 20, -50), 0),
+                                FlatPart(SquareAt(44, 4, 60, 20, -50), 0)};
+    const MeshHandle pair = UploadParts(setup.meshes, twoSquares);
+    const std::array<std::pair<MeshHandle, MeshMaterial>, 5> meshes{{{square, kCutAndBlend},
+                                                                     {square, kOpaque},
+                                                                     {square, kGlow},
+                                                                     {pair, kOpaque},
+                                                                     {square, kCutAndBlend}}};
+    SceneList list(kBackground);
+    list.SetViewProjection(PixelCamera());
+    AddIdentityBone(list);
+    for (const auto& [mesh, material] : meshes) {
+        REQUIRE(list.Add(DrawOf(mesh, red, 0, MeshLight{}, material)).has_value());
+    }
+    return list;
+}
+
+constexpr FrameStats kCountedScene{.samplers = 5, .draws = 5, .triangles = 12, .pipelineChanges = 4};
+
+// One square, with one pipeline.
+constexpr FrameStats kOneSquare{.samplers = 1, .draws = 1, .triangles = 2, .pipelineChanges = 1};
+
+void DrawScene(SceneSetup& setup, const SceneList& list) {
+    const auto drawn = setup.target.DrawScene(list, setup.meshes, setup.textures);
+    REQUIRE_MESSAGE(drawn.has_value(), (drawn ? "" : drawn.error().message));
+}
+
+} // namespace
+
+TEST_CASE("[0004-CA-14] the frame of a scene counts its samplers, draws, triangles and pipeline changes") {
+    GpuFixture gpu = StartGpu();
+    SceneSetup setup = MakeSetup(gpu.device);
+    DrawScene(setup, CountedScene(setup));
+    CheckStats(setup.target.LastFrameStats(), Counted(kCountedScene));
+}
+
+TEST_CASE("[0004-CA-14] each frame of a target counts only its own work") {
+    GpuFixture gpu = StartGpu();
+    SceneSetup setup = MakeSetup(gpu.device);
+    CheckStats(setup.target.LastFrameStats(), FrameStats{});
+
+    DrawScene(setup, CountedScene(setup));
+    CheckStats(setup.target.LastFrameStats(), Counted(kCountedScene));
+
+    // The next scene does not add to the counts of the one before.
+    const std::vector<Square> one{kOverlapping[0]};
+    const SceneList oneSquare = MakeScene(setup, PixelCamera(), one);
+    DrawScene(setup, oneSquare);
+    CheckStats(setup.target.LastFrameStats(), Counted(kOneSquare));
+
+    // A refused scene is not a frame: the counts stay those of the last frame.
+    SceneList refused(kBackground);
+    REQUIRE(
+        refused.Add(DrawOf(UploadSquare(setup.meshes, kOverlapping[1]), UploadColor(setup.textures, kRed)))
+            .has_value());
+    const auto withoutBones = setup.target.DrawScene(refused, setup.meshes, setup.textures);
+    REQUIRE_FALSE(withoutBones.has_value());
+    CheckStats(setup.target.LastFrameStats(), Counted(kOneSquare));
+
+    // A scene without meshes, a frame of copies and a clear count nothing.
+    DrawScene(setup, SceneList(kBackground));
+    CheckStats(setup.target.LastFrameStats(), FrameStats{});
+
+    DrawScene(setup, oneSquare);
+    DrawList copies(kBackground);
+    REQUIRE(copies.Add(Blit{.texture = UploadColor(setup.textures, kBlue), .x = 3, .y = 3}).has_value());
+    REQUIRE(setup.target.Draw(copies, setup.textures).has_value());
+    CheckStats(setup.target.LastFrameStats(), FrameStats{});
+
+    DrawScene(setup, oneSquare);
+    REQUIRE(setup.target.Clear(kGreen).has_value());
+    CheckStats(setup.target.LastFrameStats(), FrameStats{});
 }

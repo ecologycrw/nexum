@@ -8,6 +8,7 @@
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Core/Rgba8.hpp"
 #include "Nexum/Render/DrawList.hpp"
+#include "Nexum/Render/FrameStats.hpp"
 #include "Nexum/Render/GpuDevice.hpp"
 #include "Nexum/Render/MeshStore.hpp"
 #include "Nexum/Render/SceneList.hpp"
@@ -45,6 +46,11 @@ public:
     ~OffscreenTarget();
 
     [[nodiscard]] TargetSize Size() const noexcept;
+
+    // What the last frame sent to the GPU asked of it: the counts of its scene, or 0 for a clear and for a
+    // frame of copies (FrameStats). A frame that was refused does not change them. In the player build, they
+    // are always 0 (kFrameStatsEnabled).
+    [[nodiscard]] FrameStats LastFrameStats() const noexcept;
 
     // Fills the whole image with one color. It counts as a frame for kFramesInFlight.
     [[nodiscard]] core::Result<void> Clear(core::Rgba8 color);

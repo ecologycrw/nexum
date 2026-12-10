@@ -4,6 +4,7 @@
 
 #include "GpuResources.hpp"
 #include "Nexum/Core/Result.hpp"
+#include "Nexum/Render/FrameStats.hpp"
 #include "Nexum/Render/MeshStore.hpp"
 #include "Nexum/Render/SceneList.hpp"
 #include "Nexum/Render/TextureStore.hpp"
@@ -33,20 +34,22 @@ public:
     // Records the copy of the bones of the list to the palette, and then a render pass that fills `target`
     // with the clear color of the list and draws its meshes in the order of SceneList::DrawingOrder. `target`
     // has the format and the size of the pass. CheckScene must have accepted the list and the stores, and
-    // Prepare must have made its pipelines.
-    [[nodiscard]] core::Result<void> Record(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
-                                            const SceneList& list, const MeshStore& meshes,
-                                            const TextureStore& textures) const;
+    // Prepare must have made its pipelines. Gives what the pass asked of the GPU, counted only in the
+    // development build (kFrameStatsEnabled).
+    [[nodiscard]] core::Result<FrameStats> Record(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
+                                                  const SceneList& list, const MeshStore& meshes,
+                                                  const TextureStore& textures) const;
 
 private:
     ScenePass(SDL_GPUDevice* device, PipelineCache pipelines, GpuTexturePointer depth,
               GpuSamplerPointer sampler, GpuBufferPointer palette,
               GpuTransferBufferPointer paletteUpload) noexcept;
 
-    // Draws the meshes of the list in their order, in a render pass already started.
-    [[nodiscard]] core::Result<void> RecordDraws(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* commands,
-                                                 const SceneList& list, const MeshStore& meshes,
-                                                 const TextureStore& textures) const;
+    // Draws the meshes of the list in their order, in a render pass already started, and counts them.
+    [[nodiscard]] core::Result<FrameStats> RecordDraws(SDL_GPURenderPass* pass,
+                                                       SDL_GPUCommandBuffer* commands, const SceneList& list,
+                                                       const MeshStore& meshes,
+                                                       const TextureStore& textures) const;
 
     SDL_GPUDevice* m_device = nullptr; // Not owned: the device outlives the pass.
     PipelineCache m_pipelines;

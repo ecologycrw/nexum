@@ -10,7 +10,7 @@ A placa de vídeo pelo SDL GPU: escolher e ligar o backend, guardar texturas por
 
 | Alvo do build | Camada | Papel |
 |---|---|---|
-| `nexum_render` (`Nexum::Render`) | Engine | biblioteca; liga o `Nexum::Core` e o `Nexum::Platform`, e o SDL3 por dentro |
+| `nexum_render` (`Nexum::Render`) | Engine | biblioteca; liga o `Nexum::Core`, o `Nexum::Debug` (o aviso dos samplers) e o `Nexum::Platform`, e o SDL3 por dentro |
 
 Cabeçalhos públicos em `Engine/Render/Public/Nexum/Render/`.
 
@@ -22,6 +22,7 @@ Cabeçalhos públicos em `Engine/Render/Public/Nexum/Render/`.
 - **`DrawList`** (`DrawList.hpp`): o que desenhar num quadro. É uma cor de limpeza e até 64 cópias de texturas inteiras (`kMaxBlits`), cada uma com o canto de cima à esquerda numa posição em pixels. O tamanho é fixo, a lista nunca pede memória, e o desenho só a lê.
 - **`OffscreenTarget`** (`OffscreenTarget.hpp`): um alvo sem janela, usado na captura e nos testes. O `ReadImage` espera a placa terminar e devolve a `Image`. Ele deixa no máximo 1 quadro na fila (`kFramesInFlight`): antes de gravar um quadro novo, espera a placa terminar o anterior. Com 2 quadros, como na janela, o SDL às vezes precisa de uma terceira lista de comandos, conforme a velocidade da placa, e no Metal o primeiro uso dela pede memória mesmo depois do aquecimento; com 1, ele alterna sempre as mesmas duas.
 - **`WindowTarget`** (`WindowTarget.hpp`): desenha na janela. Quando a janela não pode mostrar nada, por exemplo minimizada, o quadro é pulado (`FrameOutcome::Skipped`). A espera pela tela é a do SDL, que também deixa no máximo 2 quadros na fila.
+- **`FrameStats`** (`FrameStats.hpp`): o que um quadro pediu à placa, contado só no build de desenvolvimento (`kFrameStatsEnabled`, que vem do `NEXUM_AUTHORING`); no build de jogador, tudo fica em 0. São os samplers (cada textura ligada a um desenho com o seu sampler), os desenhos, os triângulos e as trocas de pipeline, a primeira de cada cena incluída. Só as cenas 3D contam: a limpeza e as cópias são desenhadas pelo próprio SDL. O `OffscreenTarget::LastFrameStats` dá as do último quadro enviado, e uma cena recusada não as muda. Os passes de um quadro se somam com o `+=`, e o `WarnAboutSamplers` escreve um aviso no log, na categoria `render`, quando o quadro passa de 2.048 samplers (`kMostSamplersPerFrame`, o limite do Direct3D 12 do [TD-0005](../TECH_DEBT.md)). Quem desenha o quadro o chama uma vez, depois do último passe.
 - **Recusas antes do trabalho:** uma lista com uma textura que não está no depósito, ou com texturas de outro dispositivo, é recusada antes de qualquer trabalho na placa, e nada é desenhado. As partes de uma cópia que ficam fora do alvo são cortadas.
 - **`MakeTestCard`** (`TestCard.hpp`): o cartão de teste de 640×480 da fatia 0, feito na CPU. Tem as 8 faixas, a escala de cinza, o "L" sobre o quadrado preto e a faixa livre embaixo.
 
@@ -45,7 +46,7 @@ Não se aplica: o módulo não reproduz nada do original. Os requisitos do SDL G
 
 Em `Engine/Render/Tests/` (`nexum_render_tests`, com as peças comuns em `GpuFixture.hpp`):
 
-- `GpuDriverOrderTest.cpp`, `DrawListTest.cpp` e `TestCardTest.cpp` não usam a placa;
+- `GpuDriverOrderTest.cpp`, `DrawListTest.cpp`, `FrameStatsTest.cpp` e `TestCardTest.cpp` não usam a placa;
 - `GpuDeviceTest.cpp`, `TextureStoreTest.cpp`, `TextureCopyTest.cpp`, `OffscreenTargetTest.cpp` e `WindowTargetTest.cpp` usam a placa de verdade, ou a placa por software na CI.
 
 As cópias são comparadas pixel a pixel com a mesma cena calculada na CPU, em cada backend que o sistema oferece.
@@ -53,6 +54,5 @@ As cópias são comparadas pixel a pixel com a mesma cena calculada na CPU, em c
 ## Itens provisórios
 
 - [TD-0005](../TECH_DEBT.md): o defeito do Direct3D 12 com mais de 2.048 samplers; por isso o Vulkan vem primeiro no Windows.
-- [TD-0017](../TECH_DEBT.md): os samplers de cada quadro ainda não são contados.
 - [TD-0021](../TECH_DEBT.md): um handle de textura não diz de qual depósito veio.
 - [TD-0018](../TECH_DEBT.md): a CI só tem placas por software.

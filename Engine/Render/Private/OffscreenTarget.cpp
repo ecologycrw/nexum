@@ -113,6 +113,8 @@ struct OffscreenTarget::State {
     std::size_t nextFrame = 0;
     // Made by the first scene.
     std::optional<ScenePass> scene;
+    // What the last frame sent to the GPU asked of it.
+    FrameStats lastFrame;
 
     // Waits for the GPU to finish the oldest frame, if it was sent kFramesInFlight frames ago.
     [[nodiscard]] core::Result<void> WaitForTurn() { return WaitAndRelease(device, inFlight[nextFrame]); }
@@ -133,15 +135,17 @@ struct OffscreenTarget::State {
         return &*scene;
     }
 
-    // Sends the commands of a frame to the GPU and keeps their fence for the frame that comes kFramesInFlight
-    // frames later.
-    [[nodiscard]] core::Result<void> SubmitFrame(SDL_GPUCommandBuffer* commands, const char* failure) {
+    // Sends the commands of a frame to the GPU, keeps their fence for the frame that comes kFramesInFlight
+    // frames later, and keeps what the frame asked of the GPU.
+    [[nodiscard]] core::Result<void> SubmitFrame(SDL_GPUCommandBuffer* commands, const char* failure,
+                                                 const FrameStats& stats) {
         GpuFencePointer fence(SDL_SubmitGPUCommandBufferAndAcquireFence(commands), ReleaseGpuFence{device});
         if (!fence) {
             return tl::unexpected(SdlFailure(failure));
         }
         inFlight[nextFrame] = std::move(fence);
         nextFrame = (nextFrame + 1) % kFramesInFlight;
+        lastFrame = stats;
         return {};
     }
 };
@@ -179,6 +183,10 @@ TargetSize OffscreenTarget::Size() const noexcept {
     return m_state->size;
 }
 
+FrameStats OffscreenTarget::LastFrameStats() const noexcept {
+    return m_state->lastFrame;
+}
+
 core::Result<void> OffscreenTarget::Clear(core::Rgba8 color) {
     if (auto turn = m_state->WaitForTurn(); !turn) {
         return turn;
@@ -191,7 +199,7 @@ core::Result<void> OffscreenTarget::Clear(core::Rgba8 color) {
         SDL_CancelGPUCommandBuffer(commands);
         return cleared;
     }
-    return m_state->SubmitFrame(commands, "could not submit the clear");
+    return m_state->SubmitFrame(commands, "could not submit the clear", FrameStats{});
 }
 
 core::Result<void> OffscreenTarget::Draw(const DrawList& list, const TextureStore& store) {
@@ -210,7 +218,7 @@ core::Result<void> OffscreenTarget::Draw(const DrawList& list, const TextureStor
         SDL_CancelGPUCommandBuffer(commands);
         return drawn;
     }
-    return m_state->SubmitFrame(commands, "could not submit the frame");
+    return m_state->SubmitFrame(commands, "could not submit the frame", FrameStats{});
 }
 
 core::Result<void> OffscreenTarget::DrawScene(const SceneList& list, const MeshStore& meshes,
@@ -229,11 +237,12 @@ core::Result<void> OffscreenTarget::DrawScene(const SceneList& list, const MeshS
     if (commands == nullptr) {
         return tl::unexpected(SdlFailure("could not start the GPU commands"));
     }
-    if (auto drawn = (*scene)->Record(commands, m_state->texture.get(), list, meshes, textures); !drawn) {
+    const auto drawn = (*scene)->Record(commands, m_state->texture.get(), list, meshes, textures);
+    if (!drawn) {
         SDL_CancelGPUCommandBuffer(commands);
-        return drawn;
+        return tl::unexpected(drawn.error());
     }
-    return m_state->SubmitFrame(commands, "could not submit the scene");
+    return m_state->SubmitFrame(commands, "could not submit the scene", *drawn);
 }
 
 core::Result<core::Image> OffscreenTarget::ReadImage() {

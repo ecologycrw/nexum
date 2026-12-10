@@ -6,6 +6,7 @@ nexum_add_library(nexum_render
         Private/BufferUpload.cpp
         Private/DrawList.cpp
         Private/DrawRecording.cpp
+        Private/FrameStats.cpp
         Private/GpuBackend.cpp
         Private/GpuDevice.cpp
         Private/MeshStore.cpp
@@ -17,8 +18,12 @@ nexum_add_library(nexum_render
         Private/TestCard.cpp
         Private/TextureStore.cpp
         Private/WindowTarget.cpp
-    PUBLIC_DEPS Nexum::Core Nexum::Platform
+    PUBLIC_DEPS Nexum::Core Nexum::Debug Nexum::Platform
     PRIVATE_DEPS SDL3::SDL3)
+
+# The statistics of each frame (Nexum/Render/FrameStats.hpp) are counted only in the development build. The
+# definition is public, so the tests and the game see the same value as the module.
+target_compile_definitions(nexum_render PUBLIC NEXUM_FRAME_STATS_ENABLED=$<BOOL:${NEXUM_AUTHORING}>)
 
 # The shaders, compiled by the developer and embedded by Private/ShaderCode.cpp (ADR 0047).
 include("${CMAKE_CURRENT_SOURCE_DIR}/Shaders.cmake")

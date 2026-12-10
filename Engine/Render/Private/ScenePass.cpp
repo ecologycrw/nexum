@@ -51,6 +51,10 @@ constexpr Uint32 kFrameSlot = 0;
 constexpr Uint32 kDrawSlot = 1;
 constexpr Uint32 kCutSlot = 0;
 
+// Each mesh binds its texture with the one sampler of the pass, and draws a list of triangles.
+constexpr Uint32 kSamplersPerMesh = 1;
+constexpr std::uint32_t kCornersPerTriangle = 3;
+
 // The most precise depth the GPU keeps: SDL promises D24 or D32 on every GPU, and D16 always.
 [[nodiscard]] SDL_GPUTextureFormat DepthFormat(SDL_GPUDevice* device) noexcept {
     for (const SDL_GPUTextureFormat format :
@@ -224,8 +228,24 @@ void RecordMesh(SDL_GPURenderPass* pass, const Mesh& mesh, const Texture& textur
     const SDL_GPUBufferBinding indices{.buffer = mesh.indices.get(), .offset = 0};
     SDL_BindGPUIndexBuffer(pass, &indices, SDL_GPU_INDEXELEMENTSIZE_32BIT);
     const SDL_GPUTextureSamplerBinding binding{.texture = texture.gpu.get(), .sampler = sampler};
-    SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
+    SDL_BindGPUFragmentSamplers(pass, 0, &binding, kSamplersPerMesh);
     SDL_DrawGPUIndexedPrimitives(pass, mesh.indexCount, 1, 0, 0, 0);
+}
+
+// Counts a mesh drawn, in the development build.
+void CountMesh(FrameStats& stats, const Mesh& mesh) noexcept {
+    if constexpr (kFrameStatsEnabled) {
+        stats.samplers += kSamplersPerMesh;
+        ++stats.draws;
+        stats.triangles += mesh.indexCount / kCornersPerTriangle;
+    }
+}
+
+// Counts a pipeline bound, in the development build.
+void CountPipelineChange(FrameStats& stats) noexcept {
+    if constexpr (kFrameStatsEnabled) {
+        ++stats.pipelineChanges;
+    }
 }
 
 } // namespace
@@ -284,12 +304,12 @@ core::Result<void> ScenePass::Prepare(const SceneList& list) {
     return m_pipelines.Prepare(list.Draws());
 }
 
-core::Result<void> ScenePass::Record(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
-                                     const SceneList& list, const MeshStore& meshes,
-                                     const TextureStore& textures) const {
+core::Result<FrameStats> ScenePass::Record(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
+                                           const SceneList& list, const MeshStore& meshes,
+                                           const TextureStore& textures) const {
     if (auto sent = UploadBones(m_device, commands, m_paletteUpload.get(), m_palette.get(), list.Bones());
         !sent) {
-        return sent;
+        return tl::unexpected(sent.error());
     }
     const auto pass = BeginScene(commands, target, m_depth.get(), list.ClearColor());
     if (!pass) {
@@ -301,9 +321,10 @@ core::Result<void> ScenePass::Record(SDL_GPUCommandBuffer* commands, SDL_GPUText
     return drawn;
 }
 
-core::Result<void> ScenePass::RecordDraws(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* commands,
-                                          const SceneList& list, const MeshStore& meshes,
-                                          const TextureStore& textures) const {
+core::Result<FrameStats> ScenePass::RecordDraws(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* commands,
+                                                const SceneList& list, const MeshStore& meshes,
+                                                const TextureStore& textures) const {
+    FrameStats stats;
     SceneList::DrawOrder order{};
     const std::span<const MeshDraw> draws = list.Draws();
     SDL_GPUGraphicsPipeline* bound = nullptr;
@@ -320,12 +341,14 @@ core::Result<void> ScenePass::RecordDraws(SDL_GPURenderPass* pass, SDL_GPUComman
         }
         if (pipeline != bound) {
             BindPipeline(pass, pipeline, m_palette.get());
+            CountPipelineChange(stats);
             bound = pipeline;
         }
         PushDrawConstants(commands, draw);
         RecordMesh(pass, *mesh, *texture, m_sampler.get());
+        CountMesh(stats, *mesh);
     }
-    return {};
+    return stats;
 }
 
 } // namespace nexum::render

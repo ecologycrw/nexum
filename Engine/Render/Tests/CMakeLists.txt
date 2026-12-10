@@ -1,9 +1,10 @@
 # The device, texture, mesh, target and scene tests use the real graphics card: a hardware one on the developer's
-# computer and a software one on the CI machines (specs/0000-fundacao/plan.md). The draw list, scene list and test
-# card tests need no GPU.
+# computer and a software one on the CI machines (specs/0000-fundacao/plan.md). The draw list, scene list, frame
+# statistics and test card tests need no GPU.
 nexum_add_tests(nexum_render_tests
     SOURCES
         DrawListTest.cpp
+        FrameStatsTest.cpp
         GpuDriverOrderTest.cpp
         GpuDeviceTest.cpp
         MeshStoreTest.cpp
@@ -14,7 +15,10 @@ nexum_add_tests(nexum_render_tests
         TextureCopyTest.cpp
         TextureStoreTest.cpp
         WindowTargetTest.cpp
-    DEPS Nexum::Render)
+    DEPS Nexum::Render nexum_test_log)
+# CA-14 of slice 4: the frames are counted only in the development build. The tests learn which build this is from
+# the preset, apart from the definition of the module.
+target_compile_definitions(nexum_render_tests PRIVATE NEXUM_RENDER_TESTS_AUTHORING=$<BOOL:${NEXUM_AUTHORING}>)
 
 # CA-05 of slice 4: each .inc file of Private/Shaders is the same, byte for byte, as what shadercross writes from its
 # shader now (CheckShaders.cmake, ADR 0047). The script compiles every shader again in the build folder, with the
