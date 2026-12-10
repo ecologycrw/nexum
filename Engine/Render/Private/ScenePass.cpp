@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <initializer_list>
 #include <optional>
 #include <span>
@@ -21,13 +22,10 @@ namespace nexum::render {
 
 namespace {
 
-// The palette has a single bone, at the identity: every vertex is drawn where the mesh puts it. The bones of
-// the game come with the skinning of the models.
-constexpr std::uint32_t kPaletteBones = 1;
-
-// One bone of the palette, as Model.vert.hlsl reads it: the three rows of a 3 x 4 matrix.
-using PaletteRows = std::array<float, 12>;
-constexpr PaletteRows kIdentityRows{1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F};
+// The palette of the GPU has room for every bone a list may have, 48 bytes each, as Model.vert.hlsl reads
+// them.
+constexpr std::uint32_t kPaletteBytes =
+    static_cast<std::uint32_t>(SceneList::kMaxBones * sizeof(PaletteBone));
 
 // The constants of the shaders, in the layout of their cbuffers, which SDL asks to follow std140.
 struct FrameConstants {
@@ -206,21 +204,25 @@ CreateDepthTexture(SDL_GPUDevice* device, SDL_GPUTextureFormat format, TextureSi
     return sampler;
 }
 
+// The palette of the GPU and the buffer that takes the bones of each scene to it.
 [[nodiscard]] core::Result<GpuBufferPointer> CreatePalette(SDL_GPUDevice* device) {
-    auto palette = CreateGpuBuffer(device, SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ,
-                                   static_cast<std::uint32_t>(sizeof(PaletteRows)), "palette of bones");
-    if (!palette) {
-        return palette;
-    }
-    const std::array contents{
-        BufferContent{.buffer = palette->get(), .bytes = std::as_bytes(std::span(kIdentityRows))}};
-    if (auto sent = SubmitBufferUpload(device, contents); !sent) {
-        return tl::unexpected(sent.error());
-    }
-    return palette;
+    return CreateGpuBuffer(device, SDL_GPU_BUFFERUSAGE_GRAPHICS_STORAGE_READ, kPaletteBytes,
+                           "palette of bones");
 }
 
-[[nodiscard]] core::Result<void> CheckDraw(const MeshDraw& draw, const MeshStore& meshes,
+[[nodiscard]] core::Result<GpuTransferBufferPointer> CreatePaletteUpload(SDL_GPUDevice* device) {
+    SDL_GPUTransferBufferCreateInfo info{};
+    info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+    info.size = kPaletteBytes;
+    GpuTransferBufferPointer buffer(SDL_CreateGPUTransferBuffer(device, &info),
+                                    ReleaseGpuTransferBuffer{device});
+    if (!buffer) {
+        return tl::unexpected(SdlFailure("could not create the upload buffer of the bones"));
+    }
+    return buffer;
+}
+
+[[nodiscard]] core::Result<void> CheckDraw(const MeshDraw& draw, std::size_t bones, const MeshStore& meshes,
                                            const TextureStore& textures) {
     const Mesh* const mesh = MeshStoreAccess::Find(meshes, draw.mesh);
     if (mesh == nullptr) {
@@ -229,26 +231,62 @@ CreateDepthTexture(SDL_GPUDevice* device, SDL_GPUTextureFormat format, TextureSi
     if (TextureStoreAccess::Find(textures, draw.texture) == nullptr) {
         return core::MakeError("the scene draws a texture that is not in the store");
     }
-    if (mesh->boneCount > kPaletteBones) {
-        return core::MakeError("the scene draws a mesh with " + std::to_string(mesh->boneCount) +
-                               " bones, but the palette has " + std::to_string(kPaletteBones));
+    // A mesh reaches at least its bone 0.
+    const std::uint64_t lastBone = std::uint64_t{draw.firstBone} + mesh->boneCount - 1;
+    if (lastBone >= bones) {
+        return core::MakeError("the scene draws a mesh that reaches bone " + std::to_string(lastBone) +
+                               " of the palette, but the list has " + std::to_string(bones) +
+                               (bones == 1 ? " bone" : " bones"));
     }
     return {};
 }
 
-// The camera of the list. The light of every vertex is 1, without the factor of the direction, so a pixel is
-// its texture: the light of the models comes with the numbers of the game. No pixel is cut (x below 0).
-void PushConstants(SDL_GPUCommandBuffer* commands, const SceneList& list) noexcept {
-    const FrameConstants frame{
-        .viewProjection = list.ViewProjection(), .lightDirection = core::Vec4{}, .lightFactor = core::Vec4{}};
+// Copies the bones of the list to the start of the palette, before the scene draws. Both buffers cycle: when
+// an earlier frame still reads one of them, SDL writes into another one, and that frame keeps its bones.
+[[nodiscard]] core::Result<void> UploadBones(SDL_GPUDevice* device, SDL_GPUCommandBuffer* commands,
+                                             SDL_GPUTransferBuffer* upload, SDL_GPUBuffer* palette,
+                                             std::span<const PaletteBone> bones) {
+    if (bones.empty()) {
+        return {};
+    }
+    const std::span<const std::byte> bytes = std::as_bytes(bones);
+    void* const mapped = SDL_MapGPUTransferBuffer(device, upload, true);
+    if (mapped == nullptr) {
+        return tl::unexpected(SdlFailure("could not write the bones of the scene"));
+    }
+    std::memcpy(mapped, bytes.data(), bytes.size());
+    SDL_UnmapGPUTransferBuffer(device, upload);
+    SDL_GPUCopyPass* const copy = SDL_BeginGPUCopyPass(commands);
+    if (copy == nullptr) {
+        return tl::unexpected(SdlFailure("could not start the copy of the bones"));
+    }
+    const SDL_GPUTransferBufferLocation source{.transfer_buffer = upload, .offset = 0};
+    const SDL_GPUBufferRegion destination{
+        .buffer = palette, .offset = 0, .size = static_cast<std::uint32_t>(bytes.size())};
+    SDL_UploadToGPUBuffer(copy, &source, &destination, true);
+    SDL_EndGPUCopyPass(copy);
+    return {};
+}
+
+// The camera and the light of the list. No pixel is cut (x below 0).
+void PushFrameConstants(SDL_GPUCommandBuffer* commands, const SceneList& list) noexcept {
+    const SceneLight& light = list.Light();
+    const FrameConstants frame{.viewProjection = list.ViewProjection(),
+                               .lightDirection = core::Vec4{light.direction, 0.0F},
+                               .lightFactor = core::Vec4{light.scale, light.offset, light.minimum, 0.0F}};
     SDL_PushGPUVertexUniformData(commands, kFrameSlot, &frame, sizeof(frame));
-    const DrawConstants draw{.objectLight = core::Vec4{1.0F, 1.0F, 1.0F, 1.0F},
-                             .firstBone = 0,
-                             .usesLightFactor = 0,
-                             .padding = {}};
-    SDL_PushGPUVertexUniformData(commands, kDrawSlot, &draw, sizeof(draw));
     const CutConstants cut{.cut = core::Vec4{-1.0F, 0.0F, 0.0F, 0.0F}};
     SDL_PushGPUFragmentUniformData(commands, kCutSlot, &cut, sizeof(cut));
+}
+
+// The light of the mesh and the place of its bones; the draws that come after it in the command buffer use
+// them until the next mesh pushes its own.
+void PushDrawConstants(SDL_GPUCommandBuffer* commands, const MeshDraw& draw) noexcept {
+    const DrawConstants constants{.objectLight = core::Vec4{draw.light.color, draw.light.alpha},
+                                  .firstBone = draw.firstBone,
+                                  .usesLightFactor = draw.light.usesDirection ? 1U : 0U,
+                                  .padding = {}};
+    SDL_PushGPUVertexUniformData(commands, kDrawSlot, &constants, sizeof(constants));
 }
 
 void RecordMesh(SDL_GPURenderPass* pass, const Mesh& mesh, const Texture& texture,
@@ -273,7 +311,7 @@ core::Result<void> CheckScene(SDL_GPUDevice* device, const SceneList& list, cons
         return core::MakeError("the textures of the scene belong to another GPU device");
     }
     for (const MeshDraw& draw : list.Draws()) {
-        if (auto valid = CheckDraw(draw, meshes, textures); !valid) {
+        if (auto valid = CheckDraw(draw, list.Bones().size(), meshes, textures); !valid) {
             return valid;
         }
     }
@@ -299,17 +337,28 @@ core::Result<ScenePass> ScenePass::Create(SDL_GPUDevice* device, SDL_GPUTextureF
     if (!palette) {
         return tl::unexpected(palette.error());
     }
-    return ScenePass(std::move(*pipeline), std::move(*depth), std::move(*sampler), std::move(*palette));
+    auto paletteUpload = CreatePaletteUpload(device);
+    if (!paletteUpload) {
+        return tl::unexpected(paletteUpload.error());
+    }
+    return ScenePass(device, std::move(*pipeline), std::move(*depth), std::move(*sampler),
+                     std::move(*palette), std::move(*paletteUpload));
 }
 
-ScenePass::ScenePass(GpuGraphicsPipelinePointer pipeline, GpuTexturePointer depth, GpuSamplerPointer sampler,
-                     GpuBufferPointer palette) noexcept
-    : m_pipeline(std::move(pipeline)), m_depth(std::move(depth)), m_sampler(std::move(sampler)),
-      m_palette(std::move(palette)) {}
+ScenePass::ScenePass(SDL_GPUDevice* device, GpuGraphicsPipelinePointer pipeline, GpuTexturePointer depth,
+                     GpuSamplerPointer sampler, GpuBufferPointer palette,
+                     GpuTransferBufferPointer paletteUpload) noexcept
+    : m_device(device), m_pipeline(std::move(pipeline)), m_depth(std::move(depth)),
+      m_sampler(std::move(sampler)), m_palette(std::move(palette)),
+      m_paletteUpload(std::move(paletteUpload)) {}
 
 core::Result<void> ScenePass::Record(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
                                      const SceneList& list, const MeshStore& meshes,
                                      const TextureStore& textures) const {
+    if (auto sent = UploadBones(m_device, commands, m_paletteUpload.get(), m_palette.get(), list.Bones());
+        !sent) {
+        return sent;
+    }
     SDL_GPUColorTargetInfo color{};
     color.texture = target;
     color.clear_color = ToFloatColor(list.ClearColor());
@@ -330,7 +379,7 @@ core::Result<void> ScenePass::Record(SDL_GPUCommandBuffer* commands, SDL_GPUText
     SDL_BindGPUGraphicsPipeline(pass, m_pipeline.get());
     SDL_GPUBuffer* const palette = m_palette.get();
     SDL_BindGPUVertexStorageBuffers(pass, 0, &palette, 1);
-    PushConstants(commands, list);
+    PushFrameConstants(commands, list);
     for (const MeshDraw& draw : list.Draws()) {
         const Mesh* const mesh = MeshStoreAccess::Find(meshes, draw.mesh);
         const Texture* const texture = TextureStoreAccess::Find(textures, draw.texture);
@@ -338,6 +387,7 @@ core::Result<void> ScenePass::Record(SDL_GPUCommandBuffer* commands, SDL_GPUText
             SDL_EndGPURenderPass(pass);
             return core::MakeError("the scene draws a mesh or a texture that is not in its store");
         }
+        PushDrawConstants(commands, draw);
         RecordMesh(pass, *mesh, *texture, m_sampler.get());
     }
     SDL_EndGPURenderPass(pass);
