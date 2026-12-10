@@ -18,7 +18,7 @@
 //   the alpha not premultiplied. Linear means the GPU uses the values as they are.
 // - 196: the key/value data, sorted by key: KTXorientation "rd" (the first row is the top one), KTXwriter
 //   "Nexum" and NexumTexture, 56 bytes: the data version (2); the options (2; bit 0, the source has an alpha
-//   channel; bit 1, the cutout is on); the original size and the logical size (4 for each side); the
+//   channel; bit 1, the texture has holes); the original size and the logical size (4 for each side); the
 //   conversion version (4); and the SHA-256 of the source (32). Each entry is padded with zeros to 4 bytes.
 // - 316: the pixels, row by row from the top, 4 bytes each: red, green, blue and alpha.
 
@@ -67,8 +67,9 @@ struct Texture {
     // Whether the source has an alpha channel, even when every pixel is opaque: the game may draw a texture
     // with an alpha channel in another way.
     bool hasAlpha = false;
-    // Whether the drawing cuts out the pixels of low alpha. Only a texture with an alpha channel turns it on.
-    bool cutout = false;
+    // Whether the source has pixels of very low alpha, which only a texture with an alpha channel has. The
+    // mark does not change how the meshes are drawn: it serves the layers of the items, in a later milestone.
+    bool hasHoles = false;
     // Grows when the same source starts to give another result.
     std::uint32_t conversionVersion = 0;
     // Of the whole source file.
@@ -79,7 +80,7 @@ struct Texture {
 
 // The bytes of the file. Refuses, with the reason, a texture that breaks a rule of the format: an image with
 // a side of 0 or larger than kLargestTextureSide, an original or a logical size outside 1 × 1 to the size of
-// the image, and the cutout on without an alpha channel.
+// the image, and the holes without an alpha channel.
 [[nodiscard]] core::Result<std::vector<std::byte>> WriteTexture(const Texture& texture);
 
 // Checks the whole file, in this order: the identifier, each field of the header, of the index and of the

@@ -37,8 +37,9 @@ using TextureResult = tl::expected<Value, TextureRefusal>;
 
 // The largest side of a texture without the mark, in pixels. The mark multiplies it by its scale.
 inline constexpr std::uint32_t kLargestTextureSide = 1024;
-// A pixel of a texture with transparency with this alpha or less turns the cutout on.
-inline constexpr std::uint8_t kLargestCutoutAlpha = 63;
+// A pixel of a texture with transparency with this alpha or less marks it as having holes. The mark does not
+// turn a cutout on: the game cuts out every texture with transparency, with holes or without.
+inline constexpr std::uint8_t kLargestHoleAlpha = 63;
 // The bytes before the TGA of a texture with transparency, and the first byte of its pixels.
 inline constexpr std::size_t kTgaTexturePrefixSize = 4;
 inline constexpr std::size_t kTgaTexturePixelsStart = 22;
@@ -66,9 +67,9 @@ struct SourceTexture {
     // one, even when all its pixels are opaque, and none without transparency has, because the original game
     // draws the two kinds in different ways (the plan of slice 3, "A textura (.ktx2)").
     bool hasAlpha = false;
-    // Whether a pixel of the image of the file has an alpha of kLargestCutoutAlpha or less. The border does
-    // not count, and a texture without an alpha channel never turns it on.
-    bool cutout = false;
+    // Whether the texture has holes: a pixel of the image of the file has an alpha of kLargestHoleAlpha or
+    // less. The border does not count, and a texture without an alpha channel never has holes.
+    bool hasHoles = false;
 };
 
 // The scale of the mark at the start of a texture file: 2 or 4 when the file starts with "MUX" and one of
@@ -94,7 +95,7 @@ struct SourceTexture {
 [[nodiscard]] TextureResult<std::span<const std::byte>> JpegOfTexture(std::span<const std::byte> file);
 
 // Opens the bytes of a whole texture without transparency (.OZJ): the JPEG after the prefix, with an alpha
-// of 255 in every pixel, no alpha channel and the cutout off. The decoder reads the header first and stops at
+// of 255 in every pixel, no alpha channel and no holes. The decoder reads the header first and stops at
 // its first warning, which counts as a failure, as an error does; it uses its most accurate calculations and
 // has limits of scans, of memory and of pixels. Refuses, with the reason, in this order: what JpegOfTexture
 // refuses; an error or a warning of the decoder in the header; a JPEG that ends before its image, with only

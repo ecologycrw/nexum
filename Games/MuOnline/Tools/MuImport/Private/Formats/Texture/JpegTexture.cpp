@@ -196,7 +196,7 @@ TextureResult<SourceTexture> OpenJpegTexture(std::span<const std::byte> file) {
     }
 
     // The rows of a JPEG already come from the top one down ("Sentido do U e do V"). The texture has no alpha
-    // channel, and so no cutout.
+    // channel, and so no holes.
     SourceTexture texture = EnlargedTexture(size, markScale, kOpaqueBorder);
     std::size_t at = 0;
     for (std::uint32_t y = 0; y < size.height; ++y) {

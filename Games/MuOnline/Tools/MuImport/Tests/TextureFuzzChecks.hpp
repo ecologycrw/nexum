@@ -36,8 +36,8 @@ inline void RequireInsideImage(const formats::TextureSize& size, const nexum::co
 }
 
 // The image, enlarged to powers of two of at most 4,096 pixels, with the image of the file in the top-left
-// corner and the border of the kind of the file in the rest. A texture with an alpha channel turns the cutout
-// on when a pixel of the image of the file has a low alpha; one without has only opaque pixels and no cutout.
+// corner and the border of the kind of the file in the rest. A texture with an alpha channel has holes when a
+// pixel of the image of the file has a low alpha; one without has only opaque pixels and no holes.
 inline void RequireReadingPromises(const formats::SourceTexture& texture, bool hasAlpha) {
     const nexum::core::Image& image = texture.image;
     constexpr std::uint32_t kLargestEnlargedSide = formats::kLargestTextureSide * 4U;
@@ -58,12 +58,12 @@ inline void RequireReadingPromises(const formats::SourceTexture& texture, bool h
                 continue;
             }
             Require(hasAlpha || pixel.a == 255);
-            if (pixel.a <= formats::kLargestCutoutAlpha) {
+            if (pixel.a <= formats::kLargestHoleAlpha) {
                 lowAlpha = true;
             }
         }
     }
-    Require(texture.cutout == lowAlpha);
+    Require(texture.hasHoles == lowAlpha);
 }
 
 // Checks what a reading gave for `file`: a refusal has a reason; a texture keeps the promises of the reading,

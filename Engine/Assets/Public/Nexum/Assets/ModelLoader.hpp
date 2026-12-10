@@ -62,7 +62,7 @@ struct MaterialTexture {
     std::vector<std::string> tried;
     // What the file of the texture says (Texture.hpp); false for the checkerboard.
     bool hasAlpha = false;
-    bool cutout = false;
+    bool hasHoles = false;
 };
 
 // A model with its meshes and its textures on the GPU.

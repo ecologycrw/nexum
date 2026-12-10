@@ -150,7 +150,7 @@ private:
         .original = assets::TextureSize{.width = width, .height = height},
         .logical = assets::TextureSize{.width = width, .height = height},
         .hasAlpha = alpha,
-        .cutout = alpha,
+        .hasHoles = alpha,
         .conversionVersion = 1,
         .source = core::Sha256Of(std::as_bytes(std::span(std::string_view("texture"))))};
     auto bytes = assets::WriteTexture(texture);
@@ -282,7 +282,7 @@ TEST_CASE("[0004-CA-08] a model and its textures are read on a worker and reach 
         CHECK(material.found == "second/rock.jpg.ktx2");
         CHECK(material.tried == TwoFolders("rock.jpg"));
         CHECK(material.hasAlpha);
-        CHECK(material.cutout);
+        CHECK(material.hasHoles);
     }
     CHECK(setup->textures.SizeOf(loaded->textures[0]) == render::TextureSize{.width = 8, .height = 4});
 
@@ -293,7 +293,7 @@ TEST_CASE("[0004-CA-08] a model and its textures are read on a worker and reach 
     CHECK(gone.found.empty());
     CHECK(gone.tried == TwoFolders("gone.jpg"));
     CHECK_FALSE(gone.hasAlpha);
-    CHECK_FALSE(gone.cutout);
+    CHECK_FALSE(gone.hasHoles);
     CHECK(setup->textures.SizeOf(gone.texture) ==
           render::TextureSize{.width = assets::kMissingTextureSide, .height = assets::kMissingTextureSide});
     CHECK(setup->textures.Count() == 2);

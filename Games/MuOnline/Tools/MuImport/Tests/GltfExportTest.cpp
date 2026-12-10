@@ -4,7 +4,8 @@
 // and from the plan of the slice ("Suficiência das descrições": the same values in the axes of glTF, (x, z,
 // -y), and the vertex (1, 0, 0) of the synthetic model at key 1 of action 0), both calculated from the
 // descriptions. For CA-09 of slice 4, the bones of the glTF are also compared, at every key, with the pose of
-// Engine/Animation, which the export uses.
+// Engine/Animation, which the export uses. For CA-22 of slice 4, every texture with an alpha channel is cut
+// out, with holes or without (docs/specs/formatos/texturas-ozj-ozt.md, the correction of 2026-12-05).
 //
 // The code of cgltf is compiled in this file: Tests/CMakeLists.txt defines CGLTF_IMPLEMENTATION only here.
 // The code part of cgltf.h has no guard, so the header comes in only once, through GltfFile.hpp.
@@ -533,7 +534,7 @@ TEST_CASE(
     "asks for") {
     Model model;
     model.bones = {Bone(-1, false)};
-    model.materials = {Material("opaco.jpg"),    Material("recorte.tga"), Material("lados.tga"),
+    model.materials = {Material("opaco.jpg"),    Material("buracos.tga"), Material("lados.tga"),
                        Material("hid_fora.jpg"), Material("Opaco.jpg"),   Material("sem.jpg")};
     for (std::uint16_t material = 0; material < 6; ++material) {
         model.meshes.push_back(Triangle(material, 0));
@@ -586,13 +587,13 @@ TEST_CASE(
     CHECK(Decoded(gltf->materials[0].name) == "opaco.jpg");
     CHECK(gltf->materials[0].alpha_mode == cgltf_alpha_mode_opaque);
     CHECK_FALSE(gltf->materials[0].double_sided);
-    // With the cutout: the pixels below the alpha 0.25 are cut, and both sides show.
-    CHECK(gltf->materials[1].alpha_mode == cgltf_alpha_mode_mask);
-    CHECK(gltf->materials[1].alpha_cutoff == 0.25F);
-    CHECK(gltf->materials[1].double_sided);
-    // With alpha and without the cutout: opaque, and both sides show.
-    CHECK(gltf->materials[2].alpha_mode == cgltf_alpha_mode_opaque);
-    CHECK(gltf->materials[2].double_sided);
+    // With alpha, with holes or without: the pixels below the alpha 0.25 are cut, and both sides show.
+    for (std::size_t material = 1; material < 3; ++material) {
+        CAPTURE(material);
+        CHECK(gltf->materials[material].alpha_mode == cgltf_alpha_mode_mask);
+        CHECK(gltf->materials[material].alpha_cutoff == 0.25F);
+        CHECK(gltf->materials[material].double_sided);
+    }
     // The material left out is not there, and the next one shares the image of the first.
     CHECK(Decoded(gltf->materials[3].name) == "Opaco.jpg");
     CHECK(imageOf(3) == imageOf(0));
@@ -600,6 +601,34 @@ TEST_CASE(
     CHECK(Decoded(gltf->materials[4].name) == "sem.jpg");
     CHECK(gltf->materials[4].pbr_metallic_roughness.base_color_texture.texture == nullptr);
     CHECK_FALSE(gltf->materials[4].double_sided);
+}
+
+TEST_CASE("[0004-CA-22] the glTF cuts out at the alpha 0.25 every texture with an alpha channel, with holes "
+          "or without") {
+    Model model;
+    model.bones = {Bone(-1, false)};
+    model.materials = {Material("buracos.tga"), Material("inteira.tga"), Material("opaca.jpg")};
+    for (std::uint16_t material = 0; material < 3; ++material) {
+        model.meshes.push_back(Triangle(material, 0));
+    }
+    model = Checked(std::move(model));
+    GltfOptions options = OptionsFor(model, "holes");
+    // With holes; with an alpha channel and without holes, as a .OZT whose pixels are all opaque; and
+    // without an alpha channel, as a .OZJ.
+    options.textures = {TestTexture(2, 2, 10, true, true), TestTexture(2, 2, 50, true, false),
+                        TestTexture(2, 2, 90, false, false)};
+    options.textureOfMaterial = {std::size_t{0}, std::size_t{1}, std::size_t{2}};
+
+    const ReadGltf gltf(Exported(model, options).bytes);
+    REQUIRE(gltf->materials_count == 3);
+    for (std::size_t material = 0; material < 2; ++material) {
+        CAPTURE(material);
+        CHECK(gltf->materials[material].alpha_mode == cgltf_alpha_mode_mask);
+        CHECK(gltf->materials[material].alpha_cutoff == 0.25F);
+        CHECK(gltf->materials[material].double_sided);
+    }
+    CHECK(gltf->materials[2].alpha_mode == cgltf_alpha_mode_opaque);
+    CHECK_FALSE(gltf->materials[2].double_sided);
 }
 
 TEST_CASE("[0003-CA-13] the names keep their quotes, backslashes and bytes outside ASCII") {

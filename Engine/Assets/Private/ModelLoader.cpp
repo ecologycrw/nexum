@@ -24,7 +24,7 @@ constexpr core::Rgba8 kBlack{.r = 0, .g = 0, .b = 0, .a = 255};
 struct ReadTexture {
     core::Image image;
     bool hasAlpha = false;
-    bool cutout = false;
+    bool hasHoles = false;
 };
 
 // The texture of a material, as the worker left it.
@@ -87,7 +87,7 @@ struct ReadFiles {
     }
     foundNames.push_back(read.found);
     files.textures.push_back(ReadTexture{
-        .image = std::move(texture->image), .hasAlpha = texture->hasAlpha, .cutout = texture->cutout});
+        .image = std::move(texture->image), .hasAlpha = texture->hasAlpha, .hasHoles = texture->hasHoles});
     read.texture = files.textures.size() - 1;
     return {};
 }
@@ -265,12 +265,12 @@ struct ModelLoader::Inner {
                                      .found = std::move(read.found),
                                      .tried = std::move(read.tried),
                                      .hasAlpha = false,
-                                     .cutout = false};
+                                     .hasHoles = false};
             if (read.texture) {
                 const ReadTexture& texture = files.textures[*read.texture];
                 material.texture = loaded.textures[*read.texture];
                 material.hasAlpha = texture.hasAlpha;
-                material.cutout = texture.cutout;
+                material.hasHoles = texture.hasHoles;
             } else {
                 material.texture = *missing;
             }

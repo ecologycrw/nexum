@@ -201,7 +201,7 @@ TEST_CASE("[0003-CA-09] a .OZJ opens to the colors of its JPEG, from the top row
     CHECK(texture.original == TextureSize{24, 16});
     CHECK(texture.logical == TextureSize{32, 16});
     CHECK_FALSE(texture.hasAlpha);
-    CHECK_FALSE(texture.cutout);
+    CHECK_FALSE(texture.hasHoles);
     CHECK(MisplacedPixels(texture, SixColorAt, 1) == 0);
     // V = 0 is the top row: the first block of the file is at the top-left corner.
     CHECK(Near(texture.image.At(0, 0), ColorOf(kBlockLevels[0]), 1));
@@ -245,7 +245,7 @@ TEST_CASE("[0003-CA-09] the enlargement and the mark of a .OZJ give the results 
         CHECK(texture.logical == example.logical);
         CHECK(MisplacedPixels(
                   texture, [](std::uint32_t, std::uint32_t) { return Rgba8{178, 178, 178, 255}; }, 0) == 0);
-        CHECK_FALSE(texture.cutout);
+        CHECK_FALSE(texture.hasHoles);
     }
 
     // 1,025 × 10, without the mark and with a scale that is not 2 or 4.
@@ -265,7 +265,7 @@ TEST_CASE(
         const SourceTexture texture = Opened(file);
         CHECK(texture.image == expected.image);
         CHECK(texture.original == expected.original);
-        CHECK_FALSE(texture.cutout);
+        CHECK_FALSE(texture.hasHoles);
     }
     CHECK(Opened(WithMark(jpeg, 3)).logical == TextureSize{32, 16});
     CHECK(Opened(WithMark(jpeg, 2)).logical == TextureSize{16, 8});

@@ -132,7 +132,7 @@ void WriteCacheTexture(const fs::path& cache, std::string_view path, const Textu
 }
 
 // The textures of the cache of the tests: the skin in the folders one and two, with different pixels, and the
-// wing, with alpha and the cutout, only in the folder two.
+// wing, with alpha and holes, only in the folder two.
 [[nodiscard]] Texture SkinOfOne() {
     return TestTexture(2, 2, 10, false, false);
 }

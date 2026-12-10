@@ -1,5 +1,5 @@
 // The conversion of the textures (CA-10 of slice 3): each texture that a reading gives becomes the texture of
-// the engine with the same image and sizes, the alpha channel of its kind of file, its cutout, the conversion
+// the engine with the same image and sizes, the alpha channel of its kind of file, its holes, the conversion
 // version of the importer and the SHA-256 of the whole file, and is written and read back the same. The .OZT
 // of 2 × 2 is the one of the knowledge center (docs/specs/formatos/texturas-ozj-ozt.md, "Vetores"); the JPEG
 // is written by Tests/JpegWriter.hpp.
@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <initializer_list>
 #include <span>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -116,7 +117,7 @@ constexpr std::array<std::uint8_t, 4> kMarkOf4{'M', 'U', 'X', 4};
 }
 
 TEST_CASE("[0003-CA-10] the .OZT of 2 × 2 of the knowledge center becomes a texture of the engine of 332 "
-          "bytes, with an alpha channel and the cutout on") {
+          "bytes, with an alpha channel and holes") {
     const Bytes file = KnowledgeCenterTexture();
     const Texture texture = ConvertTexture(OpenedTga(file), Sha256Of(file));
     REQUIRE(texture.image.Width() == 2);
@@ -127,14 +128,14 @@ TEST_CASE("[0003-CA-10] the .OZT of 2 × 2 of the knowledge center becomes a tex
     CHECK(texture.original == TextureSize{2, 2});
     CHECK(texture.logical == TextureSize{2, 2});
     CHECK(texture.hasAlpha);
-    CHECK(texture.cutout);
+    CHECK(texture.hasHoles);
     CHECK(texture.conversionVersion == kConversionVersion);
     CHECK(nexum::core::ToString(texture.source) ==
           "d8318e93207d817224ebfe2d2dccd57b8360659bda0125074c3a9053e2cdbe62");
     CHECK(WrittenSize(texture) == 332);
 }
 
-TEST_CASE("[0003-CA-10] a .OZT whose pixels are all opaque keeps its alpha channel, without the cutout") {
+TEST_CASE("[0003-CA-10] a .OZT whose pixels are all opaque keeps its alpha channel, without holes") {
     const Bytes file = TgaFile(3, 2, kNoMark, Rgba8{10, 20, 30, 255});
     const Texture texture = ConvertTexture(OpenedTga(file), Sha256Of(file));
     REQUIRE(texture.image.Width() == 4);
@@ -145,7 +146,7 @@ TEST_CASE("[0003-CA-10] a .OZT whose pixels are all opaque keeps its alpha chann
     CHECK(texture.original == TextureSize{3, 2});
     CHECK(texture.logical == TextureSize{4, 2});
     CHECK(texture.hasAlpha);
-    CHECK_FALSE(texture.cutout);
+    CHECK_FALSE(texture.hasHoles);
     CHECK(texture.source == Sha256Of(file));
     // 316 bytes before the pixels, and 4 × 2 pixels of 4 bytes.
     CHECK(WrittenSize(texture) == 348);
@@ -162,10 +163,42 @@ TEST_CASE("[0003-CA-10] a .OZJ becomes a texture without an alpha channel, with 
     CHECK(texture.original == TextureSize{3, 2});
     CHECK(texture.logical == TextureSize{4, 2});
     CHECK_FALSE(texture.hasAlpha);
-    CHECK_FALSE(texture.cutout);
+    CHECK_FALSE(texture.hasHoles);
     CHECK(texture.conversionVersion == kConversionVersion);
     CHECK(texture.source == Sha256Of(file));
     CHECK(WrittenSize(texture) == 348);
+}
+
+// The SHA-256 of the whole file of the engine that the texture gives.
+[[nodiscard]] std::string WrittenDigest(const Texture& texture) {
+    const auto written = WriteTexture(texture);
+    REQUIRE(written.has_value());
+    return nexum::core::ToString(Sha256Of(*written));
+}
+
+// The mark of the low alphas changed its name in slice 4, from the cutout to the holes, and kept its bit
+// (decision 8 of the spec of slice 4). The SHA-256 of each file was taken from the conversion before the new
+// name, at commit 99ec8aa, so the caches written before stay valid. A new conversion version changes them, as
+// it changes every cache.
+TEST_CASE("[0004-CA-22] the mark of the holes keeps every byte of the cache written before its new name") {
+    SUBCASE("the .OZT of 2 × 2 of the knowledge center, with holes") {
+        const Bytes file = KnowledgeCenterTexture();
+        const Texture texture = ConvertTexture(OpenedTga(file), Sha256Of(file));
+        CHECK(texture.hasHoles);
+        CHECK(WrittenDigest(texture) == "a4b322dc2e684657e527723abebe5109662b9b4fa219a4d1041b8e85bf251310");
+    }
+    SUBCASE("a .OZT whose pixels are all opaque, without holes") {
+        const Bytes file = TgaFile(3, 2, kNoMark, Rgba8{10, 20, 30, 255});
+        const Texture texture = ConvertTexture(OpenedTga(file), Sha256Of(file));
+        CHECK_FALSE(texture.hasHoles);
+        CHECK(WrittenDigest(texture) == "b009300b637a0247df465d7a0b5a4123381624dd43680b1bbc6ce802a2e772a6");
+    }
+    SUBCASE("a .OZJ, without an alpha channel") {
+        const Bytes file = GrayJpegFile(3, 2);
+        const Texture texture = ConvertTexture(OpenedJpeg(file), Sha256Of(file));
+        CHECK_FALSE(texture.hasHoles);
+        CHECK(WrittenDigest(texture) == "9ea0f555d1446ef1ceeef094d984c8797a7c43a24a968ff4f37662abd7968a73");
+    }
 }
 
 TEST_CASE("[0003-CA-10] the size in the file and the logical size of a texture with the mark go to the "

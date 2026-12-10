@@ -185,12 +185,12 @@ template <typename Value, std::size_t Count>
     if (!options) {
         return tl::unexpected(options.error());
     }
-    const auto reserved = static_cast<std::uint16_t>(*options & ~(layout::kHasAlpha | layout::kCutout));
+    const auto reserved = static_cast<std::uint16_t>(*options & ~(layout::kHasAlpha | layout::kHasHoles));
     if (reserved != 0) {
         return MakeError("NexumTexture sets the reserved bits " + Hex(reserved, 4) + " of its options");
     }
     texture.hasAlpha = (*options & layout::kHasAlpha) != 0;
-    texture.cutout = (*options & layout::kCutout) != 0;
+    texture.hasHoles = (*options & layout::kHasHoles) != 0;
     return {};
 }
 

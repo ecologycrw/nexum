@@ -64,7 +64,7 @@ void WriteTextureEntry(ByteWriter& writer, const Texture& texture) {
     WriteText(writer, layout::kTextureKey);
     writer.Write(kTextureDataVersion);
     writer.Write(static_cast<std::uint16_t>((texture.hasAlpha ? layout::kHasAlpha : 0U) |
-                                            (texture.cutout ? layout::kCutout : 0U)));
+                                            (texture.hasHoles ? layout::kHasHoles : 0U)));
     writer.Write(texture.original.width);
     writer.Write(texture.original.height);
     writer.Write(texture.logical.width);

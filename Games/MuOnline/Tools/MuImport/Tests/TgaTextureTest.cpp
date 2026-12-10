@@ -1,7 +1,7 @@
 // The texture with transparency (CA-09 of slice 3), from docs/specs/formatos/texturas-ozj-ozt.md of the
 // knowledge center ("Estrutura", "Marcador MUX", "Sentido do U e do V", "Ler a imagem", "Aumentar até
 // potência de 2" and "Vetores"): the .OZT of 2 × 2 with its pixels and its four samples; the mark MUX and the
-// enlargement, with the seven examples of the knowledge center and the one of the plan; the cutout; the limit
+// enlargement, with the seven examples of the knowledge center and the one of the plan; the holes; the limit
 // of the sides; and each refusal with its exact reason, and whether the original game refuses it too.
 #include <array>
 #include <cmath>
@@ -159,7 +159,7 @@ TEST_CASE("[0003-CA-09] the .OZT of 2 × 2 of the knowledge center has 38 bytes 
 
 TEST_CASE(
     "[0003-CA-09] the .OZT of 2 × 2 opens to the pixels of the knowledge center, from the top row, with "
-    "the cutout on") {
+    "holes") {
     const SourceTexture texture = Opened(KnowledgeCenterTexture());
     REQUIRE(texture.image.Width() == 2);
     REQUIRE(texture.image.Height() == 2);
@@ -169,7 +169,7 @@ TEST_CASE(
     CHECK(texture.original == TextureSize{2, 2});
     CHECK(texture.logical == TextureSize{2, 2});
     CHECK(texture.hasAlpha);
-    CHECK(texture.cutout);
+    CHECK(texture.hasHoles);
 }
 
 TEST_CASE("[0003-CA-09] the four samples without filter of the .OZT of 2 × 2 are those of the knowledge "
@@ -221,7 +221,7 @@ TEST_CASE(
         CHECK(MisplacedPixels(texture, PlacePixel) == 0);
         // Every pixel is opaque, and the texture still has its alpha channel.
         CHECK(texture.hasAlpha);
-        CHECK_FALSE(texture.cutout);
+        CHECK_FALSE(texture.hasHoles);
     }
 
     // 1,025 × 10, without the mark and with a scale that is not 2 or 4.
@@ -247,26 +247,26 @@ TEST_CASE("[0003-CA-09] the image of the file stays in the top-left corner, with
     CHECK(MisplacedPixels(texture, pixelAt) == 0);
 }
 
-TEST_CASE("[0003-CA-09] the cutout turns on with an alpha from 0 to 63, and not with alphas from 64") {
-    CHECK(Opened(OnePixelFile(0)).cutout);
-    CHECK(Opened(OnePixelFile(1)).cutout);
-    CHECK(Opened(OnePixelFile(63)).cutout);
-    CHECK_FALSE(Opened(OnePixelFile(64)).cutout);
-    CHECK_FALSE(Opened(OnePixelFile(255)).cutout);
+TEST_CASE("[0003-CA-09] the texture has holes with an alpha from 0 to 63, and not with alphas from 64") {
+    CHECK(Opened(OnePixelFile(0)).hasHoles);
+    CHECK(Opened(OnePixelFile(1)).hasHoles);
+    CHECK(Opened(OnePixelFile(63)).hasHoles);
+    CHECK_FALSE(Opened(OnePixelFile(64)).hasHoles);
+    CHECK_FALSE(Opened(OnePixelFile(255)).hasHoles);
 
     // One pixel of 63 among opaque ones is enough.
     const auto onePixelOf63 = [](std::uint32_t x, std::uint32_t y) {
         return Rgba8{1, 2, 3, static_cast<std::uint8_t>(x == 2 && y == 1 ? 63 : 255)};
     };
-    CHECK(Opened(TgaFile(3, 2, kNoMark, onePixelOf63)).cutout);
+    CHECK(Opened(TgaFile(3, 2, kNoMark, onePixelOf63)).hasHoles);
 }
 
-TEST_CASE("[0003-CA-09] the transparent border does not turn the cutout on") {
+TEST_CASE("[0003-CA-09] the transparent border does not make holes") {
     // 3 × 2 opaque, enlarged to 4 × 2 with a column of alpha 0.
     const SourceTexture texture = Opened(TgaFile(3, 2));
     REQUIRE(texture.image.Width() == 4);
     CHECK(texture.image.At(3, 0).a == 0);
-    CHECK_FALSE(texture.cutout);
+    CHECK_FALSE(texture.hasHoles);
 }
 
 TEST_CASE("[0003-CA-09] each side goes from 1 to 1024 pixels, times the scale of the mark") {
@@ -340,7 +340,7 @@ TEST_CASE("[0003-CA-09] the prefix and the bytes after the pixels do not change 
         CHECK(texture.image == expected.image);
         CHECK(texture.original == expected.original);
         CHECK(texture.logical == expected.logical);
-        CHECK(texture.cutout == expected.cutout);
+        CHECK(texture.hasHoles == expected.hasHoles);
     }
 
     // The mark changes only the logical size: 2 × 2 with the scale 2 gives 1 × 1.
@@ -348,7 +348,7 @@ TEST_CASE("[0003-CA-09] the prefix and the bytes after the pixels do not change 
     CHECK(marked.image == expected.image);
     CHECK(marked.original == expected.original);
     CHECK(marked.logical == TextureSize{1, 1});
-    CHECK(marked.cutout);
+    CHECK(marked.hasHoles);
 }
 
 TEST_CASE("[0003-CA-09] a .OZT with an identification, a palette, another type or other bits per pixel is "

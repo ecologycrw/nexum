@@ -150,8 +150,8 @@ TextureResult<SourceTexture> OpenTgaTexture(std::span<const std::byte> file) {
                               .b = ByteAt(*pixels, at),
                               .a = ByteAt(*pixels, at + 3)};
             texture.image.At(x, y) = pixel;
-            if (pixel.a <= kLargestCutoutAlpha) {
-                texture.cutout = true;
+            if (pixel.a <= kLargestHoleAlpha) {
+                texture.hasHoles = true;
             }
             at += kBytesPerPixel;
         }

@@ -22,9 +22,10 @@
 //   that is not empty, at 10 keys per second, a speed only to check the model. When the dot product of two
 //   quaternions in a row is negative, the second changes its sign, so the turn goes the short way;
 // - the materials take the name of their texture. The images are PNG inside the file, which repeat and use
-//   the NEAREST filter. A texture with an alpha channel shows both sides of its triangles; with the cutout
-//   on, it cuts the pixels below the alpha 0.25; otherwise the material is opaque. Without a texture, the
-//   material goes without an image.
+//   the NEAREST filter. A texture with an alpha channel shows both sides of its triangles and cuts the
+//   pixels below the alpha 0.25, with holes or without (decision 8 of the spec of slice 4): glTF cannot cut
+//   and blend at once, and the cut is the closest to the game. A texture without an alpha channel is opaque.
+//   Without a texture, the material goes without an image.
 //
 // This part knows nothing of MU: which meshes stay out and which texture each material shows come from the
 // caller. The same model and the same options always give the same bytes.
@@ -44,7 +45,7 @@ namespace muimport::output {
 // check the model; the speed of each clip is data of the game (ADR 0037).
 inline constexpr double kGltfSecondsPerKey = 0.1;
 
-// The alpha below which a material with the cutout on cuts the pixel, from 0 to 1.
+// The alpha below which a material whose texture has an alpha channel cuts the pixel, from 0 to 1.
 inline constexpr float kGltfCutoutAlpha = 0.25F;
 
 struct GltfOptions {

@@ -368,7 +368,7 @@ template <typename Value>
             }
             material.texture = textureOf[*texture];
             material.doubleSided = image.hasAlpha;
-            material.cutout = image.cutout;
+            material.cutout = image.hasAlpha;
         }
         materialOf[source] = gltf.materials.size();
         gltf.materials.push_back(std::move(material));
