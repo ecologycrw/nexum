@@ -8,10 +8,14 @@ nexum_add_library(nexum_render
         Private/GpuBackend.cpp
         Private/GpuDevice.cpp
         Private/OffscreenTarget.cpp
+        Private/ShaderCode.cpp
         Private/TestCard.cpp
         Private/TextureStore.cpp
         Private/WindowTarget.cpp
     PUBLIC_DEPS Nexum::Core Nexum::Platform
     PRIVATE_DEPS SDL3::SDL3)
+
+# The shaders, compiled by the developer and embedded by Private/ShaderCode.cpp (ADR 0047).
+include("${CMAKE_CURRENT_SOURCE_DIR}/Shaders.cmake")
 
 add_subdirectory(Tests)

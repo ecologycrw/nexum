@@ -1,0 +1,72 @@
+# Compiles one shader of the engine to one format of SDL GPU and writes its bytes as a text .inc file, which
+# Private/ShaderCode.cpp embeds (docs/adr/0047-shaders-compilados-pelo-dev.md). The target nexum_render_shaders
+# (Shaders.cmake) runs it in script mode, once for each shader and format:
+#
+#   cmake -D SHADERCROSS=program -D SOURCE=Name.stage.hlsl -D STAGE=vertex|fragment -D FORMAT=SPIRV|DXIL|MSL
+#         -D WORK_FOLDER=folder -D OUTPUT=Name.stage.ending.inc -P WriteShader.cmake
+#
+# The .inc is written in WORK_FOLDER and then moved over OUTPUT in a single step, so a run that stops midway leaves
+# the old file or the new one whole, never half of one. WORK_FOLDER and OUTPUT must be on the same disk, as the
+# build folders of the presets are.
+
+foreach(name IN ITEMS SHADERCROSS SOURCE STAGE FORMAT WORK_FOLDER OUTPUT)
+    if(NOT DEFINED ${name} OR "${${name}}" STREQUAL "")
+        message(FATAL_ERROR "WriteShader.cmake needs -D ${name}=...")
+    endif()
+endforeach()
+
+if(NOT EXISTS "${SHADERCROSS}")
+    message(FATAL_ERROR
+        "The shader compiler is missing: ${SHADERCROSS}. Configuring the player build takes the shader tools out "
+        "of vcpkg_installed; configure a development preset again (windows-dev or linux-dev), which brings them "
+        "back from the vcpkg cache.")
+endif()
+
+get_filename_component(source_name "${SOURCE}" NAME)
+get_filename_component(include_folder "${SOURCE}" DIRECTORY)
+get_filename_component(text_name "${OUTPUT}" NAME)
+string(REGEX REPLACE "\\.inc$" "" compiled_name "${text_name}")
+set(compiled "${WORK_FOLDER}/${compiled_name}")
+set(text "${WORK_FOLDER}/${text_name}")
+file(MAKE_DIRECTORY "${WORK_FOLDER}")
+file(REMOVE "${compiled}" "${text}")
+
+execute_process(
+    COMMAND "${SHADERCROSS}" "${SOURCE}" --source HLSL --dest "${FORMAT}" --stage "${STAGE}" --entrypoint main
+            --include "${include_folder}" --output "${compiled}"
+    RESULT_VARIABLE result
+    OUTPUT_VARIABLE output
+    ERROR_VARIABLE output)
+if(NOT result EQUAL 0 OR NOT EXISTS "${compiled}")
+    message(FATAL_ERROR "shadercross could not compile ${source_name} to ${FORMAT} (${result}):\n${output}")
+endif()
+
+file(READ "${compiled}" hexadecimal HEX)
+if(hexadecimal STREQUAL "")
+    message(FATAL_ERROR "shadercross wrote an empty ${FORMAT} file for ${source_name}")
+endif()
+
+# Each byte in decimal, followed by a comma. Each pair of hexadecimal digits is marked with a ";" first and then
+# replaced by its value; a replaced byte ends with a ",", so a pair is only ever found at its own place.
+string(REGEX REPLACE "([0-9a-f][0-9a-f])" "\\1;" bytes "${hexadecimal}")
+set(digits 0 1 2 3 4 5 6 7 8 9 a b c d e f)
+foreach(high RANGE 15)
+    list(GET digits ${high} high_digit)
+    foreach(low RANGE 15)
+        list(GET digits ${low} low_digit)
+        math(EXPR value "${high} * 16 + ${low}")
+        string(REPLACE "${high_digit}${low_digit};" "${value}," bytes "${bytes}")
+    endforeach()
+endforeach()
+# 16 bytes on each line.
+string(REPEAT "[0-9]+," 16 line)
+string(REGEX REPLACE "(${line})" "\\1\n" bytes "${bytes}")
+if(NOT bytes MATCHES "\n$")
+    string(APPEND bytes "\n")
+endif()
+
+file(WRITE "${text}"
+    "// ${FORMAT} of ${source_name}, written by the target nexum_render_shaders. Do not edit: change the shader\n"
+    "// and run the target (docs/adr/0047-shaders-compilados-pelo-dev.md).\n"
+    "${bytes}")
+file(RENAME "${text}" "${OUTPUT}")
