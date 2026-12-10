@@ -95,6 +95,7 @@ Cada módulo segue o mesmo formato:
 |---|---|---|---|
 | `Engine/Core` | tipos básicos, `Result`, versão, `NEXUM_ASSERT`, handles geracionais e pools, a arena do quadro, a imagem RGBA, o FNV-1a de 64 bits, a matemática com os nomes da engine para a GLM, o SHA-256 e a leitura e a escrita de bytes com limites | `nexum_core` (`Nexum::Core`), `nexum_core_tests`, `nexum_core_assert_failure_program`, `nexum_core_assert_failure_tests`, o alvo de fuzzing `nexum_core_parse_version` | Engine |
 | `Engine/Time` | o relógio de ticks, os temporizadores de parede e de tick, o diagnóstico do laço e o relógio monotônico | `nexum_time` (`Nexum::Time`), `nexum_time_tests` | Engine |
+| `Engine/Jobs` | os workers (N = núcleos − 1, de 1 a 8), a fila de tarefas e a fila de conclusões, que a thread principal lê a cada quadro sem esperar | `nexum_jobs` (`Nexum::Jobs`), `nexum_jobs_tests` | Engine |
 | `Engine/Debug` | o log com categorias e níveis, a linha de log montada sem pedir memória (`LogLine`) e as marcações do profiler (o Tracy, opcional) | `nexum_debug` (`Nexum::Debug`), `nexum_debug_tests`, `nexum_debug_terminal_log_tests`, `nexum_debug_profiler_*` | Engine |
 | `Engine/Platform` | a fronteira com o SDL3 e o sistema operacional: a entrada pelos *main callbacks*, o vídeo, a janela, a espera precisa, a linha do terminal lida sem eco, o PNG em arquivo e na memória, a leitura e a escrita de um arquivo inteiro, o estado de um caminho e as falhas escritas como texto nos testes | `nexum_platform` (`Nexum::Platform`), `nexum_platform_tests`, `nexum_platform_file_bytes_allocation_tests`, `nexum_platform_hidden_line_program`, `nexum_platform_hidden_line_tests`, o alvo de fuzzing `nexum_platform_load_png` | Engine |
 | `Engine/Render` | a placa de vídeo pelo SDL GPU: o dispositivo e a escolha do backend, o alvo da janela, o alvo sem janela com a leitura dos pixels, as texturas por handle, a lista de cópias e o cartão de teste | `nexum_render` (`Nexum::Render`), `nexum_render_tests` | Engine |
@@ -119,7 +120,6 @@ Pastas que ainda não existem e quando entram:
 
 | Pasta | O que vai guardar | Marco |
 |---|---|---|
-| `Engine/Jobs` | workers | M1 |
 | `Games/MuOnline/Data` | só JSON próprio: os dados de animação e, no M7, o catálogo de sons, com as fontes ([ADR 0040](adr/0040-pasta-de-dados-do-modulo-mu.md)) | M1 |
 | `Engine/Animation`, `Engine/World` | esqueletos e clipes; a fachada sobre o EnTT | M1 (o `World`, na primeira fatia que precisar de entidades, no máximo no M4: [TD-0029](TECH_DEBT.md)) |
 | `Tools/Parity`, `Content/` | cenas de referência; conteúdo próprio de teste, sem nada do MuMain (o jogo convertido fica no cache, fora do Git: [ADR 0042](adr/0042-conversao-offline-pelo-dev.md)) | M3 |
