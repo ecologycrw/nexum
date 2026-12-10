@@ -8,7 +8,9 @@
 #
 #   cmake --build --preset windows-dev --target nexum_render_shaders
 #
-# The player build never has the target, and in the development build of macOS it only says where it runs.
+# The player build never has the target, and in the development build of macOS it only says where it runs. The test
+# nexum_render_shaders_match (Tests/CheckShaders.cmake) compiles the shaders again in the build folder and fails
+# while a .inc differs from its shader.
 
 set(NEXUM_SHADER_FOLDER "${CMAKE_CURRENT_LIST_DIR}/Private/Shaders")
 set(NEXUM_SHADER_WRITER "${CMAKE_CURRENT_LIST_DIR}/WriteShader.cmake")
@@ -27,18 +29,10 @@ function(nexum_shader_commands)
     cmake_parse_arguments(PARSE_ARGV 0 ARG "" "VARIABLE;WORK_FOLDER;OUTPUT_FOLDER" "")
     set(commands "")
     foreach(shader IN LISTS NEXUM_SHADERS)
-        if(shader MATCHES "\\.vert$")
-            set(stage vertex)
-        elseif(shader MATCHES "\\.frag$")
-            set(stage fragment)
-        else()
-            message(FATAL_ERROR "The shader ${shader} does not end with .vert or .frag")
-        endif()
         foreach(format ending IN ZIP_LISTS NEXUM_SHADER_FORMATS NEXUM_SHADER_ENDINGS)
             list(APPEND commands COMMAND "${CMAKE_COMMAND}"
                 -D "SHADERCROSS=${NEXUM_SHADERCROSS}"
                 -D "SOURCE=${NEXUM_SHADER_FOLDER}/${shader}.hlsl"
-                -D "STAGE=${stage}"
                 -D "FORMAT=${format}"
                 -D "WORK_FOLDER=${ARG_WORK_FOLDER}"
                 -D "OUTPUT=${ARG_OUTPUT_FOLDER}/${shader}.${ending}.inc"

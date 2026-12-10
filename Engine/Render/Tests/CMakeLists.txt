@@ -12,3 +12,38 @@ nexum_add_tests(nexum_render_tests
         TextureStoreTest.cpp
         WindowTargetTest.cpp
     DEPS Nexum::Render)
+
+# CA-05 of slice 4: each .inc file of Private/Shaders is the same, byte for byte, as what shadercross writes from its
+# shader now (CheckShaders.cmake, ADR 0047). The script compiles every shader again in the build folder, with the
+# writer of the target nexum_render_shaders (Shaders.cmake). SPIR-V and MSL are compared on Windows and Linux, and
+# DXIL only on Windows, the only system where DXC signs it and Direct3D 12 exists. The shader tools are only in the
+# development builds of Windows and Linux: in the development build of macOS, the test says it was skipped and CTest
+# counts it as skipped, never as passed. The player build has neither the tools nor the test.
+if(NEXUM_AUTHORING AND "shader-tools" IN_LIST VCPKG_MANIFEST_FEATURES)
+    if(WIN32)
+        set(compared_formats SPIRV DXIL MSL)
+    else()
+        set(compared_formats SPIRV MSL)
+    endif()
+    # Each list reaches the script as a single argument.
+    list(JOIN NEXUM_SHADERS "$<SEMICOLON>" shaders)
+    list(JOIN NEXUM_SHADER_FORMATS "$<SEMICOLON>" formats)
+    list(JOIN NEXUM_SHADER_ENDINGS "$<SEMICOLON>" endings)
+    list(JOIN compared_formats "$<SEMICOLON>" compared)
+    add_test(NAME nexum_render_shaders_match
+        COMMAND "${CMAKE_COMMAND}"
+            "-DSHADERCROSS=${NEXUM_SHADERCROSS}"
+            "-DWRITER=${NEXUM_SHADER_WRITER}"
+            "-DSHADER_FOLDER=${NEXUM_SHADER_FOLDER}"
+            "-DSHADERS=${shaders}"
+            "-DFORMATS=${formats}"
+            "-DENDINGS=${endings}"
+            "-DCOMPARED=${compared}"
+            "-DTEST_FOLDER=${CMAKE_CURRENT_BINARY_DIR}/shaders_match"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckShaders.cmake")
+elseif(NEXUM_AUTHORING)
+    add_test(NAME nexum_render_shaders_match
+        COMMAND "${CMAKE_COMMAND}" -E echo
+            "skipped: this build has no shader tools, which only the development builds of Windows and Linux have")
+    set_tests_properties(nexum_render_shaders_match PROPERTIES SKIP_REGULAR_EXPRESSION "skipped: ")
+endif()

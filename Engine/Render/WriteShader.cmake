@@ -1,19 +1,30 @@
 # Compiles one shader of the engine to one format of SDL GPU and writes its bytes as a text .inc file, which
 # Private/ShaderCode.cpp embeds (docs/adr/0047-shaders-compilados-pelo-dev.md). The target nexum_render_shaders
-# (Shaders.cmake) runs it in script mode, once for each shader and format:
+# (Shaders.cmake) and the test nexum_render_shaders_match (Tests/CheckShaders.cmake) run it in script mode, once for
+# each shader and format:
 #
-#   cmake -D SHADERCROSS=program -D SOURCE=Name.stage.hlsl -D STAGE=vertex|fragment -D FORMAT=SPIRV|DXIL|MSL
-#         -D WORK_FOLDER=folder -D OUTPUT=Name.stage.ending.inc -P WriteShader.cmake
+#   cmake -D SHADERCROSS=program -D SOURCE=Name.stage.hlsl -D FORMAT=SPIRV|DXIL|MSL -D WORK_FOLDER=folder
+#         -D OUTPUT=Name.stage.ending.inc -P WriteShader.cmake
+#
+# The stage is in the name of the shader: vert for the vertex shader and frag for the fragment shader.
 #
 # The .inc is written in WORK_FOLDER and then moved over OUTPUT in a single step, so a run that stops midway leaves
 # the old file or the new one whole, never half of one. WORK_FOLDER and OUTPUT must be on the same disk, as the
 # build folders of the presets are.
 
-foreach(name IN ITEMS SHADERCROSS SOURCE STAGE FORMAT WORK_FOLDER OUTPUT)
+foreach(name IN ITEMS SHADERCROSS SOURCE FORMAT WORK_FOLDER OUTPUT)
     if(NOT DEFINED ${name} OR "${${name}}" STREQUAL "")
         message(FATAL_ERROR "WriteShader.cmake needs -D ${name}=...")
     endif()
 endforeach()
+
+if(SOURCE MATCHES "\\.vert\\.hlsl$")
+    set(stage vertex)
+elseif(SOURCE MATCHES "\\.frag\\.hlsl$")
+    set(stage fragment)
+else()
+    message(FATAL_ERROR "The shader ${SOURCE} does not end with .vert.hlsl or .frag.hlsl")
+endif()
 
 if(NOT EXISTS "${SHADERCROSS}")
     message(FATAL_ERROR
@@ -32,7 +43,7 @@ file(MAKE_DIRECTORY "${WORK_FOLDER}")
 file(REMOVE "${compiled}" "${text}")
 
 execute_process(
-    COMMAND "${SHADERCROSS}" "${SOURCE}" --source HLSL --dest "${FORMAT}" --stage "${STAGE}" --entrypoint main
+    COMMAND "${SHADERCROSS}" "${SOURCE}" --source HLSL --dest "${FORMAT}" --stage "${stage}" --entrypoint main
             --include "${include_folder}" --output "${compiled}"
     RESULT_VARIABLE result
     OUTPUT_VARIABLE output
