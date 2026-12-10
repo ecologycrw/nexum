@@ -3,6 +3,7 @@ nexum_add_tests(nexum_platform_tests
         ApplicationTest.cpp
         FailureReportsTest.cpp
         FileBytesTest.cpp
+        FolderListingTest.cpp
         PathStatusTest.cpp
         PlatformInfoTest.cpp
         PngTest.cpp
@@ -24,6 +25,14 @@ nexum_add_tests(nexum_platform_file_bytes_allocation_tests
 nexum_add_tests(nexum_platform_sdl_memory_tests
     SOURCES SdlMemoryTest.cpp
     DEPS Nexum::Platform nexum_test_allocation_counter)
+
+# CA-06 of slice 4: the listing of a folder does not follow a symbolic link. On Windows, creating one needs a
+# privilege that an account may not have: the program then writes "skipped:", and CTest reports it as skipped, never
+# as passed (docs/CONVENTIONS.md, "Testes").
+nexum_add_tests(nexum_platform_link_tests
+    SOURCES FolderLinkTest.cpp
+    DEPS Nexum::Platform nexum_test_paths)
+set_tests_properties(nexum_platform_link_tests PROPERTIES SKIP_REGULAR_EXPRESSION "skipped: ")
 
 # A fuzz target for each reader of outside data: its seeds run here as a test on every system.
 nexum_add_fuzz_target(nexum_platform_load_png
