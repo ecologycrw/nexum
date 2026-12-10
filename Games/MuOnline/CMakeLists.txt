@@ -4,6 +4,7 @@
 nexum_add_library(MuOnline
     SOURCES
         Private/App/ClientOptions.cpp
+        Private/Assets/CacheNames.cpp
         Private/Foundation/FoundationScene.cpp
         Private/Foundation/FoundationScreen.cpp
         Private/Foundation/ProofScene.cpp
@@ -33,7 +34,7 @@ nexum_add_library(MuOnline
         Private/World/WorldEvent.cpp
         Private/World/WorldView.cpp
     PUBLIC_DEPS Nexum::Core Nexum::Debug Nexum::Net Nexum::Render Nexum::Time Nexum::GridRpg
-    PRIVATE_DEPS Nexum::Platform)
+    PRIVATE_DEPS Nexum::Assets Nexum::Platform)
 
 # The code that reads and writes every packet of OpenMU, generated from its XML files (third_party/openmu) at each
 # build, into the build folder (docs/adr/0034-packetgen-em-python-no-build.md). Each packet is a header of its own,

@@ -10,14 +10,13 @@
 #include <utility>
 #include <vector>
 
+#include "Mu/Assets/CacheNames.hpp"
 #include "Mu/Assets/MaterialTags.hpp"
-#include "MuImport/App/CacheNames.hpp"
 #include "MuImport/Output/ApproximateNormals.hpp"
 #include "MuImport/Output/GltfExport.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Texture.hpp"
-#include "Nexum/Core/Assert.hpp"
 
 namespace muimport::app {
 
@@ -25,11 +24,6 @@ namespace {
 
 namespace assets = nexum::assets;
 namespace core = nexum::core;
-
-constexpr std::string_view kModelsFolder = "models/";
-constexpr std::string_view kModelEnding = ".nxmodel";
-constexpr std::string_view kTexturesFolder = "textures/";
-constexpr std::string_view kTextureEnding = ".ktx2";
 
 constexpr std::string_view kWithoutImage = "the material goes without an image";
 
@@ -56,11 +50,6 @@ constexpr std::string_view kWithoutImage = "the material goes without an image";
            " out of the glTF.";
 }
 
-// Whether the name of a texture can be looked for in a folder of the cache without leaving it.
-[[nodiscard]] bool IsLookedFor(std::string_view texture) {
-    return texture.find_first_of("/\\:") == std::string_view::npos && texture != "." && texture != "..";
-}
-
 // "a", "a or b", "a, b or c".
 [[nodiscard]] std::string OneOf(const std::vector<std::string>& paths) {
     std::string text;
@@ -84,7 +73,7 @@ public:
     void Find(std::size_t material, std::string_view texture) {
         const std::string about =
             "the texture " + std::string(texture) + " of the material " + std::to_string(material);
-        if (!IsLookedFor(texture)) {
+        if (!mu::assets::CanLookForTexture(texture)) {
             m_result.lines.push_back("Warning: " + about +
                                      " is not looked for, because its name has \"/\", \"\\\" or \":\", or is "
                                      "\".\" or \"..\": " +
@@ -99,7 +88,7 @@ public:
         }
         std::vector<std::string> tried;
         for (const std::string& folder : m_folders) {
-            const std::string path = folder + "/" + SmallAsciiLetters(texture) + std::string(kTextureEnding);
+            const std::string path = mu::assets::TexturePathIn(folder, texture);
             if (TryPath(material, about, path)) {
                 return;
             }
@@ -172,25 +161,8 @@ void AddWarnings(const output::GltfFile& file, ModelExport& result) {
 
 } // namespace
 
-core::Result<std::string> ModelPathOf(std::string_view name) {
-    std::string path = std::string(kModelsFolder) + SmallAsciiLetters(name) + std::string(kModelEnding);
-    if (auto checked = assets::CheckCachePath(path, "the model " + path); !checked) {
-        return tl::unexpected(checked.error());
-    }
-    return path;
-}
-
-core::Result<std::string> TextureFolderPathOf(std::string_view name) {
-    std::string path = std::string(kTexturesFolder) + SmallAsciiLetters(name);
-    if (auto checked = assets::CheckCachePath(path, "the folder of textures " + path); !checked) {
-        return tl::unexpected(checked.error());
-    }
-    return path;
-}
-
 core::Result<ModelExport> ExportModel(const output::CacheFolder& cache, std::string_view model,
                                       std::span<const std::string> textureFolders) {
-    NEXUM_ASSERT(model.starts_with(kModelsFolder) && model.ends_with(kModelEnding));
     const auto bytes = cache.ReadResult(model, kLargestCacheModel);
     if (!bytes) {
         return tl::unexpected(bytes.error());
@@ -207,8 +179,7 @@ core::Result<ModelExport> ExportModel(const output::CacheFolder& cache, std::str
 
     ModelExport result;
     output::GltfOptions options;
-    options.name = std::string(
-        model.substr(kModelsFolder.size(), model.size() - kModelsFolder.size() - kModelEnding.size()));
+    options.name = std::string(mu::assets::ModelNameOf(model));
     options.leftOut = HiddenMeshes(*parsed);
     result.lines.push_back(HiddenLine(static_cast<std::size_t>(std::ranges::count(options.leftOut, true))));
     options.textureOfMaterial.resize(parsed->materials.size());

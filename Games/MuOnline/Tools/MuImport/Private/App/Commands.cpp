@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "Mu/Assets/CacheNames.hpp"
 #include "MuImport/App/Installation.hpp"
 #include "MuImport/App/InstallationCheck.hpp"
 #include "MuImport/App/InstallationFingerprint.hpp"
@@ -165,13 +166,13 @@ struct ExportPaths {
 // The paths, or the reason why a name does not make a path of the cache.
 [[nodiscard]] nexum::core::Result<ExportPaths> ExportPathsOf(const Options& options) {
     ExportPaths paths;
-    auto model = ModelPathOf(options.model);
+    auto model = mu::assets::ModelPathOf(options.model);
     if (!model) {
         return tl::unexpected(model.error());
     }
     paths.model = std::move(*model);
     for (const std::string& folder : options.textures) {
-        auto path = TextureFolderPathOf(folder);
+        auto path = mu::assets::TextureFolderPathOf(folder);
         if (!path) {
             return tl::unexpected(path.error());
         }
