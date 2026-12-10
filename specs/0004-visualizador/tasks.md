@@ -66,6 +66,7 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **2026-12-09, depois da T02:** "Em outra sessão (eu abro)" para a T03, e "Sim, ligue aqui" para o aviso automático da CI (Auto-fix) do PR #18, ligado na sessão da T02.
 - **2026-12-09, antes da T03:** depois do `/situacao`, "Sim, comece aqui". A T03 foi feita nesta sessão, aberta pelo dono. Para a trava `scripts/checks/`, o dono respondeu "Sim, pode mudar".
 - **2026-12-09, depois da T03:** "Nesta sessão" para a T04. Para a trava `tests/architecture/frame_allocations/`, o dono respondeu "Sim, pode mudar".
+- **2026-12-09, depois da T04:** "Em outra sessão (eu abro)" para a T05. O aviso automático da CI (Auto-fix) do PR #18 não foi ligado na sessão da T03 e da T04.
 - **2026-12-09, o ROADMAP:** o `/situacao` mostrou que a seção "Agora" do ROADMAP ainda dizia que a luz e os materiais eram provisórios, o que mudou com a revisão de 2026-12-06. O dono respondeu "pode arrumar aqui mesmo nessa sessão": a frase passou a dizer que eles seguem a central, só com a luz do corpo fixa até o M3.
 
 ## Bloqueios
