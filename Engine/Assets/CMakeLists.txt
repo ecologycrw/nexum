@@ -1,7 +1,8 @@
 # The formats of the cache that the engine writes and reads: the model, the texture and the index
-# (docs/adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md), and the VFS that finds the files of the game. The
-# module depends on the core and, inside, on Engine/Platform, which lists a folder and reads a file; it knows nothing
-# of any game (INV-03).
+# (docs/adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md), the VFS that finds the files of the game, and the
+# loading of a model in two phases: the reading on a worker (Engine/Jobs) and the sending to the GPU
+# (Engine/Render) within a budget of time of the frame (Engine/Time). Inside, it depends on Engine/Platform, which
+# lists a folder and reads a file. It knows nothing of any game (INV-03).
 nexum_add_library(nexum_assets
     ALIAS Nexum::Assets
     SOURCES
@@ -9,6 +10,7 @@ nexum_add_library(nexum_assets
         Private/CacheIndexRules.cpp
         Private/CacheIndexWriting.cpp
         Private/FolderSource.cpp
+        Private/ModelLoader.cpp
         Private/ModelReading.cpp
         Private/ModelRules.cpp
         Private/ModelWriting.cpp
@@ -17,7 +19,7 @@ nexum_add_library(nexum_assets
         Private/TextureRules.cpp
         Private/TextureWriting.cpp
         Private/Vfs.cpp
-    PUBLIC_DEPS Nexum::Core
+    PUBLIC_DEPS Nexum::Core Nexum::Jobs Nexum::Render Nexum::Time
     PRIVATE_DEPS Nexum::Platform)
 
 add_subdirectory(Tests)

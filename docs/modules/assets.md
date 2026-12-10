@@ -4,18 +4,19 @@
 
 ## Responsabilidade
 
-Os formatos do cache, que só a engine define: o modelo (`.nxmodel`), a textura (`.ktx2`) e o índice do cache (`cache.nxindex`), com a escrita e a leitura de cada um ([ADR 0044](../adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md)). A leitura confere o arquivo inteiro antes de devolver qualquer coisa. Cada recusa tem o motivo exato, e nenhuma pede mais memória do que os bytes que restam podem conter. O módulo não sabe o que é MU nem conhece os formatos originais. Quem converte os originais é o [muimport](muimport.md). Desde a fatia 4, o módulo também tem o VFS (`Vfs.hpp`), com a fonte de uma pasta (`FolderSource.hpp`), a única parte que abre arquivos, pelo [Platform](platform.md); esta página ganha a descrição dele no fim da fatia. A carga em segundo plano e os grupos de vida ainda não existem e chegam no M1.
+Os formatos do cache, que só a engine define: o modelo (`.nxmodel`), a textura (`.ktx2`) e o índice do cache (`cache.nxindex`), com a escrita e a leitura de cada um ([ADR 0044](../adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md)). A leitura confere o arquivo inteiro antes de devolver qualquer coisa. Cada recusa tem o motivo exato, e nenhuma pede mais memória do que os bytes que restam podem conter. O módulo não sabe o que é MU nem conhece os formatos originais. Quem converte os originais é o [muimport](muimport.md). Desde a fatia 4, o módulo também tem o VFS (`Vfs.hpp`), com a fonte de uma pasta (`FolderSource.hpp`), a única parte que abre arquivos, pelo [Platform](platform.md), e a carga de um modelo em duas fases (`ModelLoader.hpp`): um worker do [Jobs](../ARCHITECTURE.md) lê e confere o modelo e as texturas pelo VFS, e a thread principal os envia à placa pelo [Render](render.md), um pouco a cada quadro. Esta página ganha a descrição completa dos dois no fim da fatia. Os grupos de vida e a contagem de referências chegam com os mapas ([TD-0049](../TECH_DEBT.md)).
 
 ## Onde fica
 
 | Alvo do build | Camada | Papel |
 |---|---|---|
-| `nexum_assets` (`Nexum::Assets`) | Engine | biblioteca; liga só o `Nexum::Core` |
-| `nexum_assets_tests` | Engine | os testes dos três formatos |
+| `nexum_assets` (`Nexum::Assets`) | Engine | biblioteca; liga o `Nexum::Core` e, para a carga, o `Nexum::Jobs`, o `Nexum::Render` e o `Nexum::Time`; por dentro, o `Nexum::Platform` |
+| `nexum_assets_tests` | Engine | os testes dos três formatos e do VFS |
+| `nexum_assets_loading_tests` | Engine | os testes da carga, com os workers e a placa de vídeo |
 | `nexum_assets_allocation_tests` | Engine | as leituras sem pedir memória além do arquivo, com o contador de memória |
 | `nexum_assets_model`, `nexum_assets_texture` e `nexum_assets_cache_index` | Engine | os alvos de fuzzing das três leituras |
 
-Cabeçalhos públicos em `Engine/Assets/Public/Nexum/Assets/`: `Model.hpp`, `Texture.hpp` e `CacheIndex.hpp`.
+Cabeçalhos públicos em `Engine/Assets/Public/Nexum/Assets/`: `Model.hpp`, `Texture.hpp`, `CacheIndex.hpp`, `Vfs.hpp`, `FolderSource.hpp` e `ModelLoader.hpp`.
 
 ## Conceitos
 
@@ -108,9 +109,11 @@ Em `Engine/Assets/Tests/`:
 
 - **`nexum_assets_tests`:** `ModelTest.cpp`, `TextureTest.cpp` e `CacheIndexTest.cpp`. Cada formato tem os bytes fixos de um arquivo pequeno, iguais nos 3 sistemas e conferidos com uma conta feita à parte em Python (um modelo de 340 bytes, a textura de 2 × 2 com 332 bytes e um índice de 5 entradas com 396 bytes), a ida e a volta, e cada recusa com o motivo exato.
 - **`nexum_assets_allocation_tests`:** `ModelAllocationTest.cpp`, `TextureAllocationTest.cpp` e `CacheIndexAllocationTest.cpp`. Um arquivo pequeno que declara contagens enormes, ou uma imagem de 1 GiB num arquivo de 316 bytes, é recusado sem pedir a memória declarada. É um programa próprio, porque o contador troca as funções de memória do programa inteiro.
+- **`nexum_assets_loading_tests`:** `ModelLoaderTest.cpp`, a carga com os workers e a placa de vídeo de verdade (por software, na CI). Os arquivos lidos fora da thread principal; a leitura atrasada em 2 segundos, com os quadros seguindo no ritmo; o orçamento do quadro, com um envio por quadro no orçamento 0; o xadrez magenta da textura que falta; os arquivos cortados e inválidos recusados com o nome e o motivo; e a placa que recusa uma malha, com o que já foi enviado solto.
 - **O fuzzing:** `ModelFuzzTest.cpp`, `TextureFuzzTest.cpp` e `CacheIndexFuzzTest.cpp`, que leem qualquer sequência de bytes e, quando ela é válida, escrevem de novo e conferem os mesmos bytes. As sementes ficam em `FuzzSeeds/Model` (15), `FuzzSeeds/Texture` (18) e `FuzzSeeds/CacheIndex` (23), todas de conteúdo próprio.
 
 ## Itens provisórios
 
 - [TD-0042](../TECH_DEBT.md): as texturas em RGBA de 8 bits, sem a compressão BCn e sem mipmaps, até o M3.
 - [TD-0044](../TECH_DEBT.md): os alvos de fuzzing rodam 60 segundos na CI; a rodada de 1 hora por alvo acontece antes de o M1 fechar.
+- [TD-0049](../TECH_DEBT.md): a carga leva um modelo por vez, sem os grupos de vida e sem a contagem de referências, até o M3.
