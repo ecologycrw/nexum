@@ -1,0 +1,62 @@
+#pragma once
+
+// How the frame of a clip moves at each tick, and how the clip ends. The rules come from the knowledge center
+// (the spec of the animations, "2. O avanço e o modo de fim", and the spec of the models of the original,
+// `LockPositions`, "Na contagem do tempo", in the plan of slice 4, "Suficiência das descrições"):
+// - the frame is a key with a fraction: 2.5 is halfway from key 2 to key 3. Each tick adds the speed, in keys
+//   per tick. The original scales the speed by 25 ÷ FPS, at most 1, which is always 1 at the fixed tick of
+//   25 Hz (INV-05), so the speed is added as it is;
+// - a clip of one key or none does not move;
+// - a frame that ends the tick at 0 or below gets N − 1 more, N being the key count: a clip at 0 with a speed
+//   of 0 jumps to N − 1;
+// - a clip that stops at the end stays at N − 0.01 when the frame reaches N;
+// - a clip that repeats goes back by its period when the frame reaches it, keeping the fraction: the period
+//   is N, or N − 1 when the root keeps its X and Y. The lock of the root does not change a clip that stops at
+//   the end.
+//
+// The speed of each clip and how it ends are data of the game (ADR 0037): the model does not have them.
+
+#include <cstdint>
+
+namespace nexum::animation {
+
+// How a clip ends when its frame reaches the end.
+enum class ClipEnd : std::uint8_t {
+    // It goes back to the start and plays again.
+    Repeat,
+    // It stays just before the end, at N − 0.01.
+    StopAtEnd,
+};
+
+// What decides how the frame of a clip moves, besides the speed.
+struct ClipTiming {
+    // N, the keys of the clip.
+    std::uint16_t keyCount = 0;
+    // The root keeps its X and Y while the clip plays (nexum::assets::ModelClip::lockRootXY).
+    bool lockRootXY = false;
+    ClipEnd end = ClipEnd::Repeat;
+    // A clip that repeats already says that it finished when its frame is this many keys or less from the end
+    // of its period, without going back earlier. It is 0 except where the game wants to know it early.
+    float endNotice = 0.0F;
+};
+
+// The frame after one tick.
+struct FrameAdvance {
+    float frame = 0.0F;
+    // The frame reached the end in this tick: a clip that repeats went back to the start (or came within
+    // `endNotice` keys of it), and a clip that stops at the end would pass N and stayed at N − 0.01, which it
+    // says again at each tick that would pass N.
+    bool finished = false;
+    // The whole part of the frame plus the speed differs from that of the frame, counted before the frame
+    // goes back by the period or gets N − 1 more: the frame left the key it was on.
+    bool keyChanged = false;
+};
+
+// The period of a clip that repeats, in keys: N, or N − 1 when the root keeps its X and Y; at least 1.
+[[nodiscard]] std::uint16_t RepeatPeriod(std::uint16_t keyCount, bool lockRootXY) noexcept;
+
+// Moves the frame by one tick at `speed` keys per tick. The frame, the speed and `timing.endNotice` are
+// finite and not negative.
+[[nodiscard]] FrameAdvance AdvanceFrame(float frame, float speed, const ClipTiming& timing) noexcept;
+
+} // namespace nexum::animation

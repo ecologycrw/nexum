@@ -4,6 +4,7 @@
 nexum_add_library(nexum_animation
     ALIAS Nexum::Animation
     SOURCES
+        Private/FrameAdvance.cpp
         Private/KeyPose.cpp
         Private/Skeleton.cpp
     PUBLIC_DEPS Nexum::Assets Nexum::Core)
