@@ -3,7 +3,8 @@ nexum_add_tests(nexum_assets_tests
         CacheIndexTest.cpp
         ModelTest.cpp
         TextureTest.cpp
-    DEPS Nexum::Assets)
+        VfsTest.cpp
+    DEPS Nexum::Assets nexum_test_paths)
 
 # CA-08, CA-10 and CA-11 of slice 3: the reading never asks memory for more data than the bytes that are left can
 # hold. It is a test program of its own, because the allocation counter replaces the global allocation functions of

@@ -4,7 +4,7 @@
 
 ## Responsabilidade
 
-Os formatos do cache, que só a engine define: o modelo (`.nxmodel`), a textura (`.ktx2`) e o índice do cache (`cache.nxindex`), com a escrita e a leitura de cada um ([ADR 0044](../adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md)). A leitura confere o arquivo inteiro antes de devolver qualquer coisa. Cada recusa tem o motivo exato, e nenhuma pede mais memória do que os bytes que restam podem conter. O módulo não abre arquivo, não sabe o que é MU nem conhece os formatos originais. Quem converte os originais é o [muimport](muimport.md). O VFS, a carga em segundo plano e os grupos de vida ainda não existem e chegam no M1.
+Os formatos do cache, que só a engine define: o modelo (`.nxmodel`), a textura (`.ktx2`) e o índice do cache (`cache.nxindex`), com a escrita e a leitura de cada um ([ADR 0044](../adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md)). A leitura confere o arquivo inteiro antes de devolver qualquer coisa. Cada recusa tem o motivo exato, e nenhuma pede mais memória do que os bytes que restam podem conter. O módulo não sabe o que é MU nem conhece os formatos originais. Quem converte os originais é o [muimport](muimport.md). Desde a fatia 4, o módulo também tem o VFS (`Vfs.hpp`), com a fonte de uma pasta (`FolderSource.hpp`), a única parte que abre arquivos, pelo [Platform](platform.md); esta página ganha a descrição dele no fim da fatia. A carga em segundo plano e os grupos de vida ainda não existem e chegam no M1.
 
 ## Onde fica
 
@@ -98,7 +98,7 @@ Não se aplica: os três formatos são do próprio Nexum. O KTX 2.0 e o *Khronos
 ## Invariantes relevantes
 
 - **INV-03:** a linha vermelha. O módulo não tem nenhum nome do MU nem dos formatos originais. O primeiro byte de UTF-8 de dois bytes é também um código da rede, que a checagem `terms` recusa em hexadecimal e em binário. Ele fica escrito em binário (`Private/Text.cpp`), numa exceção da própria checagem, com o motivo (`scripts/checks/terms_exceptions.txt`, [P-0031](../PROPOSALS.md)).
-- **INV-08:** o jogo só vai abrir estes formatos, pelo VFS que vem no M1.
+- **INV-08:** o jogo só vai abrir estes formatos, pelo VFS.
 - **INV-12:** cada leitura confere o arquivo inteiro antes do uso, nunca pede memória além dos bytes que restam e passa por fuzzing.
 - **INV-14:** os erros voltam por valor (`Result`).
 
