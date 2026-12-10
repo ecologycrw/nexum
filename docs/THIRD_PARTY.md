@@ -32,6 +32,15 @@ Ficam numa opção (*feature*) do `vcpkg.json` e só entram no build quando ela 
 | Biblioteca | Licença | Opção do `vcpkg.json` | Para quê | Entra no jogo distribuído |
 |---|---|---|---|---|
 | `tracy` | BSD-3-Clause, BSD-2-Clause e MIT | `profiler` | o profiler, na versão 0.15.0, atrás do `Engine/Debug`. Entra só no build de desenvolvimento e só com `NEXUM_PROFILER=ON`, no modo "sob demanda", sem as ferramentas gráficas e sem o tratador de falhas. Aprovado pelo dono na fatia 0 | não |
+| `sdl3-shadercross` | Zlib | `shader-tools` | traduzir o HLSL dos shaders para SPIR-V, DXIL e MSL, na versão 3.0.0-preview2, de pré-lançamento. Só o programa `shadercross` é usado, pelo build de desenvolvimento do Windows e do Linux, e nenhum código do Nexum inclui a biblioteca ([ADR 0047](adr/0047-shaders-compilados-pelo-dev.md)) | não |
+| `directx-dxc` | NCSA (a licença do LLVM), e MIT num cabeçalho; o pacote traz também os termos de licença da Microsoft (veja abaixo) | `shader-tools` | o compilador de HLSL da Microsoft, que o `shadercross` usa, na versão v1.9.2609 (2026-09-29). O vcpkg instala o pacote pronto da Microsoft | não |
+| `spirv-cross` | Apache-2.0 | `shader-tools` | traduzir o SPIR-V para o MSL do macOS, dentro do `shadercross`, na versão 1.4.363.0 | não |
+
+**As ferramentas de shader** ficam só nos presets de desenvolvimento do Windows e do Linux de 64 bits, nunca no build de jogador nem no macOS, e nenhum arquivo delas entra no repositório ou no jogo: entram só os shaders compilados ([ADR 0047](adr/0047-shaders-compilados-pelo-dev.md)). As três foram aprovadas pelo dono com a spec da fatia 4 (decisão 2). As licenças foram lidas nos pacotes instalados pelo vcpkg e, no `directx-dxc`, também nos pacotes da Microsoft para o Windows e para o Linux, porque o vcpkg registra só a licença do LLVM:
+
+- **O `directx-dxc`:** a tabela de licenças das notas da versão, dentro do pacote, diz que a MIT vale para o `d3d12shader.h` e a licença do LLVM (NCSA), para todos os outros arquivos. O pacote traz também o arquivo `LICENSE-MS.txt`, com os termos de licença da Microsoft, que a tabela não atribui a nenhum arquivo. Esses termos se aceitam pelo uso, permitem o uso "solely for use on Windows" e proíbem a engenharia reversa e a redistribuição do pacote. O dono aceitou os termos, para o uso só como ferramenta do dev, na T05 da fatia 4 (2026-12-09). Desde a v1.9.2609, o compilador assina o DXIL com o validador interno e não usa mais o `dxil.dll`, que continua no pacote. A licença do LLVM lista ainda as dependências do build e dos testes do próprio DXC (o googletest, com a BSD-3-Clause, e um script do Autoconf, com a GPL-2.0 e a exceção do Autoconf), que não estão nos programas do pacote.
+- **Trazida pelo `spirv-cross`:** a `spirv-headers` 1.4.363.0, com a licença da Khronos, no estilo da MIT; a documentação dela usa a CC-BY-4.0. Ela não está no `vcpkg.json` e só entra com a opção `shader-tools`.
+- **O SDL3,** que o `sdl3-shadercross` também pede, já está na tabela de cima.
 
 ## Conteúdo de terceiros fora do vcpkg
 
@@ -44,7 +53,7 @@ Arquivos de outros projetos guardados no próprio repositório, cada um com a li
 
 Previstas pela spec (Apêndice D), cada uma na fatia que precisar dela. A licença é conferida na versão adotada antes de entrar. O dono de cada uma está no [ADR 0033](adr/0033-dono-de-cada-biblioteca-externa.md). O [ADR 0043](adr/0043-ferramentas-de-cada-jogo.md) só muda a pasta do `MuImport` nessa tabela, para `Games/MuOnline/Tools/MuImport`.
 
-- SDL_ttf e SDL_shadercross (zlib): texto e compilação de shaders. Entram no M1.
+- SDL_ttf (zlib): texto. Entra no M1.
 - KTX-Software (Apache 2.0) e stb_image: previstas para o importador, ficam de fora por enquanto. O Nexum escreve e lê só a parte do KTX2 de que precisa, e o JPEG é aberto pela `libjpeg-turbo` ([ADR 0044](adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md)).
 - meshoptimizer (MIT): o importador. Entra no M1.
 - Dear ImGui (MIT, ramo docking): o modo de autoria. Entra no M1.
@@ -63,4 +72,4 @@ Ainda **não aprovadas**: nenhuma está no `vcpkg.json` nem entra no build. As c
 
 Bibliotecas com licença GPL não entram no jogo distribuído.
 
-As ferramentas usadas só no desenvolvimento, como compiladores e analisadores, não entram no jogo e não ficam nesta lista. O servidor de teste também fica fora: a imagem `munique/openmu:0.10.1` do Docker (OpenMU, MIT) é só citada, pela impressão digital, em `tests/integration/openmu/compose.yaml`. O Docker a baixa no computador de quem testa, e ela nunca entra no repositório nem no jogo.
+As ferramentas usadas só no desenvolvimento, como compiladores e analisadores, não entram no jogo e só ficam nesta lista quando vêm pelo `vcpkg.json`, como as ferramentas de shader. O servidor de teste também fica fora: a imagem `munique/openmu:0.10.1` do Docker (OpenMU, MIT) é só citada, pela impressão digital, em `tests/integration/openmu/compose.yaml`. O Docker a baixa no computador de quem testa, e ela nunca entra no repositório nem no jogo.

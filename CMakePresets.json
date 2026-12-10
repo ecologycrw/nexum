@@ -25,6 +25,12 @@
       }
     },
     {
+      "name": "shader-tools",
+      "hidden": true,
+      "description": "The shader compiler of the developer (ADR 0047), only in the development builds of Windows and Linux; the player build never has it",
+      "cacheVariables": { "VCPKG_MANIFEST_FEATURES": "shader-tools" }
+    },
+    {
       "name": "windows-base",
       "hidden": true,
       "inherits": "base",
@@ -55,11 +61,11 @@
         "VCPKG_TARGET_TRIPLET": "arm64-osx"
       }
     },
-    { "name": "windows-dev", "displayName": "Windows (MSVC)", "inherits": "windows-base" },
+    { "name": "windows-dev", "displayName": "Windows (MSVC)", "inherits": ["windows-base", "shader-tools"] },
     {
       "name": "windows-asan",
       "displayName": "Windows (MSVC) with sanitizers",
-      "inherits": "windows-base",
+      "inherits": ["windows-base", "shader-tools"],
       "cacheVariables": { "NEXUM_SANITIZE": "ON" }
     },
     {
@@ -67,23 +73,23 @@
       "displayName": "Windows (MSVC), player build",
       "inherits": ["player", "windows-base"]
     },
-    { "name": "linux-dev", "displayName": "Linux (Clang)", "inherits": "linux-base" },
+    { "name": "linux-dev", "displayName": "Linux (Clang)", "inherits": ["linux-base", "shader-tools"] },
     {
       "name": "linux-gcc-dev",
       "displayName": "Linux (GCC)",
-      "inherits": "linux-base",
+      "inherits": ["linux-base", "shader-tools"],
       "cacheVariables": { "CMAKE_CXX_COMPILER": "g++" }
     },
     {
       "name": "linux-asan",
       "displayName": "Linux (Clang) with sanitizers",
-      "inherits": "linux-base",
+      "inherits": ["linux-base", "shader-tools"],
       "cacheVariables": { "NEXUM_SANITIZE": "ON" }
     },
     {
       "name": "linux-fuzz",
       "displayName": "Linux (Clang) with libFuzzer",
-      "inherits": "linux-base",
+      "inherits": ["linux-base", "shader-tools"],
       "cacheVariables": { "NEXUM_FUZZING": "ON" }
     },
     {

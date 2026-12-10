@@ -31,6 +31,14 @@
           "features": ["on-demand"]
         }
       ]
+    },
+    "shader-tools": {
+      "description": "The shader compiler of the developer (ADR 0047), never in the player build; turned on by the development presets of Windows and Linux, the only systems where vcpkg has DXC",
+      "dependencies": [
+        { "name": "sdl3-shadercross", "platform": "windows | (linux & x64)" },
+        { "name": "directx-dxc", "platform": "windows | (linux & x64)" },
+        { "name": "spirv-cross", "platform": "windows | (linux & x64)" }
+      ]
     }
   }
 }
