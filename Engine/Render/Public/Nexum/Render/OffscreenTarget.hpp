@@ -25,10 +25,14 @@ class OffscreenTarget {
 public:
     static constexpr std::uint32_t kMaxSide = kMaxTextureSide;
 
-    // How many frames may wait for the GPU at once, as with a window. Drawing or clearing first waits for the
-    // GPU to finish the oldest of them. Without the limit, a loop that draws faster than the GPU piles up
-    // frames, and SDL asks for memory for each frame beyond the ones it keeps ready (INV-13).
-    static constexpr std::size_t kFramesInFlight = 2;
+    // How many frames may wait for the GPU at once. Drawing or clearing first waits for the GPU to finish the
+    // oldest of them. Without the limit, a loop that draws faster than the GPU piles up frames, and SDL asks
+    // for memory for each frame beyond the ones it keeps ready (INV-13). One frame, and not the two of a
+    // window, because SDL takes a finished command buffer back only when the next one is submitted: with two
+    // frames it sometimes needs a third buffer, depending on the speed of the GPU, and on Metal the first use
+    // of a buffer asks for memory, even long after the warm-up. With one frame, SDL uses the same two buffers
+    // in turn.
+    static constexpr std::size_t kFramesInFlight = 1;
 
     [[nodiscard]] static core::Result<OffscreenTarget> Create(GpuDevice& device, TargetSize size);
 
