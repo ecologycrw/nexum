@@ -1,7 +1,10 @@
 #include "Mu/Assets/CacheNames.hpp"
 
+#include <cstddef>
+#include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Core/Assert.hpp"
@@ -56,6 +59,14 @@ nexum::core::Result<std::string> TextureFolderPathOf(std::string_view name) {
     return path;
 }
 
+std::string TextureFolderOfModel(std::string_view name) {
+    const std::size_t slash = name.rfind('/');
+    if (slash == std::string_view::npos) {
+        return std::string(kTexturesFolder.substr(0, kTexturesFolder.size() - 1));
+    }
+    return std::string(kTexturesFolder) + SmallAsciiLetters(name.substr(0, slash));
+}
+
 bool CanLookForTexture(std::string_view texture) {
     return texture.find_first_of("/\\:") == std::string_view::npos && texture != "." && texture != "..";
 }
@@ -63,6 +74,18 @@ bool CanLookForTexture(std::string_view texture) {
 std::string TexturePathIn(std::string_view folder, std::string_view texture) {
     NEXUM_ASSERT(CanLookForTexture(texture));
     return std::string(folder) + "/" + SmallAsciiLetters(texture) + std::string(kTextureEnding);
+}
+
+std::vector<std::string> TexturePathsIn(std::span<const std::string> folders, std::string_view texture) {
+    std::vector<std::string> paths;
+    if (!CanLookForTexture(texture)) {
+        return paths;
+    }
+    paths.reserve(folders.size());
+    for (const std::string& folder : folders) {
+        paths.push_back(TexturePathIn(folder, texture));
+    }
+    return paths;
 }
 
 } // namespace mu::assets

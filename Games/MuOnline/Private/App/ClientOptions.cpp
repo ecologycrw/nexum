@@ -11,6 +11,7 @@
 #include <system_error>
 #include <utility>
 
+#include "Mu/Assets/CacheNames.hpp"
 #include "Mu/Protocol/Dialect.hpp"
 #include "Mu/Protocol/LoginMessage.hpp"
 #include "Mu/Recording/Recording.hpp"
@@ -33,18 +34,30 @@ constexpr std::string_view kWorldSeconds = "--world-seconds";
 constexpr std::string_view kRecord = "--record";
 constexpr std::string_view kServerVersion = "--server-version";
 constexpr std::string_view kReplay = "--replay";
+constexpr std::string_view kAuthoring = "--authoring";
+constexpr std::string_view kCache = "--cache";
+constexpr std::string_view kModel = "--model";
+constexpr std::string_view kTextures = "--textures";
 
 // The options the player build refuses (INV-19).
-constexpr std::array<std::string_view, 4> kDevelopmentOnly{kCapture, kRecord, kServerVersion, kReplay};
+constexpr std::array<std::string_view, 8> kDevelopmentOnly{kCapture,   kRecord, kServerVersion, kReplay,
+                                                           kAuthoring, kCache,  kModel,         kTextures};
 
 constexpr std::string_view kDevelopmentUsage =
     "Usage: MuClient [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--connect HOST:PORT --account NAME [--server ID] [--character NAME]\n"
     "                 [--world-seconds N] [--record FILE.mucap [--server-version TEXT]]]\n"
     "       MuClient --replay FILE.mucap [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
+    "       MuClient --authoring --cache FOLDER --model NAME [--textures NAME]... [--frames N]\n"
+    "                [--gpu-driver vulkan|direct3d12|metal]\n"
     "       MuClient --capture FILE.png [--gpu-driver vulkan|direct3d12|metal]\n"
     "       MuClient --version\n"
-    "With --connect, the password of the account is typed in the terminal, and it does not show.\n";
+    "With --connect, the password of the account is typed in the terminal, and it does not show.\n"
+    "With --authoring, NAME is a path in the cache without its first folder, such as monster/monster01 for "
+    "the\n"
+    "model and monster for the textures; without --textures, the textures are looked for in the folder of "
+    "the\n"
+    "model.\n";
 constexpr std::string_view kPlayerUsage =
     "Usage: MuClient [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--connect HOST:PORT --account NAME [--server ID] [--character NAME]\n"
@@ -140,6 +153,26 @@ template <typename Number>
                            "'");
 }
 
+[[nodiscard]] core::Result<std::string> ParseCachePath(std::string_view text) {
+    if (text.empty()) {
+        return core::MakeError("--cache needs the path of the folder of the cache");
+    }
+    return std::string(text);
+}
+
+// The name of a model, as the export of the importer takes it. A name that ends with "/" names a folder,
+// which the path of the model would hide (models/monster/.nxmodel).
+[[nodiscard]] core::Result<std::string> ParseModel(std::string_view text) {
+    if (text.empty() || text.ends_with('/')) {
+        return core::MakeError("--model needs the name of a model, such as monster/monster01, not '" +
+                               std::string(text) + "'");
+    }
+    if (auto path = assets::ModelPathOf(text); !path) {
+        return core::MakeError("--model needs the name of a model in the cache: " + path.error().message);
+    }
+    return std::string(text);
+}
+
 [[nodiscard]] core::Error GivenTwice(std::string_view option) {
     return core::Error{std::string(option) + " was given twice"};
 }
@@ -203,13 +236,32 @@ template <typename Value, typename Parse>
     return ReadOnce(options.replayPath, kReplay, [&] { return ParseRecordingPath(kReplay, value); });
 }
 
+[[nodiscard]] core::Result<void> ReadCache(std::string_view value, ClientOptions& options) {
+    return ReadOnce(options.cachePath, kCache, [&] { return ParseCachePath(value); });
+}
+
+[[nodiscard]] core::Result<void> ReadModel(std::string_view value, ClientOptions& options) {
+    return ReadOnce(options.model, kModel, [&] { return ParseModel(value); });
+}
+
+// Each --textures adds a folder, after those given before it.
+[[nodiscard]] core::Result<void> ReadTextures(std::string_view value, ClientOptions& options) {
+    auto path = assets::TextureFolderPathOf(value);
+    if (!path) {
+        return core::MakeError("--textures needs the name of a folder of textures in the cache: " +
+                               path.error().message);
+    }
+    options.textureFolders.push_back(std::move(*path));
+    return {};
+}
+
 // An option that takes one value, and the function that reads it.
 struct ValueOption {
     std::string_view name;
     core::Result<void> (*read)(std::string_view value, ClientOptions& options);
 };
 
-constexpr std::array<ValueOption, 11> kValueOptions{{
+constexpr std::array<ValueOption, 14> kValueOptions{{
     {.name = kFrames, .read = ReadFrames},
     {.name = kGpuDriver, .read = ReadGpuDriver},
     {.name = kCapture, .read = ReadCapture},
@@ -221,15 +273,22 @@ constexpr std::array<ValueOption, 11> kValueOptions{{
     {.name = kRecord, .read = ReadRecord},
     {.name = kServerVersion, .read = ReadServerVersion},
     {.name = kReplay, .read = ReadReplay},
+    {.name = kCache, .read = ReadCache},
+    {.name = kModel, .read = ReadModel},
+    {.name = kTextures, .read = ReadTextures},
 }};
 
-// The option of this build with this name, before its value is read.
+// The option of this build with this name, before its value is read: null for --authoring, the only option
+// that takes no value.
 [[nodiscard]] core::Result<const ValueOption*> FindOption(std::string_view option, BuildKind build) {
     if (option == kVersion) {
         return core::MakeError("--version comes alone, without other options");
     }
     if (build == BuildKind::Player && std::ranges::find(kDevelopmentOnly, option) != kDevelopmentOnly.end()) {
         return core::MakeError(std::string(option) + " exists only in the development build");
+    }
+    if (option == kAuthoring) {
+        return static_cast<const ValueOption*>(nullptr);
     }
     const auto known = std::ranges::find(kValueOptions, option, &ValueOption::name);
     if (known == kValueOptions.end()) {
@@ -262,8 +321,52 @@ constexpr std::array<ValueOption, 11> kValueOptions{{
     return {};
 }
 
+// The model viewer reads only the cache, without a server, and draws in a window. The network of the
+// authoring mode arrives with the second part of M2.
+[[nodiscard]] core::Result<void> CheckAuthoring(const ClientOptions& options) {
+    if (!options.authoring) {
+        const std::array<std::pair<bool, std::string_view>, 3> viewerOptions{{
+            {options.cachePath.has_value(), kCache},
+            {options.model.has_value(), kModel},
+            {!options.textureFolders.empty(), kTextures},
+        }};
+        for (const auto& [given, name] : viewerOptions) {
+            if (given) {
+                return core::MakeError(std::string(name) + " comes with --authoring, the model viewer");
+            }
+        }
+        return {};
+    }
+    const std::array<std::pair<bool, std::string_view>, 3> withoutServer{{
+        {options.connectServer.has_value(), kConnect},
+        {options.replayPath.has_value(), kReplay},
+        {options.recordPath.has_value(), kRecord},
+    }};
+    for (const auto& [given, name] : withoutServer) {
+        if (given) {
+            return core::MakeError(
+                "--authoring opens the model viewer without a server, so it comes without " +
+                std::string(name));
+        }
+    }
+    if (options.capturePath) {
+        return core::MakeError(
+            "--authoring opens the model viewer in a window, so it comes without --capture");
+    }
+    if (!options.cachePath) {
+        return core::MakeError("--authoring needs --cache, the folder of the converted cache");
+    }
+    if (!options.model) {
+        return core::MakeError("--authoring needs --model, the name of the model in the cache");
+    }
+    return {};
+}
+
 // The options that only make sense together, or never together.
 [[nodiscard]] core::Result<void> CheckTogether(const ClientOptions& options) {
+    if (auto authoring = CheckAuthoring(options); !authoring) {
+        return authoring;
+    }
     if (auto replay = CheckReplay(options); !replay) {
         return replay;
     }
@@ -315,6 +418,13 @@ core::Result<ClientOptions> ParseClientOptions(std::span<const std::string_view>
         auto option = FindOption(name, build);
         if (!option) {
             return tl::unexpected(option.error());
+        }
+        if (*option == nullptr) {
+            if (options.authoring) {
+                return tl::unexpected(GivenTwice(name));
+            }
+            options.authoring = true;
+            continue;
         }
         if (index + 1 == given.size()) {
             return core::MakeError(std::string(name) + " needs a value");

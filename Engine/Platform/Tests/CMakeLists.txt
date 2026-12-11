@@ -22,9 +22,9 @@ nexum_add_tests(nexum_platform_file_bytes_allocation_tests
     DEPS Nexum::Platform nexum_test_allocation_counter nexum_test_paths)
 
 # CA-04 of slice 4: the allocation counter also sees the memory that SDL asks for. A test program of its own, for
-# the same reason.
+# the same reason. CA-15: the title the window already has asks for no memory.
 nexum_add_tests(nexum_platform_sdl_memory_tests
-    SOURCES SdlMemoryTest.cpp
+    SOURCES SdlMemoryTest.cpp WindowTitleAllocationTest.cpp
     DEPS Nexum::Platform nexum_test_allocation_counter)
 
 # CA-06 of slice 4: the listing of a folder does not follow a symbolic link. On Windows, creating one needs a

@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <cstddef>
 #include <initializer_list>
 #include <string>
 #include <string_view>
@@ -338,6 +339,123 @@ TEST_CASE("[0002-CA-08] the player build refuses --record, --server-version and 
     const std::string_view development = ClientUsage(BuildKind::Development);
     CHECK(development.find("[--record FILE.mucap [--server-version TEXT]]") != std::string_view::npos);
     CHECK(development.find("MuClient --replay FILE.mucap") != std::string_view::npos);
+}
+
+TEST_CASE(
+    "[0004-CA-15] --authoring opens the model viewer of --model from --cache, with the folders of --textures "
+    "in their order") {
+    const auto viewer = Parse({"--authoring", "--cache", "cache/mu", "--model", "Monster/Monster01"});
+    REQUIRE(viewer.has_value());
+    CHECK(viewer->authoring);
+    CHECK(viewer->cachePath == "cache/mu");
+    CHECK(viewer->model == "Monster/Monster01");
+    CHECK(viewer->textureFolders.empty());
+    CHECK_FALSE(viewer->Online());
+    CHECK_FALSE(Parse({})->authoring);
+
+    const auto folders =
+        Parse({"--textures", "Monster", "--frames", "120", "--model", "item/wing01", "--textures",
+               "Item/Texture", "--authoring", "--gpu-driver", "vulkan", "--cache", "c"});
+    REQUIRE(folders.has_value());
+    CHECK(folders->textureFolders == std::vector<std::string>{"textures/monster", "textures/item/texture"});
+    CHECK(folders->frameLimit == 120U);
+    CHECK(folders->gpuBackend == GpuBackend::Vulkan);
+    // The same folder twice is looked for twice, which changes nothing.
+    CHECK(Parse({"--authoring", "--cache", "c", "--model", "m", "--textures", "a", "--textures", "a"})
+              ->textureFolders.size() == 2);
+}
+
+TEST_CASE("[0004-CA-15] --model and --textures take names that make paths of the cache, and --cache a path") {
+    const auto modelNamed = [](std::string_view name) {
+        return Parse({"--authoring", "--cache", "c", "--model", name});
+    };
+    CHECK(ErrorOf(modelNamed("../m")) == "--model needs the name of a model in the cache: the model "
+                                         "models/../m.nxmodel has the part .. at its "
+                                         "byte 7");
+    CHECK(ErrorOf(modelNamed("c:/m")) == "--model needs the name of a model in the cache: the model "
+                                         "models/c:/m.nxmodel has the character : at "
+                                         "its byte 8");
+    CHECK(ErrorOf(modelNamed("")) == "--model needs the name of a model, such as monster/monster01, not ''");
+    CHECK(ErrorOf(modelNamed("monster/")) ==
+          "--model needs the name of a model, such as monster/monster01, not 'monster/'");
+    CHECK(modelNamed("player")->model == "player");
+
+    // The viewer, with one more option after it.
+    const auto viewerWith = [](std::string_view option, std::string_view value) {
+        return Parse({"--authoring", "--cache", "c", "--model", "m", option, value});
+    };
+    CHECK(ErrorOf(viewerWith("--textures", "..")) == "--textures needs the name of a folder of textures in "
+                                                     "the cache: the folder of textures textures/.. has "
+                                                     "the part .. at its byte 9");
+    CHECK(ErrorOf(viewerWith("--textures", "")) == "--textures needs the name of a folder of textures in the "
+                                                   "cache: the folder of textures textures/ has "
+                                                   "an empty part at its byte 9");
+    CHECK(ErrorOf(Parse({"--authoring", "--model", "m", "--cache", ""})) ==
+          "--cache needs the path of the folder of the cache");
+
+    CHECK(ErrorOf(viewerWith("--model", "n")) == "--model was given twice");
+    CHECK(ErrorOf(viewerWith("--cache", "d")) == "--cache was given twice");
+    CHECK(ErrorOf(Parse({"--authoring", "--authoring", "--cache", "c", "--model", "m"})) ==
+          "--authoring was given twice");
+    CHECK(ErrorOf(Parse({"--authoring", "--cache", "c", "--model"})) == "--model needs a value");
+    CHECK(ErrorOf(Parse({"--authoring", "--cache", "c", "--model", "m", "--textures"})) ==
+          "--textures needs a value");
+}
+
+TEST_CASE(
+    "[0004-CA-15] --authoring needs --cache and --model, and they and --textures come with --authoring") {
+    CHECK(ErrorOf(Parse({"--authoring"})) == "--authoring needs --cache, the folder of the converted cache");
+    CHECK(ErrorOf(Parse({"--authoring", "--model", "m"})) ==
+          "--authoring needs --cache, the folder of the converted cache");
+    CHECK(ErrorOf(Parse({"--authoring", "--cache", "c", "--textures", "t"})) ==
+          "--authoring needs --model, the name of the model in the cache");
+    CHECK(ErrorOf(Parse({"--cache", "c", "--model", "m"})) ==
+          "--cache comes with --authoring, the model viewer");
+    CHECK(ErrorOf(Parse({"--model", "m"})) == "--model comes with --authoring, the model viewer");
+    CHECK(ErrorOf(Parse({"--textures", "t", "--frames", "3"})) ==
+          "--textures comes with --authoring, the model viewer");
+}
+
+TEST_CASE("[0004-CA-15] --authoring comes without --connect, --replay, --record and --capture") {
+    const std::vector<std::vector<std::string_view>> others{
+        {"--connect", "127.0.0.1:44406", "--account", "test0"},
+        {"--replay", "a.mucap"},
+        {"--connect", "127.0.0.1:44406", "--account", "test0", "--record", "a.mucap"},
+        {"--record", "a.mucap"},
+    };
+    const std::vector<std::string_view> named{"--connect", "--replay", "--connect", "--record"};
+    for (std::size_t index = 0; index < others.size(); ++index) {
+        CAPTURE(others[index].front());
+        std::vector<std::string_view> arguments{"MuClient", "--authoring", "--cache", "c", "--model", "m"};
+        arguments.insert(arguments.end(), others[index].begin(), others[index].end());
+        CHECK(ErrorOf(ParseClientOptions(arguments, BuildKind::Development)) ==
+              "--authoring opens the model viewer without a server, so it comes without " +
+                  std::string(named[index]));
+    }
+    CHECK(ErrorOf(Parse({"--authoring", "--cache", "c", "--model", "m", "--capture", "a.png"})) ==
+          "--authoring opens the model viewer in a window, so it comes without --capture");
+    // The viewer is named before the options it is missing.
+    CHECK(ErrorOf(Parse({"--authoring", "--replay", "a.mucap"})) ==
+          "--authoring opens the model viewer without a server, so it comes without --replay");
+}
+
+TEST_CASE(
+    "[0004-CA-15] the player build refuses --authoring, --cache, --model and --textures, and its usage has "
+    "none of them") {
+    for (const std::string_view option : {"--authoring", "--cache", "--model", "--textures"}) {
+        CAPTURE(option);
+        const std::string refused = std::string(option) + " exists only in the development build";
+        CHECK(ErrorOf(Parse({option, "a"}, BuildKind::Player)) == refused);
+        CHECK(ErrorOf(Parse({option}, BuildKind::Player)) == refused);
+        CHECK(ErrorOf(Parse({"--frames", "3", option, "a"}, BuildKind::Player)) == refused);
+        CHECK(ClientUsage(BuildKind::Player).find(option) == std::string_view::npos);
+    }
+    CHECK(ErrorOf(Parse({"--authoring", "--cache", "c", "--model", "m"}, BuildKind::Player)) ==
+          "--authoring exists only in the development build");
+
+    const std::string_view development = ClientUsage(BuildKind::Development);
+    CHECK(development.find("MuClient --authoring --cache FOLDER --model NAME [--textures NAME]...") !=
+          std::string_view::npos);
 }
 
 TEST_CASE(

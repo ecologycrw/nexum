@@ -8,11 +8,11 @@ nexum_add_program(MuClient
     DEPS MuOnline Nexum::Platform)
 
 # The player build never carries the authoring mode (INV-19). NEXUM_AUTHORING comes from the preset. The capture
-# of the proof scene (--capture, CA-07), and the recording and the replay of a session (--record and --replay, CA-08
-# of slice 2), are compiled only into the development build.
+# of the proof scene (--capture, CA-07), the recording and the replay of a session (--record and --replay, CA-08
+# of slice 2), and the model viewer (--authoring, CA-15 of slice 4) are compiled only into the development build.
 target_compile_definitions(MuClient PRIVATE NEXUM_AUTHORING_ENABLED=$<BOOL:${NEXUM_AUTHORING}>)
 if(NEXUM_AUTHORING)
-    target_sources(MuClient PRIVATE Private/ProofCapture.cpp Private/RecordingTools.cpp)
+    target_sources(MuClient PRIVATE Private/ProofCapture.cpp Private/RecordingTools.cpp Private/ViewerApp.cpp)
 endif()
 
 string(REPLACE "." "\\." version_pattern "${PROJECT_VERSION}")
@@ -130,6 +130,84 @@ if(NEXUM_AUTHORING)
 else()
     muclient_add_run_test(muclient_player_build_refuses_capture "--capture;proof-scene.png" 2
         "--capture exists only in the development build;Usage: MuClient")
+endif()
+
+# CA-15 of slice 4: the model viewer, only in the development build. A cache of the test, written by
+# muonline_viewer_test_cache (Tests/ViewerCacheWriterTest.cpp), has the model test/model: a square with its texture, a
+# triangle whose texture the cache does not have, one whose texture has a name that would leave its folder, and one
+# with the prefix hid. The viewer opens it, loads it on a worker and draws it, with the textures looked for in the
+# folder of the model or in those of --textures, in their order. The model is found before the window opens, and a
+# command line that the viewer cannot use ends with 2. The player build refuses the options of the viewer (INV-19).
+if(NEXUM_AUTHORING)
+    set(viewer_test_dir "${CMAKE_CURRENT_BINARY_DIR}/viewer_test")
+    set(viewer_cache "${viewer_test_dir}/cache")
+    file(MAKE_DIRECTORY "${viewer_cache}/models/test" "${viewer_cache}/textures/test")
+    add_test(NAME muclient_viewer_test_cache_is_written
+        COMMAND muonline_viewer_test_cache "${viewer_cache}")
+    set_tests_properties(muclient_viewer_test_cache_is_written PROPERTIES FIXTURES_SETUP muclient_viewer_cache)
+
+    set(viewer_arguments "--authoring;--cache;${viewer_cache};--model;test/model;--frames;150")
+    set(viewer_patterns
+        "viewer: loading the model test/model, with its textures looked for in textures/test"
+        "viewer: loaded the model test/model in [0-9]+ ms: 3 of 4 meshes drawn, 1 textures, 1 clips"
+        "viewer: the texture missing\\.jpg of the model test/model is not in the cache, so its meshes show the checkerboard: looked for textures/test/missing\\.jpg\\.ktx2"
+        "viewer: the texture sub/outside\\.jpg of the model test/model is not in the cache, so its meshes show the checkerboard: there was no name to look for"
+        "viewer: the first frame of the model drew 3 meshes with 4 triangles"
+        "client: drew 150 frames, as --frames asked")
+    muclient_add_run_test(muclient_opens_the_model_viewer "${viewer_arguments}" 0 "${viewer_patterns}"
+        ABSENT "[error];the texture hidden")
+    set(viewer_folders_patterns
+        "viewer: loading the model test/model, with its textures looked for in textures/other, then textures/test"
+        "viewer: loaded the model test/model in [0-9]+ ms: 3 of 4 meshes drawn, 1 textures, 1 clips"
+        "viewer: the texture missing\\.jpg of the model test/model is not in the cache, so its meshes show the checkerboard: looked for textures/other/missing\\.jpg\\.ktx2 and textures/test/missing\\.jpg\\.ktx2"
+        "client: drew 150 frames, as --frames asked")
+    muclient_add_run_test(muclient_viewer_looks_in_the_folders_of_textures_in_their_order
+        "${viewer_arguments};--textures;other;--textures;Test" 0 "${viewer_folders_patterns}"
+        ABSENT "[error];the texture skin")
+    set(viewer_other_patterns
+        "viewer: loaded the model test/model in [0-9]+ ms: 3 of 4 meshes drawn, 0 textures, 1 clips"
+        "viewer: the texture skin\\.jpg of the model test/model is not in the cache, so its meshes show the checkerboard: looked for textures/other/skin\\.jpg\\.ktx2")
+    muclient_add_run_test(muclient_viewer_looks_only_in_the_folders_of_textures_given
+        "${viewer_arguments};--textures;other" 0 "${viewer_other_patterns}"
+        ABSENT "[error]")
+    set_tests_properties(muclient_opens_the_model_viewer muclient_viewer_looks_in_the_folders_of_textures_in_their_order
+        muclient_viewer_looks_only_in_the_folders_of_textures_given PROPERTIES FIXTURES_REQUIRED muclient_viewer_cache)
+
+    muclient_add_run_test(muclient_viewer_ends_without_a_window_for_a_model_not_in_the_cache
+        "--authoring;--cache;${viewer_cache};--model;test/missing" 1
+        "client: the model test/missing is not in the cache .*cache: the file models/test/missing\\.nxmodel does not exist"
+        ABSENT "video driver")
+    set_tests_properties(muclient_viewer_ends_without_a_window_for_a_model_not_in_the_cache PROPERTIES
+        FIXTURES_REQUIRED muclient_viewer_cache)
+    muclient_add_run_test(muclient_viewer_ends_without_a_window_for_a_cache_that_does_not_exist
+        "--authoring;--cache;${viewer_test_dir}/missing;--model;test/model" 1
+        "client: could not open the cache .*missing: it does not exist"
+        ABSENT "video driver")
+
+    muclient_add_run_test(muclient_viewer_needs_the_cache "--authoring;--model;test/model" 2
+        "--authoring needs --cache, the folder of the converted cache;Usage: MuClient")
+    muclient_add_run_test(muclient_viewer_refuses_a_name_outside_the_cache
+        "--authoring;--cache;${viewer_cache};--model;../model" 2
+        "--model needs the name of a model in the cache: the model models/\\.\\./model\\.nxmodel has the part \\.\\. at its byte 7;Usage: MuClient")
+    # With --record, the way to the world comes too, and the viewer names --connect, the first of them.
+    set(server_options_connect "--connect;127.0.0.1:1;--account;tester")
+    set(server_options_replay "--replay;session.mucap")
+    set(server_options_record "${server_options_connect};--record;session.mucap")
+    foreach(option IN ITEMS connect replay record)
+        set(named "${option}")
+        if(option STREQUAL "record")
+            set(named "connect")
+        endif()
+        muclient_add_run_test(muclient_viewer_comes_without_${option}
+            "--authoring;--cache;${viewer_cache};--model;test/model;${server_options_${option}}" 2
+            "--authoring opens the model viewer without a server, so it comes without --${named};Usage: MuClient"
+            ABSENT "Password of the account")
+    endforeach()
+else()
+    foreach(option IN ITEMS authoring cache model textures)
+        muclient_add_run_test(muclient_player_build_refuses_${option} "--${option};test/model" 2
+            "--${option} exists only in the development build;Usage: MuClient")
+    endforeach()
 endif()
 
 # CA-04, CA-05 and CA-08 of slice 2: the recording and the replay, only in the development build. A session that

@@ -1,6 +1,7 @@
 #include <doctest/doctest.h>
 
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include "Nexum/Platform/VideoSystem.hpp"
@@ -61,6 +62,29 @@ TEST_CASE("[0004-CA-16] a window opened hidden does not appear until it is shown
     const auto again = window->Show();
     REQUIRE_MESSAGE(again.has_value(), (again ? "" : again.error().message));
     CHECK(window->IsVisible());
+}
+
+TEST_CASE("[0004-CA-15] a window takes a new title, and refuses one with a null byte") {
+    const VideoSystem video = StartVideo();
+    auto window = Window::Open(video, WindowOptions{.title = "Nexum title", .width = 160, .height = 120});
+    REQUIRE_MESSAGE(window.has_value(), (window ? "" : window.error().message));
+    CHECK(window->Title() == "Nexum title");
+
+    // A view that is not followed by a null byte: only its own 31 bytes become the title.
+    constexpr std::string_view kLonger = "MuClient - test/model - loading and more";
+    const auto changed = window->SetTitle(kLonger.substr(0, 31));
+    REQUIRE_MESSAGE(changed.has_value(), (changed ? "" : changed.error().message));
+    CHECK(window->Title() == "MuClient - test/model - loading");
+
+    // The bytes of "é" in UTF-8.
+    const auto again = window->SetTitle("chave 4,25 \xC3\xA9");
+    REQUIRE_MESSAGE(again.has_value(), (again ? "" : again.error().message));
+    CHECK(window->Title() == "chave 4,25 \xC3\xA9");
+
+    const auto refused = window->SetTitle(std::string_view("cut\0here", 8));
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().message == "a window title cannot have a null byte");
+    CHECK(window->Title() == "chave 4,25 \xC3\xA9");
 }
 
 TEST_CASE("each open window has an id of its own") {

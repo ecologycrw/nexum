@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Platform/VideoSystem.hpp"
@@ -65,6 +66,14 @@ public:
 
     // Shows a window opened hidden. Showing a window that is already shown changes nothing.
     [[nodiscard]] core::Result<void> Show();
+
+    // The title of the window, in UTF-8, until the next SetTitle.
+    [[nodiscard]] std::string_view Title() const noexcept;
+
+    // Gives the window a new title, in UTF-8. SDL keeps a copy of it, and so asks for memory: the title the
+    // window already has is not given again, and that call never asks for memory. A title with a null byte is
+    // refused, because the system would cut it there.
+    [[nodiscard]] core::Result<void> SetTitle(std::string_view title);
 
     // Asks for a new size of the drawing area, in points, with the limits of Open. The window may take a few
     // frames to change; the program learns the new size from the WindowResized event

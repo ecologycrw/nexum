@@ -4,6 +4,9 @@
 // original file gives each name is tested with the importer (Tools/MuImport/Tests/CacheNamesTest.cpp).
 #include <doctest/doctest.h>
 
+#include <string>
+#include <vector>
+
 #include "Mu/Assets/CacheNames.hpp"
 
 namespace {
@@ -14,8 +17,10 @@ using mu::assets::ModelNameOf;
 using mu::assets::ModelPathOf;
 using mu::assets::SmallAsciiLetters;
 using mu::assets::TextureCacheName;
+using mu::assets::TextureFolderOfModel;
 using mu::assets::TextureFolderPathOf;
 using mu::assets::TexturePathIn;
+using mu::assets::TexturePathsIn;
 
 TEST_CASE("only the ASCII letters become small letters") {
     CHECK(SmallAsciiLetters("Monster/Mon97_R.JPG") == "monster/mon97_r.jpg");
@@ -67,6 +72,28 @@ TEST_CASE("the texture of a material is looked for in a folder by its name, with
     // The texture that a model asks for is where the cache keeps it.
     CHECK(TexturePathIn(TextureFolderPathOf("Monster").value(), "Mon97.jpg") ==
           TextureCacheName("Monster/Mon97.jpg"));
+}
+
+TEST_CASE("[0004-CA-15] the folder of textures of a model is the one of its own folder") {
+    CHECK(TextureFolderOfModel("Monster/Monster01") == "textures/monster");
+    CHECK(TextureFolderOfModel("Item/Sub/Wing01") == "textures/item/sub");
+    CHECK(TextureFolderOfModel("Player") == "textures");
+    // The texture that the model asks for in its folder is where the cache keeps it.
+    CHECK(TexturePathIn(TextureFolderOfModel("Monster/Monster01"), "Mon97.jpg") ==
+          TextureCacheName("Monster/Mon97.jpg"));
+    CHECK(TexturePathIn(TextureFolderOfModel("Player"), "skin.jpg") == TextureCacheName("skin.jpg"));
+    CHECK(TextureFolderOfModel("Monster/Monster01") == TextureFolderPathOf("Monster").value());
+}
+
+TEST_CASE("[0004-CA-15] the texture of a material is looked for in each folder, in their order") {
+    const std::vector<std::string> folders{"textures/other", "textures/monster"};
+    CHECK(TexturePathsIn(folders, "Mon97.JPG") ==
+          std::vector<std::string>{"textures/other/mon97.jpg.ktx2", "textures/monster/mon97.jpg.ktx2"});
+    CHECK(TexturePathsIn(std::vector<std::string>{TextureFolderOfModel("monster/monster01")}, "skin.jpg") ==
+          std::vector<std::string>{"textures/monster/skin.jpg.ktx2"});
+    CHECK(TexturePathsIn(folders, "sub/x.jpg").empty());
+    CHECK(TexturePathsIn(folders, "..").empty());
+    CHECK(TexturePathsIn({}, "skin.jpg").empty());
 }
 
 TEST_CASE("a texture whose name would leave the folder is not looked for") {
