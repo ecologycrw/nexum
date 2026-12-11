@@ -118,6 +118,13 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (analisar antes de chegarem as áreas `Rules`, `Effects` e `Ui`, porque mover arquivos custa mais quanto maior for o módulo)
 - Status: aberta
 
+### P-0038: a carga de modelos num alvo próprio, para os formatos não dependerem da placa de vídeo
+- Origem: revisão da fatia 4 (achado M-3 do revisor), em 2026-12-11
+- Tipo: decisão
+- Evidência: o `ModelLoader` da T20 fica no `Engine/Assets`, que por isso liga o `Nexum::Jobs` e o `Nexum::Render` (`Engine/Assets/CMakeLists.txt`). Todo programa que só lê um formato do cache, como os alvos de fuzzing `nexum_assets_*`, passa a levar o Render, o SDL e as threads. E o `Engine/Render` nunca vai poder usar o VFS sem criar um ciclo, o que a recompilação dos shaders com o programa aberto ([TD-0047](TECH_DEBT.md), no M3) pode pedir. A sugestão do revisor: separar a carga num alvo próprio (por exemplo, `nexum_asset_loading`), acima do Render, e deixar o `nexum_assets` só com os formatos e o VFS. É uma mudança de arquitetura (um ADR, com a aprovação do dono), e o plano aprovado da fatia 4 põe a carga no `Engine/Assets`.
+- Prioridade sugerida: média (analisar antes do M3, quando a carga ganhar os grupos de vida e os mapas)
+- Status: aberta
+
 ## Processadas
 
 ### P-0036: trocar a cópia da spec de referência pela versão da central de 2026-12-05
