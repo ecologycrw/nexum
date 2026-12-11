@@ -78,13 +78,13 @@ FoundationApp::Create(const ClientOptions& options, std::optional<session::Sessi
     if (!video) {
         return tl::unexpected(video.error());
     }
-    auto window = platform::Window::Open(*video, CardWindow());
-    if (!window) {
-        return tl::unexpected(window.error());
-    }
     auto device = CreateDevice(*video, options, log);
     if (!device) {
         return tl::unexpected(device.error());
+    }
+    auto window = OpenHiddenWindow(*video, CardWindow(), log);
+    if (!window) {
+        return tl::unexpected(window.error());
     }
     auto textures = render::TextureStore::Create(*device, kTextureCapacity);
     if (!textures) {
@@ -98,7 +98,7 @@ FoundationApp::Create(const ClientOptions& options, std::optional<session::Sessi
     if (!screen) {
         return tl::unexpected(screen.error());
     }
-    FoundationParts parts{std::move(sdlLog),    std::move(*video),  std::move(*window), std::move(*device),
+    FoundationParts parts{std::move(sdlLog),    std::move(*video),  std::move(*device), std::move(*window),
                           std::move(*textures), std::move(*target), std::move(*screen)};
     auto app = std::make_unique<FoundationApp>(
         std::move(parts), MakeOnlineParts(options, std::move(session), tools, log), log, options.frameLimit);
@@ -126,13 +126,27 @@ AppStatus FoundationApp::Iterate() {
         m_log->Error(kClient, "the frame failed: " + framed.error().message);
         return End(AppStatus::Failure);
     }
-    // A window that is not on the screen gets no frame: with Vulkan, asking for its image cost more than the
-    // whole frame (T15, on the owner's computer: 8% of one core while minimized, against 0.5% without it).
-    const bool seen = m_parts.window.IsVisible();
-    if (seen) {
-        if (auto shown = m_parts.target.Present(m_parts.screen.Drawing(), m_parts.textures); !shown) {
-            m_log->Error(kRender, "could not show the frame: " + shown.error().message);
+    bool seen = true;
+    if (!m_windowShown) {
+        // The window opened hidden, and its first frame shows it (ClientStart.hpp).
+        m_windowShown = true;
+        auto first = ShowWithFirstFrame(m_parts.window, *m_log, [this] {
+            return m_parts.target.Present(m_parts.screen.Drawing(), m_parts.textures);
+        });
+        if (!first) {
+            m_log->Error(kRender, "could not show the first frame: " + first.error().message);
             return End(AppStatus::Failure);
+        }
+    } else {
+        // A window that is not on the screen gets no frame: with Vulkan, asking for its image cost more than
+        // the whole frame (T15, on the owner's computer: 8% of one core while minimized, against 0.5% without
+        // it).
+        seen = m_parts.window.IsVisible();
+        if (seen) {
+            if (auto shown = m_parts.target.Present(m_parts.screen.Drawing(), m_parts.textures); !shown) {
+                m_log->Error(kRender, "could not show the frame: " + shown.error().message);
+                return End(AppStatus::Failure);
+            }
         }
     }
     NEXUM_PROFILE_FRAME();

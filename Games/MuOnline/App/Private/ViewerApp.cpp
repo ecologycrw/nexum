@@ -93,14 +93,15 @@ ViewerApp::Create(const ClientOptions& options, ViewerCache cache, nexum::debug:
     if (!video) {
         return tl::unexpected(video.error());
     }
-    auto window = platform::Window::Open(
-        *video, platform::WindowOptions{.title = "MuClient", .width = kWindowWidth, .height = kWindowHeight});
-    if (!window) {
-        return tl::unexpected(window.error());
-    }
     auto device = CreateDevice(*video, options, log);
     if (!device) {
         return tl::unexpected(device.error());
+    }
+    auto window = OpenHiddenWindow(
+        *video, platform::WindowOptions{.title = "MuClient", .width = kWindowWidth, .height = kWindowHeight},
+        log);
+    if (!window) {
+        return tl::unexpected(window.error());
     }
     auto meshes = render::MeshStore::Create(*device, kMeshCapacity);
     if (!meshes) {
@@ -114,7 +115,7 @@ ViewerApp::Create(const ClientOptions& options, ViewerCache cache, nexum::debug:
     if (!target) {
         return tl::unexpected(target.error());
     }
-    ViewerParts parts{std::move(sdlLog),  std::move(*video),    std::move(*window), std::move(*device),
+    ViewerParts parts{std::move(sdlLog),  std::move(*video),    std::move(*device), std::move(*window),
                       std::move(*meshes), std::move(*textures), std::move(*target)};
     auto app = std::make_unique<ViewerApp>(std::move(parts), std::move(cache.vfs), log, options.frameLimit);
     if (auto started = app->Start(options, cache); !started) {
@@ -160,11 +161,22 @@ AppStatus ViewerApp::Iterate() {
         m_log->Error(kClient, "the model viewer failed: " + framed.error().message);
         return AppStatus::Failure;
     }
-    // A window that is not on the screen gets no frame, as in the foundation screen (FoundationApp.cpp).
-    const bool seen = m_parts.window.IsVisible();
-    if (seen) {
-        if (const AppStatus presented = Present(); presented != AppStatus::Continue) {
-            return presented;
+    bool seen = true;
+    if (!m_windowShown) {
+        // The window opened hidden, and its first frame shows it (ClientStart.hpp).
+        m_windowShown = true;
+        if (auto first = ShowWithFirstFrame(m_parts.window, *m_log, [this] { return Present(); }); !first) {
+            m_log->Error(kRender, "could not show the first frame: " + first.error().message);
+            return AppStatus::Failure;
+        }
+    } else {
+        // A window that is not on the screen gets no frame, as in the foundation screen (FoundationApp.cpp).
+        seen = m_parts.window.IsVisible();
+        if (seen) {
+            if (auto shown = Present(); !shown) {
+                m_log->Error(kRender, "could not show the frame: " + shown.error().message);
+                return AppStatus::Failure;
+            }
         }
     }
     // The title changes only when its text does: the same text is not given to SDL again (Window::SetTitle).
@@ -184,11 +196,10 @@ AppStatus ViewerApp::Iterate() {
     return AppStatus::Continue;
 }
 
-AppStatus ViewerApp::Present() {
+core::Result<render::FrameOutcome> ViewerApp::Present() {
     auto shown = m_parts.target.PresentScene(m_viewer->Scene(), m_parts.meshes, m_parts.textures);
     if (!shown) {
-        m_log->Error(kRender, "could not show the frame: " + shown.error().message);
-        return AppStatus::Failure;
+        return shown;
     }
     const render::FrameStats stats = m_parts.target.LastFrameStats();
     render::WarnAboutSamplers(stats, *m_log);
@@ -197,7 +208,7 @@ AppStatus ViewerApp::Present() {
         m_log->Info(kViewer, "the first frame of the model drew " + std::to_string(stats.draws) +
                                  " meshes with " + std::to_string(stats.triangles) + " triangles");
     }
-    return AppStatus::Continue;
+    return shown;
 }
 
 // As in the foundation screen: a frame that is not shown waits for nothing, so it waits until the next tick

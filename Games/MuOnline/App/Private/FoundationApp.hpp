@@ -28,14 +28,15 @@ namespace mu::app {
 // tools, and the client always gets null there.
 class RecordingTools;
 
-// What the client needs to show the foundation screen, in the order it starts. It stops in the reverse order:
-// the screen and the window target before the textures and the device, the window before the video system,
-// and the route of the SDL messages last.
+// What the client needs to show the foundation screen, in the order it starts: the GPU before the window, so
+// the window does not wait on the screen for the driver (P-0010). It stops in the reverse order: the screen
+// and the window target before the textures and the window, the device before the video system, and the route
+// of the SDL messages last.
 struct FoundationParts {
     std::unique_ptr<nexum::platform::SdlLogRoute> sdlLog;
     nexum::platform::VideoSystem video;
-    nexum::platform::Window window;
     nexum::render::GpuDevice device;
+    nexum::platform::Window window;
     nexum::render::TextureStore textures;
     nexum::render::WindowTarget target;
     foundation::FoundationScreen screen;
@@ -55,10 +56,10 @@ struct OnlineParts {
 // the session inside its frames when the command line goes to the world.
 class FoundationApp final : public nexum::platform::Application {
 public:
-    // Opens the window, connects it to the GPU, sends the textures and writes to the log the video driver,
-    // the GPU backend and the graphics card. With `session`, the client opens the Connect Server as it
-    // starts. With `tools`, the session is recorded, or a recording is played instead. `log` and the tools
-    // must outlive the client.
+    // Starts the GPU, opens the window hidden, connects it to the GPU and sends the textures, and writes to
+    // the log the video driver, the GPU backend and the graphics card. The first frame shows the window. With
+    // `session`, the client opens the Connect Server as it starts. With `tools`, the session is recorded, or
+    // a recording is played instead. `log` and the tools must outlive the client.
     [[nodiscard]] static nexum::core::Result<std::unique_ptr<nexum::platform::Application>>
     Create(const ClientOptions& options, std::optional<session::SessionOptions> session,
            RecordingTools* tools, nexum::debug::Logger& log);
@@ -92,6 +93,8 @@ private:
     nexum::platform::PixelSize m_windowSize;
     std::optional<std::uint32_t> m_frameLimit;
     std::uint32_t m_frames = 0;
+    // Whether the first frame showed the window, which opened hidden.
+    bool m_windowShown = false;
     // Started last, so the first frame does not count the time the client took to start.
     nexum::time::MonotonicClock m_clock;
 };

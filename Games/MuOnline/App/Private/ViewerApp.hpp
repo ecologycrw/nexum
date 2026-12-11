@@ -49,14 +49,14 @@ struct ViewerCache {
 [[nodiscard]] nexum::core::Result<ViewerCache> OpenViewerCache(const ClientOptions& options,
                                                                nexum::debug::Logger& log);
 
-// What the viewer needs to draw into its window, in the order it starts. It stops in the reverse order: the
-// window target and the stores before the device, the window before the video system, and the route of the
-// SDL messages last.
+// What the viewer needs to draw into its window, in the order it starts: the GPU before the window, as in the
+// foundation screen (FoundationApp.hpp). It stops in the reverse order: the window target and the stores
+// before the window, the device before the video system, and the route of the SDL messages last.
 struct ViewerParts {
     std::unique_ptr<nexum::platform::SdlLogRoute> sdlLog;
     nexum::platform::VideoSystem video;
-    nexum::platform::Window window;
     nexum::render::GpuDevice device;
+    nexum::platform::Window window;
     nexum::render::MeshStore meshes;
     nexum::render::TextureStore textures;
     nexum::render::WindowTarget target;
@@ -69,8 +69,9 @@ public:
     static constexpr std::uint32_t kWindowWidth = 960;
     static constexpr std::uint32_t kWindowHeight = 720;
 
-    // Opens the window, connects it to the GPU, starts the workers and the loading of the model, and writes
-    // to the log the video driver, the GPU backend and the graphics card. `log` must outlive the client.
+    // Starts the GPU, opens the window hidden, connects it to the GPU, starts the workers and the loading of
+    // the model, and writes to the log the video driver, the GPU backend and the graphics card. The first
+    // frame shows the window. `log` must outlive the client.
     [[nodiscard]] static nexum::core::Result<std::unique_ptr<nexum::platform::Application>>
     Create(const ClientOptions& options, ViewerCache cache, nexum::debug::Logger& log);
 
@@ -86,7 +87,7 @@ private:
     [[nodiscard]] nexum::core::Result<void> Start(const ClientOptions& options, const ViewerCache& cache);
     // Draws the scene of the viewer into the window, and writes to the log the first frame that draws the
     // model.
-    [[nodiscard]] nexum::platform::AppStatus Present();
+    [[nodiscard]] nexum::core::Result<nexum::render::FrameOutcome> Present();
     // Waits until the next tick is due, after a frame the window did not show; `frameStart` is the monotonic
     // time at the start of the frame.
     void WaitForNextTick(nexum::time::Seconds frameStart);
@@ -105,6 +106,8 @@ private:
     std::optional<std::uint32_t> m_frameLimit;
     std::uint32_t m_frames = 0;
     bool m_modelDrawn = false;
+    // Whether the first frame showed the window, which opened hidden.
+    bool m_windowShown = false;
     // Started last, so the first frame does not count the time the client took to start.
     nexum::time::MonotonicClock m_clock;
 };

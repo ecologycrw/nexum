@@ -26,6 +26,8 @@ O dono aprovou esta spec em 2026-12-05, com a luz e os materiais provisórios at
 
 **Registro de 2026-12-09:** a central respondeu a uma segunda pergunta do dono, sobre a asa com fundo preto (a Wings of Elf), e mostrou que o brilho também pode vir dos dados de cada item, monstro e objeto. O dono aprovou registrar isso ("Sim, registre"). Nenhuma regra nem critério da fatia muda: entra um item em "Fora do escopo", e o CA-20 e o teste do dono passam a dizer quais asas usar.
 
+**Registro de 2026-12-11:** na T26, a medição no computador do dono mostrou que o Vulkan no Windows, a placa padrão, não desenha numa janela escondida, e o Direct3D 12 desenha. O dono escolheu a opção recomendada ("Sim, opção 1"): a janela tenta desenhar escondida e, quando a placa não desenha, aparece logo antes do primeiro quadro. Só o texto do CA-16 e o item do escopo mudam.
+
 ## Decisões desta fatia
 
 Estes pontos pedem o seu "sim" junto com a spec. Cada um traz a opção recomendada.
@@ -81,7 +83,7 @@ Estes pontos pedem o seu "sim" junto com a spec. Cada um traz a opção recomend
 - **O desenho de modelos no `Engine/Render`:** os buffers das malhas, a profundidade, o skinning na placa de vídeo com o osso da posição e o osso da normal, as texturas com o filtro e a repetição da central, a luz com os números que o jogo passa, os três estados das malhas (opaca, recortada e misturada, e brilho), as costas dos triângulos conforme a tabela da central, os opacos agrupados e os transparentes na ordem de envio, a câmera e a contagem dos samplers no build de desenvolvimento (TD-0017).
 - **A entrada no `Engine/Platform`:** as teclas e o mouse chegam ao jogo como eventos neutros. E a janela pode abrir escondida e aparecer depois (P-0010).
 - **O visualizador no módulo MU, só no build de desenvolvimento:** `MuClient --authoring --cache PASTA --model NOME [--textures PASTA]...`, com o "carregando", a câmera que gira em volta do modelo, as teclas das animações e da velocidade, e as malhas `hid` e `H` fora do desenho. O build de jogador recusa as opções.
-- **A janela sem a tela preta,** em todo `MuClient`: a placa de vídeo liga antes da janela, e a janela só aparece com o primeiro quadro desenhado (P-0010, soluções 1 e 2).
+- **A janela sem a tela preta,** em todo `MuClient`: a placa de vídeo liga antes da janela, e a janela só aparece com o primeiro quadro pronto (P-0010, soluções 1 e 2; o CA-16 diz como, conforme a placa).
 - **A cena de prova do visualizador,** com um boneco próprio feito no código, e a captura de um modelo do cache para a IA olhar, que fica fora do repositório.
 - **A conferência do build de jogador** (TD-0007): um teste confere que o programa do build de jogador não tem o modo de autoria.
 - **A marca "tem buracos" no `muimport`** (decisão 8): o nome certo no código e nas páginas, sem mudar os bytes do cache, e o glTF que recorta toda textura com canal alfa.
@@ -120,7 +122,7 @@ Cada critério é provado por um teste automático com a etiqueta `[0004-CA-xx]`
 - **CA-13:** cada malha tem um dos três estados da central: opaca (`.OZJ`), recortada e misturada (`.OZT`: some com alfa até 0,25, mistura pelo alfa acima disso e grava a profundidade) ou brilho (a letra `R`: somada à imagem, sem gravar a profundidade). O estado vem do canal alfa da textura, e não da marca "tem buracos". Os opacos são desenhados antes, e os recortados e os de brilho depois, na ordem em que foram enviados. As costas aparecem ou somem conforme a tabela da central: somem numa `.OZJ`, aparecem numa `.OZT` e numa malha com brilho. As malhas `hid` e as malhas com a letra `H` ficam fora do desenho do corpo. Testes com os exemplos da central (o alfa 63 some, e o 64 fica misturado).
 - **CA-14:** no build de desenvolvimento, cada quadro conta os samplers usados, os desenhos, os triângulos e as trocas de pipeline, e um quadro com mais de 2.048 samplers escreve um aviso (TD-0017).
 - **CA-15:** `MuClient --authoring --cache PASTA --model NOME` abre a janela, mostra a cor de "carregando" enquanto os workers leem, e depois desenha o modelo com as texturas, tocando a primeira animação. As teclas e o mouse da tabela do plano funcionam, e o título mostra o modelo, a animação, a chave e a velocidade. Um modelo que não existe no cache termina com uma mensagem clara e o código 1, e uma linha de comando errada, com o código 2. O build de jogador recusa `--authoring`, `--cache`, `--model` e `--textures`.
-- **CA-16:** a placa de vídeo liga antes da janela, e a janela só aparece depois do primeiro quadro desenhado, no cartão de teste e no visualizador. Um teste do `Engine/Platform` confere que a janela aberta escondida não aparece até ser mostrada, e um teste do `MuClient` confere a ordem pelo log.
+- **CA-16:** a placa de vídeo liga antes da janela, e a janela abre escondida e só aparece com o primeiro quadro pronto, no cartão de teste e no visualizador: depois de desenhá-lo, quando a placa desenha numa janela escondida, ou logo antes de enviá-lo, quando não desenha (como o Vulkan no Windows). Um teste do `Engine/Platform` confere que a janela aberta escondida não aparece até ser mostrada, e um teste do `MuClient` confere a ordem pelo log.
 - **CA-17:** com um modelo carregado e animando, depois de 3 quadros de aquecimento, 1.000 quadros desenhados não pedem memória, contando também o SDL (INV-13).
 - **CA-18:** a cena de prova do visualizador (o boneco próprio, numa chave e num α fixos, com a câmera fixa) é igual à imagem aprovada por você, com tolerância de 1 nível por canal, nos 3 sistemas da CI.
 - **CA-19:** o programa do build de jogador não contém o modo de autoria: um teste procura nele a marca que só o código do modo de autoria tem e não a acha; no build de desenvolvimento, o mesmo teste a acha (TD-0007).
@@ -160,7 +162,7 @@ Toca a base da P2 (visual clássico) sem medi-la. A pose dos ossos, o avanço da
    .\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --cache cache\mu --model monster/monster01
    ```
 
-   - A janela deve aparecer já com a cor de fundo, sem o preto do começo, e logo depois com o monstro animando.
+   - A janela deve aparecer já com a cor de fundo, sem o preto do começo (com o Vulkan, a placa padrão, ela aparece logo antes do primeiro quadro, e o preto, se você chegar a vê-lo, dura uma piscada), e logo depois com o monstro animando.
    - Arraste com o botão esquerdo para girar a câmera, use a roda para aproximar e afastar, e teste as teclas da tabela que vai estar no report (próxima e anterior animação, pausa, chave a chave, velocidade, luz e câmera de volta ao começo).
    - Confira no título o nome do modelo, a animação, a chave e a velocidade.
    - Gire a câmera em volta do monstro: a luz vem sempre do mesmo lado do mundo, então o lado claro do monstro não acompanha a câmera. Com a tecla `L`, o monstro fica com a cor chapada.

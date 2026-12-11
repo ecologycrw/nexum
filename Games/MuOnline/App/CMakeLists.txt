@@ -56,10 +56,16 @@ function(muclient_add_run_test name arguments exit_code patterns)
             -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckClientRun.cmake")
 endfunction()
 
+# CA-16 of slice 4: the GPU starts before the window, which opens hidden and appears only with its first frame
+# ready: after drawing it, when the GPU backend draws into a hidden window, or just before sending it, when the
+# backend does not, as Vulkan on Windows. The pattern checks the order of the lines of the log, and takes either way.
+set(first_frame_order
+    "render: GPU backend .*platform: opened the window hidden, until its first frame is ready.*(render: drew the first frame into the hidden window.*platform: showed the window with its first frame|render: the GPU backend draws nothing into a hidden window.*platform: showed the window.*render: drew the first frame into the shown window)")
+
 # CA-10 and CA-06: the window opens, shows 300 frames and closes by itself with success, and the log names the
 # GPU backend and the graphics card. On Linux, the tests run inside the virtual X11 server (docs/setup/DEV.md),
 # and the window must open on X11.
-set(frames_patterns "render: GPU backend (vulkan|direct3d12|metal) on .;client: drew 300 frames")
+set(frames_patterns "render: GPU backend (vulkan|direct3d12|metal) on .;client: drew 300 frames;${first_frame_order}")
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     list(APPEND frames_patterns "platform: video driver x11")
 endif()
@@ -69,7 +75,7 @@ muclient_add_run_test(muclient_draws_300_frames_and_closes "--frames;300" 0 "${f
 # driver when its list of drivers names only a file that does not exist, so Vulkan cannot start in this test.
 if(WIN32)
     muclient_add_run_test(muclient_falls_back_to_direct3d12_without_vulkan "--frames;30" 0
-        "render: GPU backend direct3d12 on .;client: drew 30 frames")
+        "render: GPU backend direct3d12 on .;client: drew 30 frames;${first_frame_order}")
     set(no_vulkan_driver "${CMAKE_CURRENT_BINARY_DIR}/no-vulkan-driver/none.json")
     set_tests_properties(muclient_falls_back_to_direct3d12_without_vulkan PROPERTIES
         ENVIRONMENT "VK_DRIVER_FILES=${no_vulkan_driver};VK_ICD_FILENAMES=${no_vulkan_driver}")
@@ -153,7 +159,8 @@ if(NEXUM_AUTHORING)
         "viewer: the texture missing\\.jpg of the model test/model is not in the cache, so its meshes show the checkerboard: looked for textures/test/missing\\.jpg\\.ktx2"
         "viewer: the texture sub/outside\\.jpg of the model test/model is not in the cache, so its meshes show the checkerboard: there was no name to look for"
         "viewer: the first frame of the model drew 3 meshes with 4 triangles"
-        "client: drew 150 frames, as --frames asked")
+        "client: drew 150 frames, as --frames asked"
+        "${first_frame_order}")
     muclient_add_run_test(muclient_opens_the_model_viewer "${viewer_arguments}" 0 "${viewer_patterns}"
         ABSENT "[error];the texture hidden")
     set(viewer_folders_patterns
