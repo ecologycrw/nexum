@@ -289,19 +289,33 @@ core::Result<ScenePass> ScenePass::Create(SDL_GPUDevice* device, SDL_GPUTextureF
     if (!paletteUpload) {
         return tl::unexpected(paletteUpload.error());
     }
-    return ScenePass(device, std::move(*pipelines), std::move(*depth), std::move(*sampler),
-                     std::move(*palette), std::move(*paletteUpload));
+    return ScenePass(device, std::move(*pipelines),
+                     Depth{.format = depthFormat, .size = size, .texture = std::move(*depth)},
+                     std::move(*sampler), std::move(*palette), std::move(*paletteUpload));
 }
 
-ScenePass::ScenePass(SDL_GPUDevice* device, PipelineCache pipelines, GpuTexturePointer depth,
-                     GpuSamplerPointer sampler, GpuBufferPointer palette,
-                     GpuTransferBufferPointer paletteUpload) noexcept
+ScenePass::ScenePass(SDL_GPUDevice* device, PipelineCache pipelines, Depth depth, GpuSamplerPointer sampler,
+                     GpuBufferPointer palette, GpuTransferBufferPointer paletteUpload) noexcept
     : m_device(device), m_pipelines(std::move(pipelines)), m_depth(std::move(depth)),
       m_sampler(std::move(sampler)), m_palette(std::move(palette)),
       m_paletteUpload(std::move(paletteUpload)) {}
 
 core::Result<void> ScenePass::Prepare(const SceneList& list) {
     return m_pipelines.Prepare(list.Draws());
+}
+
+core::Result<void> ScenePass::FitDepth(TextureSize size) {
+    if (size == m_depth.size) {
+        return {};
+    }
+    auto texture = CreateDepthTexture(m_device, m_depth.format, size);
+    if (!texture) {
+        return tl::unexpected(texture.error());
+    }
+    // SDL releases the old texture once the GPU has run the frames that use it.
+    m_depth.texture = std::move(*texture);
+    m_depth.size = size;
+    return {};
 }
 
 core::Result<FrameStats> ScenePass::Record(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
@@ -311,7 +325,7 @@ core::Result<FrameStats> ScenePass::Record(SDL_GPUCommandBuffer* commands, SDL_G
         !sent) {
         return tl::unexpected(sent.error());
     }
-    const auto pass = BeginScene(commands, target, m_depth.get(), list.ClearColor());
+    const auto pass = BeginScene(commands, target, m_depth.texture.get(), list.ClearColor());
     if (!pass) {
         return tl::unexpected(pass.error());
     }

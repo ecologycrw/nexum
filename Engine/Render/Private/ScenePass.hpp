@@ -20,8 +20,9 @@ namespace nexum::render {
 
 // What a target needs to draw scenes into a color texture of one format and size: the pipelines of the models
 // (PipelineCache), the depth of each pixel, the sampler of the textures and the palette of bones, with room
-// for every bone of a list (SceneList::kMaxBones). Creating it, and making a pipeline that the scenes did not
-// use before, ask for memory; recording a scene does not (INV-13). It must be destroyed before its device.
+// for every bone of a list (SceneList::kMaxBones). Creating it, making a pipeline that the scenes did not use
+// before, and fitting the depth to a new size ask for memory; recording a scene does not (INV-13). It must be
+// destroyed before its device.
 class ScenePass {
 public:
     [[nodiscard]] static core::Result<ScenePass> Create(SDL_GPUDevice* device,
@@ -30,6 +31,15 @@ public:
     // Makes the pipelines that the meshes of the list need and the pass does not have yet. CheckScene must
     // have accepted the list.
     [[nodiscard]] core::Result<void> Prepare(const SceneList& list);
+
+    // Gives the pass the size of the target it will draw into next, as the image of a window, whose size
+    // follows the window: a size other than the one of the pass makes a new depth texture of that size, and
+    // the same size changes nothing. A frame already sent keeps the old texture until the GPU is done with
+    // it. On failure, the pass keeps its size.
+    [[nodiscard]] core::Result<void> FitDepth(TextureSize size);
+
+    // The size of the depth, and of the targets the pass draws into.
+    [[nodiscard]] TextureSize Size() const noexcept { return m_depth.size; }
 
     // Records the copy of the bones of the list to the palette, and then a render pass that fills `target`
     // with the clear color of the list and draws its meshes in the order of SceneList::DrawingOrder. `target`
@@ -41,9 +51,15 @@ public:
                                                   const TextureStore& textures) const;
 
 private:
-    ScenePass(SDL_GPUDevice* device, PipelineCache pipelines, GpuTexturePointer depth,
-              GpuSamplerPointer sampler, GpuBufferPointer palette,
-              GpuTransferBufferPointer paletteUpload) noexcept;
+    // The depth of each pixel, in a texture of the size of the targets.
+    struct Depth {
+        SDL_GPUTextureFormat format = SDL_GPU_TEXTUREFORMAT_INVALID;
+        TextureSize size;
+        GpuTexturePointer texture;
+    };
+
+    ScenePass(SDL_GPUDevice* device, PipelineCache pipelines, Depth depth, GpuSamplerPointer sampler,
+              GpuBufferPointer palette, GpuTransferBufferPointer paletteUpload) noexcept;
 
     // Draws the meshes of the list in their order, in a render pass already started, and counts them.
     [[nodiscard]] core::Result<FrameStats> RecordDraws(SDL_GPURenderPass* pass,
@@ -53,7 +69,7 @@ private:
 
     SDL_GPUDevice* m_device = nullptr; // Not owned: the device outlives the pass.
     PipelineCache m_pipelines;
-    GpuTexturePointer m_depth;
+    Depth m_depth;
     GpuSamplerPointer m_sampler;
     GpuBufferPointer m_palette;
     GpuTransferBufferPointer m_paletteUpload;

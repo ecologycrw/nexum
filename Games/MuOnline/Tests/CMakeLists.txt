@@ -29,6 +29,10 @@ nexum_add_tests(muonline_tests
         TranslatorTest.cpp
         WorldViewTest.cpp
     DEPS MuOnline nexum_test_log nexum_test_paths Nexum::NetTestServer)
+# CA-15 of slice 4: the model viewer, only in the development build, with a model of the test on a worker and the GPU.
+if(NEXUM_AUTHORING)
+    target_sources(muonline_tests PRIVATE ModelViewerTest.cpp ViewerCameraTest.cpp ViewerTitleTest.cpp)
+endif()
 # CA-07 of slice 2: the reference recording of the local OpenMU 0.10.1, which the replay tests read.
 target_compile_definitions(muonline_tests PRIVATE
     NEXUM_REFERENCE_RECORDING="${CMAKE_CURRENT_SOURCE_DIR}/Recordings/openmu-two-players.mucap")
