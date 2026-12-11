@@ -140,6 +140,7 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **2026-12-11, depois da T28:** "Sessão nova (eu abro)" para a T29. O aviso automático da CI (Auto-fix) do PR #18 continua ligado na sessão da T28.
 - **2026-12-11, o bloqueio da T28:** diante das opções (aceitar até 30 pixels acima da tolerância, uma imagem aprovada por tipo de placa, ou mudar a cena até o Linux bater), o dono respondeu "Opção 1". O `visualproof` ganhou o `--pixels-beyond`, a cena do visualizador aceita até 30 pixels acima de 1 nível e o cartão da fatia 0 continua com nenhum. O CA-18 e a linha "Comparação" da spec mudaram de texto, entrou o TD-0056 e a P-0008 ganhou o registro; a decisão de fundo da P-0008 continua para o M3.
 - **2026-12-11, antes da T29:** depois do `/situacao`, "Sim, com Auto-fix". A T29 é feita nesta sessão, aberta pelo dono, com o aviso automático da CI (Auto-fix) do PR #18 ligado.
+- **2026-12-11, depois da T29:** "Sessão nova (eu abro)" para a T30. O aviso automático da CI (Auto-fix) do PR #18 continua ligado na sessão da T29.
 
 ## Bloqueios
 
