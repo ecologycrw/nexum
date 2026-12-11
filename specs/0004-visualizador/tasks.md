@@ -132,6 +132,7 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **2026-12-11, o CA-16 (T26):** a medição no computador do dono, com uma versão de teste desfeita em seguida (3 execuções por placa), mostrou que, com a placa ligada antes da janela, o Vulkan pula o quadro da janela escondida e desenha 2 a 3 ms depois de ela aparecer, e o Direct3D 12 desenha na janela escondida. Diante das opções (tentar desenhar escondida e, se a placa não desenhar, mostrar logo antes do primeiro quadro; o Direct3D 12 como padrão no Windows; ou sempre mostrar logo antes), o dono respondeu "Sim, opção 1". O CA-16 e o item do escopo da spec mudaram de texto.
 - **2026-12-11, depois da T26:** "Sessão nova (eu abro)" para a T27. O aviso automático da CI (Auto-fix) do PR #18 não foi ligado na sessão da T26.
 - **2026-12-11, antes da T27:** depois do `/situacao`, "Sim, com Auto-fix". A T27 é feita nesta sessão, aberta pelo dono, com o aviso automático da CI (Auto-fix) do PR #18 ligado.
+- **2026-12-11, depois da T27:** "Sessão nova (eu abro)" para a T28. O aviso automático da CI (Auto-fix) do PR #18 continua ligado na sessão da T27.
 
 ## Bloqueios
 
