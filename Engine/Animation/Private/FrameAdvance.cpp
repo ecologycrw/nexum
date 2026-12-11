@@ -65,6 +65,10 @@ bool AdvanceCursor(ClipCursor& cursor, float speed, const ClipTiming& timing) no
 ClipCursor CursorBetweenTicks(ClipCursor before, float speed, const ClipTiming& timing,
                               float alpha) noexcept {
     NEXUM_ASSERT(alpha >= 0.0F && alpha <= 1.0F);
+    // Moved by 0, a frame at 0 would get N − 1 more, as in a tick at the speed 0: at alpha 0, nothing moved.
+    if (alpha == 0.0F) {
+        return before;
+    }
     AdvanceCursor(before, alpha * speed, timing);
     return before;
 }

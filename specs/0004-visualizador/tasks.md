@@ -146,6 +146,9 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **2026-12-11, antes da T31:** depois do `/situacao`, "Faça aqui". A T31 foi feita nesta sessão, aberta pelo dono. O aviso automático da CI (Auto-fix) do PR #18 não foi ligado nesta sessão.
 - **2026-12-11, o VISUAL.md (T31):** diante do texto novo da parte "Como funciona hoje" da prova visual (a captura com `--authoring` e o `--pixels-beyond` do TD-0056), o dono respondeu "Sim, aplique".
 - **2026-12-11, depois da T31:** "Sessão nova (eu abro)" para o `/revisar`. O aviso automático da CI (Auto-fix) do PR #18 não foi ligado na sessão da T31.
+- **2026-12-11, antes do `/revisar`:** depois do `/situacao`, "Sim, revisar aqui". O aviso automático da CI (Auto-fix) do PR #18 não foi ligado nesta sessão.
+- **2026-12-11, o achado I-1 da revisão:** diante das opções (registrar e seguir, tirar da engine agora, ou um ADR), o dono respondeu "Tirar da engine agora": os números que vêm do MU passam a ser informados pelo módulo MU, com valores neutros na engine.
+- **2026-12-11, o achado I-2 da revisão:** diante do pedido de baixar o pacote do DXC do Linux para ler a licença, o dono respondeu "Não baixe agora": o ponto fica aberto e vai para o report do `/fechar`.
 
 ## Bloqueios
 
@@ -161,6 +164,19 @@ Uma linha por imagem da cena de prova: o que a IA viu, inclusive o que ficou rui
 ## Revisão
 
 Achados do revisor e o que foi feito com cada um, uma linha por achado. Preenchido pelo `/revisar`.
+
+**Em andamento (2026-12-11, parou no limite de uso da sessão).** O `verify` passou no `277db60` antes da revisão. O revisor deu 0 críticos, 3 importantes e 9 menores; todos foram conferidos no código e procedem.
+
+- **I-3 (procede, corrigido):** com α 0, o `CursorBetweenTicks` levava o quadro 0 para N − 1 (no início do clipe e depois da volta). Ele devolve o cursor do tick anterior com α 0; o teste novo em `DisplayedPoseTest.cpp` falhou antes da correção (sabotagem) e passa depois. Commit: o `fix(0004)` desta sessão.
+- **I-1 (procede, falta fazer):** pela escolha do dono, sair da engine: o `kStopBeforeEnd` (0,01) e a regra do quadro em 0 que ganha N − 1 (`FrameAdvance.cpp`), e o `kSameRotation` (0,001) e o `kShortestBlend` (10⁻⁶) (`DisplayedPose.cpp`). O desenho previsto: um `ClipRules` novo no `Engine/Animation` com os quatro, neutros por padrão (parar logo abaixo de N, sem o salto, só rotações iguais, só a soma de tamanho 0), dentro do `ClipTiming` e como parâmetro do `DisplayedPose`; os valores do MU num `kModelClipRules` em `Mu/Assets/ModelAnimation.hpp`, com as fontes, o que pede o `Nexum::Animation` nas dependências públicas do `MuOnline` também no build de jogador; o visualizador passa o `kModelClipRules`; os testes da tabela da central (CA-10) e dos vetores do pulo do NLERP (CA-11) vão para um teste do módulo MU, e os da engine usam valores próprios. Tirar também do `Engine/Animation` o nome `LockPositions`, o "25 ÷ FPS do original" e as "21 mortes de monstros" dos comentários. O atraso de uma chave e a amostra em quadro − 1 continuam na engine (não estavam na pergunta ao dono); dizer isso a ele. Todo `ClipTiming` monta todos os membros (o GCC avisa do inicializador que deixa membros de fora). Atualizar `animation.md`, `mu-assets.md` e o plano (o desvio).
+- **I-2 (procede, aberto):** o THIRD_PARTY não diz se o pacote do DXC do Linux traz os termos "solely for use on Windows". O dono escolheu não baixar agora: vai para o report.
+- **M-1 (procede, report):** o CA-17 mede a tela sem janela; o quadro real ainda pede memória ao SDL pelo título (TD-0052).
+- **M-2 (procede, falta registrar):** a carga procura a textura e envia a malha das malhas `hid` e `H`, que o original nem carrega: item novo no TECH_DEBT.
+- **M-3 (procede, falta propor):** o `nexum_assets` depende do `Nexum::Render` por causa do `ModelLoader`: proposta de separar a carga num alvo próprio.
+- **M-4 e M-5 (procedem, report):** o `ModelViewer::Show` longo e as cópias (`kMeshCapacity`, o `ModelRequest`, `Small` e `SmallAsciiLetters`).
+- **M-6 e M-7 (procedem, report):** o plano diz que cada material já é uma lista de passes; a spec e o plano têm textos que não batem com o programa (a mensagem do `--authoring` no build de jogador e o título em inglês).
+- **M-8 (procede, falta fazer):** a etiqueta `[0004-CA-16]` no teste do `MuClient` em `App/CMakeLists.txt`.
+- **M-9 (procede, falta fazer):** a quebra de linha do comentário em `GltfExport.hpp` e o texto do STATUS ("passam a seguir o original" vira "seguem a central", e o futuro "vai carregar").
 
 ## Notas para a próxima sessão
 

@@ -75,8 +75,8 @@ bool AdvanceCursor(ClipCursor& cursor, float speed, const ClipTiming& timing) no
 
 // The cursor drawn between two ticks (IV.10 of the reference spec): `before`, the cursor of the tick before,
 // moved by `alpha` (from 0 to 1) of the speed of the tick that followed it, with the same rules. With alpha 0
-// it is `before`, and with alpha 1 the cursor of that tick; a clip that repeats goes back to the start
-// between the two ticks as in a tick.
+// it is `before`, even at frame 0, which a tick at the speed 0 would take to N − 1, and with alpha 1 the
+// cursor of that tick; a clip that repeats goes back to the start between the two ticks as in a tick.
 [[nodiscard]] ClipCursor CursorBetweenTicks(ClipCursor before, float speed, const ClipTiming& timing,
                                             float alpha) noexcept;
 

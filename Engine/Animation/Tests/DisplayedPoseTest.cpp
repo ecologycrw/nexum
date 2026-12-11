@@ -278,3 +278,17 @@ TEST_CASE("[0004-CA-11] between two ticks, the frame moves by alpha of the speed
     CHECK(CursorBetweenTicks(before, 0.5F, timing, 0.0F) == before);
     CHECK(CursorBetweenTicks(before, 0.5F, timing, 1.0F) == current);
 }
+
+TEST_CASE("[0004-CA-11] with alpha 0, the cursor drawn is the tick before, also at frame 0") {
+    // A frame moved by 0 from frame 0 gets N − 1 more, as in a tick at the speed 0, but between two ticks
+    // alpha 0 is the tick before: at the start of the clip, and after the clip goes back to frame 0 (a
+    // finding of the review of slice 4).
+    const ModelClip clip = PlanClip(false);
+    const ClipTiming timing = TimingOf(clip, ClipEnd::Repeat);
+    const ClipCursor start{};
+    CHECK(CursorBetweenTicks(start, 0.5F, timing, 0.0F) == start);
+    const ClipCursor wentBack = AfterTicks(timing, 0.5F, 8);
+    REQUIRE(wentBack == ClipCursor{0.0F, 3});
+    CHECK(CursorBetweenTicks(wentBack, 0.5F, timing, 0.0F) == wentBack);
+    CHECK(CursorBetweenTicks(wentBack, 0.5F, timing, 0.5F) == ClipCursor{0.25F, 3});
+}
