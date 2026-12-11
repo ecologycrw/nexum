@@ -29,6 +29,22 @@ endif()
 add_test(NAME muclient_reports_the_build_kind COMMAND MuClient --version)
 set_tests_properties(muclient_reports_the_build_kind PROPERTIES PASS_REGULAR_EXPRESSION "${expected_build_kind}")
 
+# CA-19 of slice 4: the mark of the authoring mode (muonline_authoring_mark, in the CMakeLists.txt of the module) is
+# in the bytes of the MuClient of the development build, and never in those of the player build (INV-19). The
+# usage of the command line, which every build has, is the control of the reading.
+if(NEXUM_AUTHORING)
+    set(expected_authoring_mark present)
+else()
+    set(expected_authoring_mark absent)
+endif()
+add_test(NAME muclient_has_the_authoring_mark_only_in_the_development_build
+    COMMAND "${CMAKE_COMMAND}"
+        -DPROGRAM=$<TARGET_FILE:MuClient>
+        "-DMARK=${muonline_authoring_mark}"
+        "-DCONTROL=Usage: MuClient"
+        -DEXPECTED=${expected_authoring_mark}
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/../Tests/CheckAuthoringMark.cmake")
+
 add_test(NAME muclient_refuses_unknown_arguments COMMAND MuClient --unknown)
 set_tests_properties(muclient_refuses_unknown_arguments PROPERTIES WILL_FAIL TRUE)
 
@@ -156,6 +172,7 @@ if(NEXUM_AUTHORING)
     set(viewer_arguments "--authoring;--cache;${viewer_cache};--model;test/model;--frames;150")
     set(viewer_patterns
         "viewer: loading the model test/model, with its textures looked for in textures/test"
+        "viewer: ${muonline_authoring_mark}"
         "viewer: loaded the model test/model in [0-9]+ ms: 3 of 4 meshes drawn, 1 textures, 1 clips"
         "viewer: the texture missing\\.jpg of the model test/model is not in the cache, so its meshes show the checkerboard: looked for textures/test/missing\\.jpg\\.ktx2"
         "viewer: the texture sub/outside\\.jpg of the model test/model is not in the cache, so its meshes show the checkerboard: there was no name to look for"

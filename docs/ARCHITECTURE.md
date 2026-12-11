@@ -190,7 +190,7 @@ Interfaces conceituais. Os nomes finais nascem nas fatias.
 | Escrita em disco | só configuração e logs | formatos da engine, as gravações `.mucap` e o `.att` do servidor |
 | Ferramentas | nenhuma (removidas na compilação) | ImGui: inspetores, editores, console, profiler |
 
-A opção do CMake `NEXUM_AUTHORING` liga o modo de autoria no build de desenvolvimento e o desliga no build de jogador. Hoje o `MuClient --version` já diz qual dos dois é. A captura da prova visual (`--capture`), a gravação e o replay (`--record`, `--server-version` e `--replay`), o `Tools/VisualProof` e o `muimport` só existem no build de desenvolvimento, e o build de jogador recusa as opções.
+A opção do CMake `NEXUM_AUTHORING` liga o modo de autoria no build de desenvolvimento e o desliga no build de jogador. Hoje o `MuClient --version` já diz qual dos dois é, e um teste procura nos bytes do `MuClient` a marca do modo de autoria, um texto que só o código do visualizador tem: o build de desenvolvimento a tem, e o de jogador não (CA-19 da fatia 4). O visualizador de modelos (`--authoring`), a captura da prova visual (`--capture`), a gravação e o replay (`--record`, `--server-version` e `--replay`), o `Tools/VisualProof` e o `muimport` só existem no build de desenvolvimento, e o build de jogador recusa as opções.
 
 ## Invariantes
 
@@ -216,5 +216,5 @@ Regras que nunca mudam sem um ADR. A coluna **Garantia** diz quem confere cada u
 | INV-16 | **Sala limpa:** nada do código do MuMain; o comportamento vem de specs da central, com fontes; toda constante vem de uma spec que cita a origem | hook `guard-central`, seção "Fontes da central usadas" no plano, seção "Sala limpa" no relatório e revisão |
 | INV-17 | **Nada do MuMain no repositório público:** modelos, texturas, sons, tabelas e imagens de referência ficam na máquina do dev | checagem `structure` (extensões e nomes dos arquivos originais) e revisão |
 | INV-18 | **Nenhum segredo no repositório;** a senha nunca vai para o disco, e o log de pacotes mascara credenciais | hook de pre-commit, detecção do GitHub e revisão |
-| INV-19 | **O build de jogador** não tem modo de autoria, socket de automação nem inspetor de pacotes | teste do `MuClient --version` no build Release; checagem de símbolos quando a autoria existir (M1) |
+| INV-19 | **O build de jogador** não tem modo de autoria, socket de automação nem inspetor de pacotes | teste do `MuClient --version` no build Release e teste da marca do modo de autoria nos bytes do `MuClient`, nos dois builds |
 | INV-20 | **Paridade se mede, não se declara:** um nível P0–P3 só é atingido quando o teste dele passa | vetores do OpenMU (M2), replays e imagens de referência (M3) |

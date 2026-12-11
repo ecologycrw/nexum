@@ -6,6 +6,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -26,6 +27,11 @@ namespace {
 constexpr nexum::debug::LogCategory kViewerCategory{"viewer"};
 constexpr nexum::debug::LogCategory kTimeCategory{"time"};
 constexpr double kMillisecondsPerSecond = 1000.0;
+
+// The mark of the authoring mode (CA-19 of slice 4), defined only in the development build (the
+// CMakeLists.txt of the module). Start writes it in the log, so it is in the bytes of every program that
+// carries the viewer, and a test of MuClient checks that the player build does not have it (INV-19).
+constexpr std::string_view kAuthoringMark = NEXUM_AUTHORING_MARK;
 
 // "a, b and c", for the names a texture was looked for at.
 [[nodiscard]] std::string JoinNames(const std::vector<std::string>& names) {
@@ -78,6 +84,7 @@ core::Result<std::unique_ptr<ModelViewer>> ModelViewer::Start(nexum::jobs::JobSy
                                                               nexum::assets::ModelRequest request,
                                                               std::string name, nexum::debug::Logger& log,
                                                               Seconds now) {
+    log.Info(kViewerCategory, kAuthoringMark);
     if (auto started = loader.Start(std::move(request)); !started) {
         return core::MakeError("could not start loading the model " + name + ": " + started.error().message);
     }
