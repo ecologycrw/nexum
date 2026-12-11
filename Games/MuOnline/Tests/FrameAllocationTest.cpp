@@ -23,6 +23,7 @@
 #include "Mu/Session/Session.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Net/Connection.hpp"
+#include "Nexum/Platform/SdlMemory.hpp"
 #include "Nexum/Platform/VideoSystem.hpp"
 #include "Nexum/Render/GpuDevice.hpp"
 #include "Nexum/Render/OffscreenTarget.hpp"
@@ -248,8 +249,9 @@ private:
 
 } // namespace
 
-// The counter sees the requests made through new on the thread of the frame. What SDL and the video drivers
-// ask for through malloc is not counted on Windows and Linux (docs/TECH_DEBT.md, TD-0019).
+// The counter sees the requests made through new and through the memory functions of SDL on the thread of the
+// frame (the last test case of this file is the control). What the video drivers ask straight from the C
+// library is not counted.
 TEST_CASE("[0000-CA-09] after 3 frames of warm-up, 1000 frames of the foundation screen ask for no memory") {
     Gpu gpu = StartGpu();
     CountingLogSink sink;
@@ -486,4 +488,18 @@ TEST_CASE("[0000-CA-09] the counter sees each request for memory of its thread w
     }
     CHECK(fresh.requests == 0);
     CHECK(fresh.bytes == 0);
+}
+
+// The control of the frame tests for SDL: in this program too, what SDL asks for on the thread of the frame
+// is counted (CA-04 of specs/0004-visualizador/spec.md).
+TEST_CASE("[0004-CA-04] the counter of the frame tests sees the memory that SDL asks for") {
+    REQUIRE(frame_allocations::CountsSdlRequests());
+    AllocationTally tally;
+    {
+        const AllocationCounter counter;
+        nexum::platform::ExerciseSdlMemory(256);
+        tally = counter.Tally();
+    }
+    CHECK(tally.requests == 3);
+    CHECK(tally.bytes == 4 * 256);
 }

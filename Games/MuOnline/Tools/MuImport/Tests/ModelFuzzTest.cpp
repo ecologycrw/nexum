@@ -14,8 +14,8 @@
 #include "MuImport/Convert/ModelConversion.hpp"
 #include "MuImport/Formats/Model/ModelFile.hpp"
 #include "MuImport/Formats/Model/SourceModel.hpp"
+#include "MuImport/Output/ApproximateNormals.hpp"
 #include "MuImport/Output/GltfExport.hpp"
-#include "MuImport/Output/KeyPose.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Core/Sha256.hpp"
 

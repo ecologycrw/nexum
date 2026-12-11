@@ -1,0 +1,67 @@
+#pragma once
+
+// The names of the cache of MU: where a model and a texture are, and where the importer that writes the cache
+// and the game that reads it look for them. The rule is the Nexum's own (the plan of slice 3, "Os nomes no
+// cache"), and it lives in the MU module so both use the same one (decision 6 of the spec of slice 4; the
+// game never depends on a tool, INV-02). It knows only the cache: which original files give each name is the
+// importer's (INV-08).
+//
+// Every path here is relative to the cache, in UTF-8, with "/" between its parts. The ASCII letters are in
+// small letters, as in the VFS, and every other byte stays as it was.
+
+#include <span>
+#include <string>
+#include <string_view>
+#include <vector>
+
+#include "Nexum/Core/Result.hpp"
+
+namespace mu::assets {
+
+// The text with its ASCII letters in small letters, and every other byte as it was.
+[[nodiscard]] std::string SmallAsciiLetters(std::string_view text);
+
+// The path of a model in the cache from its name, the path of the model without the folder of the models and
+// without the ending (monster/monster01): models/<name>.nxmodel, in small letters. Nothing is checked.
+[[nodiscard]] std::string ModelCacheName(std::string_view name);
+
+// The path of a texture in the cache from its name, the path of the texture with the extension that the
+// models ask for (monster/skin.jpg): textures/<name>.ktx2, in small letters. So the name of the texture of a
+// material with ".ktx2" after it finds the texture (TexturePathIn). Nothing is checked.
+[[nodiscard]] std::string TextureCacheName(std::string_view name);
+
+// ModelCacheName, checked: refuses, with the reason, a name that does not make a path of the cache
+// (nexum::assets::CheckCachePath).
+[[nodiscard]] nexum::core::Result<std::string> ModelPathOf(std::string_view name);
+
+// The name of a model from its path in the cache, as ModelPathOf gave it: the path without the folder of the
+// models and without the ending.
+[[nodiscard]] std::string_view ModelNameOf(std::string_view path);
+
+// The path of a folder of textures in the cache from its name, without the "/" at the end:
+// textures/<name>, in small letters. Refuses, with the reason, a name that does not make a path of the cache.
+[[nodiscard]] nexum::core::Result<std::string> TextureFolderPathOf(std::string_view name);
+
+// The folder of textures of the model's own folder, as TextureFolderPathOf gives it: textures/<folder> for
+// the model monster/monster01, and textures itself for a model at the top of the folder of the models. The
+// model viewer looks there when it is not given a folder of textures. `name` is a name that ModelPathOf
+// accepts.
+[[nodiscard]] std::string TextureFolderOfModel(std::string_view name);
+
+// Whether the texture of a material, by the name the model keeps, can be looked for in a folder of the
+// cache without leaving it: not when the name has "/", "\" or ":", or is "." or "..".
+[[nodiscard]] bool CanLookForTexture(std::string_view texture);
+
+// Where the texture of a material is looked for in a folder of textures, a path that TextureFolderPathOf
+// gave: <folder>/<texture>.ktx2, with the name of the texture in small letters. CanLookForTexture(texture)
+// holds. The path may still be refused by CheckCachePath, as with a name that is not UTF-8 or that has a
+// control character.
+[[nodiscard]] std::string TexturePathIn(std::string_view folder, std::string_view texture);
+
+// Where the texture of a material is looked for in the folders of textures, paths that TextureFolderPathOf or
+// TextureFolderOfModel gave: TexturePathIn in each folder, in their order. None when the name would leave the
+// folder (CanLookForTexture).
+[[nodiscard]] std::vector<std::string> TexturePathsIn(std::span<const std::string> folders,
+                                                      std::string_view texture);
+
+} // namespace mu::assets

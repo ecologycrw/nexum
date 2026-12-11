@@ -16,9 +16,13 @@ using nexum::core::DQuat;
 using nexum::core::DVec3;
 using nexum::core::Inverse;
 using nexum::core::Length;
+using nexum::core::LookAt;
 using nexum::core::MakeTransform;
 using nexum::core::Mat4;
 using nexum::core::Normalize;
+using nexum::core::Orthographic;
+using nexum::core::Perspective;
+using nexum::core::ProjectPoint;
 using nexum::core::Quat;
 using nexum::core::RotationFromEuler;
 using nexum::core::TransformDirection;
@@ -156,4 +160,35 @@ TEST_CASE("[0003-CA-08] the angle between two directions stays precise when it i
     constexpr double kSmall = 1e-7;
     CHECK(AngleBetween(kAxisX, DVec3{std::cos(kSmall), std::sin(kSmall), 0.0}) ==
           doctest::Approx(kSmall).epsilon(1e-9));
+}
+
+TEST_CASE("a view puts the eye at the origin, looking down -Z, with its up on +Y") {
+    // Looking along +Y with Z up, the right of the screen is +X.
+    const DVec3 eye{1.0, 2.0, 3.0};
+    const DMat4 view = LookAt(eye, DVec3{1.0, 12.0, 3.0}, kAxisZ);
+
+    NEXUM_TEST_CHECK_NEAR(TransformPoint(view, eye), (DVec3{}));
+    NEXUM_TEST_CHECK_NEAR(TransformPoint(view, DVec3{1.0, 12.0, 3.0}), (DVec3{0.0, 0.0, -10.0}));
+    NEXUM_TEST_CHECK_NEAR(TransformPoint(view, eye + kAxisZ), kAxisY);
+    NEXUM_TEST_CHECK_NEAR(TransformPoint(view, eye + kAxisX), kAxisX);
+}
+
+TEST_CASE("an orthographic projection takes the box of the view to the clip space of the GPU") {
+    const DMat4 projection = Orthographic(-2.0, 6.0, -1.0, 3.0, 1.0, 11.0);
+
+    NEXUM_TEST_CHECK_NEAR(ProjectPoint(projection, DVec3{-2.0, -1.0, -1.0}), (DVec3{-1.0, -1.0, 0.0}));
+    NEXUM_TEST_CHECK_NEAR(ProjectPoint(projection, DVec3{6.0, 3.0, -11.0}), (DVec3{1.0, 1.0, 1.0}));
+    NEXUM_TEST_CHECK_NEAR(ProjectPoint(projection, DVec3{2.0, 1.0, -6.0}), (DVec3{0.0, 0.0, 0.5}));
+}
+
+TEST_CASE(
+    "a perspective projection takes the near distance to 0, the far one to 1, and the angle to the edges") {
+    // A quarter turn high and twice as wide: at the distance 10, the top edge is 10 above the axis and the
+    // right edge 20 to its right. The depth there is far / (far - near) x (1 - near / 10).
+    const DMat4 projection = Perspective(kQuarterTurn, 2.0, 1.0, 101.0);
+
+    NEXUM_TEST_CHECK_NEAR(ProjectPoint(projection, DVec3{0.0, 0.0, -1.0}), (DVec3{0.0, 0.0, 0.0}));
+    NEXUM_TEST_CHECK_NEAR(ProjectPoint(projection, DVec3{0.0, 0.0, -101.0}), (DVec3{0.0, 0.0, 1.0}));
+    NEXUM_TEST_CHECK_NEAR(ProjectPoint(projection, DVec3{20.0, 10.0, -10.0}),
+                          (DVec3{1.0, 1.0, 101.0 / 100.0 * 0.9}));
 }

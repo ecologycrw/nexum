@@ -76,6 +76,73 @@ class StructureCheckTests(TempRepositoryTest):
         self.write("vcpkg.json", "{")
         self.assert_refused(structure_check.run(self.root), "not valid JSON")
 
+    def with_features(self, features: str, registry: str = "") -> None:
+        self.write("vcpkg.json", f'{{"dependencies": ["doctest", {{"name": "sdl3"}}], "features": {features}}}')
+        self.write(structure_check.THIRD_PARTY_FILE,
+                   f"| `doctest` | MIT | tests |\n| `sdl3` | zlib | window |\n{registry}")
+
+    def test_the_libraries_of_a_feature_with_a_registered_license_are_accepted(self) -> None:
+        """[0004-CA-03] Written as a name or as an object, with or without a platform (P-0005)."""
+        self.with_features(
+            '{"profiler": {"description": "p", "dependencies": '
+            '[{"name": "tracy", "default-features": false, "features": ["on-demand"]}]},'
+            ' "shader-tools": {"description": "s", "dependencies": '
+            '["spirv-cross", {"name": "directx-dxc", "platform": "windows | (linux & x64)"}]},'
+            ' "empty": {"description": "e"}}',
+            "\n| `tracy` | BSD-3-Clause | profiler |\n| `spirv-cross` | Apache-2.0 | shaders |\n"
+            "| `directx-dxc` | NCSA | shaders |\n")
+        self.assertEqual(structure_check.run(self.root), [])
+
+    def test_a_library_of_a_feature_without_a_registered_license_is_refused(self) -> None:
+        """[0004-CA-03] The refusal names the feature that brings the library (P-0005)."""
+        refusal = [f"[structure] {structure_check.THIRD_PARTY_FILE}: "
+                   "the library 'tracy' of the feature 'profiler' has no license registered"]
+        features = '{"profiler": {"description": "p", "dependencies": [{"name": "tracy"}]}}'
+        for registry in ("", "| `tracy` |  | profiler |\n", "- **Tracy 0.15.0** (BSD-3-Clause): the profiler.\n"):
+            with self.subTest(registry=registry):
+                self.with_features(features, registry)
+                self.assertEqual(self.message_list(structure_check.run(self.root)), refusal)
+
+    def test_a_registered_library_must_be_in_the_dependencies_or_in_a_feature(self) -> None:
+        """[0004-CA-03] A registration left behind when its feature leaves vcpkg.json (P-0005)."""
+        refusal = [f"[structure] {structure_check.THIRD_PARTY_FILE}: the library 'tracy' is registered but is not "
+                   "in vcpkg.json, neither in the dependencies nor in a feature"]
+        for features in ("{}", '{"profiler": {"description": "p"}}',
+                         '{"profiler": {"description": "p", "dependencies": ["doctest"]}}'):
+            with self.subTest(features=features):
+                self.with_features(features, "| `tracy` | BSD-3-Clause | profiler |\n")
+                self.assertEqual(self.message_list(structure_check.run(self.root)), refusal)
+
+    def test_the_features_of_a_library_are_not_libraries(self) -> None:
+        """[0004-CA-03] Only the features of vcpkg.json bring libraries, not the features asked of a library."""
+        self.write("vcpkg.json", '{"dependencies": ["doctest", {"name": "sdl3", "default-features": false, '
+                                 '"features": ["vulkan", {"name": "x11", "platform": "linux"}]}], '
+                                 '"features": {"profiler": {"description": "p", "dependencies": '
+                                 '[{"name": "tracy", "features": ["on-demand"]}]}}}')
+        self.write(structure_check.THIRD_PARTY_FILE,
+                   "| `doctest` | MIT | tests |\n| `sdl3` | zlib | window |\n| `tracy` | BSD-3-Clause | profiler |\n")
+        self.assertEqual(structure_check.run(self.root), [])
+
+    def test_a_library_in_the_dependencies_and_in_a_feature_is_refused_once(self) -> None:
+        """[0004-CA-03] The main dependencies name the library first."""
+        self.write("vcpkg.json", '{"dependencies": ["doctest", "sdl3", "glm"], '
+                                 '"features": {"tools": {"description": "t", "dependencies": ["glm"]}}}')
+        refusal = f"[structure] {structure_check.THIRD_PARTY_FILE}: the library 'glm' has no license registered"
+        self.assertEqual(self.message_list(structure_check.run(self.root)), [refusal])
+
+    def test_a_manifest_in_a_form_vcpkg_does_not_read_is_refused(self) -> None:
+        """[0004-CA-03] A library hidden by a wrong form would never be compared with the list."""
+        refusal = ["[structure] vcpkg.json: the dependencies and the features are not in the form vcpkg reads"]
+        for manifest in ('["doctest"]', '{"dependencies": "doctest"}', '{"dependencies": [{"version>=": "1"}]}',
+                         '{"dependencies": ["doctest", 7]}', '{"dependencies": [""]}',
+                         '{"dependencies": ["doctest"], "features": ["profiler"]}',
+                         '{"dependencies": ["doctest"], "features": {"profiler": "tracy"}}',
+                         '{"dependencies": ["doctest"], "features": {"profiler": {"dependencies": "tracy"}}}',
+                         '{"dependencies": ["doctest"], "features": {"profiler": {"dependencies": [{"name": 7}]}}}'):
+            with self.subTest(manifest=manifest):
+                self.write("vcpkg.json", manifest)
+                self.assertEqual(self.message_list(structure_check.run(self.root)), refusal)
+
     def test_a_module_must_be_named_in_pascal_case(self) -> None:
         self.write("Engine/nexum_physics/CMakeLists.txt", "")
         self.assert_refused(structure_check.run(self.root), "modules must be named")

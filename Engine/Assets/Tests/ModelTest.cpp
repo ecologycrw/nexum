@@ -459,8 +459,8 @@ TEST_CASE("[0003-CA-08] the reading refuses texts that are not UTF-8 or have a c
           "the name of bone 0 is not UTF-8 at its byte 0");
     CHECK(Refusal(Patched(kBone0NameAt, {0xF4, 0x90, 0x80, 0x80})) ==
           "the name of bone 0 is not UTF-8 at its byte 0");
-    // The leads of two bytes are written in binary, because their hexadecimal form is a term that the red
-    // line keeps out of the engine (INV-03).
+    // The leads of two bytes are written in binary, with an exception of the terms check for each line:
+    // their hexadecimal form is a term of the red line (INV-03, P-0031).
     CHECK(Refusal(Patched(kBone0NameAt + 3, {0b1100'0011})) ==
           "the name of bone 0 is not UTF-8 at its byte 3");
     // C0, DEL and C1.

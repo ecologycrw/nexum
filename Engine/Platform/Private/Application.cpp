@@ -15,6 +15,8 @@
 // SDL_MAIN_NOIMPL comes from Engine/Platform/CMakeLists.txt.
 #include <SDL3/SDL_main.h>
 
+#include "InputTranslation.hpp"
+
 namespace nexum::platform {
 
 namespace {
@@ -52,16 +54,23 @@ Launch* currentLaunch = nullptr;
 }
 
 [[nodiscard]] Event WindowEvent(EventKind kind, const SDL_WindowEvent& window) noexcept {
-    return Event{.kind = kind, .window = WindowId{.value = window.windowID}, .size = PixelSize{}};
+    Event event;
+    event.kind = kind;
+    event.window = WindowId{.value = window.windowID};
+    return event;
 }
 
-// The events the program learns about. The others are ignored until a slice needs them (keyboard, mouse...).
-// SDL sends WINDOW_RESIZED in points and WINDOW_PIXEL_SIZE_CHANGED in pixels; the GPU draws pixels, and the
-// pixel size also changes when the window moves to a screen of another density.
+// The events the program learns about: the window, the keys and the mouse (InputTranslation.hpp). The others
+// are ignored until a slice needs them (the text, the touch...). SDL sends WINDOW_RESIZED in points and
+// WINDOW_PIXEL_SIZE_CHANGED in pixels; the GPU draws pixels, and the pixel size also changes when the window
+// moves to a screen of another density.
 [[nodiscard]] std::optional<Event> Translate(const SDL_Event& event) noexcept {
     switch (event.type) {
-    case SDL_EVENT_QUIT:
-        return Event{.kind = EventKind::QuitRequested, .window = WindowId{}, .size = PixelSize{}};
+    case SDL_EVENT_QUIT: {
+        Event quit;
+        quit.kind = EventKind::QuitRequested;
+        return quit;
+    }
     case SDL_EVENT_WINDOW_PIXEL_SIZE_CHANGED: {
         Event resized = WindowEvent(EventKind::WindowResized, event.window);
         resized.size =
@@ -75,7 +84,7 @@ Launch* currentLaunch = nullptr;
     case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
         return WindowEvent(EventKind::WindowCloseRequested, event.window);
     default:
-        return std::nullopt;
+        return TranslateInput(event);
     }
 }
 
@@ -138,6 +147,17 @@ core::Result<void> RequestQuit() {
     event.quit.type = SDL_EVENT_QUIT;
     if (!SDL_PushEvent(&event)) {
         return core::MakeError(std::string("could not ask the program to end: ") + SDL_GetError());
+    }
+    return {};
+}
+
+core::Result<void> SendSyntheticInput(const Event& event) {
+    auto sdl = ToSdlInput(event);
+    if (!sdl) {
+        return tl::unexpected(sdl.error());
+    }
+    if (!SDL_PushEvent(&*sdl)) {
+        return core::MakeError(std::string("could not send the synthetic input: ") + SDL_GetError());
     }
     return {};
 }

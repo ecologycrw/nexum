@@ -2,6 +2,7 @@
 
 #include <limits>
 #include <string>
+#include <string_view>
 #include <utility>
 
 #include <SDL3/SDL.h>
@@ -33,6 +34,8 @@ static_assert(Window::kMaxSide <= static_cast<std::uint32_t>(std::numeric_limits
 
 struct Window::State {
     std::unique_ptr<SDL_Window, DestroyWindow> window;
+    // The last title given, with its null byte.
+    std::string title;
 };
 
 // The video system is not used directly: asking for it proves that it is running.
@@ -40,9 +43,13 @@ core::Result<Window> Window::Open(const VideoSystem& /*video*/, const WindowOpti
     if (auto valid = CheckSize(options.width, options.height); !valid) {
         return tl::unexpected(valid.error());
     }
+    SDL_WindowFlags flags = SDL_WINDOW_RESIZABLE;
+    if (options.hidden) {
+        flags |= SDL_WINDOW_HIDDEN;
+    }
     auto state = std::make_unique<State>();
     state->window.reset(SDL_CreateWindow(options.title.c_str(), static_cast<int>(options.width),
-                                         static_cast<int>(options.height), SDL_WINDOW_RESIZABLE));
+                                         static_cast<int>(options.height), flags));
     if (!state->window) {
         return core::MakeError(std::string("could not open the window: ") + SDL_GetError());
     }
@@ -73,6 +80,35 @@ WindowId Window::Id() const noexcept {
 bool Window::IsVisible() const noexcept {
     constexpr SDL_WindowFlags kUnseen = SDL_WINDOW_MINIMIZED | SDL_WINDOW_HIDDEN | SDL_WINDOW_OCCLUDED;
     return (SDL_GetWindowFlags(m_state->window.get()) & kUnseen) == 0;
+}
+
+// SDL clears its hidden mark before it returns, so IsVisible answers at once.
+core::Result<void> Window::Show() {
+    if (!SDL_ShowWindow(m_state->window.get())) {
+        return core::MakeError(std::string("could not show the window: ") + SDL_GetError());
+    }
+    return {};
+}
+
+std::string_view Window::Title() const noexcept {
+    const char* const title = SDL_GetWindowTitle(m_state->window.get());
+    return title == nullptr ? std::string_view{} : std::string_view(title);
+}
+
+core::Result<void> Window::SetTitle(std::string_view title) {
+    if (title.find('\0') != std::string_view::npos) {
+        return core::MakeError("a window title cannot have a null byte");
+    }
+    if (title == Title()) {
+        return {};
+    }
+    // SDL reads the title up to its null byte, which the view may not have: the copy gives it one, and keeps
+    // the room of the longest title so far.
+    m_state->title.assign(title);
+    if (!SDL_SetWindowTitle(m_state->window.get(), m_state->title.c_str())) {
+        return core::MakeError(std::string("could not change the title of the window: ") + SDL_GetError());
+    }
+    return {};
 }
 
 core::Result<void> Window::Resize(std::uint32_t width, std::uint32_t height) {

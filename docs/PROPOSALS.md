@@ -25,6 +25,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 1 (2026-11-26): continua aberta até o ponto de decisão.
 - Revista na retrospectiva da fatia 2 (2026-11-27): continua aberta até o ponto de decisão.
 - Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta até o ponto de decisão.
+- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta até o ponto de decisão.
 
 ### P-0008: a prova visual do M3 com as placas de vídeo por software da CI
 - Origem: feedback do dono, depois da revisão da fatia 0 (a pergunta sobre placa de vídeo nas máquinas do GitHub)
@@ -41,6 +42,8 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 1 (2026-11-26): continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 2 (2026-11-27): continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta até o planejamento do M3.
+- Na T28 da fatia 4 (2026-12-11), a primeira cena com texturas em 3D, o boneco do visualizador, bateu pixel a pixel no Vulkan e no Direct3D 12 da placa do dono e na placa virtual do macOS, mas o llvmpipe do Linux desenhou 5 dos 307.200 pixels com outro texel, onde dois texels se encontram. O dono escolheu aceitar até 30 pixels acima da tolerância só nessa cena ([TD-0056](TECH_DEBT.md)); a decisão de fundo continua aberta até o planejamento do M3.
+- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 
 ### P-0009: as opções para a CI ter uma placa de vídeo de verdade
 - Origem: feedback do dono, na mesma conversa da P-0008
@@ -57,6 +60,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 1 (2026-11-26): continua aberta, para rever junto com a P-0008.
 - Revista na retrospectiva da fatia 2 (2026-11-27): continua aberta, para rever junto com a P-0008.
 - Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta, para rever junto com a P-0008.
+- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta, para rever junto com a P-0008.
 
 ### P-0028: a queda intermitente do teste do replay sem memória no Windows da CI
 - Origem: checagem (a CI do PR #17, na fatia 3, execução 47188494824, commit `237ccf2`), durante o aviso automático da CI
@@ -81,6 +85,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (uma queda que volta deixa a CI vermelha sem motivo e pode esconder um defeito real; investigar antes do `/fechar` da fatia 3, se ela voltar)
 - Status: aberta
 - Revista na retrospectiva da fatia 3 (2026-12-05): a queda não voltou. Desde o `237ccf2`, o job `release (windows)` passou nas 33 execuções da CI que chegaram ao fim; as outras foram canceladas, e as três vermelhas foram o Linux e o macOS do `9e557a3` (o código da T13, corrigido no `abed26c`) e dois jobs do macOS sem máquina no GitHub. O dono escolheu "Sim (Recomendado)": continua aberta. Se a queda voltar, ela é investigada antes da tarefa seguinte, a partir do passo 1 do plano.
+- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: a queda não voltou. Nenhum job do Windows falhou nas rodadas da CI da fatia 4; as que ficaram vermelhas foram o Linux e o macOS. Continua aberta.
 
 ### P-0029: os nomes dos modelos em UTF-8, convertidos de CP949, no `muimport`
 - Origem: fatia 3, T27 (2026-12-04), decisão do dono depois da resposta da central
@@ -89,6 +94,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa (só deixa legíveis os nomes no visualizador e no glTF; analisar antes da fatia do M1 que mostrar nomes de ossos)
 - Status: aberta
 - Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta. O `/planejar` da fatia que mostrar os nomes dos ossos decide se a conversão entra nela.
+- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta. O `/planejar` da fatia que mostrar os nomes dos ossos decide se a conversão entra nela.
 
 ### P-0030: o pacote de assets que o dev entrega com o jogo, montado pelo VFS
 - Origem: feedback do dono, em 2026-12-05, depois da T29 da fatia 3
@@ -102,8 +108,94 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa para o pacote, que já tem destino na aprovação da spec da fatia 3 (decisão 10: o ponto de decisão depois do M7, antes de qualquer distribuição); média para uma parte só: o plano da fatia do M1 que criar o VFS deixa as montagens prontas para receber um pacote depois, sem mudar quem lê.
 - Status: aberta
 - Revista na retrospectiva da fatia 3 (2026-12-05): o dono escolheu "Sim (Recomendado)". O plano da fatia que criar o VFS (provavelmente a fatia 4, o visualizador) deixa as montagens prontas para um pacote, sem criá-lo. O pacote continua aberto, com o destino no ponto de decisão depois do M7.
+- Na fatia 4 (T10, `2c5afbb`): o VFS do `Engine/Assets` nasceu com as montagens por prioridade, e cada montagem é uma fonte com a mesma interface (`VfsSource`). Hoje só existe a fonte de uma pasta; o pacote vira outra fonte, sem mudar quem lê ([Assets](modules/assets.md#o-vfs)). A parte de média prioridade desta proposta está feita, e o resto continua aberto.
+- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta só com o pacote, com o destino no ponto de decisão depois do M7.
+
+### P-0037: as áreas dentro dos módulos de um alvo só (o Kit e cada jogo), agrupadas e com as fronteiras vigiadas
+- Origem: feedback do dono, em 2026-12-11, na fatia 4, depois da T30, numa conversa sobre a organização das pastas
+- Tipo: decisão
+- Evidência: o dono perguntou: "Mas por que algumas pastas ainda estão soltas dentro de Games/MuOnline, existe algum motivo em especial ? Por exemplo, você citou Protocol, Session e Translate, mas se formos olhar elas ficam no mesmo nivel que as outras pastas, não existe algo chamado Networking/Protocol, Session e Translate". Depois: "você acha que isso é só válido para o MU ? Ou para qualquer projeto no Game e também no Kit ?". Com a resposta da IA, pediu: "registre a proposta."
+  - **Como está hoje:** as 12 áreas do módulo MU ficam lado a lado em `Public/Mu/` e em `Private/` (`App`, `Assets`, `Characters`, `Foundation`, `Items`, `Online`, `Protocol`, `Recording`, `Session`, `Translate`, `Viewer` e `World`), e `Rules`, `Effects` e `Ui` ainda vão chegar. A lista plana vem da árvore da [III.2 da spec de referência](referencia/especificacao-engine-propria-caminho-b.md#iii2-repositório-e-módulos), copiada pelo [ADR 0022](adr/0022-organizacao-do-repositorio.md), que deixou o módulo MU e o Kit com um alvo cada; as fatias seguintes puseram as áreas novas no mesmo nível. Nenhum documento discute agrupar as áreas, e nenhuma checagem vigia quem usa quem dentro de um módulo de um alvo só: o `World` não usa o `Protocol` só por disciplina e revisão. Na Engine, cada área é um módulo com as dependências declaradas (o `Engine/Render` usa só o `Core`, o `Debug` e o `Platform`), e o build recusa o resto. O `Kit/GridRpg` ainda está vazio; as 8 áreas dele estão na spec.
+  - **A visão da IA:** o corte que mais importa no MU, "tudo antes do evento neutro conhece pacote; tudo depois, não", vem do INV-01 e do contrato dos eventos neutros, e não do MU: vale para qualquer jogo online feito com a engine. Então a regra é escrita uma vez, para todo módulo de um alvo só (o Kit e cada jogo): as áreas se dividem em grupos com uma direção, cada módulo declara os seus grupos num lugar só, e uma checagem os lê, como a `architecture` já acha os jogos pelas pastas, para um segundo jogo entrar sem mudar a checagem. O MU é o primeiro caso; o Kit adota quando as áreas dele nascerem; nada é criado para jogos que ainda não existem (regra de três).
+  - **As duas opções para a decisão:**
+    1. **A checagem, com as pastas agrupadas** (a recomendação da IA para começar): custa pouco, não muda o build e mostra onde estão as fronteiras de verdade. O limite: ela só vê o que foi ensinada a procurar, e o aviso vem no `verify` e na CI, não na compilação.
+    2. **O módulo MU dividido em alguns alvos,** como a Engine, por exemplo "servidor", "mundo" e "app": o próprio build tranca as portas. Custa mais e pede decisões de desenho: os eventos neutros moram no `World`, mas quem os cria é o `Translate` (o "servidor" dependeria do "mundo", ou os eventos viram um quarto alvo pequeno), e o `Online` liga os dois lados. O ADR 0022 recusou "muitos alvos pequenos antes da necessidade". A IA recomenda este passo só se a checagem começar a pedir muitas exceções ou se os grupos crescerem.
+  - **Em aberto, para a decisão:** os grupos do MU (um exemplo: "servidor" com `Protocol`, `Session` e `Translate`; "mundo" com `World`, `Characters` e `Items`; e a autoria e a entrada com `App`, `Foundation` e `Viewer`), onde ficam o `Online`, que liga o servidor ao quadro, o `Recording`, que serve ao replay sem rede, e o `Assets`; onde cada módulo declara os grupos; e se o Kit entra já na regra ou só quando tiver áreas. Qualquer opção muda o ADR 0022 (um ADR novo, com a aprovação do dono) e se afasta da árvore da III.2, o que o ADR registra (a cópia da spec é uma trava e não muda).
+- Prioridade sugerida: média (analisar antes de chegarem as áreas `Rules`, `Effects` e `Ui`, porque mover arquivos custa mais quanto maior for o módulo)
+- Status: aberta
+- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta. O `/planejar` da próxima fatia que criar uma área nova no módulo MU decide.
+
+### P-0038: a carga de modelos num alvo próprio, para os formatos não dependerem da placa de vídeo
+- Origem: revisão da fatia 4 (achado M-3 do revisor), em 2026-12-11
+- Tipo: decisão
+- Evidência: o `ModelLoader` da T20 fica no `Engine/Assets`, que por isso liga o `Nexum::Jobs` e o `Nexum::Render` (`Engine/Assets/CMakeLists.txt`). Todo programa que só lê um formato do cache, como os alvos de fuzzing `nexum_assets_*`, passa a levar o Render, o SDL e as threads. E o `Engine/Render` nunca vai poder usar o VFS sem criar um ciclo, o que a recompilação dos shaders com o programa aberto ([TD-0047](TECH_DEBT.md), no M3) pode pedir. A sugestão do revisor: separar a carga num alvo próprio (por exemplo, `nexum_asset_loading`), acima do Render, e deixar o `nexum_assets` só com os formatos e o VFS. É uma mudança de arquitetura (um ADR, com a aprovação do dono), e o plano aprovado da fatia 4 põe a carga no `Engine/Assets`.
+- Prioridade sugerida: média (analisar antes do M3, quando a carga ganhar os grupos de vida e os mapas)
+- Status: aberta
+- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
+
+### P-0039: as três regras do original que ficaram no `Engine/Animation`
+- Origem: feedback do dono, em 2026-12-11, na revisão da fatia 4, depois do achado I-1
+- Tipo: decisão
+- Evidência: no achado I-1, o dono escolheu "Tirar da engine agora" para os quatro números do MU que a pergunta citava (a parada em N − 0,01, o salto do quadro 0 para N − 1 e os dois limites do pulo da mistura das rotações). Eles foram para o `kModelClipRules`, em `Mu/Assets` (`951cb6b`). A IA avisou que três regras do original continuaram na engine, porque não estavam na pergunta e a spec de referência as põe lá, e o dono pediu: "Faça a proposta para isso aqui que você falou".
+  - **As três regras,** todas da spec das animações da central ("7. A mistura das poses") e da spec dos modelos (`LockPositions`, "Na contagem do tempo"):
+    1. **O atraso de uma chave:** a pose mistura a chave que o quadro deixou com a chave do quadro, então mostra o quadro menos uma chave. É por causa dela que o `ClipCursor` guarda a `previousKey` (`DisplayedPose.cpp`, `BlendOfCursor`).
+    2. **A amostra depois de um salto:** quando o quadro pulou 2 chaves ou mais, a pose é uma amostra no quadro menos um (`SampleBeforeFrame`).
+    3. **O período mais curto com a trava:** um clipe com a raiz travada volta em N − 1, e não em N, e a pose mostrada usa o mesmo período, mesmo num clipe que para no fim (`RepeatPeriod`, em `FrameAdvance.cpp`).
+  - **Por que ficaram:** a IV.10 da spec de referência põe no `Engine/Animation` a avaliação da pose, o NLERP "que é o que o original usa", os modos de fim e a trava da raiz "seguindo a regra do `LockPositions`". As três são o jeito de o original escolher as chaves, e não números soltos.
+  - **O que muda se saírem:** o modo Enhanced ([ADR 0030](adr/0030-render-forward-classic-e-enhanced.md)) ou outro jogo poderia querer a pose sem o atraso de uma chave (a mistura da chave do quadro com a seguinte) e o período N com a trava, e hoje só conseguiria mudando a engine.
+  - **As opções para a decisão:**
+    1. **Escolhas no `ClipRules`:** a engine ganha um modo neutro (a chave do quadro misturada com a seguinte, e o período sempre N), e o módulo MU liga as três regras do Classic no `kModelClipRules`. Os exemplos do plano da fatia 4 que provam o CA-11 iriam para o teste do módulo MU, como a tabela da central foi no I-1. É a mudança maior: mexe no cursor, na pose mostrada e nos testes delas.
+    2. **Um ADR que registra as três como regras da engine:** o `Engine/Animation` tem o modelo de pose do Classic, e o Enhanced, quando chegar, pede uma escolha nova. Não muda código agora.
+    3. **Esperar o modo Enhanced** pedir a pose diferente, sem registrar nada além desta proposta.
+- Prioridade sugerida: média (analisar antes do M4, quando os personagens e os monstros passarem a usar a pose mostrada no jogo, e mudar o cursor custar mais)
+- Status: aberta
+- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta. O `/planejar` da fatia que animar as classes e os monstros decide.
 
 ## Processadas
+
+### P-0041: o plano diz em que camada fica cada regra do original
+- Origem: escada de erros, na retrospectiva da fatia 4 (segunda ocorrência)
+- Tipo: regra
+- Evidência: duas vezes, só a revisão viu o MU perto demais da Engine (INV-03).
+  - Na fatia 3, a `terms` foi contornada com números escritos em binário no `Engine/Assets` (achado M1, a P-0031). O significado estava certo, mas o atalho ficou aberto.
+  - Na fatia 4, o próprio plano aprovado pôs no `Engine/Animation` quatro números do original: a parada em N − 0,01, o salto do quadro 0 para N − 1 e os dois limites do pulo da mistura das rotações. A revisão os achou (achado I-1, corrigido no `951cb6b` com o `ClipRules`).
+
+  Nos dois casos, nada no plano perguntava em que camada cada número fica. O revisor confere a linha vermelha (item 3 de `.claude/agents/revisor.md`), mas no fim da fatia, depois do código. Uma checagem por máquina não sabe que um número veio da central, então a regra fica no plano.
+  - **A proposta:** a seção "Suficiência das descrições" do modelo do plano (`templates/plan.md`) tem uma tabela para cada comportamento. Essa tabela ganha a linha "Camada (INV-03)", que diz onde fica cada regra e cada número da descrição. O que é do jogo fica no módulo do jogo. O que vai para a Engine ou para o Kit diz por que não é do jogo, e os números chegam pelo jogo, com um valor neutro na engine, como o `ClipRules` da fatia 4.
+- Prioridade sugerida: média
+- Status: aceita e aplicada na retrospectiva da fatia 4 (2026-12-11), com o dono escolhendo "Aceito todas (Recomendado)".
+- Destino: a seção "Suficiência das descrições" do modelo do plano (`templates/plan.md`), com a linha "Camada (INV-03)" na tabela de cada comportamento e a regra no texto da seção.
+
+### P-0040: o `verify` no Windows confere também os avisos do Linux
+- Origem: escada de erros, na retrospectiva da fatia 4 (o erro voltou em todas as fatias)
+- Tipo: trava (`scripts/dev.py` e, se preciso, `.clang-tidy` e `scripts/checks/`)
+- Evidência: em todas as fatias, um código passou no `verify` do Windows e quebrou a CI do Linux. A partir da fatia 1, a causa foi sempre a mesma: o MSVC não dá os avisos que o GCC e o Clang dão com as opções do `cmake/NexumModule.cmake` (`-Wextra`, `-Wconversion`, `-Wsign-conversion`, `-Wshadow`), e lá esses avisos são erros.
+  - fatia 0: um teste que contava com o jeito como o Windows termina o programa (T06). Este é de outro tipo: um comportamento, e não um aviso;
+  - fatia 1: duas conversões de sinal (T09 e T14);
+  - fatia 2: um inicializador com nomes sem um campo (T05);
+  - fatia 3: um inicializador sem campos, uma função sem uso e uma soma com sinal que só o GCC recusou (T13 e T18);
+  - fatia 4: um inicializador sem membros (T09, `7a45670`, corrigido no `7d4cb2b`) e um roteiro do CMake que o CMake 3 do Linux lia com as regras antigas (T07, `513a6a7`, corrigido no `77ef490`).
+
+  A defesa da P-0019 funcionou todas as vezes: a CI do PR em rascunho pegou o erro no push seguinte, antes da revisão. Mas cada vez custou uma rodada vermelha da CI e um commit de correção. A única defesa local é uma nota no `tasks.md`, que pede rodar à mão o `clang-tidy` com esses avisos nos arquivos novos, e ela depende de a IA lembrar. Pela escada, um erro que uma máquina pode ver vira checagem.
+  - **A proposta:** o passo `tidy` do `verify` passa a pedir ao `clang-tidy` também os avisos do compilador (`clang-diagnostic-*`), com as mesmas opções do `NexumModule.cmake` e como erro, em todos os arquivos C++. Isso inclui os testes, que recebem só esses avisos, sem as outras regras. Uma checagem também confere que cada roteiro do CMake rodado com `-P` declara `cmake_minimum_required(VERSION 3.28)`.
+  - **O limite:** o `clang-tidy` usa os comandos do MSVC. Ele não vê o código que só existe no Linux ou no macOS (os `#if` de cada sistema) nem os avisos que só o GCC dá. A CI do PR em rascunho continua sendo a última defesa.
+  - **A conferir no plano:** quanto o `verify` fica mais lento e quantos avisos o código de hoje já tem. Cada aviso é corrigido ou entra numa exceção com o motivo.
+- Prioridade sugerida: alta (o erro de compilação voltou em quatro fatias seguidas)
+- Status: aceita na retrospectiva da fatia 4 (2026-12-11), com o dono escolhendo "Aceito todas (Recomendado)".
+- Destino: a primeira tarefa da fatia 5, com a mudança nas travas (`scripts/dev.py` e, se preciso, `.clang-tidy` e `scripts/checks/`) pedida na spec, para o "sim" do dono. O plano mede o tempo a mais do `verify` e conta os avisos do código de hoje.
+
+### P-0036: trocar a cópia da spec de referência pela versão da central de 2026-12-05
+- Origem: o hook do início da sessão, em 2026-12-06, na fatia 4 depois da T01 ("a spec de referencia mudou na central"), e o resumo da central que o dono colou na conversa
+- Tipo: doc (a cópia em `docs/referencia/` é uma trava)
+- Evidência: o dono levou à central as 9 perguntas da fatia 4 (os 20 monstros do M1, o desenho dos modelos no Classic e o bloco 3). A central mudou a spec de referência nos commits `37a1ceb` e `873da3a`, e uma parte ainda está sem commit. O front matter passou para `atualizado: 2026-12-05` e ganhou os dois achados novos de render. Os trechos que mudaram:
+  - **I.5, IV.7.6 e Apêndice C:** a luz dos modelos é a luz do corpo **multiplicada** pelo fator de direção, e não somada; a grade de luz pode passar de 1, e o corte é feito por vértice (esta parte ainda está sem commit);
+  - **IV.12:** o radar de canto sai do Enhanced e vira um recurso novo da interface;
+  - **Parte VIII:** as lacunas respondidas;
+  - **Apêndice G:** ganha o `light-mood.md`, o que fecha o bloco 3.
+  Nenhuma decisão da Parte II parece mudar; a troca confere isso.
+- Prioridade sugerida: média. A troca espera a central fazer o commit da parte que falta, para o hash do README da referência ficar estável. A fatia 4 não depende dela: as respostas que a fatia usa estão nas specs da central (`render/luz-e-materiais-dos-modelos.md` e `render/animacoes.md`).
+- Status: aceita
+- Destino: aplicada na branch `fatia/0004-visualizador` em 2026-12-09, a pedido do dono, com a confirmação dele em cada troca da trava. O dono trouxe a resposta da central: a versão nova está no commit `a8f8460` (2026-12-09), que também trouxe o contorno de seleção desenhado antes do corpo (I.7.4 e a linha 8 da IV.9.1), e "não há outra mudança planejada". Depois da troca, o hook do início da sessão confirmou que a cópia é igual à da central, e o hash novo está no [README da referência](referencia/README.md). Nenhuma decisão da Parte II mudou, e nenhum ADR novo foi preciso.
 
 ### P-0035: o plano diz o que acontece quando um comando para no meio
 - Origem: escada de erros, na retrospectiva da fatia 3 (segunda ocorrência)
@@ -126,8 +218,9 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Tipo: bug
 - Evidência: duas vezes, na T10 e na T23, rodar um programa de testes fora da pasta de build criou uma pasta de saída na raiz do repositório (`png_test_output/` e `muimport_test_output/`). As duas foram apagadas antes do commit. Hoje, sete arquivos de teste montam a pasta de saída a partir da pasta atual (`std::filesystem::current_path()`): `FileBytesTest.cpp`, `FileBytesAllocationTest.cpp`, `PathStatusTest.cpp` e `PngTest.cpp` (`Engine/Platform/Tests`), `RecordingTest.cpp` (`Games/MuOnline/Tests`), `InstallationFolder.hpp` (`Games/MuOnline/Tools/MuImport/Tests`) e `ImageComparisonTest.cpp` (`Tools/VisualProof/Tests`). A página `muimport` e o guia de desenvolvimento pedem para rodar de dentro da pasta de build, mas é só texto.
 - Prioridade sugerida: baixa
-- Status: aceita na retrospectiva da fatia 3 (2026-12-05). O dono escolheu "Pastas de teste".
+- Status: aceita na retrospectiva da fatia 3 (2026-12-05), com o dono escolhendo "Pastas de teste", e aplicada na fatia 4 (T02, `dbe6e71`).
 - Destino: uma tarefa da fatia 4: um ajudante em `tests/support` (que não é trava) dá a pasta de saída dentro da pasta de build, os sete testes passam a usá-lo, e o texto sobre de onde rodar sai da página `muimport` e do guia. O plano da fatia 4 decide se uma checagem também recusa o `current_path()` nos testes; ela mudaria uma trava (`scripts/checks/`).
+- Aplicada: a `FreshFolder` de `tests/support/Public/Nexum/TestSupport/OutputFolder.hpp` dá a pasta de saída dentro da pasta de build de cada programa; os sete testes a usam, a [CONVENTIONS](CONVENTIONS.md) ganhou a regra na seção "Testes", e o teste `nexum_test_output_stays_in_the_build_folder` roda um programa de outra pasta e confere que nada foi criado nela (CA-02 da fatia 4). Como a spec da fatia 4 recomendou, nenhuma checagem recusa o `current_path()` por enquanto: a escada de erros pede a checagem só na terceira ocorrência.
 
 ### P-0032: um número medido é copiado da saída do comando
 - Origem: escada de erros, na retrospectiva da fatia 3 (segunda ocorrência)
@@ -143,8 +236,9 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Evidência: a checagem `terms` proíbe `0xc1` a `0xc4` na Engine e no Kit (`scripts/checks/forbidden_terms.txt`, linhas 72 a 75), porque são os cabeçalhos dos pacotes do MU. Mas `0xC2` também é o primeiro byte de um caractere de UTF-8 de 2 bytes, e `0xC4` apareceu num byte de um SHA-256 de teste. Para passar na checagem, a fatia 3 escreveu esses números em binário: `0b1100'0010` em `Engine/Assets/Private/Text.cpp` (linhas 26 e 36), `0b1100'0011` e `0b1100'0010` em `Engine/Assets/Tests/ModelTest.cpp` e `0b1100'0100` em `Engine/Assets/Tests/CacheIndexTest.cpp`. O significado está certo, e nada do MU vazou para a Engine. Mas é um jeito de contornar uma trava, e o `Text.cpp` agora é código de referência: numa fatia futura, alguém pode escrever o cabeçalho `C1` de um pacote como `0b1100'0001` em `Engine/Net`, "como na fatia 3", e a linha vermelha não vê.
   - **Caminhos possíveis, para o dono escolher:** (1) a `terms` passa a recusar também a grafia em binário e em decimal desses números, e os usos legítimos ganham uma exceção explícita, com o motivo, numa lista da própria checagem; (2) os números saem da lista da `terms`, e a linha vermelha passa a depender da revisão para os códigos de pacote, que já ficam só no módulo MU e no `packetgen`; (3) a exceção fica registrada no TECH_DEBT, com o "sim" do dono, e os números em binário ficam como estão.
 - Prioridade sugerida: média (antes da próxima fatia que mexer em `Engine/Net` ou num formato de texto da Engine)
-- Status: aceita na retrospectiva da fatia 3 (2026-12-05). O dono escolheu "Fechar o atalho (Recomendado)", o caminho 1.
+- Status: aceita na retrospectiva da fatia 3 (2026-12-05), com o dono escolhendo "Fechar o atalho (Recomendado)", o caminho 1, e aplicada na fatia 4 (T01, `4c31a02`).
 - Destino: uma tarefa da fatia 4, com a mudança na trava `scripts/checks/` pedida na spec, para o "sim" do dono: a `terms` recusa também a grafia em binário de `0xC1` a `0xC4` na Engine e no Kit, e os 5 usos de hoje entram numa lista de exceções da própria checagem, cada um com o motivo, com os testes da checagem e a sabotagem. A grafia em decimal (193 a 196) fica de fora, porque esses números aparecem em código comum; o plano confere quantos casos ela pegaria, e a revisão continua olhando.
+- Aplicada: todo termo hexadecimal da lista da `terms` passa a ser recusado também em binário, e o `scripts/checks/terms_exceptions.txt` libera os 5 usos, um por linha (`caminho:linha ; termo ; motivo`); uma exceção sem uso, repetida ou sem motivo é recusada. Os testes da checagem têm a etiqueta do CA-01 da fatia 4, com as sabotagens.
 
 ### P-0027: trocar a cópia da spec de referência pela versão da central de 2026-12-03
 - Origem: feedback do dono, em 2026-12-03, e o hook do início da sessão ("a spec de referencia mudou na central")
@@ -439,24 +533,27 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
     - a solução 5 também no M1, quando o `MuClient` começar a carregar arquivos de verdade. O quadro nunca espera por disco (INV-06), então a tela de carregamento vai ser necessária de qualquer jeito;
     - a solução 3 só se o início passar de 1 a 2 segundos antes de qualquer coisa aparecer.
 - Prioridade sugerida: baixa (é só aparência e dura menos de 1 segundo; fazer no M1, junto com o início do visualizador)
-- Status: aceita
+- Status: aceita, e aplicada na fatia 4 (T19, `0eb5a07`, e T26, `b0f59e7`)
 - Destino: o M1, junto com o início do visualizador: as soluções 1 e 2, e a 5 com a tela de carregamento. Decidido na retrospectiva da fatia 0 (2026-11-25).
+- Aplicada: a `Window` do `Engine/Platform` abre escondida e aparece com o `Show` (T19), e o `MuClient` liga a placa antes da janela e só a mostra com o primeiro quadro pronto (T26, [MU: Online](modules/mu-online.md)). Nem toda placa desenha numa janela escondida: com o Direct3D 12, a janela aparece com a imagem pronta; com o Vulkan no Windows, ela aparece e o mesmo quadro é enviado logo em seguida. Com a escolha do dono em 2026-12-11 ("Sim, opção 1"), o CA-16 da fatia 4 diz isso. Medido com o código final no computador do dono, com o Vulkan: mostrar a janela leva de 14 a 18 ms, e o quadro sai 2 a 5 ms depois; antes, a janela ficava preta por uns 0,7 s. Da solução 5, o visualizador mostra só a cor de fundo, com "carregando" no título, enquanto os workers leem; a tela de carregamento do jogo chega com os mapas. Se o preto ainda aparecer, sobram a solução 4 (conferir antes se o SDL permite) e a 3.
 
 ### P-0005: a checagem `structure` conferir também as bibliotecas opcionais do vcpkg
 - Origem: fatia 0, T16 (o registro do Tracy no THIRD_PARTY)
 - Tipo: trava (a checagem fica em `scripts/checks/`)
 - Evidência: a checagem compara o THIRD_PARTY só com as bibliotecas principais do `vcpkg.json`. O Tracy fica numa opção (*feature*) do `vcpkg.json` e, por isso, não é conferido: ele foi registrado numa lista à parte, fora da tabela que a checagem lê. Uma biblioteca opcional nova poderia entrar sem registro e sem licença conferida.
 - Prioridade sugerida: baixa
-- Status: aceita
+- Status: aceita, e aplicada na fatia 4 (T03, `1f5e774`)
 - Destino: trava, antes da próxima biblioteca opcional do `vcpkg.json`, provavelmente o ImGui do modo de autoria, no M1. Decidido na retrospectiva da fatia 0 (2026-11-25).
+- Aplicada: a `structure` confere as bibliotecas das opções do `vcpkg.json` com a tabela "Opcionais" do [THIRD_PARTY](THIRD_PARTY.md), nos dois sentidos, e diz qual opção trouxe uma biblioteca sem registro. O Tracy saiu da lista à parte e passou a ser conferido. A próxima biblioteca opcional foram as ferramentas de shader da T05, e não o ImGui. Os testes da checagem têm a etiqueta do CA-03 da fatia 4, com a sabotagem.
 
 ### P-0004: o contador de alocações ver também a memória que o SDL pede
 - Origem: fatia 0, T15 (os 35 pedidos de memória do macOS)
 - Tipo: trava (o contador fica em `tests/architecture/frame_allocations/`)
 - Evidência: o teste do quadro (CA-09) só conta os pedidos feitos por `new`. O SDL pede memória por `malloc`, que o contador não vê. Por isso, a fila sem limite do desenho sem janela só apareceu no macOS, onde o driver da Apple pede memória por `new`. No Windows e no Linux, a mesma fila pode ter crescido sem que o teste visse. O SDL permite trocar as suas funções de memória (`SDL_SetMemoryFunctions`) antes do primeiro pedido. Com isso, o contador veria os pedidos do SDL nos 3 sistemas. A troca seria feita só nos programas de teste e precisa respeitar a INV-10 (cada biblioteca externa atrás de um único módulo).
 - Prioridade sugerida: média
-- Status: aceita
-- Destino: trava, na primeira fatia do M1 que desenhar modelos, junto com o [TD-0019](TECH_DEBT.md), quando os shaders e os modelos trouxerem mais trabalho do SDL para dentro do quadro. Decidido na retrospectiva da fatia 0 (2026-11-25) e ajustado na aprovação da spec da fatia 3 (2026-12-01), que não desenha nada.
+- Status: aceita, e aplicada na fatia 4 (T04, `089e61d`)
+- Destino: trava, na primeira fatia do M1 que desenhar modelos, junto com o TD-0019, quando os shaders e os modelos trouxerem mais trabalho do SDL para dentro do quadro. Decidido na retrospectiva da fatia 0 (2026-11-25) e ajustado na aprovação da spec da fatia 3 (2026-12-01), que não desenha nada.
+- Aplicada: todo programa de teste que liga o contador (`tests/architecture/frame_allocations`) troca as funções de memória do SDL pelas do contador antes do `main`, pelo `ReplaceSdlMemoryFunctions` do `Engine/Platform` ([Platform](modules/platform.md)), e os testes de quadro passam a ver os pedidos do SDL nos 3 sistemas (CA-04 da fatia 4). O TD-0019 saiu da tabela. Com isso, a fila do alvo sem janela passou a deixar 1 quadro, e não 2 (`dc90209`): no Metal, o primeiro uso de uma terceira lista de comandos pedia memória depois do aquecimento.
 
 ### P-0007: o `MuClient` nos testes sem as janelas de falha do Windows, e um tempo limite geral para os testes
 - Origem: feedback do dono na fatia 0, depois da P-0006, comparando com uma proposta de outro projeto dele

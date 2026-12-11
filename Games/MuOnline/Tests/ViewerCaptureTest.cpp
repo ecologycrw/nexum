@@ -1,0 +1,199 @@
+// The capture of the model viewer (CA-18 of slice 4): the puppet of the proof scene, with a mesh in each
+// state and a clip of 4 keys, loaded through the VFS as a model of the cache; the frame it is drawn at, tick
+// 10 with α 0.5, between key 1 and key 2; and the image, 640 × 480 with the background around the puppet. The
+// comparison with the approved image is the visual proof, in tests/visual.
+#include <doctest/doctest.h>
+
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <memory>
+#include <set>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <tuple>
+#include <utility>
+#include <vector>
+
+#include "Mu/Assets/CacheNames.hpp"
+#include "Mu/Assets/MeshDrawing.hpp"
+#include "Mu/Viewer/ModelViewer.hpp"
+#include "Mu/Viewer/ViewerCapture.hpp"
+#include "Nexum/Assets/Model.hpp"
+#include "Nexum/Assets/ModelLoader.hpp"
+#include "Nexum/Assets/Texture.hpp"
+#include "Nexum/Assets/Vfs.hpp"
+#include "Nexum/Core/Image.hpp"
+#include "Nexum/Core/Rgba8.hpp"
+#include "Nexum/Debug/Logger.hpp"
+#include "Nexum/Jobs/JobSystem.hpp"
+#include "Nexum/Platform/VideoSystem.hpp"
+#include "Nexum/Render/GpuDevice.hpp"
+#include "Nexum/Render/MeshStore.hpp"
+#include "Nexum/Render/TextureStore.hpp"
+#include "Nexum/TestSupport/MemoryLogSink.hpp"
+#include "Nexum/Time/MonotonicClock.hpp"
+#include "Nexum/Time/Seconds.hpp"
+
+namespace {
+
+namespace core = nexum::core;
+using mu::viewer::CaptureSource;
+using nexum::time::Seconds;
+
+constexpr std::size_t kLimit = std::size_t{1} << 20U;
+
+[[nodiscard]] CaptureSource ProofSource() {
+    auto source = mu::viewer::ProofSceneSource();
+    REQUIRE_MESSAGE(source.has_value(), (source ? "" : source.error().message));
+    return std::move(*source);
+}
+
+[[nodiscard]] nexum::assets::Model ReadPuppet(const CaptureSource& source) {
+    auto bytes = source.vfs->Read(source.modelPath, kLimit);
+    REQUIRE_MESSAGE(bytes.has_value(), (bytes ? "" : bytes.error().message));
+    auto model = nexum::assets::ParseModel(*bytes);
+    REQUIRE_MESSAGE(model.has_value(), (model ? "" : model.error().message));
+    return std::move(*model);
+}
+
+[[nodiscard]] nexum::assets::Texture ReadTexture(const CaptureSource& source, const std::string& name) {
+    const auto paths = mu::assets::TexturePathsIn(source.textureFolders, name);
+    REQUIRE(paths.size() == 1);
+    auto bytes = source.vfs->Read(paths.front(), kLimit);
+    REQUIRE_MESSAGE(bytes.has_value(), (bytes ? "" : bytes.error().message));
+    auto texture = nexum::assets::ParseTexture(*bytes);
+    REQUIRE_MESSAGE(texture.has_value(), (texture ? "" : texture.error().message));
+    return std::move(*texture);
+}
+
+// The log, the video and the GPU of the tests that draw, destroyed in the reverse order.
+struct Gpu {
+    nexum::test_support::MemoryLogSink sink;
+    nexum::debug::Logger log{sink};
+    nexum::platform::VideoSystem video;
+    nexum::render::GpuDevice device;
+
+    Gpu(nexum::platform::VideoSystem startedVideo, nexum::render::GpuDevice createdDevice)
+        : video(std::move(startedVideo)), device(std::move(createdDevice)) {}
+};
+
+[[nodiscard]] std::unique_ptr<Gpu> StartGpu() {
+    auto video = nexum::platform::VideoSystem::Start();
+    REQUIRE_MESSAGE(video.has_value(), (video ? "" : video.error().message));
+    auto device = nexum::render::GpuDevice::Create(*video, nexum::render::GpuDeviceOptions{});
+    REQUIRE_MESSAGE(device.has_value(), (device ? "" : device.error().message));
+    return std::make_unique<Gpu>(std::move(*video), std::move(*device));
+}
+
+} // namespace
+
+TEST_CASE(
+    "[0004-CA-18] the puppet of the proof scene has 3 bones, a clip of 4 keys and a mesh in each state") {
+    const CaptureSource source = ProofSource();
+    CHECK(source.name == "proof/puppet");
+    const nexum::assets::Model puppet = ReadPuppet(source);
+    REQUIRE(puppet.bones.size() == 3);
+    CHECK(puppet.bones[0].parent == -1);
+    CHECK(puppet.bones[1].parent == 0);
+    CHECK(puppet.bones[2].parent == 1);
+    REQUIRE(puppet.clips.size() == 1);
+    CHECK(puppet.clips[0].keyCount == 4);
+    CHECK_FALSE(puppet.clips[0].lockRootXY);
+
+    // The body, the arm and the glow, in this order: the meshes that blend are drawn in the order they come.
+    REQUIRE(puppet.meshes.size() == 3);
+    const std::vector<mu::assets::MeshState> expected{
+        mu::assets::MeshState::Opaque, mu::assets::MeshState::CutAndBlend, mu::assets::MeshState::Glow};
+    const std::vector<std::size_t> triangles{12, 12, 2};
+    // The arm has a second square of texels, for its back face.
+    const std::vector<std::uint32_t> widths{16, 32, 16};
+    for (std::size_t index = 0; index < puppet.meshes.size(); ++index) {
+        CAPTURE(index);
+        const nexum::assets::ModelMesh& mesh = puppet.meshes[index];
+        const nexum::assets::ModelMaterial& material = puppet.materials.at(mesh.material);
+        const nexum::assets::Texture texture = ReadTexture(source, material.texture);
+        const mu::assets::MeshState state = mu::assets::StateOfMesh(
+            material.tags,
+            mu::assets::MeshTexture{.hasAlpha = texture.hasAlpha, .hasHoles = texture.hasHoles}, 1.0F);
+        CHECK(state == expected[index]);
+        CHECK(mesh.indices.size() == triangles[index] * 3);
+        CHECK(texture.image.Width() == widths[index]);
+        CHECK(texture.image.Height() == 16);
+    }
+
+    // The arm has holes, which the cut leaves out, and a border half transparent, which is blended.
+    const nexum::assets::Texture arm = ReadTexture(source, puppet.materials[1].texture);
+    std::set<std::uint8_t> alphas;
+    for (const core::Rgba8 pixel : arm.image.Pixels()) {
+        alphas.insert(pixel.a);
+    }
+    CHECK(alphas == std::set<std::uint8_t>{0, 128, 255});
+}
+
+TEST_CASE("[0004-CA-18] the capture draws tick 10 with alpha 0.5, where the arm is between key 1 and key 2") {
+    const auto gpu = StartGpu();
+    const CaptureSource source = ProofSource();
+    auto meshes = nexum::render::MeshStore::Create(gpu->device, 8);
+    REQUIRE(meshes.has_value());
+    auto textures = nexum::render::TextureStore::Create(gpu->device, 8);
+    REQUIRE(textures.has_value());
+    auto workers = nexum::jobs::JobSystem::Start(nexum::jobs::JobSystemOptions{});
+    REQUIRE_MESSAGE(workers.has_value(), (workers ? "" : workers.error().message));
+    nexum::assets::ModelLoader loader(**workers, *source.vfs, *meshes, *textures);
+    nexum::assets::ModelRequest request{
+        .model = source.modelPath, .textureNames = [folders = source.textureFolders](std::string_view name) {
+            return mu::assets::TexturePathsIn(folders, name);
+        }};
+    auto viewer = mu::viewer::ModelViewer::Start(**workers, loader, std::move(request), source.name, gpu->log,
+                                                 Seconds{0.0});
+    REQUIRE_MESSAGE(viewer.has_value(), (viewer ? "" : viewer.error().message));
+    const nexum::time::MonotonicClock clock;
+    while ((*viewer)->Loading() && clock.Elapsed() < mu::viewer::kCaptureLoadingPatience) {
+        const auto framed = (*viewer)->Frame(Seconds{0.0}, Seconds{0.0}, mu::viewer::kCaptureSize);
+        REQUIRE_MESSAGE(framed.has_value(), (framed ? "" : framed.error().message));
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE_FALSE((*viewer)->Loading());
+    CHECK((*viewer)->Ticks().ElapsedTicks() == 0);
+
+    const auto ran = mu::viewer::RunToTheCapture(**viewer);
+    REQUIRE_MESSAGE(ran.has_value(), (ran ? "" : ran.error().message));
+    CHECK((*viewer)->Ticks().ElapsedTicks() == mu::viewer::kCaptureTick);
+    CHECK((*viewer)->Ticks().Alpha() == mu::viewer::kCaptureAlpha);
+    // 10 ticks of 0.25 key from key 0, which left key 1 at tick 8. The drawing moves it on by α, to 2.625:
+    // the displayed pose blends key 1 and key 2 (Nexum/Animation/DisplayedPose.hpp).
+    CHECK((*viewer)->Speed() == doctest::Approx(0.25F));
+    CHECK((*viewer)->Cursor() == nexum::animation::ClipCursor{.frame = 2.5F, .previousKey = 1});
+    CHECK((*viewer)->Scene().Draws().size() == 3);
+}
+
+TEST_CASE("[0004-CA-18] the capture of the proof scene is 640 x 480, with the background around the puppet") {
+    const auto gpu = StartGpu();
+    const CaptureSource source = ProofSource();
+    auto image = mu::viewer::CaptureModel(gpu->device, source, gpu->log);
+    REQUIRE_MESSAGE(image.has_value(), (image ? "" : image.error().message));
+    CHECK(image->Width() == 640);
+    CHECK(image->Height() == 480);
+    for (const auto& [x, y] :
+         {std::pair<std::uint32_t, std::uint32_t>{0, 0}, {639, 0}, {0, 479}, {639, 479}}) {
+        CAPTURE(x);
+        CAPTURE(y);
+        CHECK(image->At(x, y) == mu::viewer::kBackground);
+    }
+    // Far from a single color: the checkerboard, the letter, the faces in the light and in the shade, the arm
+    // and the glow.
+    std::set<std::tuple<std::uint8_t, std::uint8_t, std::uint8_t>> colors;
+    for (const core::Rgba8 pixel : image->Pixels()) {
+        colors.insert({pixel.r, pixel.g, pixel.b});
+    }
+    CHECK(colors.size() >= 12);
+    bool found = false;
+    for (const auto& entry : gpu->sink.Entries()) {
+        found = found || entry.message ==
+                             "the capture of the model proof/puppet drew 3 meshes with 26 triangles, "
+                             "at tick 10 with alpha 0.5";
+    }
+    CHECK(found);
+}

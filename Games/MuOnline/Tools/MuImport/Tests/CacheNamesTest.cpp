@@ -8,6 +8,7 @@
 
 #include <doctest/doctest.h>
 
+#include "Mu/Assets/CacheNames.hpp"
 #include "MuImport/App/CacheNames.hpp"
 #include "MuImport/Convert/FileConversion.hpp"
 
@@ -58,6 +59,16 @@ TEST_CASE("[0003-CA-11] the name in the cache keeps the folders, with the ASCII 
 
     // Only the ASCII letters change: the bytes of "Ç" and "é" in UTF-8 stay.
     CHECK(CacheNameOf("A\xC3\x87\xC3\xA9/B.bmd", SourceKind::Model) == "models/a\xC3\x87\xC3\xA9/b.nxmodel");
+}
+
+TEST_CASE("the name that a model keeps for its texture finds the result of the source of that texture") {
+    // The models ask for .jpg and .tga, and the game looks for the texture by that name (Mu/Assets).
+    CHECK(mu::assets::TexturePathIn("textures/monster", "Mon97.jpg") ==
+          CacheNameOf("Monster/Mon97.OZJ", SourceKind::JpegTexture));
+    CHECK(mu::assets::TexturePathIn("textures/monster", "Mon97.tga") ==
+          CacheNameOf("Monster/Mon97.OZT", SourceKind::TgaTexture));
+    CHECK(mu::assets::ModelPathOf("Monster/Mon97").value() ==
+          CacheNameOf("Monster/Mon97.bmd", SourceKind::Model));
 }
 
 TEST_CASE("[0003-CA-11] the sources that would give the same name in the cache know each other") {

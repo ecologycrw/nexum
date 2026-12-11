@@ -9,9 +9,9 @@
 #include <fstream>
 #include <ios>
 #include <string>
-#include <system_error>
 
 #include "Nexum/Platform/PathStatus.hpp"
+#include "Nexum/TestSupport/OutputFolder.hpp"
 
 using nexum::platform::PathKind;
 using nexum::platform::PathStatus;
@@ -19,13 +19,9 @@ using nexum::platform::ReadPathStatus;
 
 namespace {
 
-// A folder of its own inside the build folder, where CTest runs the tests, emptied at the start of each test.
+// A folder of its own inside the build folder of the tests, emptied at the start of each test.
 std::filesystem::path FreshFolder(const char* name) {
-    const std::filesystem::path folder = std::filesystem::current_path() / "path_status_test_output" / name;
-    std::error_code ignored;
-    std::filesystem::remove_all(folder, ignored);
-    std::filesystem::create_directories(folder);
-    return folder;
+    return nexum::test_support::FreshFolder("path_status_test_output", name);
 }
 
 // Writes the file with the C++ library, outside the code under test.

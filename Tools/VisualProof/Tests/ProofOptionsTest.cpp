@@ -33,6 +33,28 @@ TEST_CASE("visualproof takes the capture, the approved image and the tolerance o
     CHECK(options->capture == "capture.png");
     CHECK(options->approved == "approved.png");
     CHECK(options->tolerance.levels == 1);
+    // Without --pixels-beyond, no pixel may be beyond the levels.
+    CHECK(options->tolerance.pixelsBeyond == 0);
+}
+
+TEST_CASE("[0004-CA-18] --pixels-beyond gives how many pixels may be beyond the levels, at most once") {
+    CHECK(Parse({"a.png", "b.png", "--tolerance", "1", "--pixels-beyond", "30"})->tolerance.pixelsBeyond ==
+          30);
+    CHECK(Parse({"--pixels-beyond", "0", "a.png", "--tolerance", "1", "b.png"})->tolerance.pixelsBeyond == 0);
+    CHECK(Parse({"a.png", "b.png", "--pixels-beyond", "4294967295", "--tolerance", "1"})
+              ->tolerance.pixelsBeyond == 4294967295U);
+    for (const std::string_view value : {"4294967296", "-1", "+1", "1.5", "thirty", "", " 30"}) {
+        CAPTURE(value);
+        CHECK(ErrorOf(Parse({"a.png", "b.png", "--tolerance", "1", "--pixels-beyond", value})) ==
+              "--pixels-beyond needs a whole number from 0 to 4294967295, not '" + std::string(value) + "'");
+    }
+    CHECK(ErrorOf(Parse({"a.png", "b.png", "--tolerance", "1", "--pixels-beyond"})) ==
+          "--pixels-beyond needs a value");
+    CHECK(ErrorOf(Parse({"a.png", "b.png", "--tolerance", "1", "--pixels-beyond", "1", "--pixels-beyond",
+                         "2"})) == "--pixels-beyond was given twice");
+    // The pixels beyond the levels never stand in for the levels.
+    CHECK(ErrorOf(Parse({"a.png", "b.png", "--pixels-beyond", "30"})) ==
+          "--tolerance is missing: each scene states its own tolerance (docs/VISUAL.md)");
 }
 
 TEST_CASE("the tolerance may come anywhere, and goes from 0 to 255 levels") {

@@ -51,7 +51,7 @@ void AppendText(Bytes& bytes, std::string_view text) {
 }
 
 // A texture of 2 by 2 of the engine's own, with a pixel of other bytes in each corner, an alpha channel and
-// the cutout on; an original size of 1 by 2 and a logical size of 2 by 2, as an image enlarged to the right.
+// holes; an original size of 1 by 2 and a logical size of 2 by 2, as an image enlarged to the right.
 [[nodiscard]] Texture SmallTexture() {
     Texture texture;
     texture.image = Image(2, 2);
@@ -62,7 +62,7 @@ void AppendText(Bytes& bytes, std::string_view text) {
     texture.original = TextureSize{.width = 1, .height = 2};
     texture.logical = TextureSize{.width = 2, .height = 2};
     texture.hasAlpha = true;
-    texture.cutout = true;
+    texture.hasHoles = true;
     texture.conversionVersion = 3;
     texture.source = nexum::core::Sha256Of(std::as_bytes(std::span(std::string_view("abc"))));
     return texture;
@@ -330,7 +330,7 @@ constexpr std::size_t kSmallTextureSize = 332;
     Append(bytes, Make({0x45, 0x00, 0x00, 0x00})); // an entry of 69 bytes
     AppendText(bytes, "NexumTexture");
     Append(bytes, Make({
-                      0x01, 0x00, 0x03, 0x00,                         // data version 1; alpha and cutout
+                      0x01, 0x00, 0x03, 0x00,                         // data version 1; alpha and holes
                       0x01, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, // original size 1 by 2
                       0x02, 0x00, 0x00, 0x00, 0x02, 0x00, 0x00, 0x00, // logical size 2 by 2
                       0x03, 0x00, 0x00, 0x00,                         // conversion version 3
@@ -420,7 +420,7 @@ TEST_CASE("[0003-CA-10] the way back keeps what the format allows") {
         texture.conversionVersion = 0xFFFF'FFFFU;
         CheckWayBack(texture);
     }
-    SUBCASE("sides that are not powers of 2, with an alpha channel and the cutout off") {
+    SUBCASE("sides that are not powers of 2, with an alpha channel and without holes") {
         Texture texture = PlainTexture(3, 5);
         texture.hasAlpha = true;
         texture.image.At(2, 4) = Rgba8{.r = 0, .g = 0, .b = 0, .a = 0};
@@ -588,7 +588,7 @@ TEST_CASE("[0003-CA-10] the reading refuses sizes and options outside the rules,
           "the original size is 1 by 0, outside 1 by 1 to 2 by 2");
     CHECK(Refusal(Patched(kLogicalAt + 4, {0x03})) == "the logical size is 2 by 3, outside 1 by 1 to 2 by 2");
     CHECK(Refusal(Patched(kLogicalAt, {0x00})) == "the logical size is 0 by 2, outside 1 by 1 to 2 by 2");
-    CHECK(Refusal(Patched(kOptionsAt, {0x02})) == "the cutout is on, but the texture has no alpha channel");
+    CHECK(Refusal(Patched(kOptionsAt, {0x02})) == "the texture has holes, but no alpha channel");
 }
 
 TEST_CASE("[0003-CA-10] the writing refuses a texture outside the rules, with the reason") {
@@ -604,5 +604,5 @@ TEST_CASE("[0003-CA-10] the writing refuses a texture outside the rules, with th
     CHECK(WriteRefusal(texture) == "the logical size is 3 by 2, outside 1 by 1 to 2 by 2");
     texture = SmallTexture();
     texture.hasAlpha = false;
-    CHECK(WriteRefusal(texture) == "the cutout is on, but the texture has no alpha channel");
+    CHECK(WriteRefusal(texture) == "the texture has holes, but no alpha channel");
 }

@@ -6,11 +6,11 @@
 #include <fstream>
 #include <ios>
 #include <string>
-#include <system_error>
 #include <utility>
 
 #include "AllocationCounter.hpp"
 #include "Nexum/Platform/FileBytes.hpp"
+#include "Nexum/TestSupport/OutputFolder.hpp"
 #include "Nexum/TestSupport/Utf8Path.hpp"
 
 using frame_allocations::AllocationCounter;
@@ -20,17 +20,14 @@ using nexum::test_support::Utf8;
 
 namespace {
 
-// 1 MiB: far more than the memory the reading asks for besides the content, which is the path and the error
-// message, a few hundred bytes.
+// 1 MiB: far more than the memory the reading asks for besides the content, which is the path, the error
+// message and what SDL asks for to open the file.
 constexpr std::size_t kFileSize = std::size_t{1} << 20U;
 constexpr std::uint64_t kMostBytesWithoutTheContent = 64U * 1024U;
 
 std::filesystem::path MakeFileOfOneMebibyte() {
     const std::filesystem::path folder =
-        std::filesystem::current_path() / "file_bytes_allocation_test_output";
-    std::error_code ignored;
-    std::filesystem::remove_all(folder, ignored);
-    std::filesystem::create_directories(folder);
+        nexum::test_support::FreshFolder("file_bytes_allocation_test_output");
     const std::filesystem::path file = folder / "big.bin";
     std::ofstream output(file, std::ios::binary);
     const std::string block(1024, 'x');
@@ -43,8 +40,8 @@ std::filesystem::path MakeFileOfOneMebibyte() {
 } // namespace
 
 // The counter sees the memory of the content only when it is asked for, so a limit checked after the reading
-// would show here as a megabyte counted. SDL asks for its own memory straight from the C library, outside the
-// counter (tests/architecture/frame_allocations).
+// would show here as a megabyte counted. The counter also sees what SDL asks for on this thread
+// (tests/architecture/frame_allocations).
 TEST_CASE("[0002-CA-03] a file above the limit is refused before any memory is asked for its content") {
     const std::filesystem::path file = MakeFileOfOneMebibyte();
     REQUIRE(std::filesystem::file_size(file) == kFileSize);

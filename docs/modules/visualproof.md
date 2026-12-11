@@ -17,18 +17,18 @@ Pasta `Tools/VisualProof/` ([ADR 0023](../adr/0023-arquivos-e-includes-em-pascal
 
 ## Conceitos
 
-- **Uso:** `visualproof CAPTURA.png APROVADA.png --tolerance NÍVEIS`. Termina com 0 quando aprova, 1 quando recusa e 2 quando a linha de comando está errada.
-- **Tolerância** (`Tolerance`): a maior diferença aceita por canal, de 0 a 255. É obrigatória, porque cada cena declara a sua. A cena da fatia 0 usa 1 nível.
+- **Uso:** `visualproof CAPTURA.png APROVADA.png --tolerance NÍVEIS [--pixels-beyond QUANTOS]`. Termina com 0 quando aprova, 1 quando recusa e 2 quando a linha de comando está errada.
+- **Tolerância** (`Tolerance`): a maior diferença aceita por canal, de 0 a 255, e quantos pixels ainda podem passar dela (`--pixels-beyond`, 0 quando falta). Os níveis são obrigatórios, porque cada cena declara os seus. A cena da fatia 0 usa 1 nível e nenhum pixel acima; a do visualizador, 1 nível e até 30 pixels acima, por causa do llvmpipe da CI do Linux ([TD-0056](../TECH_DEBT.md)).
 - **`CompareImages` e `CompareFiles`** (`ImageComparison.hpp`): recusam, cada caso com a sua mensagem:
   - tamanhos diferentes;
-  - pixels acima da tolerância, com quantos são e o primeiro deles (a posição e as duas cores);
+  - mais pixels acima dos níveis do que a tolerância aceita, com quantos são e o primeiro deles (a posição e as duas cores);
   - um arquivo ilegível, com o caminho;
   - uma imagem vazia ou de uma cor só, seja a captura ou a aprovada.
-- **`ParseProofOptions`** (`ProofOptions.hpp`): lê a linha de comando, com exatamente duas imagens e uma tolerância, e recusa opções desconhecidas.
+- **`ParseProofOptions`** (`ProofOptions.hpp`): lê a linha de comando, com exatamente duas imagens, uma tolerância e, no máximo uma vez, o `--pixels-beyond`, e recusa opções desconhecidas.
 
 ## Como usar
 
-O teste do CTest `visual_proof_0000_test_card` (`tests/visual/CMakeLists.txt`) roda a captura e depois o `visualproof`. Ele apaga a captura anterior antes de começar. As imagens aprovadas ficam em `tests/visual/approved/`, uma trava em que só o dono põe imagens. Como rodar e onde fica a captura está no [DEV.md](../setup/DEV.md).
+Os testes do CTest `visual_proof_0000_test_card` e `visual_proof_0004_model_viewer` (`tests/visual/CMakeLists.txt`) rodam a captura e depois o `visualproof`, cada um com a tolerância da sua cena. Ele apaga a captura anterior antes de começar. As imagens aprovadas ficam em `tests/visual/approved/`, uma trava em que só o dono põe imagens. Como rodar e onde fica a captura está no [DEV.md](../setup/DEV.md).
 
 ## Fontes da central
 

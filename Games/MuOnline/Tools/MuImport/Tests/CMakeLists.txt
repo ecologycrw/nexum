@@ -1,6 +1,7 @@
 # CA-05 to CA-07 and CA-09 to CA-12 of slice 3: the map cipher, the opening of the model files and the reading of
 # their body, with the vectors of the knowledge center; the conversion: the model of the engine, the marks of the
-# materials and the names in the cache; the pose of one key, with the normals; the textures, with the mark MUX and the
+# materials and the names in the cache, and the synthetic model placed by the pose of Engine/Animation; the normals
+# that the glTF gets only approximately; the textures, with the mark MUX and the
 # enlargement; their conversion to the texture of the engine; the conversion of a whole file, with its outcome; and
 # the command line, the listing of the installation and its fingerprint, the names in the cache, the folder of the
 # cache, the check and the import, in installations of the tests written in the build folder (InstallationFolder.hpp);
@@ -10,6 +11,7 @@
 # may use.
 nexum_add_tests(muimport_tests
     SOURCES
+        ApproximateNormalsTest.cpp
         CacheFolderTest.cpp
         CacheNamesTest.cpp
         CommandsTest.cpp
@@ -20,7 +22,6 @@ nexum_add_tests(muimport_tests
         InstallationImportTest.cpp
         InstallationTest.cpp
         JpegTextureTest.cpp
-        KeyPoseTest.cpp
         MapCipherTest.cpp
         MaterialTagReadingTest.cpp
         ModelConversionTest.cpp
@@ -31,19 +32,20 @@ nexum_add_tests(muimport_tests
         SourceModelTest.cpp
         TextureConversionTest.cpp
         TgaTextureTest.cpp
-    DEPS muimport_formats muimport_output muimport_tool Nexum::Platform nexum_test_paths)
+    DEPS muimport_formats muimport_output muimport_tool Nexum::Animation Nexum::Platform nexum_test_paths)
 
 # CA-13 of slice 3: the glTF of the export, read by cgltf, which parses the .glb, loads its binary chunk and validates
 # it: the pose and the keys of the knowledge center in the axes of glTF, the normals, the meshes, the materials and
 # their PNG images; and the command export, in caches of the tests written in the build folder, with the search of the
-# textures, the meshes left out, the warnings and the exit codes. cgltf exists only in these tests (ADR 0044): its
+# textures, the meshes left out, the warnings and the exit codes. CA-09 of slice 4: at every key of every clip, each
+# bone of the glTF is where the pose of Engine/Animation places it. cgltf exists only in these tests (ADR 0044): its
 # folder is a system one, so the warnings of its code are not ours. It is a single header, and its code comes in where
 # CGLTF_IMPLEMENTATION is defined: only in GltfExportTest.cpp, so the other file sees only the declarations.
 nexum_add_tests(muimport_gltf_tests
     SOURCES
         GltfExportTest.cpp
         ModelExportTest.cpp
-    DEPS muimport_formats muimport_output muimport_tool Nexum::Platform nexum_test_paths)
+    DEPS muimport_formats muimport_output muimport_tool Nexum::Animation Nexum::Platform nexum_test_paths)
 target_include_directories(muimport_gltf_tests SYSTEM PRIVATE "${CGLTF_INCLUDE_DIRS}")
 set_source_files_properties(GltfExportTest.cpp PROPERTIES COMPILE_DEFINITIONS CGLTF_IMPLEMENTATION)
 

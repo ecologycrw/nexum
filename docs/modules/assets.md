@@ -4,18 +4,19 @@
 
 ## Responsabilidade
 
-Os formatos do cache, que só a engine define: o modelo (`.nxmodel`), a textura (`.ktx2`) e o índice do cache (`cache.nxindex`), com a escrita e a leitura de cada um ([ADR 0044](../adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md)). A leitura confere o arquivo inteiro antes de devolver qualquer coisa. Cada recusa tem o motivo exato, e nenhuma pede mais memória do que os bytes que restam podem conter. O módulo não abre arquivo, não sabe o que é MU nem conhece os formatos originais. Quem converte os originais é o [muimport](muimport.md). O VFS, a carga em segundo plano e os grupos de vida ainda não existem e chegam no M1.
+Os formatos do cache, que só a engine define: o modelo (`.nxmodel`), a textura (`.ktx2`) e o índice do cache (`cache.nxindex`), com a escrita e a leitura de cada um ([ADR 0044](../adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md)). A leitura confere o arquivo inteiro antes de devolver qualquer coisa. Cada recusa tem o motivo exato, e nenhuma pede mais memória do que os bytes que restam podem conter. O módulo não sabe o que é MU nem conhece os formatos originais. Quem converte os originais é o [muimport](muimport.md). Desde a fatia 4, o módulo também tem o VFS (`Vfs.hpp`), com a fonte de uma pasta (`FolderSource.hpp`), a única parte que abre arquivos, pelo [Platform](platform.md), e a carga de um modelo em duas fases (`ModelLoader.hpp`): um worker do [Jobs](jobs.md) lê e confere o modelo e as texturas pelo VFS, e a thread principal os envia à placa pelo [Render](render.md), um pouco a cada quadro. Os grupos de vida e a contagem de referências chegam com os mapas ([TD-0049](../TECH_DEBT.md)).
 
 ## Onde fica
 
 | Alvo do build | Camada | Papel |
 |---|---|---|
-| `nexum_assets` (`Nexum::Assets`) | Engine | biblioteca; liga só o `Nexum::Core` |
-| `nexum_assets_tests` | Engine | os testes dos três formatos |
+| `nexum_assets` (`Nexum::Assets`) | Engine | biblioteca; liga o `Nexum::Core` e, para a carga, o `Nexum::Jobs`, o `Nexum::Render` e o `Nexum::Time`; por dentro, o `Nexum::Platform` |
+| `nexum_assets_tests` | Engine | os testes dos três formatos e do VFS |
+| `nexum_assets_loading_tests` | Engine | os testes da carga, com os workers e a placa de vídeo |
 | `nexum_assets_allocation_tests` | Engine | as leituras sem pedir memória além do arquivo, com o contador de memória |
 | `nexum_assets_model`, `nexum_assets_texture` e `nexum_assets_cache_index` | Engine | os alvos de fuzzing das três leituras |
 
-Cabeçalhos públicos em `Engine/Assets/Public/Nexum/Assets/`: `Model.hpp`, `Texture.hpp` e `CacheIndex.hpp`.
+Cabeçalhos públicos em `Engine/Assets/Public/Nexum/Assets/`: `Model.hpp`, `Texture.hpp`, `CacheIndex.hpp`, `Vfs.hpp`, `FolderSource.hpp` e `ModelLoader.hpp`.
 
 ## Conceitos
 
@@ -67,9 +68,9 @@ Tudo em little-endian. Os `float` têm 32 bits e são números finitos. Um **tex
 | 196 | dados próprios (KVD) | as chaves em ordem: `KTXorientation` (`rd`, a primeira linha é a de cima), `KTXwriter` (`Nexum`) e `NexumTexture`. Cada entrada é completada com zeros até um múltiplo de 4 |
 | 316 | pixels | RGBA, linha por linha, de cima para baixo |
 
-**A chave `NexumTexture`, 56 bytes:** a versão dos dados (2, com o valor `1`); as opções (2; bit 0, a fonte tem canal alfa; bit 1, o recorte está ligado); a largura e a altura da imagem original (4 cada); a largura e a altura lógicas (4 cada); a versão da conversão (4); e o SHA-256 da fonte (32).
+**A chave `NexumTexture`, 56 bytes:** a versão dos dados (2, com o valor `1`); as opções (2; bit 0, a fonte tem canal alfa; bit 1, a textura tem buracos); a largura e a altura da imagem original (4 cada); a largura e a altura lógicas (4 cada); a versão da conversão (4); e o SHA-256 da fonte (32).
 
-**As regras do conteúdo:** o tamanho original e o lógico têm pelo menos 1 pixel de cada lado e cabem na imagem; o recorte só liga numa textura com canal alfa. Uma textura de 2 × 2 ocupa 332 bytes. A repetição e o filtro não ficam no arquivo, porque dependem de quem carrega a textura. A compressão e os mipmaps ainda não existem ([TD-0042](../TECH_DEBT.md)). O `ktx validate` só avisa da chave `NexumTexture`, porque a norma recomenda o prefixo do fabricante nas chaves próprias. O `ParseTextureOrigin` lê só os bytes antes dos pixels (`kTextureHeaderSize`, 316 bytes) e dá a origem da textura, conferindo esses bytes como o `ParseTexture`, com os mesmos motivos. O `kLargestTextureFile` é o maior arquivo de textura possível.
+**As regras do conteúdo:** o tamanho original e o lógico têm pelo menos 1 pixel de cada lado e cabem na imagem; só uma textura com canal alfa tem buracos. A marca "tem buracos" não muda o desenho das malhas: ela vai servir às camadas dos itens, num marco futuro, e até a fatia 4 se chamava "recorte", no mesmo bit. Uma textura de 2 × 2 ocupa 332 bytes. A repetição e o filtro não ficam no arquivo, porque dependem de quem carrega a textura. A compressão e os mipmaps ainda não existem ([TD-0042](../TECH_DEBT.md)). O `ktx validate` só avisa da chave `NexumTexture`, porque a norma recomenda o prefixo do fabricante nas chaves próprias. O `ParseTextureOrigin` lê só os bytes antes dos pixels (`kTextureHeaderSize`, 316 bytes) e dá a origem da textura, conferindo esses bytes como o `ParseTexture`, com os mesmos motivos. O `kLargestTextureFile` é o maior arquivo de textura possível.
 
 ### O índice do cache (`cache.nxindex`), versão 1
 
@@ -87,30 +88,58 @@ Tudo em little-endian. Os `float` têm 32 bits e são números finitos. Um **tex
 - **Os caminhos** (`CheckCachePath`) são relativos, com `/`. São recusados o caminho vazio e os que têm `\`, `:` ou uma parte vazia, `.` ou `..`: um caminho do índice nunca sai da pasta a que se refere. As ferramentas conferem os nomes do cache com essa mesma função antes de gravar.
 - **O limite:** um índice tem no máximo 64 MiB (`kLargestCacheIndex`). A leitura confere isso primeiro, e a escrita também.
 
+### O VFS
+
+O sistema de arquivos virtual ([IV.4 da spec de referência](../referencia/especificacao-engine-propria-caminho-b.md#iv4-recursos-engineassets)): o jogo pede um arquivo pelo nome e nunca sabe de onde ele vem.
+
+- **As fontes** (`VfsSource`, `Vfs.hpp`): cada montagem é uma fonte, que conhece os seus arquivos quando nasce e nunca muda depois. O `Files` dá o nome de cada arquivo, e o `Read(índice, limite)`, o conteúdo inteiro de um deles, recusando antes de ler um arquivo maior que o limite. Hoje a única fonte é uma pasta. O pacote de assets da [P-0030](../PROPOSALS.md) vira outra fonte, com a mesma interface, sem mudar quem lê.
+- **A fonte de uma pasta** (`FolderSource.hpp`): o `Open` lista os arquivos da pasta e das pastas dentro dela uma vez, pelo `ListFolderFiles` do [Platform](platform.md), sem seguir links, então o VFS nunca lê fora da pasta. Um arquivo criado depois só aparece numa pasta aberta de novo. A lista tem no máximo `kMostFolderEntries` entradas (262.144, contando as pastas), para uma pasta de fora não pedir mais memória do que isso permite (INV-12). O `NotFollowed` dá o que a lista não seguiu (um link e o que não é arquivo nem pasta), para quem chama avisar no log. Os motivos das recusas chamam a própria pasta de "it": quem chama a nomeia.
+- **Os nomes:** relativos, com `/`, conferidos pelo `CheckCachePath`, a mesma regra dos caminhos do índice. O `Find` e o `Read` acham o nome sem diferenciar as letras ASCII maiúsculas e minúsculas; os outros bytes têm de ser iguais. Um nome recusado, ou que nenhuma montagem tem, é recusado com o motivo e o nome, antes de qualquer leitura.
+- **A prioridade:** o `Mount(fonte, prioridade)` monta uma fonte com um número, e, de duas montagens com o mesmo nome, vence a de número maior, qualquer que seja a ordem das montagens. O `Mount` recusa, sem montar nada: uma prioridade que já está montada (um nome nunca tem dois vencedores), um nome que o `CheckCachePath` recusa e dois nomes da fonte que só diferem nas maiúsculas, com os dois nomes. No destino, os mods ficam por cima do cache convertido, e o cache por cima do conteúdo próprio ([D-08](../referencia/especificacao-engine-propria-caminho-b.md#d-08--assets-conversão-offline-para-formatos-próprios)); o visualizador monta só o cache.
+- **As threads:** o `Mount` roda antes de a leitura começar. Depois, o `Find` e o `Read` só leem o que as montagens guardam, então rodam em qualquer thread ao mesmo tempo, como a carga nos workers, enquanto nenhum `Mount` roda. Ler um arquivo espera pelo disco, então nunca acontece dentro do quadro (INV-06).
+
+### A carga de um modelo
+
+O `ModelLoader` (`ModelLoader.hpp`) carrega um modelo do VFS em duas fases ([III.6 e IV.4 da spec de referência](../referencia/especificacao-engine-propria-caminho-b.md#iv4-recursos-engineassets)), sem nenhum quadro esperar pelo disco:
+
+1. **No worker:** o `Start(ModelRequest)` manda a tarefa a um worker do [Jobs](jobs.md). O worker lê o modelo pelo VFS (até `kLargestModelFile`, 1 GiB), confere-o com o `ParseModel` e, para a textura de cada material, tenta os nomes que o jogo dá, em ordem, conferindo a que achar com o `ParseTexture`. Os nomes vêm do `ModelRequest::textureNames`, uma função do jogo que roda no worker e por isso só lê. O jogo sabe como as suas texturas se chamam no cache; a carga só tenta os nomes.
+2. **Na thread principal:** a cada quadro, depois do `Poll` dos workers, o `Step` envia à placa o que foi lido, uma textura ou uma malha por vez: pelo menos uma, e mais enquanto o tempo da chamada fica abaixo do orçamento (`kSendingBudget`, 2 ms, medido pelo relógio monotônico). O resto fica para o quadro seguinte. O `Step` nunca espera pelo worker.
+
+- **Os estados** (`LoadState`): `Idle`, `Reading` (o worker lê), `Sending` (a principal envia) e `Done`. Com `Done`, o `Take` dá o `LoadedModel` ou o erro, e a carga volta a `Idle`.
+- **O `LoadedModel`:** o nome, o modelo inteiro (os vértices e os índices ficam também na CPU, para a câmera enquadrar o modelo), um `MeshHandle` por malha (vazio numa malha sem vértices ou sem triângulos, que não tem o que desenhar e não é enviada) e, por material, a textura na placa, o nome achado, os nomes tentados (para o log, quando nenhum foi achado) e o `hasAlpha` e o `hasHoles` do arquivo da textura. O `Release` solta as malhas e as texturas de um modelo.
+- **A textura que falta:** quando nenhum nome é achado, o material usa um xadrez magenta e preto de 64 × 64 pixels, com quadrados de 8 (`MissingTextureImage`), que é da carga, e não do modelo. A malha continua sendo desenhada.
+- **As recusas:** um modelo ou uma textura inválida, um arquivo que não dá para ler e a placa que recusa uma malha ou uma textura dão um erro com o nome do arquivo e o motivo. O que já tinha sido enviado de um modelo que falhou é solto.
+- **Quem vive mais:** o sistema de workers, o VFS e os dois depósitos da placa (`MeshStore` e `TextureStore`) vivem mais que a carga, e o sistema de workers para antes de o VFS ser destruído, porque um worker ainda pode estar lendo dele.
+
 ## Como usar
 
 O [muimport](muimport.md) escreve os três formatos na importação e lê o modelo e as texturas no `export`, sempre pelo `WriteModel`, `WriteTexture`, `WriteCacheIndex` e as leituras correspondentes. Antes de reaproveitar um resultado, ele confere a origem no cabeçalho, pelo `ParseModelOrigin` e pelo `ParseTextureOrigin`. O código de referência de um formato próprio com cada recusa e o motivo exato é o `Engine/Assets/Private/ModelReading.cpp`, com os testes em `Engine/Assets/Tests/ModelTest.cpp` ([CONVENTIONS](../CONVENTIONS.md#código-de-referência)).
 
+O visualizador ([MU: Viewer](mu-viewer.md)) abre o `--cache` com o `FolderSource`, monta-o no VFS e confere que o modelo existe antes de abrir a janela (`Games/MuOnline/App/Private/ViewerApp.cpp`). Depois, ele carrega o modelo com o `ModelLoader`, com os nomes das texturas dados pela regra de [MU: Assets](mu-assets.md), e chama o `Step` a cada quadro.
+
 ## Fontes da central
 
-Não se aplica: os três formatos são do próprio Nexum. O KTX 2.0 e o *Khronos Data Format* 1.3 são normas públicas da Khronos.
+Não se aplica: os três formatos, o VFS e a carga são do próprio Nexum. O KTX 2.0 e o *Khronos Data Format* 1.3 são normas públicas da Khronos.
 
 ## Invariantes relevantes
 
-- **INV-03:** a linha vermelha. O módulo não tem nenhum nome do MU nem dos formatos originais. O primeiro byte de UTF-8 de dois bytes, que a checagem `terms` recusaria escrito em hexadecimal porque é também um código da rede, fica escrito em binário (`Private/Text.cpp`), com o motivo num comentário.
-- **INV-08:** o jogo só vai abrir estes formatos, pelo VFS que vem no M1.
-- **INV-12:** cada leitura confere o arquivo inteiro antes do uso, nunca pede memória além dos bytes que restam e passa por fuzzing.
+- **INV-03:** a linha vermelha. O módulo não tem nenhum nome do MU nem dos formatos originais. O primeiro byte de UTF-8 de dois bytes é também um código da rede, que a checagem `terms` recusa em hexadecimal e em binário. Ele fica escrito em binário (`Private/Text.cpp`), numa exceção da própria checagem, com o motivo (`scripts/checks/terms_exceptions.txt`, [P-0031](../PROPOSALS.md)).
+- **INV-06:** a lista de uma pasta e a leitura dos arquivos ficam fora do quadro: a lista antes da janela, e a leitura no worker. No quadro, a carga só envia à placa, dentro do orçamento.
+- **INV-08:** o jogo só abre estes formatos, pelo VFS.
+- **INV-12:** cada leitura confere o arquivo inteiro antes do uso, nunca pede memória além dos bytes que restam e passa por fuzzing. A lista de uma pasta tem um limite de entradas, e cada leitura do VFS, um limite de bytes.
 - **INV-14:** os erros voltam por valor (`Result`).
 
 ## Testes
 
 Em `Engine/Assets/Tests/`:
 
-- **`nexum_assets_tests`:** `ModelTest.cpp`, `TextureTest.cpp` e `CacheIndexTest.cpp`. Cada formato tem os bytes fixos de um arquivo pequeno, iguais nos 3 sistemas e conferidos com uma conta feita à parte em Python (um modelo de 340 bytes, a textura de 2 × 2 com 332 bytes e um índice de 5 entradas com 396 bytes), a ida e a volta, e cada recusa com o motivo exato.
+- **`nexum_assets_tests`:** `ModelTest.cpp`, `TextureTest.cpp` e `CacheIndexTest.cpp`. Cada formato tem os bytes fixos de um arquivo pequeno, iguais nos 3 sistemas e conferidos com uma conta feita à parte em Python (um modelo de 340 bytes, a textura de 2 × 2 com 332 bytes e um índice de 5 entradas com 396 bytes), a ida e a volta, e cada recusa com o motivo exato. `VfsTest.cpp` (CA-06 da fatia 4): os nomes achados sem diferenciar as letras ASCII, e só elas; a prioridade maior que vence, em qualquer ordem; a prioridade repetida; o nome que nenhuma montagem tem e o nome recusado antes de qualquer leitura; o link dentro da pasta, que não é seguido (no Windows, com uma junção); o arquivo criado depois; os dois nomes que só diferem nas maiúsculas; o arquivo maior que o limite; e a pasta que não existe ou tem entradas demais.
 - **`nexum_assets_allocation_tests`:** `ModelAllocationTest.cpp`, `TextureAllocationTest.cpp` e `CacheIndexAllocationTest.cpp`. Um arquivo pequeno que declara contagens enormes, ou uma imagem de 1 GiB num arquivo de 316 bytes, é recusado sem pedir a memória declarada. É um programa próprio, porque o contador troca as funções de memória do programa inteiro.
+- **`nexum_assets_loading_tests`:** `ModelLoaderTest.cpp`, a carga com os workers e a placa de vídeo de verdade (por software, na CI). Os arquivos lidos fora da thread principal; a leitura atrasada em 2 segundos, com os quadros seguindo no ritmo; o orçamento do quadro, com um envio por quadro no orçamento 0; o xadrez magenta da textura que falta; os arquivos cortados e inválidos recusados com o nome e o motivo; e a placa que recusa uma malha, com o que já foi enviado solto.
 - **O fuzzing:** `ModelFuzzTest.cpp`, `TextureFuzzTest.cpp` e `CacheIndexFuzzTest.cpp`, que leem qualquer sequência de bytes e, quando ela é válida, escrevem de novo e conferem os mesmos bytes. As sementes ficam em `FuzzSeeds/Model` (15), `FuzzSeeds/Texture` (18) e `FuzzSeeds/CacheIndex` (23), todas de conteúdo próprio.
 
 ## Itens provisórios
 
 - [TD-0042](../TECH_DEBT.md): as texturas em RGBA de 8 bits, sem a compressão BCn e sem mipmaps, até o M3.
 - [TD-0044](../TECH_DEBT.md): os alvos de fuzzing rodam 60 segundos na CI; a rodada de 1 hora por alvo acontece antes de o M1 fechar.
+- [TD-0049](../TECH_DEBT.md): a carga leva um modelo por vez, sem os grupos de vida e sem a contagem de referências, até o M3.

@@ -2,6 +2,7 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <string>
 #include <utility>
@@ -13,11 +14,13 @@
 #include "GpuColor.hpp"
 #include "GpuDeviceAccess.hpp"
 #include "GpuResources.hpp"
+#include "ScenePass.hpp"
 
 namespace nexum::render {
 
 namespace {
 
+constexpr SDL_GPUTextureFormat kColorFormat = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
 constexpr std::uint32_t kBytesPerPixel = 4;
 
 [[nodiscard]] std::uint32_t ByteCount(TargetSize size) noexcept {
@@ -37,7 +40,7 @@ constexpr std::uint32_t kBytesPerPixel = 4;
 [[nodiscard]] core::Result<GpuTexturePointer> CreateColorTexture(SDL_GPUDevice* device, TargetSize size) {
     SDL_GPUTextureCreateInfo info{};
     info.type = SDL_GPU_TEXTURETYPE_2D;
-    info.format = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
+    info.format = kColorFormat;
     info.usage = SDL_GPU_TEXTUREUSAGE_COLOR_TARGET;
     info.width = size.width;
     info.height = size.height;
@@ -108,19 +111,41 @@ struct OffscreenTarget::State {
     // of the oldest one.
     std::array<GpuFencePointer, kFramesInFlight> inFlight;
     std::size_t nextFrame = 0;
+    // Made by the first scene.
+    std::optional<ScenePass> scene;
+    // What the last frame sent to the GPU asked of it.
+    FrameStats lastFrame;
 
     // Waits for the GPU to finish the oldest frame, if it was sent kFramesInFlight frames ago.
     [[nodiscard]] core::Result<void> WaitForTurn() { return WaitAndRelease(device, inFlight[nextFrame]); }
 
-    // Sends the commands of a frame to the GPU and keeps their fence for the frame that comes kFramesInFlight
-    // frames later.
-    [[nodiscard]] core::Result<void> SubmitFrame(SDL_GPUCommandBuffer* commands, const char* failure) {
+    // What the scenes need, made by the first one, with the pipelines that this list needs.
+    [[nodiscard]] core::Result<const ScenePass*> PrepareScene(const SceneList& list) {
+        if (!scene) {
+            auto made = ScenePass::Create(device, kColorFormat,
+                                          TextureSize{.width = size.width, .height = size.height});
+            if (!made) {
+                return tl::unexpected(made.error());
+            }
+            scene.emplace(std::move(*made));
+        }
+        if (auto prepared = scene->Prepare(list); !prepared) {
+            return tl::unexpected(prepared.error());
+        }
+        return &*scene;
+    }
+
+    // Sends the commands of a frame to the GPU, keeps their fence for the frame that comes kFramesInFlight
+    // frames later, and keeps what the frame asked of the GPU.
+    [[nodiscard]] core::Result<void> SubmitFrame(SDL_GPUCommandBuffer* commands, const char* failure,
+                                                 const FrameStats& stats) {
         GpuFencePointer fence(SDL_SubmitGPUCommandBufferAndAcquireFence(commands), ReleaseGpuFence{device});
         if (!fence) {
             return tl::unexpected(SdlFailure(failure));
         }
         inFlight[nextFrame] = std::move(fence);
         nextFrame = (nextFrame + 1) % kFramesInFlight;
+        lastFrame = stats;
         return {};
     }
 };
@@ -158,6 +183,10 @@ TargetSize OffscreenTarget::Size() const noexcept {
     return m_state->size;
 }
 
+FrameStats OffscreenTarget::LastFrameStats() const noexcept {
+    return m_state->lastFrame;
+}
+
 core::Result<void> OffscreenTarget::Clear(core::Rgba8 color) {
     if (auto turn = m_state->WaitForTurn(); !turn) {
         return turn;
@@ -170,7 +199,7 @@ core::Result<void> OffscreenTarget::Clear(core::Rgba8 color) {
         SDL_CancelGPUCommandBuffer(commands);
         return cleared;
     }
-    return m_state->SubmitFrame(commands, "could not submit the clear");
+    return m_state->SubmitFrame(commands, "could not submit the clear", FrameStats{});
 }
 
 core::Result<void> OffscreenTarget::Draw(const DrawList& list, const TextureStore& store) {
@@ -189,7 +218,31 @@ core::Result<void> OffscreenTarget::Draw(const DrawList& list, const TextureStor
         SDL_CancelGPUCommandBuffer(commands);
         return drawn;
     }
-    return m_state->SubmitFrame(commands, "could not submit the frame");
+    return m_state->SubmitFrame(commands, "could not submit the frame", FrameStats{});
+}
+
+core::Result<void> OffscreenTarget::DrawScene(const SceneList& list, const MeshStore& meshes,
+                                              const TextureStore& textures) {
+    if (auto valid = CheckScene(m_state->device, list, meshes, textures); !valid) {
+        return valid;
+    }
+    const auto scene = m_state->PrepareScene(list);
+    if (!scene) {
+        return tl::unexpected(scene.error());
+    }
+    if (auto turn = m_state->WaitForTurn(); !turn) {
+        return turn;
+    }
+    SDL_GPUCommandBuffer* const commands = SDL_AcquireGPUCommandBuffer(m_state->device);
+    if (commands == nullptr) {
+        return tl::unexpected(SdlFailure("could not start the GPU commands"));
+    }
+    const auto drawn = (*scene)->Record(commands, m_state->texture.get(), list, meshes, textures);
+    if (!drawn) {
+        SDL_CancelGPUCommandBuffer(commands);
+        return tl::unexpected(drawn.error());
+    }
+    return m_state->SubmitFrame(commands, "could not submit the scene", *drawn);
 }
 
 core::Result<core::Image> OffscreenTarget::ReadImage() {

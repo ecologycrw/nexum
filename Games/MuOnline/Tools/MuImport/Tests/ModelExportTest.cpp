@@ -21,8 +21,7 @@
 #include "InstallationFolder.hpp"
 #include "Mu/Assets/MaterialTags.hpp"
 #include "MuImport/App/Commands.hpp"
-#include "MuImport/App/ModelExport.hpp"
-#include "MuImport/Output/KeyPose.hpp"
+#include "MuImport/Output/ApproximateNormals.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Texture.hpp"
 #include "Nexum/Platform/Png.hpp"
@@ -133,7 +132,7 @@ void WriteCacheTexture(const fs::path& cache, std::string_view path, const Textu
 }
 
 // The textures of the cache of the tests: the skin in the folders one and two, with different pixels, and the
-// wing, with alpha and the cutout, only in the folder two.
+// wing, with alpha and holes, only in the folder two.
 [[nodiscard]] Texture SkinOfOne() {
     return TestTexture(2, 2, 10, false, false);
 }
@@ -324,11 +323,4 @@ TEST_CASE(
     }
     CHECK_FALSE(fs::exists(root / "m.glb"));
     CHECK(FolderSnapshot(cache) == before);
-}
-
-TEST_CASE("[0003-CA-13] the names of the cache come from the names given, with the ASCII letters in small "
-          "letters") {
-    CHECK(muimport::app::ModelPathOf("Monster/Monster97").value() == "models/monster/monster97.nxmodel");
-    CHECK(muimport::app::TextureFolderPathOf("Object1/Sub").value() == "textures/object1/sub");
-    CHECK(muimport::app::ModelPathOf("Monster/M\xC3\x89").value() == "models/monster/m\xC3\x89.nxmodel");
 }

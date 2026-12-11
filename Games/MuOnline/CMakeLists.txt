@@ -4,6 +4,8 @@
 nexum_add_library(MuOnline
     SOURCES
         Private/App/ClientOptions.cpp
+        Private/Assets/CacheNames.cpp
+        Private/Assets/MeshDrawing.cpp
         Private/Foundation/FoundationScene.cpp
         Private/Foundation/FoundationScreen.cpp
         Private/Foundation/ProofScene.cpp
@@ -32,8 +34,27 @@ nexum_add_library(MuOnline
         Private/World/EventQueue.cpp
         Private/World/WorldEvent.cpp
         Private/World/WorldView.cpp
-    PUBLIC_DEPS Nexum::Core Nexum::Debug Nexum::Net Nexum::Render Nexum::Time Nexum::GridRpg
-    PRIVATE_DEPS Nexum::Platform)
+    PUBLIC_DEPS Nexum::Animation Nexum::Core Nexum::Debug Nexum::Net Nexum::Render Nexum::Time Nexum::GridRpg
+    PRIVATE_DEPS Nexum::Assets Nexum::Platform)
+
+# The model viewer of the authoring mode and its capture, with the proof scene (specs/0004-visualizador/plan.md, "O
+# visualizador"), only in the development build: the player build never carries it (INV-19).
+#
+# The mark of the authoring mode (CA-19 of slice 4): a text that only the code of the authoring mode has. The model
+# viewer writes it in the log when it starts, so the linker keeps it wherever the viewer goes, and a test of MuClient
+# (App/CMakeLists.txt, Tests/CheckAuthoringMark.cmake) looks for it in the bytes of each build. Only the development
+# build defines NEXUM_AUTHORING_MARK, so code of the player build that used it would not even compile.
+set(muonline_authoring_mark "the model viewer of the authoring mode starts")
+if(NEXUM_AUTHORING)
+    target_sources(MuOnline PRIVATE
+        Private/Viewer/ModelViewer.cpp
+        Private/Viewer/ProofPuppet.cpp
+        Private/Viewer/ViewerCamera.cpp
+        Private/Viewer/ViewerCapture.cpp
+        Private/Viewer/ViewerTitle.cpp)
+    target_link_libraries(MuOnline PUBLIC Nexum::Assets Nexum::Jobs Nexum::Platform)
+    target_compile_definitions(MuOnline PRIVATE NEXUM_AUTHORING_MARK="${muonline_authoring_mark}")
+endif()
 
 # The code that reads and writes every packet of OpenMU, generated from its XML files (third_party/openmu) at each
 # build, into the build folder (docs/adr/0034-packetgen-em-python-no-build.md). Each packet is a header of its own,

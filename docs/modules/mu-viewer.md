@@ -1,0 +1,98 @@
+# Módulo: MU, Viewer
+
+> Documento vivo. Nasce na fatia que cria o sistema e é atualizado no mesmo PR que muda o sistema.
+
+## Responsabilidade
+
+O visualizador de modelos do modo de autoria: o `MuClient --authoring` abre um modelo do cache convertido, desenha-o com as texturas e toca as animações dele, comandado pelo teclado e pelo mouse. Ele também faz a captura da cena de prova da fatia 4 e de um modelo do cache, sem janela. A área só existe no build de desenvolvimento, e o build de jogador recusa as opções dela (INV-19). Ela junta as peças da engine ([Jobs](jobs.md), [Assets](assets.md), [Animation](animation.md) e [Render](render.md)) com as regras do MU de [MU: Assets](mu-assets.md); não lê nenhum arquivo original, só o cache (INV-08). A interface em ImGui, a lista dos modelos e a velocidade de cada ação vinda dos dados do jogo ainda não existem.
+
+## Onde fica
+
+| Alvo do build | Camada | Papel |
+|---|---|---|
+| `MuOnline` | Games | biblioteca do módulo MU; esta área fica em `Mu/Viewer` e só entra no build de desenvolvimento (`NEXUM_AUTHORING`), que liga também o `Nexum::Assets`, o `Nexum::Jobs` e o `Nexum::Platform`; o `Nexum::Animation` o `MuOnline` liga nos dois builds, pelas regras dos clipes de `Mu/Assets` |
+| `MuClient` | Games | o programa: a janela do visualizador (`App/Private/ViewerApp.cpp`) e a captura (`App/Private/ProofCapture.cpp`) |
+| `muonline_viewer_test_cache` | Games | grava na pasta de build o cache que os testes do `MuClient` abrem |
+
+Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Viewer/`: `ModelViewer.hpp`, `ViewerCamera.hpp`, `ViewerTitle.hpp` e `ViewerCapture.hpp`. O código fica em `Games/MuOnline/Private/Viewer/`.
+
+## Conceitos
+
+- **A linha de comando** (as opções ficam em [MU: Online](mu-online.md)): `MuClient --authoring --cache PASTA --model NOME [--textures NOME]...`. O `NOME` do modelo é o caminho dele no cache sem `models/` e sem a terminação (`monster/monster01`), como no `export` do `muimport`. Cada `--textures` acrescenta uma pasta de texturas do cache (`monster` dá `textures/monster`), na ordem pedida; sem a opção, as texturas são procuradas na pasta do próprio modelo (`TextureFolderOfModel`). O `--authoring` não combina com `--connect`, `--replay` nem `--record`: a rede no modo de autoria chega com a parte 2 do M2.
+- **O começo** (`App/Private/ViewerApp.cpp`): antes da janela, o `MuClient` monta o `--cache` no VFS e confere que o modelo existe; um cache ou um modelo que não existe termina com 1, sem abrir a janela. Depois ele abre a janela (960 × 720 pontos, escondida até o primeiro quadro), a placa de vídeo, os depósitos (256 malhas e 257 texturas), os workers, a carga e a tela, nessa ordem.
+- **`ModelViewer`** (`ModelViewer.hpp`), a tela:
+  - o `Start` manda a carga do modelo para um worker. Enquanto ela não termina, a tela mostra só a cor de fundo (`kBackground`), e o título diz que o modelo está carregando;
+  - cada quadro segue a ordem da [ARCHITECTURE](../ARCHITECTURE.md#o-quadro): os eventos vão ao `OnEvent`, e o `Frame` completa as tarefas dos workers (`Poll`), envia à placa o que foi lido, dentro do orçamento de 2 ms (`Step`), roda os ticks e monta o desenho, que só lê. O `Scene()` vai para o `WindowTarget::PresentScene`, e o `Title()`, para o título da janela;
+  - um modelo que não carrega faz o `Frame` devolver o erro, com o nome do arquivo, e o `MuClient` termina com 1;
+  - cada malha recebe o estado e a luz do [MU: Assets](mu-assets.md) (`StateOfMesh` e `DrawingOfMesh`), com o `hasAlpha` e o `hasHoles` da textura carregada; as malhas `hid` e `H` ficam fora do desenho. A luz é a `kModelLight`, e a luz do corpo, 0,7 ([TD-0050](../TECH_DEBT.md));
+  - a cada tick, o cursor do clipe anda com o `AdvanceCursor`; no desenho, a pose entre dois ticks vem do `CursorBetweenTicks` e do `DisplayedPose`, e a paleta, do `WritePalette` ([Animation](animation.md)), sempre com as regras dos clipes do MU (`kModelClipRules`, [MU: Assets](mu-assets.md)). Um tick que não moveu a animação (antes do primeiro, na pausa ou com a velocidade 0) é desenhado como está.
+- **Os clipes de 0 ou 1 chave** (central, spec das animações, seção 7.1): um clipe de 1 chave mostra a própria chave 0. Nenhum arquivo real tem um clipe sem chaves, e o original fecharia ao desenhá-lo: o visualizador o lista, o título avisa, e o modelo fica na pose de referência, nunca com os ossos na identidade. Se nenhum clipe do modelo tem chaves, o modelo não é desenhado, e o título e o log avisam.
+- **As teclas e o mouse** (fixos no código, [TD-0053](../TECH_DEBT.md)):
+
+  | Entrada | O que faz |
+  |---|---|
+  | botão esquerdo e arrastar | gira a câmera em volta do modelo |
+  | roda do mouse | aproxima e afasta |
+  | `→` e `←` | próximo e anterior clipe; o novo começa na chave 0, sem mistura ([TD-0054](../TECH_DEBT.md)) |
+  | Espaço | pausa e continua |
+  | `.` | com a pausa, avança um tick |
+  | `+` e `-` | a velocidade 0,05 chave por tick maior ou menor, de 0 a 5; começa em 0,25 ([TD-0055](../TECH_DEBT.md)) |
+  | `E` | troca o fim do clipe entre `Repeat` e `StopAtEnd` |
+  | `L` | liga e desliga o fator de direção da luz; desligado, a cor fica chapada |
+  | `Home` | a câmera de volta ao começo |
+  | `Esc` | fecha o visualizador |
+
+  As teclas valem pela posição no teclado, qualquer que seja o layout ([Platform](platform.md)). Uma tecla segurada só repete a troca de clipe e a velocidade.
+- **`ViewerCamera`** (`ViewerCamera.hpp`): gira em volta do centro do modelo na pose de referência, começa olhando a frente dele (do lado −Y, porque a frente do MU é −Y) 20° acima, com o Z para cima, e se afasta o bastante para o modelo caber. Ela não passa de 85° acima ou abaixo do centro, e a roda a deixa entre um décimo e 20 vezes a distância do começo. A câmera e os números dela são do próprio Nexum: o original não tem visualizador.
+- **`ViewerTitle`** (`ViewerTitle.hpp`): o que a tela mostra fica só no título, como "MuClient - monster/monster01 - clip 3 of 7 (12 keys) - key 4.25 - 0.25 keys per tick (not the game's) - Repeat", em inglês, como os outros textos do programa. O título é montado sem pedir memória, mas o SDL guarda uma cópia de cada título novo, uma vez por tick enquanto a animação toca ([TD-0052](../TECH_DEBT.md)).
+- **A captura** (`ViewerCapture.hpp`): `MuClient --capture ARQUIVO.png --authoring` desenha sem janela, em 640 × 480, no tick 10 com α 0,5 e com a câmera do começo. Sem `--model`, o modelo é a cena de prova (CA-18): um boneco próprio, feito no código (`Private/Viewer/ProofPuppet.cpp`), com o tronco, o braço e a mão, um clipe de 4 chaves que levanta o braço e uma malha em cada estado (o tronco opaco, com o "F" que mostra uma imagem espelhada, o braço com furos que recorta e mistura, e o brilho somado na mão). Com `--model`, um modelo do cache, cuja captura fica fora do repositório (INV-17). A captura espera a carga por no máximo 60 s e grava a imagem num `.part` ao lado, trocado no fim. A comparação com a imagem aprovada fica no teste `visual_proof_0004_model_viewer` ([VisualProof](visualproof.md)).
+- **A marca do modo de autoria:** o `ModelViewer::Start` escreve no log um texto que só o build de desenvolvimento define (`NEXUM_AUTHORING_MARK`, em `Games/MuOnline/CMakeLists.txt`). Um teste o procura nos bytes do `MuClient`: o build de desenvolvimento o tem, e o de jogador não (CA-19 da fatia 4).
+
+## Como usar
+
+No Windows, com o build de desenvolvimento compilado e um cache feito pelo `muimport` ([guia de desenvolvimento](../setup/DEV.md#o-visualizador-de-modelos)):
+
+```powershell
+.\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --cache cache\mu --model monster/monster01
+```
+
+O código de referência do quadro em 3D, com a carga nos workers, os ticks e o desenho que só lê, sem pedir memória, é o `ModelViewer` ([CONVENTIONS](../CONVENTIONS.md#código-de-referência)).
+
+## Fontes da central
+
+Todas com a base do cliente `c405ae907`, como no [plano da fatia 4](../../specs/0004-visualizador/plan.md#fontes-da-central-usadas):
+
+| Comportamento | Fonte na central |
+|---|---|
+| Os clipes de 0 ou 1 chave e a pose de um clipe sem chaves | `docs/specs/render/animacoes.md` ("7.1 Ações com 0 ou 1 chave", recomendações 2, 3, 5 e 6) e `knowledge/render/2026-12-10-acoes-com-zero-ou-uma-chave.md` |
+| Os eixos: Z para cima e a frente em −Y | `docs/specs/formatos/modelos-bmd.md` ("Eixos e rotações") |
+| A pasta das texturas: a do modelo na maioria dos itens, e `Player` nos corpos | `docs/specs/formatos/texturas-ozj-ozt.md` ("Pastas por família de modelo") e `knowledge/formatos/2026-12-01-pastas-das-texturas-por-familia.md` |
+
+As regras das animações e dos estados das malhas estão nas páginas do [Animation](animation.md) e do [MU: Assets](mu-assets.md). A câmera, as teclas, a velocidade padrão, a troca de clipe sem mistura, a textura de "falta" e a cena de prova são do próprio Nexum e não prometem o visual do original; a comparação de imagem com o original fica para o M3.
+
+## Invariantes relevantes
+
+- **INV-19:** a área só existe no build de desenvolvimento, e o teste da marca prova que o código dela não chega ao build de jogador.
+- **INV-08 e INV-17:** o visualizador lê só o cache, e nenhuma captura de um modelo real entra no repositório.
+- **INV-06:** o cache é montado antes da janela, e a leitura do modelo fica num worker; o quadro nunca espera pelo disco.
+- **INV-13:** com o modelo na tela, um quadro não pede memória, a não ser o relatório do laço no log (CA-17 da fatia 4).
+- **INV-04:** o desenho só lê o estado dos ticks.
+- **INV-03:** as regras do MU ficam aqui e em `Mu/Assets`; a engine recebe só materiais e números neutros.
+
+## Testes
+
+- Em `Games/MuOnline/Tests/` (`muonline_tests`, só no build de desenvolvimento): `ModelViewerTest.cpp` (a carga com só o fundo, a câmera de frente, o `L`, as setas, o clipe sem chaves na pose de referência, a pausa, o `.`, o `+`, o `-`, o `E`, o mouse, o `Home`, o `Esc`, o modelo sem nenhum clipe com chaves e o modelo inválido), `ViewerCameraTest.cpp`, `ViewerTitleTest.cpp` e `ViewerCaptureTest.cpp` (o boneco, o tick 10 com α 0,5 e o tamanho da captura). A montagem comum fica em `ViewerSetup.hpp`.
+- `Games/MuOnline/Tests/ViewerFrameAllocationTest.cpp` (`muonline_frame_allocation_tests`, CA-17): depois de 3 quadros de aquecimento, 1.000 quadros com um modelo animando e um evento a cada 25 quadros, sem pedir memória.
+- Os testes do `MuClient` em `Games/MuOnline/App/CMakeLists.txt` (CA-15, CA-18 e CA-19), com o cache que o `muonline_viewer_test_cache` grava: o visualizador abre e desenha, procura as texturas nas pastas pedidas, na ordem, e só nelas, termina sem janela com um modelo ou um cache que não existe, recusa as combinações de opções, captura a cena de prova e um modelo do cache, e o build de jogador recusa as opções. O `muclient_has_the_authoring_mark_only_in_the_development_build` procura a marca nos dois builds.
+- A prova visual `visual_proof_0004_model_viewer` (`tests/visual`), com a imagem aprovada pelo dono e até 30 pixels acima da tolerância ([TD-0056](../TECH_DEBT.md)).
+
+## Itens provisórios
+
+- [TD-0050](../TECH_DEBT.md): a luz do corpo fixa em 0,7, sem mapa.
+- [TD-0051](../TECH_DEBT.md): o brilho só pela letra `R`, sem os dados de cada item, monstro e objeto.
+- [TD-0052](../TECH_DEBT.md): o comando só pelo teclado e pelo mouse, com as informações no título.
+- [TD-0053](../TECH_DEBT.md): as teclas fixas no código.
+- [TD-0054](../TECH_DEBT.md): a troca de clipe sem mistura.
+- [TD-0055](../TECH_DEBT.md): a velocidade escolhida no visualizador.
+- [TD-0056](../TECH_DEBT.md): a cena de prova aceita até 30 pixels acima da tolerância.
+- [TD-0046](../TECH_DEBT.md): sem `--textures`, só a pasta do próprio modelo; a escolha certa de cada família ainda não existe.

@@ -1,27 +1,41 @@
 #include <doctest/doctest.h>
 
+#include <array>
 #include <cstdint>
 #include <utility>
 
 #include "Nexum/Core/Image.hpp"
+#include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Rgba8.hpp"
 #include "Nexum/Platform/VideoSystem.hpp"
 #include "Nexum/Platform/Window.hpp"
 #include "Nexum/Render/DrawList.hpp"
+#include "Nexum/Render/FrameStats.hpp"
 #include "Nexum/Render/GpuDevice.hpp"
+#include "Nexum/Render/MeshStore.hpp"
+#include "Nexum/Render/SceneList.hpp"
 #include "Nexum/Render/TextureStore.hpp"
 #include "Nexum/Render/WindowTarget.hpp"
 
 using nexum::core::Image;
 using nexum::core::Rgba8;
+using nexum::core::Vec2;
+using nexum::core::Vec3;
 using nexum::platform::VideoSystem;
 using nexum::platform::Window;
 using nexum::platform::WindowOptions;
 using nexum::render::Blit;
 using nexum::render::DrawList;
 using nexum::render::FrameOutcome;
+using nexum::render::FrameStats;
 using nexum::render::GpuDevice;
 using nexum::render::GpuDeviceOptions;
+using nexum::render::MeshDraw;
+using nexum::render::MeshStore;
+using nexum::render::MeshVertex;
+using nexum::render::PaletteBone;
+using nexum::render::SceneList;
+using nexum::render::TextureSize;
 using nexum::render::TextureStore;
 using nexum::render::WindowTarget;
 
@@ -97,4 +111,107 @@ TEST_CASE("a window target can be moved and keeps presenting") {
     const auto outcome = target.PresentClear(Rgba8{0, 0, 0, 255});
     REQUIRE_MESSAGE(outcome.has_value(), (outcome ? "" : outcome.error().message));
     CHECK(*outcome == FrameOutcome::Shown);
+}
+
+namespace {
+
+// The bone of the palette that leaves every vertex where it is.
+[[nodiscard]] PaletteBone IdentityBone() {
+    return PaletteBone{.rows = {1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F, 0.0F, 0.0F, 0.0F, 1.0F, 0.0F}};
+}
+
+// A square of two triangles across the middle of the view, facing the camera.
+[[nodiscard]] std::array<MeshVertex, 4> SquareCorners() {
+    const auto corner = [](float x, float y) {
+        return MeshVertex{.position = Vec3{x, y, 0.0F},
+                          .normal = Vec3{0.0F, 0.0F, 1.0F},
+                          .uv = Vec2{0.0F, 0.0F},
+                          .positionBone = 0,
+                          .normalBone = 0};
+    };
+    return {corner(-0.5F, -0.5F), corner(0.5F, -0.5F), corner(0.5F, 0.5F), corner(-0.5F, 0.5F)};
+}
+
+} // namespace
+
+TEST_CASE("[0004-CA-15] a window shows scenes of 3D at the size it has, and refuses a mesh that is gone") {
+    auto video = VideoSystem::Start();
+    REQUIRE_MESSAGE(video.has_value(), (video ? "" : video.error().message));
+    auto device = GpuDevice::Create(*video, GpuDeviceOptions{});
+    REQUIRE_MESSAGE(device.has_value(), (device ? "" : device.error().message));
+    auto window =
+        Window::Open(*video, WindowOptions{.title = "Nexum GPU scene test", .width = 320, .height = 240});
+    REQUIRE_MESSAGE(window.has_value(), (window ? "" : window.error().message));
+    auto meshes = MeshStore::Create(*device, 1);
+    REQUIRE(meshes.has_value());
+    auto textures = TextureStore::Create(*device, 1);
+    REQUIRE(textures.has_value());
+    auto target = WindowTarget::Claim(*device, *window);
+    REQUIRE_MESSAGE(target.has_value(), (target ? "" : target.error().message));
+
+    const std::array<MeshVertex, 4> corners = SquareCorners();
+    const std::array<std::uint32_t, 6> indices{0, 1, 2, 0, 2, 3};
+    const auto mesh = meshes->Upload(corners, indices);
+    REQUIRE_MESSAGE(mesh.has_value(), (mesh ? "" : mesh.error().message));
+    const auto texture = textures->Upload(Image(1, 1, Rgba8{.r = 200, .g = 50, .b = 50, .a = 255}));
+    REQUIRE_MESSAGE(texture.has_value(), (texture ? "" : texture.error().message));
+
+    SceneList list(Rgba8{.r = 0, .g = 0, .b = 64, .a = 255});
+    list.SetViewProjection(
+        nexum::core::Orthographic(-1.0F, 1.0F, -1.0F, 1.0F, 1.0F, 3.0F) *
+        nexum::core::LookAt(Vec3{0.0F, 0.0F, 2.0F}, Vec3{0.0F, 0.0F, 0.0F}, Vec3{0.0F, 1.0F, 0.0F}));
+    const std::array<PaletteBone, 1> bones{IdentityBone()};
+    const auto firstBone = list.AddBones(bones);
+    REQUIRE(firstBone.has_value());
+    // Field by field: GCC warns about a designated initializer that leaves members out.
+    MeshDraw draw;
+    draw.mesh = *mesh;
+    draw.texture = *texture;
+    draw.firstBone = *firstBone;
+    REQUIRE(list.Add(draw).has_value());
+
+    // In the development build, each frame counts its one mesh; the player build counts nothing.
+    const FrameStats expected =
+        nexum::render::kFrameStatsEnabled
+            ? FrameStats{.samplers = 1, .draws = 1, .triangles = 2, .pipelineChanges = 1}
+            : FrameStats{};
+    constexpr int kFrames = 3;
+    const auto presentFrames = [&] {
+        for (int frame = 0; frame < kFrames; ++frame) {
+            CAPTURE(frame);
+            const auto outcome = target->PresentScene(list, *meshes, *textures);
+            REQUIRE_MESSAGE(outcome.has_value(), (outcome ? "" : outcome.error().message));
+            CHECK(*outcome == FrameOutcome::Shown);
+            CHECK(target->LastFrameStats() == expected);
+        }
+    };
+    CHECK(target->SceneSize() == TextureSize{});
+    presentFrames();
+    const TextureSize first = target->SceneSize();
+    CHECK(first.width > 0);
+    CHECK(first.height > 0);
+    // The depth follows the image of the window, which grows past the first depth: the window may take a few
+    // frames to change its size.
+    REQUIRE(window->Resize(640, 480).has_value());
+    constexpr int kPatience = 300;
+    for (int frame = 0; frame < kPatience && target->SceneSize() == first; ++frame) {
+        const auto outcome = target->PresentScene(list, *meshes, *textures);
+        REQUIRE_MESSAGE(outcome.has_value(), (outcome ? "" : outcome.error().message));
+    }
+    CHECK(target->SceneSize().width > first.width);
+    CHECK(target->SceneSize().height > first.height);
+    presentFrames();
+
+    // A clear counts nothing.
+    const auto cleared = target->PresentClear(Rgba8{.r = 0, .g = 0, .b = 0, .a = 255});
+    REQUIRE_MESSAGE(cleared.has_value(), (cleared ? "" : cleared.error().message));
+    CHECK(target->LastFrameStats() == FrameStats{});
+
+    // A refused scene draws nothing, and changes nothing of the counts.
+    presentFrames();
+    REQUIRE(meshes->Release(*mesh));
+    const auto refused = target->PresentScene(list, *meshes, *textures);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().message == "the scene draws a mesh that is not in the store");
+    CHECK(target->LastFrameStats() == expected);
 }

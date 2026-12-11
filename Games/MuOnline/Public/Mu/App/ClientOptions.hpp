@@ -5,6 +5,7 @@
 #include <span>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "Mu/ModuleIdentity.hpp"
 #include "Mu/Session/Session.hpp"
@@ -30,8 +31,9 @@ struct ClientOptions {
     // --gpu-driver NAME: use only this backend (CA-06 of specs/0000-fundacao/spec.md). Empty: the order of
     // the system.
     std::optional<nexum::render::GpuBackend> gpuBackend;
-    // --capture FILE: write the proof scene to this PNG file without opening a window, and end (CA-07). Only
-    // the development build has it.
+    // --capture FILE: write a scene to this PNG file without opening a window, and end: the proof scene of
+    // the foundation (CA-07), or, with --authoring, the proof scene of the model viewer or the model of
+    // --model (CA-18 of slice 4). Only the development build has it.
     std::optional<std::string> capturePath;
 
     // The way to the world (specs/0001-rede-ate-o-mundo/spec.md). The password is typed in the terminal,
@@ -59,6 +61,25 @@ struct ClientOptions {
     // the world, without --record and without --capture.
     std::optional<std::string> replayPath;
 
+    // The model viewer of the authoring mode (specs/0004-visualizador/spec.md, CA-15). Only the development
+    // build has them.
+    // --authoring, without a value: open the model viewer in place of the foundation screen. It comes with
+    // --cache and --model, and without a server: no --connect, --replay or --record. With --capture, it
+    // captures the model of --cache and --model, or, without them and --textures, the proof scene of the
+    // viewer.
+    bool authoring = false;
+    // --cache FOLDER: the folder of the converted cache, the only one the viewer reads. It comes with
+    // --authoring.
+    std::optional<std::string> cachePath;
+    // --model NAME: the model to open, by its path in the cache without the folder of the models and without
+    // the ending (monster/monster01), as mu::assets::ModelPathOf accepts it. It comes with --authoring.
+    std::optional<std::string> model;
+    // --textures NAME, once or more: the folders of textures where the textures of the materials are looked
+    // for, in the order given, as mu::assets::TextureFolderPathOf gives their paths in the cache
+    // (textures/monster). Empty: the folder of the model (mu::assets::TextureFolderOfModel). It comes with
+    // --authoring.
+    std::vector<std::string> textureFolders;
+
     // True when the client goes to the world.
     [[nodiscard]] bool Online() const noexcept { return connectServer.has_value(); }
 };
@@ -67,11 +88,15 @@ struct ClientOptions {
 [[nodiscard]] std::string_view ClientUsage(BuildKind build) noexcept;
 
 // Reads the command line (INV-12). The first argument is the name of the program. Each option comes at most
-// once, --version comes alone, the number of frames and of seconds goes from 1 to 4294967295, and --capture,
-// which draws without a window, comes without --frames and without --connect. --connect comes with --account,
-// and the other options of the way to the world, --record among them, come with --connect. --server-version
-// comes with --record, and --replay without the way to the world, --record and --capture. The player build
-// refuses --capture, --record, --server-version and --replay (INV-19).
+// once, but --textures, which comes once for each folder; --version comes alone, the number of frames and of
+// seconds goes from 1 to 4294967295, and --capture, which draws without a window, comes without --frames and
+// without --connect. --connect comes with --account, and the other options of the way to the world, --record
+// among them, come with --connect. --server-version comes with --record, and --replay without the way to the
+// world, --record and --capture. --authoring comes with --cache and --model, but with --capture, where all
+// three of --cache, --model and --textures may be missing, and without --connect, --replay and --record;
+// --cache, --model and --textures come with --authoring, and the names of the model and of the folders of
+// textures must make paths of the cache. The player build refuses --capture, --record,
+// --server-version, --replay, --authoring, --cache, --model and --textures (INV-19).
 [[nodiscard]] nexum::core::Result<ClientOptions>
 ParseClientOptions(std::span<const std::string_view> arguments, BuildKind build);
 

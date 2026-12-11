@@ -35,7 +35,7 @@ git config core.hooksPath .githooks
 
 A identidade dos commits da IA e a assinatura estão no [guia do GitHub](GITHUB.md).
 
-A primeira compilação baixa e compila as bibliotecas externas e leva alguns minutos. As seguintes usam o cache do vcpkg. No Windows, o vcpkg baixa sozinho o NASM, só para compilar a `libjpeg-turbo`.
+A primeira compilação baixa e compila as bibliotecas externas e leva alguns minutos. As seguintes usam o cache do vcpkg. No Windows, o vcpkg baixa sozinho o NASM, só para compilar a `libjpeg-turbo`. No build de desenvolvimento do Windows, ele traz também as ferramentas de shader da opção `shader-tools` (o DXC pronto, com cerca de 31 MB, e o código do `SDL_shadercross`, do `SPIRV-Cross` e do `SPIRV-Headers`), que só o dev usa ([ADR 0048](../adr/0048-shaders-compilados-no-windows.md)).
 
 ## Comandos do dia a dia
 
@@ -87,8 +87,34 @@ O programa fica na pasta de build do preset, como `build/windows-dev/Games/MuOnl
 | Encerrar com sucesso depois de N segundos no mundo | `--world-seconds N` |
 | Gravar a sessão no mundo num arquivo `.mucap`, com a versão do servidor no cabeçalho (só no build de desenvolvimento; vem com `--connect`) | `--record ARQUIVO.mucap [--server-version TEXTO]` |
 | Reproduzir uma gravação sem servidor (só no build de desenvolvimento; sem as opções do caminho até o mundo, `--record` e `--capture`) | `--replay ARQUIVO.mucap` |
+| Abrir um modelo do cache no visualizador (só no build de desenvolvimento; sem `--connect`, `--replay` e `--record`) | `--authoring --cache PASTA --model NOME [--textures NOME]...` |
+| Gravar sem janela a cena de prova do visualizador, ou um modelo do cache (só no build de desenvolvimento) | `--capture ARQUIVO.png --authoring [--cache PASTA --model NOME [--textures NOME]...]` |
 
-O teste `visual_proof_0000_test_card` faz a captura e a compara com `tests/visual/approved/0000-test-card.png`: `ctest --preset windows-dev -R visual_proof`. A captura fica em `build/windows-dev/tests/visual/0000-test-card.png`. A comparação sozinha é `visualproof CAPTURA.png APROVADA.png --tolerance NÍVEIS`, que termina com 0 quando aprova, 1 quando recusa e 2 quando a linha de comando está errada. Só o dono põe imagens em `tests/visual/approved/` ([VISUAL](../VISUAL.md#prova-visual)).
+Os testes `visual_proof_0000_test_card` (o cartão de teste) e `visual_proof_0004_model_viewer` (o boneco do visualizador) fazem a captura e a comparam com a imagem aprovada da cena, em `tests/visual/approved/`: `ctest --preset windows-dev -R visual_proof`. As capturas ficam em `build/windows-dev/tests/visual/`, com o nome da imagem aprovada. A comparação sozinha é `visualproof CAPTURA.png APROVADA.png --tolerance NÍVEIS [--pixels-beyond QUANTOS]`, que termina com 0 quando aprova, 1 quando recusa e 2 quando a linha de comando está errada. Só o dono põe imagens em `tests/visual/approved/` ([VISUAL](../VISUAL.md#prova-visual)).
+
+### O visualizador de modelos
+
+O visualizador lê só o cache feito pelo `muimport` ([abaixo](#o-importador-muimport)). Com o build de desenvolvimento compilado e o cache em `cache\mu`:
+
+```powershell
+.\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --cache cache\mu --model monster/monster01
+.\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --cache cache\mu --model monster/monster01 --textures monster
+```
+
+O `--model` é o caminho do modelo no cache, sem `models/` e sem a terminação, como no `export` do `muimport`. Sem `--textures`, as texturas são procuradas na pasta do próprio modelo; com a opção, só nas pastas pedidas, na ordem pedida. Uma textura que o cache não tem aparece como um xadrez magenta, e o log diz os nomes procurados. Um cache ou um modelo que não existe termina com 1, antes de abrir a janela. As teclas e o mouse estão na página [MU: Viewer](../modules/mu-viewer.md), e o que a tela mostra fica no título da janela.
+
+Uma captura de um modelo do cache (`--capture ARQUIVO.png --authoring --cache ... --model ...`) é de um modelo do jogo: grave-a fora do repositório e nunca a ponha num commit (INV-17).
+
+### Os shaders
+
+Os shaders dos modelos ficam em HLSL em `Engine/Render/Private/Shaders/`, e o resultado compilado para os três formatos (SPIR-V, DXIL e MSL) fica gravado ao lado, nos arquivos `.inc`, que o build só embute ([ADR 0048](../adr/0048-shaders-compilados-no-windows.md)). Depois de mudar um HLSL, rode, no build de desenvolvimento do Windows, o único com as ferramentas de shader:
+
+```powershell
+py scripts/dev.py configure
+cmake --build --preset windows-dev --target nexum_render_shaders
+```
+
+O `configure` traz as ferramentas de shader de volta, porque configurar o build de jogador (o `verify` faz isso) as tira da pasta `vcpkg_installed`, que os presets dividem; elas voltam do cache do vcpkg em segundos. Grave os `.inc` novos no mesmo commit do HLSL: o teste `nexum_render_shaders_match` compila os shaders de novo e falha quando um `.inc` gravado não bate. No Linux e no macOS, as ferramentas não existem, e esse teste aparece como pulado. O programa precisa ser compilado e aberto de novo para usar um shader novo ([TD-0047](../TECH_DEBT.md)).
 
 ### O servidor de teste do OpenMU
 
@@ -153,7 +179,7 @@ O `muimport` só existe no build de desenvolvimento ([muimport](../modules/muimp
 
 O `check` confere tudo sem gravar e mostra o tamanho que o cache teria. O `import` grava o cache, o índice e o relatório completo em `cache\mu\import-report.txt`; a segunda importação só refaz o que mudou. Se o `import` disser que o índice do cache não é válido (por exemplo, depois de uma queda de energia ou de copiar o cache pela metade), ele não muda nada no cache: apague a pasta do cache, ou escolha outra, e importe de novo. O `export` lê só o cache e grava o `.glb` de um modelo, procurando as texturas nas pastas do cache pedidas com `--textures`. Os três terminam com 0 quando dá tudo certo, 1 quando algum arquivo falhou e 2 quando a linha de comando está errada. Para abrir o `.glb` no Blender, use **File > Import > glTF 2.0**; a velocidade da animação é de 10 chaves por segundo e não é a do jogo.
 
-Rodado à mão, o `muimport` mostra a janela de falha do Windows num assert. Para ver a falha como texto, ligue a variável antes, no mesmo terminal: `$env:NEXUM_FAILURES_AS_TEXT = "1"`. Os testes que gravam arquivos criam as instalações e os caches em `muimport_test_output/`, dentro da pasta onde o programa de testes roda: rode-o à mão só de dentro da pasta de build dos testes, ou a pasta aparece na raiz do repositório.
+Rodado à mão, o `muimport` mostra a janela de falha do Windows num assert. Para ver a falha como texto, ligue a variável antes, no mesmo terminal: `$env:NEXUM_FAILURES_AS_TEXT = "1"`. Os testes que gravam arquivos criam as instalações e os caches em `muimport_test_output/`, dentro da pasta de build dos testes, de qualquer pasta de onde o programa de testes rode.
 
 ### Fuzzing
 
@@ -192,7 +218,7 @@ O `scripts/checks` confere o que o compilador não confere:
 | Checagem | O que recusa |
 |---|---|
 | `docs` | links quebrados, specs incompletas, critério de aceitação sem prova (a etiqueta do critério é procurada nos testes em C++, em Python e em CMake), seções "Prova visual", "Fontes da central usadas", "Suficiência das descrições", "Sala limpa" e "Travas alteradas e testes removidos" ausentes (esta última pode estar dividida em duas nos relatórios antigos), plano aprovado com perguntas abertas para a central, ADRs fora de sequência, item provisório sem destino |
-| `structure` | arquivos obrigatórios faltando, módulos e ferramentas fora do padrão, uma ferramenta que o `CMakeLists.txt` principal junta fora do bloco `if(NEXUM_AUTHORING)`, nomes de arquivo errados, biblioteca sem licença registrada, arquivos originais do jogo no repositório |
+| `structure` | arquivos obrigatórios faltando, módulos e ferramentas fora do padrão, uma ferramenta que o `CMakeLists.txt` principal junta fora do bloco `if(NEXUM_AUTHORING)`, nomes de arquivo errados, biblioteca do `vcpkg.json` (das principais ou das opções) sem licença registrada no THIRD_PARTY, ou registrada sem estar nele, arquivos originais do jogo no repositório |
 | `architecture` | dependência proibida entre camadas e ferramentas, e bibliotecas externas ou o sistema operacional fora do módulo dono |
 | `cpp-rules` | `new` e `delete` soltos (o `#include <new>` é aceito), funções perigosas de C, `rand`, relógios do sistema fora de `Engine/Time/Private` e das ferramentas (`Tools/` e `Games/<Jogo>/Tools/`), `reinterpret_cast` fora de `Engine/Platform/Private`, `throw` no runtime. A troca do `operator new` global só é aceita no contador de `tests/architecture/frame_allocations/`. Em todo o código, inclusive nos testes e em `Tools/`, um `NOLINT`, `NOLINTNEXTLINE` ou `NOLINTBEGIN` que não diga entre parênteses cada regra que desliga, sem `*`, ou que não tenha um comentário com o motivo na linha de cima |
 | `terms` | a linha vermelha: nomes do MU em `Engine/` e `Kit/`, e nomes dos formatos originais fora das ferramentas (`Tools/` e `Games/<Jogo>/Tools/`) |

@@ -11,24 +11,20 @@
 #include <span>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <utility>
 #include <vector>
 
 #include <doctest/doctest.h>
 
 #include "Nexum/Platform/FileBytes.hpp"
+#include "Nexum/TestSupport/OutputFolder.hpp"
 #include "Nexum/TestSupport/Utf8Path.hpp"
 
 namespace muimport::tests {
 
-// A folder of its own, emptied at the start of each test.
+// A folder of its own inside the build folder of the tests, emptied at the start of each test.
 [[nodiscard]] inline std::filesystem::path FreshFolder(std::string_view name) {
-    const std::filesystem::path folder = std::filesystem::current_path() / "muimport_test_output" / name;
-    std::error_code ignored;
-    std::filesystem::remove_all(folder, ignored);
-    std::filesystem::create_directories(folder);
-    return folder;
+    return nexum::test_support::FreshFolder("muimport_test_output", name);
 }
 
 // A relative path from its text in UTF-8, with "/" between its parts.

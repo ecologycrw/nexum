@@ -3,7 +3,7 @@
 // its rotation (0, 0, 0.5) and the local quaternions of the pose of three bones), from the plan of the slice
 // (the 414 bytes of the synthetic model and the vertex (1, 0, 0) in action 0, key 1), and from a calculation
 // apart, in Python, of the bytes of the synthetic model from the description of the format, without this
-// code.
+// code. The converted synthetic model is also placed by the pose of Engine/Animation, as the glTF places it.
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -19,6 +19,8 @@
 #include "MuImport/Convert/ConversionVersion.hpp"
 #include "MuImport/Convert/ModelConversion.hpp"
 #include "MuImport/Formats/Model/SourceModel.hpp"
+#include "Nexum/Animation/KeyPose.hpp"
+#include "Nexum/Animation/Skeleton.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Sha256.hpp"
@@ -41,6 +43,8 @@ using nexum::assets::ModelBone;
 using nexum::assets::ModelClip;
 using nexum::assets::ModelMaterial;
 using nexum::assets::ModelVertex;
+using nexum::core::DMat4;
+using nexum::core::DVec3;
 using nexum::core::Quat;
 using nexum::core::Sha256Digest;
 using nexum::core::Vec2;
@@ -73,6 +77,26 @@ constexpr float kTolerance = 0.0001F;
 
 [[nodiscard]] bool IsNear(const Vec3& actual, const Vec3& expected) {
     return IsNear(actual.x, expected.x) && IsNear(actual.y, expected.y) && IsNear(actual.z, expected.z);
+}
+
+[[nodiscard]] std::string TextOf(const DVec3& vector) {
+    std::ostringstream text;
+    text.precision(9);
+    text << '(' << vector.x << ", " << vector.y << ", " << vector.z << ')';
+    return text.str();
+}
+
+[[nodiscard]] bool IsNear(const DVec3& actual, const DVec3& expected) {
+    const double tolerance{kTolerance};
+    return std::abs(actual.x - expected.x) < tolerance && std::abs(actual.y - expected.y) < tolerance &&
+           std::abs(actual.z - expected.z) < tolerance;
+}
+
+// The pose of the engine at the key `key` of action 0 of the model.
+[[nodiscard]] std::vector<DMat4> PoseOfAction0(const nexum::assets::Model& model, std::size_t key) {
+    std::vector<DMat4> pose(model.bones.size(), DMat4{0.0});
+    nexum::animation::PoseOfKey(nexum::animation::Skeleton(model.bones), model.clips[0], key, pose);
+    return pose;
 }
 
 // The synthetic model and the SHA-256 of its file of version 0x0A, which the knowledge center gives.
@@ -230,6 +254,34 @@ TEST_CASE(
     const Vec3 placed = clip.rotations[1] * Vec3{1.0F, 0.0F, 0.0F} + clip.positions[1];
 
     NEXUM_TEST_CHECK_NEAR(placed, (Vec3{0.877583F, 2.479426F, 0.0F}));
+}
+
+TEST_CASE(
+    "[0003-CA-07] the pose of the engine takes the vertex (1, 0, 0) of the converted synthetic model to its "
+    "place at key 1 of action 0, and leaves the dummy at the identity") {
+    const nexum::assets::Model model = ConvertModel(SyntheticSource(), SyntheticDigest()).model;
+    const std::vector<DMat4> pose = PoseOfAction0(model, 1);
+
+    REQUIRE(pose.size() == 2);
+    // The plan of the slice: (0.877583, 2.479426, 0).
+    NEXUM_TEST_CHECK_NEAR(nexum::animation::PlacedPosition(pose, model.meshes[0].vertices[1]),
+                          (DVec3{0.877583, 2.479426, 0.0}));
+    CHECK(pose[1] == DMat4{1.0});
+}
+
+TEST_CASE("[0003-CA-07] at key 0 of action 0, the pose of the engine shows the front of the triangle of the "
+          "converted synthetic model to +Z") {
+    const nexum::assets::Model model = ConvertModel(SyntheticSource(), SyntheticDigest()).model;
+    const std::vector<DMat4> pose = PoseOfAction0(model, 0);
+    const nexum::assets::ModelMesh& mesh = model.meshes[0];
+    REQUIRE(mesh.indices.size() == 3);
+
+    const DVec3 first = nexum::animation::PlacedPosition(pose, mesh.vertices[mesh.indices[0]]);
+    const DVec3 second = nexum::animation::PlacedPosition(pose, mesh.vertices[mesh.indices[1]]);
+    const DVec3 third = nexum::animation::PlacedPosition(pose, mesh.vertices[mesh.indices[2]]);
+
+    // The corners turn counterclockwise seen from +Z, as the normal of the file says.
+    NEXUM_TEST_CHECK_NEAR(nexum::core::Cross(second - first, third - first), (DVec3{0.0, 0.0, 1.0}));
 }
 
 TEST_CASE("[0003-CA-07] the Euler angles become the quaternions Rz × Ry × Rx of the pose of three bones") {

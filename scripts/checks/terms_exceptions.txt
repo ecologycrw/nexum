@@ -1,0 +1,12 @@
+# The binary spellings of the packet headers that mean something else (P-0031). This file is a protected "trava".
+#
+# The terms check refuses a hexadecimal term of forbidden_terms.txt, such as 0xc2, also written in binary.
+# Format: "path:line ; term ; reason". Each line frees the binary spelling of one term on one line of one file, and
+# nothing else: the hexadecimal spelling stays refused there. An exception that no longer matches its line is
+# refused too, so when the code moves, the line number here moves with it.
+
+Engine/Assets/Private/Text.cpp:26 ; 0xc2 ; the lowest lead byte of a two-byte UTF-8 character
+Engine/Assets/Private/Text.cpp:36 ; 0xc2 ; the UTF-8 lead byte of the C1 control characters (U+0080 to U+009F)
+Engine/Assets/Tests/CacheIndexTest.cpp:333 ; 0xc4 ; the third byte of the SHA-256 of nothing (FIPS 180-4)
+Engine/Assets/Tests/ModelTest.cpp:464 ; 0xc3 ; a two-byte UTF-8 lead byte without its second byte, in a bone name
+Engine/Assets/Tests/ModelTest.cpp:471 ; 0xc2 ; the UTF-8 lead byte of U+0085, a C1 control character, in a bone name

@@ -10,6 +10,7 @@
 #include <string_view>
 #include <vector>
 
+#include "Mu/Assets/CacheNames.hpp"
 #include "Nexum/Core/Assert.hpp"
 
 namespace muimport::app {
@@ -18,25 +19,18 @@ namespace {
 
 using convert::SourceKind;
 
-// A kind of file that the importer opens: its extension in small letters, and the folder and the ending of
-// its result in the cache.
+// A kind of file that the importer opens: its extension in small letters, and, for a texture, the extension
+// that the models ask for, which its name in the cache keeps.
 struct OpenedKind {
     SourceKind kind;
     std::string_view extension;
-    std::string_view cacheFolder;
-    std::string_view cacheEnding;
+    std::string_view askedExtension;
 };
 
 constexpr std::array<OpenedKind, 3> kOpenedKinds{{
-    {.kind = SourceKind::Model, .extension = "bmd", .cacheFolder = "models/", .cacheEnding = ".nxmodel"},
-    {.kind = SourceKind::JpegTexture,
-     .extension = "ozj",
-     .cacheFolder = "textures/",
-     .cacheEnding = ".jpg.ktx2"},
-    {.kind = SourceKind::TgaTexture,
-     .extension = "ozt",
-     .cacheFolder = "textures/",
-     .cacheEnding = ".tga.ktx2"},
+    {.kind = SourceKind::Model, .extension = "bmd", .askedExtension = ""},
+    {.kind = SourceKind::JpegTexture, .extension = "ozj", .askedExtension = ".jpg"},
+    {.kind = SourceKind::TgaTexture, .extension = "ozt", .askedExtension = ".tga"},
 }};
 
 [[nodiscard]] const OpenedKind& OpenedKindOf(SourceKind kind) noexcept {
@@ -47,16 +41,6 @@ constexpr std::array<OpenedKind, 3> kOpenedKinds{{
 
 } // namespace
 
-std::string SmallAsciiLetters(std::string_view text) {
-    std::string small(text);
-    for (char& letter : small) {
-        if (letter >= 'A' && letter <= 'Z') {
-            letter = static_cast<char>(letter - 'A' + 'a');
-        }
-    }
-    return small;
-}
-
 std::string ExtensionOf(std::string_view path) {
     const std::size_t slash = path.rfind('/');
     const std::string_view name = slash == std::string_view::npos ? path : path.substr(slash + 1);
@@ -64,7 +48,7 @@ std::string ExtensionOf(std::string_view path) {
     if (dot == std::string_view::npos) {
         return {};
     }
-    return SmallAsciiLetters(name.substr(dot + 1));
+    return mu::assets::SmallAsciiLetters(name.substr(dot + 1));
 }
 
 std::optional<SourceKind> SourceKindOf(std::string_view path) {
@@ -81,8 +65,10 @@ std::string CacheNameOf(std::string_view source, SourceKind kind) {
     NEXUM_ASSERT(ExtensionOf(source) == opened.extension);
     // The extension and its dot.
     const std::string_view withoutExtension = source.substr(0, source.size() - opened.extension.size() - 1);
-    return std::string(opened.cacheFolder) + SmallAsciiLetters(withoutExtension) +
-           std::string(opened.cacheEnding);
+    if (kind == SourceKind::Model) {
+        return mu::assets::ModelCacheName(withoutExtension);
+    }
+    return mu::assets::TextureCacheName(std::string(withoutExtension) + std::string(opened.askedExtension));
 }
 
 std::vector<std::vector<std::size_t>> SameNames(std::span<const std::string> names) {

@@ -8,7 +8,10 @@
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Core/Rgba8.hpp"
 #include "Nexum/Render/DrawList.hpp"
+#include "Nexum/Render/FrameStats.hpp"
 #include "Nexum/Render/GpuDevice.hpp"
+#include "Nexum/Render/MeshStore.hpp"
+#include "Nexum/Render/SceneList.hpp"
 #include "Nexum/Render/TextureStore.hpp"
 
 namespace nexum::render {
@@ -25,10 +28,14 @@ class OffscreenTarget {
 public:
     static constexpr std::uint32_t kMaxSide = kMaxTextureSide;
 
-    // How many frames may wait for the GPU at once, as with a window. Drawing or clearing first waits for the
-    // GPU to finish the oldest of them. Without the limit, a loop that draws faster than the GPU piles up
-    // frames, and SDL asks for memory for each frame beyond the ones it keeps ready (INV-13).
-    static constexpr std::size_t kFramesInFlight = 2;
+    // How many frames may wait for the GPU at once. Drawing or clearing first waits for the GPU to finish the
+    // oldest of them. Without the limit, a loop that draws faster than the GPU piles up frames, and SDL asks
+    // for memory for each frame beyond the ones it keeps ready (INV-13). One frame, and not the two of a
+    // window, because SDL takes a finished command buffer back only when the next one is submitted: with two
+    // frames it sometimes needs a third buffer, depending on the speed of the GPU, and on Metal the first use
+    // of a buffer asks for memory, even long after the warm-up. With one frame, SDL uses the same two buffers
+    // in turn.
+    static constexpr std::size_t kFramesInFlight = 1;
 
     [[nodiscard]] static core::Result<OffscreenTarget> Create(GpuDevice& device, TargetSize size);
 
@@ -40,6 +47,11 @@ public:
 
     [[nodiscard]] TargetSize Size() const noexcept;
 
+    // What the last frame sent to the GPU asked of it: the counts of its scene, or 0 for a clear and for a
+    // frame of copies (FrameStats). A frame that was refused does not change them. In the player build, they
+    // are always 0 (kFrameStatsEnabled).
+    [[nodiscard]] FrameStats LastFrameStats() const noexcept;
+
     // Fills the whole image with one color. It counts as a frame for kFramesInFlight.
     [[nodiscard]] core::Result<void> Clear(core::Rgba8 color);
 
@@ -48,6 +60,17 @@ public:
     // caught, and may name another texture of `store`. Nothing is drawn when the list or the store is
     // refused. A frame never asks for memory (INV-13), and it may wait for the GPU (kFramesInFlight).
     [[nodiscard]] core::Result<void> Draw(const DrawList& list, const TextureStore& store);
+
+    // Draws a frame of 3D: the clear color of the list, then its meshes in the order of
+    // SceneList::DrawingOrder, placed by the bones of the list, lit by its light, seen by its camera and
+    // drawn as their materials say. The handles of the list must come from `meshes` and `textures`, stores of
+    // the same device. Nothing is drawn when the list or a store is refused, when a material has a blending
+    // the engine does not know, or when a mesh reaches beyond the bones of the list. The first scene of a
+    // target prepares what the GPU needs to draw scenes, and the first scene with a way of drawing a mesh
+    // (the blending, the sides and the depth of its material) makes its pipeline; both ask for memory. The
+    // other scenes never do (INV-13), and they may wait for the GPU (kFramesInFlight).
+    [[nodiscard]] core::Result<void> DrawScene(const SceneList& list, const MeshStore& meshes,
+                                               const TextureStore& textures);
 
     // Waits for the GPU and copies the image back, with the pixels of everything drawn before.
     [[nodiscard]] core::Result<core::Image> ReadImage();

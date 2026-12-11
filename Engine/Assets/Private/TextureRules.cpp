@@ -46,8 +46,8 @@ Result<void> CheckTexture(const Texture& texture) {
     if (auto logical = CheckInsideImage(texture.logical, "logical", texture.image); !logical) {
         return logical;
     }
-    if (texture.cutout && !texture.hasAlpha) {
-        return MakeError("the cutout is on, but the texture has no alpha channel");
+    if (texture.hasHoles && !texture.hasAlpha) {
+        return MakeError("the texture has holes, but no alpha channel");
     }
     return {};
 }

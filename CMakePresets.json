@@ -25,6 +25,12 @@
       }
     },
     {
+      "name": "shader-tools",
+      "hidden": true,
+      "description": "The shader compiler of the developer (ADR 0048), only in the development builds of Windows; the player build never has it",
+      "cacheVariables": { "VCPKG_MANIFEST_FEATURES": "shader-tools" }
+    },
+    {
       "name": "windows-base",
       "hidden": true,
       "inherits": "base",
@@ -55,11 +61,11 @@
         "VCPKG_TARGET_TRIPLET": "arm64-osx"
       }
     },
-    { "name": "windows-dev", "displayName": "Windows (MSVC)", "inherits": "windows-base" },
+    { "name": "windows-dev", "displayName": "Windows (MSVC)", "inherits": ["windows-base", "shader-tools"] },
     {
       "name": "windows-asan",
       "displayName": "Windows (MSVC) with sanitizers",
-      "inherits": "windows-base",
+      "inherits": ["windows-base", "shader-tools"],
       "cacheVariables": { "NEXUM_SANITIZE": "ON" }
     },
     {

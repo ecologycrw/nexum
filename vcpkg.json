@@ -31,6 +31,14 @@
           "features": ["on-demand"]
         }
       ]
+    },
+    "shader-tools": {
+      "description": "The shader compiler of the developer (ADR 0048), never in the player build; turned on only by the development presets of Windows, because the license terms of Microsoft in the DXC package allow its use solely on Windows",
+      "dependencies": [
+        { "name": "sdl3-shadercross", "platform": "windows" },
+        { "name": "directx-dxc", "platform": "windows" },
+        { "name": "spirv-cross", "platform": "windows" }
+      ]
     }
   }
 }

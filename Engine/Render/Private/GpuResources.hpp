@@ -25,8 +25,34 @@ struct ReleaseGpuFence {
     void operator()(SDL_GPUFence* fence) const noexcept { SDL_ReleaseGPUFence(device, fence); }
 };
 
+struct ReleaseGpuBuffer {
+    SDL_GPUDevice* device = nullptr;
+    void operator()(SDL_GPUBuffer* buffer) const noexcept { SDL_ReleaseGPUBuffer(device, buffer); }
+};
+
+struct ReleaseGpuSampler {
+    SDL_GPUDevice* device = nullptr;
+    void operator()(SDL_GPUSampler* sampler) const noexcept { SDL_ReleaseGPUSampler(device, sampler); }
+};
+
+struct ReleaseGpuShader {
+    SDL_GPUDevice* device = nullptr;
+    void operator()(SDL_GPUShader* shader) const noexcept { SDL_ReleaseGPUShader(device, shader); }
+};
+
+struct ReleaseGpuGraphicsPipeline {
+    SDL_GPUDevice* device = nullptr;
+    void operator()(SDL_GPUGraphicsPipeline* pipeline) const noexcept {
+        SDL_ReleaseGPUGraphicsPipeline(device, pipeline);
+    }
+};
+
 using GpuTexturePointer = std::unique_ptr<SDL_GPUTexture, ReleaseGpuTexture>;
 using GpuTransferBufferPointer = std::unique_ptr<SDL_GPUTransferBuffer, ReleaseGpuTransferBuffer>;
 using GpuFencePointer = std::unique_ptr<SDL_GPUFence, ReleaseGpuFence>;
+using GpuBufferPointer = std::unique_ptr<SDL_GPUBuffer, ReleaseGpuBuffer>;
+using GpuSamplerPointer = std::unique_ptr<SDL_GPUSampler, ReleaseGpuSampler>;
+using GpuShaderPointer = std::unique_ptr<SDL_GPUShader, ReleaseGpuShader>;
+using GpuGraphicsPipelinePointer = std::unique_ptr<SDL_GPUGraphicsPipeline, ReleaseGpuGraphicsPipeline>;
 
 } // namespace nexum::render

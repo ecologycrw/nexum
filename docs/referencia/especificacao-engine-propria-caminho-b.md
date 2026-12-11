@@ -1,7 +1,7 @@
 ---
 titulo: Nexum — engine própria para um cliente de MU compatível com o OpenMU (Caminho B)
 area: arquitetura
-atualizado: 2026-12-01
+atualizado: 2026-12-09
 status: proposta
 commits:
   server: b53c704c6
@@ -20,6 +20,8 @@ achados:
   - ../../../knowledge/render/2026-12-01-playspeed-e-loop-das-animacoes.md
   - ../../../knowledge/formatos/2026-12-01-tabelas-de-dados.md
   - ../../../knowledge/audio/2026-12-01-sons-e-musicas.md
+  - ../../../knowledge/render/2026-12-05-luz-e-materiais-dos-modelos-no-classic.md
+  - ../../../knowledge/render/2026-12-05-animacoes-dos-20-monstros-do-m1.md
 convive-com: especificacao-engine-do-zero-mu-client.md
 ---
 
@@ -402,8 +404,16 @@ contra a regra do servidor e avisa quando uma célula será lida de forma difere
   (`ZzzLodTerrain.cpp:2922-2931`). As luzes dinâmicas (magias, tochas) são somadas com queda linear
   `(alcance − d) / alcance`, medida em células e aplicada só quando positiva. Cada soma termina com um
   clamp ≥ 0, e luzes negativas **escurecem** (`C/Render/Terrain/TerrainLightGrid.cpp:28-37`, `:105-130`).
-- **Fato:** os modelos amostram essa grade em bilinear na posição do objeto e somam uma luz
-  direcional `max(0,8·N·L + 0,4; 0,2)` (`ZzzLodTerrain.cpp:1167-1206`, `C/Render/Lighting/ModelLight.h:10-13`).
+  **Não há limite de cima:** perto de um poste, a grade chega a 1,6. A parte estática fica em [0, 1], porque a
+  imagem é cortada na carga e o fator do sol também (`ZzzLodTerrain.cpp:561-582`, `:658-675`). O corte em 1 só
+  acontece ao gravar a cor de cada vértice do chão, **antes** da interpolação da face
+  (`TerrainLightGrid.cpp:161-165`), e, nos modelos, na luz do corpo (fato registrado em 2026-12-05).
+- **Fato:** os modelos amostram essa grade em bilinear na posição do objeto. Essa "luz do corpo" é
+  **multiplicada** por um fator de direção `max(0,8·N·L + 0,4; 0,2)`, com L = (1,3; 0; 2) fixo no mundo
+  e sem normalizar, e o resultado é cortado em 1 (`ZzzLodTerrain.cpp:1167-1206`,
+  `C/Render/Lighting/ModelLight.cpp:15-47`, `ModelLight.h:9-13`). *Correção de 2026-12-05:* esta linha
+  dizia que a luz direcional era **somada**. As exceções por tipo de objeto e os estados de mistura estão
+  na [spec de luz e materiais dos modelos](../render/luz-e-materiais-dos-modelos.md).
 - **Fato:** no modo Enhanced, as chamadas de luz são **gravadas** durante o update e **reaplicadas**
   uma vez por frame, antes do terreno (`TerrainLightGrid.cpp:191-223`). O `DynamicLightHistory`
   (`C/Render/Lighting/DynamicLightHistory.h:3-19`, `:57-140`):
@@ -525,8 +535,18 @@ extras** o modelo recebe:
   (`ZzzBMD.cpp:2414-2422`). Também existem uma versão na GPU que segue o relevo
   (`TerrainHeightGrid.h:49-65`), shadow volumes (`C/Render/Models/ShadowVolume.h`) e a sombra do sol
   no Enhanced (`C/Render/Renderer/SdlGpuSunShadowMap.cpp`).
-- **Fato:** o **contorno de seleção** desenha o modelo inflado (×1,2) duas vezes, em modo aditivo, com
-  a cor conforme o tipo de alvo (`ZzzObject.cpp:7734-7749`, `:7903-7944`).
+- **Fato:** o **contorno de seleção** marca o alvo sob o mouse (`Select = 1`). **Antes do corpo**, o modelo é
+  desenhado inflado por osso **duas vezes**, somado (ONE, ONE), sem textura, em cor fixa e sem o fator de
+  direção. As cascas não gravam a profundidade, mostram as duas faces (a frente e o verso somam a cor; medido num
+  NPC em 2026-12-09) e pulam as malhas `.OZT` (`ZzzObject.cpp:404-460`, `:7734-7749`). Cores e escalas:
+  - **monstro com modelo próprio:** (0,1; 0,01; 0) com escala `1 + 0,1/Scale`, depois (0,7; 0,07; 0) com
+    `1 + 0,04/Scale`; com `outline` no JSON, essa escala e o maior entre ela − 0,04 e 1,01;
+  - **NPC com modelo próprio:** (0,02; 0,1; 0) e depois (0,16; 0,7; 0);
+  - **modelo montado por peças** (o jogador, o Skeleton e os NPCs com modelo de jogador): escala `m_fEdgeScale`
+    (padrão 1,2) e depois ela − 0,02, com as cores (0,1; 0,03; 0) e (0,7; 0,2; 0), ou as verdes do NPC
+    (`:7913-7947`);
+  - a regra completa e os vetores estão na seção 8.6 da
+    [spec de luz e materiais](../render/luz-e-materiais-dos-modelos.md#86-passes-extras-por-situação).
 - **Fato:** há **LOD** com histerese pela altura do modelo na tela (`C/Render/Models/ModelLod.h:7-18`)
   e **MSAA** com 2, 4 ou 8 amostras (`C/Render/Renderer/Antialiasing.h:6-13`).
 - **Fato:** a **ordem de desenho** agrupa os opacos por pipeline e textura e mantém os transparentes
@@ -2055,11 +2075,15 @@ Dois recursos genéricos do kit, que o módulo MU liga onde precisar (I.8):
 - **Luz base por vértice:** a importada (I.5).
 - **Luzes dinâmicas, a cada tick:** somadas às células com queda linear `(alcance − d) / alcance` em
   células, só nas que estão dentro da região visível, com clamp ≥ 0. Luzes negativas escurecem.
+- **Corte em 1:** a grade guarda valores acima de 1. Para a paridade com o Classic, o chão corta a cor de
+  **cada vértice** em [0, 1] antes de interpolar, e não cada pixel (I.5).
 - **Histórico de luzes** (comportamento descrito em I.5): suavização por tipo, fade das luzes de
   efeito, continuidade a até 24 unidades, capacidade de 1024. No modo Classic, pode ser desligado para
   a paridade estrita.
-- **Modelos:** amostram a grade em bilinear na posição e somam a luz direcional
-  `max(0,8·N·L + 0,4; 0,2)`.
+- **Modelos:** amostram a grade em bilinear na posição e **multiplicam** essa luz pelo fator de direção
+  `max(0,8·N·L + 0,4; 0,2)`, com L = (1,3; 0; 2) fixo no mundo, cortando o resultado em 1. As exceções
+  por tipo (o próprio jogador, as armas, os itens no chão) estão na
+  [spec de luz e materiais dos modelos](../render/luz-e-materiais-dos-modelos.md).
 - A grade de luz é enviada à GPU como textura, e os shaders do terreno e dos modelos a leem.
 
 **Pronto quando:** a cena de referência de Lorencia (V.2) passa na comparação de imagens no modo Classic.
@@ -2098,7 +2122,7 @@ Dois recursos genéricos do kit, que o módulo MU liga onde precisar (I.8):
 | 5 | Água especial | sim | sim | Superfície ondulante (Hellas/Kalima) |
 | 6 | Transparentes e aditivos | sim | sim | **Na ordem de envio**; pilhas de passes dos itens |
 | 7 | VFX | sim | sim | Partículas, sprites, rastros, raios; agrupamento por textura só onde a ordem não importa |
-| 8 | Contorno de seleção | sim | sim | Modelo inflado ×1,2, aditivo, 2 vezes |
+| 8 | Contorno de seleção | sim | sim | Modelo inflado por osso, aditivo, 2 vezes, sem gravar a profundidade (escalas e cores em I.7.4). No MuMain, vai **antes do corpo** de cada objeto: desenhada depois, a casca somaria a cor por cima do corpo |
 | 9 | Pós-processamento | — | sim | AO (precisa da profundidade da cena), bloom só nos aditivos, LUT de cor por mapa (opcional); cada um com a sua chave |
 | 10 | Texto do mundo | sim | sim | Nomes, números de dano (em lote) |
 | 11 | UI (RmlUi) | sim | sim | — |
@@ -2295,7 +2319,10 @@ costuras visíveis.
 - **Minimapa (kit + módulo MU):** projeção da célula para a tela com rotação e centro configuráveis, e
   marcadores tipados. No MU: **tela cheia** (TAB), textura de 1024², girada 45° e centrada no herói,
   com marcadores de NPC e portal com nome no tooltip (I.11).
-  - *Recomendação:* um radar de canto pode vir depois, como opção do modo Enhanced.
+  - *Recomendação:* um radar de canto pode vir depois, como **recurso novo da interface**, marcado como
+    tal e desligado por padrão, como a auto-organização do inventário abaixo. Ele **não** faz parte do
+    Enhanced, que é só visual: são os 7 recursos de IV.9.7. O minimapa do original continua sendo o de
+    tela cheia.
 - **Inventário em grade (kit):** colisão de retângulos, primeira célula livre, arrastar e soltar,
   troca. No MU:
   - inventário 8×8, mais até 4 extensões de 8×4;
@@ -2919,8 +2946,9 @@ Perguntas que precisam de resposta antes do marco indicado. As que já estão no
 
 | Lacuna | Área / agente | Antes de |
 |---|---|---|
-| Quais serão os 20 monstros do M1 e quais são as exceções de velocidade e de modo de fim de cada um? (P) | formatos / render | M1 |
-| Alguma action trava a raiz **e** para no fim? (P) | render | M4 |
+| ~~Quais serão os 20 monstros do M1 e quais são as exceções de velocidade e de modo de fim de cada um?~~ **Respondida em 2026-12-05:** seção 8 da [spec das animações](../render/animacoes.md) | formatos / render | M1 |
+| ~~Alguma action trava a raiz **e** para no fim?~~ **Respondida em 2026-12-05:** nenhuma nos 20 do M1; 21 mortes de monstros fora dele | render | M4 |
+| Luz e materiais dos modelos no Classic (fórmula, recorte das `.OZT`, brilho): **respondida em 2026-12-05**, na [spec de luz e materiais](../render/luz-e-materiais-dos-modelos.md). Falta comparar a imagem com o MuMain | render | M3 |
 | As tabelas de uma instalação original identificada combinam com os perfis? Qual é a codificação dos textos? (P) | formatos | M1 (conferir no relatório) |
 | Os valores originais dos 10 campos de skill que diferem do OpenMU (P). Até lá, vale a regra da D-16 | formatos / gameplay | Nenhum marco depende disso |
 | Os sons e as músicas da instalação do jogador abrem até o fim? | formatos / interface | M7 (o M1 só identifica os arquivos) |
@@ -3067,7 +3095,8 @@ S→C = do servidor para o cliente. "Ext." = só no dialeto 106.3 do OpenMU.
 | Pitch / yaw da câmera | -48,5° / -45° (±15°) | I.4 |
 | FOV horizontal | 40° (90° no login e na câmera livre); vertical travado em 4:3 | I.4 |
 | Plano distante | × 1,4 (3000 → 4200) | `CameraConfig.h:44`, `:163-165` |
-| Luz direcional dos modelos | max(0,8·N·L + 0,4; 0,2) | `ModelLight.h:10-13` |
+| Luz direcional dos modelos | luz do corpo × max(0,8·N·L + 0,4; 0,2), com L = (1,3; 0; 2) sem normalizar | `ModelLight.cpp:19-21`; `ModelLight.h:9-13` |
+| Recorte das malhas `.OZT` | some com alfa ≤ 0,25; também mistura pelo alfa e grava a profundidade | `ZzzOpenglUtil.cpp:297-321`, `:608` |
 | Capacidade do histórico de luzes | 1024 | `DynamicLightHistory.h` |
 | Ossos dos anexos (jogador) | Mão direita 33; esquerda 42; asas 47; capa 19 | I.6.1 |
 | Água de Atlans | 32 texturas, troca a cada 40 ms | I.8 |
@@ -3171,12 +3200,15 @@ Os termos técnicos estão no [GLOSSARIO](../../GLOSSARIO.md). Os mais important
 - [`PlaySpeed` e `Loop` das animações](../../../knowledge/render/2026-12-01-playspeed-e-loop-das-animacoes.md)
 - [Tabelas de dados do cliente](../../../knowledge/formatos/2026-12-01-tabelas-de-dados.md)
 - [Sons e músicas](../../../knowledge/audio/2026-12-01-sons-e-musicas.md)
+- [Luz e materiais dos modelos no Classic](../../../knowledge/render/2026-12-05-luz-e-materiais-dos-modelos-no-classic.md)
+- [Os 20 monstros do M1](../../../knowledge/render/2026-12-05-animacoes-dos-20-monstros-do-m1.md)
 
 **Specs de formatos, animação e áudio** (resumem esses achados)
 
 - [.bmd](../formatos/modelos-bmd.md), [texturas](../formatos/texturas-ozj-ozt.md),
   [altura](../formatos/heightmap-ozb.md), [.glb e JSONs](../formatos/modelos-glb-e-json.md),
-  [tabelas de dados](../formatos/tabelas-de-dados.md), [animações](../render/animacoes.md) e
+  [tabelas de dados](../formatos/tabelas-de-dados.md), [animações](../render/animacoes.md),
+  [luz e materiais dos modelos](../render/luz-e-materiais-dos-modelos.md) e
   [sons e músicas](../audio/sons-e-musicas.md)
 
 **Docs oficiais mais usadas**
@@ -3184,8 +3216,8 @@ Os termos técnicos estão no [GLOSSARIO](../../GLOSSARIO.md). Os mais important
 - `Client/docs/adr/0001-preserve-25-fps-reference-timing.md`, `0003-draw-does-not-change-game-state.md`
 - `Client/src/MuEditor/UI/MapEditor/MAP_EDITOR.md` (formatos de mapa; regras de atributos do cliente e
   do servidor)
-- `Client/docs/build/rendering-parity.md`, `enhanced-look.md`, `post-processing.md`, `buff-data.md`,
-  `dev-editor.md`, `control-socket.md`, `in-game-tests.md`, `rmlui-ui-system/`
+- `Client/docs/build/rendering-parity.md`, `enhanced-look.md`, `light-mood.md`, `post-processing.md`,
+  `buff-data.md`, `dev-editor.md`, `control-socket.md`, `in-game-tests.md`, `rmlui-ui-system/`
 - `Server/docs/Packets/*.md` e `Server/docs-website/docs/reference/ports.md`
 - `Server/src/Network/Readme.md`
 

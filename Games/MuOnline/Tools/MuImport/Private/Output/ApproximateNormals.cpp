@@ -1,4 +1,4 @@
-#include "MuImport/Output/KeyPose.hpp"
+#include "MuImport/Output/ApproximateNormals.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -12,56 +12,19 @@
 #include <string>
 #include <vector>
 
-#include "Nexum/Core/Assert.hpp"
+#include "Nexum/Animation/KeyPose.hpp"
+#include "Nexum/Animation/Skeleton.hpp"
+#include "Nexum/Core/Math.hpp"
 
 namespace muimport::output {
 
 namespace {
 
+namespace animation = nexum::animation;
 namespace assets = nexum::assets;
 namespace core = nexum::core;
 
 constexpr double kApproximateNormalRadians = kApproximateNormalDegrees * std::numbers::pi / 180.0;
-
-// The pose.
-
-// Where the keys of each bone start in a clip: the t-th bone that is not empty has its keys from t × keyCount
-// on. An empty bone has none, and its entry is never read.
-[[nodiscard]] std::vector<std::size_t> AnimatedIndices(const std::vector<assets::ModelBone>& bones) {
-    std::vector<std::size_t> indices(bones.size(), 0);
-    std::size_t next = 0;
-    for (std::size_t bone = 0; bone < bones.size(); ++bone) {
-        if (!bones[bone].empty) {
-            indices[bone] = next;
-            ++next;
-        }
-    }
-    return indices;
-}
-
-// T × R of the key of the bone.
-[[nodiscard]] core::DMat4 LocalMatrix(const assets::ModelClip& clip, std::size_t animatedIndex,
-                                      std::size_t key) {
-    const std::size_t at = animatedIndex * std::size_t{clip.keyCount} + key;
-    return core::MakeTransform(core::DVec3{clip.positions[at]}, core::DQuat{clip.rotations[at]});
-}
-
-// Puts in `waiting` the bone and then its ancestors, up to a root or to the first one already placed. The
-// parents never make a cycle (the rules of the model), so the climb ends within the bone count.
-void ClimbToPlaced(const std::vector<assets::ModelBone>& bones, const std::vector<bool>& placed,
-                   std::size_t first, std::vector<std::size_t>& waiting) {
-    for (std::size_t bone = first; !placed[bone];) {
-        waiting.push_back(bone);
-        NEXUM_ASSERT(waiting.size() <= bones.size());
-        const std::int16_t parent = bones[bone].parent;
-        if (parent < 0) {
-            return;
-        }
-        bone = static_cast<std::size_t>(parent);
-    }
-}
-
-// The approximate normals.
 
 // The bone of the position and the bone of the normal of a vertex.
 struct BonePair {
@@ -117,20 +80,23 @@ void MarkChangedPairs(std::span<const core::DMat4> pose, const std::vector<BoneP
 // For each pair, whether its turn changes more than the limit at some key of some clip.
 [[nodiscard]] std::vector<bool> ChangedPairs(const assets::Model& model, const std::vector<BonePair>& pairs) {
     std::vector<bool> changed(pairs.size(), false);
-    const std::optional<ClipKey> reference = ReferenceKey(model);
+    const std::optional<animation::ClipKey> reference = animation::ReferenceKey(model.clips);
     if (!reference) {
         // Every bone is the identity, and nothing turns.
         return changed;
     }
-    const std::vector<core::DMat4> referencePose = PoseOfKey(model, *reference);
+    const animation::Skeleton skeleton(model.bones);
+    std::vector<core::DMat4> pose(model.bones.size());
+    animation::PoseOfKey(skeleton, model.clips[reference->clip], reference->key, pose);
     std::vector<core::DMat4> undoReference;
     undoReference.reserve(pairs.size());
     for (const BonePair& pair : pairs) {
-        undoReference.push_back(core::Inverse(TurnBetween(referencePose, pair)));
+        undoReference.push_back(core::Inverse(TurnBetween(pose, pair)));
     }
-    for (std::size_t clip = 0; clip < model.clips.size(); ++clip) {
-        for (std::size_t key = 0; key < model.clips[clip].keyCount; ++key) {
-            MarkChangedPairs(PoseOfKey(model, ClipKey{clip, key}), pairs, undoReference, changed);
+    for (const assets::ModelClip& clip : model.clips) {
+        for (std::size_t key = 0; key < clip.keyCount; ++key) {
+            animation::PoseOfKey(skeleton, clip, key, pose);
+            MarkChangedPairs(pose, pairs, undoReference, changed);
         }
     }
     return changed;
@@ -154,60 +120,6 @@ void MarkChangedPairs(std::span<const core::DMat4> pose, const std::vector<BoneP
 }
 
 } // namespace
-
-std::vector<core::DMat4> PoseOfKey(const assets::Model& model, ClipKey at) {
-    NEXUM_ASSERT(at.clip < model.clips.size());
-    const assets::ModelClip& clip = model.clips[at.clip];
-    NEXUM_ASSERT(at.key < clip.keyCount);
-
-    const std::vector<assets::ModelBone>& bones = model.bones;
-    const std::vector<std::size_t> animated = AnimatedIndices(bones);
-    // The identity is already the pose of an empty bone.
-    std::vector<core::DMat4> pose(bones.size(), core::DMat4{1.0});
-    std::vector<bool> placed(bones.size(), false);
-    // Each bone waits for its parent: the last one in the list is placed first.
-    std::vector<std::size_t> waiting;
-    for (std::size_t first = 0; first < bones.size(); ++first) {
-        ClimbToPlaced(bones, placed, first, waiting);
-        for (; !waiting.empty(); waiting.pop_back()) {
-            const std::size_t bone = waiting.back();
-            if (!bones[bone].empty) {
-                const core::DMat4 local = LocalMatrix(clip, animated[bone], at.key);
-                const std::int16_t parent = bones[bone].parent;
-                pose[bone] = parent < 0 ? local : pose[static_cast<std::size_t>(parent)] * local;
-            }
-            placed[bone] = true;
-        }
-    }
-    return pose;
-}
-
-std::optional<ClipKey> ReferenceKey(const assets::Model& model) {
-    for (std::size_t clip = 0; clip < model.clips.size(); ++clip) {
-        if (model.clips[clip].keyCount > 0) {
-            return ClipKey{clip, 0};
-        }
-    }
-    return std::nullopt;
-}
-
-std::vector<core::DMat4> ReferencePose(const assets::Model& model) {
-    const std::optional<ClipKey> reference = ReferenceKey(model);
-    if (!reference) {
-        return std::vector<core::DMat4>(model.bones.size(), core::DMat4{1.0});
-    }
-    return PoseOfKey(model, *reference);
-}
-
-core::DVec3 PlacedPosition(std::span<const core::DMat4> pose, const assets::ModelVertex& vertex) {
-    NEXUM_ASSERT(vertex.positionBone < pose.size());
-    return core::TransformPoint(pose[vertex.positionBone], core::DVec3{vertex.position});
-}
-
-core::DVec3 PlacedNormal(std::span<const core::DMat4> pose, const assets::ModelVertex& vertex) {
-    NEXUM_ASSERT(vertex.normalBone < pose.size());
-    return core::TransformDirection(pose[vertex.normalBone], core::DVec3{vertex.normal});
-}
 
 std::vector<std::size_t> CountApproximateNormals(const assets::Model& model) {
     std::vector<std::size_t> counts(model.meshes.size(), 0);

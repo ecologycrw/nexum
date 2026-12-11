@@ -35,6 +35,35 @@ inline GpuFixture StartGpu() {
     return GpuFixture{std::move(video), std::move(*device)};
 }
 
+// Whether two channels differ by at most `tolerance` levels.
+inline bool CloseChannel(std::uint8_t actual, std::uint8_t expected, int tolerance) noexcept {
+    const int difference = int{actual} - int{expected};
+    return difference <= tolerance && -difference <= tolerance;
+}
+
+// Checks two images pixel by pixel, each channel within `tolerance` levels, and names the first pixel that
+// differs by more, with both values.
+inline void CheckSimilarImage(const core::Image& actual, const core::Image& expected, int tolerance) {
+    REQUIRE(actual.Width() == expected.Width());
+    REQUIRE(actual.Height() == expected.Height());
+    std::optional<std::pair<std::uint32_t, std::uint32_t>> different;
+    for (std::uint32_t y = 0; y < actual.Height() && !different; ++y) {
+        for (std::uint32_t x = 0; x < actual.Width() && !different; ++x) {
+            const core::Rgba8 got = actual.At(x, y);
+            const core::Rgba8 wanted = expected.At(x, y);
+            if (!CloseChannel(got.r, wanted.r, tolerance) || !CloseChannel(got.g, wanted.g, tolerance) ||
+                !CloseChannel(got.b, wanted.b, tolerance) || !CloseChannel(got.a, wanted.a, tolerance)) {
+                different = std::pair{x, y};
+            }
+        }
+    }
+    if (different) {
+        const auto [x, y] = *different;
+        FAIL_CHECK("first different pixel at (", x, ", ", y, "): ", core::ToString(actual.At(x, y)),
+                   " instead of ", core::ToString(expected.At(x, y)), ", with a tolerance of ", tolerance);
+    }
+}
+
 // Checks two images pixel by pixel and names the first pixel that differs, with both values.
 inline void CheckSameImage(const core::Image& actual, const core::Image& expected) {
     REQUIRE(actual.Width() == expected.Width());

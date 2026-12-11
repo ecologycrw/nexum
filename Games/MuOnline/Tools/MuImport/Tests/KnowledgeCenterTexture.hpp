@@ -2,7 +2,7 @@
 
 // The .OZT of 2 × 2 of the knowledge center (docs/specs/formatos/texturas-ozj-ozt.md, "Vetores", ".OZT de
 // 2 × 2"), which the tests of the reading, of the conversions and of the commands share. Its top-left pixel
-// has an alpha of 0x3F, which turns the cutout on.
+// has an alpha of 0x3F, so the texture has holes.
 
 #include <cstddef>
 #include <cstdint>

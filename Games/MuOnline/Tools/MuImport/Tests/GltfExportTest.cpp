@@ -3,7 +3,9 @@
 // bones, the vertex and the normal in different bones, and the front of the triangle of the synthetic model)
 // and from the plan of the slice ("Suficiência das descrições": the same values in the axes of glTF, (x, z,
 // -y), and the vertex (1, 0, 0) of the synthetic model at key 1 of action 0), both calculated from the
-// descriptions.
+// descriptions. For CA-09 of slice 4, the bones of the glTF are also compared, at every key, with the pose of
+// Engine/Animation, which the export uses. For CA-22 of slice 4, every texture with an alpha channel is cut
+// out, with holes or without (docs/specs/formatos/texturas-ozj-ozt.md, the correction of 2026-12-05).
 //
 // The code of cgltf is compiled in this file: Tests/CMakeLists.txt defines CGLTF_IMPLEMENTATION only here.
 // The code part of cgltf.h has no guard, so the header comes in only once, through GltfFile.hpp.
@@ -21,8 +23,10 @@
 
 #include "EngineModels.hpp"
 #include "GltfFile.hpp"
+#include "MuImport/Output/ApproximateNormals.hpp"
 #include "MuImport/Output/GltfExport.hpp"
-#include "MuImport/Output/KeyPose.hpp"
+#include "Nexum/Animation/KeyPose.hpp"
+#include "Nexum/Animation/Skeleton.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Texture.hpp"
 #include "Nexum/Core/ByteReader.hpp"
@@ -154,6 +158,34 @@ constexpr double kTolerance = 0.0001;
 // The quaternion as glTF turns it: (x, z, -y, w).
 [[nodiscard]] std::vector<float> InGltf(const Quat& rotation) {
     return {rotation.x, rotation.z, -rotation.y, rotation.w};
+}
+
+// A matrix of glTF in the axes of the engine: (x, z, -y) of glTF goes back to (x, y, z). Each node of glTF is
+// the bone turned into the axes of glTF, so its matrix in the scene is A × bone × A⁻¹, where the columns of A
+// are where the axes X, Y and Z of the engine go in glTF.
+[[nodiscard]] DMat4 InEngineAxes(const DMat4& gltf) {
+    DMat4 axes{1.0};
+    axes[1][1] = 0.0;
+    axes[1][2] = -1.0;
+    axes[2][1] = 1.0;
+    axes[2][2] = 0.0;
+    return nexum::core::Inverse(axes) * gltf * axes;
+}
+
+// The keys of the five bones that are not empty in the test of CA-09 of slice 4: `keyCount` keys each, all
+// different from each other, with positions and turns around the three axes.
+[[nodiscard]] std::vector<std::vector<Key>> KeysOfFiveBones(std::size_t keyCount, float shift) {
+    std::vector<std::vector<Key>> keys(5);
+    for (std::size_t bone = 0; bone < keys.size(); ++bone) {
+        const auto b = static_cast<float>(bone);
+        for (std::size_t at = 0; at < keyCount; ++at) {
+            const float k = static_cast<float>(at) + shift;
+            keys[bone].push_back(Key{
+                Vec3{b + k, (2.0F * b) - k, (0.5F * k) + 1.0F},
+                Vec3{(0.1F * (b + 1.0F)) + (0.2F * k), (0.1F * k) - (0.3F * b), (0.25F * k) - (0.1F * b)}});
+        }
+    }
+    return keys;
 }
 
 } // namespace
@@ -361,6 +393,46 @@ TEST_CASE("[0003-CA-13] each key keeps its values in the axes of glTF, and a qua
     CHECK(gltf->nodes_count == 2);
 }
 
+TEST_CASE("[0004-CA-09] at every key of every clip, each bone of the glTF read by cgltf is where the pose of "
+          "Engine/Animation places it") {
+    // Six bones: a root, its child, an empty bone, bone 3 under bone 4, which comes after it, bone 4 under
+    // the child, and a second root. Clip 0 has three keys, clip 1 none and clip 2 two.
+    Model model;
+    model.bones = {Bone(-1, false), Bone(0, false), Bone(-1, true),
+                   Bone(4, false),  Bone(1, false), Bone(-1, false)};
+    model.clips = {Clip(KeysOfFiveBones(3, 0.0F)), Clip(KeysOfFiveBones(0, 0.0F)),
+                   Clip(KeysOfFiveBones(2, 0.7F))};
+    model = Checked(std::move(model));
+
+    const GltfFile file = Exported(model, OptionsFor(model, "posed"));
+    const ReadGltf gltf(file.bytes);
+    // The clips with keys, in their order: each animation of the glTF and the clip it came from.
+    REQUIRE(gltf->animations_count == 2);
+    CHECK(Decoded(gltf->animations[0].name) == "clip 0");
+    CHECK(Decoded(gltf->animations[1].name) == "clip 2");
+    const std::vector<std::pair<std::size_t, const cgltf_animation*>> animations = {
+        {0, &gltf->animations[0]}, {2, &gltf->animations[1]}};
+
+    const nexum::animation::Skeleton skeleton(model.bones);
+    std::vector<DMat4> pose(model.bones.size());
+    std::size_t compared = 0;
+    for (const auto& [clip, animation] : animations) {
+        for (std::size_t key = 0; key < model.clips[clip].keyCount; ++key) {
+            CAPTURE(clip);
+            CAPTURE(key);
+            nexum::animation::PoseOfKey(skeleton, model.clips[clip], key, pose);
+            const NodePlaces places = KeyPlaces(*gltf, *animation, key);
+            for (std::size_t bone = 0; bone < model.bones.size(); ++bone) {
+                CAPTURE(bone);
+                CHECK(IsNear(InEngineAxes(WorldOf(*gltf, places, &gltf->nodes[bone])), pose[bone]));
+                ++compared;
+            }
+        }
+    }
+    // The 5 keys of the 6 bones.
+    CHECK(compared == 30);
+}
+
 TEST_CASE("[0003-CA-13] without keys in action 0, the reference is the first action with keys, and each "
           "animation keeps the number of its action") {
     Model model;
@@ -462,7 +534,7 @@ TEST_CASE(
     "asks for") {
     Model model;
     model.bones = {Bone(-1, false)};
-    model.materials = {Material("opaco.jpg"),    Material("recorte.tga"), Material("lados.tga"),
+    model.materials = {Material("opaco.jpg"),    Material("buracos.tga"), Material("lados.tga"),
                        Material("hid_fora.jpg"), Material("Opaco.jpg"),   Material("sem.jpg")};
     for (std::uint16_t material = 0; material < 6; ++material) {
         model.meshes.push_back(Triangle(material, 0));
@@ -515,13 +587,13 @@ TEST_CASE(
     CHECK(Decoded(gltf->materials[0].name) == "opaco.jpg");
     CHECK(gltf->materials[0].alpha_mode == cgltf_alpha_mode_opaque);
     CHECK_FALSE(gltf->materials[0].double_sided);
-    // With the cutout: the pixels below the alpha 0.25 are cut, and both sides show.
-    CHECK(gltf->materials[1].alpha_mode == cgltf_alpha_mode_mask);
-    CHECK(gltf->materials[1].alpha_cutoff == 0.25F);
-    CHECK(gltf->materials[1].double_sided);
-    // With alpha and without the cutout: opaque, and both sides show.
-    CHECK(gltf->materials[2].alpha_mode == cgltf_alpha_mode_opaque);
-    CHECK(gltf->materials[2].double_sided);
+    // With alpha, with holes or without: the pixels below the alpha 0.25 are cut, and both sides show.
+    for (std::size_t material = 1; material < 3; ++material) {
+        CAPTURE(material);
+        CHECK(gltf->materials[material].alpha_mode == cgltf_alpha_mode_mask);
+        CHECK(gltf->materials[material].alpha_cutoff == 0.25F);
+        CHECK(gltf->materials[material].double_sided);
+    }
     // The material left out is not there, and the next one shares the image of the first.
     CHECK(Decoded(gltf->materials[3].name) == "Opaco.jpg");
     CHECK(imageOf(3) == imageOf(0));
@@ -529,6 +601,34 @@ TEST_CASE(
     CHECK(Decoded(gltf->materials[4].name) == "sem.jpg");
     CHECK(gltf->materials[4].pbr_metallic_roughness.base_color_texture.texture == nullptr);
     CHECK_FALSE(gltf->materials[4].double_sided);
+}
+
+TEST_CASE("[0004-CA-22] the glTF cuts out at the alpha 0.25 every texture with an alpha channel, with holes "
+          "or without") {
+    Model model;
+    model.bones = {Bone(-1, false)};
+    model.materials = {Material("buracos.tga"), Material("inteira.tga"), Material("opaca.jpg")};
+    for (std::uint16_t material = 0; material < 3; ++material) {
+        model.meshes.push_back(Triangle(material, 0));
+    }
+    model = Checked(std::move(model));
+    GltfOptions options = OptionsFor(model, "holes");
+    // With holes; with an alpha channel and without holes, as a .OZT whose pixels are all opaque; and
+    // without an alpha channel, as a .OZJ.
+    options.textures = {TestTexture(2, 2, 10, true, true), TestTexture(2, 2, 50, true, false),
+                        TestTexture(2, 2, 90, false, false)};
+    options.textureOfMaterial = {std::size_t{0}, std::size_t{1}, std::size_t{2}};
+
+    const ReadGltf gltf(Exported(model, options).bytes);
+    REQUIRE(gltf->materials_count == 3);
+    for (std::size_t material = 0; material < 2; ++material) {
+        CAPTURE(material);
+        CHECK(gltf->materials[material].alpha_mode == cgltf_alpha_mode_mask);
+        CHECK(gltf->materials[material].alpha_cutoff == 0.25F);
+        CHECK(gltf->materials[material].double_sided);
+    }
+    CHECK(gltf->materials[2].alpha_mode == cgltf_alpha_mode_opaque);
+    CHECK_FALSE(gltf->materials[2].double_sided);
 }
 
 TEST_CASE("[0003-CA-13] the names keep their quotes, backslashes and bytes outside ASCII") {

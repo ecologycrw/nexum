@@ -7,9 +7,10 @@
 //   (x, z, -y, w). It is a turn of -90 degrees around X, from Z up to Y up, which does not mirror the model
 //   and keeps the front of the triangles. It applies to the vertices, the normals, the bones and the keys;
 //   the scale does not change;
-// - the reference pose is the first key of the first clip with keys (KeyPose.hpp), or the identity without
-//   keys. The vertices go to the space of the model in that pose, and the inverse bind matrix of each bone is
-//   the inverse of the bone in it, so the model also shows whole in a program that ignores the skeleton;
+// - the reference pose is the first key of the first clip with keys (Nexum/Animation/KeyPose.hpp), or the
+//   identity without keys. The vertices go to the space of the model in that pose, and the inverse bind
+//   matrix of each bone is the inverse of the bone in it, so the model also shows whole in a program that
+//   ignores the skeleton;
 // - each normal goes to the space of the model turned by the rotation of its own bone in the reference pose,
 //   and then follows the bone of its vertex, the only one a vertex of glTF has: it is exact at the reference
 //   key (CountApproximateNormals). The normals are normalized here, and a normal of length 0 becomes (0, 1,
@@ -21,9 +22,10 @@
 //   that is not empty, at 10 keys per second, a speed only to check the model. When the dot product of two
 //   quaternions in a row is negative, the second changes its sign, so the turn goes the short way;
 // - the materials take the name of their texture. The images are PNG inside the file, which repeat and use
-//   the NEAREST filter. A texture with an alpha channel shows both sides of its triangles; with the cutout
-//   on, it cuts the pixels below the alpha 0.25; otherwise the material is opaque. Without a texture, the
-//   material goes without an image.
+//   the NEAREST filter. A texture with an alpha channel shows both sides of its triangles and cuts the
+//   pixels below the alpha 0.25, with holes or without (decision 8 of the spec of slice 4): glTF cannot cut
+//   and blend at once, and the cut is the closest to the game. A texture without an alpha channel is opaque.
+//   Without a texture, the material goes without an image.
 //
 // This part knows nothing of MU: which meshes stay out and which texture each material shows come from the
 // caller. The same model and the same options always give the same bytes.
@@ -43,7 +45,7 @@ namespace muimport::output {
 // check the model; the speed of each clip is data of the game (ADR 0037).
 inline constexpr double kGltfSecondsPerKey = 0.1;
 
-// The alpha below which a material with the cutout on cuts the pixel, from 0 to 1.
+// The alpha below which a material whose texture has an alpha channel cuts the pixel, from 0 to 1.
 inline constexpr float kGltfCutoutAlpha = 0.25F;
 
 struct GltfOptions {

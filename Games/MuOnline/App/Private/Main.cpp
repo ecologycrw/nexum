@@ -21,6 +21,7 @@
 #if NEXUM_AUTHORING_ENABLED
 #include "ProofCapture.hpp"
 #include "RecordingTools.hpp"
+#include "ViewerApp.hpp"
 #endif
 
 namespace {
@@ -39,9 +40,30 @@ constexpr int kPasswordError = 1;
 #if NEXUM_AUTHORING_ENABLED
 // The exit code of a recording that cannot be read, or whose file cannot be written.
 constexpr int kRecordingError = 1;
+// The exit code of a cache that cannot be opened, or that does not have the model.
+constexpr int kCacheError = 1;
 #endif
 
 using OptionalSession = std::optional<mu::session::SessionOptions>;
+
+#if NEXUM_AUTHORING_ENABLED
+// The model viewer of the authoring mode: the cache is mounted and the model found before the window opens,
+// so a name that does not exist ends the client without a window (the plan of slice 4, "O visualizador").
+[[nodiscard]] int RunModelViewer(int argc, char* argv[], const mu::app::ClientOptions& options,
+                                 nexum::debug::Logger& log) {
+    auto cache = mu::app::OpenViewerCache(options, log);
+    if (!cache) {
+        log.Error(kClient, cache.error().message);
+        return kCacheError;
+    }
+    return nexum::platform::RunApplication(
+        argc, argv,
+        [&options, &cache, &log](std::span<const std::string_view> /*arguments*/) {
+            return mu::app::ViewerApp::Create(options, std::move(*cache), log);
+        },
+        log);
+}
+#endif
 
 // The options of the session, with the password typed in the terminal, when the command line goes to the
 // world. The password is read before the window opens, and never comes from the command line (CA-12).
@@ -83,7 +105,11 @@ int main(int argc, char* argv[]) {
 #if NEXUM_AUTHORING_ENABLED
     // The capture draws without a window, so it does not go through the main callbacks of the platform.
     if (options->capturePath) {
-        return mu::app::RunProofCapture(*options, log);
+        return options->authoring ? mu::app::RunViewerCapture(*options, log)
+                                  : mu::app::RunProofCapture(*options, log);
+    }
+    if (options->authoring) {
+        return RunModelViewer(argc, argv, *options, log);
     }
     // The recording to play is read, and the file of a new one started, before the password, the connection
     // and the window (CA-04 and CA-08 of slice 2).

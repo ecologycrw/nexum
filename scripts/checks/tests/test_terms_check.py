@@ -105,6 +105,129 @@ class TermsCheckTests(TempRepositoryTest):
         self.assert_refused(terms_check.run(self.root), "the terms file is missing")
 
 
+class BinarySpellingTests(TempRepositoryTest):
+    """[0004-CA-01] The binary spelling of a hexadecimal term, and the list of exceptions (P-0031)."""
+
+    CODE = "Engine/Core/Private/A.cpp"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write(terms_check.TERMS_FILE, "acmegame\n0xc2\n0xc4\nsecretformat ; forbidden: Engine/*, Games/*\n")
+
+    def binary_refusal(self, where: str, line: int, term: str, written: str) -> str:
+        return (f"[terms] {where}: line {line}: the term '{term}' is not allowed here, not even written in binary "
+                f"({written}); a use with another meaning needs an exception in {terms_check.EXCEPTIONS_FILE} "
+                "(INV-03, INV-08)")
+
+    def exceptions(self, *lines: str) -> None:
+        self.write(terms_check.EXCEPTIONS_FILE, "# comment\n\n" + "".join(line + "\n" for line in lines))
+
+    def messages_of(self, findings: list) -> list[str]:
+        return [str(finding) for finding in findings]
+
+    def test_the_binary_spelling_is_refused_in_the_engine_and_in_the_kit(self) -> None:
+        """[0004-CA-01] With or without separators, leading zeros or a suffix, in any letter case."""
+        for path in (self.CODE, "Kit/GridRpg/Tests/ATest.cpp", "tests/architecture/OtherGame/A.cpp"):
+            for written in ("0b1100'0010", "0b11000010", "0B1100'0010", "0b0'1100'0010", "0b1100_0010",
+                            "0b0000'1100'0010"):
+                with self.subTest(path=path, written=written):
+                    self.write(path, f"// first\nconstexpr auto kLead = {written}u;\n")
+                    self.assertEqual(self.messages_of(terms_check.run(self.root)),
+                                     [self.binary_refusal(path, 2, "0xc2", written)])
+                    (self.root / path).unlink()
+
+    def test_other_numbers_other_folders_and_other_terms_are_allowed(self) -> None:
+        """[0004-CA-01] Only the value of a hexadecimal term counts, and only where the term is forbidden."""
+        self.write(self.CODE, "auto a = 0b1100'0011; auto b = 0b1100'0101; auto c = 0b1; auto d = x0b1100'0010;\n")
+        self.write("Games/AcmeGame/Private/A.cpp", "auto lead = 0b1100'0010;\n")
+        self.write("Tools/Importer/Private/A.cpp", "auto lead = 0b1100'0010;\n")
+        self.write("docs/VISION.md", "0b1100'0010\n")
+        self.assertEqual(terms_check.run(self.root), [])
+
+    def test_each_term_is_refused_once_per_file_at_its_first_line(self) -> None:
+        """[0004-CA-01] Like the other terms: the first place of each term, in the order of the lines."""
+        self.write(self.CODE, "// none\nauto a = 0b1100'0100;\nauto b = 0b1100'0010;\nauto c = 0b1100'0100;\n")
+        self.assertEqual(self.messages_of(terms_check.run(self.root)),
+                         [self.binary_refusal(self.CODE, 2, "0xc4", "0b1100'0100"),
+                          self.binary_refusal(self.CODE, 3, "0xc2", "0b1100'0010")])
+
+    def test_an_exception_frees_only_its_term_on_its_line_of_its_file(self) -> None:
+        """[0004-CA-01] Another line, another term on the same line and another file stay refused."""
+        self.exceptions(f"{self.CODE}:2 ; 0xc2 ; the lead byte of a two-byte character")
+        content = "auto a = 0b1100'0010;\nauto b = 0b1100'0010, c = 0b1100'0100;\nauto d = 0b1100'0010;\n"
+        other = "Engine/Core/Private/B.cpp"
+        self.write(self.CODE, content)
+        self.write(other, content)
+        self.assertEqual(sorted(self.messages_of(terms_check.run(self.root))),
+                         [self.binary_refusal(self.CODE, 1, "0xc2", "0b1100'0010"),
+                          self.binary_refusal(self.CODE, 2, "0xc4", "0b1100'0100"),
+                          self.binary_refusal(other, 1, "0xc2", "0b1100'0010"),
+                          self.binary_refusal(other, 2, "0xc4", "0b1100'0100")])
+
+    def test_an_exception_frees_every_binary_spelling_of_its_line(self) -> None:
+        """[0004-CA-01] Two uses on the excepted line pass, and nothing is left to refuse."""
+        self.exceptions(f"{self.CODE}:1 ; 0xc2 ; two lead bytes")
+        self.write(self.CODE, "auto a = 0b1100'0010, b = 0b11000010;\n")
+        self.assertEqual(terms_check.run(self.root), [])
+
+    def test_the_hexadecimal_spelling_stays_refused_on_an_excepted_line(self) -> None:
+        """[0004-CA-01] The exception is only for the binary spelling."""
+        self.exceptions(f"{self.CODE}:1 ; 0xc2 ; the lead byte of a two-byte character")
+        self.write(self.CODE, "auto a = 0b1100'0010, b = 0xC2;\n")
+        self.assertEqual(self.messages_of(terms_check.run(self.root)),
+                         [f"[terms] {self.CODE}: line 1: the term '0xc2' is not allowed here (INV-03, INV-08)"])
+
+    def test_an_exception_that_matches_nothing_is_refused(self) -> None:
+        """[0004-CA-01] An old line number, a file outside the red line, a missing file or only the hexadecimal."""
+        self.write(self.CODE, "// moved\nauto a = 0b1100'0010;\nauto b = 0xC4;\n")
+        self.write("Games/AcmeGame/Private/A.cpp", "auto lead = 0b1100'0010;\n")
+        cases = (
+            f"{self.CODE}:1 ; 0xc2 ; the line moved",
+            f"{self.CODE}:2 ; 0xc4 ; another term",
+            f"{self.CODE}:3 ; 0xc4 ; only the hexadecimal",
+            "Games/AcmeGame/Private/A.cpp:1 ; 0xc2 ; not in the red line",
+            "Engine/Core/Private/Missing.cpp:1 ; 0xc2 ; no file",
+        )
+        for line in cases:
+            with self.subTest(line=line):
+                self.exceptions(line)
+                where = line.split(" ; ")[0]
+                term = line.split(" ; ")[1]
+                self.assertIn(f"[terms] {terms_check.EXCEPTIONS_FILE}: line 3: the exception matches nothing: "
+                              f"{where} has no '{term}' written in binary; remove it or fix its line",
+                              self.messages_of(terms_check.run(self.root)))
+
+    def test_an_exception_that_cannot_be_read_is_reported(self) -> None:
+        """[0004-CA-01] Each exception names the place, a hexadecimal term of the list and the reason."""
+        layout = "write 'path:line ; term ; reason'"
+        cases = (
+            (f"{self.CODE}:2 ; 0xc2", layout),
+            (f"{self.CODE}:2 ; 0xc2 ; a ; b", layout),
+            (f"{self.CODE} ; 0xc2 ; reason", layout),
+            (f"{self.CODE}:x ; 0xc2 ; reason", layout),
+            (f"{self.CODE}:0 ; 0xc2 ; reason", layout),
+            (":2 ; 0xc2 ; reason", layout),
+            (f"{self.CODE}:2 ; acmegame ; reason",
+             f"'acmegame' is not a hexadecimal term of {terms_check.TERMS_FILE}"),
+            (f"{self.CODE}:2 ; 0xc5 ; reason", f"'0xc5' is not a hexadecimal term of {terms_check.TERMS_FILE}"),
+            (f"{self.CODE}:2 ; 0xc2 ;  ", "the reason is missing"),
+        )
+        self.write(self.CODE, "// none\nauto a = 0b1100'0010;\n")
+        for line, expected in cases:
+            with self.subTest(line=line):
+                self.exceptions(line)
+                self.assertIn(f"[terms] {terms_check.EXCEPTIONS_FILE}: line 3: {expected} (in '{line.strip()}')",
+                              self.messages_of(terms_check.run(self.root)))
+
+    def test_the_same_exception_twice_is_reported(self) -> None:
+        """[0004-CA-01] One place, one line of the list."""
+        self.write(self.CODE, "auto a = 0b1100'0010;\n")
+        self.exceptions(f"{self.CODE}:1 ; 0xc2 ; first", f"{self.CODE}:1 ; 0xC2 ; second")
+        self.assertEqual(self.messages_of(terms_check.run(self.root)),
+                         [f"[terms] {terms_check.EXCEPTIONS_FILE}: line 4: the same exception is on line 3 "
+                          f"(in '{self.CODE}:1 ; 0xC2 ; second')"])
+
+
 class RealTermsTests(TempRepositoryTest):
     """The real list of the repository: the red line of the Nexum (INV-03 and INV-08)."""
 
@@ -118,6 +241,29 @@ class RealTermsTests(TempRepositoryTest):
             with self.subTest(code=code):
                 self.write("Engine/Render/Private/A.cpp", code + "\n")
                 self.assert_refused(terms_check.run(self.root), "Engine/Render/Private/A.cpp")
+
+    def test_the_packet_headers_written_in_binary_are_refused_in_the_engine(self) -> None:
+        """[0004-CA-01] A new use outside the list is refused, as in hexadecimal (P-0031)."""
+        for value, term in ((0xC1, "0xc1"), (0xC2, "0xc2"), (0xC3, "0xc3"), (0xC4, "0xc4")):
+            written = f"0b{value >> 4:04b}'{value & 0xF:04b}"
+            with self.subTest(term=term):
+                self.write("Engine/Net/Private/A.cpp", f"constexpr auto kHeader = {written};\n")
+                self.assertEqual([str(finding) for finding in terms_check.run(self.root)],
+                                 [f"[terms] Engine/Net/Private/A.cpp: line 1: the term '{term}' is not allowed here, "
+                                  f"not even written in binary ({written}); a use with another meaning needs an "
+                                  f"exception in {terms_check.EXCEPTIONS_FILE} (INV-03, INV-08)"])
+
+    def test_the_real_exceptions_are_todays_five_uses_each_with_a_reason(self) -> None:
+        """[0004-CA-01] The list starts with the five uses of slice 3, all in the engine (P-0031)."""
+        real = support_root() / terms_check.EXCEPTIONS_FILE
+        terms, _ = terms_check.load_terms(support_root())
+        exceptions, problems = terms_check.load_exceptions(real.read_text(encoding="utf-8"), terms)
+        self.assertEqual(problems, [])
+        self.assertEqual(sorted((exception.path, exception.term) for exception in exceptions),
+                         [("Engine/Assets/Private/Text.cpp", "0xc2"), ("Engine/Assets/Private/Text.cpp", "0xc2"),
+                          ("Engine/Assets/Tests/CacheIndexTest.cpp", "0xc4"),
+                          ("Engine/Assets/Tests/ModelTest.cpp", "0xc2"), ("Engine/Assets/Tests/ModelTest.cpp", "0xc3")])
+        self.assertTrue(all(exception.reason for exception in exceptions))
 
     def test_words_that_only_contain_the_name_are_allowed(self) -> None:
         self.write("Engine/Core/Private/A.cpp", "std::mutex mutex; // mutable, multiply\n")

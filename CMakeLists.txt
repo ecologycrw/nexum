@@ -28,6 +28,8 @@ find_package(SDL3 CONFIG REQUIRED)
 find_package(asio CONFIG REQUIRED)
 find_package(tl-expected CONFIG REQUIRED)
 find_package(doctest CONFIG REQUIRED)
+# The threads of the system, for the workers of Engine/Jobs.
+find_package(Threads REQUIRED)
 # The math of the engine: only the headers of GLM (glm::glm-header-only), behind the math header of the core
 # (ADR 0033).
 find_package(glm CONFIG REQUIRED)
@@ -42,7 +44,9 @@ enable_testing()
 
 add_subdirectory(Engine/Core)
 add_subdirectory(Engine/Assets)
+add_subdirectory(Engine/Animation)
 add_subdirectory(Engine/Time)
+add_subdirectory(Engine/Jobs)
 add_subdirectory(Engine/Debug)
 add_subdirectory(Engine/Net)
 add_subdirectory(Engine/Platform)

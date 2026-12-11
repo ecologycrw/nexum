@@ -2,6 +2,7 @@
 # the developer's computer and a software one on the CI machines (specs/0000-fundacao/plan.md).
 nexum_add_tests(muonline_tests
     SOURCES
+        CacheNamesTest.cpp
         CipherTest.cpp
         ClientCodecTest.cpp
         ClientOptionsTest.cpp
@@ -11,7 +12,9 @@ nexum_add_tests(muonline_tests
         FoundationSceneTest.cpp
         FrameReaderTest.cpp
         FoundationScreenTest.cpp
+        MeshDrawingTest.cpp
         MessageQueueTest.cpp
+        ModelAnimationTest.cpp
         ModuleIdentityTest.cpp
         NetworkTransportTest.cpp
         OnlineClientTest.cpp
@@ -27,6 +30,16 @@ nexum_add_tests(muonline_tests
         TranslatorTest.cpp
         WorldViewTest.cpp
     DEPS MuOnline nexum_test_log nexum_test_paths Nexum::NetTestServer)
+# CA-15 and CA-18 of slice 4: the model viewer and its capture, only in the development build, with a model of the
+# test on a worker and the GPU.
+# The tests of MuClient --authoring (App/CMakeLists.txt) read a cache that muonline_viewer_test_cache writes.
+if(NEXUM_AUTHORING)
+    target_sources(muonline_tests PRIVATE ModelViewerTest.cpp ViewerCameraTest.cpp ViewerCaptureTest.cpp
+        ViewerTitleTest.cpp)
+    nexum_add_program(muonline_viewer_test_cache
+        SOURCES ViewerCacheWriterTest.cpp
+        DEPS MuOnline Nexum::Assets Nexum::Platform)
+endif()
 # CA-07 of slice 2: the reference recording of the local OpenMU 0.10.1, which the replay tests read.
 target_compile_definitions(muonline_tests PRIVATE
     NEXUM_REFERENCE_RECORDING="${CMAKE_CURRENT_SOURCE_DIR}/Recordings/openmu-two-players.mucap")
@@ -45,6 +58,11 @@ add_dependencies(muonline_packet_tests muonline_packets)
 nexum_add_tests(muonline_frame_allocation_tests
     SOURCES FrameAllocationTest.cpp
     DEPS MuOnline nexum_test_allocation_counter)
+# CA-17 of slice 4: the frames of the model viewer, playing a model, ask for no memory either. The viewer is only
+# in the development build.
+if(NEXUM_AUTHORING)
+    target_sources(muonline_frame_allocation_tests PRIVATE ViewerFrameAllocationTest.cpp)
+endif()
 
 # A fuzz target for each reader of outside data: the frames, the encryption, the item, the appearance and the
 # packets the client receives (CA-10 of slice 1), and the recording, whose valid cases are also replayed (CA-09

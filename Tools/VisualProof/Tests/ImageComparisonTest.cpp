@@ -4,12 +4,12 @@
 #include <filesystem>
 #include <fstream>
 #include <string>
-#include <system_error>
 
 #include "Nexum/Core/Image.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Core/Rgba8.hpp"
 #include "Nexum/Platform/Png.hpp"
+#include "Nexum/TestSupport/OutputFolder.hpp"
 #include "Nexum/TestSupport/Utf8Path.hpp"
 #include "VisualProof/ImageComparison.hpp"
 
@@ -24,13 +24,9 @@ using visualproof::Tolerance;
 
 namespace {
 
-// A folder of its own inside the build folder, where CTest runs the tests, emptied at the start of each test.
+// A folder of its own inside the build folder of the tests, emptied at the start of each test.
 std::filesystem::path FreshFolder(const char* name) {
-    const std::filesystem::path folder = std::filesystem::current_path() / "visualproof_test_output" / name;
-    std::error_code ignored;
-    std::filesystem::remove_all(folder, ignored);
-    std::filesystem::create_directories(folder);
-    return folder;
+    return nexum::test_support::FreshFolder("visualproof_test_output", name);
 }
 
 // 4 by 3 pixels unless asked otherwise, every one of them different, with every channel used, the alpha
@@ -105,6 +101,29 @@ TEST_CASE("visualproof counts every pixel beyond the tolerance and shows the fir
     CHECK(ErrorOf(CompareImages(capture, MakeScene(), Tolerance{.levels = 0})) ==
           "3 of 12 pixels are beyond the tolerance of 0 levels; the first is at (1, 1): (21, 0, 21, 248) "
           "instead of (21, 31, 21, 248)");
+}
+
+TEST_CASE("[0004-CA-18] visualproof approves up to the pixels beyond the levels that the tolerance allows") {
+    Image capture = MakeScene();
+    capture.At(3, 2).r = 0;
+    capture.At(1, 1).g = 0;
+    capture.At(2, 1).r = static_cast<std::uint8_t>(capture.At(2, 1).r + 1);
+    // 2 pixels beyond 0 levels, and 1 within them.
+    const auto approval = CompareImages(capture, MakeScene(), Tolerance{.levels = 1, .pixelsBeyond = 2});
+    REQUIRE(approval.has_value());
+    CHECK(approval->pixels == 12);
+    CHECK(approval->pixelsBeyond == 2);
+    // The largest difference counts only the pixels within the levels.
+    CHECK(approval->largestDifference == 1);
+
+    CHECK(ErrorOf(CompareImages(capture, MakeScene(), Tolerance{.levels = 1, .pixelsBeyond = 1})) ==
+          "2 of 12 pixels are beyond the tolerance of 1 level, more than the 1 allowed; the first is at (1, "
+          "1): "
+          "(21, 0, 21, 248) instead of (21, 31, 21, 248)");
+    // An image with nothing beyond the levels has 0 beyond, whatever the tolerance allows.
+    const auto equal = CompareImages(MakeScene(), MakeScene(), Tolerance{.levels = 0, .pixelsBeyond = 30});
+    REQUIRE(equal.has_value());
+    CHECK(equal->pixelsBeyond == 0);
 }
 
 TEST_CASE("[0000-CA-08] visualproof refuses a capture of a single color, whatever it is compared with") {

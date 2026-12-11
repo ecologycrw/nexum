@@ -21,7 +21,7 @@ nexum::assets::Texture ConvertTexture(formats::SourceTexture texture,
     converted.original = SizeOf(texture.original);
     converted.logical = SizeOf(texture.logical);
     converted.hasAlpha = texture.hasAlpha;
-    converted.cutout = texture.cutout;
+    converted.hasHoles = texture.hasHoles;
     converted.conversionVersion = kConversionVersion;
     converted.source = source;
     return converted;

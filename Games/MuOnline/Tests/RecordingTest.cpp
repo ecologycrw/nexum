@@ -9,7 +9,6 @@
 #include <ios>
 #include <span>
 #include <string>
-#include <system_error>
 #include <utility>
 #include <variant>
 #include <vector>
@@ -19,6 +18,7 @@
 #include "Mu/Recording/Recording.hpp"
 #include "Mu/Session/SessionEpoch.hpp"
 #include "Mu/World/WorldEvent.hpp"
+#include "Nexum/TestSupport/OutputFolder.hpp"
 #include "Nexum/TestSupport/Utf8Path.hpp"
 
 namespace {
@@ -197,13 +197,9 @@ private:
     return {bytes.begin(), bytes.end()};
 }
 
-// A folder of its own inside the build folder, where CTest runs the tests, emptied at the start of each test.
+// A folder of its own inside the build folder of the tests, emptied at the start of each test.
 [[nodiscard]] std::filesystem::path FreshFolder(const char* name) {
-    const std::filesystem::path folder = std::filesystem::current_path() / "recording_test_output" / name;
-    std::error_code ignored;
-    std::filesystem::remove_all(folder, ignored);
-    std::filesystem::create_directories(folder);
-    return folder;
+    return nexum::test_support::FreshFolder("recording_test_output", name);
 }
 
 } // namespace

@@ -112,7 +112,7 @@ struct Key {
 // A texture of the engine of `width` × `height` pixels whose values start at `first` and grow by 1 for each
 // channel, so two textures with different `first` have different pixels.
 [[nodiscard]] inline nexum::assets::Texture TestTexture(std::uint32_t width, std::uint32_t height,
-                                                        std::uint8_t first, bool hasAlpha, bool cutout) {
+                                                        std::uint8_t first, bool hasAlpha, bool hasHoles) {
     nexum::assets::Texture texture;
     texture.image = nexum::core::Image(width, height);
     auto value = first;
@@ -125,7 +125,7 @@ struct Key {
     texture.original = nexum::assets::TextureSize{width, height};
     texture.logical = texture.original;
     texture.hasAlpha = hasAlpha;
-    texture.cutout = cutout;
+    texture.hasHoles = hasHoles;
     texture.conversionVersion = 1;
     texture.source = nexum::core::Sha256Of({});
     return texture;

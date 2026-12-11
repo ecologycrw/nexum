@@ -15,7 +15,7 @@ namespace nexum::assets {
 [[nodiscard]] core::Result<void> CheckImageSides(std::uint32_t width, std::uint32_t height);
 
 // Gives the first rule the texture breaks: the sides of the image, the original size, the logical size and
-// the cutout without an alpha channel.
+// the holes without an alpha channel.
 [[nodiscard]] core::Result<void> CheckTexture(const Texture& texture);
 
 } // namespace nexum::assets

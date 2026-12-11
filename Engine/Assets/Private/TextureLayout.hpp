@@ -141,7 +141,7 @@ inline constexpr std::array kTextEntries{TextEntry{"KTXorientation", "rd"}, Text
 inline constexpr std::string_view kTextureKey = "NexumTexture";
 inline constexpr std::size_t kTextureValueSize = 56;
 inline constexpr std::uint16_t kHasAlpha = 0x0001;
-inline constexpr std::uint16_t kCutout = 0x0002;
+inline constexpr std::uint16_t kHasHoles = 0x0002;
 
 // The zeros after the key and the value of an entry, `size` bytes in all. The 4 bytes of the size before them
 // do not change the alignment.

@@ -2,7 +2,8 @@
 
 // Which files of the installation the importer opens, and the names of their results in the cache (the plan
 // of slice 3, item 10 and "Os nomes no cache"). Every path here is relative, in UTF-8, with "/" between its
-// parts.
+// parts. The names follow the rule of the MU module (Mu/Assets/CacheNames.hpp), which the game uses too;
+// only the importer knows which original file gives each name (INV-08).
 
 #include <cstddef>
 #include <optional>
@@ -15,10 +16,6 @@
 
 namespace muimport::app {
 
-// The text with its ASCII letters in small letters, as the names of the cache have them, and every other byte
-// as it was.
-[[nodiscard]] std::string SmallAsciiLetters(std::string_view text);
-
 // The extension of the last part of a path, without the dot, with the ASCII letters in small letters; empty
 // when the last part has no dot.
 [[nodiscard]] std::string ExtensionOf(std::string_view path);
@@ -27,11 +24,12 @@ namespace muimport::app {
 // without transparency (.OZJ) and with it (.OZT). Nothing for any other file, which the importer never opens.
 [[nodiscard]] std::optional<convert::SourceKind> SourceKindOf(std::string_view path);
 
-// The path of the result of a source in the cache: models/<path>.nxmodel for a model, and
-// textures/<path>.jpg.ktx2 or textures/<path>.tga.ktx2 for a texture, with the extensions that the models ask
-// for. <path> is the path of the source without its extension, with the ASCII letters in small letters, as in
-// the VFS of destination; the other bytes do not change. So two textures with the same name and different
-// kinds stay apart. `source` has an extension of `kind`.
+// The path of the result of a source in the cache: models/<path>.nxmodel for a model
+// (mu::assets::ModelCacheName), and textures/<path>.jpg.ktx2 or textures/<path>.tga.ktx2 for a texture, with
+// the extensions that the models ask for (mu::assets::TextureCacheName). <path> is the path of the source
+// without its extension, with the ASCII letters in small letters, as in the VFS of destination; the other
+// bytes do not change. So two textures with the same name and different kinds stay apart. `source` has an
+// extension of `kind`.
 [[nodiscard]] std::string CacheNameOf(std::string_view source, convert::SourceKind kind);
 
 // For each name, the positions of the other names in the list that are the same, in order: empty for a name

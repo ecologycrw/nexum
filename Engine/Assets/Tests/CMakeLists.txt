@@ -3,7 +3,15 @@ nexum_add_tests(nexum_assets_tests
         CacheIndexTest.cpp
         ModelTest.cpp
         TextureTest.cpp
-    DEPS Nexum::Assets)
+        VfsTest.cpp
+    DEPS Nexum::Assets nexum_test_paths)
+
+# CA-08 of slice 4: the loading of a model, read on the workers and sent to the real graphics card, as the tests of
+# Engine/Render do: a hardware one on the developer's computer and a software one on the CI machines. A test program
+# of its own, so the other tests of the formats need neither a GPU nor workers.
+nexum_add_tests(nexum_assets_loading_tests
+    SOURCES ModelLoaderTest.cpp
+    DEPS Nexum::Assets Nexum::Platform)
 
 # CA-08, CA-10 and CA-11 of slice 3: the reading never asks memory for more data than the bytes that are left can
 # hold. It is a test program of its own, because the allocation counter replaces the global allocation functions of

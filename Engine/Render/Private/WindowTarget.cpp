@@ -1,5 +1,7 @@
 #include "Nexum/Render/WindowTarget.hpp"
 
+#include <algorithm>
+#include <optional>
 #include <utility>
 
 #include <SDL3/SDL.h>
@@ -7,6 +9,7 @@
 #include "DrawRecording.hpp"
 #include "GpuColor.hpp"
 #include "GpuDeviceAccess.hpp"
+#include "ScenePass.hpp"
 
 namespace nexum::render {
 
@@ -57,14 +60,57 @@ struct WindowTarget::State {
     // Neither is owned: the device and the window outlive the target.
     SDL_GPUDevice* device = nullptr;
     SDL_Window* window = nullptr;
+    // Made by the first scene, in the format of the image of the window.
+    std::optional<ScenePass> scene;
+    // What the last frame sent to the window asked of the GPU.
+    FrameStats lastFrame;
 
     State() = default;
     State(const State&) = delete;
     State& operator=(const State&) = delete;
+    State(State&&) = delete;
+    State& operator=(State&&) = delete;
     ~State() {
         if (device != nullptr && window != nullptr) {
             SDL_ReleaseWindowFromGPUDevice(device, window);
         }
+    }
+
+    // What the scenes need, made by the first one with the size the window has then, and the pipelines that
+    // this list needs.
+    [[nodiscard]] core::Result<ScenePass*> PrepareScene(const SceneList& list) {
+        if (!scene) {
+            const SDL_GPUTextureFormat format = SDL_GetGPUSwapchainTextureFormat(device, window);
+            if (format == SDL_GPU_TEXTUREFORMAT_INVALID) {
+                return tl::unexpected(SdlFailure("could not get the format of the window's image"));
+            }
+            int width = 0;
+            int height = 0;
+            if (!SDL_GetWindowSizeInPixels(window, &width, &height)) {
+                return tl::unexpected(SdlFailure("could not get the size of the window"));
+            }
+            // A minimized window may give 0: FitDepth gives the depth its size once the window has an image.
+            const TextureSize size{.width = static_cast<Uint32>(std::max(width, 1)),
+                                   .height = static_cast<Uint32>(std::max(height, 1))};
+            auto made = ScenePass::Create(device, format, size);
+            if (!made) {
+                return tl::unexpected(made.error());
+            }
+            scene.emplace(std::move(*made));
+        }
+        if (auto prepared = scene->Prepare(list); !prepared) {
+            return tl::unexpected(prepared.error());
+        }
+        return &*scene;
+    }
+
+    // Keeps what a frame that was not refused asked of the GPU: nothing when the window skipped it.
+    [[nodiscard]] core::Result<FrameOutcome> Keep(core::Result<FrameOutcome> outcome,
+                                                  const FrameStats& stats) {
+        if (outcome) {
+            lastFrame = *outcome == FrameOutcome::Shown ? stats : FrameStats{};
+        }
+        return outcome;
     }
 };
 
@@ -89,21 +135,60 @@ WindowTarget& WindowTarget::operator=(WindowTarget&& other) noexcept = default;
 
 WindowTarget::~WindowTarget() = default;
 
+FrameStats WindowTarget::LastFrameStats() const noexcept {
+    return m_state->lastFrame;
+}
+
+TextureSize WindowTarget::SceneSize() const noexcept {
+    return m_state->scene ? m_state->scene->Size() : TextureSize{};
+}
+
 core::Result<FrameOutcome> WindowTarget::PresentClear(core::Rgba8 color) {
-    return PresentFrame(m_state->device, m_state->window,
-                        [color](SDL_GPUCommandBuffer* commands, SDL_GPUTexture* screen,
-                                TextureSize /*size*/) { return RecordClear(commands, screen, color); });
+    return m_state->Keep(
+        PresentFrame(m_state->device, m_state->window,
+                     [color](SDL_GPUCommandBuffer* commands, SDL_GPUTexture* screen, TextureSize /*size*/) {
+                         return RecordClear(commands, screen, color);
+                     }),
+        FrameStats{});
 }
 
 core::Result<FrameOutcome> WindowTarget::Present(const DrawList& list, const TextureStore& store) {
     if (auto valid = CheckDrawList(m_state->device, list, store); !valid) {
         return tl::unexpected(valid.error());
     }
-    return PresentFrame(
+    return m_state->Keep(PresentFrame(m_state->device, m_state->window,
+                                      [&list, &store](SDL_GPUCommandBuffer* commands, SDL_GPUTexture* screen,
+                                                      TextureSize size) {
+                                          return RecordDrawList(commands, screen, size, list, store);
+                                      }),
+                         FrameStats{});
+}
+
+core::Result<FrameOutcome> WindowTarget::PresentScene(const SceneList& list, const MeshStore& meshes,
+                                                      const TextureStore& textures) {
+    if (auto valid = CheckScene(m_state->device, list, meshes, textures); !valid) {
+        return tl::unexpected(valid.error());
+    }
+    const auto prepared = m_state->PrepareScene(list);
+    if (!prepared) {
+        return tl::unexpected(prepared.error());
+    }
+    ScenePass& scene = **prepared;
+    FrameStats stats;
+    auto outcome = PresentFrame(
         m_state->device, m_state->window,
-        [&list, &store](SDL_GPUCommandBuffer* commands, SDL_GPUTexture* screen, TextureSize size) {
-            return RecordDrawList(commands, screen, size, list, store);
+        [&](SDL_GPUCommandBuffer* commands, SDL_GPUTexture* screen, TextureSize size) -> core::Result<void> {
+            if (auto fitted = scene.FitDepth(size); !fitted) {
+                return fitted;
+            }
+            auto drawn = scene.Record(commands, screen, list, meshes, textures);
+            if (!drawn) {
+                return tl::unexpected(drawn.error());
+            }
+            stats = *drawn;
+            return {};
         });
+    return m_state->Keep(std::move(outcome), stats);
 }
 
 } // namespace nexum::render
