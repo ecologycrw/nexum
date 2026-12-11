@@ -124,6 +124,8 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **2026-12-10, antes da T24:** depois do `/situacao`, "Sim, começa aqui". A T24 foi feita nesta sessão, aberta pelo dono.
 - **2026-12-10, depois da T24:** "Outra sessão (eu abro)" para a T25, e "Sim, ligue aqui" para o aviso automático da CI (Auto-fix) do PR #18, ligado na sessão da T24.
 - **2026-12-10, antes da T25:** depois do `/situacao`, "Sim, comece aqui". A T25 é feita nesta sessão, aberta pelo dono.
+- **2026-12-11, a conferência das teclas da T25:** o dono aprovou que a IA controlasse a tela para apertar as teclas e usar o mouse na janela do visualizador.
+- **2026-12-11, depois da T25:** "Sessão nova (eu abro)" para a T26. O aviso automático da CI (Auto-fix) do PR #18 não foi ligado na sessão da T25.
 
 ## Bloqueios
 
