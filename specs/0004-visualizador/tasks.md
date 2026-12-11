@@ -151,6 +151,7 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **2026-12-11, o achado I-2 da revisão:** diante do pedido de baixar o pacote do DXC do Linux para ler a licença, o dono respondeu "Não baixe agora": o ponto fica aberto e vai para o report do `/fechar`.
 - **2026-12-11, depois do `/revisar`:** "Sessão nova (eu abro)" para o `/fechar`. O aviso automático da CI (Auto-fix) do PR #18 não foi ligado na sessão da revisão: a CI das correções (`22294c8` e `feeb7de`) ainda rodava no fim dela, e a do `101e555` passou. Confira-a com `gh pr checks 18` antes de fechar.
 - **2026-12-11, antes do `/fechar`:** depois do `/situacao`, "Sim, feche aqui". O `/fechar` foi feito nesta sessão, aberta pelo dono. O report leva ao dono dois pontos para decidir: a licença do DXC no Linux (I-2) e o registro do CA-16 no Linux e no macOS, onde a CI não mostra qual caminho a placa seguiu (a recomendação é registrar como está).
+- **2026-12-11, depois do `/fechar`:** "Sim, ligue aqui" para o aviso automático da CI (Auto-fix) do PR #18, ligado na sessão do `/fechar`.
 
 ## Bloqueios
 
