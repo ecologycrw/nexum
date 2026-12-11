@@ -21,17 +21,13 @@ nexum_add_tests(nexum_render_tests
 target_compile_definitions(nexum_render_tests PRIVATE NEXUM_RENDER_TESTS_AUTHORING=$<BOOL:${NEXUM_AUTHORING}>)
 
 # CA-05 of slice 4: each .inc file of Private/Shaders is the same, byte for byte, as what shadercross writes from its
-# shader now (CheckShaders.cmake, ADR 0047). The script compiles every shader again in the build folder, with the
-# writer of the target nexum_render_shaders (Shaders.cmake). SPIR-V and MSL are compared on Windows and Linux, and
-# DXIL only on Windows, the only system where DXC signs it and Direct3D 12 exists. The shader tools are only in the
-# development builds of Windows and Linux: in the development build of macOS, the test says it was skipped and CTest
+# shader now (CheckShaders.cmake, ADR 0048). The script compiles every shader again in the build folder, with the
+# writer of the target nexum_render_shaders (Shaders.cmake), and compares the three formats. The shader tools are
+# only in the development builds of Windows, because the license terms of Microsoft in the DXC package allow its use
+# solely on Windows (ADR 0048): in the development builds of Linux and macOS, the test says it was skipped and CTest
 # counts it as skipped, never as passed. The player build has neither the tools nor the test.
-if(NEXUM_AUTHORING AND "shader-tools" IN_LIST VCPKG_MANIFEST_FEATURES)
-    if(WIN32)
-        set(compared_formats SPIRV DXIL MSL)
-    else()
-        set(compared_formats SPIRV MSL)
-    endif()
+if(NEXUM_AUTHORING AND WIN32 AND "shader-tools" IN_LIST VCPKG_MANIFEST_FEATURES)
+    set(compared_formats SPIRV DXIL MSL)
     # Each list reaches the script as a single argument.
     list(JOIN NEXUM_SHADERS "$<SEMICOLON>" shaders)
     list(JOIN NEXUM_SHADER_FORMATS "$<SEMICOLON>" formats)
@@ -51,6 +47,6 @@ if(NEXUM_AUTHORING AND "shader-tools" IN_LIST VCPKG_MANIFEST_FEATURES)
 elseif(NEXUM_AUTHORING)
     add_test(NAME nexum_render_shaders_match
         COMMAND "${CMAKE_COMMAND}" -E echo
-            "skipped: this build has no shader tools, which only the development builds of Windows and Linux have")
+            "skipped: this build has no shader tools, which only the development builds of Windows have")
     set_tests_properties(nexum_render_shaders_match PROPERTIES SKIP_REGULAR_EXPRESSION "skipped: ")
 endif()

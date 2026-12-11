@@ -1,5 +1,5 @@
 # Compiles one shader of the engine to one format of SDL GPU and writes its bytes as a text .inc file, which
-# Private/ShaderCode.cpp embeds (docs/adr/0047-shaders-compilados-pelo-dev.md). The target nexum_render_shaders
+# Private/ShaderCode.cpp embeds (docs/adr/0048-shaders-compilados-no-windows.md). The target nexum_render_shaders
 # (Shaders.cmake) and the test nexum_render_shaders_match (Tests/CheckShaders.cmake) run it in script mode, once for
 # each shader and format:
 #
@@ -33,7 +33,7 @@ endif()
 if(NOT EXISTS "${SHADERCROSS}")
     message(FATAL_ERROR
         "The shader compiler is missing: ${SHADERCROSS}. Configuring the player build takes the shader tools out "
-        "of vcpkg_installed; configure a development preset again (windows-dev or linux-dev), which brings them "
+        "of vcpkg_installed; configure a development preset of Windows again (windows-dev), which brings them "
         "back from the vcpkg cache.")
 endif()
 
@@ -85,7 +85,7 @@ endif()
 # CONFIGURE copies it unchanged.
 file(CONFIGURE OUTPUT "${text}"
     CONTENT
-        "// ${FORMAT} of ${source_name}, written by the target nexum_render_shaders. Do not edit: change the shader\n// and run the target (docs/adr/0047-shaders-compilados-pelo-dev.md).\n${bytes}"
+        "// ${FORMAT} of ${source_name}, written by the target nexum_render_shaders. Do not edit: change the shader\n// and run the target (docs/adr/0048-shaders-compilados-no-windows.md).\n${bytes}"
     @ONLY
     NEWLINE_STYLE UNIX)
 file(RENAME "${text}" "${OUTPUT}")

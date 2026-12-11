@@ -25,7 +25,7 @@ nexum_add_library(nexum_render
 # definition is public, so the tests and the game see the same value as the module.
 target_compile_definitions(nexum_render PUBLIC NEXUM_FRAME_STATS_ENABLED=$<BOOL:${NEXUM_AUTHORING}>)
 
-# The shaders, compiled by the developer and embedded by Private/ShaderCode.cpp (ADR 0047).
+# The shaders, compiled by the developer and embedded by Private/ShaderCode.cpp (ADR 0048).
 include("${CMAKE_CURRENT_SOURCE_DIR}/Shaders.cmake")
 
 add_subdirectory(Tests)

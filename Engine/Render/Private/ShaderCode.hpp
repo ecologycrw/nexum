@@ -11,7 +11,7 @@ namespace nexum::render {
 enum class ShaderStage : std::uint8_t { Vertex, Pixel };
 
 // The code of one shader in one of the formats of SDL GPU, and the function where it starts. The developer
-// compiles the shaders, and the build only embeds them (Shaders.cmake and ADR 0047).
+// compiles the shaders, and the build only embeds them (Shaders.cmake and ADR 0048).
 struct ShaderCode {
     SDL_GPUShaderFormat format = SDL_GPU_SHADERFORMAT_INVALID;
     std::span<const std::uint8_t> bytes;

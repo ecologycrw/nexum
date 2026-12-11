@@ -4,7 +4,7 @@
 //
 // The resources follow the layout that SDL GPU asks of a pixel stage: the textures and their samplers in space 2
 // and the uniform buffers in space 3. After a change, run the target nexum_render_shaders and commit the .inc files
-// with it (docs/adr/0047-shaders-compilados-pelo-dev.md).
+// with it (docs/adr/0048-shaders-compilados-no-windows.md).
 
 #include "Model.hlsli"
 

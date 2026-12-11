@@ -25,6 +25,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 1 (2026-11-26): continua aberta até o ponto de decisão.
 - Revista na retrospectiva da fatia 2 (2026-11-27): continua aberta até o ponto de decisão.
 - Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta até o ponto de decisão.
+- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta até o ponto de decisão.
 
 ### P-0008: a prova visual do M3 com as placas de vídeo por software da CI
 - Origem: feedback do dono, depois da revisão da fatia 0 (a pergunta sobre placa de vídeo nas máquinas do GitHub)
@@ -42,6 +43,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 2 (2026-11-27): continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta até o planejamento do M3.
 - Na T28 da fatia 4 (2026-12-11), a primeira cena com texturas em 3D, o boneco do visualizador, bateu pixel a pixel no Vulkan e no Direct3D 12 da placa do dono e na placa virtual do macOS, mas o llvmpipe do Linux desenhou 5 dos 307.200 pixels com outro texel, onde dois texels se encontram. O dono escolheu aceitar até 30 pixels acima da tolerância só nessa cena ([TD-0056](TECH_DEBT.md)); a decisão de fundo continua aberta até o planejamento do M3.
+- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 
 ### P-0009: as opções para a CI ter uma placa de vídeo de verdade
 - Origem: feedback do dono, na mesma conversa da P-0008
@@ -58,6 +60,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 1 (2026-11-26): continua aberta, para rever junto com a P-0008.
 - Revista na retrospectiva da fatia 2 (2026-11-27): continua aberta, para rever junto com a P-0008.
 - Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta, para rever junto com a P-0008.
+- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta, para rever junto com a P-0008.
 
 ### P-0028: a queda intermitente do teste do replay sem memória no Windows da CI
 - Origem: checagem (a CI do PR #17, na fatia 3, execução 47188494824, commit `237ccf2`), durante o aviso automático da CI
@@ -82,6 +85,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (uma queda que volta deixa a CI vermelha sem motivo e pode esconder um defeito real; investigar antes do `/fechar` da fatia 3, se ela voltar)
 - Status: aberta
 - Revista na retrospectiva da fatia 3 (2026-12-05): a queda não voltou. Desde o `237ccf2`, o job `release (windows)` passou nas 33 execuções da CI que chegaram ao fim; as outras foram canceladas, e as três vermelhas foram o Linux e o macOS do `9e557a3` (o código da T13, corrigido no `abed26c`) e dois jobs do macOS sem máquina no GitHub. O dono escolheu "Sim (Recomendado)": continua aberta. Se a queda voltar, ela é investigada antes da tarefa seguinte, a partir do passo 1 do plano.
+- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: a queda não voltou. Nenhum job do Windows falhou nas rodadas da CI da fatia 4; as que ficaram vermelhas foram o Linux e o macOS. Continua aberta.
 
 ### P-0029: os nomes dos modelos em UTF-8, convertidos de CP949, no `muimport`
 - Origem: fatia 3, T27 (2026-12-04), decisão do dono depois da resposta da central
@@ -90,6 +94,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa (só deixa legíveis os nomes no visualizador e no glTF; analisar antes da fatia do M1 que mostrar nomes de ossos)
 - Status: aberta
 - Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta. O `/planejar` da fatia que mostrar os nomes dos ossos decide se a conversão entra nela.
+- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta. O `/planejar` da fatia que mostrar os nomes dos ossos decide se a conversão entra nela.
 
 ### P-0030: o pacote de assets que o dev entrega com o jogo, montado pelo VFS
 - Origem: feedback do dono, em 2026-12-05, depois da T29 da fatia 3
@@ -104,6 +109,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aberta
 - Revista na retrospectiva da fatia 3 (2026-12-05): o dono escolheu "Sim (Recomendado)". O plano da fatia que criar o VFS (provavelmente a fatia 4, o visualizador) deixa as montagens prontas para um pacote, sem criá-lo. O pacote continua aberto, com o destino no ponto de decisão depois do M7.
 - Na fatia 4 (T10, `2c5afbb`): o VFS do `Engine/Assets` nasceu com as montagens por prioridade, e cada montagem é uma fonte com a mesma interface (`VfsSource`). Hoje só existe a fonte de uma pasta; o pacote vira outra fonte, sem mudar quem lê ([Assets](modules/assets.md#o-vfs)). A parte de média prioridade desta proposta está feita, e o resto continua aberto.
+- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta só com o pacote, com o destino no ponto de decisão depois do M7.
 
 ### P-0037: as áreas dentro dos módulos de um alvo só (o Kit e cada jogo), agrupadas e com as fronteiras vigiadas
 - Origem: feedback do dono, em 2026-12-11, na fatia 4, depois da T30, numa conversa sobre a organização das pastas
@@ -117,6 +123,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   - **Em aberto, para a decisão:** os grupos do MU (um exemplo: "servidor" com `Protocol`, `Session` e `Translate`; "mundo" com `World`, `Characters` e `Items`; e a autoria e a entrada com `App`, `Foundation` e `Viewer`), onde ficam o `Online`, que liga o servidor ao quadro, o `Recording`, que serve ao replay sem rede, e o `Assets`; onde cada módulo declara os grupos; e se o Kit entra já na regra ou só quando tiver áreas. Qualquer opção muda o ADR 0022 (um ADR novo, com a aprovação do dono) e se afasta da árvore da III.2, o que o ADR registra (a cópia da spec é uma trava e não muda).
 - Prioridade sugerida: média (analisar antes de chegarem as áreas `Rules`, `Effects` e `Ui`, porque mover arquivos custa mais quanto maior for o módulo)
 - Status: aberta
+- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta. O `/planejar` da próxima fatia que criar uma área nova no módulo MU decide.
 
 ### P-0038: a carga de modelos num alvo próprio, para os formatos não dependerem da placa de vídeo
 - Origem: revisão da fatia 4 (achado M-3 do revisor), em 2026-12-11
@@ -124,6 +131,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Evidência: o `ModelLoader` da T20 fica no `Engine/Assets`, que por isso liga o `Nexum::Jobs` e o `Nexum::Render` (`Engine/Assets/CMakeLists.txt`). Todo programa que só lê um formato do cache, como os alvos de fuzzing `nexum_assets_*`, passa a levar o Render, o SDL e as threads. E o `Engine/Render` nunca vai poder usar o VFS sem criar um ciclo, o que a recompilação dos shaders com o programa aberto ([TD-0047](TECH_DEBT.md), no M3) pode pedir. A sugestão do revisor: separar a carga num alvo próprio (por exemplo, `nexum_asset_loading`), acima do Render, e deixar o `nexum_assets` só com os formatos e o VFS. É uma mudança de arquitetura (um ADR, com a aprovação do dono), e o plano aprovado da fatia 4 põe a carga no `Engine/Assets`.
 - Prioridade sugerida: média (analisar antes do M3, quando a carga ganhar os grupos de vida e os mapas)
 - Status: aberta
+- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 
 ### P-0039: as três regras do original que ficaram no `Engine/Animation`
 - Origem: feedback do dono, em 2026-12-11, na revisão da fatia 4, depois do achado I-1
@@ -141,8 +149,40 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
     3. **Esperar o modo Enhanced** pedir a pose diferente, sem registrar nada além desta proposta.
 - Prioridade sugerida: média (analisar antes do M4, quando os personagens e os monstros passarem a usar a pose mostrada no jogo, e mudar o cursor custar mais)
 - Status: aberta
+- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta. O `/planejar` da fatia que animar as classes e os monstros decide.
 
 ## Processadas
+
+### P-0041: o plano diz em que camada fica cada regra do original
+- Origem: escada de erros, na retrospectiva da fatia 4 (segunda ocorrência)
+- Tipo: regra
+- Evidência: duas vezes, só a revisão viu o MU perto demais da Engine (INV-03).
+  - Na fatia 3, a `terms` foi contornada com números escritos em binário no `Engine/Assets` (achado M1, a P-0031). O significado estava certo, mas o atalho ficou aberto.
+  - Na fatia 4, o próprio plano aprovado pôs no `Engine/Animation` quatro números do original: a parada em N − 0,01, o salto do quadro 0 para N − 1 e os dois limites do pulo da mistura das rotações. A revisão os achou (achado I-1, corrigido no `951cb6b` com o `ClipRules`).
+
+  Nos dois casos, nada no plano perguntava em que camada cada número fica. O revisor confere a linha vermelha (item 3 de `.claude/agents/revisor.md`), mas no fim da fatia, depois do código. Uma checagem por máquina não sabe que um número veio da central, então a regra fica no plano.
+  - **A proposta:** a seção "Suficiência das descrições" do modelo do plano (`templates/plan.md`) tem uma tabela para cada comportamento. Essa tabela ganha a linha "Camada (INV-03)", que diz onde fica cada regra e cada número da descrição. O que é do jogo fica no módulo do jogo. O que vai para a Engine ou para o Kit diz por que não é do jogo, e os números chegam pelo jogo, com um valor neutro na engine, como o `ClipRules` da fatia 4.
+- Prioridade sugerida: média
+- Status: aceita e aplicada na retrospectiva da fatia 4 (2026-12-11), com o dono escolhendo "Aceito todas (Recomendado)".
+- Destino: a seção "Suficiência das descrições" do modelo do plano (`templates/plan.md`), com a linha "Camada (INV-03)" na tabela de cada comportamento e a regra no texto da seção.
+
+### P-0040: o `verify` no Windows confere também os avisos do Linux
+- Origem: escada de erros, na retrospectiva da fatia 4 (o erro voltou em todas as fatias)
+- Tipo: trava (`scripts/dev.py` e, se preciso, `.clang-tidy` e `scripts/checks/`)
+- Evidência: em todas as fatias, um código passou no `verify` do Windows e quebrou a CI do Linux. A partir da fatia 1, a causa foi sempre a mesma: o MSVC não dá os avisos que o GCC e o Clang dão com as opções do `cmake/NexumModule.cmake` (`-Wextra`, `-Wconversion`, `-Wsign-conversion`, `-Wshadow`), e lá esses avisos são erros.
+  - fatia 0: um teste que contava com o jeito como o Windows termina o programa (T06). Este é de outro tipo: um comportamento, e não um aviso;
+  - fatia 1: duas conversões de sinal (T09 e T14);
+  - fatia 2: um inicializador com nomes sem um campo (T05);
+  - fatia 3: um inicializador sem campos, uma função sem uso e uma soma com sinal que só o GCC recusou (T13 e T18);
+  - fatia 4: um inicializador sem membros (T09, `7a45670`, corrigido no `7d4cb2b`) e um roteiro do CMake que o CMake 3 do Linux lia com as regras antigas (T07, `513a6a7`, corrigido no `77ef490`).
+
+  A defesa da P-0019 funcionou todas as vezes: a CI do PR em rascunho pegou o erro no push seguinte, antes da revisão. Mas cada vez custou uma rodada vermelha da CI e um commit de correção. A única defesa local é uma nota no `tasks.md`, que pede rodar à mão o `clang-tidy` com esses avisos nos arquivos novos, e ela depende de a IA lembrar. Pela escada, um erro que uma máquina pode ver vira checagem.
+  - **A proposta:** o passo `tidy` do `verify` passa a pedir ao `clang-tidy` também os avisos do compilador (`clang-diagnostic-*`), com as mesmas opções do `NexumModule.cmake` e como erro, em todos os arquivos C++. Isso inclui os testes, que recebem só esses avisos, sem as outras regras. Uma checagem também confere que cada roteiro do CMake rodado com `-P` declara `cmake_minimum_required(VERSION 3.28)`.
+  - **O limite:** o `clang-tidy` usa os comandos do MSVC. Ele não vê o código que só existe no Linux ou no macOS (os `#if` de cada sistema) nem os avisos que só o GCC dá. A CI do PR em rascunho continua sendo a última defesa.
+  - **A conferir no plano:** quanto o `verify` fica mais lento e quantos avisos o código de hoje já tem. Cada aviso é corrigido ou entra numa exceção com o motivo.
+- Prioridade sugerida: alta (o erro de compilação voltou em quatro fatias seguidas)
+- Status: aceita na retrospectiva da fatia 4 (2026-12-11), com o dono escolhendo "Aceito todas (Recomendado)".
+- Destino: a primeira tarefa da fatia 5, com a mudança nas travas (`scripts/dev.py` e, se preciso, `.clang-tidy` e `scripts/checks/`) pedida na spec, para o "sim" do dono. O plano mede o tempo a mais do `verify` e conta os avisos do código de hoje.
 
 ### P-0036: trocar a cópia da spec de referência pela versão da central de 2026-12-05
 - Origem: o hook do início da sessão, em 2026-12-06, na fatia 4 depois da T01 ("a spec de referencia mudou na central"), e o resumo da central que o dono colou na conversa

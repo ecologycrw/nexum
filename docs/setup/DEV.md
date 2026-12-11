@@ -35,7 +35,7 @@ git config core.hooksPath .githooks
 
 A identidade dos commits da IA e a assinatura estão no [guia do GitHub](GITHUB.md).
 
-A primeira compilação baixa e compila as bibliotecas externas e leva alguns minutos. As seguintes usam o cache do vcpkg. No Windows, o vcpkg baixa sozinho o NASM, só para compilar a `libjpeg-turbo`. No build de desenvolvimento do Windows e do Linux, ele traz também as ferramentas de shader da opção `shader-tools` (o DXC pronto, com cerca de 31 MB, e o código do `SDL_shadercross`, do `SPIRV-Cross` e do `SPIRV-Headers`), que só o dev usa ([ADR 0047](../adr/0047-shaders-compilados-pelo-dev.md)).
+A primeira compilação baixa e compila as bibliotecas externas e leva alguns minutos. As seguintes usam o cache do vcpkg. No Windows, o vcpkg baixa sozinho o NASM, só para compilar a `libjpeg-turbo`. No build de desenvolvimento do Windows, ele traz também as ferramentas de shader da opção `shader-tools` (o DXC pronto, com cerca de 31 MB, e o código do `SDL_shadercross`, do `SPIRV-Cross` e do `SPIRV-Headers`), que só o dev usa ([ADR 0048](../adr/0048-shaders-compilados-no-windows.md)).
 
 ## Comandos do dia a dia
 
@@ -107,14 +107,14 @@ Uma captura de um modelo do cache (`--capture ARQUIVO.png --authoring --cache ..
 
 ### Os shaders
 
-Os shaders dos modelos ficam em HLSL em `Engine/Render/Private/Shaders/`, e o resultado compilado para os três formatos (SPIR-V, DXIL e MSL) fica gravado ao lado, nos arquivos `.inc`, que o build só embute ([ADR 0047](../adr/0047-shaders-compilados-pelo-dev.md)). Depois de mudar um HLSL, rode, no build de desenvolvimento do Windows ou do Linux:
+Os shaders dos modelos ficam em HLSL em `Engine/Render/Private/Shaders/`, e o resultado compilado para os três formatos (SPIR-V, DXIL e MSL) fica gravado ao lado, nos arquivos `.inc`, que o build só embute ([ADR 0048](../adr/0048-shaders-compilados-no-windows.md)). Depois de mudar um HLSL, rode, no build de desenvolvimento do Windows, o único com as ferramentas de shader:
 
 ```powershell
 py scripts/dev.py configure
 cmake --build --preset windows-dev --target nexum_render_shaders
 ```
 
-O `configure` traz as ferramentas de shader de volta, porque configurar o build de jogador (o `verify` faz isso) as tira da pasta `vcpkg_installed`, que os presets dividem; elas voltam do cache do vcpkg em segundos. Grave os `.inc` novos no mesmo commit do HLSL: o teste `nexum_render_shaders_match` compila os shaders de novo e falha quando um `.inc` gravado não bate. No macOS, as ferramentas não existem, e esse teste aparece como pulado. O programa precisa ser compilado e aberto de novo para usar um shader novo ([TD-0047](../TECH_DEBT.md)).
+O `configure` traz as ferramentas de shader de volta, porque configurar o build de jogador (o `verify` faz isso) as tira da pasta `vcpkg_installed`, que os presets dividem; elas voltam do cache do vcpkg em segundos. Grave os `.inc` novos no mesmo commit do HLSL: o teste `nexum_render_shaders_match` compila os shaders de novo e falha quando um `.inc` gravado não bate. No Linux e no macOS, as ferramentas não existem, e esse teste aparece como pulado. O programa precisa ser compilado e aberto de novo para usar um shader novo ([TD-0047](../TECH_DEBT.md)).
 
 ### O servidor de teste do OpenMU
 

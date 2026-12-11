@@ -42,6 +42,8 @@ Seção obrigatória (sala limpa). Para cada comportamento do original que a fat
 
 Seção obrigatória (sala limpa). Para cada comportamento da tabela acima, confira se a descrição diz tudo o que o código e os testes vão precisar. Um item que a descrição não diz vira uma pergunta para a central, e a spec só vai para a aprovação do dono sem perguntas abertas. Se a fatia não reproduz nenhum comportamento do original, escreva "não se aplica".
 
+A linha "Camada" diz onde fica cada regra e cada número da descrição (INV-03). O que é do jogo fica no módulo do jogo. O que vai para a Engine ou para o Kit diz por que não é do jogo, e os números chegam pelo jogo, com um valor neutro na engine, como o `ClipRules` da fatia 4 ([P-0041](../docs/PROPOSALS.md)).
+
 ### Comportamento: nome
 
 | O que a descrição precisa dizer | O que ela diz | Fonte |
@@ -51,6 +53,7 @@ Seção obrigatória (sala limpa). Para cada comportamento da tabela acima, conf
 | Tempos (por tick, por quadro ou relógio de parede) | ... | ... |
 | Limites e casos de erro | ... | ... |
 | Números (tamanhos, offsets, tempos, códigos) | ... | ... |
+| Camada (INV-03): onde fica cada regra e cada número | ... | ... |
 
 Exemplos esperados, escritos só a partir da descrição (viram testes no `/implementar`):
 

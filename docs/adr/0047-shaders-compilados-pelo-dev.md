@@ -1,10 +1,10 @@
 ---
 id: 0047
 titulo: Os shaders compilados pelo dev e gravados no repositório
-status: aceita
+status: substituida
 data: 2026-12-09
 substitui:
-substituida-por:
+substituida-por: 0048
 ---
 
 # ADR 0047: Os shaders compilados pelo dev e gravados no repositório

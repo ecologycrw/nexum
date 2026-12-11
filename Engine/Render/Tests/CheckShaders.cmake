@@ -1,6 +1,6 @@
 # [0004-CA-05]
 # Compiles every shader of Engine/Render again, in the build folder, and checks that each .inc file in the repository
-# is the same, byte for byte, as the one written now (docs/adr/0047-shaders-compilados-pelo-dev.md). A shader changed
+# is the same, byte for byte, as the one written now (docs/adr/0048-shaders-compilados-no-windows.md). A shader changed
 # without running the target nexum_render_shaders, or a .inc edited by hand, fails here. It also checks that the
 # folder has exactly the shaders of NEXUM_SHADERS and their .inc files, so no shader or .inc escapes the comparison.
 #
@@ -21,7 +21,7 @@ foreach(name IN ITEMS SHADERCROSS WRITER SHADER_FOLDER SHADERS FORMATS ENDINGS C
 endforeach()
 
 set(update_hint
-    "After changing a shader, run the target nexum_render_shaders in the development build of Windows or Linux and "
+    "After changing a shader, run the target nexum_render_shaders in the development build of Windows and "
     "commit the .inc files with the change (Engine/Render/Shaders.cmake).")
 string(JOIN "" update_hint ${update_hint})
 

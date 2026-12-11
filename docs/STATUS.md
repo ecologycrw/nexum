@@ -1,6 +1,6 @@
 ---
-fase: em-andamento
-spec-atual: 0004
+fase: entre-fatias
+spec-atual:
 branch: fatia/0004-visualizador
 atualizado-em: 2026-12-11
 ---
@@ -9,7 +9,9 @@ atualizado-em: 2026-12-11
 
 ## Agora
 
-**Fatia 4 fechada e testada pelo dono, esperando a retrospectiva: o visualizador de modelos** ([spec](../specs/0004-visualizador/spec.md) e [report](../specs/0004-visualizador/report.md)), na branch `fatia/0004-visualizador`. É a segunda fatia do M1. No modo de autoria, o `MuClient` abre um modelo do cache convertido, desenha-o com as texturas e toca as animações dele, comandado pelo teclado e pelo mouse, e a janela não abre mais preta ([P-0010](PROPOSALS.md)). No computador do dono, 12 modelos reais de famílias diferentes abriram com as texturas e animando. A pose, o ritmo das animações, a luz e a mistura das cores seguem a central; só a luz do corpo é própria, sem mapa. A fatia trouxe os workers ([Jobs](modules/jobs.md)), o VFS e a carga em duas fases ([Assets](modules/assets.md)), as animações ([Animation](modules/animation.md)), o desenho de modelos com shaders próprios ([Render](modules/render.md), [ADR 0047](adr/0047-shaders-compilados-pelo-dev.md)) e o [visualizador](modules/mu-viewer.md). O report traz a prova de cada critério e dois pontos para o dono decidir: a licença do DXC no Linux (achado I-2 da revisão) e como registrar o que a placa do Linux e do macOS faz com a janela escondida (CA-16).
+**Fatia 4 concluída, esperando o merge do dono: o visualizador de modelos** ([spec](../specs/0004-visualizador/spec.md) e [report](../specs/0004-visualizador/report.md)), na branch `fatia/0004-visualizador`. O dono testou, e a retrospectiva foi feita. É a segunda fatia do M1. No modo de autoria, o `MuClient` abre um modelo do cache convertido, desenha-o com as texturas e toca as animações dele, comandado pelo teclado e pelo mouse, e a janela não abre mais preta ([P-0010](PROPOSALS.md)). No computador do dono, 12 modelos reais de famílias diferentes abriram com as texturas e animando. A pose, o ritmo das animações, a luz e a mistura das cores seguem a central; só a luz do corpo é própria, sem mapa. A fatia trouxe os workers ([Jobs](modules/jobs.md)), o VFS e a carga em duas fases ([Assets](modules/assets.md)), as animações ([Animation](modules/animation.md)), o desenho de modelos com shaders próprios ([Render](modules/render.md)) e o [visualizador](modules/mu-viewer.md). Na retrospectiva, as ferramentas de shader saíram do Linux: o pacote do DXC do Linux traz os mesmos termos da Microsoft do Windows, que permitem o uso só no Windows. Os shaders compilados continuam gravados no repositório, e o desenho não muda em nenhum sistema ([ADR 0048](adr/0048-shaders-compilados-no-windows.md)).
+
+A próxima é a **fatia 5, o ImGui no modo de autoria**: a interface das ferramentas, com a lista de modelos e de animações no mouse, no lugar das teclas e do título da janela do visualizador ([TD-0052](TECH_DEBT.md)). Ela começa pelo `verify` que confere também os avisos do Linux ([P-0040](PROPOSALS.md)).
 
 **A fatia 3, o importador de modelos e texturas,** está na `main` desde 2026-12-05 ([PR #17](https://github.com/ecologycrw/nexum/pull/17), [report](../specs/0003-importador/report.md)). O `muimport` grava o cache convertido com um relatório e exporta glTF, e nos arquivos reais todos os números batem com a central. As páginas dela são [Assets](modules/assets.md), [MU: Assets](modules/mu-assets.md) e [MuImport](modules/muimport.md), e os ADRs são o 0044, o 0045 e o 0046.
 
@@ -19,8 +21,8 @@ As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo), 2 (a gravação e o
 
 ## Próxima ação
 
-1. `/retrospectiva` da fatia 4, na mesma branch, antes da aprovação do merge do [PR #18](https://github.com/ecologycrw/nexum/pull/18). O dono testou em 2026-12-11, e tudo passou. A retrospectiva leva ao dono os dois pontos do [report](../specs/0004-visualizador/report.md) que esperam a decisão dele: a licença do DXC no Linux e o registro do CA-16 no Linux e no macOS.
-2. Os 20 monstros do M1 estão na seção 8 da spec das animações da central, para a fatia que animá-los. As perguntas que estavam aqui (a luz e os materiais dos modelos, os 20 monstros e o bloco 3) foram respondidas pela central, e a cópia da spec de referência foi trocada em 2026-12-09 ([P-0036](PROPOSALS.md)). A pergunta de 2026-12-10, sobre o que o cliente mostra quando toca uma ação do `.bmd` sem chaves, foi respondida pela central no mesmo dia: nenhum arquivo real tem uma, e a T24 seguiu a recomendação dela.
+1. O dono lê o resumo de segurança, aprova o [PR #18](https://github.com/ecologycrw/nexum/pull/18) e faz o squash merge. Depois, `/planejar` da fatia 5, o ImGui, a partir da `main`: a spec traz a biblioteca nova e a mudança nas travas da P-0040, para o dono aprovar.
+2. Os 20 monstros do M1 e as exceções de cada um estão na seção 8 da spec das animações da central, para a fatia que animá-los. As perguntas que estavam aqui foram respondidas pela central, e a cópia da spec de referência foi trocada em 2026-12-09 ([P-0036](PROPOSALS.md)).
 3. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
 
 ## Bloqueios
@@ -96,3 +98,4 @@ Nenhum. Os dois da T27 (o NaN do `Item/dark_05.bmd` e os nomes de ossos em CP949
 | 2026-12-11 | Revisão independente da fatia 4: nenhum achado crítico, 3 importantes e 9 menores. O salto da pose com α 0 foi corrigido, e, pela escolha do dono, os números do MU saíram do `Engine/Animation` e foram para `Mu/Assets`. A licença do DXC no Linux ficou para o dono decidir no report; entraram o TD-0057, a P-0038 e, a pedido do dono, a P-0039. As correções vão até o commit `22294c8` |
 | 2026-12-11 | Fatia 4 fechada: report com a prova dos 22 critérios, os 12 modelos reais, a prova visual e a checklist de sala limpa. O PR #18 saiu do rascunho para o teste do dono |
 | 2026-12-11 | Teste do dono da fatia 4: tudo passou, o visualizador com o monstro, as teclas e o mouse, as asas e a árvore, o nome errado, o build de jogador recusando o visualizador, o cartão de teste sem o preto, a asa no Blender e os checks do PR. A morte do `monster100` desmonta o modelo, que é feito de 16 peças soltas: vem do arquivo, e não do código |
+| 2026-12-11 | Retrospectiva da fatia 4: a próxima é a fatia 5, o ImGui no modo de autoria. A escada de erros trouxe duas propostas: o `verify` no Windows conferindo também os avisos do Linux, aceita para a fatia 5 (P-0040), e a camada de cada regra do original no plano, aplicada no modelo do plano (P-0041). O pacote do DXC do Linux, baixado e lido com o "sim" do dono, traz os mesmos termos da Microsoft do Windows, e o dono escolheu tirar as ferramentas de shader do Linux antes do merge (ADR 0048, no lugar do 0047). O CA-16 fica registrado como está, e as outras nove propostas abertas continuam abertas, cada uma com o momento de decidir |

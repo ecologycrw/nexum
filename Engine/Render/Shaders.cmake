@@ -1,14 +1,16 @@
 # The shaders of the engine are written in HLSL, in Private/Shaders, and compiled by the developer to the three
 # formats of SDL GPU: SPIR-V (Vulkan), DXIL (Direct3D 12) and MSL (Metal). The results stay in the repository, as
 # the .inc files beside each shader, and every build only embeds them, with no shader tool
-# (docs/adr/0047-shaders-compilados-pelo-dev.md).
+# (docs/adr/0048-shaders-compilados-no-windows.md).
 #
-# After changing a shader, run the target nexum_render_shaders in the development build of Windows or Linux, the
-# only ones with the shader tools of vcpkg, and commit the .inc files with the change:
+# After changing a shader, run the target nexum_render_shaders in the development build of Windows, the only one
+# with the shader tools of vcpkg (the license terms of Microsoft in the DXC package allow its use solely on Windows),
+# and commit the .inc files with the change:
 #
 #   cmake --build --preset windows-dev --target nexum_render_shaders
 #
-# The player build never has the target, and in the development build of macOS it only says where it runs. The test
+# The player build never has the target, and in the development builds of Linux and macOS it only says where it
+# runs. The test
 # nexum_render_shaders_match (Tests/CheckShaders.cmake) compiles the shaders again in the build folder and fails
 # while a .inc differs from its shader.
 
@@ -44,11 +46,11 @@ endfunction()
 
 if(NOT NEXUM_AUTHORING)
     # The player build only embeds the shaders.
-elseif("shader-tools" IN_LIST VCPKG_MANIFEST_FEATURES)
+elseif(WIN32 AND "shader-tools" IN_LIST VCPKG_MANIFEST_FEATURES)
     if(NOT EXISTS "${NEXUM_SHADERCROSS}")
         message(WARNING
             "The shader compiler is missing (${NEXUM_SHADERCROSS}), so the target nexum_render_shaders will fail. "
-            "Configure a development preset again (windows-dev or linux-dev), which brings it back.")
+            "Configure a development preset of Windows again (windows-dev), which brings it back.")
     endif()
     nexum_shader_commands(VARIABLE commands
         WORK_FOLDER "${CMAKE_CURRENT_BINARY_DIR}/shaders/written"
@@ -60,7 +62,7 @@ elseif("shader-tools" IN_LIST VCPKG_MANIFEST_FEATURES)
 else()
     add_custom_target(nexum_render_shaders
         COMMAND "${CMAKE_COMMAND}" -E echo
-            "The shaders are compiled only in the development build of Windows or Linux (ADR 0047)."
+            "The shaders are compiled only in the development build of Windows (ADR 0048)."
         COMMAND "${CMAKE_COMMAND}" -E false
         VERBATIM)
 endif()

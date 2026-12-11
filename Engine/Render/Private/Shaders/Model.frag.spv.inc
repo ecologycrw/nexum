@@ -1,5 +1,5 @@
 // SPIRV of Model.frag.hlsl, written by the target nexum_render_shaders. Do not edit: change the shader
-// and run the target (docs/adr/0047-shaders-compilados-pelo-dev.md).
+// and run the target (docs/adr/0048-shaders-compilados-no-windows.md).
 3,2,35,7,0,0,1,0,0,0,14,0,41,0,0,0,
 0,0,0,0,17,0,2,0,1,0,0,0,14,0,3,0,
 0,0,0,0,1,0,0,0,15,0,8,0,4,0,0,0,

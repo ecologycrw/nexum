@@ -27,7 +27,7 @@
     {
       "name": "shader-tools",
       "hidden": true,
-      "description": "The shader compiler of the developer (ADR 0047), only in the development builds of Windows and Linux; the player build never has it",
+      "description": "The shader compiler of the developer (ADR 0048), only in the development builds of Windows; the player build never has it",
       "cacheVariables": { "VCPKG_MANIFEST_FEATURES": "shader-tools" }
     },
     {
@@ -73,23 +73,23 @@
       "displayName": "Windows (MSVC), player build",
       "inherits": ["player", "windows-base"]
     },
-    { "name": "linux-dev", "displayName": "Linux (Clang)", "inherits": ["linux-base", "shader-tools"] },
+    { "name": "linux-dev", "displayName": "Linux (Clang)", "inherits": "linux-base" },
     {
       "name": "linux-gcc-dev",
       "displayName": "Linux (GCC)",
-      "inherits": ["linux-base", "shader-tools"],
+      "inherits": "linux-base",
       "cacheVariables": { "CMAKE_CXX_COMPILER": "g++" }
     },
     {
       "name": "linux-asan",
       "displayName": "Linux (Clang) with sanitizers",
-      "inherits": ["linux-base", "shader-tools"],
+      "inherits": "linux-base",
       "cacheVariables": { "NEXUM_SANITIZE": "ON" }
     },
     {
       "name": "linux-fuzz",
       "displayName": "Linux (Clang) with libFuzzer",
-      "inherits": ["linux-base", "shader-tools"],
+      "inherits": "linux-base",
       "cacheVariables": { "NEXUM_FUZZING": "ON" }
     },
     {

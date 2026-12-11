@@ -1,5 +1,5 @@
 // DXIL of Model.frag.hlsl, written by the target nexum_render_shaders. Do not edit: change the shader
-// and run the target (docs/adr/0047-shaders-compilados-pelo-dev.md).
+// and run the target (docs/adr/0048-shaders-compilados-no-windows.md).
 68,88,66,67,70,45,159,158,128,93,19,198,224,253,151,168,
 19,141,237,232,1,0,0,0,24,17,0,0,7,0,0,0,
 60,0,0,0,76,0,0,0,168,0,0,0,228,0,0,0,

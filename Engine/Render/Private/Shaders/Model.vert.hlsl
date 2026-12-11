@@ -4,7 +4,7 @@
 //
 // The resources follow the layout that SDL GPU asks of a vertex stage: the storage buffers in space 0, after the
 // textures (there are none), and the uniform buffers in space 1. After a change, run the target
-// nexum_render_shaders and commit the .inc files with it (docs/adr/0047-shaders-compilados-pelo-dev.md).
+// nexum_render_shaders and commit the .inc files with it (docs/adr/0048-shaders-compilados-no-windows.md).
 
 #include "Model.hlsli"
 
