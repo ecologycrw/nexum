@@ -105,7 +105,8 @@ int main(int argc, char* argv[]) {
 #if NEXUM_AUTHORING_ENABLED
     // The capture draws without a window, so it does not go through the main callbacks of the platform.
     if (options->capturePath) {
-        return mu::app::RunProofCapture(*options, log);
+        return options->authoring ? mu::app::RunViewerCapture(*options, log)
+                                  : mu::app::RunProofCapture(*options, log);
     }
     if (options->authoring) {
         return RunModelViewer(argc, argv, *options, log);

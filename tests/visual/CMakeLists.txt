@@ -1,12 +1,17 @@
 # The visual proof of the slices (docs/VISUAL.md). The approved images live in approved/, a "trava": only an image
 # the owner approved goes there. MuClient --capture and visualproof exist only in the development build.
 #
-# visual_proof_add_scene(name approved_file tolerance) captures the proof scene and compares it with the approved
-# image. The capture stays in the build folder, for the AI and the reviewer to open.
+# visual_proof_add_scene(name approved_file tolerance [ARGUMENTS arguments...]) captures the proof scene with
+# MuClient --capture and the arguments, and compares it with the approved image. The capture stays in the build
+# folder, for the AI and the reviewer to open.
 function(visual_proof_add_scene name approved tolerance)
+    cmake_parse_arguments(PARSE_ARGV 3 scene "" "" "ARGUMENTS")
+    # Joined with $<SEMICOLON>, so the list reaches the script as a single argument.
+    list(JOIN scene_ARGUMENTS "$<SEMICOLON>" joined_arguments)
     add_test(NAME ${name}
         COMMAND ${CMAKE_TEST_LAUNCHER} "${CMAKE_COMMAND}"
             -DCLIENT=$<TARGET_FILE:MuClient>
+            "-DCLIENT_ARGUMENTS=${joined_arguments}"
             -DVISUALPROOF=$<TARGET_FILE:visualproof>
             "-DCAPTURE=${CMAKE_CURRENT_BINARY_DIR}/${approved}"
             "-DAPPROVED=${CMAKE_CURRENT_SOURCE_DIR}/approved/${approved}"
@@ -18,4 +23,7 @@ if(NEXUM_AUTHORING)
     # CA-07 of specs/0000-fundacao/spec.md: the test card at tick 50 with alpha 0.5, at most 1 level per channel
     # and no pixel beyond.
     visual_proof_add_scene(visual_proof_0000_test_card 0000-test-card.png 1)
+    # CA-18 of specs/0004-visualizador/spec.md: the puppet of the model viewer at tick 10 with alpha 0.5, with the
+    # camera the viewer starts with, at most 1 level per channel and no pixel beyond.
+    visual_proof_add_scene(visual_proof_0004_model_viewer 0004-model-viewer.png 1 ARGUMENTS --authoring)
 endif()

@@ -51,13 +51,17 @@ constexpr std::string_view kDevelopmentUsage =
     "       MuClient --authoring --cache FOLDER --model NAME [--textures NAME]... [--frames N]\n"
     "                [--gpu-driver vulkan|direct3d12|metal]\n"
     "       MuClient --capture FILE.png [--gpu-driver vulkan|direct3d12|metal]\n"
+    "                [--authoring [--cache FOLDER --model NAME [--textures NAME]...]]\n"
     "       MuClient --version\n"
     "With --connect, the password of the account is typed in the terminal, and it does not show.\n"
     "With --authoring, NAME is a path in the cache without its first folder, such as monster/monster01 for "
     "the\n"
     "model and monster for the textures; without --textures, the textures are looked for in the folder of "
     "the\n"
-    "model.\n";
+    "model.\n"
+    "With --capture, one scene is drawn without a window into FILE.png: the test card, or with --authoring "
+    "the\n"
+    "proof scene of the model viewer, or the model of --model as the viewer starts showing it.\n";
 constexpr std::string_view kPlayerUsage =
     "Usage: MuClient [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--connect HOST:PORT --account NAME [--server ID] [--character NAME]\n"
@@ -321,8 +325,8 @@ constexpr std::array<ValueOption, 14> kValueOptions{{
     return {};
 }
 
-// The model viewer reads only the cache, without a server, and draws in a window. The network of the
-// authoring mode arrives with the second part of M2.
+// The model viewer reads only the cache, without a server, and draws in a window, or into the file of
+// --capture. The network of the authoring mode arrives with the second part of M2.
 [[nodiscard]] core::Result<void> CheckAuthoring(const ClientOptions& options) {
     if (!options.authoring) {
         const std::array<std::pair<bool, std::string_view>, 3> viewerOptions{{
@@ -349,9 +353,10 @@ constexpr std::array<ValueOption, 14> kValueOptions{{
                 std::string(name));
         }
     }
-    if (options.capturePath) {
-        return core::MakeError(
-            "--authoring opens the model viewer in a window, so it comes without --capture");
+    // Without a model of the cache, the capture draws the proof scene of the viewer, a model of its own
+    // (CA-18 of slice 4).
+    if (options.capturePath && !options.cachePath && !options.model && options.textureFolders.empty()) {
+        return {};
     }
     if (!options.cachePath) {
         return core::MakeError("--authoring needs --cache, the folder of the converted cache");

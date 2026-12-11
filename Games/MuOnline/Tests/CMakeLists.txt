@@ -29,10 +29,12 @@ nexum_add_tests(muonline_tests
         TranslatorTest.cpp
         WorldViewTest.cpp
     DEPS MuOnline nexum_test_log nexum_test_paths Nexum::NetTestServer)
-# CA-15 of slice 4: the model viewer, only in the development build, with a model of the test on a worker and the GPU.
+# CA-15 and CA-18 of slice 4: the model viewer and its capture, only in the development build, with a model of the
+# test on a worker and the GPU.
 # The tests of MuClient --authoring (App/CMakeLists.txt) read a cache that muonline_viewer_test_cache writes.
 if(NEXUM_AUTHORING)
-    target_sources(muonline_tests PRIVATE ModelViewerTest.cpp ViewerCameraTest.cpp ViewerTitleTest.cpp)
+    target_sources(muonline_tests PRIVATE ModelViewerTest.cpp ViewerCameraTest.cpp ViewerCaptureTest.cpp
+        ViewerTitleTest.cpp)
     nexum_add_program(muonline_viewer_test_cache
         SOURCES ViewerCacheWriterTest.cpp
         DEPS MuOnline Nexum::Assets Nexum::Platform)

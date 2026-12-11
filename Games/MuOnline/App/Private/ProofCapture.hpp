@@ -10,4 +10,11 @@ namespace mu::app {
 // the file was written, 1 otherwise, with the reason in the log. Only the development build has it (INV-19).
 [[nodiscard]] int RunProofCapture(const ClientOptions& options, nexum::debug::Logger& log);
 
+// MuClient --capture FILE --authoring (CA-18 of slice 4): the same, with the model viewer. Without --model,
+// it draws the proof scene of the viewer, the puppet of its own; with --cache and --model, it opens the cache
+// and finds the model before the video starts, as the window of the viewer does, and draws that model (its
+// capture stays outside the repository, INV-17). Returns 0 when the file was written, 1 otherwise, with the
+// reason in the log. The options went through ParseClientOptions, with --capture and --authoring.
+[[nodiscard]] int RunViewerCapture(const ClientOptions& options, nexum::debug::Logger& log);
+
 } // namespace mu::app

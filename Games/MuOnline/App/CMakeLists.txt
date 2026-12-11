@@ -9,7 +9,8 @@ nexum_add_program(MuClient
 
 # The player build never carries the authoring mode (INV-19). NEXUM_AUTHORING comes from the preset. The capture
 # of the proof scene (--capture, CA-07), the recording and the replay of a session (--record and --replay, CA-08
-# of slice 2), and the model viewer (--authoring, CA-15 of slice 4) are compiled only into the development build.
+# of slice 2), and the model viewer (--authoring, CA-15 of slice 4) with its capture (--capture --authoring, CA-18)
+# are compiled only into the development build.
 target_compile_definitions(MuClient PRIVATE NEXUM_AUTHORING_ENABLED=$<BOOL:${NEXUM_AUTHORING}>)
 if(NEXUM_AUTHORING)
     target_sources(MuClient PRIVATE Private/ProofCapture.cpp Private/RecordingTools.cpp Private/ViewerApp.cpp)
@@ -190,6 +191,39 @@ if(NEXUM_AUTHORING)
         "--authoring;--cache;${viewer_test_dir}/missing;--model;test/model" 1
         "client: could not open the cache .*missing: it does not exist"
         ABSENT "video driver")
+
+    # CA-18: with --authoring, the capture draws without a window the proof scene of the viewer, its puppet, or a
+    # model of the cache, as the viewer starts showing it, at tick 10 with alpha 0.5. The comparison of the proof
+    # scene with the approved image is in tests/visual. The cache is opened, and the model found, before the GPU
+    # starts.
+    set(capture_viewer_dir "${CMAKE_CURRENT_BINARY_DIR}/capture_viewer_test")
+    file(MAKE_DIRECTORY "${capture_viewer_dir}")
+    set(capture_proof_patterns
+        "viewer: loaded the model proof/puppet in [0-9]+ ms: 3 of 3 meshes drawn, 3 textures, 1 clips"
+        "viewer: the capture of the model proof/puppet drew 3 meshes with 26 triangles, at tick 10 with alpha 0\\.5"
+        "client: wrote the proof scene of the model viewer to .*viewer-proof\\.png")
+    muclient_add_run_test(muclient_captures_the_proof_scene_of_the_viewer
+        "--capture;${capture_viewer_dir}/viewer-proof.png;--authoring" 0 "${capture_proof_patterns}"
+        ABSENT "[error];checkerboard")
+    set(capture_model_patterns
+        "viewer: loaded the model test/model in [0-9]+ ms: 3 of 4 meshes drawn, 1 textures, 1 clips"
+        "viewer: the capture of the model test/model drew 3 meshes with 4 triangles, at tick 10 with alpha 0\\.5"
+        "client: wrote the model test/model to .*model\\.png")
+    muclient_add_run_test(muclient_captures_a_model_of_the_cache
+        "--capture;${capture_viewer_dir}/model.png;--authoring;--cache;${viewer_cache};--model;test/model" 0
+        "${capture_model_patterns}"
+        ABSENT "[error]")
+    muclient_add_run_test(muclient_capture_ends_without_the_gpu_for_a_model_not_in_the_cache
+        "--capture;${capture_viewer_dir}/missing.png;--authoring;--cache;${viewer_cache};--model;test/missing" 1
+        "client: the model test/missing is not in the cache .*cache: the file models/test/missing\\.nxmodel does not exist"
+        ABSENT "video driver")
+    set_tests_properties(muclient_captures_a_model_of_the_cache
+        muclient_capture_ends_without_the_gpu_for_a_model_not_in_the_cache PROPERTIES
+        FIXTURES_REQUIRED muclient_viewer_cache)
+    # The folder "missing" never exists.
+    muclient_add_run_test(muclient_reports_a_capture_of_the_viewer_it_cannot_write
+        "--capture;${capture_viewer_dir}/missing/viewer-proof.png;--authoring" 1
+        "client: could not capture the proof scene of the model viewer: could not write the PNG file .*viewer-proof\\.png")
 
     muclient_add_run_test(muclient_viewer_needs_the_cache "--authoring;--model;test/model" 2
         "--authoring needs --cache, the folder of the converted cache;Usage: MuClient")

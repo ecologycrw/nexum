@@ -37,12 +37,14 @@ nexum_add_library(MuOnline
     PUBLIC_DEPS Nexum::Core Nexum::Debug Nexum::Net Nexum::Render Nexum::Time Nexum::GridRpg
     PRIVATE_DEPS Nexum::Assets Nexum::Platform)
 
-# The model viewer of the authoring mode (specs/0004-visualizador/plan.md, "O visualizador"), only in the
-# development build: the player build never carries it (INV-19).
+# The model viewer of the authoring mode and its capture, with the proof scene (specs/0004-visualizador/plan.md, "O
+# visualizador"), only in the development build: the player build never carries it (INV-19).
 if(NEXUM_AUTHORING)
     target_sources(MuOnline PRIVATE
         Private/Viewer/ModelViewer.cpp
+        Private/Viewer/ProofPuppet.cpp
         Private/Viewer/ViewerCamera.cpp
+        Private/Viewer/ViewerCapture.cpp
         Private/Viewer/ViewerTitle.cpp)
     target_link_libraries(MuOnline PUBLIC Nexum::Animation Nexum::Assets Nexum::Jobs Nexum::Platform)
 endif()

@@ -416,7 +416,7 @@ TEST_CASE(
           "--textures comes with --authoring, the model viewer");
 }
 
-TEST_CASE("[0004-CA-15] --authoring comes without --connect, --replay, --record and --capture") {
+TEST_CASE("[0004-CA-15] --authoring comes without --connect, --replay and --record") {
     const std::vector<std::vector<std::string_view>> others{
         {"--connect", "127.0.0.1:44406", "--account", "test0"},
         {"--replay", "a.mucap"},
@@ -432,11 +432,50 @@ TEST_CASE("[0004-CA-15] --authoring comes without --connect, --replay, --record 
               "--authoring opens the model viewer without a server, so it comes without " +
                   std::string(named[index]));
     }
-    CHECK(ErrorOf(Parse({"--authoring", "--cache", "c", "--model", "m", "--capture", "a.png"})) ==
-          "--authoring opens the model viewer in a window, so it comes without --capture");
     // The viewer is named before the options it is missing.
     CHECK(ErrorOf(Parse({"--authoring", "--replay", "a.mucap"})) ==
           "--authoring opens the model viewer without a server, so it comes without --replay");
+}
+
+TEST_CASE(
+    "[0004-CA-18] --capture with --authoring takes the proof scene of the viewer, or a model of the cache") {
+    const auto proof = Parse({"--capture", "proof.png", "--authoring"});
+    REQUIRE(proof.has_value());
+    CHECK(proof->authoring);
+    CHECK(proof->capturePath == "proof.png");
+    CHECK_FALSE(proof->cachePath.has_value());
+    CHECK_FALSE(proof->model.has_value());
+    CHECK(proof->textureFolders.empty());
+
+    const auto model = Parse({"--authoring", "--cache", "c", "--model", "monster/monster01", "--textures",
+                              "monster", "--capture", "model.png", "--gpu-driver", "vulkan"});
+    REQUIRE(model.has_value());
+    CHECK(model->capturePath == "model.png");
+    CHECK(model->cachePath == "c");
+    CHECK(model->model == "monster/monster01");
+    CHECK(model->textureFolders == std::vector<std::string>{"textures/monster"});
+
+    // A model of the cache needs both the cache and the model, as in the window.
+    CHECK(ErrorOf(Parse({"--capture", "a.png", "--authoring", "--model", "m"})) ==
+          "--authoring needs --cache, the folder of the converted cache");
+    CHECK(ErrorOf(Parse({"--capture", "a.png", "--authoring", "--cache", "c"})) ==
+          "--authoring needs --model, the name of the model in the cache");
+    CHECK(ErrorOf(Parse({"--capture", "a.png", "--authoring", "--textures", "t"})) ==
+          "--authoring needs --cache, the folder of the converted cache");
+    // The capture draws one scene, without a server.
+    CHECK(ErrorOf(Parse({"--capture", "a.png", "--authoring", "--frames", "3"})) ==
+          "--capture draws one scene without a window, so it comes without --frames");
+    CHECK(ErrorOf(Parse({"--capture", "a.png", "--authoring", "--replay", "a.mucap"})) ==
+          "--authoring opens the model viewer without a server, so it comes without --replay");
+    // The options of the viewer still come with --authoring.
+    CHECK(ErrorOf(Parse({"--capture", "a.png", "--cache", "c", "--model", "m"})) ==
+          "--cache comes with --authoring, the model viewer");
+    CHECK(ErrorOf(Parse({"--capture", "a.png", "--authoring"}, BuildKind::Player)) ==
+          "--capture exists only in the development build");
+
+    const std::string_view development = ClientUsage(BuildKind::Development);
+    CHECK(development.find("[--authoring [--cache FOLDER --model NAME [--textures NAME]...]]") !=
+          std::string_view::npos);
 }
 
 TEST_CASE(
