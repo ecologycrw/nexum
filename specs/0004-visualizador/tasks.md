@@ -149,6 +149,7 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **2026-12-11, antes do `/revisar`:** depois do `/situacao`, "Sim, revisar aqui". O aviso automático da CI (Auto-fix) do PR #18 não foi ligado nesta sessão.
 - **2026-12-11, o achado I-1 da revisão:** diante das opções (registrar e seguir, tirar da engine agora, ou um ADR), o dono respondeu "Tirar da engine agora": os números que vêm do MU passam a ser informados pelo módulo MU, com valores neutros na engine.
 - **2026-12-11, o achado I-2 da revisão:** diante do pedido de baixar o pacote do DXC do Linux para ler a licença, o dono respondeu "Não baixe agora": o ponto fica aberto e vai para o report do `/fechar`.
+- **2026-12-11, depois do `/revisar`:** "Sessão nova (eu abro)" para o `/fechar`. O aviso automático da CI (Auto-fix) do PR #18 não foi ligado na sessão da revisão: a CI das correções (`22294c8` e `feeb7de`) ainda rodava no fim dela, e a do `101e555` passou. Confira-a com `gh pr checks 18` antes de fechar.
 
 ## Bloqueios
 
