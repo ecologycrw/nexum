@@ -157,6 +157,7 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
   - **A Wings of Elf (`item/wing01`) no Blender** continua com o fundo preto e some de costas, como no visualizador: no original, o brilho dela vem dos dados do item, que é somado e desenhado dos dois lados (seção 8.1 da spec de luz e materiais da central); hoje ela é uma malha opaca comum ([TD-0051](../../docs/TECH_DEBT.md)). No Blender, o preto deve continuar mesmo depois, porque o glTF não soma à imagem.
   - **A asa 12,1 (`item/wing02`)** saiu como esperado: recortada no Blender, recortada e misturada no visualizador, escura de frente com a luz ligada e chapada com o `L`.
   Os dois pontos do report (a licença do DXC no Linux, I-2, e o registro do CA-16 no Linux e no macOS) ainda esperam a decisão do dono.
+- **2026-12-11, depois do teste do dono:** "Sessão nova (eu abro)" para a `/retrospectiva`. O aviso automático da CI (Auto-fix) do PR #18 continua ligado na sessão do `/fechar`; numa sessão nova, ofereça ligá-lo também lá.
 
 ## Bloqueios
 
