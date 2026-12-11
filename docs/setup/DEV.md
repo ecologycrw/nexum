@@ -35,7 +35,7 @@ git config core.hooksPath .githooks
 
 A identidade dos commits da IA e a assinatura estão no [guia do GitHub](GITHUB.md).
 
-A primeira compilação baixa e compila as bibliotecas externas e leva alguns minutos. As seguintes usam o cache do vcpkg. No Windows, o vcpkg baixa sozinho o NASM, só para compilar a `libjpeg-turbo`.
+A primeira compilação baixa e compila as bibliotecas externas e leva alguns minutos. As seguintes usam o cache do vcpkg. No Windows, o vcpkg baixa sozinho o NASM, só para compilar a `libjpeg-turbo`. No build de desenvolvimento do Windows e do Linux, ele traz também as ferramentas de shader da opção `shader-tools` (o DXC pronto, com cerca de 31 MB, e o código do `SDL_shadercross`, do `SPIRV-Cross` e do `SPIRV-Headers`), que só o dev usa ([ADR 0047](../adr/0047-shaders-compilados-pelo-dev.md)).
 
 ## Comandos do dia a dia
 
@@ -87,8 +87,34 @@ O programa fica na pasta de build do preset, como `build/windows-dev/Games/MuOnl
 | Encerrar com sucesso depois de N segundos no mundo | `--world-seconds N` |
 | Gravar a sessão no mundo num arquivo `.mucap`, com a versão do servidor no cabeçalho (só no build de desenvolvimento; vem com `--connect`) | `--record ARQUIVO.mucap [--server-version TEXTO]` |
 | Reproduzir uma gravação sem servidor (só no build de desenvolvimento; sem as opções do caminho até o mundo, `--record` e `--capture`) | `--replay ARQUIVO.mucap` |
+| Abrir um modelo do cache no visualizador (só no build de desenvolvimento; sem `--connect`, `--replay` e `--record`) | `--authoring --cache PASTA --model NOME [--textures NOME]...` |
+| Gravar sem janela a cena de prova do visualizador, ou um modelo do cache (só no build de desenvolvimento) | `--capture ARQUIVO.png --authoring [--cache PASTA --model NOME [--textures NOME]...]` |
 
-O teste `visual_proof_0000_test_card` faz a captura e a compara com `tests/visual/approved/0000-test-card.png`: `ctest --preset windows-dev -R visual_proof`. A captura fica em `build/windows-dev/tests/visual/0000-test-card.png`. A comparação sozinha é `visualproof CAPTURA.png APROVADA.png --tolerance NÍVEIS [--pixels-beyond QUANTOS]`, que termina com 0 quando aprova, 1 quando recusa e 2 quando a linha de comando está errada. Só o dono põe imagens em `tests/visual/approved/` ([VISUAL](../VISUAL.md#prova-visual)).
+Os testes `visual_proof_0000_test_card` (o cartão de teste) e `visual_proof_0004_model_viewer` (o boneco do visualizador) fazem a captura e a comparam com a imagem aprovada da cena, em `tests/visual/approved/`: `ctest --preset windows-dev -R visual_proof`. As capturas ficam em `build/windows-dev/tests/visual/`, com o nome da imagem aprovada. A comparação sozinha é `visualproof CAPTURA.png APROVADA.png --tolerance NÍVEIS [--pixels-beyond QUANTOS]`, que termina com 0 quando aprova, 1 quando recusa e 2 quando a linha de comando está errada. Só o dono põe imagens em `tests/visual/approved/` ([VISUAL](../VISUAL.md#prova-visual)).
+
+### O visualizador de modelos
+
+O visualizador lê só o cache feito pelo `muimport` ([abaixo](#o-importador-muimport)). Com o build de desenvolvimento compilado e o cache em `cache\mu`:
+
+```powershell
+.\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --cache cache\mu --model monster/monster01
+.\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --cache cache\mu --model monster/monster01 --textures monster
+```
+
+O `--model` é o caminho do modelo no cache, sem `models/` e sem a terminação, como no `export` do `muimport`. Sem `--textures`, as texturas são procuradas na pasta do próprio modelo; com a opção, só nas pastas pedidas, na ordem pedida. Uma textura que o cache não tem aparece como um xadrez magenta, e o log diz os nomes procurados. Um cache ou um modelo que não existe termina com 1, antes de abrir a janela. As teclas e o mouse estão na página [MU: Viewer](../modules/mu-viewer.md), e o que a tela mostra fica no título da janela.
+
+Uma captura de um modelo do cache (`--capture ARQUIVO.png --authoring --cache ... --model ...`) é de um modelo do jogo: grave-a fora do repositório e nunca a ponha num commit (INV-17).
+
+### Os shaders
+
+Os shaders dos modelos ficam em HLSL em `Engine/Render/Private/Shaders/`, e o resultado compilado para os três formatos (SPIR-V, DXIL e MSL) fica gravado ao lado, nos arquivos `.inc`, que o build só embute ([ADR 0047](../adr/0047-shaders-compilados-pelo-dev.md)). Depois de mudar um HLSL, rode, no build de desenvolvimento do Windows ou do Linux:
+
+```powershell
+py scripts/dev.py configure
+cmake --build --preset windows-dev --target nexum_render_shaders
+```
+
+O `configure` traz as ferramentas de shader de volta, porque configurar o build de jogador (o `verify` faz isso) as tira da pasta `vcpkg_installed`, que os presets dividem; elas voltam do cache do vcpkg em segundos. Grave os `.inc` novos no mesmo commit do HLSL: o teste `nexum_render_shaders_match` compila os shaders de novo e falha quando um `.inc` gravado não bate. No macOS, as ferramentas não existem, e esse teste aparece como pulado. O programa precisa ser compilado e aberto de novo para usar um shader novo ([TD-0047](../TECH_DEBT.md)).
 
 ### O servidor de teste do OpenMU
 

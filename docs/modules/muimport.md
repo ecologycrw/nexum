@@ -112,11 +112,11 @@ No Windows, com o build de desenvolvimento compilado (`py scripts/dev.py build`)
 .\build\windows-dev\Games\MuOnline\Tools\MuImport\muimport.exe export --cache cache\mu --model monster/monster01 --textures monster --out build\monstro.glb
 ```
 
-O `CAMINHO_DA_PASTA` é a pasta `Data` de uma instalação do jogo. O caminho nunca entra num arquivo do projeto, e nada dessa pasta entra no repositório. O [guia de desenvolvimento](../setup/DEV.md#o-importador-muimport) tem os detalhes. Nos arquivos reais medidos na fatia 3, cada comando levou de 2 a 6 minutos, e o cache ocupou 1,10 GiB.
+O `CAMINHO_DA_PASTA` é a pasta `Data` de uma instalação do jogo. O caminho nunca entra num arquivo do projeto, e nada dessa pasta entra no repositório. O [guia de desenvolvimento](../setup/DEV.md#o-importador-muimport) tem os detalhes. Nos arquivos reais medidos na fatia 3, cada comando levou de 2 a 6 minutos, e o cache ocupou 1,10 GiB. Para ver um modelo do cache animando, com as texturas, use o visualizador do `MuClient` ([MU: Viewer](mu-viewer.md)).
 
 ## Fontes da central
 
-Todas com a base do cliente `c405ae907`, como no [plano da fatia 3](../../specs/0003-importador/plan.md#fontes-da-central-usadas):
+Todas com a base do cliente `c405ae907`, como no [plano da fatia 3](../../specs/0003-importador/plan.md#fontes-da-central-usadas) e, desde a fatia 4, no [plano da fatia 4](../../specs/0004-visualizador/plan.md#fontes-da-central-usadas):
 
 | Comportamento | Fonte na central |
 |---|---|
@@ -125,6 +125,7 @@ Todas com a base do cliente `c405ae907`, como no [plano da fatia 3](../../specs/
 | A pose, a normal e a frente dos triângulos | `docs/specs/formatos/modelos-bmd.md` ("Eixos e rotações", "Da chave à posição do vértice" e os vetores) e `knowledge/render/2026-12-01-pose-normal-uv-e-frente.md` |
 | Ler as texturas, aumentá-las e o sentido do V | `docs/specs/formatos/texturas-ozj-ozt.md` ("Estrutura", "Ler a imagem", "Aumentar até potência de 2", "Vetores" e "Medições e casos incomuns") e `knowledge/formatos/2026-12-01-texturas-ozj-ozt.md` |
 | As letras no nome e o prefixo `hid` | `docs/specs/formatos/texturas-ozj-ozt.md` ("Achar o arquivo", só o prefixo `hid`, e "Texture Script") |
+| A marca "tem buracos" (alfa até 63), que não liga o recorte | `docs/specs/formatos/texturas-ozj-ozt.md` (a correção de 2026-12-05 em "Marca 'tem buracos'") |
 | Os números que não são finitos nas chaves, nos vértices, nas normais e nos UVs | `docs/specs/formatos/modelos-bmd.md` ("Leitura passo a passo" e "Cuidados com os arquivos reais") e `knowledge/formatos/2026-12-04-bmd-numeros-nao-finitos-dark-05.md` |
 | Os nomes com bytes fora do ASCII (CP949) | `docs/specs/formatos/modelos-bmd.md` ("Leitura passo a passo", "Cuidados com os arquivos reais" e "Nomes: codificação e uso") e `knowledge/formatos/2026-12-04-bmd-nomes-coreanos-cp949.md` |
 

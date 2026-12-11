@@ -2,17 +2,19 @@
 
 > Documento vivo: descreve como o Nexum é **agora** e para onde vai. É atualizado no mesmo PR do código que muda o que ele descreve. A fonte é a Parte III da [especificação de referência](referencia/especificacao-engine-propria-caminho-b.md#parte-iii--arquitetura).
 
-**Como é agora (fatia 3, o importador):** a engine tem estas peças:
+**Como é agora (fatia 4, o visualizador):** a engine tem estas peças:
 
-- a base (`nexum_core`), com a matemática, o SHA-256 e a leitura e a escrita de bytes com limites;
+- a base (`nexum_core`), com a matemática, as câmeras, o SHA-256 e a leitura e a escrita de bytes com limites;
 - o tempo e o laço de ticks (`nexum_time`);
+- os workers, com a fila de tarefas e a fila de conclusões (`nexum_jobs`);
 - o log e o profiler (`nexum_debug`);
-- a plataforma com a janela (`nexum_platform`);
-- a placa de vídeo pelo SDL GPU (`nexum_render`);
+- a plataforma com a janela, o teclado e o mouse (`nexum_platform`);
+- a placa de vídeo pelo SDL GPU, com as cenas em 3D e os shaders próprios (`nexum_render`);
 - as conexões TCP (`nexum_net`);
-- os formatos do cache: o modelo, a textura e o índice, e o VFS, que monta uma pasta e acha os arquivos dela (`nexum_assets`).
+- os formatos do cache: o modelo, a textura e o índice, o VFS, que monta uma pasta e acha os arquivos dela, e a carga de um modelo em duas fases (`nexum_assets`);
+- as animações: o esqueleto, o avanço por tick, a pose mostrada e a paleta de ossos (`nexum_animation`).
 
-O kit (`nexum_gridrpg`) ainda é mínimo. O módulo MU fala o protocolo do cliente 106.3, com o código dos pacotes gerado pelo `packetgen` a partir dos XML do OpenMU. Com `--connect`, o `MuClient` entra num OpenMU sem modificações, fica no mundo e conta no log o que vê. No build de desenvolvimento, com `--record`, ele grava a sessão no mundo num arquivo `.mucap`, e com `--replay` a reproduz sem servidor, conferindo o estado do mundo a cada tick e ponto de controle. A janela continua com o cartão de teste da fatia 0, e o build de desenvolvimento tem a prova visual (`--capture` e `visualproof`). Também no build de desenvolvimento, o `muimport` lê os modelos e as texturas da instalação do jogo, grava o cache convertido e exporta um modelo para glTF; o `MuClient` ainda não lê o cache. Cada módulo da engine, cada ferramenta e cada área do módulo MU com uma peça de verdade do jogo que já existem têm a sua página em [docs/modules](modules/README.md); a do kit nasce com o primeiro sistema do gênero. Todo o resto desta página é o destino.
+O kit (`nexum_gridrpg`) ainda é mínimo. O módulo MU fala o protocolo do cliente 106.3, com o código dos pacotes gerado pelo `packetgen` a partir dos XML do OpenMU. Com `--connect`, o `MuClient` entra num OpenMU sem modificações, fica no mundo e conta no log o que vê. No build de desenvolvimento, com `--record`, ele grava a sessão no mundo num arquivo `.mucap`, e com `--replay` a reproduz sem servidor, conferindo o estado do mundo a cada tick e ponto de controle. A janela continua com o cartão de teste da fatia 0, agora aberta só com o primeiro quadro pronto, e o build de desenvolvimento tem a prova visual (`--capture` e `visualproof`). Também no build de desenvolvimento, o `muimport` lê os modelos e as texturas da instalação do jogo, grava o cache convertido e exporta um modelo para glTF, e o `MuClient --authoring` abre um modelo do cache no visualizador, com as texturas e as animações, comandado pelo teclado e pelo mouse. Cada módulo da engine, cada ferramenta e cada área do módulo MU com uma peça de verdade do jogo que já existem têm a sua página em [docs/modules](modules/README.md); a do kit nasce com o primeiro sistema do gênero. Todo o resto desta página é o destino.
 
 ## Visão geral
 
@@ -97,13 +99,13 @@ Cada módulo segue o mesmo formato:
 | `Engine/Time` | o relógio de ticks, os temporizadores de parede e de tick, o diagnóstico do laço e o relógio monotônico | `nexum_time` (`Nexum::Time`), `nexum_time_tests` | Engine |
 | `Engine/Jobs` | os workers (N = núcleos − 1, de 1 a 8), a fila de tarefas e a fila de conclusões, que a thread principal lê a cada quadro sem esperar | `nexum_jobs` (`Nexum::Jobs`), `nexum_jobs_tests` | Engine |
 | `Engine/Debug` | o log com categorias e níveis, a linha de log montada sem pedir memória (`LogLine`) e as marcações do profiler (o Tracy, opcional) | `nexum_debug` (`Nexum::Debug`), `nexum_debug_tests`, `nexum_debug_terminal_log_tests`, `nexum_debug_profiler_*` | Engine |
-| `Engine/Platform` | a fronteira com o SDL3 e o sistema operacional: a entrada pelos *main callbacks*, o teclado e o mouse, o vídeo, a janela, a espera precisa, a linha do terminal lida sem eco, o PNG em arquivo e na memória, a leitura e a escrita de um arquivo inteiro, o estado de um caminho e as falhas escritas como texto nos testes | `nexum_platform` (`Nexum::Platform`), `nexum_platform_tests`, `nexum_platform_file_bytes_allocation_tests`, `nexum_platform_hidden_line_program`, `nexum_platform_hidden_line_tests`, o alvo de fuzzing `nexum_platform_load_png` | Engine |
-| `Engine/Render` | a placa de vídeo pelo SDL GPU: o dispositivo e a escolha do backend, o alvo da janela, o alvo sem janela com a leitura dos pixels, as texturas por handle, a lista de cópias e o cartão de teste | `nexum_render` (`Nexum::Render`), `nexum_render_tests` | Engine |
+| `Engine/Platform` | a fronteira com o SDL3 e o sistema operacional: a entrada pelos *main callbacks*, o teclado e o mouse, o vídeo, a janela, a espera precisa, a linha do terminal lida sem eco, o PNG em arquivo e na memória, a leitura e a escrita de um arquivo inteiro, a lista dos arquivos de uma pasta, o estado de um caminho, as falhas escritas como texto nos testes e, só nos programas de teste, a troca das funções de memória do SDL | `nexum_platform` (`Nexum::Platform`), `nexum_platform_tests`, `nexum_platform_file_bytes_allocation_tests`, `nexum_platform_sdl_memory_tests`, `nexum_platform_link_tests`, `nexum_platform_hidden_line_program`, `nexum_platform_hidden_line_tests`, o alvo de fuzzing `nexum_platform_load_png` | Engine |
+| `Engine/Render` | a placa de vídeo pelo SDL GPU: o dispositivo e a escolha do backend, o alvo da janela, o alvo sem janela com a leitura dos pixels, as texturas e as malhas por handle, a lista de cópias, a cena em 3D (a câmera, a profundidade, os ossos, a luz, os materiais e a ordem de desenho), os shaders em HLSL compilados pelo dev e gravados no repositório ([ADR 0047](adr/0047-shaders-compilados-pelo-dev.md)), as estatísticas do quadro e o cartão de teste | `nexum_render` (`Nexum::Render`), `nexum_render_shaders`, `nexum_render_tests`, `nexum_render_shaders_match` | Engine |
 | `Engine/Net` | as conexões TCP, cada uma numa thread própria com o Asio, com a fila de entrada, a única fila de saída e a interface da transformação de bytes que o jogo implementa; um servidor TCP local, só para os testes | `nexum_net` (`Nexum::Net`), `nexum_net_test_server` (`Nexum::NetTestServer`), `nexum_net_tests` | Engine |
 | `Engine/Assets` | os formatos do cache, com a escrita e a leitura: o modelo (`.nxmodel`), a textura (`.ktx2`) e o índice (`cache.nxindex`) ([ADR 0044](adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md)); o VFS, com as montagens em ordem de prioridade e a fonte de uma pasta; a carga de um modelo, lido num worker e enviado à placa pela thread principal com um orçamento por quadro | `nexum_assets` (`Nexum::Assets`), `nexum_assets_tests`, `nexum_assets_loading_tests`, `nexum_assets_allocation_tests`, os alvos de fuzzing `nexum_assets_*` | Engine |
-| `Engine/Animation` | o esqueleto de um modelo do cache, com a ordem em que os ossos são postos, e a pose de uma chave, que veio do importador; o avanço por tick e a pose mostrada chegam no M1 | `nexum_animation` (`Nexum::Animation`), `nexum_animation_tests` | Engine |
+| `Engine/Animation` | o esqueleto de um modelo do cache, com a ordem em que os ossos são postos, a pose de uma chave, que veio do importador, o avanço de um clipe por tick, a pose mostrada entre dois ticks e a paleta de ossos da placa | `nexum_animation` (`Nexum::Animation`), `nexum_animation_tests` | Engine |
 | `Kit/GridRpg` | o kit do gênero | `nexum_gridrpg` (`Nexum::GridRpg`), `nexum_gridrpg_tests` | Kit |
-| `Games/MuOnline` | o módulo MU: o protocolo do 106.3 (`Mu/Protocol`, com os pacotes gerados), a sessão (`Mu/Session`), a tradução em eventos neutros (`Mu/Translate`), a visão do mundo (`Mu/World`), o cliente online com o adaptador de servidor e o replay (`Mu/Online`), a gravação `.mucap` (`Mu/Recording`), as marcas dos materiais e os nomes do cache (`Mu/Assets`), a tela da fundação e a cena de prova | `MuOnline`, `muonline_tests`, `muonline_packet_tests`, `muonline_frame_allocation_tests`, os alvos de fuzzing `muonline_*` | Games |
+| `Games/MuOnline` | o módulo MU: o protocolo do 106.3 (`Mu/Protocol`, com os pacotes gerados), a sessão (`Mu/Session`), a tradução em eventos neutros (`Mu/Translate`), a visão do mundo (`Mu/World`), o cliente online com o adaptador de servidor e o replay (`Mu/Online`), a gravação `.mucap` (`Mu/Recording`), as marcas dos materiais, os nomes do cache e o estado e a luz de cada malha (`Mu/Assets`), o visualizador de modelos e a cena de prova dele, só no build de desenvolvimento (`Mu/Viewer`), a tela da fundação e a cena de prova dela | `MuOnline`, `muonline_tests`, `muonline_packet_tests`, `muonline_frame_allocation_tests`, `muonline_viewer_test_cache`, os alvos de fuzzing `muonline_*` | Games |
 | `Games/MuOnline/App` | o ponto de entrada do jogo | `MuClient`, `muclient_*` | Games |
 | `Games/MuOnline/Tools/MuImport` | o importador do dev: lê os modelos e as texturas da instalação, grava o cache e exporta glTF ([ADR 0042](adr/0042-conversao-offline-pelo-dev.md)); só no build de desenvolvimento | `muimport_formats`, `muimport_output`, `muimport_tool`, `muimport`, `muimport_tests`, `muimport_gltf_tests`, `muimport_link_tests`, `muimport_allocation_tests`, os alvos de fuzzing `muimport_model`, `muimport_ozj` e `muimport_ozt` | Ferramentas do jogo |
 | `Tools/PacketGen` | o gerador do codec, em Python, que todo build roda pelo `cmake/NexumPacketGen.cmake`; a pasta do build só tem os testes do gerador, no build de desenvolvimento | `packetgen_tests`, `packetgen_script_tests` | Tools |
@@ -112,7 +114,7 @@ Cada módulo segue o mesmo formato:
 | `tests/architecture` | provas de arquitetura: um "outro jogo" que usa só a Engine e o Kit, o contador de alocações do quadro e os canários dos sanitizers | `other_game`, `other_game_tests`, `nexum_test_allocation_counter`, `sanitizer_canary_*`, `sanitizers_catch_*` | testes |
 | `tests/integration/openmu` | o servidor de teste (o OpenMU 0.10.1 no Docker) e os testes de integração do `MuClient`, inclusive o que grava e reproduz, que só rodam com o endereço do servidor configurado | `openmu_muclient_*` | testes |
 | `tests/support` | o `main` comum dos testes, o log em memória, os caminhos dos testes (em UTF-8, e a pasta de saída dentro da pasta de build), o `main` que roda as sementes de cada alvo de fuzzing, as falhas como texto dos dois `main`, o teste da semente que falha de propósito e o teste da pasta de saída | `nexum_test_main`, `nexum_test_main_tests`, `nexum_test_log`, `nexum_test_paths`, `nexum_fuzz_seed_main`, `nexum_test_failures`, `nexum_failing_seed_program`, `nexum_failing_seed_ends_its_test_at_once`, `nexum_test_output_stays_in_the_build_folder` | testes |
-| `tests/visual` | os testes da prova visual e as imagens aprovadas pelo dono (`approved/`, uma trava) | `visual_proof_0000_test_card` | testes |
+| `tests/visual` | os testes da prova visual e as imagens aprovadas pelo dono (`approved/`, uma trava) | `visual_proof_0000_test_card`, `visual_proof_0004_model_viewer` | testes |
 | `scripts/` | comando único (`dev.py`) e checagens em Python | — | infraestrutura |
 | `cmake/` | as funções que declaram módulos, programas, testes, alvos de fuzzing e o código gerado dos pacotes | — | infraestrutura |
 | `docs/`, `specs/`, `templates/` | documentação, fatias e modelos | — | — |
@@ -145,7 +147,7 @@ flowchart TB
 - Os eventos do servidor são aplicados **antes** dos comandos e dos sistemas, para o tick ver o mundo já corrigido.
 - O desenho recebe um **retrato** interpolado com α e não tem como escrever no mundo.
 - Comandos de jogo nunca são repetidos para "recuperar" ticks; o excesso de atraso é descartado ([ADR 0005](adr/0005-tick-fixo-de-25-hz.md)).
-- Hoje, o laço do `MuClient` já segue essa ordem. Com `--connect` ou `--replay`, a rede, os relógios de parede e o começo de cada tick rodam o cliente online (`Mu/Online`). O passo das cargas ainda não existe e está marcado no código, vazio.
+- Hoje, o laço do `MuClient` já segue essa ordem. Com `--connect` ou `--replay`, a rede, os relógios de parede e o começo de cada tick rodam o cliente online (`Mu/Online`). No visualizador (`Mu/Viewer`), o passo 4 completa as tarefas dos workers e envia à placa o que eles leram, até 2 ms por quadro, e o desenho mostra a pose entre dois ticks com o α; na tela da fundação, o passo das cargas continua marcado no código, vazio.
 - O cliente online fala com o servidor só pelo **adaptador de servidor**, que tem duas implementações: o OpenMU ao vivo e o replay de uma gravação `.mucap`. O cliente não sabe de onde vêm os eventos. Cada evento leva a época da sua mensagem, e o tick descarta os de uma época velha antes de aplicar os outros ([ADR 0035](adr/0035-adaptador-de-servidor-gravacao-e-replay.md)).
 
 ## Threads e filas
@@ -154,10 +156,12 @@ flowchart TB
 |---|---|---|
 | Principal | eventos do SDL, ticks, desenho e envio à GPU, UI, comandos de áudio | bloquear em disco ou rede |
 | Rede (uma por conexão) | ler e escrever no socket, enquadrar, cifrar e decifrar | tocar no estado do jogo |
-| Workers (N = núcleos − 1, de 1 a 8), a partir do M1 | ler, descompactar, decodificar texturas, montar malhas; avaliar poses em paralelo quando há muitos personagens | enviar dados para a GPU |
+| Workers (N = núcleos − 1, de 1 a 8) | ler, descompactar, decodificar texturas, montar malhas; avaliar poses em paralelo quando há muitos personagens | enviar dados para a GPU |
 | Áudio (interna do miniaudio) | mixagem | — |
 
 As poses dos esqueletos são avaliadas na fase de desenho do quadro, com o α ([ADR 0005](adr/0005-tick-fixo-de-25-hz.md)): a principal pode dividir esse trabalho entre os workers e espera o resultado antes de enviar o quadro à GPU. O que os workers calculam é só do desenho e nunca muda o estado do jogo (INV-04).
+
+Hoje, os workers do `Engine/Jobs` já funcionam assim: a principal lê a fila de conclusões no passo 4 do quadro, sem esperar, e as filas reservam a memória quando os workers começam. O único trabalho deles ainda é ler e conferir um modelo e as texturas dele, para a carga do `Engine/Assets`; as tarefas não têm prioridade, e as poses são calculadas só na principal ([TD-0048](TECH_DEBT.md)).
 
 A rede entrega à principal uma fila de mensagens já decifradas. A principal entrega à rede **uma única fila de saída**: a cifra e o contador são aplicados só na thread de rede. Não existe thread de simulação até que uma medição mostre o tick passando de 8 ms com frequência ([ADR 0006](adr/0006-modelo-de-threads.md)).
 
@@ -177,9 +181,9 @@ Interfaces conceituais. Os nomes finais nascem nas fatias.
 | Fronteira | O que a camada de baixo vê | Decisão |
 |---|---|---|
 | Rede | só bytes. O módulo MU implementa a transformação (tamanho da mensagem, abrir, fechar): o `MessageCodec` do `Engine/Net`, que o `ClientCodec` do `Mu/Protocol` implementa | [ADR 0010](adr/0010-rede-adaptador-em-camadas.md) |
-| Recursos | só formatos da engine, pelo VFS; carga assíncrona com handles. Os formatos do modelo, da textura e do índice já estão no `Engine/Assets` | [ADR 0042](adr/0042-conversao-offline-pelo-dev.md) e [ADR 0044](adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md) |
+| Recursos | só formatos da engine, pelo VFS; carga assíncrona com handles. Os formatos do modelo, da textura e do índice, o VFS e a carga de um modelo em duas fases já estão no `Engine/Assets`; o jogo dá só os nomes das texturas a tentar | [ADR 0042](adr/0042-conversao-offline-pelo-dev.md) e [ADR 0044](adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md) |
 | Kit | regras injetadas: "andável", "zona segura", tamanho do inventário, tipos de texto flutuante | [ADR 0002](adr/0002-tres-camadas.md) |
-| Desenho | o jogo descreve (malha, pilha de passes, pose, transformação, luz); o render decide | [ADR 0030](adr/0030-render-forward-classic-e-enhanced.md) |
+| Desenho | o jogo descreve (malha, pilha de passes, pose, transformação, luz); o render decide. Hoje, o módulo MU traduz as marcas e o canal alfa de cada malha num material neutro (a mistura, os lados, a profundidade e o recorte) e dá os números da luz; o `Engine/Render` não sabe que são do MU | [ADR 0030](adr/0030-render-forward-classic-e-enhanced.md) |
 
 ## Modos de operação
 

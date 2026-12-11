@@ -140,6 +140,10 @@ A IA imita o código que já existe. Por isso, os melhores exemplos de cada padr
 | um alvo de fuzzing que, além de ler, escreve de novo e confere a ida e a volta | `Engine/Assets/Tests/ModelFuzzTest.cpp`; com a conversão no meio, `Games/MuOnline/Tools/MuImport/Tests/ModelFuzzTest.cpp` |
 | uma ferramenta de um jogo dividida em alvos que não se conhecem (as leituras, a parte da engine e o que junta as duas) | `Games/MuOnline/Tools/MuImport/CMakeLists.txt` |
 | um programa de linha de comando testado sem terminal: a saída e os erros vêm de quem chama | `Games/MuOnline/Tools/MuImport/Public/MuImport/App/Commands.hpp`, com os testes em `Games/MuOnline/Tools/MuImport/Tests/CommandsTest.cpp` |
+| um quadro em 3D na ordem da ARCHITECTURE: as cargas concluídas dentro do orçamento, os ticks, e o desenho que só lê, com a pose entre dois ticks, sem pedir memória | `Games/MuOnline/Public/Mu/Viewer/ModelViewer.hpp` e `Games/MuOnline/Private/Viewer/ModelViewer.cpp`, com os testes em `Games/MuOnline/Tests/ModelViewerTest.cpp` e a medição da memória em `Games/MuOnline/Tests/ViewerFrameAllocationTest.cpp` |
+| um trabalho pesado longe da thread principal: lido e conferido num worker e entregue à principal, que envia à placa um pouco a cada quadro | `Engine/Assets/Public/Nexum/Assets/ModelLoader.hpp` e `Engine/Assets/Private/ModelLoader.cpp`, com os testes em `Engine/Assets/Tests/ModelLoaderTest.cpp` |
+| traduzir uma regra do jogo em escolhas neutras da engine, sem a engine saber de onde vêm | `Games/MuOnline/Public/Mu/Assets/MeshDrawing.hpp`, que dá o `MeshMaterial` e a `MeshLight` do `Engine/Render` |
+| comparar o desenho da placa com a mesma cena calculada na CPU, em cada backend | `Engine/Render/Tests/SceneDrawTest.cpp`, com as peças comuns em `Engine/Render/Tests/GpuFixture.hpp` |
 
 ## Testes
 

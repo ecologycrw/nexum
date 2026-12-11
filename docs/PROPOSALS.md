@@ -103,6 +103,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa para o pacote, que já tem destino na aprovação da spec da fatia 3 (decisão 10: o ponto de decisão depois do M7, antes de qualquer distribuição); média para uma parte só: o plano da fatia do M1 que criar o VFS deixa as montagens prontas para receber um pacote depois, sem mudar quem lê.
 - Status: aberta
 - Revista na retrospectiva da fatia 3 (2026-12-05): o dono escolheu "Sim (Recomendado)". O plano da fatia que criar o VFS (provavelmente a fatia 4, o visualizador) deixa as montagens prontas para um pacote, sem criá-lo. O pacote continua aberto, com o destino no ponto de decisão depois do M7.
+- Na fatia 4 (T10, `2c5afbb`): o VFS do `Engine/Assets` nasceu com as montagens por prioridade, e cada montagem é uma fonte com a mesma interface (`VfsSource`). Hoje só existe a fonte de uma pasta; o pacote vira outra fonte, sem mudar quem lê ([Assets](modules/assets.md#o-vfs)). A parte de média prioridade desta proposta está feita, e o resto continua aberto.
 
 ### P-0037: as áreas dentro dos módulos de um alvo só (o Kit e cada jogo), agrupadas e com as fronteiras vigiadas
 - Origem: feedback do dono, em 2026-12-11, na fatia 4, depois da T30, numa conversa sobre a organização das pastas
@@ -153,8 +154,9 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Tipo: bug
 - Evidência: duas vezes, na T10 e na T23, rodar um programa de testes fora da pasta de build criou uma pasta de saída na raiz do repositório (`png_test_output/` e `muimport_test_output/`). As duas foram apagadas antes do commit. Hoje, sete arquivos de teste montam a pasta de saída a partir da pasta atual (`std::filesystem::current_path()`): `FileBytesTest.cpp`, `FileBytesAllocationTest.cpp`, `PathStatusTest.cpp` e `PngTest.cpp` (`Engine/Platform/Tests`), `RecordingTest.cpp` (`Games/MuOnline/Tests`), `InstallationFolder.hpp` (`Games/MuOnline/Tools/MuImport/Tests`) e `ImageComparisonTest.cpp` (`Tools/VisualProof/Tests`). A página `muimport` e o guia de desenvolvimento pedem para rodar de dentro da pasta de build, mas é só texto.
 - Prioridade sugerida: baixa
-- Status: aceita na retrospectiva da fatia 3 (2026-12-05). O dono escolheu "Pastas de teste".
+- Status: aceita na retrospectiva da fatia 3 (2026-12-05), com o dono escolhendo "Pastas de teste", e aplicada na fatia 4 (T02, `dbe6e71`).
 - Destino: uma tarefa da fatia 4: um ajudante em `tests/support` (que não é trava) dá a pasta de saída dentro da pasta de build, os sete testes passam a usá-lo, e o texto sobre de onde rodar sai da página `muimport` e do guia. O plano da fatia 4 decide se uma checagem também recusa o `current_path()` nos testes; ela mudaria uma trava (`scripts/checks/`).
+- Aplicada: a `FreshFolder` de `tests/support/Public/Nexum/TestSupport/OutputFolder.hpp` dá a pasta de saída dentro da pasta de build de cada programa; os sete testes a usam, a [CONVENTIONS](CONVENTIONS.md) ganhou a regra na seção "Testes", e o teste `nexum_test_output_stays_in_the_build_folder` roda um programa de outra pasta e confere que nada foi criado nela (CA-02 da fatia 4). Como a spec da fatia 4 recomendou, nenhuma checagem recusa o `current_path()` por enquanto: a escada de erros pede a checagem só na terceira ocorrência.
 
 ### P-0032: um número medido é copiado da saída do comando
 - Origem: escada de erros, na retrospectiva da fatia 3 (segunda ocorrência)
@@ -170,8 +172,9 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Evidência: a checagem `terms` proíbe `0xc1` a `0xc4` na Engine e no Kit (`scripts/checks/forbidden_terms.txt`, linhas 72 a 75), porque são os cabeçalhos dos pacotes do MU. Mas `0xC2` também é o primeiro byte de um caractere de UTF-8 de 2 bytes, e `0xC4` apareceu num byte de um SHA-256 de teste. Para passar na checagem, a fatia 3 escreveu esses números em binário: `0b1100'0010` em `Engine/Assets/Private/Text.cpp` (linhas 26 e 36), `0b1100'0011` e `0b1100'0010` em `Engine/Assets/Tests/ModelTest.cpp` e `0b1100'0100` em `Engine/Assets/Tests/CacheIndexTest.cpp`. O significado está certo, e nada do MU vazou para a Engine. Mas é um jeito de contornar uma trava, e o `Text.cpp` agora é código de referência: numa fatia futura, alguém pode escrever o cabeçalho `C1` de um pacote como `0b1100'0001` em `Engine/Net`, "como na fatia 3", e a linha vermelha não vê.
   - **Caminhos possíveis, para o dono escolher:** (1) a `terms` passa a recusar também a grafia em binário e em decimal desses números, e os usos legítimos ganham uma exceção explícita, com o motivo, numa lista da própria checagem; (2) os números saem da lista da `terms`, e a linha vermelha passa a depender da revisão para os códigos de pacote, que já ficam só no módulo MU e no `packetgen`; (3) a exceção fica registrada no TECH_DEBT, com o "sim" do dono, e os números em binário ficam como estão.
 - Prioridade sugerida: média (antes da próxima fatia que mexer em `Engine/Net` ou num formato de texto da Engine)
-- Status: aceita na retrospectiva da fatia 3 (2026-12-05). O dono escolheu "Fechar o atalho (Recomendado)", o caminho 1.
+- Status: aceita na retrospectiva da fatia 3 (2026-12-05), com o dono escolhendo "Fechar o atalho (Recomendado)", o caminho 1, e aplicada na fatia 4 (T01, `4c31a02`).
 - Destino: uma tarefa da fatia 4, com a mudança na trava `scripts/checks/` pedida na spec, para o "sim" do dono: a `terms` recusa também a grafia em binário de `0xC1` a `0xC4` na Engine e no Kit, e os 5 usos de hoje entram numa lista de exceções da própria checagem, cada um com o motivo, com os testes da checagem e a sabotagem. A grafia em decimal (193 a 196) fica de fora, porque esses números aparecem em código comum; o plano confere quantos casos ela pegaria, e a revisão continua olhando.
+- Aplicada: todo termo hexadecimal da lista da `terms` passa a ser recusado também em binário, e o `scripts/checks/terms_exceptions.txt` libera os 5 usos, um por linha (`caminho:linha ; termo ; motivo`); uma exceção sem uso, repetida ou sem motivo é recusada. Os testes da checagem têm a etiqueta do CA-01 da fatia 4, com as sabotagens.
 
 ### P-0027: trocar a cópia da spec de referência pela versão da central de 2026-12-03
 - Origem: feedback do dono, em 2026-12-03, e o hook do início da sessão ("a spec de referencia mudou na central")
@@ -466,24 +469,27 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
     - a solução 5 também no M1, quando o `MuClient` começar a carregar arquivos de verdade. O quadro nunca espera por disco (INV-06), então a tela de carregamento vai ser necessária de qualquer jeito;
     - a solução 3 só se o início passar de 1 a 2 segundos antes de qualquer coisa aparecer.
 - Prioridade sugerida: baixa (é só aparência e dura menos de 1 segundo; fazer no M1, junto com o início do visualizador)
-- Status: aceita
+- Status: aceita, e aplicada na fatia 4 (T19, `0eb5a07`, e T26, `b0f59e7`)
 - Destino: o M1, junto com o início do visualizador: as soluções 1 e 2, e a 5 com a tela de carregamento. Decidido na retrospectiva da fatia 0 (2026-11-25).
+- Aplicada: a `Window` do `Engine/Platform` abre escondida e aparece com o `Show` (T19), e o `MuClient` liga a placa antes da janela e só a mostra com o primeiro quadro pronto (T26, [MU: Online](modules/mu-online.md)). Nem toda placa desenha numa janela escondida: com o Direct3D 12, a janela aparece com a imagem pronta; com o Vulkan no Windows, ela aparece e o mesmo quadro é enviado logo em seguida. Com a escolha do dono em 2026-12-11 ("Sim, opção 1"), o CA-16 da fatia 4 diz isso. Medido com o código final no computador do dono, com o Vulkan: mostrar a janela leva de 14 a 18 ms, e o quadro sai 2 a 5 ms depois; antes, a janela ficava preta por uns 0,7 s. Da solução 5, o visualizador mostra só a cor de fundo, com "carregando" no título, enquanto os workers leem; a tela de carregamento do jogo chega com os mapas. Se o preto ainda aparecer, sobram a solução 4 (conferir antes se o SDL permite) e a 3.
 
 ### P-0005: a checagem `structure` conferir também as bibliotecas opcionais do vcpkg
 - Origem: fatia 0, T16 (o registro do Tracy no THIRD_PARTY)
 - Tipo: trava (a checagem fica em `scripts/checks/`)
 - Evidência: a checagem compara o THIRD_PARTY só com as bibliotecas principais do `vcpkg.json`. O Tracy fica numa opção (*feature*) do `vcpkg.json` e, por isso, não é conferido: ele foi registrado numa lista à parte, fora da tabela que a checagem lê. Uma biblioteca opcional nova poderia entrar sem registro e sem licença conferida.
 - Prioridade sugerida: baixa
-- Status: aceita
+- Status: aceita, e aplicada na fatia 4 (T03, `1f5e774`)
 - Destino: trava, antes da próxima biblioteca opcional do `vcpkg.json`, provavelmente o ImGui do modo de autoria, no M1. Decidido na retrospectiva da fatia 0 (2026-11-25).
+- Aplicada: a `structure` confere as bibliotecas das opções do `vcpkg.json` com a tabela "Opcionais" do [THIRD_PARTY](THIRD_PARTY.md), nos dois sentidos, e diz qual opção trouxe uma biblioteca sem registro. O Tracy saiu da lista à parte e passou a ser conferido. A próxima biblioteca opcional foram as ferramentas de shader da T05, e não o ImGui. Os testes da checagem têm a etiqueta do CA-03 da fatia 4, com a sabotagem.
 
 ### P-0004: o contador de alocações ver também a memória que o SDL pede
 - Origem: fatia 0, T15 (os 35 pedidos de memória do macOS)
 - Tipo: trava (o contador fica em `tests/architecture/frame_allocations/`)
 - Evidência: o teste do quadro (CA-09) só conta os pedidos feitos por `new`. O SDL pede memória por `malloc`, que o contador não vê. Por isso, a fila sem limite do desenho sem janela só apareceu no macOS, onde o driver da Apple pede memória por `new`. No Windows e no Linux, a mesma fila pode ter crescido sem que o teste visse. O SDL permite trocar as suas funções de memória (`SDL_SetMemoryFunctions`) antes do primeiro pedido. Com isso, o contador veria os pedidos do SDL nos 3 sistemas. A troca seria feita só nos programas de teste e precisa respeitar a INV-10 (cada biblioteca externa atrás de um único módulo).
 - Prioridade sugerida: média
-- Status: aceita
-- Destino: trava, na primeira fatia do M1 que desenhar modelos, junto com o [TD-0019](TECH_DEBT.md), quando os shaders e os modelos trouxerem mais trabalho do SDL para dentro do quadro. Decidido na retrospectiva da fatia 0 (2026-11-25) e ajustado na aprovação da spec da fatia 3 (2026-12-01), que não desenha nada.
+- Status: aceita, e aplicada na fatia 4 (T04, `089e61d`)
+- Destino: trava, na primeira fatia do M1 que desenhar modelos, junto com o TD-0019, quando os shaders e os modelos trouxerem mais trabalho do SDL para dentro do quadro. Decidido na retrospectiva da fatia 0 (2026-11-25) e ajustado na aprovação da spec da fatia 3 (2026-12-01), que não desenha nada.
+- Aplicada: todo programa de teste que liga o contador (`tests/architecture/frame_allocations`) troca as funções de memória do SDL pelas do contador antes do `main`, pelo `ReplaceSdlMemoryFunctions` do `Engine/Platform` ([Platform](modules/platform.md)), e os testes de quadro passam a ver os pedidos do SDL nos 3 sistemas (CA-04 da fatia 4). O TD-0019 saiu da tabela. Com isso, a fila do alvo sem janela passou a deixar 1 quadro, e não 2 (`dc90209`): no Metal, o primeiro uso de uma terceira lista de comandos pedia memória depois do aquecimento.
 
 ### P-0007: o `MuClient` nos testes sem as janelas de falha do Windows, e um tempo limite geral para os testes
 - Origem: feedback do dono na fatia 0, depois da P-0006, comparando com uma proposta de outro projeto dele
