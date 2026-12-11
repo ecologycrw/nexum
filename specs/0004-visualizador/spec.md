@@ -28,6 +28,8 @@ O dono aprovou esta spec em 2026-12-05, com a luz e os materiais provisórios at
 
 **Registro de 2026-12-11:** na T26, a medição no computador do dono mostrou que o Vulkan no Windows, a placa padrão, não desenha numa janela escondida, e o Direct3D 12 desenha. O dono escolheu a opção recomendada ("Sim, opção 1"): a janela tenta desenhar escondida e, quando a placa não desenha, aparece logo antes do primeiro quadro. Só o texto do CA-16 e o item do escopo mudam.
 
+**Registro da retrospectiva, em 2026-12-11:** o pacote do DXC do Linux traz os mesmos termos da Microsoft do pacote do Windows, que permitem o uso só no Windows. O dono escolheu "Sim, tire agora": as ferramentas de shader ficam só no Windows ([ADR 0048](../../docs/adr/0048-shaders-compilados-no-windows.md), no lugar do 0047). Só o texto do CA-05 muda: o teste passa a ser pulado também no Linux. A decisão 2, abaixo, fica como foi aprovada.
+
 ## Decisões desta fatia
 
 Estes pontos pedem o seu "sim" junto com a spec. Cada um traz a opção recomendada.
@@ -111,7 +113,7 @@ Cada critério é provado por um teste automático com a etiqueta `[0004-CA-xx]`
 - **CA-02:** os sete programas de teste da [P-0033](../../docs/PROPOSALS.md) gravam os arquivos de saída dentro da pasta de build, mesmo quando rodam de outra pasta. Um teste roda um deles a partir de uma pasta temporária e confere que nada foi criado nela.
 - **CA-03:** a checagem `structure` recusa uma biblioteca de uma opção do `vcpkg.json` que não esteja registrada no THIRD_PARTY, e uma registrada que não esteja nem nas bibliotecas principais nem nas opções. Testes da checagem, com a sabotagem (P-0005).
 - **CA-04:** o contador de alocações dos testes vê também a memória que o SDL pede, nos 3 sistemas. Um teste faz o SDL pedir memória dentro da janela contada e confere que o pedido aparece; com a troca das funções desligada de propósito, o mesmo teste falha (P-0004 e TD-0019).
-- **CA-05:** cada shader gravado no repositório é igual, byte a byte, ao que o `SDL_shadercross` gera do HLSL: o SPIR-V e o MSL no Windows e no Linux, e o DXIL no Windows. No macOS, o teste é pulado e aparece como pulado.
+- **CA-05:** cada shader gravado no repositório é igual, byte a byte, ao que o `SDL_shadercross` gera do HLSL, nos três formatos (SPIR-V, DXIL e MSL), no Windows. No Linux e no macOS, que não têm as ferramentas de shader, o teste é pulado e aparece como pulado.
 - **CA-06:** o VFS acha um arquivo pelo nome sem diferenciar as letras maiúsculas e minúsculas do ASCII. Com duas montagens que têm o mesmo nome, vence a de maior prioridade. Um nome que não existe dá um erro com o nome. Um nome vazio, com `\`, `:`, `.` ou `..` como parte é recusado antes de qualquer leitura, e nada fora da pasta montada é lido.
 - **CA-07:** os workers rodam as tarefas fora da thread principal, e cada resultado chega à principal pela fila de conclusões. São N = núcleos − 1 workers, no mínimo 1 e no máximo 8. Fechar o sistema com tarefas na fila termina todas as threads, sem perder nem repetir nenhuma tarefa já começada.
 - **CA-08:** o modelo e as texturas são lidos e conferidos num worker e enviados à placa de vídeo na thread principal, com um orçamento por quadro. Com uma leitura atrasada de propósito em 2 segundos, os quadros continuam no ritmo, e nenhum espera pela leitura. Um modelo ou uma textura inválida no cache vira um erro com o nome do arquivo e o motivo, sem derrubar o programa.
