@@ -118,6 +118,7 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **2026-12-10, depois da T19:** "Nesta sessão" para a T20, e "Sim, ligue aqui" para o aviso automático da CI (Auto-fix) do PR #18, ligado na sessão da T19 e da T20.
 - **2026-12-10, depois da T20:** "Outra sessão (eu abro)" para a T21. O aviso automático da CI (Auto-fix) do PR #18 continua ligado na sessão da T19 e da T20.
 - **2026-12-10, antes da T23:** depois do `/situacao`, "Sim, comece aqui". A T23 foi feita nesta sessão, aberta pelo dono. O `/situacao` mostrou que esta lista não tem as escolhas das sessões da T21 e da T22; elas ficam só nas notas, sem as palavras do dono.
+- **2026-12-10, depois da T23:** "Outra sessão (eu abro)" para a T24. O aviso automático da CI (Auto-fix) do PR #18 não foi ligado na sessão da T23.
 
 ## Bloqueios
 
