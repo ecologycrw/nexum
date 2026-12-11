@@ -10,7 +10,7 @@ O visualizador de modelos do modo de autoria: o `MuClient --authoring` abre um m
 
 | Alvo do build | Camada | Papel |
 |---|---|---|
-| `MuOnline` | Games | biblioteca do módulo MU; esta área fica em `Mu/Viewer` e só entra no build de desenvolvimento (`NEXUM_AUTHORING`), que liga também o `Nexum::Animation`, o `Nexum::Assets`, o `Nexum::Jobs` e o `Nexum::Platform` |
+| `MuOnline` | Games | biblioteca do módulo MU; esta área fica em `Mu/Viewer` e só entra no build de desenvolvimento (`NEXUM_AUTHORING`), que liga também o `Nexum::Assets`, o `Nexum::Jobs` e o `Nexum::Platform`; o `Nexum::Animation` o `MuOnline` liga nos dois builds, pelas regras dos clipes de `Mu/Assets` |
 | `MuClient` | Games | o programa: a janela do visualizador (`App/Private/ViewerApp.cpp`) e a captura (`App/Private/ProofCapture.cpp`) |
 | `muonline_viewer_test_cache` | Games | grava na pasta de build o cache que os testes do `MuClient` abrem |
 
@@ -25,7 +25,7 @@ Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Viewer/`: `ModelViewer.hpp`, 
   - cada quadro segue a ordem da [ARCHITECTURE](../ARCHITECTURE.md#o-quadro): os eventos vão ao `OnEvent`, e o `Frame` completa as tarefas dos workers (`Poll`), envia à placa o que foi lido, dentro do orçamento de 2 ms (`Step`), roda os ticks e monta o desenho, que só lê. O `Scene()` vai para o `WindowTarget::PresentScene`, e o `Title()`, para o título da janela;
   - um modelo que não carrega faz o `Frame` devolver o erro, com o nome do arquivo, e o `MuClient` termina com 1;
   - cada malha recebe o estado e a luz do [MU: Assets](mu-assets.md) (`StateOfMesh` e `DrawingOfMesh`), com o `hasAlpha` e o `hasHoles` da textura carregada; as malhas `hid` e `H` ficam fora do desenho. A luz é a `kModelLight`, e a luz do corpo, 0,7 ([TD-0050](../TECH_DEBT.md));
-  - a cada tick, o cursor do clipe anda com o `AdvanceCursor`; no desenho, a pose entre dois ticks vem do `CursorBetweenTicks` e do `DisplayedPose`, e a paleta, do `WritePalette` ([Animation](animation.md)). Um tick que não moveu a animação (antes do primeiro, na pausa ou com a velocidade 0) é desenhado como está.
+  - a cada tick, o cursor do clipe anda com o `AdvanceCursor`; no desenho, a pose entre dois ticks vem do `CursorBetweenTicks` e do `DisplayedPose`, e a paleta, do `WritePalette` ([Animation](animation.md)), sempre com as regras dos clipes do MU (`kModelClipRules`, [MU: Assets](mu-assets.md)). Um tick que não moveu a animação (antes do primeiro, na pausa ou com a velocidade 0) é desenhado como está.
 - **Os clipes de 0 ou 1 chave** (central, spec das animações, seção 7.1): um clipe de 1 chave mostra a própria chave 0. Nenhum arquivo real tem um clipe sem chaves, e o original fecharia ao desenhá-lo: o visualizador o lista, o título avisa, e o modelo fica na pose de referência, nunca com os ossos na identidade. Se nenhum clipe do modelo tem chaves, o modelo não é desenhado, e o título e o log avisam.
 - **As teclas e o mouse** (fixos no código, [TD-0053](../TECH_DEBT.md)):
 

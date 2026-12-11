@@ -10,6 +10,7 @@
 #include <utility>
 #include <vector>
 
+#include "Mu/Assets/ModelAnimation.hpp"
 #include "Nexum/Animation/DisplayedPose.hpp"
 #include "Nexum/Animation/KeyPose.hpp"
 #include "Nexum/Debug/Profiler.hpp"
@@ -239,8 +240,11 @@ void ModelViewer::RunTicks(Seconds frameTime) noexcept {
 }
 
 animation::ClipTiming ModelViewer::Timing(const nexum::assets::ModelClip& clip) const noexcept {
-    return animation::ClipTiming{
-        .keyCount = clip.keyCount, .lockRootXY = clip.lockRootXY, .end = m_end, .endNotice = 0.0F};
+    return animation::ClipTiming{.keyCount = clip.keyCount,
+                                 .lockRootXY = clip.lockRootXY,
+                                 .end = m_end,
+                                 .endNotice = 0.0F,
+                                 .rules = assets::kModelClipRules};
 }
 
 core::Result<void> ModelViewer::Draw(render::TargetSize target) {
@@ -279,13 +283,13 @@ core::Result<std::uint32_t> ModelViewer::AddPose(const animation::Skeleton& skel
     } else {
         // Between two ticks, the cursor moves on by α (IV.10). A tick that did not move the clip, before the
         // first tick, while paused or at the speed 0, is drawn as it is: a frame moved by 0 from key 0 would
-        // jump to N − 1, as a tick does in the original (the knowledge center, its spec of the animations,
-        // section 2), and the pose would jump between two ticks that do not move.
+        // jump to N − 1, as a tick does in the original (kModelClipRules), and the pose would jump between
+        // two ticks that do not move.
         const animation::ClipCursor drawn =
             m_lastTickSpeed > 0.0F ? animation::CursorBetweenTicks(m_cursorBefore, m_lastTickSpeed,
                                                                    Timing(clip), m_ticks.Alpha())
                                    : m_cursor;
-        animation::DisplayedPose(skeleton, clip, drawn, m_pose);
+        animation::DisplayedPose(skeleton, clip, drawn, assets::kModelClipRules, m_pose);
     }
     // The model stands at the origin of the world.
     animation::WritePalette(m_pose, core::Mat4{1.0F}, m_palette);

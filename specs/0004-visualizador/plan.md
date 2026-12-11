@@ -73,6 +73,7 @@ Como na fatia 3, o PR abre em rascunho logo depois do commit da lista de tarefas
 - **Os dois módulos novos,** `Engine/Jobs` e `Engine/Animation`, já estão previstos no ARCHITECTURE para o M1 e seguem a spec de referência (IV.3 e IV.10). Não pedem ADR.
 - **Os formatos da engine e o contrato de rede** não mudam. O modelo da fatia 3 já tem o que o desenho precisa: os vértices de 36 bytes com os dois ossos, as marcas dos materiais e a trava da raiz em cada clipe. Os vértices vão para a placa como estão no arquivo. O bit 1 da chave `NexumTexture` só muda de nome, de "recorte ligado" para "tem buracos", com os mesmos bytes (decisão 8 da spec).
 - **A luz na engine é neutra:** o shader recebe a direção da luz, os três números do fator (0,8, 0,4 e 0,2) e a luz do corpo como dados do quadro, e não sabe que são do MU. Os números ficam em `Mu/Assets`, com a fonte da central (INV-03).
+- **As regras das animações na engine são neutras** (desde a revisão da fatia, pela escolha do dono no achado I-1): a parada em N − 0,01, o salto do quadro 0 para N − 1 e os dois limites do pulo da mistura das rotações (0,001 e 0,000001) chegam ao `Engine/Animation` pelo `ClipRules`, com valores neutros por padrão, e os números do MU ficam em `Mu/Assets` (`kModelClipRules`), com a fonte da central. Até a revisão, eles ficavam no `Engine/Animation`. O atraso de uma chave, a amostra em quadro − 1 depois de um salto e o período N − 1 com a trava continuam regras da engine, como a IV.10 pede. Por isso o `MuOnline` passou a ligar o `Nexum::Animation` também no build de jogador.
 - **A regra dos nomes do cache** sai do `muimport` (`App/CacheNames.hpp`) e vai para `Mu/Assets`, porque o jogo não pode depender de uma ferramenta (INV-02). O `muimport` passa a usar a do módulo MU.
 - **As travas** estão na decisão 4 da spec.
 
@@ -395,8 +396,8 @@ Perguntas abertas para a central: nenhuma
 | CA-07 | testes em `Engine/Jobs/Tests/` |
 | CA-08 | testes da carga em `Engine/Assets/Tests/` (a leitura atrasada e os arquivos cortados e inválidos) |
 | CA-09 | testes em `Engine/Animation/Tests/` com os vetores; a comparação com o glTF em `muimport_gltf_tests` |
-| CA-10 | testes em `Engine/Animation/Tests/` com a tabela da central |
-| CA-11 | testes em `Engine/Animation/Tests/` com os exemplos deste plano, também os do pulo do NLERP |
+| CA-10 | testes em `Engine/Animation/Tests/` com as regras neutras e com regras de teste próprias; a tabela da central, com os números do MU, em `Games/MuOnline/Tests/ModelAnimationTest.cpp` (desde a revisão) |
+| CA-11 | testes em `Engine/Animation/Tests/` com os exemplos deste plano; os vetores do pulo do NLERP, com os números do MU, em `Games/MuOnline/Tests/ModelAnimationTest.cpp` (desde a revisão) |
 | CA-12 | testes em `Engine/Render/Tests/`: cenas de quadrados alinhados aos pixels, numa câmera ortográfica, movidos por ossos, comparadas com a mesma cena preenchida na CPU, em cada backend |
 | CA-13 | testes em `Engine/Render/Tests/` (os três estados, o limite 0,25, a profundidade, a ordem e as costas, comparados com a CPU) e em `Games/MuOnline/Tests/` (as marcas e o canal alfa para o estado), com a sabotagem que usa a marca "tem buracos" no lugar do canal alfa |
 | CA-14 | testes em `Engine/Render/Tests/` |

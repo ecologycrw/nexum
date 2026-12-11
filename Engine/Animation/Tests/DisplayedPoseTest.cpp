@@ -1,7 +1,9 @@
 // The displayed pose (CA-11 of slice 4). The expected values come from the plan of slice 4 ("Suficiência das
 // descrições", "A pose mostrada"), calculated from the description of the knowledge center, and from the
 // knowledge center itself (the spec of the animations, "Vetores", the rotations). The cases that are in
-// neither were calculated from the same description, and say so.
+// neither were calculated from the same description, and say so. The rules that the game gives (ClipRules)
+// get numbers of their own here: the vectors of the knowledge center that need the numbers of the game are
+// tested in the module of the game.
 #include <array>
 #include <cmath>
 #include <cstddef>
@@ -14,6 +16,7 @@
 
 #include <doctest/doctest.h>
 
+#include "Nexum/Animation/ClipRules.hpp"
 #include "Nexum/Animation/DisplayedPose.hpp"
 #include "Nexum/Animation/FrameAdvance.hpp"
 #include "Nexum/Animation/Skeleton.hpp"
@@ -26,6 +29,7 @@ namespace {
 using nexum::animation::AdvanceCursor;
 using nexum::animation::ClipCursor;
 using nexum::animation::ClipEnd;
+using nexum::animation::ClipRules;
 using nexum::animation::ClipTiming;
 using nexum::animation::CursorBetweenTicks;
 using nexum::animation::DisplayedPose;
@@ -102,14 +106,29 @@ void CheckRotation(const Mat4& bone, const Quat& expected) {
 // The pose at the cursor, in a pose that starts with every matrix at zero, so a bone that the pose does not
 // place stays visibly wrong.
 [[nodiscard]] std::vector<Mat4> PoseAt(const std::vector<ModelBone>& bones, const ModelClip& clip,
-                                       const ClipCursor& cursor) {
+                                       const ClipCursor& cursor, const ClipRules& rules = ClipRules{}) {
     std::vector<Mat4> pose(bones.size(), Mat4{0.0F});
-    DisplayedPose(Skeleton(bones), clip, cursor, pose);
+    DisplayedPose(Skeleton(bones), clip, cursor, rules, pose);
     return pose;
 }
 
-[[nodiscard]] ClipTiming TimingOf(const ModelClip& clip, ClipEnd end) {
-    return ClipTiming{clip.keyCount, clip.lockRootXY, end, 0.0F};
+// Rules that only keep the rotation of the first key: when the components differ by `sameRotation` or less,
+// or the blended sum has a squared length of `shortestBlend` or less.
+[[nodiscard]] ClipRules BlendRules(float sameRotation, float shortestBlend) {
+    return ClipRules{.stopBeforeEnd = 0.0F,
+                     .frameAtZeroJumpsToEnd = false,
+                     .sameRotation = sameRotation,
+                     .shortestBlend = shortestBlend};
+}
+
+// Rules in which a frame at 0 jumps to N − 1.
+[[nodiscard]] ClipRules JumpRules() {
+    return ClipRules{
+        .stopBeforeEnd = 0.0F, .frameAtZeroJumpsToEnd = true, .sameRotation = 0.0F, .shortestBlend = 0.0F};
+}
+
+[[nodiscard]] ClipTiming TimingOf(const ModelClip& clip, ClipEnd end, const ClipRules& rules = ClipRules{}) {
+    return ClipTiming{clip.keyCount, clip.lockRootXY, end, 0.0F, rules};
 }
 
 // The cursor after `ticks` ticks at `speed`, from the start of the clip.
@@ -177,6 +196,7 @@ TEST_CASE("[0004-CA-11] the rotations blend by NLERP, by the shorter way") {
 }
 
 TEST_CASE("[0004-CA-11] the blend of the rotations gives the vectors of the knowledge center") {
+    // The vectors that do not depend on the rules of the game, with the neutral rules.
     struct RotationCase {
         Quat first;
         Quat second;
@@ -184,10 +204,6 @@ TEST_CASE("[0004-CA-11] the blend of the rotations gives the vectors of the know
         Quat expected;
     };
     const RotationCase rows[] = {
-        // Each component differs by 0.001 or less: the first stays.
-        {Quat{0.0F, 0.0F, 0.0F, 1.0F}, Quat{0.0F, 0.0F, 0.0009F, 0.9999996F}, ClipCursor{1.5F, 0},
-         Quat{0.0F, 0.0F, 0.0F, 1.0F}},
-        // Z differs by 0.0011: NLERP.
         {Quat{0.0F, 0.0F, 0.0F, 1.0F}, Quat{0.0F, 0.0F, 0.0011F, 0.9999994F}, ClipCursor{1.5F, 0},
          Quat{0.0F, 0.0F, 0.00055F, 1.0F}},
         {Quat{0.0F, 0.0F, 0.0F, 1.0F}, kQuarterTurn, ClipCursor{1.25F, 0},
@@ -195,14 +211,29 @@ TEST_CASE("[0004-CA-11] the blend of the rotations gives the vectors of the know
         // The test of the same rotation misses the other sign, but NLERP turns it and gets the same one.
         {Quat{0.0F, 0.0F, 0.0F, 1.0F}, Quat{0.0F, 0.0F, 0.0F, -1.0F}, ClipCursor{1.5F, 0},
          Quat{0.0F, 0.0F, 0.0F, 1.0F}},
-        // Calculated from the description: the rotation that stays is that of the previous key, the first.
-        {Quat{0.0F, 0.0F, 0.0009F, 0.9999996F}, Quat{0.0F, 0.0F, 0.0F, 1.0F}, ClipCursor{1.5F, 0},
-         Quat{0.0F, 0.0F, 0.0009F, 0.9999996F}},
     };
     for (std::size_t row = 0; row < std::size(rows); ++row) {
         CAPTURE(row);
         const ModelClip clip = PlanClip(false, {rows[row].first, rows[row].second, Quat{}, Quat{}});
         CheckRotation(PoseAt(PlanBones(), clip, rows[row].cursor)[1], rows[row].expected);
+    }
+}
+
+TEST_CASE(
+    "[0004-CA-11] the rules of the game keep the rotation of the first key, and the neutral rules blend") {
+    // Calculated from the description: from the identity at key 0 to 90 degrees around Z at key 1, at 0.25, Z
+    // differs by 0.7071 and W by 0.2929, and the blended sum has a squared length of 0.8902.
+    const ModelClip clip = PlanClip(false, {Quat{}, kQuarterTurn, Quat{}, Quat{}});
+    const ClipCursor cursor{1.25F, 0};
+    const Quat blended{0.0F, 0.0F, 0.187366F, 0.982290F};
+    CheckRotation(PoseAt(PlanBones(), clip, cursor)[1], blended);
+    SUBCASE("each component differs by the rule or less: the first stays") {
+        CheckRotation(PoseAt(PlanBones(), clip, cursor, BlendRules(0.71F, 0.0F))[1], Quat{});
+        CheckRotation(PoseAt(PlanBones(), clip, cursor, BlendRules(0.7F, 0.0F))[1], blended);
+    }
+    SUBCASE("the blended sum is as short as the rule or shorter: the first stays") {
+        CheckRotation(PoseAt(PlanBones(), clip, cursor, BlendRules(0.0F, 0.9F))[1], Quat{});
+        CheckRotation(PoseAt(PlanBones(), clip, cursor, BlendRules(0.0F, 0.89F))[1], blended);
     }
 }
 
@@ -280,11 +311,12 @@ TEST_CASE("[0004-CA-11] between two ticks, the frame moves by alpha of the speed
 }
 
 TEST_CASE("[0004-CA-11] with alpha 0, the cursor drawn is the tick before, also at frame 0") {
-    // A frame moved by 0 from frame 0 gets N − 1 more, as in a tick at the speed 0, but between two ticks
-    // alpha 0 is the tick before: at the start of the clip, and after the clip goes back to frame 0 (a
-    // finding of the review of slice 4).
+    // With the rule of the jump, a frame moved by 0 from frame 0 gets N − 1 more, as in a tick at the speed
+    // 0, but between two ticks alpha 0 is the tick before: at the start of the clip, and after the clip goes
+    // back to frame 0 (a finding of the review of slice 4).
     const ModelClip clip = PlanClip(false);
-    const ClipTiming timing = TimingOf(clip, ClipEnd::Repeat);
+    const ClipTiming timing = TimingOf(clip, ClipEnd::Repeat, JumpRules());
+    REQUIRE(AfterTicks(timing, 0.0F, 1) == ClipCursor{3.0F, 0});
     const ClipCursor start{};
     CHECK(CursorBetweenTicks(start, 0.5F, timing, 0.0F) == start);
     const ClipCursor wentBack = AfterTicks(timing, 0.5F, 8);

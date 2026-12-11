@@ -14,6 +14,7 @@ nexum_add_tests(muonline_tests
         FoundationScreenTest.cpp
         MeshDrawingTest.cpp
         MessageQueueTest.cpp
+        ModelAnimationTest.cpp
         ModuleIdentityTest.cpp
         NetworkTransportTest.cpp
         OnlineClientTest.cpp

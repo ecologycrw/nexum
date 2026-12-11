@@ -13,12 +13,6 @@ namespace nexum::animation {
 
 namespace {
 
-// Two rotations whose components all differ by this or less are not blended (the spec of the animations,
-// section 7).
-constexpr float kSameRotation = 0.001F;
-// A blended rotation with a squared length of this or less keeps the first rotation (idem).
-constexpr float kShortestBlend = 0.000001F;
-
 // The two keys of a clip that make the pose, and the weight of the second.
 struct KeyBlend {
     std::size_t from = 0;
@@ -50,24 +44,26 @@ struct KeyBlend {
     return moved < 2 ? normal : SampleBeforeFrame(cursor.frame, period);
 }
 
-[[nodiscard]] bool IsSameRotation(const core::Quat& first, const core::Quat& second) {
-    return std::abs(first.x - second.x) <= kSameRotation && std::abs(first.y - second.y) <= kSameRotation &&
-           std::abs(first.z - second.z) <= kSameRotation && std::abs(first.w - second.w) <= kSameRotation;
+[[nodiscard]] bool IsSameRotation(const core::Quat& first, const core::Quat& second, float difference) {
+    return std::abs(first.x - second.x) <= difference && std::abs(first.y - second.y) <= difference &&
+           std::abs(first.z - second.z) <= difference && std::abs(first.w - second.w) <= difference;
 }
 
 [[nodiscard]] float DotOf(const core::Quat& first, const core::Quat& second) {
     return (first.x * second.x) + (first.y * second.y) + (first.z * second.z) + (first.w * second.w);
 }
 
-// NLERP by the shorter way, keeping `first` when the two are the same or the blend has no direction.
-[[nodiscard]] core::Quat BlendRotations(const core::Quat& first, const core::Quat& second, float weight) {
-    if (IsSameRotation(first, second)) {
+// NLERP by the shorter way, keeping `first` when the two are the same or the blend is too short, by the
+// rules.
+[[nodiscard]] core::Quat BlendRotations(const core::Quat& first, const core::Quat& second, float weight,
+                                        const ClipRules& rules) {
+    if (IsSameRotation(first, second, rules.sameRotation)) {
         return first;
     }
     const core::Quat shorter = DotOf(first, second) < 0.0F ? -second : second;
     const core::Quat sum = (first * (1.0F - weight)) + (shorter * weight);
     const float squaredLength = DotOf(sum, sum);
-    if (squaredLength <= kShortestBlend) {
+    if (squaredLength <= rules.shortestBlend) {
         return first;
     }
     return sum * (1.0F / std::sqrt(squaredLength));
@@ -86,7 +82,7 @@ struct KeyBlend {
 } // namespace
 
 void DisplayedPose(const Skeleton& skeleton, const assets::ModelClip& clip, const ClipCursor& cursor,
-                   std::span<core::Mat4> pose) {
+                   const ClipRules& rules, std::span<core::Mat4> pose) {
     const std::size_t keyCount = clip.keyCount;
     NEXUM_ASSERT(keyCount > 0);
     NEXUM_ASSERT(std::isfinite(cursor.frame) && cursor.frame >= 0.0F &&
@@ -105,7 +101,7 @@ void DisplayedPose(const Skeleton& skeleton, const assets::ModelClip& clip, cons
             position.y = clip.positions[first].y;
         }
         const core::Quat rotation = BlendRotations(clip.rotations[first + blend.from],
-                                                   clip.rotations[first + blend.to], blend.weight);
+                                                   clip.rotations[first + blend.to], blend.weight, rules);
         return core::MakeTransform(position, rotation);
     });
 }

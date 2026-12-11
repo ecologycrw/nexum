@@ -9,13 +9,15 @@ namespace nexum::animation {
 
 namespace {
 
-// How far before N a clip that stops at the end stays (the spec of the animations, section 2).
-constexpr float kStopBeforeEnd = 0.01F;
-
 // The frame taken back by the period: the whole part modulo the period, plus the fraction.
 [[nodiscard]] float WrappedFrame(float frame, float period) {
     const float whole = std::floor(frame);
     return std::fmod(whole, period) + (frame - whole);
+}
+
+// Where a clip that stops at the end stays: as far before N as the game says, or the float just below N.
+[[nodiscard]] float StopFrame(float keys, const ClipRules& rules) {
+    return rules.stopBeforeEnd > 0.0F ? keys - rules.stopBeforeEnd : std::nextafter(keys, 0.0F);
 }
 
 } // namespace
@@ -31,18 +33,19 @@ FrameAdvance AdvanceFrame(float frame, float speed, const ClipTiming& timing) no
     NEXUM_ASSERT(std::isfinite(frame) && frame >= 0.0F);
     NEXUM_ASSERT(std::isfinite(speed) && speed >= 0.0F);
     NEXUM_ASSERT(std::isfinite(timing.endNotice) && timing.endNotice >= 0.0F);
+    NEXUM_ASSERT(timing.rules.stopBeforeEnd >= 0.0F && timing.rules.stopBeforeEnd < 1.0F);
     if (timing.keyCount <= 1) {
         return {frame, false, false};
     }
     const auto keys = static_cast<float>(timing.keyCount);
     float advanced = frame + speed;
     const bool keyChanged = std::floor(advanced) != std::floor(frame);
-    if (advanced <= 0.0F) {
+    if (timing.rules.frameAtZeroJumpsToEnd && advanced <= 0.0F) {
         advanced += keys - 1.0F;
     }
     if (timing.end == ClipEnd::StopAtEnd) {
         const bool stopped = advanced >= keys;
-        return {stopped ? keys - kStopBeforeEnd : advanced, stopped, keyChanged};
+        return {stopped ? StopFrame(keys, timing.rules) : advanced, stopped, keyChanged};
     }
     const auto period = static_cast<float>(RepeatPeriod(timing.keyCount, timing.lockRootXY));
     if (advanced + timing.endNotice >= period) {
@@ -65,7 +68,7 @@ bool AdvanceCursor(ClipCursor& cursor, float speed, const ClipTiming& timing) no
 ClipCursor CursorBetweenTicks(ClipCursor before, float speed, const ClipTiming& timing,
                               float alpha) noexcept {
     NEXUM_ASSERT(alpha >= 0.0F && alpha <= 1.0F);
-    // Moved by 0, a frame at 0 would get N − 1 more, as in a tick at the speed 0: at alpha 0, nothing moved.
+    // Moved by 0, a frame at 0 may get N − 1 more, as in a tick at the speed 0: at alpha 0, nothing moved.
     if (alpha == 0.0F) {
         return before;
     }

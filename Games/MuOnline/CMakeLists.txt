@@ -34,7 +34,7 @@ nexum_add_library(MuOnline
         Private/World/EventQueue.cpp
         Private/World/WorldEvent.cpp
         Private/World/WorldView.cpp
-    PUBLIC_DEPS Nexum::Core Nexum::Debug Nexum::Net Nexum::Render Nexum::Time Nexum::GridRpg
+    PUBLIC_DEPS Nexum::Animation Nexum::Core Nexum::Debug Nexum::Net Nexum::Render Nexum::Time Nexum::GridRpg
     PRIVATE_DEPS Nexum::Assets Nexum::Platform)
 
 # The model viewer of the authoring mode and its capture, with the proof scene (specs/0004-visualizador/plan.md, "O
@@ -52,7 +52,7 @@ if(NEXUM_AUTHORING)
         Private/Viewer/ViewerCamera.cpp
         Private/Viewer/ViewerCapture.cpp
         Private/Viewer/ViewerTitle.cpp)
-    target_link_libraries(MuOnline PUBLIC Nexum::Animation Nexum::Assets Nexum::Jobs Nexum::Platform)
+    target_link_libraries(MuOnline PUBLIC Nexum::Assets Nexum::Jobs Nexum::Platform)
     target_compile_definitions(MuOnline PRIVATE NEXUM_AUTHORING_MARK="${muonline_authoring_mark}")
 endif()
 
