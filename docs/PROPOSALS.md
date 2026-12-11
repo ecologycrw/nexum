@@ -41,6 +41,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 1 (2026-11-26): continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 2 (2026-11-27): continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta até o planejamento do M3.
+- Na T28 da fatia 4 (2026-12-11), a primeira cena com texturas em 3D, o boneco do visualizador, bateu pixel a pixel no Vulkan e no Direct3D 12 da placa do dono e na placa virtual do macOS, mas o llvmpipe do Linux desenhou 5 dos 307.200 pixels com outro texel, onde dois texels se encontram. O dono escolheu aceitar até 30 pixels acima da tolerância só nessa cena ([TD-0056](TECH_DEBT.md)); a decisão de fundo continua aberta até o planejamento do M3.
 
 ### P-0009: as opções para a CI ter uma placa de vídeo de verdade
 - Origem: feedback do dono, na mesma conversa da P-0008

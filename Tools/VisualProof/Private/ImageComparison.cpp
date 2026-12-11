@@ -46,7 +46,11 @@ struct Beyond {
     const std::string count = std::to_string(beyond.count) + " of " +
                               std::to_string(capture.Pixels().size()) +
                               (beyond.count == 1 ? " pixels is" : " pixels are");
-    return core::Error{count + " beyond the tolerance of " + LevelsText(tolerance.levels) +
+    const std::string allowed =
+        tolerance.pixelsBeyond == 0
+            ? std::string()
+            : ", more than the " + std::to_string(tolerance.pixelsBeyond) + " allowed";
+    return core::Error{count + " beyond the tolerance of " + LevelsText(tolerance.levels) + allowed +
                        "; the first is at (" + std::to_string(x) + ", " + std::to_string(y) + "): " +
                        core::ToString(capture.At(x, y)) + " instead of " + core::ToString(approved.At(x, y))};
 }
@@ -69,9 +73,10 @@ struct Beyond {
         }
         ++beyond.count;
     }
-    if (beyond.count > 0) {
+    if (beyond.count > tolerance.pixelsBeyond) {
         return tl::unexpected(BeyondError(capture, approved, beyond, tolerance));
     }
+    approval.pixelsBeyond = beyond.count;
     return approval;
 }
 

@@ -1,11 +1,15 @@
 # The visual proof of the slices (docs/VISUAL.md). The approved images live in approved/, a "trava": only an image
 # the owner approved goes there. MuClient --capture and visualproof exist only in the development build.
 #
-# visual_proof_add_scene(name approved_file tolerance [ARGUMENTS arguments...]) captures the proof scene with
-# MuClient --capture and the arguments, and compares it with the approved image. The capture stays in the build
-# folder, for the AI and the reviewer to open.
+# visual_proof_add_scene(name approved_file tolerance [PIXELS_BEYOND count] [ARGUMENTS arguments...]) captures the
+# proof scene with MuClient --capture and the arguments, and compares it with the approved image: no channel of a
+# pixel farther than the tolerance, but in at most PIXELS_BEYOND pixels (0 without it). The capture stays in the
+# build folder, for the AI and the reviewer to open.
 function(visual_proof_add_scene name approved tolerance)
-    cmake_parse_arguments(PARSE_ARGV 3 scene "" "" "ARGUMENTS")
+    cmake_parse_arguments(PARSE_ARGV 3 scene "" "PIXELS_BEYOND" "ARGUMENTS")
+    if(NOT DEFINED scene_PIXELS_BEYOND)
+        set(scene_PIXELS_BEYOND 0)
+    endif()
     # Joined with $<SEMICOLON>, so the list reaches the script as a single argument.
     list(JOIN scene_ARGUMENTS "$<SEMICOLON>" joined_arguments)
     add_test(NAME ${name}
@@ -16,6 +20,7 @@ function(visual_proof_add_scene name approved tolerance)
             "-DCAPTURE=${CMAKE_CURRENT_BINARY_DIR}/${approved}"
             "-DAPPROVED=${CMAKE_CURRENT_SOURCE_DIR}/approved/${approved}"
             -DTOLERANCE=${tolerance}
+            -DPIXELS_BEYOND=${scene_PIXELS_BEYOND}
             -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckProofScene.cmake")
 endfunction()
 
@@ -24,6 +29,9 @@ if(NEXUM_AUTHORING)
     # and no pixel beyond.
     visual_proof_add_scene(visual_proof_0000_test_card 0000-test-card.png 1)
     # CA-18 of specs/0004-visualizador/spec.md: the puppet of the model viewer at tick 10 with alpha 0.5, with the
-    # camera the viewer starts with, at most 1 level per channel and no pixel beyond.
-    visual_proof_add_scene(visual_proof_0004_model_viewer 0004-model-viewer.png 1 ARGUMENTS --authoring)
+    # camera the viewer starts with, at most 1 level per channel and at most 30 pixels beyond, 0.01% of the image.
+    # The owner chose the 30 pixels on 2026-12-11, when llvmpipe, the GPU drawn by software on the Linux of the CI,
+    # gave 5 pixels another texel where two texels meet (TD-0056, P-0008).
+    visual_proof_add_scene(visual_proof_0004_model_viewer 0004-model-viewer.png 1 PIXELS_BEYOND 30
+        ARGUMENTS --authoring)
 endif()

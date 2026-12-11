@@ -4,7 +4,7 @@
 #
 # cmake -DCLIENT=<MuClient> [-DCLIENT_ARGUMENTS=<more arguments of MuClient>] -DVISUALPROOF=<visualproof>
 #       -DCAPTURE=<new PNG file> -DAPPROVED=<approved PNG file>
-#       -DTOLERANCE=<levels> -P CheckProofScene.cmake
+#       -DTOLERANCE=<levels> -DPIXELS_BEYOND=<pixels allowed beyond the levels> -P CheckProofScene.cmake
 
 # A capture left by an earlier run never stands in for a new one.
 file(REMOVE "${CAPTURE}")
@@ -20,6 +20,7 @@ if(NOT EXISTS "${APPROVED}")
         "and only an image the owner approved goes there (docs/VISUAL.md).")
 endif()
 execute_process(COMMAND "${VISUALPROOF}" "${CAPTURE}" "${APPROVED}" --tolerance "${TOLERANCE}"
+        --pixels-beyond "${PIXELS_BEYOND}"
     RESULT_VARIABLE result OUTPUT_VARIABLE proof ERROR_VARIABLE proof TIMEOUT 120)
 if(NOT result STREQUAL "0")
     message(FATAL_ERROR "the capture ${CAPTURE} is not the approved image ${APPROVED}:\n${proof}")

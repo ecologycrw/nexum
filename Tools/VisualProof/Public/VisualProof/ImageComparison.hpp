@@ -9,18 +9,23 @@
 
 namespace visualproof {
 
-// The largest difference allowed in each channel of each pixel, in levels from 0 to 255. Each scene states
-// its own tolerance next to it (docs/VISUAL.md): the one of slice 0 is 1 level (CA-07 of
-// specs/0000-fundacao/spec.md).
+// The largest difference allowed in each channel of each pixel, in levels from 0 to 255, and how many pixels
+// may still be beyond it. Each scene states its own tolerance next to it (docs/VISUAL.md): the one of slice 0
+// is 1 level and no pixel beyond (CA-07 of specs/0000-fundacao/spec.md); the one of the model viewer is 1
+// level and at most 30 pixels beyond, which the GPU drawn by software on Linux needs (CA-18 of
+// specs/0004-visualizador/spec.md).
 struct Tolerance {
     std::uint8_t levels = 0;
+    std::uint32_t pixelsBeyond = 0;
 };
 
 // What an approved comparison measured.
 struct Approval {
     std::uint64_t pixels = 0;
-    // The largest difference in any channel of any pixel: never above the tolerance.
+    // The largest difference in any channel of the pixels within the levels of the tolerance.
     std::uint8_t largestDifference = 0;
+    // The pixels beyond the levels: never more than the tolerance allows.
+    std::uint64_t pixelsBeyond = 0;
 };
 
 // Refuses an image without pixels or with a single color: an empty, black or single-color image fails
@@ -29,8 +34,9 @@ struct Approval {
                                                         std::string_view name);
 
 // Approves the capture when both images have content and the same size, and no channel of any pixel of the
-// capture is farther than the tolerance from the same channel of the approved image. Otherwise the error says
-// why: the sizes, or how many pixels are beyond the tolerance and the first of them, row by row.
+// capture is farther than the levels of the tolerance from the same channel of the approved image, but in at
+// most the pixels the tolerance allows beyond them. Otherwise the error says why: the sizes, or how many
+// pixels are beyond the levels and the first of them, row by row.
 [[nodiscard]] nexum::core::Result<Approval>
 CompareImages(const nexum::core::Image& capture, const nexum::core::Image& approved, Tolerance tolerance);
 
