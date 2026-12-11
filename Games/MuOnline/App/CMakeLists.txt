@@ -73,9 +73,9 @@ function(muclient_add_run_test name arguments exit_code patterns)
             -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckClientRun.cmake")
 endfunction()
 
-# CA-16 of slice 4: the GPU starts before the window, which opens hidden and appears only with its first frame
-# ready: after drawing it, when the GPU backend draws into a hidden window, or just before sending it, when the
-# backend does not, as Vulkan on Windows. The pattern checks the order of the lines of the log, and takes either way.
+# [0004-CA-16] The GPU starts before the window, which opens hidden and appears only with its first frame ready:
+# after drawing it, when the GPU backend draws into a hidden window, or just before sending it, when the backend
+# does not, as Vulkan on Windows. The pattern checks the order of the lines of the log, and takes either way.
 set(first_frame_order
     "render: GPU backend .*platform: opened the window hidden, until its first frame is ready.*(render: drew the first frame into the hidden window.*platform: showed the window with its first frame|render: the GPU backend draws nothing into a hidden window.*platform: showed the window.*render: drew the first frame into the shown window)")
 

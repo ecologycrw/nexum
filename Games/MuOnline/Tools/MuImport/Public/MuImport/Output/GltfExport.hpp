@@ -8,9 +8,9 @@
 //   and keeps the front of the triangles. It applies to the vertices, the normals, the bones and the keys;
 //   the scale does not change;
 // - the reference pose is the first key of the first clip with keys (Nexum/Animation/KeyPose.hpp), or the
-// identity without
-//   keys. The vertices go to the space of the model in that pose, and the inverse bind matrix of each bone is
-//   the inverse of the bone in it, so the model also shows whole in a program that ignores the skeleton;
+//   identity without keys. The vertices go to the space of the model in that pose, and the inverse bind
+//   matrix of each bone is the inverse of the bone in it, so the model also shows whole in a program that
+//   ignores the skeleton;
 // - each normal goes to the space of the model turned by the rotation of its own bone in the reference pose,
 //   and then follows the bone of its vertex, the only one a vertex of glTF has: it is exact at the reference
 //   key (CountApproximateNormals). The normals are normalized here, and a normal of length 0 becomes (0, 1,
