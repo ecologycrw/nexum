@@ -125,6 +125,23 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (analisar antes do M3, quando a carga ganhar os grupos de vida e os mapas)
 - Status: aberta
 
+### P-0039: as três regras do original que ficaram no `Engine/Animation`
+- Origem: feedback do dono, em 2026-12-11, na revisão da fatia 4, depois do achado I-1
+- Tipo: decisão
+- Evidência: no achado I-1, o dono escolheu "Tirar da engine agora" para os quatro números do MU que a pergunta citava (a parada em N − 0,01, o salto do quadro 0 para N − 1 e os dois limites do pulo da mistura das rotações). Eles foram para o `kModelClipRules`, em `Mu/Assets` (`951cb6b`). A IA avisou que três regras do original continuaram na engine, porque não estavam na pergunta e a spec de referência as põe lá, e o dono pediu: "Faça a proposta para isso aqui que você falou".
+  - **As três regras,** todas da spec das animações da central ("7. A mistura das poses") e da spec dos modelos (`LockPositions`, "Na contagem do tempo"):
+    1. **O atraso de uma chave:** a pose mistura a chave que o quadro deixou com a chave do quadro, então mostra o quadro menos uma chave. É por causa dela que o `ClipCursor` guarda a `previousKey` (`DisplayedPose.cpp`, `BlendOfCursor`).
+    2. **A amostra depois de um salto:** quando o quadro pulou 2 chaves ou mais, a pose é uma amostra no quadro menos um (`SampleBeforeFrame`).
+    3. **O período mais curto com a trava:** um clipe com a raiz travada volta em N − 1, e não em N, e a pose mostrada usa o mesmo período, mesmo num clipe que para no fim (`RepeatPeriod`, em `FrameAdvance.cpp`).
+  - **Por que ficaram:** a IV.10 da spec de referência põe no `Engine/Animation` a avaliação da pose, o NLERP "que é o que o original usa", os modos de fim e a trava da raiz "seguindo a regra do `LockPositions`". As três são o jeito de o original escolher as chaves, e não números soltos.
+  - **O que muda se saírem:** o modo Enhanced ([ADR 0030](adr/0030-render-forward-classic-e-enhanced.md)) ou outro jogo poderia querer a pose sem o atraso de uma chave (a mistura da chave do quadro com a seguinte) e o período N com a trava, e hoje só conseguiria mudando a engine.
+  - **As opções para a decisão:**
+    1. **Escolhas no `ClipRules`:** a engine ganha um modo neutro (a chave do quadro misturada com a seguinte, e o período sempre N), e o módulo MU liga as três regras do Classic no `kModelClipRules`. Os exemplos do plano da fatia 4 que provam o CA-11 iriam para o teste do módulo MU, como a tabela da central foi no I-1. É a mudança maior: mexe no cursor, na pose mostrada e nos testes delas.
+    2. **Um ADR que registra as três como regras da engine:** o `Engine/Animation` tem o modelo de pose do Classic, e o Enhanced, quando chegar, pede uma escolha nova. Não muda código agora.
+    3. **Esperar o modo Enhanced** pedir a pose diferente, sem registrar nada além desta proposta.
+- Prioridade sugerida: média (analisar antes do M4, quando os personagens e os monstros passarem a usar a pose mostrada no jogo, e mudar o cursor custar mais)
+- Status: aberta
+
 ## Processadas
 
 ### P-0036: trocar a cópia da spec de referência pela versão da central de 2026-12-05
