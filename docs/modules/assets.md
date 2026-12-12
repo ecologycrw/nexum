@@ -123,7 +123,7 @@ Não se aplica: os três formatos, o VFS e a carga são do próprio Nexum. O KTX
 
 ## Invariantes relevantes
 
-- **INV-03:** a linha vermelha. O módulo não tem nenhum nome do MU nem dos formatos originais. O primeiro byte de UTF-8 de dois bytes é também um código da rede, que a checagem `terms` recusa em hexadecimal e em binário. Ele fica escrito em binário (`Private/Text.cpp`), numa exceção da própria checagem, com o motivo (`scripts/checks/terms_exceptions.txt`, [P-0031](../PROPOSALS.md)).
+- **INV-03:** a linha vermelha. O módulo não tem nenhum nome do MU nem dos formatos originais. Os textos são conferidos pelo UTF-8 do [Core](core.md) (`Utf8.hpp`), e os caracteres de controle, pelo número de cada caractere (`Private/Text.cpp`), sem escrever o primeiro byte de UTF-8 de dois bytes, que é também um código da rede, recusado pela checagem `terms` em hexadecimal e em binário ([P-0031](../PROPOSALS.md)).
 - **INV-06:** a lista de uma pasta e a leitura dos arquivos ficam fora do quadro: a lista antes da janela, e a leitura no worker. No quadro, a carga só envia à placa, dentro do orçamento.
 - **INV-08:** o jogo só abre estes formatos, pelo VFS.
 - **INV-12:** cada leitura confere o arquivo inteiro antes do uso, nunca pede memória além dos bytes que restam e passa por fuzzing. A lista de uma pasta tem um limite de entradas, e cada leitura do VFS, um limite de bytes.

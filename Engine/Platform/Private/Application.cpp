@@ -20,6 +20,7 @@
 
 #include "InputTranslation.hpp"
 #include "Nexum/Core/Assert.hpp"
+#include "Nexum/Core/Utf8.hpp"
 #include "TypedTextPieces.hpp"
 
 namespace nexum::platform {
@@ -110,7 +111,7 @@ Launch* currentLaunch = nullptr;
         return AppStatus::Continue;
     }
     std::string_view rest(typed.text);
-    if (const std::optional<std::size_t> fault = FindNotUtf8(rest)) {
+    if (const std::optional<std::size_t> fault = core::FindNotUtf8(rest)) {
         currentLaunch->log->Warning(kPlatform, "a typed text that is not UTF-8 at its byte " +
                                                    std::to_string(*fault) + " was left out");
         return AppStatus::Continue;
@@ -149,7 +150,7 @@ void ForgetSyntheticText(const char* arrived) {
     if (text.find('\0') != std::string_view::npos) {
         return core::MakeError("a synthetic text cannot have a null byte");
     }
-    if (const std::optional<std::size_t> fault = FindNotUtf8(text)) {
+    if (const std::optional<std::size_t> fault = core::FindNotUtf8(text)) {
         return core::MakeError("a synthetic text is not UTF-8 at its byte " + std::to_string(*fault));
     }
     return {};

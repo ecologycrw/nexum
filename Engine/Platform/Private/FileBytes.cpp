@@ -6,6 +6,7 @@
 #include <filesystem>
 #include <span>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -109,6 +110,24 @@ core::Result<void> WriteFileBytes(const std::filesystem::path& path, std::span<c
     // Closing writes what SDL still holds, so the last bytes can fail here.
     if (!SDL_CloseIO(stream.release())) {
         return core::MakeError(WriteFailure(file));
+    }
+    return {};
+}
+
+core::Result<void> ReplaceFileBytes(const std::filesystem::path& path, std::span<const std::byte> bytes) {
+    std::filesystem::path fresh = path;
+    fresh += kNewFileEnding;
+    std::error_code ignored;
+    if (auto written = WriteFileBytes(fresh, bytes); !written) {
+        std::filesystem::remove(fresh, ignored);
+        return written;
+    }
+    std::error_code error;
+    std::filesystem::rename(fresh, path, error);
+    if (error) {
+        std::filesystem::remove(fresh, ignored);
+        return core::MakeError("could not put the file " + ToUtf8(fresh) + " in the place of " +
+                               ToUtf8(path) + ": " + error.message());
     }
     return {};
 }

@@ -2,8 +2,6 @@
 
 #include <filesystem>
 #include <string>
-#include <string_view>
-#include <system_error>
 #include <utility>
 
 #include "ClientStart.hpp"
@@ -27,10 +25,7 @@ constexpr nexum::debug::LogCategory kClient{"client"};
 
 constexpr int kFailure = 1;
 
-// The ending of the file a capture is written to before it takes the place of the capture.
-constexpr std::string_view kPartialEnding = ".part";
-
-// Writes the image as a PNG to a file next to `file`, and then puts it in the place of `file`, so a capture
+// Writes the image as a PNG to a new file next to `file`, which then takes the place of `file`, so a capture
 // that is interrupted never leaves half an image under the name of the capture (the plan of slice 4, "A
 // interrupção").
 [[nodiscard]] core::Result<void> WriteCapture(const core::Image& image, const std::string& file) {
@@ -38,20 +33,8 @@ constexpr std::string_view kPartialEnding = ".part";
     if (!bytes) {
         return tl::unexpected(bytes.error());
     }
-    const std::filesystem::path path(file);
-    std::filesystem::path partial = path;
-    partial += kPartialEnding;
-    if (auto written = nexum::platform::WriteFileBytes(partial, *bytes); !written) {
-        std::error_code ignored;
-        std::filesystem::remove(partial, ignored);
+    if (auto written = nexum::platform::ReplaceFileBytes(std::filesystem::path(file), *bytes); !written) {
         return core::MakeError("could not write the PNG file " + file + ": " + written.error().message);
-    }
-    std::error_code error;
-    std::filesystem::rename(partial, path, error);
-    if (error) {
-        std::error_code ignored;
-        std::filesystem::remove(partial, ignored);
-        return core::MakeError("could not put the PNG file " + file + " in its place: " + error.message());
     }
     return {};
 }
