@@ -51,6 +51,15 @@ add_subdirectory(Engine/Debug)
 add_subdirectory(Engine/Net)
 add_subdirectory(Engine/Platform)
 add_subdirectory(Engine/Render)
+# The mark of the shell of the authoring tools (CA-03 of slice 5): a text that only Engine/Authoring has. The shell
+# writes it in the log when it starts, so it is in the bytes of every program that carries the shell. It is set outside
+# the if(NEXUM_AUTHORING) block, because the test of the player build looks for it too, to prove that it is absent.
+set(nexum_authoring_shell_mark "the shell of the authoring tools starts")
+# The shell of the authoring tools and the owner of Dear ImGui exists only in the development build (INV-19,
+# docs/adr/0049-imgui-no-engine-authoring.md).
+if(NEXUM_AUTHORING)
+    add_subdirectory(Engine/Authoring)
+endif()
 add_subdirectory(Kit/GridRpg)
 add_subdirectory(Games/MuOnline)
 # The tools never enter the player build (INV-02).
