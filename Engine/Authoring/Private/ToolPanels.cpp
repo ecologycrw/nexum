@@ -22,6 +22,12 @@ constexpr std::string_view kBackgroundName = "Nexum tools background";
 
 constexpr std::size_t kSideCount = 3;
 
+// The section of the panels in the settings of ImGui, and its lines. ImGui leaves out a line it does not know
+// in its own sections, and the section of the panels does the same.
+constexpr const char* kPanelSection = "Nexum Panel";
+constexpr std::string_view kOpenLine = "Open=1";
+constexpr std::string_view kClosedLine = "Open=0";
+
 // How the default arrangement cuts the background, in this order: the left side takes a fifth of the width,
 // the right side a quarter of what is left (another fifth of the width), and the bottom a third of the height
 // of the center. A side without panels is not cut.
@@ -124,8 +130,59 @@ void ToolPanels::Draw() {
     DrawWindows();
 }
 
+void ToolPanels::AddSettingsSection() {
+    NEXUM_ASSERT(ImGui::FindSettingsHandler(kPanelSection) == nullptr);
+    ImGuiSettingsHandler handler;
+    handler.TypeName = kPanelSection;
+    handler.TypeHash = ImHashStr(kPanelSection);
+    handler.ReadOpenFn = &ToolPanels::OpenSettingsEntry;
+    handler.ReadLineFn = &ToolPanels::ReadSettingsLine;
+    handler.WriteAllFn = &ToolPanels::WriteSettings;
+    handler.UserData = this;
+    ImGui::AddSettingsHandler(&handler);
+}
+
+// The entry of a panel is its slot; a name the shell does not have has no entry, so its lines are left out.
+void* ToolPanels::OpenSettingsEntry(ImGuiContext* /*context*/, ImGuiSettingsHandler* handler,
+                                    const char* name) {
+    auto* const panels = static_cast<ToolPanels*>(handler->UserData);
+    return panels->Find(std::string_view{name});
+}
+
+void ToolPanels::ReadSettingsLine(ImGuiContext* /*context*/, ImGuiSettingsHandler* /*handler*/, void* entry,
+                                  const char* line) {
+    auto* const slot = static_cast<Slot*>(entry);
+    const std::string_view text{line};
+    if (text == kOpenLine) {
+        slot->open = true;
+    } else if (text == kClosedLine) {
+        slot->open = false;
+    }
+}
+
+void ToolPanels::WriteSettings(ImGuiContext* /*context*/, ImGuiSettingsHandler* handler,
+                               ImGuiTextBuffer* out) {
+    const auto append = [out](std::string_view text) { out->append(text.data(), text.data() + text.size()); };
+    const auto* const panels = static_cast<const ToolPanels*>(handler->UserData);
+    for (const Slot& slot : panels->Filled()) {
+        append("[");
+        append(kPanelSection);
+        append("][");
+        append(slot.name);
+        append("]\n");
+        append(slot.open ? kOpenLine : kClosedLine);
+        append("\n\n");
+    }
+}
+
 const ToolPanels::Slot* ToolPanels::Find(std::string_view name) const noexcept {
     const std::span<const Slot> filled = Filled();
+    const auto found = std::ranges::find_if(filled, [name](const Slot& slot) { return slot.name == name; });
+    return found == filled.end() ? nullptr : &*found;
+}
+
+ToolPanels::Slot* ToolPanels::Find(std::string_view name) noexcept {
+    const std::span<Slot> filled = Filled();
     const auto found = std::ranges::find_if(filled, [name](const Slot& slot) { return slot.name == name; });
     return found == filled.end() ? nullptr : &*found;
 }

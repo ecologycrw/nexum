@@ -2,17 +2,24 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
+#include <filesystem>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <utility>
+#include <vector>
 
 #include <imgui.h>
 
 #include "DrawBridge.hpp"
 #include "GuiMemory.hpp"
 #include "InputBridge.hpp"
+#include "LayoutText.hpp"
 #include "Nexum/Core/Assert.hpp"
+#include "Nexum/Platform/FileBytes.hpp"
 #include "ToolPanels.hpp"
 
 namespace nexum::authoring {
@@ -25,6 +32,10 @@ constexpr debug::LogCategory kAuthoringCategory{"authoring"};
 // development build has this module, so the mark is in the bytes of a program only when the shell is, and a
 // test of the program checks that the player build does not have it (INV-19).
 constexpr std::string_view kShellMark = NEXUM_AUTHORING_SHELL_MARK;
+
+// Why an arrangement given after the first frame is not taken.
+constexpr std::string_view kLateLayout =
+    "the arrangement comes after the first frame of the shell, which arranged the panels already";
 
 // ImGui needs time to pass between two frames, and counts it in float: a frame that comes at the same moment
 // as the one before counts as the shortest, and a pause longer than the longest counts as the longest.
@@ -53,16 +64,20 @@ ImGuiIO& MakeCurrent(ImGuiContext* context) noexcept {
 } // namespace
 
 static_assert(ToolShell::kMaxPanels == ToolPanels::kCapacity);
+static_assert(ToolShell::kMaxLayoutBytes == kLayoutLimit);
 
 // The panels come after the context, so they are destroyed before it.
 struct ToolShell::State {
+    explicit State(debug::Logger& logTo) : log(&logTo) {}
+
+    debug::Logger* log;
     std::unique_ptr<ImGuiContext, DestroyGuiContext> context;
     HeldModifiers modifiers;
     ToolPanels panels;
     bool framed = false;
 };
 
-ToolShell::ToolShell(debug::Logger& log) : m_state(std::make_unique<State>()) {
+ToolShell::ToolShell(debug::Logger& log) : m_state(std::make_unique<State>(log)) {
     // The headers this module was compiled with must be those of the library it links.
     const bool sameLibrary = IMGUI_CHECKVERSION();
     NEXUM_ASSERT(sameLibrary);
@@ -74,6 +89,11 @@ ToolShell::ToolShell(debug::Logger& log) : m_state(std::make_unique<State>()) {
     // (INV-06), in the user folder of the program.
     io.IniFilename = nullptr;
     io.LogFilename = nullptr;
+    // The kept arrangement has no date of the clock, so the same arrangement is the same text on any day.
+    io.ConfigIniSettingsSaveLastUsedDate = false;
+    // Whether each panel is open is kept with the arrangement, in a section of the shell. The panels live in
+    // the state, which a move of the shell does not move.
+    m_state->panels.AddSettingsSection();
     // The windows of the panels dock on the background of the shell (DrawTools).
     io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     // ImGui asks the drawing of the shell for each texture it needs, such as the atlas of its letters,
@@ -105,6 +125,70 @@ core::Result<void> ToolShell::AddPanel(const PanelEntry& entry, std::unique_ptr<
 
 bool ToolShell::IsPanelOpen(std::string_view name) const noexcept {
     return m_state->panels.IsOpen(name);
+}
+
+std::string ToolShell::LayoutText() {
+    MakeCurrent(m_state->context.get());
+    std::size_t size = 0;
+    const char* const settings = ImGui::SaveIniSettingsToMemory(&size);
+    return LayoutOf(std::string_view{settings, size});
+}
+
+core::Result<void> ToolShell::TakeLayout(std::string_view text) {
+    if (m_state->framed) {
+        return core::MakeError(std::string(kLateLayout));
+    }
+    const core::Result<std::string_view> settings = SettingsOf(text);
+    if (!settings) {
+        return tl::unexpected(settings.error());
+    }
+    MakeCurrent(m_state->context.get());
+    // Without a size, ImGui would read up to a null byte, which the text does not have.
+    if (!settings->empty()) {
+        ImGui::LoadIniSettingsFromMemory(settings->data(), settings->size());
+    }
+    return {};
+}
+
+void ToolShell::ReadLayout(const std::filesystem::path& folder) {
+    debug::Logger& log = *m_state->log;
+    const std::string defaultLayout = "the tools open in the default arrangement: ";
+    if (m_state->framed) {
+        log.Warning(kAuthoringCategory, defaultLayout + std::string(kLayoutFileName) +
+                                            " was not read, because " + std::string(kLateLayout));
+        return;
+    }
+    const std::filesystem::path file = folder / kLayoutFileName;
+    std::error_code error;
+    if (std::filesystem::status(file, error).type() == std::filesystem::file_type::not_found) {
+        return;
+    }
+    const core::Result<std::vector<std::byte>> bytes = platform::ReadFileBytes(file, kMaxLayoutBytes);
+    if (!bytes) {
+        log.Warning(kAuthoringCategory, defaultLayout + bytes.error().message);
+        return;
+    }
+    std::string text(bytes->size(), '\0');
+    std::ranges::transform(*bytes, text.begin(), [](std::byte unit) { return static_cast<char>(unit); });
+    if (const core::Result<void> taken = TakeLayout(text); !taken) {
+        log.Warning(kAuthoringCategory, defaultLayout + std::string(kLayoutFileName) +
+                                            " was left out, because " + taken.error().message);
+        return;
+    }
+    log.Info(kAuthoringCategory, "the tools open in the arrangement of " + std::string(kLayoutFileName));
+}
+
+void ToolShell::WriteLayout(const std::filesystem::path& folder) {
+    const std::string text = LayoutText();
+    const core::Result<void> written =
+        platform::ReplaceFileBytes(folder / kLayoutFileName, std::as_bytes(std::span(text)));
+    if (!written) {
+        m_state->log->Warning(kAuthoringCategory,
+                              "the arrangement of the tools was not kept: " + written.error().message);
+        return;
+    }
+    m_state->log->Info(kAuthoringCategory,
+                       "the arrangement of the tools was kept in " + std::string(kLayoutFileName));
 }
 
 EventUse ToolShell::OnEvent(const platform::Event& event) noexcept {

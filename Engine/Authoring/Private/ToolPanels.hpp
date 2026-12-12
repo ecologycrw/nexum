@@ -12,6 +12,9 @@
 #include "Nexum/Authoring/Panel.hpp"
 #include "Nexum/Core/Result.hpp"
 
+// The handler of a section of the settings of ImGui (imgui_internal.h).
+struct ImGuiSettingsHandler;
+
 namespace nexum::authoring {
 
 // The panels of the shell, the Tools menu with a line for each one and the background with docking where
@@ -28,6 +31,12 @@ public:
 
     // Whether a panel of that name is here and open.
     [[nodiscard]] bool IsOpen(std::string_view name) const noexcept;
+
+    // Adds the section of the panels to the settings of the current context of ImGui, once, before the
+    // context reads or writes them: for each panel, "[Nexum Panel][name]" and then the line "Open=1" or
+    // "Open=0". The context then reads the section with the rest of the arrangement and writes it with the
+    // rest (CA-08 of slice 5). These panels must stay where they are while the context lives.
+    void AddSettingsSection();
 
     // Draws the menu, the background and the open panels in a frame of ImGui. Without an arrangement of the
     // background, it builds the default one first.
@@ -48,6 +57,14 @@ private:
     [[nodiscard]] std::span<Slot> Filled() noexcept { return std::span(m_slots).first(m_count); }
     [[nodiscard]] std::span<const Slot> Filled() const noexcept { return std::span(m_slots).first(m_count); }
     [[nodiscard]] const Slot* Find(std::string_view name) const noexcept;
+    [[nodiscard]] Slot* Find(std::string_view name) noexcept;
+
+    // The functions of the section of the panels, which ImGui calls with these panels as the user data of the
+    // handler.
+    static void* OpenSettingsEntry(ImGuiContext* context, ImGuiSettingsHandler* handler, const char* name);
+    static void ReadSettingsLine(ImGuiContext* context, ImGuiSettingsHandler* handler, void* entry,
+                                 const char* line);
+    static void WriteSettings(ImGuiContext* context, ImGuiSettingsHandler* handler, ImGuiTextBuffer* out);
     [[nodiscard]] bool HasPanelOn(PanelSide side) const noexcept;
 
     void DrawMenu();

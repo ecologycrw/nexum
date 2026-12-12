@@ -2,7 +2,9 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <memory>
+#include <string>
 #include <string_view>
 
 #include "Nexum/Authoring/Panel.hpp"
@@ -32,7 +34,8 @@ enum class EventUse : std::uint8_t {
 //
 // The memory of ImGui is asked through the global new of C++, as the rest of the engine asks it, so the
 // allocation counter of the tests sees it (INV-13). ImGui never writes a file of its own: the shell reads and
-// writes what must be kept, at the moments it chooses, outside the frames (INV-06).
+// writes what must be kept, the arrangement of the windows, at the moments the program chooses, outside the
+// frames (INV-06).
 //
 // ImGui keeps its current context and its memory functions in globals of its own, so a shell is used on the
 // main thread, one at a time. Each function of the shell makes its context the current one before it calls
@@ -42,8 +45,14 @@ public:
     // The most panels a shell holds.
     static constexpr std::size_t kMaxPanels = 32;
 
+    // The name of the file of the arrangement, in the folder that ReadLayout and WriteLayout take.
+    static constexpr std::string_view kLayoutFileName = "authoring-layout.ini";
+    // The largest arrangement the shell reads, in bytes: 1 MiB.
+    static constexpr std::size_t kMaxLayoutBytes = std::size_t{1024} * 1024;
+
     // Creates the context of ImGui and makes it the current one, then writes the mark of the shell in the
-    // log, so the mark is in the bytes of every program that carries the shell (CA-03 of slice 5).
+    // log, so the mark is in the bytes of every program that carries the shell (CA-03 of slice 5). The shell
+    // writes its warnings in `log`, which must outlive it.
     explicit ToolShell(debug::Logger& log);
 
     ToolShell(ToolShell&& other) noexcept;
@@ -64,6 +73,34 @@ public:
     // Whether the shell has an open panel of that name: false for a closed one and for a name it does not
     // have.
     [[nodiscard]] bool IsPanelOpen(std::string_view name) const noexcept;
+
+    // The arrangement of the windows and which panels are open, as a text in UTF-8 (CA-08 of slice 5): a
+    // first line that names the text and its version, the text of the settings of ImGui with a section of the
+    // shell for the panels, and a last line, so a text that was cut shows. It asks for memory, so it is taken
+    // outside the frames, such as after the last one.
+    [[nodiscard]] std::string LayoutText();
+
+    // Takes the arrangement of a text of LayoutText, before the first frame, which then shows it instead of
+    // building the default one. A panel that the text does not name keeps its state, and a name that the
+    // shell does not have is left out. Returns an error with the reason, and changes nothing, for a text
+    // given after the first frame, larger than kMaxLayoutBytes, that is not UTF-8, without the first line of
+    // this version or without the last line (INV-12).
+    [[nodiscard]] core::Result<void> TakeLayout(std::string_view text);
+
+    // Reads the arrangement from the file kLayoutFileName of `folder`, such as the user folder of the program
+    // (platform::UserFolder), and takes it, before the first frame. Without the file, the shell keeps the
+    // default arrangement, and writes nothing in the log. A file that cannot be read, that is larger than
+    // kMaxLayoutBytes or that TakeLayout refuses leaves the default arrangement too, with a warning in the
+    // log with the reason, and so does a reading asked after the first frame, which does not read the file.
+    // It waits for the disk, so it runs before the frames (INV-06).
+    void ReadLayout(const std::filesystem::path& folder);
+
+    // Writes LayoutText to the file kLayoutFileName of `folder`, through a new file next to it that then
+    // takes its place (platform::ReplaceFileBytes), so an interruption never leaves a part of the
+    // arrangement. A writing that fails leaves the file as it was and writes a warning in the log with the
+    // reason: the program goes on as before, and its exit code does not change. It waits for the disk, so it
+    // runs after the last frame (INV-06).
+    void WriteLayout(const std::filesystem::path& folder);
 
     // Gives an event of the window where the shell is drawn to ImGui, before the program sees it, and says
     // who uses it (CA-10 of slice 5). The program gives the shell every event of that window, in order, and
