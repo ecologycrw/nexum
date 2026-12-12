@@ -1,11 +1,14 @@
 #include "Nexum/Authoring/ToolShell.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <memory>
 #include <string_view>
 
 #include <imgui.h>
 
 #include "GuiMemory.hpp"
+#include "InputBridge.hpp"
 #include "Nexum/Core/Assert.hpp"
 
 namespace nexum::authoring {
@@ -19,15 +22,35 @@ constexpr debug::LogCategory kAuthoringCategory{"authoring"};
 // test of the program checks that the player build does not have it (INV-19).
 constexpr std::string_view kShellMark = NEXUM_AUTHORING_SHELL_MARK;
 
+// ImGui needs time to pass between two frames, and counts it in float: a frame that comes at the same moment
+// as the one before counts as the shortest, and a pause longer than the longest counts as the longest.
+constexpr time::Seconds kShortestFrame{1.0e-6};
+constexpr time::Seconds kLongestFrame{3600.0};
+
 // Destroys a context of ImGui, with all the memory it asked for.
 struct DestroyGuiContext {
     void operator()(ImGuiContext* context) const noexcept { ImGui::DestroyContext(context); }
 };
 
+// Makes a context of ImGui the current one, as each function of the shell does before it calls ImGui.
+ImGuiIO& MakeCurrent(ImGuiContext* context) noexcept {
+    NEXUM_ASSERT(context != nullptr);
+    ImGui::SetCurrentContext(context);
+    return ImGui::GetIO();
+}
+
+[[nodiscard]] float FrameSeconds(time::Seconds sincePrevious) noexcept {
+    if (!std::isfinite(sincePrevious.count())) {
+        return static_cast<float>(kShortestFrame.count());
+    }
+    return static_cast<float>(std::clamp(sincePrevious, kShortestFrame, kLongestFrame).count());
+}
+
 } // namespace
 
 struct ToolShell::State {
     std::unique_ptr<ImGuiContext, DestroyGuiContext> context;
+    HeldModifiers modifiers;
 };
 
 ToolShell::ToolShell(debug::Logger& log) : m_state(std::make_unique<State>()) {
@@ -36,18 +59,44 @@ ToolShell::ToolShell(debug::Logger& log) : m_state(std::make_unique<State>()) {
     NEXUM_ASSERT(sameLibrary);
     AskGuiMemoryThroughGlobalNew();
     m_state->context.reset(ImGui::CreateContext());
-    ImGui::SetCurrentContext(m_state->context.get());
+    ImGuiIO& io = MakeCurrent(m_state->context.get());
     // ImGui would write the arrangement of its windows to imgui.ini, in the current folder and during the
     // frames, and its log to imgui_log.txt. The shell keeps the arrangement itself, outside the frames
     // (INV-06), in the user folder of the program.
-    ImGuiIO& io = ImGui::GetIO();
     io.IniFilename = nullptr;
     io.LogFilename = nullptr;
+    // ImGui asks the drawing of the shell for each texture it needs, such as the atlas of its letters,
+    // instead of wanting the atlas built before the first frame: it builds the atlas itself, at the first
+    // frame.
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
     log.Info(kAuthoringCategory, kShellMark);
 }
 
 ToolShell::ToolShell(ToolShell&& other) noexcept = default;
 ToolShell& ToolShell::operator=(ToolShell&& other) noexcept = default;
 ToolShell::~ToolShell() = default;
+
+EventUse ToolShell::OnEvent(const platform::Event& event) noexcept {
+    ImGuiIO& io = MakeCurrent(m_state->context.get());
+    GiveToGui(io, event, m_state->modifiers);
+    return UseOf(io, event);
+}
+
+bool ToolShell::WantsText() const noexcept {
+    return MakeCurrent(m_state->context.get()).WantTextInput;
+}
+
+void ToolShell::BeginFrame(platform::PixelSize targetSize, time::Seconds sincePrevious) noexcept {
+    ImGuiIO& io = MakeCurrent(m_state->context.get());
+    // The pointer comes in pixels of the drawing area, so ImGui draws in pixels too, with a scale of 1.
+    io.DisplaySize = ImVec2{static_cast<float>(targetSize.width), static_cast<float>(targetSize.height)};
+    io.DeltaTime = FrameSeconds(sincePrevious);
+    ImGui::NewFrame();
+}
+
+void ToolShell::EndFrame() noexcept {
+    MakeCurrent(m_state->context.get());
+    ImGui::EndFrame();
+}
 
 } // namespace nexum::authoring
