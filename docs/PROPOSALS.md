@@ -161,6 +161,18 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa (prevenção; analisar na próxima `/retrospectiva`, ou antes se um destino vencido escapar da leitura)
 - Status: aberta
 
+### P-0044: um orquestrador que abre uma sessão por tarefa e traz as decisões ao dono
+- Origem: feedback do dono, na fatia 5, depois da T01 (2026-12-12)
+- Tipo: skill (`.claude/skills/`, uma trava, e a lista dos comandos no `AGENTS.md` e no `CLAUDE.md`)
+- Evidência: o dono escreveu: "Durante todas essas 4 fatias que foram feitas, eu tive experiencia o suficiente pra ver que ficar tendo que abrir sessões a cada tarefa nova, ficar aprovando quando a edicao mexe em travas e etc ... é um saco. Existe alguma forma mais eficiente ? Algo como um Task Orchestrator algo assim que automatize isso ?". Hoje, entre duas tarefas, a IA mostra um cartão, e o dono abre à mão a sessão da tarefa seguinte, para cada tarefa começar com a memória limpa.
+  - **A ideia:** uma sessão coordenadora conversa com o dono e abre, uma de cada vez, uma sessão nova para cada tarefa do `tasks.md`, com a instrução de fazer só aquela tarefa pelo `/implementar` e parar em qualquer decisão do dono.
+  - **Quem faz o quê:** a sessão da tarefa testa, implementa, roda o `verify`, faz o commit e o envia; a coordenadora não grava nada durante as tarefas, confere as provas (o commit, o que mudou, o `verify` e a CI, e não só o resumo que recebe) e, se achar um problema, devolve a correção à mesma sessão da tarefa. O Auto-fix do PR fica com a coordenadora. A memória entre as tarefas continua sendo o repositório (`tasks.md`, notas e commits), e o resumo só avisa.
+  - **As perguntas:** uma decisão do dono faz a sessão da tarefa parar com a pergunta completa em "Bloqueios"; a coordenadora mostra o cartão com as mesmas palavras e leva a resposta de volta, e a sessão da tarefa a grava em "Decisões do dono". A confirmação de cada edição numa trava continua aparecendo na sessão da tarefa.
+  - **Os limites:** o custo é parecido com o de uma sessão aberta à mão por tarefa; as tarefas continuam uma de cada vez (o mesmo build); depois de várias tarefas seguidas sem uma mensagem do dono, o aplicativo pausa a corrente até ele escrever.
+  - **O teste, sem mudar trava:** a partir da T02 da fatia 5, o dono abre uma sessão nova e escreve "Orquestre a fatia 5 a partir da T02: uma sessão por tarefa, uma de cada vez, me trazendo as decisões." A IA recomendou um comando (skill `/orquestrar`), e não um agente, porque os agentes do Claude Code não conversam com o dono nem abrem sessões. O dono respondeu "Sim, registre e atualize a nota".
+- Prioridade sugerida: média (analisar na `/retrospectiva` da fatia 5, com o resultado do teste)
+- Status: aberta
+
 ## Processadas
 
 ### P-0043: o ImGui da fatia 5 como a casca de todas as ferramentas de autoria
