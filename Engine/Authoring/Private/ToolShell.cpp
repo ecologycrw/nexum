@@ -7,6 +7,7 @@
 
 #include <imgui.h>
 
+#include "DrawBridge.hpp"
 #include "GuiMemory.hpp"
 #include "InputBridge.hpp"
 #include "Nexum/Core/Assert.hpp"
@@ -67,8 +68,14 @@ ToolShell::ToolShell(debug::Logger& log) : m_state(std::make_unique<State>()) {
     io.LogFilename = nullptr;
     // ImGui asks the drawing of the shell for each texture it needs, such as the atlas of its letters,
     // instead of wanting the atlas built before the first frame: it builds the atlas itself, at the first
-    // frame.
+    // frame, and makes no texture larger than the store holds.
     io.BackendFlags |= ImGuiBackendFlags_RendererHasTextures;
+    ImGuiPlatformIO& platform = ImGui::GetPlatformIO();
+    platform.Renderer_TextureMaxWidth = static_cast<int>(render::TextureStore::kMaxSide);
+    platform.Renderer_TextureMaxHeight = static_cast<int>(render::TextureStore::kMaxSide);
+    // The overlay takes the vertex offset of each command, so a list of ImGui may pass 65,536 vertices with
+    // indices of 16 bits.
+    io.BackendFlags |= ImGuiBackendFlags_RendererHasVtxOffset;
     log.Info(kAuthoringCategory, kShellMark);
 }
 
@@ -97,6 +104,28 @@ void ToolShell::BeginFrame(platform::PixelSize targetSize, time::Seconds sincePr
 void ToolShell::EndFrame() noexcept {
     MakeCurrent(m_state->context.get());
     ImGui::EndFrame();
+}
+
+core::Result<void> ToolShell::EndFrame(render::TextureStore& textures, render::OverlayList& overlay) {
+    MakeCurrent(m_state->context.get());
+    ImGui::Render();
+    const ImDrawData* const drawData = ImGui::GetDrawData();
+    NEXUM_ASSERT(drawData != nullptr);
+    overlay.Reset();
+    // The textures first, so that each command names the texture of now.
+    core::Result<void> drawn = UpdateGuiTextures(ImGui::GetPlatformIO().Textures, textures);
+    if (drawn) {
+        drawn = FillOverlay(*drawData, textures, overlay);
+    }
+    if (!drawn) {
+        overlay.Reset();
+    }
+    return drawn;
+}
+
+void ToolShell::ReleaseTextures(render::TextureStore& textures) noexcept {
+    MakeCurrent(m_state->context.get());
+    ReleaseGuiTextures(ImGui::GetPlatformIO().Textures, textures);
 }
 
 } // namespace nexum::authoring

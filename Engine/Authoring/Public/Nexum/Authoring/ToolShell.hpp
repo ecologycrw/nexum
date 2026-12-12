@@ -3,9 +3,12 @@
 #include <cstdint>
 #include <memory>
 
+#include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Platform/Application.hpp"
 #include "Nexum/Platform/Window.hpp"
+#include "Nexum/Render/OverlayList.hpp"
+#include "Nexum/Render/TextureStore.hpp"
 #include "Nexum/Time/Seconds.hpp"
 
 namespace nexum::authoring {
@@ -71,8 +74,32 @@ public:
     // panels draw with ImGui (Nexum/Authoring/Gui.hpp). Each BeginFrame is followed by one EndFrame.
     void BeginFrame(platform::PixelSize targetSize, time::Seconds sincePrevious) noexcept;
 
-    // Ends the frame that BeginFrame started.
+    // Ends the frame that BeginFrame started without drawing it: nothing is drawn, and ImGui keeps asking for
+    // its textures.
     void EndFrame() noexcept;
+
+    // Ends the frame that BeginFrame started and fills `overlay`, emptied first, with what ImGui draws, for
+    // the target to draw it over the scene with `textures` (render::OffscreenTarget::DrawScene and
+    // render::WindowTarget::PresentScene) (CA-14 and CA-15 of slice 5):
+    // - the textures ImGui asks for, such as the atlas of its letters, go to `textures`, the store of the
+    //   screen, the same at every frame until ReleaseTextures. A texture is sent again, whole, only when
+    //   ImGui adds letters to it or makes a larger one, so a frame like the one before sends nothing; the old
+    //   texture is released, and a frame already sent to the GPU still draws it. Draw only the overlay of the
+    //   last EndFrame, whose commands name the textures of now;
+    // - the commands keep their order, each with its texture and its clip rectangle cut to the target, and a
+    //   command with nothing inside the target is left out;
+    // - a panel shows a texture of `textures` with the image functions of ImGui
+    // (Nexum/Authoring/GuiTexture.hpp). Returns an error, with the reason, and leaves `overlay` empty, so the
+    // frame draws only the scene, when the store refuses a texture of ImGui, which ImGui asks for again at
+    // the next frame, when a command draws a texture that is not in `textures`, when a panel adds a callback
+    // to the drawing of ImGui, which the overlay cannot hold, and when the overlay is full. After the first
+    // frames, only a frame that sends a texture asks for memory (INV-13).
+    [[nodiscard]] core::Result<void> EndFrame(render::TextureStore& textures, render::OverlayList& overlay);
+
+    // Releases from `textures` every texture that the shell sent there, before the store goes away or the
+    // shell draws with another one; ImGui asks for them again at the next frame drawn. A shell destroyed
+    // without it leaves them in the store until the store is destroyed.
+    void ReleaseTextures(render::TextureStore& textures) noexcept;
 
 private:
     struct State;
