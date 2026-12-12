@@ -3,7 +3,9 @@
 #include <algorithm>
 #include <cmath>
 #include <memory>
+#include <string>
 #include <string_view>
+#include <utility>
 
 #include <imgui.h>
 
@@ -11,6 +13,7 @@
 #include "GuiMemory.hpp"
 #include "InputBridge.hpp"
 #include "Nexum/Core/Assert.hpp"
+#include "ToolPanels.hpp"
 
 namespace nexum::authoring {
 
@@ -49,9 +52,14 @@ ImGuiIO& MakeCurrent(ImGuiContext* context) noexcept {
 
 } // namespace
 
+static_assert(ToolShell::kMaxPanels == ToolPanels::kCapacity);
+
+// The panels come after the context, so they are destroyed before it.
 struct ToolShell::State {
     std::unique_ptr<ImGuiContext, DestroyGuiContext> context;
     HeldModifiers modifiers;
+    ToolPanels panels;
+    bool framed = false;
 };
 
 ToolShell::ToolShell(debug::Logger& log) : m_state(std::make_unique<State>()) {
@@ -66,6 +74,8 @@ ToolShell::ToolShell(debug::Logger& log) : m_state(std::make_unique<State>()) {
     // (INV-06), in the user folder of the program.
     io.IniFilename = nullptr;
     io.LogFilename = nullptr;
+    // The windows of the panels dock on the background of the shell (DrawTools).
+    io.ConfigFlags |= ImGuiConfigFlags_DockingEnable;
     // ImGui asks the drawing of the shell for each texture it needs, such as the atlas of its letters,
     // instead of wanting the atlas built before the first frame: it builds the atlas itself, at the first
     // frame, and makes no texture larger than the store holds.
@@ -83,6 +93,20 @@ ToolShell::ToolShell(ToolShell&& other) noexcept = default;
 ToolShell& ToolShell::operator=(ToolShell&& other) noexcept = default;
 ToolShell::~ToolShell() = default;
 
+core::Result<void> ToolShell::AddPanel(const PanelEntry& entry, std::unique_ptr<Panel> panel) {
+    // The first frame builds the default arrangement with the panels the shell has then.
+    if (m_state->framed) {
+        return core::MakeError(
+            "the panel \"" + std::string(entry.name) +
+            "\" comes after the first frame of the shell, which arranged the panels it had");
+    }
+    return m_state->panels.Add(entry, std::move(panel));
+}
+
+bool ToolShell::IsPanelOpen(std::string_view name) const noexcept {
+    return m_state->panels.IsOpen(name);
+}
+
 EventUse ToolShell::OnEvent(const platform::Event& event) noexcept {
     ImGuiIO& io = MakeCurrent(m_state->context.get());
     GiveToGui(io, event, m_state->modifiers);
@@ -99,6 +123,12 @@ void ToolShell::BeginFrame(platform::PixelSize targetSize, time::Seconds sincePr
     io.DisplaySize = ImVec2{static_cast<float>(targetSize.width), static_cast<float>(targetSize.height)};
     io.DeltaTime = FrameSeconds(sincePrevious);
     ImGui::NewFrame();
+    m_state->framed = true;
+}
+
+void ToolShell::DrawTools() {
+    MakeCurrent(m_state->context.get());
+    m_state->panels.Draw();
 }
 
 void ToolShell::EndFrame() noexcept {

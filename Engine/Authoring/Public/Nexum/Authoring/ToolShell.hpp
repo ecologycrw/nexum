@@ -1,8 +1,11 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <string_view>
 
+#include "Nexum/Authoring/Panel.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Platform/Application.hpp"
@@ -36,6 +39,9 @@ enum class EventUse : std::uint8_t {
 // ImGui. A shell that was moved from is only destroyed or given another shell.
 class ToolShell {
 public:
+    // The most panels a shell holds.
+    static constexpr std::size_t kMaxPanels = 32;
+
     // Creates the context of ImGui and makes it the current one, then writes the mark of the shell in the
     // log, so the mark is in the bytes of every program that carries the shell (CA-03 of slice 5).
     explicit ToolShell(debug::Logger& log);
@@ -44,8 +50,20 @@ public:
     ToolShell& operator=(ToolShell&& other) noexcept;
     ToolShell(const ToolShell&) = delete;
     ToolShell& operator=(const ToolShell&) = delete;
-    // Destroys the context of ImGui, with all the memory it asked for.
+    // Destroys the panels, then the context of ImGui, with all the memory it asked for.
     ~ToolShell();
+
+    // Adds a panel to the shell, open, with its line in the Tools menu and its side in the default
+    // arrangement (CA-07 of slice 5). The shell owns the panel from then on. The panels are added before the
+    // first frame, which builds the default arrangement with them, and the lines of the menu keep the order
+    // in which they were added. Returns an error with the reason, and keeps only the panels it had, for a
+    // name that is empty, outside the rule of PanelEntry or already in the shell, for a text of the menu that
+    // is empty or has "##", for a panel beyond kMaxPanels and for a panel added after the first frame.
+    [[nodiscard]] core::Result<void> AddPanel(const PanelEntry& entry, std::unique_ptr<Panel> panel);
+
+    // Whether the shell has an open panel of that name: false for a closed one and for a name it does not
+    // have.
+    [[nodiscard]] bool IsPanelOpen(std::string_view name) const noexcept;
 
     // Gives an event of the window where the shell is drawn to ImGui, before the program sees it, and says
     // who uses it (CA-10 of slice 5). The program gives the shell every event of that window, in order, and
@@ -73,6 +91,18 @@ public:
     // frame before. ImGui takes the events given since the frame before. Between BeginFrame and EndFrame, the
     // panels draw with ImGui (Nexum/Authoring/Gui.hpp). Each BeginFrame is followed by one EndFrame.
     void BeginFrame(platform::PixelSize targetSize, time::Seconds sincePrevious) noexcept;
+
+    // Draws the tools of the shell in the frame that BeginFrame started, before EndFrame (CA-07 of slice 5):
+    // - the "Ferramentas" (Tools) menu at the top of the target, with a line for each panel, marked while the
+    //   panel is open: choosing a line opens or closes its panel;
+    // - the background with docking, as large as the target under the menu, where the windows of the panels
+    //   dock. Its center stays empty and transparent, so the scene shows through, and the pointer over it
+    //   reaches the program (OnEvent);
+    // - the window of each open panel, which the button of the window closes too.
+    // The first frame that draws the tools without an arrangement builds the default one, with each panel on
+    // the side its entry gives. The panels draw their content here, so they may run the commands of the
+    // program, between its ticks.
+    void DrawTools();
 
     // Ends the frame that BeginFrame started without drawing it: nothing is drawn, and ImGui keeps asking for
     // its textures.

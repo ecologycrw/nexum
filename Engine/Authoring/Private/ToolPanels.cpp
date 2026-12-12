@@ -1,0 +1,185 @@
+#include "ToolPanels.hpp"
+
+#include <algorithm>
+#include <string>
+#include <utility>
+
+#include <imgui.h>
+#include <imgui_internal.h>
+
+#include "Nexum/Core/Assert.hpp"
+
+namespace nexum::authoring {
+
+namespace {
+
+// The menu of the shell, in the language of the people who use the tools (specs/0005-imgui/spec.md).
+constexpr const char* kToolsMenu = "Ferramentas";
+
+// The name of the background with docking, from which ImGui makes its identifier: the same in every version,
+// so a kept arrangement finds it.
+constexpr std::string_view kBackgroundName = "Nexum tools background";
+
+constexpr std::size_t kSideCount = 3;
+
+// How the default arrangement cuts the background, in this order: the left side takes a fifth of the width,
+// the right side a quarter of what is left (another fifth of the width), and the bottom a third of the height
+// of the center. A side without panels is not cut.
+struct SideCut {
+    PanelSide side;
+    ImGuiDir direction;
+    float share;
+};
+
+constexpr std::array<SideCut, kSideCount> kSideCuts{{
+    {.side = PanelSide::Left, .direction = ImGuiDir_Left, .share = 0.2F},
+    {.side = PanelSide::Right, .direction = ImGuiDir_Right, .share = 0.25F},
+    {.side = PanelSide::Bottom, .direction = ImGuiDir_Down, .share = 1.0F / 3.0F},
+}};
+
+[[nodiscard]] constexpr std::size_t SideIndex(PanelSide side) noexcept {
+    return static_cast<std::size_t>(side);
+}
+
+[[nodiscard]] constexpr bool IsAsciiLetterOrDigit(char letter) noexcept {
+    return (letter >= 'a' && letter <= 'z') || (letter >= 'A' && letter <= 'Z') ||
+           (letter >= '0' && letter <= '9');
+}
+
+// The rule of PanelEntry::name: ASCII letters, digits and spaces, not empty and without a space at either
+// end.
+[[nodiscard]] constexpr bool IsPanelName(std::string_view name) noexcept {
+    if (name.empty() || name.front() == ' ' || name.back() == ' ') {
+        return false;
+    }
+    return std::ranges::all_of(name,
+                               [](char letter) { return letter == ' ' || IsAsciiLetterOrDigit(letter); });
+}
+
+[[nodiscard]] std::string Quoted(std::string_view text) {
+    return "\"" + std::string(text) + "\"";
+}
+
+[[nodiscard]] core::Result<void> CheckEntry(const PanelEntry& entry) {
+    if (entry.name.empty()) {
+        return core::MakeError("the name of a panel is empty");
+    }
+    if (!IsPanelName(entry.name)) {
+        return core::MakeError("the name of the panel " + Quoted(entry.name) +
+                               " must be ASCII letters, digits and spaces, without a space at either end");
+    }
+    if (entry.title.empty()) {
+        return core::MakeError("the panel " + Quoted(entry.name) + " has no text for the Tools menu");
+    }
+    if (entry.title.find("##") != std::string_view::npos) {
+        return core::MakeError("the text of the panel " + Quoted(entry.name) +
+                               " has \"##\", which ImGui does not show");
+    }
+    return {};
+}
+
+} // namespace
+
+core::Result<void> ToolPanels::Add(const PanelEntry& entry, std::unique_ptr<Panel> panel) {
+    NEXUM_ASSERT(panel != nullptr);
+    NEXUM_ASSERT(SideIndex(entry.side) < kSideCount);
+    if (core::Result<void> checked = CheckEntry(entry); !checked) {
+        return checked;
+    }
+    if (Find(entry.name) != nullptr) {
+        return core::MakeError("the shell already has a panel named " + Quoted(entry.name));
+    }
+    if (m_count == kCapacity) {
+        return core::MakeError("the shell holds at most " + std::to_string(kCapacity) + " panels, so " +
+                               Quoted(entry.name) + " does not fit");
+    }
+    Slot& slot = m_slots.at(m_count);
+    slot.name = entry.name;
+    slot.menuLine = std::string(entry.title) + "##" + slot.name;
+    slot.windowTitle = std::string(entry.title) + "###" + slot.name;
+    slot.side = entry.side;
+    slot.open = true;
+    slot.panel = std::move(panel);
+    ++m_count;
+    return {};
+}
+
+bool ToolPanels::IsOpen(std::string_view name) const noexcept {
+    const Slot* const slot = Find(name);
+    return slot != nullptr && slot->open;
+}
+
+void ToolPanels::Draw() {
+    // The menu first: it takes the top of the target, and the background is what is left under it.
+    DrawMenu();
+    const ImGuiID background = ImHashStr(kBackgroundName.data(), kBackgroundName.size());
+    if (ImGui::DockBuilderGetNode(background) == nullptr) {
+        BuildDefaultArrangement(background);
+    }
+    // The center is never a place to dock, so it always shows the scene, and with nothing in it, the pointer
+    // over it goes to the program.
+    ImGui::DockSpaceOverViewport(background, ImGui::GetMainViewport(),
+                                 ImGuiDockNodeFlags_PassthruCentralNode |
+                                     ImGuiDockNodeFlags_NoDockingOverCentralNode);
+    DrawWindows();
+}
+
+const ToolPanels::Slot* ToolPanels::Find(std::string_view name) const noexcept {
+    const std::span<const Slot> filled = Filled();
+    const auto found = std::ranges::find_if(filled, [name](const Slot& slot) { return slot.name == name; });
+    return found == filled.end() ? nullptr : &*found;
+}
+
+bool ToolPanels::HasPanelOn(PanelSide side) const noexcept {
+    return std::ranges::any_of(Filled(), [side](const Slot& slot) { return slot.side == side; });
+}
+
+void ToolPanels::DrawMenu() {
+    if (!ImGui::BeginMainMenuBar()) {
+        return;
+    }
+    if (ImGui::BeginMenu(kToolsMenu)) {
+        for (Slot& slot : Filled()) {
+            ImGui::MenuItem(slot.menuLine.c_str(), nullptr, &slot.open);
+        }
+        ImGui::EndMenu();
+    }
+    ImGui::EndMainMenuBar();
+}
+
+// Built by the docking functions of ImGui (imgui_internal.h), before the background is drawn for the first
+// time. Each panel is docked by the identifier of its window, open or not, so a closed panel opens on its
+// side.
+void ToolPanels::BuildDefaultArrangement(ImGuiID background) const {
+    const ImGuiViewport* const viewport = ImGui::GetMainViewport();
+    ImGui::DockBuilderAddNode(background, ImGuiDockNodeFlags_DockSpace);
+    ImGui::DockBuilderSetNodePos(background, viewport->WorkPos);
+    ImGui::DockBuilderSetNodeSize(background, viewport->WorkSize);
+    std::array<ImGuiID, kSideCount> sides{};
+    ImGuiID center = background;
+    for (const SideCut& cut : kSideCuts) {
+        if (HasPanelOn(cut.side)) {
+            sides.at(SideIndex(cut.side)) =
+                ImGui::DockBuilderSplitNode(center, cut.direction, cut.share, nullptr, &center);
+        }
+    }
+    for (const Slot& slot : Filled()) {
+        ImGui::DockBuilderDockWindow(slot.windowTitle.c_str(), sides.at(SideIndex(slot.side)));
+    }
+    ImGui::DockBuilderFinish(background);
+}
+
+void ToolPanels::DrawWindows() {
+    for (Slot& slot : Filled()) {
+        if (!slot.open) {
+            continue;
+        }
+        // Begin says whether the window is seen: a panel in a tab that is not chosen is not drawn.
+        if (ImGui::Begin(slot.windowTitle.c_str(), &slot.open)) {
+            slot.panel->Draw();
+        }
+        ImGui::End();
+    }
+}
+
+} // namespace nexum::authoring

@@ -1,0 +1,61 @@
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <memory>
+#include <span>
+#include <string>
+#include <string_view>
+
+#include <imgui.h>
+
+#include "Nexum/Authoring/Panel.hpp"
+#include "Nexum/Core/Result.hpp"
+
+namespace nexum::authoring {
+
+// The panels of the shell, the Tools menu with a line for each one and the background with docking where
+// their windows go (CA-07 of slice 5). It holds a fixed number of panels: adding one asks for the memory of
+// its texts once, and drawing them asks for none of its own (INV-13). It calls ImGui, so the shell makes its
+// context the current one first.
+class ToolPanels {
+public:
+    static constexpr std::size_t kCapacity = 32;
+
+    // Adds a panel, open. Returns an error with the reason, and changes nothing, when the entry breaks the
+    // rules of PanelEntry, when a panel of that name is already here and when the panels are full.
+    [[nodiscard]] core::Result<void> Add(const PanelEntry& entry, std::unique_ptr<Panel> panel);
+
+    // Whether a panel of that name is here and open.
+    [[nodiscard]] bool IsOpen(std::string_view name) const noexcept;
+
+    // Draws the menu, the background and the open panels in a frame of ImGui. Without an arrangement of the
+    // background, it builds the default one first.
+    void Draw();
+
+private:
+    struct Slot {
+        std::string name;
+        // The text of the menu, then "##" and the name, so each line has an identifier of its own.
+        std::string menuLine;
+        // The text of the menu, then "###" and the name, so the window keeps the identifier of the name.
+        std::string windowTitle;
+        PanelSide side = PanelSide::Left;
+        bool open = true;
+        std::unique_ptr<Panel> panel;
+    };
+
+    [[nodiscard]] std::span<Slot> Filled() noexcept { return std::span(m_slots).first(m_count); }
+    [[nodiscard]] std::span<const Slot> Filled() const noexcept { return std::span(m_slots).first(m_count); }
+    [[nodiscard]] const Slot* Find(std::string_view name) const noexcept;
+    [[nodiscard]] bool HasPanelOn(PanelSide side) const noexcept;
+
+    void DrawMenu();
+    void BuildDefaultArrangement(ImGuiID background) const;
+    void DrawWindows();
+
+    std::array<Slot, kCapacity> m_slots;
+    std::size_t m_count = 0;
+};
+
+} // namespace nexum::authoring
