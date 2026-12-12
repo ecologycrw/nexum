@@ -1,6 +1,6 @@
-# The device, texture, mesh, target and scene tests use the real graphics card: a hardware one on the developer's
-# computer and a software one on the CI machines (specs/0000-fundacao/plan.md). The draw list, scene list, overlay
-# list, frame statistics and test card tests need no GPU.
+# The device, texture, mesh, target, scene and overlay drawing tests use the real graphics card: a hardware one on the
+# developer's computer and a software one on the CI machines (specs/0000-fundacao/plan.md). The draw list, scene
+# list, overlay list, frame statistics and test card tests need no GPU.
 nexum_add_tests(nexum_render_tests
     SOURCES
         DrawListTest.cpp
@@ -9,6 +9,7 @@ nexum_add_tests(nexum_render_tests
         GpuDeviceTest.cpp
         MeshStoreTest.cpp
         OffscreenTargetTest.cpp
+        OverlayDrawTest.cpp
         OverlayListTest.cpp
         SceneDrawTest.cpp
         SceneListTest.cpp
@@ -21,9 +22,10 @@ nexum_add_tests(nexum_render_tests
 # the preset, apart from the definition of the module.
 target_compile_definitions(nexum_render_tests PRIVATE NEXUM_RENDER_TESTS_AUTHORING=$<BOOL:${NEXUM_AUTHORING}>)
 
-# CA-05 of slice 5: filling a full overlay list again for a new frame asks for no memory. It is a test program of its
-# own, because the allocation counter replaces the global allocation functions of C++ for the whole program that
-# links it (tests/architecture/frame_allocations).
+# CA-05 of slice 5: filling a full overlay list again for a new frame asks for no memory, and drawing it over a scene
+# does not either, after the first frame with it, on the graphics card. It is a test program of its own, because the
+# allocation counter replaces the global allocation functions of C++ for the whole program that links it
+# (tests/architecture/frame_allocations).
 nexum_add_tests(nexum_render_allocation_tests
     SOURCES OverlayListAllocationTest.cpp
     DEPS Nexum::Render nexum_test_allocation_counter)

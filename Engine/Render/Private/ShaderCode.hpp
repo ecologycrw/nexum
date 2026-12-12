@@ -23,4 +23,9 @@ struct ShaderCode {
 // that the device accepts, in the order SPIR-V, DXIL and MSL. Nothing when the device accepts none of them.
 [[nodiscard]] std::optional<ShaderCode> ModelShader(ShaderStage stage, SDL_GPUShaderFormat accepted) noexcept;
 
+// The shaders that draw the overlay (Private/Shaders/Overlay.vert.hlsl and Overlay.frag.hlsl), chosen in the
+// same order.
+[[nodiscard]] std::optional<ShaderCode> OverlayShader(ShaderStage stage,
+                                                      SDL_GPUShaderFormat accepted) noexcept;
+
 } // namespace nexum::render

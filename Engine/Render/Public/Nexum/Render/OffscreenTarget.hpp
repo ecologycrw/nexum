@@ -11,6 +11,7 @@
 #include "Nexum/Render/FrameStats.hpp"
 #include "Nexum/Render/GpuDevice.hpp"
 #include "Nexum/Render/MeshStore.hpp"
+#include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/SceneList.hpp"
 #include "Nexum/Render/TextureStore.hpp"
 
@@ -47,9 +48,9 @@ public:
 
     [[nodiscard]] TargetSize Size() const noexcept;
 
-    // What the last frame sent to the GPU asked of it: the counts of its scene, or 0 for a clear and for a
-    // frame of copies (FrameStats). A frame that was refused does not change them. In the player build, they
-    // are always 0 (kFrameStatsEnabled).
+    // What the last frame sent to the GPU asked of it: the counts of its scene and of its overlay, or 0 for a
+    // clear and for a frame of copies (FrameStats). A frame that was refused does not change them. In the
+    // player build, they are always 0 (kFrameStatsEnabled).
     [[nodiscard]] FrameStats LastFrameStats() const noexcept;
 
     // Fills the whole image with one color. It counts as a frame for kFramesInFlight.
@@ -71,6 +72,18 @@ public:
     // other scenes never do (INV-13), and they may wait for the GPU (kFramesInFlight).
     [[nodiscard]] core::Result<void> DrawScene(const SceneList& list, const MeshStore& meshes,
                                                const TextureStore& textures);
+
+    // Draws a frame of 3D as above, and then, in the same frame, the overlay over it, with no depth: the
+    // commands in their order, each with its texture (the linear filter, clamped to the edges) times the
+    // color of each vertex, mixed by their alpha with what the target has, only inside its clip rectangle cut
+    // to the target, and without changing the alpha of the target. The textures of the overlay come from
+    // `textures`, as those of the scene. Nothing is drawn when the scene is refused or a command draws a
+    // texture that is not in `textures`. An empty overlay draws only the scene. The first frame with an
+    // overlay that has commands makes its pipeline and its buffers of the GPU, with room for a full list, and
+    // asks for memory; the others do not ask for more (INV-13), and they may wait for the GPU
+    // (kFramesInFlight).
+    [[nodiscard]] core::Result<void> DrawScene(const SceneList& list, const MeshStore& meshes,
+                                               const TextureStore& textures, const OverlayList& overlay);
 
     // Waits for the GPU and copies the image back, with the pixels of everything drawn before.
     [[nodiscard]] core::Result<core::Image> ReadImage();

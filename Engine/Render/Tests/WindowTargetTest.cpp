@@ -13,6 +13,7 @@
 #include "Nexum/Render/FrameStats.hpp"
 #include "Nexum/Render/GpuDevice.hpp"
 #include "Nexum/Render/MeshStore.hpp"
+#include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/SceneList.hpp"
 #include "Nexum/Render/TextureStore.hpp"
 #include "Nexum/Render/WindowTarget.hpp"
@@ -33,6 +34,10 @@ using nexum::render::GpuDeviceOptions;
 using nexum::render::MeshDraw;
 using nexum::render::MeshStore;
 using nexum::render::MeshVertex;
+using nexum::render::OverlayCommand;
+using nexum::render::OverlayIndex;
+using nexum::render::OverlayList;
+using nexum::render::OverlayVertex;
 using nexum::render::PaletteBone;
 using nexum::render::SceneList;
 using nexum::render::TextureSize;
@@ -213,5 +218,66 @@ TEST_CASE("[0004-CA-15] a window shows scenes of 3D at the size it has, and refu
     const auto refused = target->PresentScene(list, *meshes, *textures);
     REQUIRE_FALSE(refused.has_value());
     CHECK(refused.error().message == "the scene draws a mesh that is not in the store");
+    CHECK(target->LastFrameStats() == expected);
+}
+
+TEST_CASE("[0005-CA-05] a window shows a scene with an overlay, and refuses an overlay with a texture that "
+          "is gone") {
+    auto video = VideoSystem::Start();
+    REQUIRE_MESSAGE(video.has_value(), (video ? "" : video.error().message));
+    auto device = GpuDevice::Create(*video, GpuDeviceOptions{});
+    REQUIRE_MESSAGE(device.has_value(), (device ? "" : device.error().message));
+    auto window =
+        Window::Open(*video, WindowOptions{.title = "Nexum GPU overlay test", .width = 320, .height = 240});
+    REQUIRE_MESSAGE(window.has_value(), (window ? "" : window.error().message));
+    auto meshes = MeshStore::Create(*device, 1);
+    REQUIRE(meshes.has_value());
+    auto textures = TextureStore::Create(*device, 1);
+    REQUIRE(textures.has_value());
+    auto target = WindowTarget::Claim(*device, *window);
+    REQUIRE_MESSAGE(target.has_value(), (target ? "" : target.error().message));
+
+    const auto texture = textures->Upload(Image(1, 1, Rgba8{.r = 255, .g = 255, .b = 255, .a = 255}));
+    REQUIRE_MESSAGE(texture.has_value(), (texture ? "" : texture.error().message));
+    // A square of two triangles in the top-left corner of the window, half transparent.
+    constexpr Rgba8 kColor{.r = 200, .g = 120, .b = 40, .a = 160};
+    const std::array<OverlayVertex, 4> corners{
+        OverlayVertex{.position = Vec2{10.0F, 10.0F}, .uv = Vec2{0.0F, 0.0F}, .color = kColor},
+        OverlayVertex{.position = Vec2{60.0F, 10.0F}, .uv = Vec2{1.0F, 0.0F}, .color = kColor},
+        OverlayVertex{.position = Vec2{60.0F, 60.0F}, .uv = Vec2{1.0F, 1.0F}, .color = kColor},
+        OverlayVertex{.position = Vec2{10.0F, 60.0F}, .uv = Vec2{0.0F, 1.0F}, .color = kColor}};
+    const std::array<OverlayIndex, 6> indices{0, 1, 2, 0, 2, 3};
+    OverlayList overlay;
+    REQUIRE(overlay.AddVertices(corners).has_value());
+    REQUIRE(overlay.AddIndices(indices).has_value());
+    REQUIRE(overlay
+                .AddCommand(OverlayCommand{.texture = *texture,
+                                           .clip = {.x = 0, .y = 0, .width = 320, .height = 240},
+                                           .firstIndex = 0,
+                                           .indexCount = 6,
+                                           .vertexOffset = 0})
+                .has_value());
+    const SceneList list(Rgba8{.r = 0, .g = 0, .b = 64, .a = 255});
+
+    // In the development build, each frame counts the one command of the overlay; the player build counts
+    // nothing.
+    const FrameStats expected =
+        nexum::render::kFrameStatsEnabled
+            ? FrameStats{.samplers = 1, .draws = 1, .triangles = 2, .pipelineChanges = 1}
+            : FrameStats{};
+    constexpr int kFrames = 3;
+    for (int frame = 0; frame < kFrames; ++frame) {
+        CAPTURE(frame);
+        const auto outcome = target->PresentScene(list, *meshes, *textures, overlay);
+        REQUIRE_MESSAGE(outcome.has_value(), (outcome ? "" : outcome.error().message));
+        CHECK(*outcome == FrameOutcome::Shown);
+        CHECK(target->LastFrameStats() == expected);
+    }
+
+    // A refused overlay draws nothing, and changes nothing of the counts.
+    REQUIRE(textures->Release(*texture));
+    const auto refused = target->PresentScene(list, *meshes, *textures, overlay);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().message == "the overlay draws a texture that is not in the store");
     CHECK(target->LastFrameStats() == expected);
 }

@@ -9,6 +9,7 @@
 #include "DrawRecording.hpp"
 #include "GpuColor.hpp"
 #include "GpuDeviceAccess.hpp"
+#include "OverlayPass.hpp"
 #include "ScenePass.hpp"
 
 namespace nexum::render {
@@ -62,6 +63,8 @@ struct WindowTarget::State {
     SDL_Window* window = nullptr;
     // Made by the first scene, in the format of the image of the window.
     std::optional<ScenePass> scene;
+    // Made by the first frame with an overlay that has commands, in the same format.
+    std::optional<OverlayPass> overlay;
     // What the last frame sent to the window asked of the GPU.
     FrameStats lastFrame;
 
@@ -76,13 +79,22 @@ struct WindowTarget::State {
         }
     }
 
+    // The format of the image of the window.
+    [[nodiscard]] core::Result<SDL_GPUTextureFormat> ImageFormat() const {
+        const SDL_GPUTextureFormat format = SDL_GetGPUSwapchainTextureFormat(device, window);
+        if (format == SDL_GPU_TEXTUREFORMAT_INVALID) {
+            return tl::unexpected(SdlFailure("could not get the format of the window's image"));
+        }
+        return format;
+    }
+
     // What the scenes need, made by the first one with the size the window has then, and the pipelines that
     // this list needs.
     [[nodiscard]] core::Result<ScenePass*> PrepareScene(const SceneList& list) {
         if (!scene) {
-            const SDL_GPUTextureFormat format = SDL_GetGPUSwapchainTextureFormat(device, window);
-            if (format == SDL_GPU_TEXTUREFORMAT_INVALID) {
-                return tl::unexpected(SdlFailure("could not get the format of the window's image"));
+            const auto format = ImageFormat();
+            if (!format) {
+                return tl::unexpected(format.error());
             }
             int width = 0;
             int height = 0;
@@ -92,7 +104,7 @@ struct WindowTarget::State {
             // A minimized window may give 0: FitDepth gives the depth its size once the window has an image.
             const TextureSize size{.width = static_cast<Uint32>(std::max(width, 1)),
                                    .height = static_cast<Uint32>(std::max(height, 1))};
-            auto made = ScenePass::Create(device, format, size);
+            auto made = ScenePass::Create(device, *format, size);
             if (!made) {
                 return tl::unexpected(made.error());
             }
@@ -102,6 +114,73 @@ struct WindowTarget::State {
             return tl::unexpected(prepared.error());
         }
         return &*scene;
+    }
+
+    // What the overlays need, made by the first one with commands; nothing for a frame without them.
+    [[nodiscard]] core::Result<const OverlayPass*> PrepareOverlay(const OverlayList* list) {
+        if (!HasCommands(list)) {
+            return static_cast<const OverlayPass*>(nullptr);
+        }
+        if (!overlay) {
+            const auto format = ImageFormat();
+            if (!format) {
+                return tl::unexpected(format.error());
+            }
+            auto made = OverlayPass::Create(device, *format);
+            if (!made) {
+                return tl::unexpected(made.error());
+            }
+            overlay.emplace(std::move(*made));
+        }
+        return &*overlay;
+    }
+
+    // A frame of 3D, and the overlay over it when it has commands: nothing is drawn when one of them is
+    // refused.
+    [[nodiscard]] core::Result<FrameOutcome> PresentScene(const SceneList& list, const MeshStore& meshes,
+                                                          const TextureStore& textures,
+                                                          const OverlayList* overlayList) {
+        if (auto valid = CheckScene(device, list, meshes, textures); !valid) {
+            return tl::unexpected(valid.error());
+        }
+        if (auto valid = CheckOverlay(overlayList, textures); !valid) {
+            return tl::unexpected(valid.error());
+        }
+        const auto preparedScene = PrepareScene(list);
+        if (!preparedScene) {
+            return tl::unexpected(preparedScene.error());
+        }
+        const auto preparedOverlay = PrepareOverlay(overlayList);
+        if (!preparedOverlay) {
+            return tl::unexpected(preparedOverlay.error());
+        }
+        ScenePass& scenePass = **preparedScene;
+        const OverlayPass* const overlayPass = *preparedOverlay;
+        FrameStats stats;
+        auto outcome =
+            PresentFrame(device, window,
+                         [&](SDL_GPUCommandBuffer* commands, SDL_GPUTexture* screen,
+                             TextureSize size) -> core::Result<void> {
+                             if (auto fitted = scenePass.FitDepth(size); !fitted) {
+                                 return fitted;
+                             }
+                             const auto drawn = scenePass.Record(commands, screen, list, meshes, textures);
+                             if (!drawn) {
+                                 return tl::unexpected(drawn.error());
+                             }
+                             stats = *drawn;
+                             if (overlayPass == nullptr) {
+                                 return {};
+                             }
+                             const auto over =
+                                 overlayPass->Record(commands, screen, size, *overlayList, textures);
+                             if (!over) {
+                                 return tl::unexpected(over.error());
+                             }
+                             stats += *over;
+                             return {};
+                         });
+        return Keep(std::move(outcome), stats);
     }
 
     // Keeps what a frame that was not refused asked of the GPU: nothing when the window skipped it.
@@ -166,29 +245,13 @@ core::Result<FrameOutcome> WindowTarget::Present(const DrawList& list, const Tex
 
 core::Result<FrameOutcome> WindowTarget::PresentScene(const SceneList& list, const MeshStore& meshes,
                                                       const TextureStore& textures) {
-    if (auto valid = CheckScene(m_state->device, list, meshes, textures); !valid) {
-        return tl::unexpected(valid.error());
-    }
-    const auto prepared = m_state->PrepareScene(list);
-    if (!prepared) {
-        return tl::unexpected(prepared.error());
-    }
-    ScenePass& scene = **prepared;
-    FrameStats stats;
-    auto outcome = PresentFrame(
-        m_state->device, m_state->window,
-        [&](SDL_GPUCommandBuffer* commands, SDL_GPUTexture* screen, TextureSize size) -> core::Result<void> {
-            if (auto fitted = scene.FitDepth(size); !fitted) {
-                return fitted;
-            }
-            auto drawn = scene.Record(commands, screen, list, meshes, textures);
-            if (!drawn) {
-                return tl::unexpected(drawn.error());
-            }
-            stats = *drawn;
-            return {};
-        });
-    return m_state->Keep(std::move(outcome), stats);
+    return m_state->PresentScene(list, meshes, textures, nullptr);
+}
+
+core::Result<FrameOutcome> WindowTarget::PresentScene(const SceneList& list, const MeshStore& meshes,
+                                                      const TextureStore& textures,
+                                                      const OverlayList& overlay) {
+    return m_state->PresentScene(list, meshes, textures, &overlay);
 }
 
 } // namespace nexum::render

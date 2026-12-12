@@ -12,6 +12,7 @@ nexum_add_library(nexum_render
         Private/MeshStore.cpp
         Private/OffscreenTarget.cpp
         Private/OverlayList.cpp
+        Private/OverlayPass.cpp
         Private/PipelineCache.cpp
         Private/SceneList.cpp
         Private/ScenePass.cpp

@@ -10,6 +10,7 @@
 #include "Nexum/Render/FrameStats.hpp"
 #include "Nexum/Render/GpuDevice.hpp"
 #include "Nexum/Render/MeshStore.hpp"
+#include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/SceneList.hpp"
 #include "Nexum/Render/TextureStore.hpp"
 
@@ -34,9 +35,9 @@ public:
     WindowTarget& operator=(const WindowTarget&) = delete;
     ~WindowTarget();
 
-    // What the last frame sent to the window asked of the GPU: the counts of its scene, or 0 for a clear, for
-    // a frame of copies and for a frame the window skipped (FrameStats). A frame that was refused does not
-    // change them. In the player build, they are always 0 (kFrameStatsEnabled).
+    // What the last frame sent to the window asked of the GPU: the counts of its scene and of its overlay, or
+    // 0 for a clear, for a frame of copies and for a frame the window skipped (FrameStats). A frame that was
+    // refused does not change them. In the player build, they are always 0 (kFrameStatsEnabled).
     [[nodiscard]] FrameStats LastFrameStats() const noexcept;
 
     // The size in pixels of the depth of the scenes: that of the image of the window when the last scene was
@@ -62,6 +63,15 @@ public:
     // (INV-13).
     [[nodiscard]] core::Result<FrameOutcome> PresentScene(const SceneList& list, const MeshStore& meshes,
                                                           const TextureStore& textures);
+
+    // Draws a frame of 3D with the overlay over it and shows it, as OffscreenTarget::DrawScene draws one with
+    // an overlay, at the pixel size the window has now. Nothing is drawn when the scene is refused or a
+    // command draws a texture that is not in `textures`. The first frame with an overlay that has commands
+    // makes its pipeline and its buffers of the GPU, and asks for memory; the others do not ask for more
+    // (INV-13).
+    [[nodiscard]] core::Result<FrameOutcome> PresentScene(const SceneList& list, const MeshStore& meshes,
+                                                          const TextureStore& textures,
+                                                          const OverlayList& overlay);
 
 private:
     struct State;

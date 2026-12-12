@@ -14,6 +14,7 @@
 #include "GpuColor.hpp"
 #include "GpuDeviceAccess.hpp"
 #include "GpuResources.hpp"
+#include "OverlayPass.hpp"
 #include "ScenePass.hpp"
 
 namespace nexum::render {
@@ -113,6 +114,8 @@ struct OffscreenTarget::State {
     std::size_t nextFrame = 0;
     // Made by the first scene.
     std::optional<ScenePass> scene;
+    // Made by the first frame with an overlay that has commands.
+    std::optional<OverlayPass> overlay;
     // What the last frame sent to the GPU asked of it.
     FrameStats lastFrame;
 
@@ -133,6 +136,65 @@ struct OffscreenTarget::State {
             return tl::unexpected(prepared.error());
         }
         return &*scene;
+    }
+
+    // What the overlays need, made by the first one with commands; nothing for a frame without them.
+    [[nodiscard]] core::Result<const OverlayPass*> PrepareOverlay(const OverlayList* list) {
+        if (!HasCommands(list)) {
+            return static_cast<const OverlayPass*>(nullptr);
+        }
+        if (!overlay) {
+            auto made = OverlayPass::Create(device, kColorFormat);
+            if (!made) {
+                return tl::unexpected(made.error());
+            }
+            overlay.emplace(std::move(*made));
+        }
+        return &*overlay;
+    }
+
+    // A frame of 3D, and the overlay over it when it has commands: nothing is drawn when one of them is
+    // refused.
+    [[nodiscard]] core::Result<void> DrawScene(const SceneList& list, const MeshStore& meshes,
+                                               const TextureStore& textures, const OverlayList* overlayList) {
+        if (auto valid = CheckScene(device, list, meshes, textures); !valid) {
+            return valid;
+        }
+        if (auto valid = CheckOverlay(overlayList, textures); !valid) {
+            return valid;
+        }
+        const auto scenePass = PrepareScene(list);
+        if (!scenePass) {
+            return tl::unexpected(scenePass.error());
+        }
+        const auto overlayPass = PrepareOverlay(overlayList);
+        if (!overlayPass) {
+            return tl::unexpected(overlayPass.error());
+        }
+        if (auto turn = WaitForTurn(); !turn) {
+            return turn;
+        }
+        SDL_GPUCommandBuffer* const commands = SDL_AcquireGPUCommandBuffer(device);
+        if (commands == nullptr) {
+            return tl::unexpected(SdlFailure("could not start the GPU commands"));
+        }
+        auto drawn = (*scenePass)->Record(commands, texture.get(), list, meshes, textures);
+        if (drawn && *overlayPass != nullptr) {
+            const auto over =
+                (*overlayPass)
+                    ->Record(commands, texture.get(), TextureSize{.width = size.width, .height = size.height},
+                             *overlayList, textures);
+            if (over) {
+                *drawn += *over;
+            } else {
+                drawn = tl::unexpected(over.error());
+            }
+        }
+        if (!drawn) {
+            SDL_CancelGPUCommandBuffer(commands);
+            return tl::unexpected(drawn.error());
+        }
+        return SubmitFrame(commands, "could not submit the scene", *drawn);
     }
 
     // Sends the commands of a frame to the GPU, keeps their fence for the frame that comes kFramesInFlight
@@ -223,26 +285,12 @@ core::Result<void> OffscreenTarget::Draw(const DrawList& list, const TextureStor
 
 core::Result<void> OffscreenTarget::DrawScene(const SceneList& list, const MeshStore& meshes,
                                               const TextureStore& textures) {
-    if (auto valid = CheckScene(m_state->device, list, meshes, textures); !valid) {
-        return valid;
-    }
-    const auto scene = m_state->PrepareScene(list);
-    if (!scene) {
-        return tl::unexpected(scene.error());
-    }
-    if (auto turn = m_state->WaitForTurn(); !turn) {
-        return turn;
-    }
-    SDL_GPUCommandBuffer* const commands = SDL_AcquireGPUCommandBuffer(m_state->device);
-    if (commands == nullptr) {
-        return tl::unexpected(SdlFailure("could not start the GPU commands"));
-    }
-    const auto drawn = (*scene)->Record(commands, m_state->texture.get(), list, meshes, textures);
-    if (!drawn) {
-        SDL_CancelGPUCommandBuffer(commands);
-        return tl::unexpected(drawn.error());
-    }
-    return m_state->SubmitFrame(commands, "could not submit the scene", *drawn);
+    return m_state->DrawScene(list, meshes, textures, nullptr);
+}
+
+core::Result<void> OffscreenTarget::DrawScene(const SceneList& list, const MeshStore& meshes,
+                                              const TextureStore& textures, const OverlayList& overlay) {
+    return m_state->DrawScene(list, meshes, textures, &overlay);
 }
 
 core::Result<core::Image> OffscreenTarget::ReadImage() {
