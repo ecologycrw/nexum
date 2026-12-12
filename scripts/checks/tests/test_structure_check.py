@@ -6,6 +6,7 @@ from support import TempRepositoryTest
 from nexum_checks import structure_check
 
 CORE = "Engine/Core"
+AUTHORING = "Engine/Authoring"
 GAME = "Games/MuOnline"
 TOOL = "Games/MuOnline/Tools/MuImport"
 ROOT_TOOL = "Tools/Importer"
@@ -269,6 +270,65 @@ class StructureCheckTests(TempRepositoryTest):
 
     def message_list(self, findings: list) -> list[str]:
         return [str(finding) for finding in findings]
+
+    def authoring_build(self, block: str) -> list[str]:
+        self.module(AUTHORING, "Nexum/Authoring", "Gui")
+        self.write("CMakeLists.txt", f"add_subdirectory({CORE})\n{block}")
+        return self.message_list(structure_check.run(self.root))
+
+    def test_the_authoring_module_enters_the_build_only_inside_the_authoring_block(self) -> None:
+        """[0005-CA-02] Engine/Authoring, the owner of ImGui, exists only in the development build (ADR 0049)."""
+        accepted = (
+            f"if(NEXUM_AUTHORING)\n  add_subdirectory({AUTHORING})\nendif()\n",
+            f'IF( NEXUM_AUTHORING ) # the shell of the tools\n  if(WIN32)\n  endif()\n  add_subdirectory("{AUTHORING}")\n'
+            "ENDIF()\n",
+            f"if(NEXUM_AUTHORING)\nendif()\nif(NEXUM_AUTHORING)\n  add_subdirectory( {AUTHORING} )\nendif()\n",
+        )
+        for block in accepted:
+            with self.subTest(block=block):
+                self.assertEqual(self.authoring_build(block), [])
+        refused = (
+            f"add_subdirectory({AUTHORING})\n",
+            f"add_subdirectory({AUTHORING})\nif(NEXUM_AUTHORING)\nendif()\n",
+            f"if(NEXUM_AUTHORING)\nendif()\nadd_subdirectory({AUTHORING})\n",
+            f"if(NEXUM_AUTHORING)\nelse()\n  add_subdirectory({AUTHORING})\nendif()\n",
+            f"if(NEXUM_AUTHORING)\nelseif(WIN32)\n  add_subdirectory({AUTHORING})\nendif()\n",
+            f"if(NOT NEXUM_AUTHORING)\n  add_subdirectory({AUTHORING})\nendif()\n",
+            f"if(NEXUM_PROFILER)\n  add_subdirectory({AUTHORING})\nendif()\n",
+            f"if(NEXUM_AUTHORING)\n  add_subdirectory({AUTHORING})\nendif()\nadd_subdirectory({AUTHORING})\n",
+        )
+        for block in refused:
+            with self.subTest(block=block):
+                self.assertEqual(self.authoring_build(block),
+                                 [f"[structure] {AUTHORING}: the module enters the build outside the if(NEXUM_AUTHORING) "
+                                  "block: it exists only in the development build (INV-19, ADR 0049)"])
+        self.assertEqual(self.authoring_build(""),
+                         [f"[structure] {AUTHORING}: the module is not added to the top-level CMakeLists.txt"])
+
+    def test_the_authoring_block_is_read_by_the_rules_of_the_cmake_language(self) -> None:
+        """[0005-CA-02] A '#' inside quotes does not hide the end of the block, a bracket comment over several lines
+        hides the commands inside it, and an endif() inside a bracket argument is text."""
+        self.assertEqual(
+            self.authoring_build(f'if(NEXUM_AUTHORING)\n  message(STATUS "tools # shell") endif()\n'
+                                 f"add_subdirectory({AUTHORING})\n"),
+            [f"[structure] {AUTHORING}: the module enters the build outside the if(NEXUM_AUTHORING) block: it exists "
+             "only in the development build (INV-19, ADR 0049)"])
+        self.assertEqual(
+            self.authoring_build(f"#[[ the shell, before the ADR 0049:\nadd_subdirectory({AUTHORING})\n]]\n"
+                                 f"if(NEXUM_AUTHORING)\n  add_subdirectory({AUTHORING})\nendif()\n"),
+            [])
+        self.assertEqual(
+            self.authoring_build(f"if(NEXUM_AUTHORING)\n  set(text [[endif()]])\n  add_subdirectory({AUTHORING})\n"
+                                 "endif()\n"),
+            [])
+
+    def test_the_other_engine_modules_may_enter_the_build_outside_the_authoring_block(self) -> None:
+        """[0005-CA-02] Only Engine/Authoring is kept out of the player build; the rest of the engine enters it."""
+        self.module("Engine/Debug", "Nexum/Debug", "Log")
+        self.assertEqual(
+            self.authoring_build(f"add_subdirectory(Engine/Debug)\nif(NEXUM_AUTHORING)\n  add_subdirectory({AUTHORING})\n"
+                                 "endif()\n"),
+            [])
 
     def test_a_module_must_be_added_to_the_build(self) -> None:
         self.write("CMakeLists.txt", "")
