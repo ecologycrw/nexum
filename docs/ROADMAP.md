@@ -24,7 +24,7 @@
 
 ## Agora
 
-Nenhuma fatia em andamento. A próxima é a fatia 5, o ImGui no modo de autoria, que começa pelo `/planejar`.
+- **Fatia 5, o ImGui e a casca das ferramentas de autoria** (M1): [spec](../specs/0005-imgui/spec.md), aprovada em 2026-12-12. O visualizador ganha janelas acopláveis, com o menu "Ferramentas", a lista de modelos com busca, as animações e os controles no mouse e o painel Inspetor. Por baixo, nasce o `Engine/Authoring`, só no build de desenvolvimento, com o ImGui (o ADR 0049, a escrever) e a casca de todas as ferramentas ([P-0043](PROPOSALS.md)). Ela começa pelo `verify` que confere também os avisos do Linux ([P-0040](PROPOSALS.md)).
 
 ## Próximas
 
