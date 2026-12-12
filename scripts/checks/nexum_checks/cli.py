@@ -9,7 +9,15 @@ import argparse
 from collections.abc import Callable, Sequence
 from pathlib import Path
 
-from . import architecture_check, cpp_rules_check, docs_check, pr_summary, structure_check, terms_check
+from . import (
+    architecture_check,
+    cmake_scripts_check,
+    cpp_rules_check,
+    docs_check,
+    pr_summary,
+    structure_check,
+    terms_check,
+)
 from .findings import Finding
 from .repository import MARKER_FILE, find_root
 
@@ -18,6 +26,7 @@ CHECKS: dict[str, Callable[[Path], list[Finding]]] = {
     "structure": structure_check.run,
     "architecture": architecture_check.run,
     "cpp-rules": cpp_rules_check.run,
+    "cmake-scripts": cmake_scripts_check.run,
     "terms": terms_check.run,
 }
 
