@@ -63,6 +63,15 @@ bool Fill(OverlayList& list, const FullFrame& frame) {
     return taken;
 }
 
+// C++ lets the compiler remove a request for memory whose memory is never used, and Clang does it in the
+// optimized builds. Writing the address to a volatile object uses it, so the requests the test makes on
+// purpose really happen.
+const void* volatile gKeptAddress = nullptr;
+
+void KeepAddress(const void* address) noexcept {
+    gKeptAddress = address;
+}
+
 } // namespace
 
 // INV-13: the list asks for its memory when it is created, and filling it again for each frame never does.
@@ -95,6 +104,10 @@ TEST_CASE(
     {
         const AllocationCounter counter;
         const OverlayList another;
+        // An empty list still points at the start of each of its three blocks.
+        KeepAddress(another.Vertices().data());
+        KeepAddress(another.Indices().data());
+        KeepAddress(another.Commands().data());
         created = counter.Tally();
     }
     // The vertices, the indices and the commands of the list, each at its capacity.
