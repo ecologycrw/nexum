@@ -1,6 +1,7 @@
 # The MU module: everything that belongs to MU and to the OpenMU server (docs/adr/0002-tres-camadas.md).
 # The areas of the spec (Protocol, Session, Translate, Rules...) become subfolders of Public/Mu and Private.
-# Foundation holds the first screen of the client, which goes away with the viewer of M1 (docs/TECH_DEBT.md).
+# Foundation holds the first screen of the client, which stays until the world of M3 replaces it (TD-0014 in
+# docs/TECH_DEBT.md).
 nexum_add_library(MuOnline
     SOURCES
         Private/App/ClientOptions.cpp

@@ -4,11 +4,7 @@
 
 ## Idiomas
 
-| O quê | Idioma |
-|---|---|
-| Código, identificadores, comentários no código, mensagens de commit | inglês |
-| Specs, planos, relatórios, ADRs, STATUS e demais docs do projeto | português |
-| Nomes de arquivos, pacotes e campos de formato do MU | como no original, para conseguir comparar com as specs da central |
+A regra dos idiomas fica no [`AGENTS.md`](../AGENTS.md#idiomas). Aqui fica só o complemento: os nomes de arquivos, pacotes e campos de formato do MU ficam como no original, para conseguir comparar com as specs da central.
 
 ## Nomes
 
@@ -47,7 +43,7 @@ Funções que a linguagem exige em minúsculas (`begin`, `end`, `size`, `data`, 
 | Tempo | simulação em ticks inteiros; relógio de parede em segundos (`double`) |
 | Texto | UTF-8 em tudo; conversão só na borda com o sistema operacional |
 | Caminhos | sempre pelo VFS, com barra normal |
-| Lateralidade do mundo | **mão direita**; sem rotação, a frente dos modelos normalmente é −Y e a direita é −X (exceção: os boids, que voam para +X local). Conferir no M1 com uma cena importada ([ADR 0038](adr/0038-convencoes-mao-direita-e-euler.md)) |
+| Lateralidade do mundo | **mão direita**; sem rotação, a frente dos modelos normalmente é −Y e a direita é −X (exceção: os boids, que voam para +X local). Conferida nos modelos na fatia 4: o "F" da cena de prova e os modelos reais, no visualizador e no Blender, apareceram sem espelhar ([report](../specs/0004-visualizador/report.md)). O mapa confere no M3 ([ADR 0038](adr/0038-convencoes-mao-direita-e-euler.md)) |
 
 ## Commits
 
@@ -56,7 +52,7 @@ Formato: `tipo(escopo): descrição curta em inglês`
 - `tipo`: `feat`, `fix`, `docs`, `test`, `refactor`, `perf`, `build`, `ci` ou `chore`.
 - `escopo`: o número da fatia (`0000`) ou a área (`prep`, `docs`, `ci`, `consolidation`).
 - Dentro de uma fatia, a descrição começa pela tarefa: `feat(0000): T03 add the tick clock`.
-- A linha `Co-Authored-By` do Claude fica no fim da mensagem.
+- O fim da mensagem segue o [`CLAUDE.md`](../CLAUDE.md#commits-e-prs).
 
 ## Padrões da casa
 
@@ -140,7 +136,7 @@ A IA imita o código que já existe. Por isso, os melhores exemplos de cada padr
 | um alvo de fuzzing que, além de ler, escreve de novo e confere a ida e a volta | `Engine/Assets/Tests/ModelFuzzTest.cpp`; com a conversão no meio, `Games/MuOnline/Tools/MuImport/Tests/ModelFuzzTest.cpp` |
 | uma ferramenta de um jogo dividida em alvos que não se conhecem (as leituras, a parte da engine e o que junta as duas) | `Games/MuOnline/Tools/MuImport/CMakeLists.txt` |
 | um programa de linha de comando testado sem terminal: a saída e os erros vêm de quem chama | `Games/MuOnline/Tools/MuImport/Public/MuImport/App/Commands.hpp`, com os testes em `Games/MuOnline/Tools/MuImport/Tests/CommandsTest.cpp` |
-| um quadro em 3D na ordem da ARCHITECTURE: as cargas concluídas dentro do orçamento, os ticks, e o desenho que só lê, com a pose entre dois ticks, sem pedir memória | `Games/MuOnline/Public/Mu/Viewer/ModelViewer.hpp` e `Games/MuOnline/Private/Viewer/ModelViewer.cpp`, com os testes em `Games/MuOnline/Tests/ModelViewerTest.cpp` e a medição da memória em `Games/MuOnline/Tests/ViewerFrameAllocationTest.cpp` |
+| um quadro em 3D na ordem da ARCHITECTURE: as cargas concluídas dentro do orçamento, os ticks, e o desenho que só lê, com a pose entre dois ticks, sem pedir memória | `Games/MuOnline/Public/Mu/Viewer/ModelViewer.hpp` e `Games/MuOnline/Private/Viewer/ModelViewer.cpp` (o `Frame`, o `RunTicks` e o `Draw`), com os testes em `Games/MuOnline/Tests/ModelViewerTest.cpp` e a medição da memória em `Games/MuOnline/Tests/ViewerFrameAllocationTest.cpp`. O `Show` ainda não é modelo: tem cerca de 70 linhas, e dividi-lo fica para quando a tela ganhar o ImGui ([report da fatia 4](../specs/0004-visualizador/report.md), achado M-4) |
 | um trabalho pesado longe da thread principal: lido e conferido num worker e entregue à principal, que envia à placa um pouco a cada quadro | `Engine/Assets/Public/Nexum/Assets/ModelLoader.hpp` e `Engine/Assets/Private/ModelLoader.cpp`, com os testes em `Engine/Assets/Tests/ModelLoaderTest.cpp` |
 | traduzir uma regra do jogo em escolhas neutras da engine, sem a engine saber de onde vêm | `Games/MuOnline/Public/Mu/Assets/MeshDrawing.hpp`, que dá o `MeshMaterial` e a `MeshLight` do `Engine/Render` |
 | comparar o desenho da placa com a mesma cena calculada na CPU, em cada backend | `Engine/Render/Tests/SceneDrawTest.cpp`, com as peças comuns em `Engine/Render/Tests/GpuFixture.hpp` |
@@ -188,5 +184,5 @@ A IA imita o código que já existe. Por isso, os melhores exemplos de cada padr
 - **Sala limpa:** nada do código do MuMain, nem copiado nem adaptado. Nomes de variáveis, comentários e estruturas dele também não ([WORKFLOW](WORKFLOW.md#sala-limpa)).
 - **OpenMU (MIT):** código, XML de pacotes e documentos podem ser reaproveitados, com o aviso da licença junto do arquivo.
 - **Linha vermelha:** nomes do MU (mapas, classes, itens, códigos de pacote, o namespace `mu`) nunca em `Engine/` nem em `Kit/`. Os nomes dos formatos originais (`.bmd`, `.ozj`...) só nas ferramentas (`Tools/` e `Games/<Jogo>/Tools/`).
-- **Nada do MuMain no repositório público:** nenhum modelo, textura, som, tabela ou imagem com a arte do jogo. O conteúdo de teste é próprio e fica em `Content/`.
+- **Nada do MuMain no repositório público:** nenhum modelo, textura, som, tabela ou imagem com a arte do jogo. O conteúdo de teste é próprio: hoje ele fica junto dos testes e, a partir do M3, também na pasta `Content/`.
 - Bibliotecas externas ficam registradas, com a licença, em [THIRD_PARTY.md](THIRD_PARTY.md).

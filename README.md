@@ -14,7 +14,7 @@ Ao lado delas fica a ferramenta `muimport`, usada só pelo dev do cliente de MU:
 
 ## Estado atual
 
-**Em desenvolvimento, ainda sem versão jogável.** O `MuClient` já entra num OpenMU sem modificações e fica no mundo. No build de desenvolvimento, ele também grava a sessão e a reproduz sem servidor. A janela ainda mostra só um cartão de teste, sem o mundo do jogo. O `muimport` já converte os modelos e as texturas e exporta um modelo para glTF, mas o jogo ainda não os desenha. O andamento e os próximos passos estão em [docs/STATUS.md](docs/STATUS.md) e [docs/ROADMAP.md](docs/ROADMAP.md).
+**Em desenvolvimento, ainda sem versão jogável.** O `MuClient` já entra num OpenMU sem modificações e fica no mundo. No build de desenvolvimento, ele também grava a sessão e a reproduz sem servidor. A janela do jogo ainda mostra só um cartão de teste, sem o mundo do jogo. O `muimport` já converte os modelos e as texturas e exporta um modelo para glTF, e, no build de desenvolvimento, o visualizador do `MuClient` desenha um modelo convertido, com as texturas, e toca as animações dele. O andamento e os próximos passos estão em [docs/STATUS.md](docs/STATUS.md) e [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Documentação
 

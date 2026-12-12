@@ -7,7 +7,7 @@
 // The rules come from the knowledge center, base c405ae907: its spec of the light and materials of the models
 // (luz-e-materiais-dos-modelos.md, sections 1 to 7) and its spec of the textures ("Texture Script" and "Achar
 // o arquivo"). This is the common drawing only: the glow and the strength that the data of each item, monster
-// and object decide (section 8 of the spec of the light) stay out (TD-0051).
+// and object decide (section 8 of the spec of the light) stay out (TD-0051, TD-0058 and TD-0059).
 
 #include <cstdint>
 

@@ -116,7 +116,7 @@ Os nomes do cache não reproduzem nada do original: são uma regra própria do N
 
 ## Testes
 
-- **Os nomes do cache:** `Games/MuOnline/Tests/CacheNamesTest.cpp` (`muonline_tests`): as letras minúsculas, os caminhos de um modelo e de uma textura, o teste dos nomes dados ao `export`, que veio do `muimport` (etiqueta `[0003-CA-13]`), as recusas com o motivo exato, a pasta do próprio modelo e a busca da textura de um material. Que o nome da textura de um material acha o resultado da fonte dela é testado com o `muimport`, que conhece os formatos originais (`Tools/MuImport/Tests/CacheNamesTest.cpp`).
+- **Os nomes do cache:** `Games/MuOnline/Tests/CacheNamesTest.cpp` (`muonline_tests`): as letras minúsculas, os caminhos de um modelo e de uma textura, o teste dos nomes dados ao `export`, que veio do `muimport` (etiqueta `[0003-CA-13]`), as recusas com o motivo exato, a pasta do próprio modelo e a busca da textura de um material. Que o nome da textura de um material acha o resultado da fonte dela é testado com o `muimport`, que conhece os formatos originais (`Games/MuOnline/Tools/MuImport/Tests/CacheNamesTest.cpp`).
 - **As marcas:** a área só tem as constantes. A leitura das marcas, com os vetores da central e os exemplos do plano da fatia 3, fica em `Games/MuOnline/Tools/MuImport/Tests/MaterialTagReadingTest.cpp` (`muimport_tests`).
 - **O estado e a luz:** `Games/MuOnline/Tests/MeshDrawingTest.cpp` (`muonline_tests`): o `hid` e o `H` fora do desenho, o estado pelo canal alfa e nunca pela marca "tem buracos", o brilho do `R`, o objeto abaixo de 0,99, as marcas que não mudam o estado, a tabela da central de cada estado e o recorte em 63, 64 e 127 (CA-13 da fatia 4); os fatores da luz da central, a luz do monstro de nível 0, o corte da luz antes do fator, o brilho e a luz desligada (CA-21).
 
@@ -125,4 +125,4 @@ Os nomes do cache não reproduzem nada do original: são uma regra própria do N
 ## Itens provisórios
 
 - [TD-0050](../TECH_DEBT.md): a luz do corpo fixa em 0,7, sem mapa, com o brilho de força 1 e o objeto sem sumir.
-- [TD-0051](../TECH_DEBT.md): o brilho só pela letra `R` e pelo `mu_rgb_lights.jpg`, sem os dados de cada item, monstro e objeto.
+- [TD-0051](../TECH_DEBT.md), [TD-0058](../TECH_DEBT.md) e [TD-0059](../TECH_DEBT.md): o brilho só pela letra `R` e pelo `mu_rgb_lights.jpg`, sem os dados de cada monstro (M1), objeto (M3) e item (M8).

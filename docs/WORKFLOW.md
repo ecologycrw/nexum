@@ -112,7 +112,7 @@ A lista oficial, com cada trava pelo nome, fica no [`AGENTS.md`](../AGENTS.md), 
 - Cada fatia tem uma branch `fatia/NNNN-nome`.
 - A IA faz um commit ao terminar cada tarefa, **se o build e os testes passarem**, e envia a branch automaticamente.
 - O `/implementar` abre o PR em rascunho logo depois da lista de tarefas, e o `/fechar` o tira do rascunho. O dono aprova e faz o **squash merge** pelo navegador.
-- Commits e PRs são feitos pela **conta de máquina** da IA, com a linha `Co-Authored-By` do Claude. Aprovações e merges são do dono.
+- Commits e PRs são feitos pela **conta de máquina** da IA ([`CLAUDE.md`](../CLAUDE.md#commits-e-prs)). Aprovações e merges são do dono.
 - O que nunca se faz no Git e no GitHub está na lista "Proibido" do [`AGENTS.md`](../AGENTS.md).
 - **A prova é o check verde no PR**, não a mensagem da IA.
 

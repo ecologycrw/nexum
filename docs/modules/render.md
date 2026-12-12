@@ -11,7 +11,7 @@ A placa de vídeo pelo SDL GPU: escolher e ligar o backend, guardar texturas e m
 | Alvo do build | Camada | Papel |
 |---|---|---|
 | `nexum_render` (`Nexum::Render`) | Engine | biblioteca; liga o `Nexum::Core`, o `Nexum::Debug` (o aviso dos samplers) e o `Nexum::Platform`, e o SDL3 por dentro |
-| `nexum_render_shaders` | Engine | alvo que o dev roda para compilar os shaders e gravar o resultado no repositório; só no build de desenvolvimento do Windows ([ADR 0048](../adr/0048-shaders-compilados-no-windows.md)) |
+| `nexum_render_shaders` | Engine | alvo que o dev roda para compilar os shaders e gravar o resultado no repositório; existe só no build de desenvolvimento e só compila no Windows. No Linux e no macOS, ele avisa e falha ([ADR 0048](../adr/0048-shaders-compilados-no-windows.md)) |
 | `nexum_render_tests` | Engine | os testes, com a placa de verdade ou a por software |
 
 Cabeçalhos públicos em `Engine/Render/Public/Nexum/Render/`.

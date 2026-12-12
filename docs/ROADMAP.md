@@ -24,7 +24,7 @@
 
 ## Agora
 
-Nenhuma fatia em andamento. A fatia 4 espera o merge do dono, e a próxima é a fatia 5, o ImGui no modo de autoria, que começa pelo `/planejar`.
+Nenhuma fatia em andamento. A próxima é a fatia 5, o ImGui no modo de autoria, que começa pelo `/planejar`.
 
 ## Próximas
 
