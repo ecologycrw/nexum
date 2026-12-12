@@ -117,6 +117,8 @@ function Get-StageMarks([string[]] $Lines) {
 #   Spec        the spec-atual of the STATUS, or '' when it is empty
 #   Branch      the current Git branch
 #   StatusBranch the branch the STATUS names, or ''
+#   StaleBranch the slice branch the STATUS still names when no slice is in progress and Git is on another branch,
+#               which happens after the owner merges the slice in the browser, or ''
 #   SpecStatus  the status in the front matter of the slice's spec.md, or '' when there is no spec
 #   Tasks       the lines of the slice's tasks.md, or $null when it does not exist
 #   HasReport   whether the slice's report.md exists
@@ -133,7 +135,11 @@ function Format-NextStep([hashtable] $State) {
                 default { return @("Atencao: a spec da fatia $number esta '$($State.SpecStatus)', mas o spec-atual do STATUS esta vazio. Avise o dono.") }
             }
         }
-        return @('Etapa: entre fatias. Proximo passo: /planejar. Quem age: a IA, e o dono aprova a spec.')
+        $lines = @('Etapa: entre fatias. Proximo passo: /planejar. Quem age: a IA, e o dono aprova a spec.')
+        if ($State.StaleBranch) {
+            $lines += "Atencao: nenhuma fatia esta em andamento, mas o STATUS ainda cita a branch $($State.StaleBranch) (a branch atual e $($State.Branch)). Se o PR dela ja foi mesclado, falta a linha do merge no Historico: o /planejar ou o /consolidar a registra e corrige o 'Agora'."
+        }
+        return $lines
     }
 
     $lines = @()
@@ -198,10 +204,12 @@ function Get-NextStep([string[]] $StatusLines, [string] $Branch) {
     $number = $spec
     if (-not $number -and $Branch -match '^fatia/(?<number>\d{4})-') { $number = $Matches['number'] }
     $state = @{
-        Spec = $spec; Branch = $Branch; StatusBranch = ''; SpecStatus = ''; Tasks = $null; HasReport = $false
-        ChangedSinceReview = @(); ReviewCommitMissing = $false
+        Spec = $spec; Branch = $Branch; StatusBranch = ''; StaleBranch = ''; SpecStatus = ''; Tasks = $null
+        HasReport = $false; ChangedSinceReview = @(); ReviewCommitMissing = $false
     }
-    if ($spec) { $state.StatusBranch = Get-FrontMatterValue $StatusLines 'branch' }
+    $statusBranch = Get-FrontMatterValue $StatusLines 'branch'
+    if ($spec) { $state.StatusBranch = $statusBranch }
+    elseif ($statusBranch -match '^fatia/' -and $statusBranch -ne $Branch) { $state.StaleBranch = $statusBranch }
     $folder = $null
     if ($number) {
         $folder = @(Get-ChildItem -LiteralPath 'specs' -Directory -Filter "$number-*" -ErrorAction SilentlyContinue) | Select-Object -First 1

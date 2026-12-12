@@ -75,6 +75,34 @@ class DocsCheckTests(TempRepositoryTest):
         self.write("README.md", "[a](https://example.com/x.md) [b](mailto:a@example.com)\n")
         self.assertEqual(self.run_check(), [])
 
+    def test_a_module_page_citing_a_missing_file_is_refused(self) -> None:
+        self.write("Games/MuOnline/Tools/MuImport/Tests/CacheNamesTest.cpp", "// test\n")
+        self.write("docs/modules/a.md", "The test (`Tools/MuImport/Tests/CacheNamesTest.cpp`).\n")
+        self.assert_refused(self.run_check(), "line 1: the cited file 'Tools/MuImport/Tests/CacheNamesTest.cpp'")
+
+    def test_a_module_page_citing_files_that_exist_is_accepted(self) -> None:
+        self.write("Engine/Core/Public/Nexum/Core/Result.hpp", "// header\n")
+        self.write("docs/modules/a.md", "See `Engine/Core/Public/Nexum/Core/Result.hpp`.\n")
+        self.assertEqual(self.run_check(), [])
+
+    def test_the_reference_code_of_conventions_is_checked(self) -> None:
+        self.write("docs/CONVENTIONS.md", "| a pattern | `Engine/Core/Private/Gone.cpp` |\n")
+        self.assert_refused(self.run_check(), "the cited file 'Engine/Core/Private/Gone.cpp'")
+
+    def test_cited_paths_that_are_not_files_of_this_repository_are_ignored(self) -> None:
+        self.write(
+            "docs/modules/a.md",
+            "The module `Engine/World` comes in M4; the central's `docs/specs/formatos/modelos-bmd.md`; the pattern "
+            "`specs/NNNN-nome/spec.md`; the shaders `Engine/Render/Private/Shaders/*.hlsl`; the relative "
+            "`Tests/CheckShaders.cmake`; and the command `muimport check <installation>`.\n",
+        )
+        self.assertEqual(self.run_check(), [])
+
+    def test_cited_files_are_not_checked_inside_code_blocks_or_in_other_documents(self) -> None:
+        self.write("docs/modules/a.md", "```text\n`Engine/Missing.cpp`\n```\n")
+        self.write("docs/ARCHITECTURE.md", "The future `Engine/Vfx/Private/Vfx.cpp`.\n")
+        self.assertEqual(self.run_check(), [])
+
     def test_the_copy_of_the_reference_spec_keeps_its_links_to_the_knowledge_center(self) -> None:
         self.write("docs/referencia/spec.md", "[a](../../../knowledge/x.md) [b](../../GLOSSARIO.md) [c](other.md)\n")
         self.assertEqual(self.run_check(), [])
