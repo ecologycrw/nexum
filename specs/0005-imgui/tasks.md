@@ -1,0 +1,76 @@
+# Tarefas da fatia 5
+
+Este arquivo é a memória entre sessões: quem chegar depois lê aqui o que foi feito e continua daqui. Por isso ele é curto. O detalhe de cada tarefa vai para a mensagem do commit, e as provas, para o report.
+
+Legenda: `[ ]` pendente · `[~]` em andamento · `[x]` concluída · `[!]` bloqueada
+
+Cada tarefa tem a primeira linha no formato abaixo, que o hook do início da sessão lê, e no máximo 2 linhas depois dela: o resultado em uma frase e o commit.
+
+- [ ] T01: O passo `tidy` do `scripts/dev.py` pede ao `clang-tidy` os `clang-diagnostic-*` com `-Wextra`, `-Wpedantic`, `-Wconversion`, `-Wsign-conversion` e `-Wshadow`, como erro, nos fontes (com as regras de hoje) e nos testes (só os avisos); os avisos que aparecerem são corrigidos na mesma tarefa (P-0040, trava `scripts/dev.py`) (CA-01). Verificação: testes do `scripts/dev.py` com a sabotagem, o `verify` com um arquivo sabotado à mão e o tempo do passo antes e depois, copiado da saída.
+- [ ] T02: A checagem que recusa um roteiro do CMake rodado com `-P` sem `cmake_minimum_required(VERSION 3.28)` (P-0040, trava `scripts/checks/`) (CA-01). Verificação: testes `[0005-CA-01]` da checagem em `scripts/checks/tests/`, com a sabotagem.
+- [ ] T03: O Dear ImGui 1.93.0 (`imgui[docking-experimental]`) entre as bibliotecas principais do `vcpkg.json`, com a licença lida no pacote instalado e a linha no THIRD_PARTY (trava `vcpkg.json`) (decisão 3). Verificação: `verify`, com a `structure` vendo a biblioteca nova no THIRD_PARTY.
+- [ ] T04: O ADR 0049, o texto novo do INV-10 no ARCHITECTURE e a linha do ImGui em "Ajustes feitos na adoção" de `docs/referencia/README.md` (trava) (decisão 1). Verificação: a checagem `docs` e o `verify`.
+- [ ] T05: A `architecture` aceita o ImGui só no `Engine/Authoring` (a pasta `Private/`, o `CMakeLists.txt` e o `Gui.hpp`) e o recusa no resto, inclusive no `Engine/Debug`; a `structure` recusa o `Engine/Authoring` fora do bloco do modo de autoria do `CMakeLists.txt` principal (trava `scripts/checks/`) (CA-02). Verificação: testes `[0005-CA-02]` das duas checagens, com a sabotagem.
+- [ ] T06: O módulo `Engine/Authoring` com o mínimo: o contexto do ImGui, a memória pedida pelo `new` global, o arquivo próprio do ImGui desligado, o cabeçalho único `Nexum/Authoring/Gui.hpp` e a marca da casca no log (CA-03, CA-14). Verificação: `nexum_authoring_tests`, com o contador vendo a memória do ImGui, e o build de jogador sem o módulo.
+- [ ] T07: O evento `TextTyped` do `Engine/Platform` (até 32 bytes de UTF-8, cortado sempre entre letras), ligar e desligar a digitação numa janela e o texto nos eventos de mentira, com a recusa do que não é UTF-8 (CA-04). Verificação: testes `[0005-CA-04]` em `nexum_platform_tests`.
+- [ ] T08: A pasta de usuário do programa no `Engine/Platform` (`UserFolder`, pelo `SDL_GetPrefPath`) (CA-04). Verificação: o teste `[0005-CA-04]` que pede a pasta, grava e apaga um arquivo nela.
+- [ ] T09: A `OverlayList` do `Engine/Render`: o vértice de 20 bytes, os comandos, a capacidade fixa (131.072 vértices, 262.144 índices, 2.048 comandos) e as recusas com o motivo exato (CA-05). Verificação: testes `[0005-CA-05]` das recusas e da lista cheia de novo sem pedir memória.
+- [ ] T10: Os dois shaders da lista 2D em HLSL, compilados pelo `nexum_render_shaders` e gravados nos três formatos, e o `nexum_render_shaders_match` cobrindo os novos (ADR 0048) (CA-06). Verificação: o teste `[0005-CA-06]` no Windows, com a sabotagem num `.inc`, e pulado no Linux e no macOS.
+- [ ] T11: O desenho da lista 2D por cima da cena, na `WindowTarget::PresentScene` e na `OffscreenTarget::DrawScene`, com os buffers da placa criados no primeiro quadro com lista (CA-05). Verificação: os três casos da tabela do plano em `nexum_render_tests`, em cada backend, e a cena de prova da fatia 4 igual à aprovada.
+- [ ] T12: A ponte da entrada do `Engine/Authoring`: os eventos do Platform viram os do ImGui (ponteiro, botões, roda, teclas com os modificadores e texto), e a casca diz quem fica com cada evento, com o botão solto chegando aos dois; entra o item provisório da área de transferência, do cursor, da composição e da escala (M6) (CA-10). Verificação: testes `[0005-CA-10]` em `nexum_authoring_tests`, inclusive o arrasto que começa num lado e termina no outro.
+- [ ] T13: A ponte do desenho: o `ImDrawData` vira a lista 2D, com o corte aos limites do alvo, e as texturas do ImGui no depósito da tela, pelo protocolo de texturas conferido antes nos cabeçalhos da 1.93.0 (CA-14, CA-15). Verificação: testes em `nexum_authoring_tests` num alvo sem janela (uma janela do ImGui desenhada, o atlas enviado de novo só quando cresce).
+- [ ] T14: O fundo com encaixe, o menu "Ferramentas" e o cadastro dos painéis (até 32; nome repetido ou vazio recusado com o motivo), com a arrumação padrão montada pelo lado que cada painel declara (CA-07). Verificação: testes `[0005-CA-07]` com painéis de teste neutros e cliques de mentira no menu.
+- [ ] T15: A arrumação salva e lida: o `authoring-layout.ini` na pasta de usuário, com a primeira linha da versão e a seção dos painéis abertos, gravado por um arquivo temporário depois do último quadro, e as recusas com aviso (maior que 1 MiB, não UTF-8, sem a primeira linha); entra o item provisório da gravação só ao fechar (M7) (CA-08). Verificação: testes `[0005-CA-08]`, com o arquivo que falta, o cortado e o que não é UTF-8.
+- [ ] T16: A escolha única e o painel Inspetor da casca, com um inspetor cadastrado por tipo (CA-09). Verificação: testes `[0005-CA-09]`: sem escolha, tipo sem inspetor e a troca da escolha.
+- [ ] T17: Os comandos do visualizador num lugar só, no `ModelViewer`, usados pelas teclas, com o `Show` dividido (M-4 da revisão da fatia 4) e o título fixo; sai o TD-0052 (CA-12, CA-13). Verificação: os testes da fatia 4 continuam passando, e o teste `[0005-CA-13]` anda 100 ticks e confere o título igual.
+- [ ] T18: O `--model` opcional e a troca de modelo com o programa aberto: as malhas e as texturas devolvidas, e a troca durante uma carga esperando a carga acabar (CA-13). Verificação: testes `[0005-CA-13]` com a linha de comando sem `--model` e a troca no cache de teste do visualizador.
+- [ ] T19: A lista dos modelos lida do `cache.nxindex` num worker, com o nome que o `--model` aceita (a regra do `Mu/Assets` nos dois sentidos), e o painel Modelos com a busca e só as linhas visíveis (CA-11). Verificação: testes `[0005-CA-11]` com o cache de teste do visualizador, o índice que falta e o cortado.
+- [ ] T20: Os painéis Animações e Controles, chamando os comandos do visualizador (CA-12). Verificação: testes `[0005-CA-12]` dos dois painéis.
+- [ ] T21: Os inspetores do modelo (ossos com `%XX`, malhas com o estado, a textura e os triângulos, e texturas com o tamanho e a imagem pequena) e da animação (chaves, modo de fim e trava da raiz) (CA-12). Verificação: testes `[0005-CA-12]` dos inspetores.
+- [ ] T22: O `MuClient` com a casca no modo de autoria: a entrada primeiro para a casca, a digitação ligada só com um campo ativo, a arrumação lida ao abrir e gravada ao fechar, e a marca procurada nos bytes dos dois builds (CA-03, CA-08, CA-10). Verificação: o `CheckAuthoringMark.cmake` com as duas marcas nos dois builds, e os testes `[0005-CA-10]` em `muonline_tests` (o arrasto sobre um painel, a busca sem atalhos).
+- [ ] T23: O teste de memória do quadro com a casca, os quatro painéis abertos e um modelo animando (CA-14). Verificação: o `ViewerFrameAllocationTest.cpp` com 1.000 quadros sem memória, contando o ImGui e o SDL, e a CI nos 3 sistemas.
+- [ ] T24: A cena de prova nova (`MuClient --authoring --capture ARQUIVO --tools`, `visual_proof_0005_authoring_shell`), mostrada ao dono, com o comando para ele copiar a imagem aprovada (CA-15). Verificação: a imagem aberta e comparada com o `docs/VISUAL.md`, o teste da cena com a imagem aprovada, e a cena da fatia 4 igual.
+- [ ] T25: Os modelos reais no computador do dono: a lista, 5 modelos de famílias diferentes escolhidos nela, o de nome coreano, e a arrumação depois de fechar e abrir, com os números copiados da saída (CA-16). Verificação: a verificação manual registrada aqui e no report.
+- [ ] T26: A documentação viva: a página nova do `Engine/Authoring`, as do Platform, do Render e do visualizador, o ARCHITECTURE, o VISUAL, o THIRD_PARTY, o TECH_DEBT e o STATUS. Verificação: a checagem `docs` e o `verify`.
+
+## Etapas
+
+Depois das tarefas, cada etapa do ciclo marca a sua linha quando termina, com a data e, na revisão, o commit. O hook do início da sessão lê esta lista para dizer a etapa e o próximo passo (`docs/WORKFLOW.md`).
+
+- [ ] Revisão (`/revisar`)
+- [ ] Fechamento (`/fechar`)
+- [ ] Teste do dono
+- [ ] Retrospectiva (`/retrospectiva`)
+
+## Decisões do dono
+
+Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o que mudou e por quê. Nenhuma decisão do dono fica só no meio do texto de uma tarefa. Ligar ou não o aviso automático da CI (Auto-fix) não entra aqui: ele vale só para a sessão que o ligou.
+
+*(nenhuma)*
+
+## Bloqueios
+
+*(nenhum)*
+
+## Prova visual
+
+Uma linha por imagem da cena de prova: o que a IA viu, inclusive o que ficou ruim. A descrição completa vai para o report. Se a fatia não muda o que aparece na tela: "não se aplica".
+
+*(nenhuma imagem ainda)*
+
+## Revisão
+
+Achados do revisor e o que foi feito com cada um, uma linha por achado. Preenchido pelo `/revisar`. O `/fechar` move a lista para o report e deixa aqui só o link.
+
+## Notas para a próxima sessão
+
+Contexto que a próxima sessão precisa saber e que não está em outro lugar. Quando o assunto já está numa página de módulo, no guia do dev, num ADR ou no plano, a nota é só o link. O `/fechar` tira as notas que a documentação viva passou a cobrir.
+
+Os desvios do plano e as travas alteradas não ficam aqui: vão direto para o report.
+
+- **As travas (decisão 5 da spec):** a T01 muda `scripts/dev.py`; a T02 e a T05, `scripts/checks/`; a T03, o `vcpkg.json`; a T04, `docs/referencia/README.md`. O `.clang-tidy` e `cmake/` só mudam se a T01 ou a T06 pedirem, explicado antes. Cada mudança numa trava ainda pede a confirmação do dono na hora. A imagem aprovada da T24 só o dono copia para `tests/visual/approved/`.
+- **O tempo do `tidy` (CA-01):** antes de mudar o passo na T01, rode-o como está e guarde o tempo copiado da saída; o report traz o antes e o depois.
+- **Onde parar e trazer opções ao dono** (os [riscos do plano](plan.md#riscos)): muitos avisos novos na T01 (dividir por módulo); o protocolo de texturas da 1.93.0 diferente do plano (T13); o ImGui pedindo memória a cada quadro sem saída (T23); pixels diferentes numa placa por software da CI (T24, sem mudar a tolerância). Nesses casos, a tarefa vira `[!]`, com o motivo em "Bloqueios".
+- **Os arquivos reais:** o visualizador lê só o cache convertido (INV-08). O cache, as capturas dos modelos reais e o caminho da pasta do dono nunca entram num arquivo do projeto, num commit ou no report (INV-17).
+- **Rodar um programa do Nexum à mão:** com `NEXUM_FAILURES_AS_TEXT=1`, uma falha vira texto em vez de abrir a janela do Windows.
+- **Onde parou (2026-12-12):** a lista de tarefas está pronta, e o PR da branch fica em rascunho desde ela (`gh pr view`). A próxima é a T01. O aviso automático da CI (Auto-fix) vale só para a sessão que o ligou: numa sessão nova, ligue de novo.

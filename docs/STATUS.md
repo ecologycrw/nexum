@@ -21,7 +21,7 @@ As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo), 2 (a gravação e o
 
 ## Próxima ação
 
-1. `/implementar` da fatia 5: a IA escreve o `tasks.md` e abre o PR em rascunho, e a primeira tarefa é a [P-0040](PROPOSALS.md) (o `verify` com os avisos do Linux), que muda as travas `scripts/dev.py` e `scripts/checks/`, com a explicação antes de cada edição.
+1. `/implementar` da fatia 5, a partir da T01, o `verify` com os avisos do Linux ([P-0040](PROPOSALS.md)), que muda a trava `scripts/dev.py`, com a explicação antes da edição. A [lista de tarefas](../specs/0005-imgui/tasks.md) tem 26 tarefas, e o PR fica em rascunho desde ela.
 2. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
 
 ## Bloqueios
