@@ -47,7 +47,7 @@ Depois das tarefas, cada etapa do ciclo marca a sua linha quando termina, com a 
 
 Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o que mudou e por quê. Nenhuma decisão do dono fica só no meio do texto de uma tarefa. Ligar ou não o aviso automático da CI (Auto-fix) não entra aqui: ele vale só para a sessão que o ligou.
 
-*(nenhuma)*
+- **T01, o tempo do `tidy` (2026-12-12):** o passo ficou de 1,5 a 2,3 minutos mais lento, e não o 1 minuto medido no planejamento (os números estão no commit da T01). O dono respondeu "Aceito": fica como está, e o desvio vai para o report.
 
 ## Bloqueios
 
