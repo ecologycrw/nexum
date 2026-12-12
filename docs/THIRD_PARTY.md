@@ -53,9 +53,9 @@ Arquivos de outros projetos guardados no próprio repositório, cada um com a li
 
 Previstas pela spec (Apêndice D), cada uma na fatia que precisar dela. A licença é conferida na versão adotada antes de entrar. O dono de cada uma está no [ADR 0033](adr/0033-dono-de-cada-biblioteca-externa.md). O [ADR 0043](adr/0043-ferramentas-de-cada-jogo.md) só muda a pasta do `MuImport` nessa tabela, para `Games/MuOnline/Tools/MuImport`.
 
-- SDL_ttf (zlib): texto. Entra no M1.
+- SDL_ttf (zlib): texto. Estava prevista para o M1, mas o texto das ferramentas do M1 vai pelo ImGui: entra na fatia que precisar dela.
 - KTX-Software (Apache 2.0) e stb_image: previstas para o importador, ficam de fora por enquanto. O Nexum escreve e lê só a parte do KTX2 de que precisa, e o JPEG é aberto pela `libjpeg-turbo` ([ADR 0044](adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md)).
-- meshoptimizer (MIT): o importador. Entra no M1.
+- meshoptimizer (MIT): o importador. Estava prevista para o M1, mas o importador da fatia 3 não precisou dela: entra na fatia que precisar.
 - Dear ImGui (MIT, ramo docking): o modo de autoria. Entra no M1.
 - EnTT (MIT): o armazenamento das entidades, atrás da fachada `World`. Entra na primeira fatia que precisar de entidades, no máximo no M4 ([TD-0029](TECH_DEBT.md)).
 - Uma biblioteca JSON (nlohmann/json ou simdjson, MIT ou Apache 2.0): dados e configuração.

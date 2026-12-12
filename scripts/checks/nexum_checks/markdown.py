@@ -54,6 +54,13 @@ def prose_lines(text: str) -> list[str]:
     return _blank_fences(text, remove_inline_code=True)
 
 
+def code_spans(text: str) -> Iterator[tuple[str, int]]:
+    """The inline code of the prose, with its line, outside the code blocks."""
+    for number, line in enumerate(_blank_fences(text, remove_inline_code=False), start=1):
+        for match in _INLINE_CODE.finditer(line):
+            yield match.group()[1:-1], number
+
+
 def links(text: str) -> Iterator[tuple[str, int]]:
     for number, line in enumerate(prose_lines(text), start=1):
         for match in _LINK.finditer(line):

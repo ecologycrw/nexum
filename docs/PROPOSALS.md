@@ -86,6 +86,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aberta
 - Revista na retrospectiva da fatia 3 (2026-12-05): a queda não voltou. Desde o `237ccf2`, o job `release (windows)` passou nas 33 execuções da CI que chegaram ao fim; as outras foram canceladas, e as três vermelhas foram o Linux e o macOS do `9e557a3` (o código da T13, corrigido no `abed26c`) e dois jobs do macOS sem máquina no GitHub. O dono escolheu "Sim (Recomendado)": continua aberta. Se a queda voltar, ela é investigada antes da tarefa seguinte, a partir do passo 1 do plano.
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: a queda não voltou. Nenhum job do Windows falhou nas rodadas da CI da fatia 4; as que ficaram vermelhas foram o Linux e o macOS. Continua aberta.
+- Na consolidação de 2026-12-11: a "Prioridade sugerida" ainda cita o `/fechar` da fatia 3, que já passou. Vale o que a retrospectiva da fatia 3 decidiu: se a queda voltar, ela é investigada antes da tarefa seguinte, a partir do passo 1 do plano.
 
 ### P-0029: os nomes dos modelos em UTF-8, convertidos de CP949, no `muimport`
 - Origem: fatia 3, T27 (2026-12-04), decisão do dono depois da resposta da central
@@ -150,6 +151,14 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (analisar antes do M4, quando os personagens e os monstros passarem a usar a pose mostrada no jogo, e mudar o cursor custar mais)
 - Status: aberta
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta. O `/planejar` da fatia que animar as classes e os monstros decide.
+- Na consolidação de 2026-12-11: a "Prioridade sugerida" fala em "antes do M4", mas o momento de decidir é o da linha acima, o `/planejar` da fatia das classes e dos monstros, que ainda é do M1.
+
+### P-0042: a checagem `docs` recusar os destinos vencidos
+- Origem: consolidação de 2026-12-11, achado 22(a) do `auditor`
+- Tipo: trava (`scripts/checks/`)
+- Evidência: hoje a checagem `docs` só confere a forma do destino de cada item do `docs/TECH_DEBT.md` ("fatia 3" ou "M2", em `_DEBT_DESTINATION`), e não se ele já passou. Quem confere é a leitura do `/consolidar` e da `/retrospectiva`, que pegou destinos vencidos antes (P-0013). A checagem poderia recusar "fatia N" quando a spec `specs/NNNN-*/spec.md` dessa fatia está `concluida`, e o "M0", que já fechou; e, talvez, fazer o mesmo com os destinos das propostas aceitas com algo ainda por fazer. Na consolidação de 2026-12-11, nenhum item estava vencido, então é só prevenção. A IA recomendou registrar como proposta em vez de fazer agora, e o dono respondeu "Sim, como recomendou".
+- Prioridade sugerida: baixa (prevenção; analisar na próxima `/retrospectiva`, ou antes se um destino vencido escapar da leitura)
+- Status: aberta
 
 ## Processadas
 
@@ -409,6 +418,12 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 
   A P-0012 bastou para o `tasks.md` (66% menor), e os documentos da fatia somam menos (120 KB contra 130 KB) numa fatia com mais código. O peso passou para o report e o plano.
 - Destino: nenhuma ação nova agora. O próximo `/consolidar` completo (decidido na aprovação da spec da fatia 3, em 2026-12-01) confere se o report e o plano repetem o que já está noutro lugar: a lista da revisão, por exemplo, aparece no `tasks.md` e no report.
+- Conferido na consolidação de 2026-12-11. A repetição se confirmou, e o ganho da P-0012 no `tasks.md` se perdeu nas fatias 3 e 4. Os tamanhos, em KB (`tasks.md`, report e plano): fatia 2, 35, 37 e 19; fatia 3, 92, 47 e 44; fatia 4, 77, 51 e 49. O peso veio das "Decisões do dono", com dezenas de linhas sobre o Auto-fix, e das "Notas para a próxima sessão", que repetiam as páginas dos módulos. Com o "sim" do dono:
+  - o `/fechar` move a lista da revisão do `tasks.md` para o report, e o `tasks.md` fica só com o link;
+  - uma nota sobre o que já está numa página de módulo, no guia do dev, num ADR ou no plano é só o link, e o `/fechar` tira as notas que a documentação viva passou a cobrir;
+  - ligar ou não o Auto-fix não entra em "Decisões do dono".
+
+  As mudanças estão nos modelos `templates/tasks.md` e `templates/report.md` e nas skills `/implementar` e `/fechar`. As specs das fatias já fechadas não mudam. O plano ficou de fora: a auditoria não achou nele a cópia de outro documento.
 
 ### P-0016: o código gerado dos pacotes sem estourar a memória do build
 - Origem: medição na fatia 1, durante o `verify` da T13, a partir de uma pergunta do dono
@@ -458,6 +473,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   - **7:** feito (`5c12a2a`). A seção "O merge" do [WORKFLOW](WORKFLOW.md) pede que o dono leia o resumo de segurança, e diz onde ele fica: na página "Summary" da execução da CI, no quadro "pr-summary summary". No teste do PR, o dono não o achou na aba "Checks", que o texto citava, e o caminho foi corrigido.
   - **10:** feito (`5c12a2a`), como o TD-0025. O destino ficou `M2`, porque a checagem só aceita uma fatia ou um marco: a decisão é tomada na retrospectiva da parte 1 do M2 ou no próximo `/consolidar`, o que vier primeiro.
   - **Fora desta proposta:** os itens 2 e 8 estão na P-0014, aberta; os itens 6, 9 e 11 ficam como descrito acima.
+- Na consolidação de 2026-12-11, o item 10 foi decidido, e o TD-0025 saiu. A auditoria corrigiu a evidência dele: um commit feito pelo agente tira a mudança do `git status` e a leva para o `git log`, e o commit e o `git push` da branch estão liberados no `.claude/settings.json`. O dono escolheu "Aceitar e conferir o Git": a lista de ferramentas do `revisor` e do `auditor` não muda, e o `/revisar` e o `/consolidar` passaram a rodar `git status --short` e `git log --oneline -3` quando o agente responde.
 
 ### P-0012: enxugar o ambiente da IA (menos tokens e menos texto repetido)
 - Origem: feedback do dono, em 2026-11-25, depois de duas análises do ambiente: uma sobre o consumo de tokens e outra sobre excesso nos agentes, hooks, skills e docs

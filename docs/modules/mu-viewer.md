@@ -10,7 +10,7 @@ O visualizador de modelos do modo de autoria: o `MuClient --authoring` abre um m
 
 | Alvo do build | Camada | Papel |
 |---|---|---|
-| `MuOnline` | Games | biblioteca do módulo MU; esta área fica em `Mu/Viewer` e só entra no build de desenvolvimento (`NEXUM_AUTHORING`), que liga também o `Nexum::Assets`, o `Nexum::Jobs` e o `Nexum::Platform`; o `Nexum::Animation` o `MuOnline` liga nos dois builds, pelas regras dos clipes de `Mu/Assets` |
+| `MuOnline` | Games | biblioteca do módulo MU; esta área fica em `Mu/Viewer` e só entra no build de desenvolvimento (`NEXUM_AUTHORING`). Nos dois builds, o `MuOnline` liga o `Nexum::Animation`, pelas regras dos clipes de `Mu/Assets`, e, por dentro, o `Nexum::Assets` e o `Nexum::Platform`. Só no build de desenvolvimento, o visualizador torna os dois públicos e liga também o `Nexum::Jobs` |
 | `MuClient` | Games | o programa: a janela do visualizador (`App/Private/ViewerApp.cpp`) e a captura (`App/Private/ProofCapture.cpp`) |
 | `muonline_viewer_test_cache` | Games | grava na pasta de build o cache que os testes do `MuClient` abrem |
 
@@ -89,7 +89,7 @@ As regras das animações e dos estados das malhas estão nas páginas do [Anima
 ## Itens provisórios
 
 - [TD-0050](../TECH_DEBT.md): a luz do corpo fixa em 0,7, sem mapa.
-- [TD-0051](../TECH_DEBT.md): o brilho só pela letra `R`, sem os dados de cada item, monstro e objeto.
+- [TD-0051](../TECH_DEBT.md), [TD-0058](../TECH_DEBT.md) e [TD-0059](../TECH_DEBT.md): o brilho só pela letra `R`, sem os dados de cada monstro (M1), objeto (M3) e item (M8).
 - [TD-0052](../TECH_DEBT.md): o comando só pelo teclado e pelo mouse, com as informações no título.
 - [TD-0053](../TECH_DEBT.md): as teclas fixas no código.
 - [TD-0054](../TECH_DEBT.md): a troca de clipe sem mistura.

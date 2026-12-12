@@ -79,8 +79,8 @@ Assert-Lines 'an empty spec-atual means no slice in progress' @('') @(
 
 function New-State([hashtable] $Values) {
     $state = @{
-        Spec = '0007'; Branch = 'fatia/0007-exemplo'; StatusBranch = 'fatia/0007-exemplo'; SpecStatus = 'em-andamento'
-        Tasks = @(); HasReport = $false; ChangedSinceReview = @(); ReviewCommitMissing = $false
+        Spec = '0007'; Branch = 'fatia/0007-exemplo'; StatusBranch = 'fatia/0007-exemplo'; StaleBranch = ''
+        SpecStatus = 'em-andamento'; Tasks = @(); HasReport = $false; ChangedSinceReview = @(); ReviewCommitMissing = $false
     }
     foreach ($key in $Values.Keys) { $state[$key] = $Values[$key] }
     return $state
@@ -92,6 +92,21 @@ function Get-FinishedTasks([string[]] $Stages) { return @($finished + $Stages + 
 Assert-Lines 'between slices, on the main branch, the next step is to plan' @(
     'Etapa: entre fatias. Proximo passo: /planejar. Quem age: a IA, e o dono aprova a spec.'
 ) (Format-NextStep (New-State @{ Spec = ''; Branch = 'main'; StatusBranch = ''; SpecStatus = ''; Tasks = $null }))
+
+# After the owner merges a slice in the browser, the STATUS of main still names the slice branch (consolidation of
+# 2026-12-11): the hook says that the merge line is missing.
+$between = 'Etapa: entre fatias. Proximo passo: /planejar. Quem age: a IA, e o dono aprova a spec.'
+$afterMerge = @('---', 'fase: entre-fatias', 'spec-atual:', 'branch: fatia/0004-visualizador', '---')
+Assert-Lines 'between slices, a STATUS that still names a slice branch is reported' @(
+    $between,
+    "Atencao: nenhuma fatia esta em andamento, mas o STATUS ainda cita a branch fatia/0004-visualizador (a branch atual e main). Se o PR dela ja foi mesclado, falta a linha do merge no Historico: o /planejar ou o /consolidar a registra e corrige o 'Agora'."
+) (Get-NextStep $afterMerge 'main')
+
+Assert-Lines 'between slices, a STATUS without a branch says nothing more' @($between) (
+    Get-NextStep @('---', 'fase: entre-fatias', 'spec-atual:', 'branch:', '---') 'consolidacao/2026-12-11')
+
+Assert-Lines 'between slices, a branch that is not a slice branch says nothing more' @($between) (
+    Get-NextStep @('---', 'spec-atual:', 'branch: consolidacao/2026-12-11', '---') 'main')
 
 Assert-Lines 'a draft spec on its branch waits for the owner' @(
     'Etapa: a spec da fatia 0007 espera a aprovacao do dono. Proximo passo: o dono aprova a spec, e o /planejar continua do passo 9. Quem age: o dono.'

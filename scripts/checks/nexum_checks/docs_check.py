@@ -1,4 +1,4 @@
-"""Keeps the documentation aligned: links, specs, STATUS, ADRs, TECH_DEBT and PROPOSALS.
+"""Keeps the documentation aligned: links, cited files, specs, STATUS, ADRs, TECH_DEBT and PROPOSALS.
 
 The rules come from docs/WORKFLOW.md and docs/adr/0026-documentacao-como-memoria.md. The clean-room sections
 ("Fontes da central usadas" in the plan, "Sala limpa" in the report) come from docs/adr/0027-*.md. The tags that tie a
@@ -63,6 +63,16 @@ _LOCKS_AND_TESTS_MISSING = (
     "needs a '## Travas alteradas e testes removidos' section: list the locks that changed and the tests removed or "
     "weakened, with the reason, or write 'nenhuma' and 'nenhum'"
 )
+# The files cited by path in the module pages and in the reference code of CONVENTIONS must exist (consolidation of
+# 2026-12-11). Only a full path from the root with an extension counts: a folder may name a module still to come, and
+# a path with "NNNN", "*" or "<...>" is a pattern, not a file.
+_CITING_PAGES = ("docs/modules/", "docs/CONVENTIONS.md")
+_CITED_FILE = re.compile(
+    r"^(?:Engine|Kit|Games|Tools|tests|scripts|cmake|docs|specs|templates|third_party)/[^\s<>*{}]*\.[A-Za-z0-9]+$"
+)
+_PATTERN_MARK = "NNNN"
+# The specs of the knowledge center are cited by their path there, not in this repository (docs/adr/0027-*.md).
+_CENTRAL_SPECS = "docs/specs/"
 # Faithful copies of documents that live in the knowledge center: their links point there (docs/referencia/README.md).
 _EXTERNAL_COPIES = "docs/referencia/"
 _EXTERNAL_COPIES_INDEX = "docs/referencia/README.md"
@@ -75,6 +85,7 @@ def is_external_copy(where: str) -> bool:
 def run(root: Path) -> list[Finding]:
     findings: list[Finding] = []
     _check_links(root, findings)
+    _check_cited_files(root, findings)
     _check_specs(root, findings)
     _check_status(root, findings)
     _check_adrs(root, findings)
@@ -114,6 +125,21 @@ def _check_links(root: Path, findings: list[Finding]) -> None:
                         Finding(NAME, where, f"line {line}: anchor '#{anchor}' does not exist in "
                                              f"'{relative(root, resolved)}'")
                     )
+
+
+def _check_cited_files(root: Path, findings: list[Finding]) -> None:
+    for file in iter_files(root, ".md"):
+        where = relative(root, file)
+        if not where.startswith(_CITING_PAGES):
+            continue
+        for span, line in markdown.code_spans(read_text(file)):
+            if not _CITED_FILE.match(span) or span.startswith(_CENTRAL_SPECS) or _PATTERN_MARK in span:
+                continue
+            if not (root / span).is_file():
+                findings.append(
+                    Finding(NAME, where, f"line {line}: the cited file '{span}' does not exist: write its path from "
+                                         f"the repository root")
+                )
 
 
 def _required_spec_files(status: str) -> tuple[str, ...]:

@@ -37,7 +37,7 @@ flowchart LR
 7. **`/retrospectiva`** registra o feedback, processa as propostas e sugere de 1 a 3 próximas fatias, com uma recomendação. Ela roda **no mesmo PR**, para o dono aprovar uma vez só.
 8. O dono aprova o PR e faz o squash merge.
 
-**Onde fica a etapa.** Nenhum documento guarda uma cópia da etapa, porque cópia envelhece. O hook do início da sessão a calcula toda vez e escreve a etapa, o próximo passo e quem age, com um aviso quando algo não bate. Ele usa o `spec-atual` do STATUS, a branch, o status da spec, as tarefas do `tasks.md` e a lista "Etapas", que fica no `tasks.md` depois das tarefas. Cada etapa marca a sua linha ao terminar: a revisão, com a data e o commit; o fechamento; o teste do dono, quando ele conta o resultado; e a retrospectiva. Depois da retrospectiva, o `spec-atual` vazio na branch da fatia quer dizer que ela espera o merge. O `/situacao` usa a linha do hook (P-0006).
+**Onde fica a etapa.** Nenhum documento guarda uma cópia da etapa, porque cópia envelhece. O hook do início da sessão a calcula toda vez e escreve a etapa, o próximo passo e quem age, com um aviso quando algo não bate. Ele usa o `spec-atual` do STATUS, a branch, o status da spec, as tarefas do `tasks.md` e a lista "Etapas", que fica no `tasks.md` depois das tarefas. Cada etapa marca a sua linha ao terminar: a revisão, com a data e o commit; o fechamento; o teste do dono, quando ele conta o resultado; e a retrospectiva. Depois da retrospectiva, o `spec-atual` vazio na branch da fatia quer dizer que ela espera o merge. Fora dela, numa branch que não é de fatia, o hook avisa quando o STATUS ainda cita a branch de uma fatia: em geral, o merge foi feito e a linha dele falta no "Histórico". O `/situacao` usa a linha do hook (P-0006).
 
 Outras skills: `/situacao` (onde estamos), `/propor` (registrar uma proposta), `/consolidar` (a faxina periódica) e `/consultar-central` (buscar uma spec, um achado ou uma lição na central).
 
@@ -112,7 +112,7 @@ A lista oficial, com cada trava pelo nome, fica no [`AGENTS.md`](../AGENTS.md), 
 - Cada fatia tem uma branch `fatia/NNNN-nome`.
 - A IA faz um commit ao terminar cada tarefa, **se o build e os testes passarem**, e envia a branch automaticamente.
 - O `/implementar` abre o PR em rascunho logo depois da lista de tarefas, e o `/fechar` o tira do rascunho. O dono aprova e faz o **squash merge** pelo navegador.
-- Commits e PRs são feitos pela **conta de máquina** da IA, com a linha `Co-Authored-By` do Claude. Aprovações e merges são do dono.
+- Commits e PRs são feitos pela **conta de máquina** da IA ([`CLAUDE.md`](../CLAUDE.md#commits-e-prs)). Aprovações e merges são do dono.
 - O que nunca se faz no Git e no GitHub está na lista "Proibido" do [`AGENTS.md`](../AGENTS.md).
 - **A prova é o check verde no PR**, não a mensagem da IA.
 
@@ -178,7 +178,7 @@ flowchart LR
 
 ## O histórico do STATUS
 
-A seção "Histórico" do [STATUS](STATUS.md) ganha uma linha quando a spec de uma fatia é aprovada, quando a fatia é fechada e quando o dono faz o merge.
+A seção "Histórico" do [STATUS](STATUS.md) ganha uma linha quando a spec de uma fatia é aprovada, quando a fatia é fechada e quando o dono faz o merge. A linha do merge é escrita pela etapa seguinte, o `/planejar` ou o `/consolidar`, porque o merge acontece no navegador, fora de qualquer sessão.
 
 ## Tipos de documento
 

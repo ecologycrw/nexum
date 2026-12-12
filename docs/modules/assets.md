@@ -16,7 +16,7 @@ Os formatos do cache, que só a engine define: o modelo (`.nxmodel`), a textura 
 | `nexum_assets_allocation_tests` | Engine | as leituras sem pedir memória além do arquivo, com o contador de memória |
 | `nexum_assets_model`, `nexum_assets_texture` e `nexum_assets_cache_index` | Engine | os alvos de fuzzing das três leituras |
 
-Cabeçalhos públicos em `Engine/Assets/Public/Nexum/Assets/`: `Model.hpp`, `Texture.hpp`, `CacheIndex.hpp`, `Vfs.hpp`, `FolderSource.hpp` e `ModelLoader.hpp`.
+Cabeçalhos públicos em `Engine/Assets/Public/Nexum/Assets/`: `Model.hpp`, `Texture.hpp`, `Origin.hpp`, `CacheIndex.hpp`, `Vfs.hpp`, `FolderSource.hpp` e `ModelLoader.hpp`.
 
 ## Conceitos
 

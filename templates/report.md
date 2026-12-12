@@ -41,7 +41,7 @@ O que saiu diferente do `plan.md`, e por quê.
 
 ## Revisão
 
-Achados do revisor e o que foi feito com cada um.
+Achados do revisor e o que foi feito com cada um. A lista vem da seção "Revisão" do `tasks.md`, e o `/fechar` a move para cá.
 
 ## Travas alteradas e testes removidos
 

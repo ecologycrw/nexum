@@ -19,6 +19,8 @@ description: Faz a revisão independente da fatia do Nexum com o subagente revis
    - a instrução para revisar o diff `git diff main...HEAD` seguindo a lista obrigatória dele.
 
    Não resuma o código para ele: ele precisa ler sozinho, com contexto limpo.
+
+   Quando ele responder, rode `git status --short` e `git log --oneline -3`: nada pode ter mudado. O revisor só lê por instrução, e o terminal dele não impede uma escrita nem um commit fora das travas (risco aceito pelo dono na consolidação de 2026-12-11). Se algo mudou, mostre ao dono antes de seguir.
 2. **Avalie cada achado.** Confira no código se o achado procede; o revisor também pode errar.
 3. **Corrija os críticos e importantes que procedem,** dentro do escopo e com testes. Um achado de sala limpa (comportamento sem fonte, constante sem origem) é sempre importante: busque a fonte com `/consultar-central` ou leve a pergunta à central. Rode `/verificar` de novo. Commits `fix(NNNN): ...` e, se houver remoto, `git push`.
 4. **Achados menores ou fora do escopo** vão para `/propor` ou para o report.
