@@ -153,6 +153,13 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta. O `/planejar` da fatia que animar as classes e os monstros decide.
 - Na consolidação de 2026-12-11: a "Prioridade sugerida" fala em "antes do M4", mas o momento de decidir é o da linha acima, o `/planejar` da fatia das classes e dos monstros, que ainda é do M1.
 
+### P-0042: a checagem `docs` recusar os destinos vencidos
+- Origem: consolidação de 2026-12-11, achado 22(a) do `auditor`
+- Tipo: trava (`scripts/checks/`)
+- Evidência: hoje a checagem `docs` só confere a forma do destino de cada item do `docs/TECH_DEBT.md` ("fatia 3" ou "M2", em `_DEBT_DESTINATION`), e não se ele já passou. Quem confere é a leitura do `/consolidar` e da `/retrospectiva`, que pegou destinos vencidos antes (P-0013). A checagem poderia recusar "fatia N" quando a spec `specs/NNNN-*/spec.md` dessa fatia está `concluida`, e o "M0", que já fechou; e, talvez, fazer o mesmo com os destinos das propostas aceitas com algo ainda por fazer. Na consolidação de 2026-12-11, nenhum item estava vencido, então é só prevenção. A IA recomendou registrar como proposta em vez de fazer agora, e o dono respondeu "Sim, como recomendou".
+- Prioridade sugerida: baixa (prevenção; analisar na próxima `/retrospectiva`, ou antes se um destino vencido escapar da leitura)
+- Status: aberta
+
 ## Processadas
 
 ### P-0041: o plano diz em que camada fica cada regra do original
