@@ -21,7 +21,7 @@ As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo), 2 (a gravação e o
 
 ## Próxima ação
 
-1. `/implementar` da fatia 5, a partir da T03, o Dear ImGui 1.93.0 entre as bibliotecas do `vcpkg.json`, que muda a trava `vcpkg.json`, com a explicação antes da edição. A T01 e a T02 estão feitas ([P-0040](PROPOSALS.md)): o `verify` já pega os avisos do Linux, e a checagem `cmake-scripts` recusa um roteiro do CMake rodado com `-P` sem a versão do CMake no topo. A [lista de tarefas](../specs/0005-imgui/tasks.md) tem 26 tarefas, e o [PR #20](https://github.com/ecologycrw/nexum/pull/20) fica em rascunho desde ela.
+1. `/implementar` da fatia 5, a partir da T04: o ADR 0049, o texto novo do INV-10 e a linha do ImGui na cópia da spec de referência, que muda a trava `docs/referencia/README.md`, com a explicação antes da edição. A T01 e a T02 estão feitas ([P-0040](PROPOSALS.md)): o `verify` já pega os avisos do Linux, e a checagem `cmake-scripts` recusa um roteiro do CMake rodado com `-P` sem a versão do CMake no topo. A T03 também: o Dear ImGui 1.93.0 está no `vcpkg.json`, com a licença MIT registrada no [THIRD_PARTY](THIRD_PARTY.md). A [lista de tarefas](../specs/0005-imgui/tasks.md) tem 26 tarefas, e o [PR #20](https://github.com/ecologycrw/nexum/pull/20) fica em rascunho desde ela.
 2. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
 
 ## Bloqueios

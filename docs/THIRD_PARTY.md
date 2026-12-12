@@ -13,8 +13,9 @@ Toda biblioteca do `vcpkg.json` fica registrada aqui com a licença dela ([ADR 0
 | `glm` | MIT (o projeto também oferece a Happy Bunny License; o Nexum usa a MIT) | a matemática da engine (vetores, matrizes e rotações), na versão 1.0.3, só pelos cabeçalhos e atrás do cabeçalho de matemática do Core ([ADR 0033](adr/0033-dono-de-cada-biblioteca-externa.md)) | sim |
 | `libjpeg-turbo` | IJG e BSD-3-Clause; a parte SIMD usa a Zlib, que as duas cobrem | abrir o JPEG das texturas, na versão 3.2.1, só no `muimport` ([ADR 0044](adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md)) | não |
 | `cgltf` | MIT | conferir, só nos testes do `muimport`, o glTF que ele escreve, na versão 1.15 ([ADR 0044](adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md)) | não |
+| `imgui` | MIT; as duas fontes de letras que vêm dentro dele (ProggyClean e ProggyForever) também usam a MIT, e os três arquivos do stb que ele traz (`imstb_*.h`) deixam escolher entre a MIT e o domínio público | as janelas das ferramentas de autoria: o Dear ImGui 1.93.0, no ramo das janelas acopláveis (a opção `docking-experimental`), sem os ligadores do pacote. Só o build de desenvolvimento o usa, pelo módulo de autoria da engine (fatia 5) | não |
 
-As licenças das bibliotecas acima foram lidas nos pacotes instalados pelo vcpkg (`share/<biblioteca>/copyright`). As três últimas foram aprovadas pelo dono com a spec da fatia 3 (decisão 2).
+As licenças das bibliotecas acima foram lidas nos pacotes instalados pelo vcpkg (`share/<biblioteca>/copyright`); no `imgui`, esse arquivo junta a licença do ImGui e as das duas fontes, e a dos arquivos do stb está no fim de cada um. A `glm`, a `libjpeg-turbo` e a `cgltf` foram aprovadas pelo dono com a spec da fatia 3 (decisão 2), e o `imgui`, com a spec da fatia 5 (decisão 3).
 
 **Trazidas por outra biblioteca.** O vcpkg instala estas duas junto com a `libjpeg-turbo`. A parte TurboJPEG dela, que também lê e grava PNG, liga as duas. Elas não estão no `vcpkg.json` e só podem entrar no `muimport`, nunca no jogo distribuído:
 
@@ -56,7 +57,6 @@ Previstas pela spec (Apêndice D), cada uma na fatia que precisar dela. A licen�
 - SDL_ttf (zlib): texto. Estava prevista para o M1, mas o texto das ferramentas do M1 vai pelo ImGui: entra na fatia que precisar dela.
 - KTX-Software (Apache 2.0) e stb_image: previstas para o importador, ficam de fora por enquanto. O Nexum escreve e lê só a parte do KTX2 de que precisa, e o JPEG é aberto pela `libjpeg-turbo` ([ADR 0044](adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md)).
 - meshoptimizer (MIT): o importador. Estava prevista para o M1, mas o importador da fatia 3 não precisou dela: entra na fatia que precisar.
-- Dear ImGui (MIT, ramo docking): o modo de autoria. Entra no M1.
 - EnTT (MIT): o armazenamento das entidades, atrás da fachada `World`. Entra na primeira fatia que precisar de entidades, no máximo no M4 ([TD-0029](TECH_DEBT.md)).
 - Uma biblioteca JSON (nlohmann/json ou simdjson, MIT ou Apache 2.0): dados e configuração.
 - RmlUi (MIT) e FreeType (FTL, que pede crédito): a interface. Entram no M6.
