@@ -28,8 +28,8 @@ nexum_add_tests(nexum_render_allocation_tests
     SOURCES OverlayListAllocationTest.cpp
     DEPS Nexum::Render nexum_test_allocation_counter)
 
-# CA-05 of slice 4: each .inc file of Private/Shaders is the same, byte for byte, as what shadercross writes from its
-# shader now (CheckShaders.cmake, ADR 0048). The script compiles every shader again in the build folder, with the
+# CA-05 of slice 4 and CA-06 of slice 5 (the shaders of the overlay): each .inc file of Private/Shaders is the same,
+# byte for byte, as what shadercross writes from its shader now (CheckShaders.cmake, ADR 0048). The script compiles every shader again in the build folder, with the
 # writer of the target nexum_render_shaders (Shaders.cmake), and compares the three formats. The shader tools are
 # only in the development builds of Windows, because the license terms of Microsoft in the DXC package allow its use
 # solely on Windows (ADR 0048): in the development builds of Linux and macOS, the test says it was skipped and CTest

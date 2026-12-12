@@ -16,8 +16,9 @@
 
 set(NEXUM_SHADER_FOLDER "${CMAKE_CURRENT_LIST_DIR}/Private/Shaders")
 set(NEXUM_SHADER_WRITER "${CMAKE_CURRENT_LIST_DIR}/WriteShader.cmake")
-# Each shader is the file <name>.hlsl, with the stage in its name: vert or frag.
-set(NEXUM_SHADERS Model.vert Model.frag)
+# Each shader is the file <name>.hlsl, with the stage in its name: vert or frag. The model shaders draw the scene,
+# and the overlay shaders draw the 2D list over it.
+set(NEXUM_SHADERS Model.vert Model.frag Overlay.vert Overlay.frag)
 # The formats of SDL GPU, and the ending of the .inc file of each one, in the same order.
 set(NEXUM_SHADER_FORMATS SPIRV DXIL MSL)
 set(NEXUM_SHADER_ENDINGS spv dxil msl)

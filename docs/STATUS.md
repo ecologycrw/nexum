@@ -21,7 +21,7 @@ As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo), 2 (a gravação e o
 
 ## Próxima ação
 
-1. `/implementar` da fatia 5, a partir da T10: os dois shaders da lista 2D, compilados no Windows e gravados nos três formatos. As tarefas feitas estão na [lista de tarefas](../specs/0005-imgui/tasks.md), e o [PR #20](https://github.com/ecologycrw/nexum/pull/20) fica em rascunho até o `/fechar`.
+1. `/implementar` da fatia 5, a partir da T11: o desenho da lista 2D por cima da cena. As tarefas feitas estão na [lista de tarefas](../specs/0005-imgui/tasks.md), e o [PR #20](https://github.com/ecologycrw/nexum/pull/20) fica em rascunho até o `/fechar`.
 2. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
 
 ## Bloqueios

@@ -107,7 +107,7 @@ Uma captura de um modelo do cache (`--capture ARQUIVO.png --authoring --cache ..
 
 ### Os shaders
 
-Os shaders dos modelos ficam em HLSL em `Engine/Render/Private/Shaders/`, e o resultado compilado para os três formatos (SPIR-V, DXIL e MSL) fica gravado ao lado, nos arquivos `.inc`, que o build só embute ([ADR 0048](../adr/0048-shaders-compilados-no-windows.md)). Depois de mudar um HLSL, rode, no build de desenvolvimento do Windows, o único com as ferramentas de shader:
+Os shaders do `Engine/Render` ficam em HLSL em `Engine/Render/Private/Shaders/`, e o resultado compilado para os três formatos (SPIR-V, DXIL e MSL) fica gravado ao lado, nos arquivos `.inc`, que o build só embute ([ADR 0048](../adr/0048-shaders-compilados-no-windows.md)). Depois de mudar um HLSL, rode, no build de desenvolvimento do Windows, o único com as ferramentas de shader:
 
 ```powershell
 py scripts/dev.py configure
