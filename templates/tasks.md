@@ -20,7 +20,7 @@ Depois das tarefas, cada etapa do ciclo marca a sua linha quando termina, com a 
 
 ## Decisões do dono
 
-Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o que mudou e por quê. Nenhuma decisão do dono fica só no meio do texto de uma tarefa.
+Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o que mudou e por quê. Nenhuma decisão do dono fica só no meio do texto de uma tarefa. Ligar ou não o aviso automático da CI (Auto-fix) não entra aqui: ele vale só para a sessão que o ligou.
 
 *(nenhuma)*
 
@@ -34,10 +34,10 @@ Uma linha por imagem da cena de prova: o que a IA viu, inclusive o que ficou rui
 
 ## Revisão
 
-Achados do revisor e o que foi feito com cada um, uma linha por achado. Preenchido pelo `/revisar`.
+Achados do revisor e o que foi feito com cada um, uma linha por achado. Preenchido pelo `/revisar`. O `/fechar` move a lista para o report e deixa aqui só o link.
 
 ## Notas para a próxima sessão
 
-Contexto que a próxima sessão precisa saber e que não está em outro lugar.
+Contexto que a próxima sessão precisa saber e que não está em outro lugar. Quando o assunto já está numa página de módulo, no guia do dev, num ADR ou no plano, a nota é só o link. O `/fechar` tira as notas que a documentação viva passou a cobrir.
 
 Os desvios do plano e as travas alteradas não ficam aqui: vão direto para o report.
