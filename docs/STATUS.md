@@ -21,7 +21,7 @@ As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo), 2 (a gravação e o
 
 ## Próxima ação
 
-1. `/implementar` da fatia 5, a partir da T01, o `verify` com os avisos do Linux ([P-0040](PROPOSALS.md)), que muda a trava `scripts/dev.py`, com a explicação antes da edição. A [lista de tarefas](../specs/0005-imgui/tasks.md) tem 26 tarefas, e o PR fica em rascunho desde ela.
+1. `/implementar` da fatia 5, a partir da T02, a checagem dos roteiros do CMake ([P-0040](PROPOSALS.md)), que muda a trava `scripts/checks/`, com a explicação antes da edição. A T01 está feita: o `verify` já pega os avisos do Linux. A [lista de tarefas](../specs/0005-imgui/tasks.md) tem 26 tarefas, e o [PR #20](https://github.com/ecologycrw/nexum/pull/20) fica em rascunho desde ela.
 2. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
 
 ## Bloqueios
