@@ -45,6 +45,7 @@ constexpr int kMaxWaitingFrames = 500;
     case EventKind::MouseButtonReleased:
     case EventKind::PointerMoved:
     case EventKind::WheelTurned:
+    case EventKind::TextTyped:
         return true;
     case EventKind::QuitRequested:
     case EventKind::WindowResized:

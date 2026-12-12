@@ -1,11 +1,15 @@
 #pragma once
 
+#include <algorithm>
+#include <array>
+#include <cstddef>
 #include <cstdint>
+#include <string_view>
 
 namespace nexum::platform {
 
 // A key of the keyboard by its place, whatever the layout of the system prints on it: the keys are apart from
-// the text that they type (IV.1 of the reference spec), which comes with the text input of a later slice.
+// the text that they type (IV.1 of the reference spec), which comes in TypedText.
 // Each key is named after the key of the US layout at its place, and its value is its usage in the keyboard
 // page (0x07) of the USB HID Usage Tables, the same on every system, and below 256 for every key of the page.
 // The keys outside this list do not reach the program until a slice needs them.
@@ -130,6 +134,22 @@ enum class MouseButton : std::uint8_t {
     // The side buttons, which go back and forward in a browser.
     Back,
     Forward,
+};
+
+// The text of one TextTyped event (Nexum/Platform/Application.hpp): at most kCapacity bytes of UTF-8, kept in
+// the event itself, so an event never asks for memory. The platform fills it with whole characters only: a
+// longer text comes in several events, cut between two characters.
+struct TypedText {
+    static constexpr std::size_t kCapacity = 32;
+
+    std::array<char, kCapacity> bytes{};
+    // How many of the bytes are the text.
+    std::uint8_t size = 0;
+
+    // The text, never more than its kCapacity bytes.
+    [[nodiscard]] std::string_view View() const noexcept {
+        return {bytes.data(), std::min<std::size_t>(size, kCapacity)};
+    }
 };
 
 } // namespace nexum::platform

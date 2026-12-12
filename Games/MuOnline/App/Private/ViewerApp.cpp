@@ -252,6 +252,9 @@ AppStatus ViewerApp::OnEvent(const platform::Event& event) {
             return AppStatus::Success;
         }
         return AppStatus::Continue;
+    case platform::EventKind::TextTyped:
+        // The window of the viewer does not take text.
+        return AppStatus::Continue;
     }
     return AppStatus::Continue;
 }

@@ -9,6 +9,7 @@ nexum_add_tests(nexum_platform_tests
         PlatformInfoTest.cpp
         PngTest.cpp
         SdlLogRouteTest.cpp
+        TextInputTest.cpp
         VideoSystemTest.cpp
         WaitTest.cpp
         WindowTest.cpp

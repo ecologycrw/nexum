@@ -40,6 +40,10 @@ enum class EventKind : std::uint8_t {
     PointerMoved,
     // The wheel of the mouse turned by `wheel`, with the pointer at `pointer`.
     WheelTurned,
+    // Text was typed in `window`, in UTF-8, in `text`. It comes only while the window takes text
+    // (Window::StartTextInput), apart from the keys that typed it. A text longer than TypedText::kCapacity
+    // comes in several events, in order, each with whole characters.
+    TextTyped,
 };
 
 // Something the system tells the program between two frames. Each kind uses only the fields its comment
@@ -66,6 +70,8 @@ struct Event {
     // How far the wheel turned, as the system gives it: y away from the user and x to the right, about 1 for
     // each step of a wheel with steps. A system set to natural scrolling gives it the other way.
     core::Vec2 wheel{0.0F, 0.0F};
+    // The typed text of TextTyped.
+    TypedText text;
 };
 
 // The program as the platform runs it: one call per frame and one per event, always on the thread that called
@@ -106,7 +112,15 @@ using ApplicationFactory =
 // had sent it: it arrives between two frames, through the same translation as the input of the system. It is
 // how the tests check the input without a person at the keyboard (IV.1 of the reference spec). The other
 // kinds of event, Key::Unknown, a key or a button that the lists do not have (Nexum/Platform/Input.hpp), and
-// a pointer, a motion or a wheel that is not a finite number are refused.
+// a pointer, a motion or a wheel that is not a finite number are refused. Typed text goes by
+// SendSyntheticText.
 [[nodiscard]] core::Result<void> SendSyntheticInput(const Event& event);
+
+// Sends text to the running program as if the system had typed it in `window`: it arrives between two frames,
+// through the same path as the text of the system, in TextTyped events of whole characters, and only if the
+// window still takes text then. Only on the thread of the program, while it runs. A text that is empty, has a
+// null byte (the system never sends one) or is not UTF-8 is refused, and so is a window that does not take
+// text now.
+[[nodiscard]] core::Result<void> SendSyntheticText(WindowId window, std::string_view text);
 
 } // namespace nexum::platform
