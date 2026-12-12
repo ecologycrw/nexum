@@ -96,6 +96,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aberta
 - Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta. O `/planejar` da fatia que mostrar os nomes dos ossos decide se a conversão entra nela.
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta. O `/planejar` da fatia que mostrar os nomes dos ossos decide se a conversão entra nela.
+- Decidida no `/planejar` da fatia 5 (2026-12-12), a primeira que mostra os nomes dos ossos (no Inspetor), com o dono aprovando a spec ("Sim, aprovo", decisão 6): a conversão não entra, e os nomes continuam com `%XX`. Converter pediria uma tabela do coreano, refazer o cache inteiro e uma fonte de letras com o alfabeto coreano no ImGui. Continua aberta, para rever no M7, junto com o [TD-0013](TECH_DEBT.md) e a P-0017, que também tratam de textos fora do ASCII.
 
 ### P-0030: o pacote de assets que o dev entrega com o jogo, montado pelo VFS
 - Origem: feedback do dono, em 2026-12-05, depois da T29 da fatia 3
@@ -160,7 +161,40 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa (prevenção; analisar na próxima `/retrospectiva`, ou antes se um destino vencido escapar da leitura)
 - Status: aberta
 
+### P-0044: um orquestrador que abre uma sessão por tarefa e traz as decisões ao dono
+- Origem: feedback do dono, na fatia 5, depois da T01 (2026-12-12)
+- Tipo: skill (`.claude/skills/`, uma trava, e a lista dos comandos no `AGENTS.md` e no `CLAUDE.md`)
+- Evidência: o dono escreveu: "Durante todas essas 4 fatias que foram feitas, eu tive experiencia o suficiente pra ver que ficar tendo que abrir sessões a cada tarefa nova, ficar aprovando quando a edicao mexe em travas e etc ... é um saco. Existe alguma forma mais eficiente ? Algo como um Task Orchestrator algo assim que automatize isso ?". Hoje, entre duas tarefas, a IA mostra um cartão, e o dono abre à mão a sessão da tarefa seguinte, para cada tarefa começar com a memória limpa.
+  - **A ideia:** uma sessão coordenadora conversa com o dono e abre, uma de cada vez, uma sessão nova para cada tarefa do `tasks.md`, com a instrução de fazer só aquela tarefa pelo `/implementar` e parar em qualquer decisão do dono.
+  - **Quem faz o quê:** a sessão da tarefa testa, implementa, roda o `verify`, faz o commit e o envia; a coordenadora não grava nada durante as tarefas, confere as provas (o commit, o que mudou, o `verify` e a CI, e não só o resumo que recebe) e, se achar um problema, devolve a correção à mesma sessão da tarefa. O Auto-fix do PR fica com a coordenadora. A memória entre as tarefas continua sendo o repositório (`tasks.md`, notas e commits), e o resumo só avisa.
+  - **As perguntas:** uma decisão do dono faz a sessão da tarefa parar com a pergunta completa em "Bloqueios"; a coordenadora mostra o cartão com as mesmas palavras e leva a resposta de volta, e a sessão da tarefa a grava em "Decisões do dono". A confirmação de cada edição numa trava continua aparecendo na sessão da tarefa.
+  - **Os limites:** o custo é parecido com o de uma sessão aberta à mão por tarefa; as tarefas continuam uma de cada vez (o mesmo build); depois de várias tarefas seguidas sem uma mensagem do dono, o aplicativo pausa a corrente até ele escrever.
+  - **O teste, sem mudar trava:** a partir da T02 da fatia 5, o dono abre uma sessão nova e escreve "Orquestre a fatia 5 a partir da T02: uma sessão por tarefa, uma de cada vez, me trazendo as decisões." A IA recomendou um comando (skill `/orquestrar`), e não um agente, porque os agentes do Claude Code não conversam com o dono nem abrem sessões. O dono respondeu "Sim, registre e atualize a nota".
+- Prioridade sugerida: média (analisar na `/retrospectiva` da fatia 5, com o resultado do teste)
+- Status: aberta
+
 ## Processadas
+
+### P-0043: o ImGui da fatia 5 como a casca de todas as ferramentas de autoria
+- Origem: feedback do dono, em 2026-12-11, depois do merge da consolidação e antes do `/planejar` da fatia 5
+- Tipo: decisão
+- Evidência: o dono perguntou: "Poderíamos pensar em um editor já no começo, ainda na M1 ? Qual sua opinião sobre. Eu sei que nas documentações, o editor foi citado como algo futuro." E: "Se um editor é bem planejado desde o inicio, lidar com ele talvez seria fácil no inicio." Depois, perguntou "a melhor escolha é ImGui ou Qt6 ?", e, com a comparação da IA, escolheu: "Entendi, vamos de ImGui então." Depois da explicação abaixo, pediu: "Então registre".
+  - **O que já está decidido:** o [ADR 0013](adr/0013-ferramentas-de-autoria-em-imgui.md) põe o editor dentro do executável de desenvolvimento, no modo de autoria, com o ImGui no ramo de janelas acopláveis, e lista as ferramentas em ordem de prioridade. O que fica para o M15 do [ROADMAP](ROADMAP.md) é o editor completo de mapa e de dados, e não a base dele. O Qt 6 continua adiado, como o ADR 0013 diz: ele só volta se a ferramenta passar do que o ImGui aguenta e se a interface da engine estiver estável. A comparação dada ao dono:
+    - **a favor do ImGui:** ele roda dentro do jogo, com o mundo, a rede e as animações vivos, e desenha pela mesma placa de vídeo, com o ligador oficial do SDL GPU. São poucos arquivos, em licença MIT, e ele some do build de jogador (INV-19);
+    - **contra o Qt 6:** ele tem o próprio desenho e o próprio laço de eventos, e pôr o SDL GPU numa janela Qt é diferente em cada sistema. A biblioteca é enorme no vcpkg e na CI, a LGPL traz obrigações se o editor for distribuído, e ele pediria uma interface estável da engine, que ainda muda muito;
+    - **onde o Qt é melhor:** formulários grandes, tabelas, edição de texto e uma aparência amigável para quem não programa. Isso vale se o editor virar um produto para modders ou equipes, e o momento de rever é o ponto de decisão depois do M7.
+  - **O que importa mais do que a biblioteca:** a lógica do editor fica separada das janelas. Por lógica entende-se o que está escolhido, os comandos que se desfazem e a gravação pelos formatos da engine. Assim, trocar de biblioteca um dia refaz só as janelas.
+  - **A proposta, para o `/planejar` da fatia 5:** em vez de um ImGui só para o visualizador, a fatia entrega a casca de todas as ferramentas:
+    1. **Janelas acopláveis:** cada ferramenta abre numa janela que se arrasta, encaixa, empilha em abas ou solta. A arrumação fica salva no computador do dev, fora do repositório.
+    2. **Cada ferramenta entra como um painel, do mesmo jeito:** todo painel tem um nome, um lugar no menu "Ferramentas", o estado aberto ou fechado, e sabe se desenhar. A casca é da engine e não sabe o que é MU (INV-03). Os painéis do MU moram no módulo do jogo e se cadastram nela. Na fatia 5, o visualizador vira os painéis Modelos, Animações e Controles, no lugar das teclas e do título da janela ([TD-0052](TECH_DEBT.md) e [TD-0053](TECH_DEBT.md)).
+    3. **Um jeito único de escolher e inspecionar algo:** um lugar só diz o que está escolhido agora, e o painel Inspetor mostra os detalhes. Na fatia 5, o escolhido é um modelo, com os ossos, os materiais e as texturas, ou uma animação, com as chaves e o modo de fim. Mais tarde, a mesma regra serve para uma célula do mapa, uma entidade ou um pacote. O inspetor automático de qualquer tipo da engine fica para o M4, com as entidades.
+    4. **Toda edição como um comando que se desfaz:** cada mudança feita pelo editor sabe fazer e desfazer, com uma história de desfazer e refazer. Ela é aplicada entre os ticks e nunca durante o desenho (INV-04), e o editor grava só pelos formatos da engine. Na fatia 5, entra **só a regra**, escrita no ADR sobre onde mora o ImGui, porque o visualizador não edita nada que se grave. O código dos comandos chega com a primeira edição de verdade.
+  - **Onde a casca mora:** depende do ADR sobre onde mora o ImGui (veja a "Próxima ação" do [STATUS](STATUS.md)). Um caminho possível é um módulo da engine só para a autoria, acima do `Engine/Platform` e do `Engine/Render`, que existe só no build de desenvolvimento. O `/planejar` compara as opções para o dono decidir.
+  - **Fica de fora da fatia 5:** o editor de mapa e o de dados, os plugins em DLL e o Qt. O dono decide depois, quando os formatos de mapa e de dados estiverem estáveis, se o editor de verdade vem antes do M15. Isso muda o ROADMAP e pede a aprovação dele.
+  - **O teste do dono, se a proposta entrar:** abrir o `MuClient --authoring`, ver o menu "Ferramentas" e abrir os painéis. Arrastar e encaixar as janelas, e fechar e reabrir o programa com a arrumação mantida. Escolher um modelo e uma animação com o mouse, sem decorar teclas.
+- Prioridade sugerida: alta (decidir no `/planejar` da fatia 5, que é a próxima; a IA estimou uma ou duas tarefas a mais do que um ImGui só para o visualizador)
+- Status: aceita na aprovação da spec da fatia 5 (2026-12-12), com o dono respondendo "Sim, aprovo" à decisão 2.
+- Destino: a fatia 5 ([spec](../specs/0005-imgui/spec.md), decisão 2): as janelas acopláveis com a arrumação salva na pasta de usuário, os painéis cadastrados na casca do `Engine/Authoring` (Modelos, Animações e Controles, no visualizador), a escolha única com o painel Inspetor e a regra dos comandos que se desfazem no ADR 0049, sem o código deles. A casca mora no `Engine/Authoring`, só no build de desenvolvimento (decisão 1).
 
 ### P-0041: o plano diz em que camada fica cada regra do original
 - Origem: escada de erros, na retrospectiva da fatia 4 (segunda ocorrência)

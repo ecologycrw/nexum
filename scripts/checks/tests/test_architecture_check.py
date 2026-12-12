@@ -7,6 +7,9 @@ from nexum_checks import architecture_check
 CORE = "Engine/Core"
 PLATFORM = "Engine/Platform"
 RENDER = "Engine/Render"
+DEBUG = "Engine/Debug"
+AUTHORING = "Engine/Authoring"
+GUI = "Engine/Authoring/Public/Nexum/Authoring/Gui.hpp"
 KIT = "Kit/GridRpg"
 GAME = "Games/MuOnline"
 APP = "Games/MuOnline/App"
@@ -316,7 +319,7 @@ class OwnerTests(ArchitectureTest):
             ("#include <asio.hpp>\n", "Engine/Net/Private/A.cpp"),
             ("#include <entt/entity/registry.hpp>\n", "Engine/World/Private/A.cpp"),
             ("#include <RmlUi/Core.h>\n", "Engine/Ui/Private/A.cpp"),
-            ("#include <imgui.h>\n", "Engine/Debug/Private/A.cpp"),
+            ("#include <imgui.h>\n", "Engine/Authoring/Private/A.cpp"),
             ("#include <tracy/Tracy.hpp>\n", "Engine/Debug/Private/A.cpp"),
             ("#include <miniaudio.h>\n", "Engine/Audio/Private/A.cpp"),
             ("#include <glm/vec3.hpp>\n", "Engine/Core/Private/A.cpp"),
@@ -335,6 +338,45 @@ class OwnerTests(ArchitectureTest):
         for target in ("EnTT::EnTT", "imgui::imgui", "Tracy::TracyClient", "RmlUi::Core", "glm::glm", "asio::asio"):
             with self.subTest(target=target):
                 self.refused(f"{GAME}/Private/Extra.cmake", f"nexum_add_library(probe PRIVATE_DEPS {target})\n")
+
+    def test_imgui_stays_in_the_three_places_of_the_authoring_module(self) -> None:
+        """[0005-CA-02] The Private folder, the CMakeLists.txt and the single header of Engine/Authoring (ADR 0049)."""
+        self.write(f"{AUTHORING}/Private/Shell.cpp", "#include <imgui.h>\n#include <imgui_internal.h>\n")
+        self.write(f"{AUTHORING}/Private/Bridge/DrawBridge.cpp",
+                   '#include "imgui.h"\n#include "imstb_textedit.h"\n#include "imgui_stdlib.h"\n')
+        self.write(GUI, "#pragma once\n\n#include <imgui.h>\n")
+        self.write(f"{AUTHORING}/CMakeLists.txt",
+                   "nexum_add_library(nexum_authoring ALIAS Nexum::Authoring PUBLIC_DEPS imgui::imgui)\n")
+        self.assertEqual(architecture_check.run(self.root), [])
+
+    def test_imgui_is_refused_everywhere_else_even_in_the_debug_module(self) -> None:
+        """[0005-CA-02] Engine/Debug was the owner before the ADR 0049, and it enters the player build."""
+        reason = ("must not use imgui: only Engine/Authoring/Private/, Engine/Authoring/Public/Nexum/Authoring/Gui.hpp "
+                  "may (INV-10)")
+        for path in (f"{DEBUG}/Private/Log.cpp", f"{DEBUG}/Public/Nexum/Debug/Console.hpp",
+                     f"{AUTHORING}/Public/Nexum/Authoring/Shell.hpp", f"{AUTHORING}/Public/Nexum/Authoring/Gui/Extra.hpp",
+                     f"{AUTHORING}/Public/Nexum/Gui.hpp", f"{AUTHORING}/Tests/ShellTest.cpp", f"{RENDER}/Private/A.cpp",
+                     f"{PLATFORM}/Private/A.cpp", f"{KIT}/Private/A.cpp", f"{GAME}/Private/Viewer/ModelsPanel.cpp",
+                     f"{APP}/Private/Main.cpp", f"{IMPORTER}/Private/A.cpp", f"{OTHER_GAME}/A.cpp", "tests/support/A.cpp"):
+            for header in ("imgui.h", "imgui_stdlib.h", "imconfig.h", "imgui/imgui.h"):
+                with self.subTest(path=path, header=header):
+                    self.assert_only(path, f"#include <{header}>\n",
+                                     [f"[architecture] {path}: includes <{header}>: this code {reason}"])
+        for path in (f"{DEBUG}/CMakeLists.txt", f"{AUTHORING}/Tests/CMakeLists.txt", f"{RENDER}/CMakeLists.txt",
+                     f"{GAME}/Private/Extra.cmake"):
+            with self.subTest(path=path):
+                self.assert_only(path, "nexum_add_library(probe PRIVATE_DEPS imgui::imgui)\n",
+                                 [f"[architecture] {path}: links a forbidden target: this code {reason}"])
+
+    def test_the_internals_of_imgui_stay_in_the_private_folder_of_the_authoring_module(self) -> None:
+        """[0005-CA-02] imgui_internal.h and the stb files of ImGui, not even in the single header (ADR 0049)."""
+        reason = "must not use imgui-internal: only Engine/Authoring/Private/ may (INV-10)"
+        for path in (GUI, f"{AUTHORING}/Public/Nexum/Authoring/Shell.hpp", f"{AUTHORING}/Tests/ShellTest.cpp",
+                     f"{DEBUG}/Private/A.cpp", f"{GAME}/Private/Viewer/ModelsPanel.cpp"):
+            for header in ("imgui_internal.h", "IMGUI_INTERNAL.H", "imstb_textedit.h", "imstb_truetype.h"):
+                with self.subTest(path=path, header=header):
+                    self.assert_only(path, f'#include "{header}"\n',
+                                     [f"[architecture] {path}: includes <{header}>: this code {reason}"])
 
     def test_glm_stays_in_the_math_header_and_the_private_part_of_the_core(self) -> None:
         """[0003-CA-01] The GLM types are the vocabulary of the engine, through one public header of the core."""

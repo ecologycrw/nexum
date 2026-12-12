@@ -8,7 +8,9 @@ Three kinds of rules:
   found by their folders, their headers by the folders inside Public/ (and the folder of each tool), and their
   targets by the CMake files, without a list written by hand. tests/architecture/OtherGame stands for another game;
 - owners: SDL, the operating system and the other libraries are used only where their owners are (ADR 0033). Public
-  headers never expose them, but for the math header of the core, whose GLM types are the vocabulary of the engine.
+  headers never expose them, but for the math header of the core, whose GLM types are the vocabulary of the engine,
+  and the single header of Engine/Authoring, through which the panels of each game use ImGui (ADR 0049). The
+  internals of ImGui (imgui_internal.h and its stb files) stay in the Private folder of Engine/Authoring.
 
 Every C++ file and every CMake file of Engine, Kit, Games and tests is checked. In Tools/, only the rule of the tools
 of the games: the tools of Tools/ may use anything else. The rest of tests/ may use the games and the tools.
@@ -46,7 +48,9 @@ _HEADER_GROUPS = {
     "asio": re.compile(r"^asio(\.hpp$|/)", re.IGNORECASE),
     "entt": re.compile(r"^entt/", re.IGNORECASE),
     "rmlui": re.compile(r"^rmlui/", re.IGNORECASE),
-    "imgui": re.compile(r"^imgui(\.h$|_|/)", re.IGNORECASE),
+    # imconfig.h is included by imgui.h; imgui_internal.h and the stb files are the internals, a group of their own.
+    "imgui": re.compile(r"^(imgui(\.h$|_(?!internal\.h$)|/)|imconfig\.h$)", re.IGNORECASE),
+    "imgui-internal": re.compile(r"^(imgui_internal|imstb_\w+)\.h$", re.IGNORECASE),
     "tracy": re.compile(r"^tracy/", re.IGNORECASE),
     "miniaudio": re.compile(r"^miniaudio\.h$", re.IGNORECASE),
     "glm": re.compile(r"^glm/", re.IGNORECASE),
@@ -69,6 +73,7 @@ _TARGET_GROUPS = {
 }
 
 _IMPORTER = "Games/MuOnline/Tools/MuImport"
+_AUTHORING = "Engine/Authoring"
 
 # Each library and the places where it may appear: the Private folder and the CMakeLists.txt of its module.
 _OWNERS = {
@@ -78,7 +83,9 @@ _OWNERS = {
     "asio": ("Engine/Net/Private/", "Engine/Net/CMakeLists.txt"),
     "entt": ("Engine/World/Private/", "Engine/World/CMakeLists.txt"),
     "rmlui": ("Engine/Ui/Private/", "Engine/Ui/CMakeLists.txt"),
-    "imgui": ("Engine/Debug/Private/", "Engine/Debug/CMakeLists.txt"),
+    "imgui": (f"{_AUTHORING}/Private/", f"{_AUTHORING}/Public/Nexum/Authoring/Gui.hpp",
+              f"{_AUTHORING}/CMakeLists.txt"),
+    "imgui-internal": (f"{_AUTHORING}/Private/",),
     "tracy": ("Engine/Debug/Private/", "Engine/Debug/CMakeLists.txt"),
     "miniaudio": ("Engine/Audio/Private/", "Engine/Audio/CMakeLists.txt"),
     "glm": ("Engine/Core/Private/", "Engine/Core/Public/Nexum/Core/Math.hpp", "Engine/Core/CMakeLists.txt"),

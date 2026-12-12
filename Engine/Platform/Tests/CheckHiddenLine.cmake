@@ -5,6 +5,9 @@
 #
 # cmake -DPROGRAM=<path> -DWORK_DIR=<folder> -P CheckHiddenLine.cmake
 
+# A script run with -P is outside the project, so it states the version of CMake of the repository itself.
+cmake_minimum_required(VERSION 3.28)
+
 file(MAKE_DIRECTORY "${WORK_DIR}")
 
 # Writes the input with each "\n" as the end of line of `style` (LF or CRLF), the same on every system; file(WRITE)

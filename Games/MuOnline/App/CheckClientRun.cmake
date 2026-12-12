@@ -7,6 +7,9 @@
 # cmake -DPROGRAM=<path> -DARGUMENTS=<list> -DEXIT_CODE=<number> -DPATTERNS=<list of regular expressions>
 #       [-DINPUT=<file>] [-DABSENT=<list of texts>] -P CheckClientRun.cmake
 
+# A script run with -P is outside the project, so it states the version of CMake of the repository itself.
+cmake_minimum_required(VERSION 3.28)
+
 set(input_option "")
 if(INPUT)
     set(input_option INPUT_FILE "${INPUT}")

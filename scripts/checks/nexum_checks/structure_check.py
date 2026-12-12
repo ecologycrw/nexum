@@ -5,7 +5,9 @@ The rules come from docs/adr/0022-organizacao-do-repositorio.md, docs/adr/0023-a
 docs/adr/0021-repositorio-publico-mit.md, docs/adr/0041-assets-por-conta-do-dev.md and
 docs/adr/0043-ferramentas-de-cada-jogo.md. The tools live in Tools/ and in Games/<Game>/Tools/; both follow the
 layout of the modules, the tools of a game with their headers in Public/<Tool>, and the top-level CMakeLists.txt
-adds every tool only inside the if(NEXUM_AUTHORING) block (INV-02).
+adds every tool only inside the if(NEXUM_AUTHORING) block (INV-02). The same block is the only place for
+Engine/Authoring, the owner of ImGui, which exists only in the development build (INV-19,
+docs/adr/0049-imgui-no-engine-authoring.md).
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ import re
 from collections.abc import Iterator
 from pathlib import Path
 
+from . import cmake_language
 from .findings import Finding
 from .repository import iter_files, read_text, relative
 
@@ -47,8 +50,11 @@ _AUTHORING = "NEXUM_AUTHORING"
 _OUTSIDE_AUTHORING = (
     "the tool enters the build outside the if(NEXUM_AUTHORING) block: no tool enters the player build (INV-02)"
 )
-_CMAKE_COMMENT = re.compile(r"#[^\n]*")
-_CMAKE_COMMAND = re.compile(r"\b(?P<command>\w+)\s*\((?P<arguments>[^()]*)\)")
+# The modules of the engine that exist only in the development build, as the tools.
+_AUTHORING_MODULES = {
+    "Engine/Authoring": "the module enters the build outside the if(NEXUM_AUTHORING) block: it exists only in the "
+                        "development build (INV-19, ADR 0049)",
+}
 _CPP_NAME = re.compile(r"^[A-Z][A-Za-z0-9]*\.(cpp|hpp)$")
 _MODULE_NAME = re.compile(r"^[A-Z][A-Za-z0-9]*$")
 _MANIFEST_FORM = "the dependencies and the features are not in the form vcpkg reads"
@@ -190,27 +196,26 @@ def _check_modules(root: Path, findings: list[Finding]) -> None:
             _check_module(parent, module, top_level, findings, needs_public=True)
 
 
-def tool_entries(top_level: str) -> tuple[set[str], set[str]]:
+def authoring_entries(top_level: str) -> tuple[set[str], set[str]]:
     """The folders the top-level CMakeLists.txt adds inside an if(NEXUM_AUTHORING) block, and those it adds elsewhere.
 
     Only the exact condition counts, and never in an else() or elseif() branch of it. A block nested inside it, such
-    as if(WIN32), stays inside it.
+    as if(WIN32), stays inside it. The file is read by the rules of the CMake language, so a '#' inside quotes or an
+    endif() inside a bracket argument does not move the end of a block.
     """
     inside: set[str] = set()
     outside: set[str] = set()
     branches: list[bool] = []
-    for match in _CMAKE_COMMAND.finditer(_CMAKE_COMMENT.sub("", top_level)):
-        command = match.group("command").lower()
-        arguments = match.group("arguments").strip()
-        if command == "if":
-            branches.append(arguments == _AUTHORING)
-        elif command in ("elseif", "else") and branches:
+    for command in cmake_language.commands(top_level):
+        arguments = [argument.text for argument in command.arguments]
+        if command.name == "if":
+            branches.append(arguments == [_AUTHORING])
+        elif command.name in ("elseif", "else") and branches:
             branches[-1] = False
-        elif command == "endif" and branches:
+        elif command.name == "endif" and branches:
             branches.pop()
-        elif command == "add_subdirectory":
-            folder = arguments.split()[0].strip('"') if arguments else ""
-            (inside if any(branches) else outside).add(folder)
+        elif command.name == "add_subdirectory":
+            (inside if any(branches) else outside).add(arguments[0] if arguments else "")
     return inside, outside
 
 
@@ -222,6 +227,14 @@ def _check_tools(root: Path, findings: list[Finding]) -> None:
         parent = f"Games/{game.name}/{_TOOL_FOLDER}"
         for module in _modules(root, parent):
             _check_module(parent, module, top_level, findings, needs_public=True, is_tool=True)
+
+
+def _check_authoring_entry(where: str, top_level: str, outside_reason: str, findings: list[Finding]) -> None:
+    inside, outside = authoring_entries(top_level)
+    if where in outside:
+        findings.append(Finding(NAME, where, outside_reason))
+    elif where not in inside:
+        findings.append(Finding(NAME, where, "the module is not added to the top-level CMakeLists.txt"))
 
 
 def _check_module(
@@ -239,11 +252,9 @@ def _check_module(
     if needs_public and not _has_exact_folder(module, "Public", *headers):
         findings.append(Finding(NAME, where, f"public headers must live in Public/{'/'.join(headers)}"))
     if is_tool:
-        inside, outside = tool_entries(top_level)
-        if where in outside:
-            findings.append(Finding(NAME, where, _OUTSIDE_AUTHORING))
-        elif where not in inside:
-            findings.append(Finding(NAME, where, "the module is not added to the top-level CMakeLists.txt"))
+        _check_authoring_entry(where, top_level, _OUTSIDE_AUTHORING, findings)
+    elif where in _AUTHORING_MODULES:
+        _check_authoring_entry(where, top_level, _AUTHORING_MODULES[where], findings)
     elif f"add_subdirectory({where})" not in top_level:
         findings.append(Finding(NAME, where, "the module is not added to the top-level CMakeLists.txt"))
     if not any(iter_files(module / "Tests", "Test.cpp")):

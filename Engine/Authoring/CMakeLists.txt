@@ -1,0 +1,20 @@
+# The shell of the authoring tools and the owner of Dear ImGui (docs/adr/0049-imgui-no-engine-authoring.md). The
+# module exists only in the development build: the top-level CMakeLists.txt adds it only inside the
+# if(NEXUM_AUTHORING) block (INV-19). ImGui appears only here, in the Private folder and in the single header
+# Nexum/Authoring/Gui.hpp (INV-10).
+find_package(imgui CONFIG REQUIRED)
+
+# The single header Nexum/Authoring/Gui.hpp includes imgui.h, so ImGui is a public dependency of the module: the
+# panels of each game use ImGui through that header, never by linking the library themselves (ADR 0049, item 3).
+nexum_add_library(nexum_authoring
+    ALIAS Nexum::Authoring
+    SOURCES
+        Private/GuiMemory.cpp
+        Private/ToolShell.cpp
+    PUBLIC_DEPS Nexum::Debug imgui::imgui
+    PRIVATE_DEPS Nexum::Core)
+
+# The mark of the shell (CA-03 of slice 5), whose text the top-level CMakeLists.txt sets.
+target_compile_definitions(nexum_authoring PRIVATE NEXUM_AUTHORING_SHELL_MARK="${nexum_authoring_shell_mark}")
+
+add_subdirectory(Tests)

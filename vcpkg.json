@@ -19,7 +19,12 @@
     "doctest",
     "glm",
     "libjpeg-turbo",
-    "cgltf"
+    "cgltf",
+    {
+      "name": "imgui",
+      "default-features": false,
+      "features": ["docking-experimental"]
+    }
   ],
   "features": {
     "profiler": {
