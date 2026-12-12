@@ -178,7 +178,7 @@ flowchart LR
 
 ## O histórico do STATUS
 
-A seção "Histórico" do [STATUS](STATUS.md) ganha uma linha quando a spec de uma fatia é aprovada, quando a fatia é fechada e quando o dono faz o merge.
+A seção "Histórico" do [STATUS](STATUS.md) ganha uma linha quando a spec de uma fatia é aprovada, quando a fatia é fechada e quando o dono faz o merge. A linha do merge é escrita pela etapa seguinte, o `/planejar` ou o `/consolidar`, porque o merge acontece no navegador, fora de qualquer sessão.
 
 ## Tipos de documento
 

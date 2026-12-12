@@ -15,6 +15,7 @@ Transforma o próximo item do roadmap numa spec e num plano aprovados. **Não im
 ## Passos
 
 1. **Contexto.** Leia `docs/ROADMAP.md`, `docs/STATUS.md`, as propostas abertas em `docs/PROPOSALS.md` (só a seção "Abertas", até o título "Processadas"), `docs/TECH_DEBT.md`, o report da última fatia e as seções de `docs/ARCHITECTURE.md` que a fatia toca.
+   - **O merge que falta no STATUS.** Compare o `git log --oneline -10` da `main` com o "Histórico" do STATUS. Para cada PR que já está na `main` e não tem a linha do merge, acrescente "O dono fez o squash merge do PR #N: ...", com a data do commit na `main`, e corrija no "Agora", na "Próxima ação" e no "Agora" do ROADMAP o que ainda espera esse merge. Essas correções entram no commit do plano.
    - **As propostas aceitas que ainda faltam fazer** ficam em "Processadas". Ache-as com a busca (`^(### P-[0-9]{4}|- Status:|- Destino:)` no `docs/PROPOSALS.md`), sem ler as evidências.
      - Em cada proposta aceita, leia o status e o destino inteiros, inclusive a lista abaixo do destino e as linhas que a busca cortar. Sem a linha "Destino", ele pode estar no status.
      - "Aceita" não quer dizer feita: uma parte pode ter ficado para depois. Se o texto não disser claramente que algo foi feito, confira nos documentos, no código ou no histórico do Git.

@@ -12,7 +12,8 @@ description: Faxina periódica da documentação do Nexum - contradições, docu
 ## Passos
 
 1. **Branch.** `git switch main` e `git pull --ff-only`. Depois, `git switch -c consolidacao/AAAA-MM-DD`.
-2. **Auditoria.** Chame o subagente `auditor` com a ferramenta de agentes e peça a auditoria completa da documentação.
+   - **O merge que falta no STATUS.** Compare o `git log --oneline -10` da `main` com o "Histórico" do STATUS. Para cada PR que já está na `main` e não tem a linha do merge, acrescente "O dono fez o squash merge do PR #N: ...", com a data do commit na `main`, e corrija no "Agora", na "Próxima ação" e no "Agora" do ROADMAP o que ainda espera esse merge.
+2. **Auditoria.** Chame o subagente `auditor` com a ferramenta de agentes e peça a auditoria completa da documentação. Quando ele responder, rode `git status --short` e `git log --oneline -3`: nada pode ter mudado. O auditor só lê por instrução, e o terminal dele não impede uma escrita nem um commit fora das travas (risco aceito pelo dono na consolidação de 2026-12-11). Se algo mudou, mostre ao dono antes de seguir.
 3. **Confira os achados** no texto real. O auditor também pode errar. Confira também os destinos: se algum ADR mudou a ordem dos marcos desde a última consolidação, cada item do `docs/TECH_DEBT.md` e cada proposta, aberta ou aceita com o destino ainda por cumprir, que cite um marco que andou precisa de um destino que ainda faça sentido (P-0013).
 4. **Apresente ao dono,** em português simples, a limpeza proposta:
    - o que apagar;
