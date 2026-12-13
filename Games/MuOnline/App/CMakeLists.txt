@@ -156,11 +156,12 @@ else()
 endif()
 
 # CA-15 of slice 4: the model viewer, only in the development build. A cache of the test, written by
-# muonline_viewer_test_cache (Tests/ViewerCacheWriterTest.cpp), has the model test/model: a square with its texture, a
+# muonline_viewer_test_cache (Tests/ViewerTestCache.hpp), has the model test/model: a square with its texture, a
 # triangle whose texture the cache does not have, one whose texture has a name that would leave its folder, and one
-# with the prefix hid. The viewer opens it, loads it on a worker and draws it, with the textures looked for in the
-# folder of the model or in those of --textures, in their order. The model is found before the window opens, and a
-# command line that the viewer cannot use ends with 2. The player build refuses the options of the viewer (INV-19).
+# with the prefix hid; the model test/broken, which is not valid; and its index. The viewer opens it, loads it on a
+# worker and draws it, with the textures looked for in the folder of the model or in those of --textures, in their
+# order. The model is found before the window opens, and a command line that the viewer cannot use ends with 2. The
+# player build refuses the options of the viewer (INV-19).
 if(NEXUM_AUTHORING)
     set(viewer_test_dir "${CMAKE_CURRENT_BINARY_DIR}/viewer_test")
     set(viewer_cache "${viewer_test_dir}/cache")
@@ -220,6 +221,22 @@ if(NEXUM_AUTHORING)
         "--authoring;--cache;${viewer_cache};--textures;test;--frames;30" 0 "${viewer_empty_patterns}"
         ABSENT "[error];loading the model;the first frame of the model")
     set_tests_properties(muclient_viewer_opens_without_a_model PROPERTIES FIXTURES_REQUIRED muclient_viewer_cache)
+
+    # [0005-CA-11] A model that cannot be opened leaves the window open, without a model, and the log says which
+    # and why (the decision of the owner in slice 5, T19); only its capture ends with 1, so the proof fails.
+    set(viewer_broken_patterns
+        "viewer: loading the model test/broken, with its textures looked for in textures/test"
+        "viewer: could not open the model test/broken: the model models/test/broken\\.nxmodel is not valid: "
+        "client: drew 30 frames, as --frames asked"
+        "${first_frame_order}")
+    muclient_add_run_test(muclient_viewer_stays_open_for_a_model_that_cannot_be_opened
+        "--authoring;--cache;${viewer_cache};--model;test/broken;--frames;30" 0 "${viewer_broken_patterns}"
+        ABSENT "[error];the first frame of the model")
+    muclient_add_run_test(muclient_capture_ends_for_a_model_that_cannot_be_opened
+        "--capture;${CMAKE_CURRENT_BINARY_DIR}/capture_viewer_test/broken.png;--authoring;--cache;${viewer_cache};--model;test/broken"
+        1 "client: could not capture the model test/broken: the model models/test/broken\\.nxmodel is not valid: ")
+    set_tests_properties(muclient_viewer_stays_open_for_a_model_that_cannot_be_opened
+        muclient_capture_ends_for_a_model_that_cannot_be_opened PROPERTIES FIXTURES_REQUIRED muclient_viewer_cache)
 
     # CA-18: with --authoring, the capture draws without a window the proof scene of the viewer, its puppet, or a
     # model of the cache, as the viewer starts showing it, at tick 10 with alpha 0.5. The comparison of the proof

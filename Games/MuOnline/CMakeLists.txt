@@ -39,7 +39,9 @@ nexum_add_library(MuOnline
     PRIVATE_DEPS Nexum::Assets Nexum::Platform)
 
 # The model viewer of the authoring mode and its capture, with the proof scene (specs/0004-visualizador/plan.md, "O
-# visualizador"), only in the development build: the player build never carries it (INV-19).
+# visualizador"), only in the development build: the player build never carries it (INV-19). Its panels, such as the
+# list of the models of the cache, are panels of the shell of the authoring tools (Engine/Authoring, specs/0005-imgui),
+# which also exists only in the development build.
 #
 # The mark of the authoring mode (CA-19 of slice 4): a text that only the code of the authoring mode has. The model
 # viewer writes it in the log when it starts, so the linker keeps it wherever the viewer goes, and a test of MuClient
@@ -48,11 +50,13 @@ nexum_add_library(MuOnline
 set(muonline_authoring_mark "the model viewer of the authoring mode starts")
 if(NEXUM_AUTHORING)
     target_sources(MuOnline PRIVATE
+        Private/Viewer/ModelList.cpp
+        Private/Viewer/ModelsPanel.cpp
         Private/Viewer/ModelViewer.cpp
         Private/Viewer/ProofPuppet.cpp
         Private/Viewer/ViewerCamera.cpp
         Private/Viewer/ViewerCapture.cpp)
-    target_link_libraries(MuOnline PUBLIC Nexum::Assets Nexum::Jobs Nexum::Platform)
+    target_link_libraries(MuOnline PUBLIC Nexum::Assets Nexum::Authoring Nexum::Jobs Nexum::Platform)
     target_compile_definitions(MuOnline PRIVATE NEXUM_AUTHORING_MARK="${muonline_authoring_mark}")
 endif()
 

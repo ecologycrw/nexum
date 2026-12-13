@@ -1,10 +1,14 @@
 // The names of the cache of MU, which the importer writes and the game reads (decision 6 of the spec of slice
 // 4): the paths of the models and of the textures, with the ASCII letters in small letters (the plan of slice
 // 3, "Os nomes no cache"), and the names that the export and the game are given (CA-13 of slice 3). Which
-// original file gives each name is tested with the importer (Tools/MuImport/Tests/CacheNamesTest.cpp).
+// original file gives each name is tested with the importer (Tools/MuImport/Tests/CacheNamesTest.cpp). Since
+// slice 5, the name that --model takes gives the path of the model, and the path of the index of the cache
+// gives the name back, for the list of models (CA-11).
 #include <doctest/doctest.h>
 
+#include <optional>
 #include <string>
+#include <string_view>
 #include <vector>
 
 #include "Mu/Assets/CacheNames.hpp"
@@ -14,7 +18,9 @@ namespace {
 using mu::assets::CanLookForTexture;
 using mu::assets::ModelCacheName;
 using mu::assets::ModelNameOf;
+using mu::assets::ModelNameOfPath;
 using mu::assets::ModelPathOf;
+using mu::assets::ModelPathOfName;
 using mu::assets::SmallAsciiLetters;
 using mu::assets::TextureCacheName;
 using mu::assets::TextureFolderOfModel;
@@ -64,6 +70,37 @@ TEST_CASE("a name that does not make a path of the cache is refused, with the re
 TEST_CASE("the name of a model is its path in the cache without the folder of the models and the ending") {
     CHECK(ModelNameOf("models/monster/monster97.nxmodel") == "monster/monster97");
     CHECK(ModelNameOf(ModelPathOf("Player").value()) == "player");
+}
+
+TEST_CASE(
+    "[0005-CA-11] the name that --model takes gives the path of the model, and the path gives it back") {
+    CHECK(ModelPathOfName("monster/monster01", "--model").value() == "models/monster/monster01.nxmodel");
+    CHECK(ModelPathOfName("Monster/M\xC3\x89", "the viewer").value() == "models/monster/m\xC3\x89.nxmodel");
+    // The reason starts with what needs the name.
+    CHECK(ModelPathOfName("", "--model").error().message ==
+          "--model needs the name of a model, such as monster/monster01, not ''");
+    CHECK(ModelPathOfName("monster/", "the viewer").error().message ==
+          "the viewer needs the name of a model, such as monster/monster01, not 'monster/'");
+    CHECK(ModelPathOfName("../m", "--model").error().message ==
+          "--model needs the name of a model in the cache: the model models/../m.nxmodel has the part .. at "
+          "its "
+          "byte 7");
+
+    // The other way: a path of the folder of the models, with the ending, gives the name back.
+    for (const char* const name : {"monster/monster01", "player", "a/b/c", "m\xC3\x89/x.y"}) {
+        CAPTURE(name);
+        const std::string path = ModelPathOfName(name, "--model").value();
+        CHECK(ModelNameOfPath(path) == std::optional<std::string_view>(name));
+    }
+    CHECK(ModelNameOfPath("models/Monster/M01.nxmodel") == std::optional<std::string_view>("Monster/M01"));
+    // Paths that give no name that --model takes.
+    for (const char* const path :
+         {"models/.nxmodel", "models/monster/.nxmodel", "textures/monster/m.nxmodel", "models/monster/m.ktx2",
+          "models/monster/m.nxmodel.new", "other/models/m.nxmodel", "models/../m.nxmodel",
+          "models//m.nxmodel", "models/c:/m.nxmodel", ""}) {
+        CAPTURE(path);
+        CHECK_FALSE(ModelNameOfPath(path).has_value());
+    }
 }
 
 TEST_CASE("the texture of a material is looked for in a folder by its name, with .ktx2 after it") {

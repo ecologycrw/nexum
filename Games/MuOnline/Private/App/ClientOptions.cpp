@@ -162,15 +162,10 @@ template <typename Number>
     return std::string(text);
 }
 
-// The name of a model, as the export of the importer takes it. A name that ends with "/" names a folder,
-// which the path of the model would hide (models/monster/.nxmodel).
+// The name of a model, as the export of the importer takes it.
 [[nodiscard]] core::Result<std::string> ParseModel(std::string_view text) {
-    if (text.empty() || text.ends_with('/')) {
-        return core::MakeError("--model needs the name of a model, such as monster/monster01, not '" +
-                               std::string(text) + "'");
-    }
-    if (auto path = assets::ModelPathOf(text); !path) {
-        return core::MakeError("--model needs the name of a model in the cache: " + path.error().message);
+    if (auto path = assets::ModelPathOfName(text, kModel); !path) {
+        return tl::unexpected(path.error());
     }
     return std::string(text);
 }

@@ -25,8 +25,8 @@
 
 namespace muimport::output {
 
-// The name of the index in the folder of the cache.
-inline constexpr std::string_view kCacheIndexName = "cache.nxindex";
+// The name of the index in the folder of the cache, which the game reads too.
+inline constexpr std::string_view kCacheIndexName = nexum::assets::kCacheIndexName;
 // The file that the index is written to before it takes the place of the index.
 inline constexpr std::string_view kNewCacheIndexName = "cache.nxindex.new";
 // The whole report of the import (CA-12 of slice 3).

@@ -1,7 +1,8 @@
 // The capture of the model viewer (CA-18 of slice 4): the puppet of the proof scene, with a mesh in each
 // state and a clip of 4 keys, loaded through the VFS as a model of the cache; the frame it is drawn at, tick
 // 10 with α 0.5, between key 1 and key 2; and the image, 640 × 480 with the background around the puppet. The
-// comparison with the approved image is the visual proof, in tests/visual.
+// comparison with the approved image is the visual proof, in tests/visual. A model that cannot be opened
+// ends the capture with the reason (CA-11 of slice 5, the decision of the owner in T19).
 #include <doctest/doctest.h>
 
 #include <chrono>
@@ -34,6 +35,8 @@
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "Nexum/Time/MonotonicClock.hpp"
 #include "Nexum/Time/Seconds.hpp"
+#include "ViewerSetup.hpp"
+#include "ViewerTestCache.hpp"
 
 namespace {
 
@@ -192,4 +195,32 @@ TEST_CASE("[0004-CA-18] the capture of the proof scene is 640 x 480, with the ba
                              "at tick 10 with alpha 0.5";
     }
     CHECK(found);
+}
+
+TEST_CASE("[0005-CA-11] the capture of a model that cannot be opened ends with the reason") {
+    // The window goes on without a model that cannot be opened, but a capture fails, so its proof fails too
+    // (the decision of the owner in slice 5, T19).
+    const auto gpu = StartGpu();
+    auto files = viewer_test_cache::CacheFiles();
+    REQUIRE_MESSAGE(files.has_value(), (files ? "" : files.error().message));
+    std::vector<std::byte> broken;
+    for (const viewer_test_cache::CacheFile& file : *files) {
+        if (file.name == viewer_test_cache::kBrokenPath) {
+            broken = file.bytes;
+        }
+    }
+    const auto parsed = nexum::assets::ParseModel(broken);
+    REQUIRE_FALSE(parsed.has_value());
+    auto vfs = std::make_unique<nexum::assets::Vfs>();
+    REQUIRE(vfs->Mount(std::make_unique<viewer_setup::MemorySource>(std::move(*files),
+                                                                    std::chrono::milliseconds{0}),
+                       0)
+                .has_value());
+    const CaptureSource source{
+        .vfs = std::move(vfs), .name = std::string(viewer_test_cache::kBrokenName), .textureFolders = {}};
+
+    const auto image = mu::viewer::CaptureModel(gpu->device, source, gpu->log);
+    REQUIRE_FALSE(image.has_value());
+    CHECK(image.error().message ==
+          "the model models/test/broken.nxmodel is not valid: " + parsed.error().message);
 }

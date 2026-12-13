@@ -1,18 +1,18 @@
 // The screen of the model viewer (CA-15 of slice 4): the background alone while a worker reads the model,
 // then the model drawn with its textures and playing its first clip; the keys and the mouse of the plan; the
-// clips of 0 or 1 key; a model without keys; and a model that cannot be loaded. The keys were also tried by
-// hand in the real window (the report of slice 4). Since slice 5, the keys call the commands of the viewer,
-// which the panels call too (CA-12), and the title is fixed (CA-13): what it showed is checked through the
-// getters of the viewer and its log. The viewer also starts without a model, and opens one in place of
-// another, giving the meshes and the textures of the one before back to the loader (CA-13). The model of the
-// test and the setup are in ViewerSetup.hpp, which the test of the frames of the viewer shares.
+// clips of 0 or 1 key; and a model without keys. The keys were also tried by hand in the real window (the
+// report of slice 4). Since slice 5, the keys call the commands of the viewer, which the panels call too
+// (CA-12), and the title is fixed (CA-13): what it showed is checked through the getters of the viewer and
+// its log. The viewer also starts without a model, and opens one in place of another, giving the meshes and
+// the textures of the one before back to the loader (CA-13); a model that cannot be opened leaves it without
+// a model, with the name and the reason (CA-11, the decision of the owner in T19). The model of the test and
+// the setup are in ViewerSetup.hpp, which the test of the frames of the viewer shares.
 #include <doctest/doctest.h>
 
 #include <chrono>
 #include <memory>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <utility>
 #include <vector>
 
@@ -25,7 +25,6 @@
 #include "Nexum/Platform/Application.hpp"
 #include "Nexum/Render/OffscreenTarget.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
-#include "Nexum/Time/MonotonicClock.hpp"
 #include "Nexum/Time/Seconds.hpp"
 #include "ViewerSetup.hpp"
 
@@ -43,7 +42,6 @@ using viewer_setup::BytesOf;
 using viewer_setup::Corner;
 using viewer_setup::KeyEvent;
 using viewer_setup::kNoTime;
-using viewer_setup::kPatience;
 using viewer_setup::kTarget;
 using viewer_setup::MouseEvent;
 using viewer_setup::MoveEvent;
@@ -85,6 +83,14 @@ constexpr std::string_view kOtherName = "other/stand";
     std::vector<viewer_setup::MemorySource::File> files;
     files.push_back({.name = "models/other/stand.nxmodel", .bytes = BytesOf(OtherModel())});
     return files;
+}
+
+// The first half of the bytes of the model of the test: a model that is not valid.
+[[nodiscard]] Bytes CutModel() {
+    Bytes cut = BytesOf(TestModel());
+    cut.resize(cut.size() / 2);
+    REQUIRE_FALSE(assets::ParseModel(cut).has_value());
+    return cut;
 }
 
 [[nodiscard]] std::string ErrorOf(const core::Result<void>& result) {
@@ -620,20 +626,71 @@ TEST_CASE("[0005-CA-13] a model asked while another waits takes its place") {
     CHECK(setup->viewer->Scene().Draws().size() == 2);
 }
 
-TEST_CASE("[0004-CA-15] a model that is not valid ends the viewer with its name and the reason") {
-    Bytes cut = BytesOf(TestModel());
-    cut.resize(cut.size() / 2);
-    const auto reason = assets::ParseModel(cut);
-    REQUIRE_FALSE(reason.has_value());
-    auto setup = MakeSetup(cut);
+TEST_CASE("[0005-CA-11] a model that is not valid leaves the viewer open without a model, with its name and "
+          "the reason") {
+    const Bytes cut = CutModel();
+    const std::string reason =
+        "the model models/test/model.nxmodel is not valid: " + assets::ParseModel(cut).error().message;
+    auto setup = MakeSetup(cut, std::chrono::milliseconds{0}, OtherFiles());
+    viewer_setup::WaitForTheLoading(*setup);
 
-    const nexum::time::MonotonicClock clock;
-    core::Result<void> framed;
-    while (framed && clock.Elapsed() < kPatience) {
-        framed = setup->viewer->Frame(Seconds{0.0}, kNoTime, kTarget);
-        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    // Since the decision of the owner in slice 5 (T19), the frames go on, with only the background.
+    CHECK_FALSE(setup->viewer->ModelShown());
+    CHECK(setup->viewer->ModelName() == "test/model");
+    REQUIRE(setup->viewer->Failure().has_value());
+    CHECK(setup->viewer->Failure()->name == "test/model");
+    CHECK(setup->viewer->Failure()->reason == reason);
+    CHECK(HasLine(*setup, nexum::debug::LogLevel::Warning, "could not open the model test/model: " + reason));
+    for (int frame = 0; frame < 5; ++frame) {
+        RunFrame(*setup, kOneTick);
+        CHECK(setup->viewer->Scene().Draws().empty());
+        CHECK(setup->viewer->Scene().ClearColor() == mu::viewer::kBackground);
     }
-    REQUIRE_FALSE(framed.has_value());
-    CHECK(framed.error().message ==
-          "the model models/test/model.nxmodel is not valid: " + reason.error().message);
+    CHECK(setup->viewer->Camera() == nullptr);
+    CHECK(setup->meshes.Count() == 0);
+    CHECK(setup->textures.Count() == 0);
+
+    // Another model opens, and the failure goes.
+    Open(*setup, kOtherName);
+    CHECK_FALSE(setup->viewer->Failure().has_value());
+    WaitForTheModel(*setup);
+    CHECK(setup->viewer->Scene().Draws().size() == 1);
+    CHECK_FALSE(setup->viewer->Failure().has_value());
+}
+
+TEST_CASE("[0005-CA-11] a model that waited for one that is not valid loads after it") {
+    auto setup = MakeSetup(CutModel(), std::chrono::milliseconds{300}, OtherFiles());
+    // test/model is still on the worker, so other/stand waits for its turn.
+    Open(*setup, kOtherName);
+    WaitForTheModel(*setup);
+
+    CHECK(setup->viewer->ModelName() == kOtherName);
+    CHECK(setup->viewer->Scene().Draws().size() == 1);
+    CHECK(Mentions(*setup, "could not open the model test/model: the model models/test/model.nxmodel is not "
+                           "valid: "));
+    CHECK(HasLine(*setup, nexum::debug::LogLevel::Info,
+                  "loading the model other/stand, with its textures looked for in textures/other"));
+    // The failure of the model that went before stays, so the panel still says it.
+    REQUIRE(setup->viewer->Failure().has_value());
+    CHECK(setup->viewer->Failure()->name == "test/model");
+}
+
+TEST_CASE("[0005-CA-11] a model whose loading the workers refuse leaves the viewer without a model") {
+    auto setup = viewer_setup::MakeEmptySetup<nexum::test_support::MemoryLogSink>(BytesOf(TestModel()));
+    setup->workers->RequestStop();
+
+    // The name is taken, so Open does not refuse; the model fails at once.
+    Open(*setup, "test/model");
+    CHECK_FALSE(setup->viewer->Loading());
+    CHECK_FALSE(setup->viewer->ModelShown());
+    REQUIRE(setup->viewer->Failure().has_value());
+    CHECK(setup->viewer->Failure()->name == "test/model");
+    CHECK(setup->viewer->Failure()->reason ==
+          "could not start loading the model models/test/model.nxmodel: the "
+          "job system is stopping and starts no new job");
+    CHECK(HasLine(*setup, nexum::debug::LogLevel::Warning,
+                  "could not open the model test/model: could not start loading the model "
+                  "models/test/model.nxmodel: the job system is stopping and starts no new job"));
+    RunFrame(*setup, kOneTick);
+    CHECK(setup->viewer->Scene().Draws().empty());
 }

@@ -48,6 +48,12 @@ constexpr std::uint32_t kTextureCapacity = kMeshCapacity + 1;
             return framed;
         }
         if (!viewer.Loading()) {
+            // The window goes on without a model that cannot be opened, but the capture of a proof fails, so
+            // the proof fails too (the decision of the owner in slice 5, T19).
+            if (!viewer.ModelShown()) {
+                return core::MakeError(viewer.Failure() ? viewer.Failure()->reason
+                                                        : "the model " + name + " was not shown");
+            }
             return {};
         }
         if (clock.Elapsed() >= kCaptureLoadingPatience) {

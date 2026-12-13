@@ -74,7 +74,7 @@ Tudo em little-endian. Os `float` têm 32 bits e são números finitos. Um **tex
 
 ### O índice do cache (`cache.nxindex`), versão 1
 
-`ParseCacheIndex` e `WriteCacheIndex` (`CacheIndex.hpp`). Diz o que cada arquivo de origem de uma importação virou, para a próxima refazer só o que mudou e para o relatório continuar completo quando um arquivo não é refeito.
+`ParseCacheIndex` e `WriteCacheIndex` (`CacheIndex.hpp`). Diz o que cada arquivo de origem de uma importação virou, para a próxima refazer só o que mudou e para o relatório continuar completo quando um arquivo não é refeito. O arquivo fica no alto da pasta do cache, com o nome `kCacheIndexName`; o `muimport` o grava, e o visualizador o lê para a lista dos modelos ([MU: Viewer](mu-viewer.md)).
 
 | Parte | Conteúdo |
 |---|---|

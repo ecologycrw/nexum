@@ -1,6 +1,7 @@
 #include "Mu/Assets/CacheNames.hpp"
 
 #include <cstddef>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -49,6 +50,32 @@ nexum::core::Result<std::string> ModelPathOf(std::string_view name) {
 std::string_view ModelNameOf(std::string_view path) {
     NEXUM_ASSERT(path.starts_with(kModelsFolder) && path.ends_with(kModelEnding));
     return path.substr(kModelsFolder.size(), path.size() - kModelsFolder.size() - kModelEnding.size());
+}
+
+nexum::core::Result<std::string> ModelPathOfName(std::string_view name, std::string_view who) {
+    if (name.empty() || name.ends_with('/')) {
+        return nexum::core::MakeError(std::string(who) +
+                                      " needs the name of a model, such as monster/monster01, not '" +
+                                      std::string(name) + "'");
+    }
+    auto path = ModelPathOf(name);
+    if (!path) {
+        return nexum::core::MakeError(std::string(who) +
+                                      " needs the name of a model in the cache: " + path.error().message);
+    }
+    return path;
+}
+
+std::optional<std::string_view> ModelNameOfPath(std::string_view path) {
+    // The folder ends with "/" and the ending starts with ".", so a path that has both has them apart.
+    if (!path.starts_with(kModelsFolder) || !path.ends_with(kModelEnding)) {
+        return std::nullopt;
+    }
+    const std::string_view name = ModelNameOf(path);
+    if (!ModelPathOfName(name, "the list of models")) {
+        return std::nullopt;
+    }
+    return name;
 }
 
 nexum::core::Result<std::string> TextureFolderPathOf(std::string_view name) {

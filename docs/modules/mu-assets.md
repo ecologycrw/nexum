@@ -44,12 +44,13 @@ As letras são as que vêm depois do primeiro `_` do nome, até 4 caracteres e a
 | `SmallAsciiLetters` | o texto com as letras ASCII minúsculas e os outros bytes como estão |
 | `ModelCacheName` e `TextureCacheName` | o caminho de um modelo (`models/<nome>.nxmodel`) e o de uma textura (`textures/<nome>.ktx2`, com o nome da textura com a extensão que os modelos pedem, como `monster/pele.jpg`), sem conferir nada; o `muimport` grava o cache com eles |
 | `ModelPathOf` e `ModelNameOf` | o caminho de um modelo a partir do nome, conferido (`monster/monster01` dá `models/monster/monster01.nxmodel`), e o nome de volta, sem `models/` e sem a terminação |
+| `ModelPathOfName` e `ModelNameOfPath` | a regra do nome que o `--model`, o visualizador e a lista dos modelos aceitam, nos dois sentidos (fatia 5): o caminho a partir do nome, que recusa também o nome vazio e o terminado em `/` (que nomeia uma pasta), com o motivo começado por quem pede o nome (`--model needs the name of a model...`); e o nome de volta a partir de um caminho do índice do cache, ou nenhum, quando o caminho não está em `models/`, não termina em `.nxmodel` ou não dá um nome aceito |
 | `TextureFolderPathOf` | o caminho de uma pasta de texturas (`textures/<nome>`, sem a `/` do fim) |
 | `TextureFolderOfModel` | a pasta de texturas da própria pasta do modelo (`textures/monster` para `monster/monster01`, e `textures` para um modelo no alto da pasta dos modelos), onde o visualizador procura quando não recebe o `--textures` |
 | `CanLookForTexture` e `TexturePathIn` | se a textura de um material pode ser procurada numa pasta sem sair dela (não, com `/`, `\` ou `:` no nome, ou com o nome `.` ou `..`), e onde ela é procurada: `<pasta>/<nome>.ktx2` |
 | `TexturePathsIn` | os lugares onde a textura de um material é procurada, um em cada pasta, na ordem delas; nenhum quando o nome sairia da pasta |
 
-O `ModelPathOf` e o `TextureFolderPathOf` recusam, com o motivo, um nome que não forma um caminho do cache (`CheckCachePath` do [Assets](assets.md)).
+O `ModelPathOf` e o `TextureFolderPathOf` recusam, com o motivo, um nome que não forma um caminho do cache (`CheckCachePath` do [Assets](assets.md)). A regra do nome de um modelo fica num lugar só, o `ModelPathOfName`, usado pela linha de comando, pelo `Open` do visualizador e pela lista dos modelos ([MU: Viewer](mu-viewer.md)).
 
 **O estado de cada malha** (`MeshDrawing.hpp`). O `StateOfMesh(marcas, textura, alfa do objeto)` decide, nesta ordem:
 
@@ -116,7 +117,7 @@ Os nomes do cache não reproduzem nada do original: são uma regra própria do N
 
 ## Testes
 
-- **Os nomes do cache:** `Games/MuOnline/Tests/CacheNamesTest.cpp` (`muonline_tests`): as letras minúsculas, os caminhos de um modelo e de uma textura, o teste dos nomes dados ao `export`, que veio do `muimport` (etiqueta `[0003-CA-13]`), as recusas com o motivo exato, a pasta do próprio modelo e a busca da textura de um material. Que o nome da textura de um material acha o resultado da fonte dela é testado com o `muimport`, que conhece os formatos originais (`Games/MuOnline/Tools/MuImport/Tests/CacheNamesTest.cpp`).
+- **Os nomes do cache:** `Games/MuOnline/Tests/CacheNamesTest.cpp` (`muonline_tests`): as letras minúsculas, os caminhos de um modelo e de uma textura, o teste dos nomes dados ao `export`, que veio do `muimport` (etiqueta `[0003-CA-13]`), as recusas com o motivo exato, o nome do `--model` nos dois sentidos (`[0005-CA-11]`), a pasta do próprio modelo e a busca da textura de um material. Que o nome da textura de um material acha o resultado da fonte dela é testado com o `muimport`, que conhece os formatos originais (`Games/MuOnline/Tools/MuImport/Tests/CacheNamesTest.cpp`).
 - **As marcas:** a área só tem as constantes. A leitura das marcas, com os vetores da central e os exemplos do plano da fatia 3, fica em `Games/MuOnline/Tools/MuImport/Tests/MaterialTagReadingTest.cpp` (`muimport_tests`).
 - **O estado e a luz:** `Games/MuOnline/Tests/MeshDrawingTest.cpp` (`muonline_tests`): o `hid` e o `H` fora do desenho, o estado pelo canal alfa e nunca pela marca "tem buracos", o brilho do `R`, o objeto abaixo de 0,99, as marcas que não mudam o estado, a tabela da central de cada estado e o recorte em 63, 64 e 127 (CA-13 da fatia 4); os fatores da luz da central, a luz do monstro de nível 0, o corte da luz antes do fator, o brilho e a luz desligada (CA-21).
 

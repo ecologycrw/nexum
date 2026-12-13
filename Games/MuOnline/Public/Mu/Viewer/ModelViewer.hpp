@@ -67,6 +67,16 @@ inline constexpr float kSpeedStep = 0.05F;
 // What the viewer answers after an event.
 enum class ViewerAnswer : std::uint8_t { Continue, Close };
 
+// A model that the viewer could not open, and why.
+struct OpenFailure {
+    // The name of the model, as Open took it.
+    std::string name;
+    // The reason, which names the file: a model or a texture that is not valid, a file that cannot be read,
+    // the GPU refusing a mesh or a texture, a model with more meshes than a scene draws, or the workers
+    // refusing its loading.
+    std::string reason;
+};
+
 class ModelViewer {
 public:
     // The wall time between two reports of the tick loop in the log, with the times of the frames.
@@ -90,12 +100,14 @@ public:
     // Gives the meshes and the textures of the model shown back to the loader.
     ~ModelViewer();
 
-    // One frame, in the order of III.4 of the reference spec: the loads that ended (the jobs completed, and
-    // what was read sent to the GPU within its budget), the ticks, and then the drawing, which only reads.
-    // `now` is the monotonic time of the frame, for the reports, `frameTime` the time since the frame before,
-    // and `target` the size in pixels of what the frame is drawn into. A model that could not be loaded ends
-    // the viewer with the reason, which names the file. Once the model is shown, a frame never asks for
-    // memory (INV-13), but for the report of the ticks every kReportPeriod.
+    // One frame, in the order of III.4 of the reference spec: the loads that ended (every job of the job
+    // system that ended is completed, and what was read sent to the GPU within its budget), the ticks, and
+    // then the drawing, which only reads. `now` is the monotonic time of the frame, for the reports,
+    // `frameTime` the time since the frame before, and `target` the size in pixels of what the frame is drawn
+    // into. A model that could not be opened leaves the viewer without a model, as it was before Open asked
+    // for it, and Failure says which model and why (the decision of the owner in slice 5, T19). Once the
+    // model is shown, a frame never asks for memory (INV-13), but for the report of the ticks every
+    // kReportPeriod.
     [[nodiscard]] nexum::core::Result<void> Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime,
                                                   nexum::render::TargetSize target);
 
@@ -115,8 +127,10 @@ public:
     // waits for that load to end (the loader loads one model at a time), and the model that loaded then goes
     // back to the loader without being shown; a model asked while another one waits takes its place. The clip
     // starts again from the first one, and the camera frames the new model; the pause, the speed, the end and
-    // the light stay as they were. Refuses, with the reason: a name that does not make a path of the cache,
-    // which changes nothing; and a loader that refuses the job, after the model shown went back to it.
+    // the light stay as they were. A model that cannot be opened, because the workers refuse its loading now
+    // or because it does not load later, leaves the viewer without a model and goes to Failure and to the
+    // log, and a model that waited for it loads after it. Refuses, with the reason, a name that does not make
+    // a path of the cache (mu::assets::ModelPathOfName), which changes nothing.
     [[nodiscard]] nexum::core::Result<void> Open(std::string_view name);
     // Plays the clip of the model numbered `clip`, counted from 0, from its key 0 and without blending with
     // the one before (TD-0054), as the arrows do; a tick asked by StepOneTick is forgotten. A clip the model
@@ -146,9 +160,12 @@ public:
     [[nodiscard]] bool Loading() const noexcept;
     // Whether a model is shown.
     [[nodiscard]] bool ModelShown() const noexcept { return m_model.has_value(); }
-    // The name of the model the viewer opened last, shown, loading or waiting, as Open took it; empty before
-    // the first.
+    // The name of the model the viewer opened last, shown, loading, waiting or that could not be opened, as
+    // Open took it; empty before the first.
     [[nodiscard]] std::string_view ModelName() const noexcept;
+    // The last model that could not be opened since the last Open that took a name, and why; nothing when
+    // none failed. A model that failed while another waited for it stays here while the other one loads.
+    [[nodiscard]] const std::optional<OpenFailure>& Failure() const noexcept { return m_failure; }
     [[nodiscard]] const nexum::time::TickClock& Ticks() const noexcept { return m_ticks; }
     [[nodiscard]] std::size_t Clip() const noexcept { return m_clip; }
     [[nodiscard]] nexum::animation::ClipCursor Cursor() const noexcept { return m_cursor; }
@@ -180,13 +197,17 @@ private:
     // Refuses a name that does not make a path of the cache.
     [[nodiscard]] nexum::core::Result<AskedModel> Ask(std::string_view name) const;
     // Gives the model to the loader, which is Idle, and writes to the log where its textures are looked for.
-    [[nodiscard]] nexum::core::Result<void> StartLoading(AskedModel model);
+    // A loader that refuses it fails the model.
+    void StartLoading(AskedModel model);
+    // The model of m_name could not be opened: writes to the log why, and keeps it for Failure.
+    void Fail(std::string reason);
     // Gives the meshes and the textures of the model shown back to the loader, and leaves the screen with
     // only its background, which Show expects.
     void GiveModelBack() noexcept;
     // Moves the loading on, and takes the model once it is on the GPU: to show it, or to give it back when
-    // another model waits for its turn.
-    [[nodiscard]] nexum::core::Result<void> MoveLoadingOn();
+    // another model waits for its turn. A model that did not load, or that cannot be shown, fails, and the
+    // model that waited starts loading.
+    void MoveLoadingOn();
     // Gets the model ready to be drawn: its meshes, its skeleton and the room of its pose, and the camera;
     // then writes to the log what was loaded, and plays its first clip.
     [[nodiscard]] nexum::core::Result<void> Show(nexum::assets::LoadedModel loaded);
@@ -221,6 +242,7 @@ private:
     std::string m_name;
     // The model asked while another one loads, which starts loading when that one ends.
     std::optional<AskedModel> m_waiting;
+    std::optional<OpenFailure> m_failure;
     // From the start of the loading to the model shown, for the log.
     nexum::time::MonotonicClock m_loadingClock;
 
