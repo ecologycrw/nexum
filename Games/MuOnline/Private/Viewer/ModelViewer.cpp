@@ -183,6 +183,7 @@ void ModelViewer::GiveModelBack() noexcept {
         m_model.reset();
     }
     m_meshes.clear();
+    m_meshStates.clear();
     m_skeleton.reset();
     m_camera.reset();
     m_drawable = false;
@@ -203,6 +204,13 @@ std::span<const nexum::assets::ModelClip> ModelViewer::Clips() const noexcept {
         return {};
     }
     return m_model->model.clips;
+}
+
+std::span<const assets::MeshState> ModelViewer::MeshStates() const noexcept {
+    if (!m_model) {
+        return {};
+    }
+    return m_meshStates;
 }
 
 float ModelViewer::Speed() const noexcept {
@@ -258,6 +266,7 @@ core::Result<void> ModelViewer::Show(nexum::assets::LoadedModel loaded) {
     if (m_meshes.size() > render::SceneList::kMaxDraws) {
         const std::size_t count = m_meshes.size();
         m_meshes.clear();
+        m_meshStates.clear();
         m_loader->Release(loaded);
         return core::MakeError("the model " + m_name + " has " + std::to_string(count) +
                                " meshes to draw, but a scene holds at most " +
@@ -275,18 +284,18 @@ std::vector<std::size_t> ModelViewer::KeepDrawnMeshes(const nexum::assets::Loade
     const nexum::assets::Model& model = loaded.model;
     std::vector<bool> warned(model.materials.size(), false);
     std::vector<std::size_t> drawnMeshes;
+    m_meshStates.clear();
+    m_meshStates.reserve(model.meshes.size());
     for (std::size_t index = 0; index < model.meshes.size(); ++index) {
-        // A mesh without vertices or triangles has nothing to draw, and was not sent.
-        if (loaded.meshes[index] == render::MeshHandle{}) {
-            continue;
-        }
         const std::uint16_t materialIndex = model.meshes[index].material;
         const nexum::assets::ModelMaterial& material = model.materials[materialIndex];
         const nexum::assets::MaterialTexture& texture = loaded.materials[materialIndex];
         const assets::MeshState state = assets::StateOfMesh(
             material.tags, assets::MeshTexture{.hasAlpha = texture.hasAlpha, .hasHoles = texture.hasHoles},
             m_lighting.alpha);
-        if (state == assets::MeshState::LeftOut) {
+        m_meshStates.push_back(state);
+        // A mesh without vertices or triangles has nothing to draw, and was not sent.
+        if (loaded.meshes[index] == render::MeshHandle{} || state == assets::MeshState::LeftOut) {
             continue;
         }
         if (!warned[materialIndex]) {

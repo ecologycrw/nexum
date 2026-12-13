@@ -170,6 +170,15 @@ public:
     [[nodiscard]] const nexum::time::TickClock& Ticks() const noexcept { return m_ticks; }
     // The clips of the model shown, in their order; none without a model.
     [[nodiscard]] std::span<const nexum::assets::ModelClip> Clips() const noexcept;
+    // The model shown, as the loader gave it, with its meshes and its textures on the GPU, for the inspector
+    // of the model; nothing without a model shown.
+    [[nodiscard]] const nexum::assets::LoadedModel* Shown() const noexcept {
+        return m_model ? &*m_model : nullptr;
+    }
+    // The state of each mesh of the model shown, in its order, as the viewer draws it
+    // (mu::assets::StateOfMesh): a mesh LeftOut is not drawn, and neither is a mesh with nothing to draw,
+    // whose handle is empty (LoadedModel::meshes), whatever its state; none without a model.
+    [[nodiscard]] std::span<const assets::MeshState> MeshStates() const noexcept;
     [[nodiscard]] std::size_t Clip() const noexcept { return m_clip; }
     [[nodiscard]] nexum::animation::ClipCursor Cursor() const noexcept { return m_cursor; }
     [[nodiscard]] std::uint32_t SpeedSteps() const noexcept { return m_speedSteps; }
@@ -214,8 +223,9 @@ private:
     // Gets the model ready to be drawn: its meshes, its skeleton and the room of its pose, and the camera;
     // then writes to the log what was loaded, and plays its first clip.
     [[nodiscard]] nexum::core::Result<void> Show(nexum::assets::LoadedModel loaded);
-    // Keeps the meshes of the model that the viewer draws, each with its state, and writes to the log what it
-    // cannot draw of their materials. Gives the numbers of those meshes in the model.
+    // Keeps the state of each mesh of the model, and the meshes that the viewer draws, each with its state,
+    // and writes to the log what it cannot draw of their materials. Gives the numbers of those meshes in the
+    // model.
     [[nodiscard]] std::vector<std::size_t> KeepDrawnMeshes(const nexum::assets::LoadedModel& loaded);
     // Makes the skeleton, the room of the pose and the pose of the reference key, and finds whether some clip
     // has keys. Gives the reference pose, which frames the camera.
@@ -252,6 +262,8 @@ private:
     std::optional<nexum::assets::LoadedModel> m_model;
     std::optional<nexum::animation::Skeleton> m_skeleton;
     std::vector<DrawnMesh> m_meshes;
+    // The state of each mesh of the model, drawn or not.
+    std::vector<assets::MeshState> m_meshStates;
     // The pose of the reference key, which a clip without keys shows (the knowledge center, section 7.1).
     std::vector<nexum::core::Mat4> m_referencePose;
     bool m_drawable = false;

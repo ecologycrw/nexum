@@ -1,9 +1,10 @@
 #pragma once
 
-// A viewer of the tests with the shell of the authoring tools, for the tests of the panels of the viewer
-// (ModelListTest.cpp, CA-11 of slice 5, and ViewerPanelsTest.cpp, CA-12), only in the development build: the
-// viewer with a cache in memory (ViewerSetup.hpp), its list of models, and a shell whose frames run a frame
-// of the viewer and then the tools. Each test adds its kinds and panels to the shell. The tests read what the
+// A viewer of the tests with the shell of the authoring tools, for the tests of the panels and the inspectors
+// of the viewer (ModelListTest.cpp, CA-11 of slice 5, and ViewerPanelsTest.cpp and ViewerInspectorsTest.cpp,
+// CA-12), only in the development build: the viewer with a cache in memory (ViewerSetup.hpp), its list of
+// models, and a shell whose frames run a frame of the viewer and then the tools. Each test adds its kinds,
+// inspectors and panels to the shell. The tests read what the
 // panels show through the log of ImGui to the clipboard, which the test keeps instead of the clipboard of the
 // system, as the tests of the Inspector do (Engine/Authoring/Tests/InspectorTest.cpp), and click the panels
 // with the events that the platform would send, given to the shell. It came from the third copy of the text

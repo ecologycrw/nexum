@@ -69,8 +69,8 @@ constexpr std::string_view kOtherName = "test/other";
     return files;
 }
 
-// A viewer of the tests, and a shell with the kinds of a model and of a clip, without inspectors until T21,
-// and the panels Animations and Controls.
+// A viewer of the tests, and a shell with the kinds of a model and of a clip, without the inspectors, which
+// have their own tests (ViewerInspectorsTest.cpp), and the panels Animations and Controls.
 struct PanelsFixture : viewer_shell::ViewerShell {
     std::optional<authoring::SelectionKind> modelKind;
     std::optional<authoring::SelectionKind> animationKind;

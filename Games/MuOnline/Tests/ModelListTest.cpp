@@ -274,7 +274,8 @@ TEST_CASE("[0005-CA-11] a model chosen in the list opens in place of the one bef
     CHECK(viewer.Scene().Draws().size() == 3);
     std::string shown = fixture.ShownText();
     INFO("what ImGui shows:\n", shown);
-    // The model has no inspector until T21.
+    // The kind of this test has no inspector (the inspector of the model has its own tests, in
+    // ViewerInspectorsTest.cpp): the Inspector says that a model is chosen.
     CHECK(Shows(shown, "Sem inspetor para \"Modelo\"."));
 
     // The model shown is chosen again without being opened again.

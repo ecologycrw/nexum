@@ -1,10 +1,10 @@
 #pragma once
 
 // The model of the test and everything a model viewer needs, for the tests of its screen
-// (ModelViewerTest.cpp, CA-15 of slice 4 and CA-12 and CA-13 of slice 5), of its list of models and its panel
-// (ModelListTest.cpp, CA-11 of slice 5) and of its frames (ViewerFrameAllocationTest.cpp, CA-17), only in the
-// development build. The setup takes the output of its log, because the frame test needs one that asks for no
-// memory.
+// (ModelViewerTest.cpp, CA-15 of slice 4 and CA-12 and CA-13 of slice 5), of its list of models and its
+// panels and inspectors (ModelListTest.cpp, ViewerPanelsTest.cpp and ViewerInspectorsTest.cpp, CA-11 and
+// CA-12 of slice 5) and of its frames (ViewerFrameAllocationTest.cpp, CA-17), only in the development build.
+// The setup takes the output of its log, because the frame test needs one that asks for no memory.
 
 #include <doctest/doctest.h>
 
