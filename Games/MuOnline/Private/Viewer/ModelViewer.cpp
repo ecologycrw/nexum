@@ -198,6 +198,13 @@ std::string_view ModelViewer::ModelName() const noexcept {
     return m_waiting ? std::string_view(m_waiting->name) : std::string_view(m_name);
 }
 
+std::span<const nexum::assets::ModelClip> ModelViewer::Clips() const noexcept {
+    if (!m_model) {
+        return {};
+    }
+    return m_model->model.clips;
+}
+
 float ModelViewer::Speed() const noexcept {
     return static_cast<float>(m_speedSteps) * kSpeedStep;
 }

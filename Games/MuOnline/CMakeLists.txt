@@ -50,6 +50,8 @@ nexum_add_library(MuOnline
 set(muonline_authoring_mark "the model viewer of the authoring mode starts")
 if(NEXUM_AUTHORING)
     target_sources(MuOnline PRIVATE
+        Private/Viewer/AnimationsPanel.cpp
+        Private/Viewer/ControlsPanel.cpp
         Private/Viewer/ModelList.cpp
         Private/Viewer/ModelsPanel.cpp
         Private/Viewer/ModelViewer.cpp

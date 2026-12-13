@@ -28,6 +28,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <span>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -167,6 +168,8 @@ public:
     // none failed. A model that failed while another waited for it stays here while the other one loads.
     [[nodiscard]] const std::optional<OpenFailure>& Failure() const noexcept { return m_failure; }
     [[nodiscard]] const nexum::time::TickClock& Ticks() const noexcept { return m_ticks; }
+    // The clips of the model shown, in their order; none without a model.
+    [[nodiscard]] std::span<const nexum::assets::ModelClip> Clips() const noexcept;
     [[nodiscard]] std::size_t Clip() const noexcept { return m_clip; }
     [[nodiscard]] nexum::animation::ClipCursor Cursor() const noexcept { return m_cursor; }
     [[nodiscard]] std::uint32_t SpeedSteps() const noexcept { return m_speedSteps; }

@@ -3,9 +3,7 @@
 // takes; the search, without telling the capital letters apart; a model chosen in the list, opened in the
 // viewer and chosen for the Inspector; a model that cannot be opened, in the panel (the decision of the owner
 // in T19); the index that is missing and the one that was cut, in the panel; and only the lines in sight
-// drawn. The tests read what the panel shows through the log of ImGui to the clipboard, which each test keeps
-// instead of the clipboard of the system, as the tests of the Inspector do
-// (Engine/Authoring/Tests/InspectorTest.cpp).
+// drawn. The viewer, its list and the shell are those of ViewerShell.hpp, which reads what the panel shows.
 #include <doctest/doctest.h>
 
 #include <atomic>
@@ -27,7 +25,6 @@
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Vfs.hpp"
-#include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Authoring/Selection.hpp"
 #include "Nexum/Authoring/ToolShell.hpp"
 #include "Nexum/Core/Result.hpp"
@@ -36,8 +33,8 @@
 #include "Nexum/Platform/Window.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "Nexum/Time/MonotonicClock.hpp"
-#include "Nexum/Time/Seconds.hpp"
 #include "ViewerSetup.hpp"
+#include "ViewerShell.hpp"
 #include "ViewerTestCache.hpp"
 
 namespace {
@@ -49,18 +46,12 @@ using mu::viewer::ModelListState;
 using mu::viewer::ModelsPanel;
 using nexum::debug::LogLevel;
 using nexum::test_support::MemoryLogSink;
-using nexum::time::Seconds;
-using viewer_setup::kNoTime;
 using viewer_setup::kPatience;
 using viewer_setup::MemorySource;
+using viewer_shell::Shows;
 using viewer_test_cache::CacheFile;
 
-using Setup = viewer_setup::Setup<MemoryLogSink>;
-
 constexpr nexum::platform::PixelSize kShellTarget{.width = 640, .height = 480};
-constexpr Seconds kShellFrame{1.0 / 60.0};
-// The background of the shell takes the place under the menu from the second frame on.
-constexpr int kSettledFrames = 3;
 
 // The files of the cache of the tests of the viewer.
 [[nodiscard]] std::vector<CacheFile> TestCacheFiles() {
@@ -91,10 +82,6 @@ constexpr int kSettledFrames = 3;
         }
     }
     return false;
-}
-
-[[nodiscard]] bool Shows(std::string_view shown, std::string_view text) {
-    return shown.find(text) != std::string_view::npos;
 }
 
 // A source of the test whose reading waits until the test opens it, so a reading that does not wait for the
@@ -142,16 +129,11 @@ void WaitForTheList(const ModelList& list, nexum::jobs::JobSystem& workers) {
 }
 
 // A viewer of the tests with a list of its cache, and a shell with the kind of a model and the panel Models.
-struct PanelFixture {
-    std::unique_ptr<Setup> setup;
-    std::unique_ptr<ModelList> list;
-    authoring::ToolShell shell;
+struct PanelFixture : viewer_shell::ViewerShell {
     std::optional<authoring::SelectionKind> modelKind;
     ModelsPanel* panel = nullptr;
 
-    explicit PanelFixture(std::vector<CacheFile> files)
-        : setup(viewer_setup::MakeSetupOf<MemoryLogSink>(std::move(files), std::chrono::milliseconds{0}, {})),
-          list(std::make_unique<ModelList>(*setup->workers, setup->vfs, setup->log)), shell(setup->log) {
+    explicit PanelFixture(std::vector<CacheFile> files) : ViewerShell(std::move(files), kShellTarget) {
         auto kind = shell.AddSelectionKind(mu::viewer::kModelKindTitle, nullptr);
         REQUIRE_MESSAGE(kind.has_value(), (kind ? "" : kind.error().message));
         modelKind = *kind;
@@ -159,82 +141,6 @@ struct PanelFixture {
         panel = made.get();
         const auto added = shell.AddPanel(ModelsPanel::kEntry, std::move(made));
         REQUIRE_MESSAGE(added.has_value(), (added ? "" : added.error().message));
-    }
-
-    PanelFixture(const PanelFixture&) = delete;
-    PanelFixture& operator=(const PanelFixture&) = delete;
-    PanelFixture(PanelFixture&&) = delete;
-    PanelFixture& operator=(PanelFixture&&) = delete;
-    // The shell and its panel go before the viewer and the list that the panel points to.
-    ~PanelFixture() = default;
-
-    // A frame of the viewer, which completes the jobs that ended, and then a frame of the shell with its
-    // tools.
-    void Frame() {
-        viewer_setup::RunFrame(*setup, kNoTime);
-        shell.BeginFrame(kShellTarget, kShellFrame);
-        shell.DrawTools();
-        shell.EndFrame();
-    }
-
-    void Frames(int count) {
-        for (int frame = 0; frame < count; ++frame) {
-            Frame();
-        }
-    }
-
-    // Frames until the list is there, and the shell settled.
-    void WaitForTheList() {
-        const nexum::time::MonotonicClock clock;
-        while (list->State() == ModelListState::Reading && clock.Elapsed() < kPatience) {
-            Frame();
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        }
-        REQUIRE(list->State() != ModelListState::Reading);
-        Frames(kSettledFrames);
-    }
-
-    // Frames until no model loads or waits.
-    void WaitForTheLoading() {
-        const nexum::time::MonotonicClock clock;
-        while (setup->viewer->Loading() && clock.Elapsed() < kPatience) {
-            Frame();
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        }
-        REQUIRE_FALSE(setup->viewer->Loading());
-    }
-
-    // The text that ImGui shows in one frame of the tools, through its log to the clipboard. The test keeps
-    // the text in the place of the clipboard of the system, and gives the clipboard back at the end of the
-    // frame.
-    [[nodiscard]] std::string ShownText() {
-        std::string shown;
-        viewer_setup::RunFrame(*setup, kNoTime);
-        shell.BeginFrame(kShellTarget, kShellFrame);
-        ImGuiPlatformIO& platform = ImGui::GetPlatformIO();
-        const auto systemClipboard = platform.Platform_SetClipboardTextFn;
-        void* const systemClipboardData = platform.Platform_ClipboardUserData;
-        platform.Platform_ClipboardUserData = &shown;
-        platform.Platform_SetClipboardTextFn = [](ImGuiContext* /*context*/, const char* text) {
-            *static_cast<std::string*>(ImGui::GetPlatformIO().Platform_ClipboardUserData) = text;
-        };
-        ImGui::LogToClipboard();
-        shell.DrawTools();
-        ImGui::LogFinish();
-        platform.Platform_SetClipboardTextFn = systemClipboard;
-        platform.Platform_ClipboardUserData = systemClipboardData;
-        shell.EndFrame();
-        return shown;
-    }
-
-    [[nodiscard]] std::size_t LinesOfLog(std::string_view text) const {
-        std::size_t count = 0;
-        for (const auto& entry : setup->sink.Entries()) {
-            if (entry.message == text) {
-                ++count;
-            }
-        }
-        return count;
     }
 };
 

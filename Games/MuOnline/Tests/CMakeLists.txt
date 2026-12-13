@@ -31,12 +31,12 @@ nexum_add_tests(muonline_tests
         WorldViewTest.cpp
     DEPS MuOnline nexum_test_log nexum_test_paths Nexum::NetTestServer)
 # CA-15 and CA-18 of slice 4, and CA-11, CA-12 and CA-13 of slice 5: the model viewer, its commands, its capture, its
-# list of models and the panel Models, only in the development build, with the models of the test on a worker and the
-# GPU. The tests of MuClient --authoring (App/CMakeLists.txt) read a cache that muonline_viewer_test_cache writes, with
+# list of models and its panels (Models, Animations and Controls), only in the development build, with the models of
+# the test on a worker and the GPU. The tests of MuClient --authoring (App/CMakeLists.txt) read a cache that muonline_viewer_test_cache writes, with
 # the files of ViewerTestCache.hpp, which the tests of the list mount in memory.
 if(NEXUM_AUTHORING)
     target_sources(muonline_tests PRIVATE ModelListTest.cpp ModelViewerTest.cpp ViewerCameraTest.cpp
-        ViewerCaptureTest.cpp)
+        ViewerCaptureTest.cpp ViewerPanelsTest.cpp)
     nexum_add_program(muonline_viewer_test_cache
         SOURCES ViewerCacheWriterTest.cpp
         DEPS MuOnline Nexum::Assets Nexum::Platform)
