@@ -3,8 +3,9 @@
 // clips of 0 or 1 key; a model without keys; and a model that cannot be loaded. The keys were also tried by
 // hand in the real window (the report of slice 4). Since slice 5, the keys call the commands of the viewer,
 // which the panels call too (CA-12), and the title is fixed (CA-13): what it showed is checked through the
-// getters of the viewer and its log. The model of the test and the setup are in ViewerSetup.hpp, which the
-// test of the frames of the viewer shares.
+// getters of the viewer and its log. The viewer also starts without a model, and opens one in place of
+// another, giving the meshes and the textures of the one before back to the loader (CA-13). The model of the
+// test and the setup are in ViewerSetup.hpp, which the test of the frames of the viewer shares.
 #include <doctest/doctest.h>
 
 #include <chrono>
@@ -39,6 +40,7 @@ using nexum::animation::ClipEnd;
 using nexum::time::Seconds;
 using viewer_setup::Bytes;
 using viewer_setup::BytesOf;
+using viewer_setup::Corner;
 using viewer_setup::KeyEvent;
 using viewer_setup::kNoTime;
 using viewer_setup::kPatience;
@@ -56,9 +58,43 @@ constexpr Seconds kOneTick{0.04};
 // The setup of these tests keeps the lines of the log, to check them.
 using Setup = viewer_setup::Setup<nexum::test_support::MemoryLogSink>;
 
-[[nodiscard]] std::unique_ptr<Setup>
-MakeSetup(Bytes model, std::chrono::milliseconds delay = std::chrono::milliseconds{0}) {
-    return viewer_setup::MakeSetup<nexum::test_support::MemoryLogSink>(std::move(model), delay);
+[[nodiscard]] std::unique_ptr<Setup> MakeSetup(Bytes model,
+                                               std::chrono::milliseconds delay = std::chrono::milliseconds{0},
+                                               std::vector<viewer_setup::MemorySource::File> more = {}) {
+    return viewer_setup::MakeSetup<nexum::test_support::MemoryLogSink>(std::move(model), delay,
+                                                                       std::move(more));
+}
+
+// A second model of the cache, in a folder of its own: one bone, a clip of 2 keys and one triangle, whose
+// texture, skin.jpg, the cache has in the folder of test/model, but not in the folder of this one.
+constexpr std::string_view kOtherName = "other/stand";
+
+[[nodiscard]] assets::Model OtherModel() {
+    assets::Model model = TestModel();
+    model.clips = {RootClip(2, core::Vec3{})};
+    model.materials = {assets::ModelMaterial{.texture = "skin.jpg", .tags = 0}};
+    assets::ModelMesh triangle;
+    triangle.material = 0;
+    triangle.vertices = {Corner(-1.0F, 0.0F, 0.0F), Corner(1.0F, 0.0F, 0.0F), Corner(0.0F, 0.0F, 2.0F)};
+    triangle.indices = {0, 1, 2};
+    model.meshes = {triangle};
+    return model;
+}
+
+[[nodiscard]] std::vector<viewer_setup::MemorySource::File> OtherFiles() {
+    std::vector<viewer_setup::MemorySource::File> files;
+    files.push_back({.name = "models/other/stand.nxmodel", .bytes = BytesOf(OtherModel())});
+    return files;
+}
+
+[[nodiscard]] std::string ErrorOf(const core::Result<void>& result) {
+    REQUIRE_FALSE(result.has_value());
+    return result.error().message;
+}
+
+void Open(Setup& setup, std::string_view name) {
+    const auto opened = setup.viewer->Open(name);
+    REQUIRE_MESSAGE(opened.has_value(), (opened ? "" : opened.error().message));
 }
 
 void Press(Setup& setup, platform::Key key, bool repeated = false) {
@@ -410,6 +446,178 @@ TEST_CASE("[0005-CA-13] the title of the viewer stays the same for 100 ticks of 
         RunFrame(*setup, kOneTick);
         CHECK(setup->viewer->Title() == title);
     }
+}
+
+TEST_CASE("[0005-CA-13] without a model, the viewer shows only its background until it opens one") {
+    auto setup = viewer_setup::MakeEmptySetup<nexum::test_support::MemoryLogSink>(BytesOf(TestModel()));
+    CHECK_FALSE(setup->viewer->Loading());
+    CHECK_FALSE(setup->viewer->ModelShown());
+    CHECK(setup->viewer->ModelName().empty());
+    CHECK(setup->viewer->Title() == "Nexum: model viewer");
+
+    // The frames run their ticks and draw only the background; a command for the clip or the camera changes
+    // nothing, and nothing goes to the GPU.
+    setup->viewer->ChooseClip(2);
+    setup->viewer->ResetCamera();
+    for (int frame = 0; frame < 5; ++frame) {
+        RunFrame(*setup, kOneTick);
+        CHECK(setup->viewer->Scene().ClearColor() == mu::viewer::kBackground);
+        CHECK(setup->viewer->Scene().Draws().empty());
+    }
+    CHECK(setup->viewer->Ticks().ElapsedTicks() == 5);
+    CHECK(setup->viewer->Clip() == 0);
+    CHECK(setup->viewer->Camera() == nullptr);
+    CHECK(setup->meshes.Count() == 0);
+    CHECK(setup->textures.Count() == 0);
+    CHECK_FALSE(Mentions(*setup, "loading the model"));
+
+    // A name that does not make a path of the cache is refused, with the reason, and changes nothing.
+    CHECK(ErrorOf(setup->viewer->Open("")) ==
+          "the viewer needs the name of a model, such as monster/monster01, not ''");
+    CHECK(ErrorOf(setup->viewer->Open("test/")) ==
+          "the viewer needs the name of a model, such as monster/monster01, not 'test/'");
+    CHECK(ErrorOf(setup->viewer->Open("../model")) == "the viewer needs the name of a model in the cache: "
+                                                      "the model models/../model.nxmodel has the part .. "
+                                                      "at its byte 7");
+    CHECK_FALSE(setup->viewer->Loading());
+    CHECK(setup->viewer->ModelName().empty());
+
+    // The model opened loads on a worker, as at the start of the viewer of slice 4.
+    Open(*setup, "test/model");
+    CHECK(setup->viewer->Loading());
+    CHECK(setup->viewer->ModelName() == "test/model");
+    CHECK(HasLine(*setup, nexum::debug::LogLevel::Info,
+                  "loading the model test/model, with its textures looked for in textures/test"));
+    WaitForTheModel(*setup);
+    CHECK(setup->viewer->Scene().Draws().size() == 2);
+    CHECK(setup->viewer->Camera() != nullptr);
+    CHECK(setup->viewer->Title() == "Nexum: model viewer");
+}
+
+TEST_CASE("[0005-CA-13] opening another model gives the meshes and the textures of the one shown back") {
+    auto setup = MakeSetup(BytesOf(TestModel()), std::chrono::milliseconds{300}, OtherFiles());
+    WaitForTheModel(*setup);
+    // The square, the triangle of the prefix hid and the one with the checkerboard; the skin, and the
+    // checkerboard, which belongs to the loader.
+    CHECK(setup->meshes.Count() == 3);
+    CHECK(setup->textures.Count() == 2);
+    setup->viewer->ChooseClip(2);
+    setup->viewer->SetPaused(true);
+    setup->viewer->SetSpeedSteps(7);
+    setup->viewer->SetEnd(ClipEnd::StopAtEnd);
+    setup->viewer->SetLightOn(false);
+    RunFrame(*setup, kOneTick);
+    REQUIRE(setup->viewer->Scene().Draws().size() == 2);
+
+    // The meshes and the skin go back at once, and the scene no longer names them; the checkerboard stays.
+    Open(*setup, kOtherName);
+    CHECK(setup->meshes.Count() == 0);
+    CHECK(setup->textures.Count() == 1);
+    CHECK_FALSE(setup->viewer->ModelShown());
+    CHECK(setup->viewer->Loading());
+    CHECK(setup->viewer->Scene().Draws().empty());
+    CHECK(setup->viewer->Camera() == nullptr);
+    // While the worker reads the new model, the frames draw only the background.
+    RunFrame(*setup, kOneTick);
+    CHECK(setup->viewer->Loading());
+    CHECK(setup->viewer->Scene().Draws().empty());
+    CHECK(setup->viewer->Scene().ClearColor() == mu::viewer::kBackground);
+
+    WaitForTheModel(*setup);
+    CHECK(setup->viewer->ModelName() == kOtherName);
+    CHECK(setup->meshes.Count() == 1);
+    CHECK(setup->textures.Count() == 1);
+    const auto draws = setup->viewer->Scene().Draws();
+    REQUIRE(draws.size() == 1);
+    REQUIRE(setup->loader->MissingTexture().has_value());
+    CHECK(draws[0].texture == *setup->loader->MissingTexture());
+    // Each model looks for its textures in its own folder.
+    CHECK(HasLine(*setup, nexum::debug::LogLevel::Info,
+                  "loading the model other/stand, with its textures looked for in textures/other"));
+    CHECK(HasLine(*setup, nexum::debug::LogLevel::Warning,
+                  "the texture skin.jpg of the model other/stand is not in the cache, so its meshes show the "
+                  "checkerboard: looked for textures/other/skin.jpg.ktx2"));
+    CHECK(Mentions(*setup, "loaded the model other/stand in "));
+    // The clip starts again from the first one; the pause, the speed, the end and the light stay.
+    CHECK(setup->viewer->Clip() == 0);
+    CHECK(setup->viewer->Cursor() == nexum::animation::ClipCursor{});
+    CHECK(setup->viewer->Paused());
+    CHECK(setup->viewer->SpeedSteps() == 7);
+    CHECK(setup->viewer->End() == ClipEnd::StopAtEnd);
+    CHECK_FALSE(setup->viewer->LightOn());
+    CHECK_FALSE(draws[0].light.usesDirection);
+    CHECK(setup->viewer->Camera() != nullptr);
+
+    // And back to the first model, with nothing of the second left in the stores.
+    Open(*setup, "test/model");
+    CHECK(setup->meshes.Count() == 0);
+    CHECK(setup->textures.Count() == 1);
+    WaitForTheModel(*setup);
+    CHECK(setup->meshes.Count() == 3);
+    CHECK(setup->textures.Count() == 2);
+    CHECK(setup->viewer->Scene().Draws().size() == 2);
+}
+
+TEST_CASE("[0005-CA-13] the folders of textures of the viewer serve every model it opens") {
+    auto setup = viewer_setup::MakeEmptySetup<nexum::test_support::MemoryLogSink>(
+        BytesOf(TestModel()), std::chrono::milliseconds{0}, OtherFiles(), {"textures/test"});
+    Open(*setup, kOtherName);
+    WaitForTheModel(*setup);
+    CHECK(HasLine(*setup, nexum::debug::LogLevel::Info,
+                  "loading the model other/stand, with its textures looked for in textures/test"));
+    // The skin, found in the folder given; no checkerboard.
+    CHECK(setup->textures.Count() == 1);
+    CHECK_FALSE(setup->loader->MissingTexture().has_value());
+    REQUIRE(setup->viewer->Scene().Draws().size() == 1);
+}
+
+TEST_CASE("[0005-CA-13] a model asked while another loads waits for that load to end") {
+    auto setup = MakeSetup(BytesOf(TestModel()), std::chrono::milliseconds{300}, OtherFiles());
+    // test/model is still on the worker, so other/stand waits for its turn.
+    Open(*setup, kOtherName);
+    CHECK(setup->viewer->Loading());
+    CHECK(setup->viewer->ModelName() == kOtherName);
+    CHECK(HasLine(*setup, nexum::debug::LogLevel::Info,
+                  "the model other/stand waits for the loading of the model test/model to end"));
+    CHECK_FALSE(Mentions(*setup, "loading the model other/stand"));
+
+    // test/model loads, and goes back to the loader without being shown; other/stand loads after it.
+    WaitForTheModel(*setup);
+    CHECK(
+        HasLine(*setup, nexum::debug::LogLevel::Info,
+                "gave the model test/model back without showing it, for the model other/stand asked while it "
+                "loaded"));
+    CHECK(HasLine(*setup, nexum::debug::LogLevel::Info,
+                  "loading the model other/stand, with its textures looked for in textures/other"));
+    CHECK_FALSE(Mentions(*setup, "loaded the model test/model"));
+    CHECK(Mentions(*setup, "loaded the model other/stand in "));
+    CHECK(setup->viewer->ModelName() == kOtherName);
+    // Only other/stand is in the stores, with the checkerboard of the loader.
+    CHECK(setup->meshes.Count() == 1);
+    CHECK(setup->textures.Count() == 1);
+    CHECK(setup->viewer->Scene().Draws().size() == 1);
+}
+
+TEST_CASE("[0005-CA-13] a model asked while another waits takes its place") {
+    auto setup = MakeSetup(BytesOf(TestModel()), std::chrono::milliseconds{300}, OtherFiles());
+    Open(*setup, kOtherName);
+    Open(*setup, "test/model");
+    CHECK(setup->viewer->ModelName() == "test/model");
+    CHECK(HasLine(*setup, nexum::debug::LogLevel::Info,
+                  "the model test/model waits for the loading of the model test/model to end"));
+
+    WaitForTheModel(*setup);
+    // other/stand never loads.
+    CHECK_FALSE(Mentions(*setup, "loading the model other/stand"));
+    CHECK_FALSE(Mentions(*setup, "loaded the model other/stand"));
+    CHECK(
+        HasLine(*setup, nexum::debug::LogLevel::Info,
+                "gave the model test/model back without showing it, for the model test/model asked while it "
+                "loaded"));
+    CHECK(setup->viewer->ModelName() == "test/model");
+    CHECK(setup->meshes.Count() == 3);
+    CHECK(setup->textures.Count() == 2);
+    CHECK(setup->viewer->Scene().Draws().size() == 2);
 }
 
 TEST_CASE("[0004-CA-15] a model that is not valid ends the viewer with its name and the reason") {

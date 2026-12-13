@@ -1,14 +1,13 @@
 #pragma once
 
 // The model viewer of the authoring mode in a window, only in the development build (the plan of slice 4, "O
-// visualizador"): MuClient --authoring --cache FOLDER --model NAME [--textures NAME]... The viewer reads only
-// the converted cache (INV-08), mounted in the VFS before the window opens.
+// visualizador"): MuClient --authoring --cache FOLDER [--model NAME] [--textures NAME]... The viewer reads
+// only the converted cache (INV-08), mounted in the VFS before the window opens. Without --model, it opens
+// without a model (CA-13 of slice 5).
 
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <string>
-#include <vector>
 
 #include "Mu/App/ClientOptions.hpp"
 #include "Mu/Viewer/ModelViewer.hpp"
@@ -30,24 +29,13 @@
 
 namespace mu::app {
 
-// The cache mounted in the VFS, with the model found in it.
-struct ViewerCache {
-    std::unique_ptr<nexum::assets::Vfs> vfs;
-    // The path of the model in the cache (models/monster/monster01.nxmodel).
-    std::string modelPath;
-    // The folders of textures, in the order they are looked at: those of --textures, or the folder of the
-    // model.
-    std::vector<std::string> textureFolders;
-};
-
-// Mounts the folder of --cache, listing its files once, and checks that the model of --model is there, so a
-// name that does not exist ends the client before the window opens (the plan, "O visualizador"). Writes to
-// the log what the listing did not follow. Refuses, with the reason: a folder that cannot be listed, a cache
-// that the VFS cannot mount, and a model that it does not have. The options went through ParseClientOptions,
-// with
-// --authoring.
-[[nodiscard]] nexum::core::Result<ViewerCache> OpenViewerCache(const ClientOptions& options,
-                                                               nexum::debug::Logger& log);
+// Mounts the folder of --cache in a VFS, listing its files once, and, with --model, checks that the model is
+// there, so a name that does not exist ends the client before the window opens (the plan of slice 4, "O
+// visualizador"). Writes to the log what the listing did not follow. Refuses, with the reason: a folder that
+// cannot be listed, a cache that the VFS cannot mount, and a model of --model that it does not have. The
+// options went through ParseClientOptions, with --authoring and --cache.
+[[nodiscard]] nexum::core::Result<std::unique_ptr<nexum::assets::Vfs>>
+OpenViewerCache(const ClientOptions& options, nexum::debug::Logger& log);
 
 // What the viewer needs to draw into its window, in the order it starts: the GPU before the window, as in the
 // foundation screen (FoundationApp.hpp). It stops in the reverse order: the window target and the stores
@@ -70,11 +58,14 @@ public:
     static constexpr std::uint32_t kWindowWidth = 960;
     static constexpr std::uint32_t kWindowHeight = 720;
 
-    // Starts the GPU, opens the window hidden, connects it to the GPU, starts the workers and the loading of
-    // the model, and writes to the log the video driver, the GPU backend and the graphics card. The first
-    // frame shows the window. `log` must outlive the client.
+    // Starts the GPU, opens the window hidden, connects it to the GPU, starts the workers, the viewer and,
+    // with
+    // --model, the loading of the model, and writes to the log the video driver, the GPU backend and the
+    // graphics card. The first frame shows the window. `cache` is the VFS of OpenViewerCache. `log` must
+    // outlive the client.
     [[nodiscard]] static nexum::core::Result<std::unique_ptr<nexum::platform::Application>>
-    Create(const ClientOptions& options, ViewerCache cache, nexum::debug::Logger& log);
+    Create(const ClientOptions& options, std::unique_ptr<nexum::assets::Vfs> cache,
+           nexum::debug::Logger& log);
 
     ViewerApp(ViewerParts parts, std::unique_ptr<nexum::assets::Vfs> vfs, nexum::debug::Logger& log,
               std::optional<std::uint32_t> frameLimit);
@@ -84,8 +75,8 @@ public:
 
 private:
     // Starts the workers, the loader and the viewer, which point to the parts of the client, so they start
-    // once the parts are in their place.
-    [[nodiscard]] nexum::core::Result<void> Start(const ClientOptions& options, const ViewerCache& cache);
+    // once the parts are in their place, and opens the model of --model.
+    [[nodiscard]] nexum::core::Result<void> Start(const ClientOptions& options);
     // Draws the scene of the viewer into the window, and writes to the log the first frame that draws the
     // model.
     [[nodiscard]] nexum::core::Result<nexum::render::FrameOutcome> Present();

@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "Mu/Assets/CacheNames.hpp"
 #include "Mu/Assets/ModelAnimation.hpp"
 #include "Nexum/Animation/DisplayedPose.hpp"
 #include "Nexum/Animation/KeyPose.hpp"
@@ -38,6 +39,16 @@ constexpr std::string_view kAuthoringMark = NEXUM_AUTHORING_MARK;
 // The title of the window of the viewer (the plan of slice 5, "O título fixo"), in English as the other texts
 // of the program.
 constexpr std::string_view kTitle = "Nexum: model viewer";
+
+// "textures/a", "textures/a, then textures/b": the folders of textures, in the order they are looked at.
+[[nodiscard]] std::string InOrder(const std::vector<std::string>& folders) {
+    std::string text;
+    for (std::size_t index = 0; index < folders.size(); ++index) {
+        text += index == 0 ? "" : ", then ";
+        text += folders[index];
+    }
+    return text;
+}
 
 // "a, b and c", for the names a texture was looked for at, and the numbers of the clips without keys.
 [[nodiscard]] std::string JoinNames(const std::vector<std::string>& names) {
@@ -99,27 +110,93 @@ void Hold(ModelBounds& bounds, bool& first, const core::Vec3& point) noexcept {
 
 } // namespace
 
-core::Result<std::unique_ptr<ModelViewer>> ModelViewer::Start(nexum::jobs::JobSystem& jobs,
-                                                              nexum::assets::ModelLoader& loader,
-                                                              nexum::assets::ModelRequest request,
-                                                              std::string name, nexum::debug::Logger& log,
-                                                              Seconds now) {
+std::unique_ptr<ModelViewer> ModelViewer::Start(nexum::jobs::JobSystem& jobs,
+                                                nexum::assets::ModelLoader& loader,
+                                                std::vector<std::string> textureFolders,
+                                                nexum::debug::Logger& log, Seconds now) {
     log.Info(kViewerCategory, kAuthoringMark);
-    if (auto started = loader.Start(std::move(request)); !started) {
-        return core::MakeError("could not start loading the model " + name + ": " + started.error().message);
-    }
-    return std::make_unique<ModelViewer>(jobs, loader, std::move(name), log, now);
+    return std::make_unique<ModelViewer>(jobs, loader, std::move(textureFolders), log, now);
 }
 
-ModelViewer::ModelViewer(nexum::jobs::JobSystem& jobs, nexum::assets::ModelLoader& loader, std::string name,
-                         nexum::debug::Logger& log, Seconds now)
-    : m_jobs(&jobs), m_loader(&loader), m_name(std::move(name)), m_log(&log),
+ModelViewer::ModelViewer(nexum::jobs::JobSystem& jobs, nexum::assets::ModelLoader& loader,
+                         std::vector<std::string> textureFolders, nexum::debug::Logger& log, Seconds now)
+    : m_jobs(&jobs), m_loader(&loader), m_textureFolders(std::move(textureFolders)), m_log(&log),
       m_reportTimer(now, kReportPeriod), m_scene(kBackground) {}
 
 ModelViewer::~ModelViewer() {
+    GiveModelBack();
+}
+
+core::Result<void> ModelViewer::Open(std::string_view name) {
+    auto asked = Ask(name);
+    if (!asked) {
+        return tl::unexpected(asked.error());
+    }
+    GiveModelBack();
+    // The loader loads one model at a time: the new one waits for its turn, in place of one that waited.
+    if (m_loader->State() != nexum::assets::LoadState::Idle) {
+        m_log->Info(kViewerCategory,
+                    "the model " + asked->name + " waits for the loading of the model " + m_name + " to end");
+        m_waiting.emplace(std::move(*asked));
+        return {};
+    }
+    return StartLoading(std::move(*asked));
+}
+
+core::Result<ModelViewer::AskedModel> ModelViewer::Ask(std::string_view name) const {
+    // A name that ends with "/" names a folder, which the path of the model would hide
+    // (models/monster/.nxmodel), as --model refuses it (ClientOptions.cpp).
+    if (name.empty() || name.ends_with('/')) {
+        return core::MakeError("the viewer needs the name of a model, such as monster/monster01, not '" +
+                               std::string(name) + "'");
+    }
+    auto path = assets::ModelPathOf(name);
+    if (!path) {
+        return core::MakeError("the viewer needs the name of a model in the cache: " + path.error().message);
+    }
+    std::vector<std::string> folders = m_textureFolders.empty()
+                                           ? std::vector<std::string>{assets::TextureFolderOfModel(name)}
+                                           : m_textureFolders;
+    // The search runs on a worker, so it keeps its own copy of the folders.
+    nexum::assets::ModelRequest request{.model = std::move(*path),
+                                        .textureNames = [folders](std::string_view texture) {
+                                            return assets::TexturePathsIn(folders, texture);
+                                        }};
+    return AskedModel{
+        .name = std::string(name), .request = std::move(request), .textureFolders = std::move(folders)};
+}
+
+core::Result<void> ModelViewer::StartLoading(AskedModel model) {
+    m_name = std::move(model.name);
+    m_log->Info(kViewerCategory, "loading the model " + m_name + ", with its textures looked for in " +
+                                     InOrder(model.textureFolders));
+    m_loadingClock = nexum::time::MonotonicClock{};
+    if (auto started = m_loader->Start(std::move(model.request)); !started) {
+        return core::MakeError("could not start loading the model " + m_name + ": " +
+                               started.error().message);
+    }
+    return {};
+}
+
+void ModelViewer::GiveModelBack() noexcept {
     if (m_model) {
         m_loader->Release(*m_model);
+        m_model.reset();
     }
+    m_meshes.clear();
+    m_skeleton.reset();
+    m_camera.reset();
+    m_drawable = false;
+    // The scene of the last frame may still name the meshes given back.
+    m_scene.Reset(kBackground);
+}
+
+bool ModelViewer::Loading() const noexcept {
+    return m_loader->State() != nexum::assets::LoadState::Idle || m_waiting.has_value();
+}
+
+std::string_view ModelViewer::ModelName() const noexcept {
+    return m_waiting ? std::string_view(m_waiting->name) : std::string_view(m_name);
 }
 
 float ModelViewer::Speed() const noexcept {
@@ -135,7 +212,7 @@ core::Result<void> ModelViewer::Frame(Seconds now, Seconds frameTime, render::Ta
     // 3. Wall timers: the reports of the ticks.
     ReportTicks(now);
     // 4. Finished loads: the jobs that ended, and what was read sent to the GPU within its budget.
-    if (!m_model) {
+    if (Loading()) {
         if (auto moved = MoveLoadingOn(); !moved) {
             return moved;
         }
@@ -155,7 +232,16 @@ core::Result<void> ModelViewer::MoveLoadingOn() {
     if (!loaded) {
         return tl::unexpected(loaded.error());
     }
-    return Show(std::move(*loaded));
+    if (!m_waiting) {
+        return Show(std::move(*loaded));
+    }
+    // The model that waited takes the loader, and the one that loaded goes back to it without being shown.
+    m_loader->Release(*loaded);
+    m_log->Info(kViewerCategory, "gave the model " + m_name + " back without showing it, for the model " +
+                                     m_waiting->name + " asked while it loaded");
+    AskedModel waiting = std::move(*m_waiting);
+    m_waiting.reset();
+    return StartLoading(std::move(waiting));
 }
 
 core::Result<void> ModelViewer::Show(nexum::assets::LoadedModel loaded) {

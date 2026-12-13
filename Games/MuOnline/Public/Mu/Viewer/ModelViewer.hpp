@@ -2,9 +2,10 @@
 
 // The screen of the model viewer, only in the development build (the plan of slice 4, "O visualizador"): a
 // model of the cache, loaded by a worker while the screen shows only its background, then drawn with its
-// textures and playing its clips. What the viewer does is in its commands, in one place (the plan of slice 5,
-// "O visualizador com os painéis"): the keyboard calls them, and the panels of the authoring shell call the
-// same ones. The mouse moves the camera in the scene:
+// textures and playing its clips. It starts without a model, and opens one model at a time, in place of the
+// one before (the plan of slice 5, "Trocar de modelo"). What the viewer does is in its commands, in one place
+// (the plan of slice 5, "O visualizador com os painéis"): the keyboard calls them, and the panels of the
+// authoring shell call the same ones. The mouse moves the camera in the scene:
 //
 //   left button and drag   turns the camera around the model
 //   wheel                  nearer and farther
@@ -71,21 +72,22 @@ public:
     // The wall time between two reports of the tick loop in the log, with the times of the frames.
     static constexpr nexum::time::Seconds kReportPeriod{5.0};
 
-    // Starts loading the model of the request, whose name is the path of the model in the cache, and which
-    // `name` gives as --model does (monster/monster01). The job system, the loader and `log` must outlive the
-    // viewer; the loader must be Idle.
-    [[nodiscard]] static nexum::core::Result<std::unique_ptr<ModelViewer>>
+    // A viewer without a model, which shows only its background until Open asks for one, and writes the mark
+    // of the authoring mode to the log. The models it opens look for their textures in `textureFolders`, in
+    // their order, as mu::assets::TextureFolderPathOf gives their paths (--textures), or, when it is empty,
+    // each in the folder of its own model (mu::assets::TextureFolderOfModel). The job system, the loader and
+    // `log` must outlive the viewer; the loader must be Idle, and only the viewer uses it.
+    [[nodiscard]] static std::unique_ptr<ModelViewer>
     Start(nexum::jobs::JobSystem& jobs, nexum::assets::ModelLoader& loader,
-          nexum::assets::ModelRequest request, std::string name, nexum::debug::Logger& log,
-          nexum::time::Seconds now);
+          std::vector<std::string> textureFolders, nexum::debug::Logger& log, nexum::time::Seconds now);
 
-    ModelViewer(nexum::jobs::JobSystem& jobs, nexum::assets::ModelLoader& loader, std::string name,
-                nexum::debug::Logger& log, nexum::time::Seconds now);
+    ModelViewer(nexum::jobs::JobSystem& jobs, nexum::assets::ModelLoader& loader,
+                std::vector<std::string> textureFolders, nexum::debug::Logger& log, nexum::time::Seconds now);
     ModelViewer(const ModelViewer&) = delete;
     ModelViewer& operator=(const ModelViewer&) = delete;
     ModelViewer(ModelViewer&&) = delete;
     ModelViewer& operator=(ModelViewer&&) = delete;
-    // Gives the meshes and the textures of the model back to the loader.
+    // Gives the meshes and the textures of the model shown back to the loader.
     ~ModelViewer();
 
     // One frame, in the order of III.4 of the reference spec: the loads that ended (the jobs completed, and
@@ -103,9 +105,19 @@ public:
     [[nodiscard]] ViewerAnswer OnEvent(const nexum::platform::Event& event) noexcept;
 
     // The commands of the viewer, which the keys call (OnEvent) and the panels call too. They change what the
-    // next frame draws, never ask for memory, and may come at any time: one for the clip or the camera before
-    // the model is shown changes nothing.
+    // next frame draws and may come at any time, before a frame or between two: one for the clip or the
+    // camera before the model is shown changes nothing. Only Open asks for memory.
 
+    // Opens the model `name`, by its path in the cache without the folder of the models and without the
+    // ending, as --model gives it (monster/monster01), in place of the one shown: the meshes and the textures
+    // of that one go back to the loader at once, and the screen shows only its background until the worker
+    // has read the new one, and the frames have sent it to the GPU. While another model loads, the new one
+    // waits for that load to end (the loader loads one model at a time), and the model that loaded then goes
+    // back to the loader without being shown; a model asked while another one waits takes its place. The clip
+    // starts again from the first one, and the camera frames the new model; the pause, the speed, the end and
+    // the light stay as they were. Refuses, with the reason: a name that does not make a path of the cache,
+    // which changes nothing; and a loader that refuses the job, after the model shown went back to it.
+    [[nodiscard]] nexum::core::Result<void> Open(std::string_view name);
     // Plays the clip of the model numbered `clip`, counted from 0, from its key 0 and without blending with
     // the one before (TD-0054), as the arrows do; a tick asked by StepOneTick is forgotten. A clip the model
     // does not have changes nothing.
@@ -130,7 +142,13 @@ public:
     // of slice 5): what the viewer shows is in the getters below, for the panels, and never in the title.
     [[nodiscard]] std::string_view Title() const noexcept;
 
-    [[nodiscard]] bool Loading() const noexcept { return !m_model; }
+    // Whether a model was asked and is not shown yet: one that loads, or one that waits for another to load.
+    [[nodiscard]] bool Loading() const noexcept;
+    // Whether a model is shown.
+    [[nodiscard]] bool ModelShown() const noexcept { return m_model.has_value(); }
+    // The name of the model the viewer opened last, shown, loading or waiting, as Open took it; empty before
+    // the first.
+    [[nodiscard]] std::string_view ModelName() const noexcept;
     [[nodiscard]] const nexum::time::TickClock& Ticks() const noexcept { return m_ticks; }
     [[nodiscard]] std::size_t Clip() const noexcept { return m_clip; }
     [[nodiscard]] nexum::animation::ClipCursor Cursor() const noexcept { return m_cursor; }
@@ -150,7 +168,24 @@ private:
         assets::MeshState state = assets::MeshState::Opaque;
     };
 
-    // Moves the loading on, and takes the model once it is on the GPU.
+    // A model that Open took: its name, the request of its loading, and the folders where its textures are
+    // looked for, in their order.
+    struct AskedModel {
+        std::string name;
+        nexum::assets::ModelRequest request;
+        std::vector<std::string> textureFolders;
+    };
+
+    // The model of `name`, with its textures looked for in the folders of the viewer, or in its own folder.
+    // Refuses a name that does not make a path of the cache.
+    [[nodiscard]] nexum::core::Result<AskedModel> Ask(std::string_view name) const;
+    // Gives the model to the loader, which is Idle, and writes to the log where its textures are looked for.
+    [[nodiscard]] nexum::core::Result<void> StartLoading(AskedModel model);
+    // Gives the meshes and the textures of the model shown back to the loader, and leaves the screen with
+    // only its background, which Show expects.
+    void GiveModelBack() noexcept;
+    // Moves the loading on, and takes the model once it is on the GPU: to show it, or to give it back when
+    // another model waits for its turn.
     [[nodiscard]] nexum::core::Result<void> MoveLoadingOn();
     // Gets the model ready to be drawn: its meshes, its skeleton and the room of its pose, and the camera;
     // then writes to the log what was loaded, and plays its first clip.
@@ -179,8 +214,13 @@ private:
 
     nexum::jobs::JobSystem* m_jobs;
     nexum::assets::ModelLoader* m_loader;
-    std::string m_name;
+    // The folders of textures of every model, or none, for the folder of each model.
+    std::vector<std::string> m_textureFolders;
     nexum::debug::Logger* m_log;
+    // The model shown, or the one that loads.
+    std::string m_name;
+    // The model asked while another one loads, which starts loading when that one ends.
+    std::optional<AskedModel> m_waiting;
     // From the start of the loading to the model shown, for the log.
     nexum::time::MonotonicClock m_loadingClock;
 

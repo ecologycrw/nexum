@@ -10,7 +10,6 @@
 #include <memory>
 #include <set>
 #include <string>
-#include <string_view>
 #include <thread>
 #include <tuple>
 #include <utility>
@@ -51,7 +50,7 @@ constexpr std::size_t kLimit = std::size_t{1} << 20U;
 }
 
 [[nodiscard]] nexum::assets::Model ReadPuppet(const CaptureSource& source) {
-    auto bytes = source.vfs->Read(source.modelPath, kLimit);
+    auto bytes = source.vfs->Read(mu::assets::ModelCacheName(source.name), kLimit);
     REQUIRE_MESSAGE(bytes.has_value(), (bytes ? "" : bytes.error().message));
     auto model = nexum::assets::ParseModel(*bytes);
     REQUIRE_MESSAGE(model.has_value(), (model ? "" : model.error().message));
@@ -142,31 +141,28 @@ TEST_CASE("[0004-CA-18] the capture draws tick 10 with alpha 0.5, where the arm 
     auto workers = nexum::jobs::JobSystem::Start(nexum::jobs::JobSystemOptions{});
     REQUIRE_MESSAGE(workers.has_value(), (workers ? "" : workers.error().message));
     nexum::assets::ModelLoader loader(**workers, *source.vfs, *meshes, *textures);
-    nexum::assets::ModelRequest request{
-        .model = source.modelPath, .textureNames = [folders = source.textureFolders](std::string_view name) {
-            return mu::assets::TexturePathsIn(folders, name);
-        }};
-    auto viewer = mu::viewer::ModelViewer::Start(**workers, loader, std::move(request), source.name, gpu->log,
-                                                 Seconds{0.0});
-    REQUIRE_MESSAGE(viewer.has_value(), (viewer ? "" : viewer.error().message));
+    const auto viewer =
+        mu::viewer::ModelViewer::Start(**workers, loader, source.textureFolders, gpu->log, Seconds{0.0});
+    const auto opened = viewer->Open(source.name);
+    REQUIRE_MESSAGE(opened.has_value(), (opened ? "" : opened.error().message));
     const nexum::time::MonotonicClock clock;
-    while ((*viewer)->Loading() && clock.Elapsed() < mu::viewer::kCaptureLoadingPatience) {
-        const auto framed = (*viewer)->Frame(Seconds{0.0}, Seconds{0.0}, mu::viewer::kCaptureSize);
+    while (viewer->Loading() && clock.Elapsed() < mu::viewer::kCaptureLoadingPatience) {
+        const auto framed = viewer->Frame(Seconds{0.0}, Seconds{0.0}, mu::viewer::kCaptureSize);
         REQUIRE_MESSAGE(framed.has_value(), (framed ? "" : framed.error().message));
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
-    REQUIRE_FALSE((*viewer)->Loading());
-    CHECK((*viewer)->Ticks().ElapsedTicks() == 0);
+    REQUIRE(viewer->ModelShown());
+    CHECK(viewer->Ticks().ElapsedTicks() == 0);
 
-    const auto ran = mu::viewer::RunToTheCapture(**viewer);
+    const auto ran = mu::viewer::RunToTheCapture(*viewer);
     REQUIRE_MESSAGE(ran.has_value(), (ran ? "" : ran.error().message));
-    CHECK((*viewer)->Ticks().ElapsedTicks() == mu::viewer::kCaptureTick);
-    CHECK((*viewer)->Ticks().Alpha() == mu::viewer::kCaptureAlpha);
+    CHECK(viewer->Ticks().ElapsedTicks() == mu::viewer::kCaptureTick);
+    CHECK(viewer->Ticks().Alpha() == mu::viewer::kCaptureAlpha);
     // 10 ticks of 0.25 key from key 0, which left key 1 at tick 8. The drawing moves it on by α, to 2.625:
     // the displayed pose blends key 1 and key 2 (Nexum/Animation/DisplayedPose.hpp).
-    CHECK((*viewer)->Speed() == doctest::Approx(0.25F));
-    CHECK((*viewer)->Cursor() == nexum::animation::ClipCursor{.frame = 2.5F, .previousKey = 1});
-    CHECK((*viewer)->Scene().Draws().size() == 3);
+    CHECK(viewer->Speed() == doctest::Approx(0.25F));
+    CHECK(viewer->Cursor() == nexum::animation::ClipCursor{.frame = 2.5F, .previousKey = 1});
+    CHECK(viewer->Scene().Draws().size() == 3);
 }
 
 TEST_CASE("[0004-CA-18] the capture of the proof scene is 640 x 480, with the background around the puppet") {

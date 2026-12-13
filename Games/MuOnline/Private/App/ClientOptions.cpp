@@ -48,17 +48,15 @@ constexpr std::string_view kDevelopmentUsage =
     "                [--connect HOST:PORT --account NAME [--server ID] [--character NAME]\n"
     "                 [--world-seconds N] [--record FILE.mucap [--server-version TEXT]]]\n"
     "       MuClient --replay FILE.mucap [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
-    "       MuClient --authoring --cache FOLDER --model NAME [--textures NAME]... [--frames N]\n"
+    "       MuClient --authoring --cache FOLDER [--model NAME] [--textures NAME]... [--frames N]\n"
     "                [--gpu-driver vulkan|direct3d12|metal]\n"
     "       MuClient --capture FILE.png [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--authoring [--cache FOLDER --model NAME [--textures NAME]...]]\n"
     "       MuClient --version\n"
     "With --connect, the password of the account is typed in the terminal, and it does not show.\n"
-    "With --authoring, NAME is a path in the cache without its first folder, such as monster/monster01 for "
-    "the\n"
-    "model and monster for the textures; without --textures, the textures are looked for in the folder of "
-    "the\n"
-    "model.\n"
+    "With --authoring, NAME is a path in the cache without its first folder, such as monster/monster01 for\n"
+    "the model and monster for the textures. Without --model, the viewer opens without a model; without\n"
+    "--textures, the textures of each model are looked for in the folder of the model.\n"
     "With --capture, one scene is drawn without a window into FILE.png: the test card, or with --authoring "
     "the\n"
     "proof scene of the model viewer, or the model of --model as the viewer starts showing it.\n";
@@ -361,8 +359,11 @@ constexpr std::array<ValueOption, 14> kValueOptions{{
     if (!options.cachePath) {
         return core::MakeError("--authoring needs --cache, the folder of the converted cache");
     }
-    if (!options.model) {
-        return core::MakeError("--authoring needs --model, the name of the model in the cache");
+    // The window may open without a model, and open one while it runs (CA-13 of slice 5), but the capture
+    // draws the model it was given.
+    if (options.capturePath && !options.model) {
+        return core::MakeError("--capture draws one model of the cache, so it needs --model, the name of the "
+                               "model in the cache");
     }
     return {};
 }

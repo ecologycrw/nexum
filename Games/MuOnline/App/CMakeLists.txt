@@ -209,6 +209,18 @@ if(NEXUM_AUTHORING)
         "client: could not open the cache .*missing: it does not exist"
         ABSENT "video driver")
 
+    # [0005-CA-13] Without --model, the viewer opens without a model: the window shows only its background, and
+    # nothing loads. The folders of --textures wait for the models opened while it runs.
+    set(viewer_empty_patterns
+        "viewer: ${muonline_authoring_mark}"
+        "viewer: the viewer opened without a model"
+        "client: drew 30 frames, as --frames asked"
+        "${first_frame_order}")
+    muclient_add_run_test(muclient_viewer_opens_without_a_model
+        "--authoring;--cache;${viewer_cache};--textures;test;--frames;30" 0 "${viewer_empty_patterns}"
+        ABSENT "[error];loading the model;the first frame of the model")
+    set_tests_properties(muclient_viewer_opens_without_a_model PROPERTIES FIXTURES_REQUIRED muclient_viewer_cache)
+
     # CA-18: with --authoring, the capture draws without a window the proof scene of the viewer, its puppet, or a
     # model of the cache, as the viewer starts showing it, at tick 10 with alpha 0.5. The comparison of the proof
     # scene with the approved image is in tests/visual. The cache is opened, and the model found, before the GPU
@@ -244,6 +256,10 @@ if(NEXUM_AUTHORING)
 
     muclient_add_run_test(muclient_viewer_needs_the_cache "--authoring;--model;test/model" 2
         "--authoring needs --cache, the folder of the converted cache;Usage: MuClient")
+    # The window opens without a model (CA-13 of slice 5), but the capture draws the model it was given.
+    muclient_add_run_test(muclient_capture_of_the_cache_needs_a_model
+        "--capture;${capture_viewer_dir}/no-model.png;--authoring;--cache;${viewer_cache}" 2
+        "--capture draws one model of the cache, so it needs --model, the name of the model in the cache;Usage: MuClient")
     muclient_add_run_test(muclient_viewer_refuses_a_name_outside_the_cache
         "--authoring;--cache;${viewer_cache};--model;../model" 2
         "--model needs the name of a model in the cache: the model models/\\.\\./model\\.nxmodel has the part \\.\\. at its byte 7;Usage: MuClient")

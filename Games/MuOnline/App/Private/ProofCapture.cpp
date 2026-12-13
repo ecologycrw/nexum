@@ -69,10 +69,8 @@ constexpr int kFailure = 1;
     if (!cache) {
         return tl::unexpected(cache.error());
     }
-    return viewer::CaptureSource{.vfs = std::move(cache->vfs),
-                                 .modelPath = std::move(cache->modelPath),
-                                 .name = *options.model,
-                                 .textureFolders = std::move(cache->textureFolders)};
+    return viewer::CaptureSource{
+        .vfs = std::move(*cache), .name = *options.model, .textureFolders = options.textureFolders};
 }
 
 [[nodiscard]] core::Result<void> CaptureViewerToFile(const ClientOptions& options,

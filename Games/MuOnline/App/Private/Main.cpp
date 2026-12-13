@@ -47,8 +47,9 @@ constexpr int kCacheError = 1;
 using OptionalSession = std::optional<mu::session::SessionOptions>;
 
 #if NEXUM_AUTHORING_ENABLED
-// The model viewer of the authoring mode: the cache is mounted and the model found before the window opens,
-// so a name that does not exist ends the client without a window (the plan of slice 4, "O visualizador").
+// The model viewer of the authoring mode: the cache is mounted, and the model of --model found, before the
+// window opens, so a name that does not exist ends the client without a window (the plan of slice 4, "O
+// visualizador").
 [[nodiscard]] int RunModelViewer(int argc, char* argv[], const mu::app::ClientOptions& options,
                                  nexum::debug::Logger& log) {
     auto cache = mu::app::OpenViewerCache(options, log);

@@ -87,7 +87,7 @@ O programa fica na pasta de build do preset, como `build/windows-dev/Games/MuOnl
 | Encerrar com sucesso depois de N segundos no mundo | `--world-seconds N` |
 | Gravar a sessão no mundo num arquivo `.mucap`, com a versão do servidor no cabeçalho (só no build de desenvolvimento; vem com `--connect`) | `--record ARQUIVO.mucap [--server-version TEXTO]` |
 | Reproduzir uma gravação sem servidor (só no build de desenvolvimento; sem as opções do caminho até o mundo, `--record` e `--capture`) | `--replay ARQUIVO.mucap` |
-| Abrir um modelo do cache no visualizador (só no build de desenvolvimento; sem `--connect`, `--replay` e `--record`) | `--authoring --cache PASTA --model NOME [--textures NOME]...` |
+| Abrir o visualizador, com um modelo do cache ou sem nenhum (só no build de desenvolvimento; sem `--connect`, `--replay` e `--record`) | `--authoring --cache PASTA [--model NOME] [--textures NOME]...` |
 | Gravar sem janela a cena de prova do visualizador, ou um modelo do cache (só no build de desenvolvimento) | `--capture ARQUIVO.png --authoring [--cache PASTA --model NOME [--textures NOME]...]` |
 
 Os testes `visual_proof_0000_test_card` (o cartão de teste) e `visual_proof_0004_model_viewer` (o boneco do visualizador) fazem a captura e a comparam com a imagem aprovada da cena, em `tests/visual/approved/`: `ctest --preset windows-dev -R visual_proof`. As capturas ficam em `build/windows-dev/tests/visual/`, com o nome da imagem aprovada. A comparação sozinha é `visualproof CAPTURA.png APROVADA.png --tolerance NÍVEIS [--pixels-beyond QUANTOS]`, que termina com 0 quando aprova, 1 quando recusa e 2 quando a linha de comando está errada. Só o dono põe imagens em `tests/visual/approved/` ([VISUAL](../VISUAL.md#prova-visual)).
@@ -101,7 +101,7 @@ O visualizador lê só o cache feito pelo `muimport` ([abaixo](#o-importador-mui
 .\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --cache cache\mu --model monster/monster01 --textures monster
 ```
 
-O `--model` é o caminho do modelo no cache, sem `models/` e sem a terminação, como no `export` do `muimport`. Sem `--textures`, as texturas são procuradas na pasta do próprio modelo; com a opção, só nas pastas pedidas, na ordem pedida. Uma textura que o cache não tem aparece como um xadrez magenta, e o log diz os nomes procurados. Um cache ou um modelo que não existe termina com 1, antes de abrir a janela. As teclas e o mouse estão na página [MU: Viewer](../modules/mu-viewer.md), e o que a tela mostra fica no título da janela.
+O `--model` é o caminho do modelo no cache, sem `models/` e sem a terminação, como no `export` do `muimport`; sem ele, o visualizador abre sem nenhum modelo, só com a cor de fundo. Sem `--textures`, as texturas de cada modelo são procuradas na pasta dele; com a opção, só nas pastas pedidas, na ordem pedida. Uma textura que o cache não tem aparece como um xadrez magenta, e o log diz os nomes procurados. Um cache ou um modelo que não existe termina com 1, antes de abrir a janela. As teclas e o mouse estão na página [MU: Viewer](../modules/mu-viewer.md); o título da janela é fixo, e o que a tela mostra fica nas leituras do visualizador, para os painéis.
 
 Uma captura de um modelo do cache (`--capture ARQUIVO.png --authoring --cache ... --model ...`) é de um modelo do jogo: grave-a fora do repositório e nunca a ponha num commit (INV-17).
 

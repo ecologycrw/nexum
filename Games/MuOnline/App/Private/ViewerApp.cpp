@@ -1,6 +1,5 @@
 #include "ViewerApp.hpp"
 
-#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -36,24 +35,16 @@ constexpr nexum::debug::LogCategory kViewer{"viewer"};
 constexpr std::int32_t kCachePriority = 0;
 
 // The meshes of one model that a scene draws, and a texture for each of their materials, with the
-// checkerboard of the loader.
+// checkerboard of the loader. The viewer opens one model at a time, and gives the one before back to the
+// stores before the next one loads.
 constexpr auto kMeshCapacity = static_cast<std::uint32_t>(render::SceneList::kMaxDraws);
 constexpr std::uint32_t kTextureCapacity = kMeshCapacity + 1;
 
-// "textures/a", "textures/a, then textures/b".
-[[nodiscard]] std::string InOrder(const std::vector<std::string>& folders) {
-    std::string text;
-    for (std::size_t index = 0; index < folders.size(); ++index) {
-        text += index == 0 ? "" : ", then ";
-        text += folders[index];
-    }
-    return text;
-}
-
 } // namespace
 
-core::Result<ViewerCache> OpenViewerCache(const ClientOptions& options, nexum::debug::Logger& log) {
-    NEXUM_ASSERT(options.cachePath.has_value() && options.model.has_value());
+core::Result<std::unique_ptr<nexum::assets::Vfs>> OpenViewerCache(const ClientOptions& options,
+                                                                  nexum::debug::Logger& log) {
+    NEXUM_ASSERT(options.cachePath.has_value());
     const std::string& folder = *options.cachePath;
     auto source = nexum::assets::FolderSource::Open(std::filesystem::path(folder));
     if (!source) {
@@ -67,27 +58,26 @@ core::Result<ViewerCache> OpenViewerCache(const ClientOptions& options, nexum::d
         warning += ": it is a link, or neither a file nor a folder";
         log.Warning(kViewer, warning);
     }
-    ViewerCache cache;
-    cache.vfs = std::make_unique<nexum::assets::Vfs>();
-    if (auto mounted = cache.vfs->Mount(std::move(*source), kCachePriority); !mounted) {
+    auto cache = std::make_unique<nexum::assets::Vfs>();
+    if (auto mounted = cache->Mount(std::move(*source), kCachePriority); !mounted) {
         return core::MakeError("could not mount the cache " + folder + ": " + mounted.error().message);
+    }
+    if (!options.model) {
+        return cache;
     }
     auto modelPath = assets::ModelPathOf(*options.model);
     // The command line refuses a name that does not make a path of the cache.
     NEXUM_ASSERT(modelPath.has_value());
-    if (auto found = cache.vfs->Find(*modelPath); !found) {
+    if (auto found = cache->Find(*modelPath); !found) {
         return core::MakeError("the model " + *options.model + " is not in the cache " + folder + ": " +
                                found.error().message);
     }
-    cache.modelPath = std::move(*modelPath);
-    cache.textureFolders = options.textureFolders.empty()
-                               ? std::vector<std::string>{assets::TextureFolderOfModel(*options.model)}
-                               : options.textureFolders;
     return cache;
 }
 
 core::Result<std::unique_ptr<platform::Application>>
-ViewerApp::Create(const ClientOptions& options, ViewerCache cache, nexum::debug::Logger& log) {
+ViewerApp::Create(const ClientOptions& options, std::unique_ptr<nexum::assets::Vfs> cache,
+                  nexum::debug::Logger& log) {
     auto sdlLog = std::make_unique<platform::SdlLogRoute>(log);
     auto video = StartVideo(log);
     if (!video) {
@@ -117,8 +107,8 @@ ViewerApp::Create(const ClientOptions& options, ViewerCache cache, nexum::debug:
     }
     ViewerParts parts{std::move(sdlLog),  std::move(*video),    std::move(*device), std::move(*window),
                       std::move(*meshes), std::move(*textures), std::move(*target)};
-    auto app = std::make_unique<ViewerApp>(std::move(parts), std::move(cache.vfs), log, options.frameLimit);
-    if (auto started = app->Start(options, cache); !started) {
+    auto app = std::make_unique<ViewerApp>(std::move(parts), std::move(cache), log, options.frameLimit);
+    if (auto started = app->Start(options); !started) {
         return tl::unexpected(started.error());
     }
     return std::unique_ptr<platform::Application>(std::move(app));
@@ -129,7 +119,7 @@ ViewerApp::ViewerApp(ViewerParts parts, std::unique_ptr<nexum::assets::Vfs> vfs,
     : m_log(&log), m_parts(std::move(parts)), m_vfs(std::move(vfs)),
       m_windowSize(m_parts.window.SizeInPixels()), m_frameLimit(frameLimit) {}
 
-core::Result<void> ViewerApp::Start(const ClientOptions& options, const ViewerCache& cache) {
+core::Result<void> ViewerApp::Start(const ClientOptions& options) {
     auto workers = nexum::jobs::JobSystem::Start(nexum::jobs::JobSystemOptions{});
     if (!workers) {
         return core::MakeError("could not start the workers: " + workers.error().message);
@@ -137,19 +127,15 @@ core::Result<void> ViewerApp::Start(const ClientOptions& options, const ViewerCa
     m_workers = std::move(*workers);
     m_loader =
         std::make_unique<nexum::assets::ModelLoader>(*m_workers, *m_vfs, m_parts.meshes, m_parts.textures);
-    // The search runs on a worker, so it keeps its own copy of the folders.
-    nexum::assets::ModelRequest request{
-        .model = cache.modelPath, .textureNames = [folders = cache.textureFolders](std::string_view texture) {
-            return assets::TexturePathsIn(folders, texture);
-        }};
-    m_log->Info(kViewer, "loading the model " + *options.model + ", with its textures looked for in " +
-                             InOrder(cache.textureFolders));
-    auto viewer = viewer::ModelViewer::Start(*m_workers, *m_loader, std::move(request), *options.model,
-                                             *m_log, m_clock.Elapsed());
-    if (!viewer) {
-        return tl::unexpected(viewer.error());
+    m_viewer =
+        viewer::ModelViewer::Start(*m_workers, *m_loader, options.textureFolders, *m_log, m_clock.Elapsed());
+    if (options.model) {
+        if (auto opened = m_viewer->Open(*options.model); !opened) {
+            return opened;
+        }
+    } else {
+        m_log->Info(kViewer, "the viewer opened without a model");
     }
-    m_viewer = std::move(*viewer);
     // The title is given here, once, before the first frame shows the window, and the frames never change it
     // (CA-13 of slice 5).
     return m_parts.window.SetTitle(m_viewer->Title());
@@ -200,7 +186,7 @@ core::Result<render::FrameOutcome> ViewerApp::Present() {
     }
     const render::FrameStats stats = m_parts.target.LastFrameStats();
     render::WarnAboutSamplers(stats, *m_log);
-    if (*shown == render::FrameOutcome::Shown && !m_modelDrawn && !m_viewer->Loading()) {
+    if (*shown == render::FrameOutcome::Shown && !m_modelDrawn && m_viewer->ModelShown()) {
         m_modelDrawn = true;
         m_log->Info(kViewer, "the first frame of the model drew " + std::to_string(stats.draws) +
                                  " meshes with " + std::to_string(stats.triangles) + " triangles");

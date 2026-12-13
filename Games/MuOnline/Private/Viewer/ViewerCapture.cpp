@@ -4,10 +4,7 @@
 #include <cstdint>
 #include <memory>
 #include <string>
-#include <string_view>
-#include <utility>
 
-#include "Mu/Assets/CacheNames.hpp"
 #include "Nexum/Assets/ModelLoader.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Jobs/JobSystem.hpp"
@@ -91,34 +88,29 @@ core::Result<core::Image> CaptureModel(render::GpuDevice& device, const CaptureS
         return core::MakeError("could not start the workers: " + workers.error().message);
     }
     nexum::assets::ModelLoader loader(**workers, *source.vfs, *meshes, *textures);
-    // The search runs on a worker, so it keeps its own copy of the folders.
-    nexum::assets::ModelRequest request{
-        .model = source.modelPath,
-        .textureNames = [folders = source.textureFolders](std::string_view texture) {
-            return assets::TexturePathsIn(folders, texture);
-        }};
-    auto viewer = ModelViewer::Start(**workers, loader, std::move(request), source.name, log, kNoTime);
-    if (!viewer) {
-        return tl::unexpected(viewer.error());
+    const std::unique_ptr<ModelViewer> viewer =
+        ModelViewer::Start(**workers, loader, source.textureFolders, log, kNoTime);
+    if (auto opened = viewer->Open(source.name); !opened) {
+        return tl::unexpected(opened.error());
     }
-    if (auto shown = WaitForTheModel(**viewer, source.name); !shown) {
+    if (auto shown = WaitForTheModel(*viewer, source.name); !shown) {
         return tl::unexpected(shown.error());
     }
-    if (auto ran = RunToTheCapture(**viewer); !ran) {
+    if (auto ran = RunToTheCapture(*viewer); !ran) {
         return tl::unexpected(ran.error());
     }
     auto target = render::OffscreenTarget::Create(device, kCaptureSize);
     if (!target) {
         return tl::unexpected(target.error());
     }
-    if (auto drawn = target->DrawScene((*viewer)->Scene(), *meshes, *textures); !drawn) {
+    if (auto drawn = target->DrawScene(viewer->Scene(), *meshes, *textures); !drawn) {
         return tl::unexpected(drawn.error());
     }
     const render::FrameStats stats = target->LastFrameStats();
     log.Info(kViewerCategory, "the capture of the model " + source.name + " drew " +
                                   std::to_string(stats.draws) + " meshes with " +
                                   std::to_string(stats.triangles) + " triangles, at tick " +
-                                  std::to_string((*viewer)->Ticks().ElapsedTicks()) + " with alpha 0.5");
+                                  std::to_string(viewer->Ticks().ElapsedTicks()) + " with alpha 0.5");
     return target->ReadImage();
 }
 

@@ -403,17 +403,46 @@ TEST_CASE("[0004-CA-15] --model and --textures take names that make paths of the
 }
 
 TEST_CASE(
-    "[0004-CA-15] --authoring needs --cache and --model, and they and --textures come with --authoring") {
+    "[0004-CA-15] --authoring needs --cache, and --cache, --model and --textures come with --authoring") {
     CHECK(ErrorOf(Parse({"--authoring"})) == "--authoring needs --cache, the folder of the converted cache");
     CHECK(ErrorOf(Parse({"--authoring", "--model", "m"})) ==
           "--authoring needs --cache, the folder of the converted cache");
-    CHECK(ErrorOf(Parse({"--authoring", "--cache", "c", "--textures", "t"})) ==
-          "--authoring needs --model, the name of the model in the cache");
+    CHECK(ErrorOf(Parse({"--authoring", "--textures", "t"})) ==
+          "--authoring needs --cache, the folder of the converted cache");
     CHECK(ErrorOf(Parse({"--cache", "c", "--model", "m"})) ==
           "--cache comes with --authoring, the model viewer");
     CHECK(ErrorOf(Parse({"--model", "m"})) == "--model comes with --authoring, the model viewer");
     CHECK(ErrorOf(Parse({"--textures", "t", "--frames", "3"})) ==
           "--textures comes with --authoring, the model viewer");
+}
+
+TEST_CASE("[0005-CA-13] --authoring opens the viewer without a model when --model is missing") {
+    const auto empty = Parse({"--authoring", "--cache", "cache/mu"});
+    REQUIRE(empty.has_value());
+    CHECK(empty->authoring);
+    CHECK(empty->cachePath == "cache/mu");
+    CHECK_FALSE(empty->model.has_value());
+    CHECK(empty->textureFolders.empty());
+    CHECK_FALSE(empty->capturePath.has_value());
+
+    // The folders of textures serve the models the viewer opens while it runs.
+    const auto folders = Parse({"--textures", "Monster", "--authoring", "--cache", "c", "--frames", "30"});
+    REQUIRE(folders.has_value());
+    CHECK_FALSE(folders->model.has_value());
+    CHECK(folders->textureFolders == std::vector<std::string>{"textures/monster"});
+    CHECK(folders->frameLimit == 30U);
+
+    // The rest of the rules of the viewer stay: the cache, and the options that come with --authoring.
+    CHECK(ErrorOf(Parse({"--authoring", "--textures", "t"})) ==
+          "--authoring needs --cache, the folder of the converted cache");
+    CHECK(ErrorOf(Parse({"--cache", "c"})) == "--cache comes with --authoring, the model viewer");
+    CHECK(ErrorOf(Parse({"--authoring", "--cache", "c"}, BuildKind::Player)) ==
+          "--authoring exists only in the development build");
+
+    const std::string_view development = ClientUsage(BuildKind::Development);
+    CHECK(development.find("MuClient --authoring --cache FOLDER [--model NAME] [--textures NAME]...") !=
+          std::string_view::npos);
+    CHECK(development.find("Without --model, the viewer opens without a model") != std::string_view::npos);
 }
 
 TEST_CASE("[0004-CA-15] --authoring comes without --connect, --replay and --record") {
@@ -455,11 +484,14 @@ TEST_CASE(
     CHECK(model->model == "monster/monster01");
     CHECK(model->textureFolders == std::vector<std::string>{"textures/monster"});
 
-    // A model of the cache needs both the cache and the model, as in the window.
+    // A model of the cache needs both the cache and the model: the window may open without a model, but the
+    // capture draws one (CA-13 of slice 5).
     CHECK(ErrorOf(Parse({"--capture", "a.png", "--authoring", "--model", "m"})) ==
           "--authoring needs --cache, the folder of the converted cache");
     CHECK(ErrorOf(Parse({"--capture", "a.png", "--authoring", "--cache", "c"})) ==
-          "--authoring needs --model, the name of the model in the cache");
+          "--capture draws one model of the cache, so it needs --model, the name of the model in the cache");
+    CHECK(ErrorOf(Parse({"--capture", "a.png", "--authoring", "--cache", "c", "--textures", "t"})) ==
+          "--capture draws one model of the cache, so it needs --model, the name of the model in the cache");
     CHECK(ErrorOf(Parse({"--capture", "a.png", "--authoring", "--textures", "t"})) ==
           "--authoring needs --cache, the folder of the converted cache");
     // The capture draws one scene, without a server.
@@ -493,7 +525,7 @@ TEST_CASE(
           "--authoring exists only in the development build");
 
     const std::string_view development = ClientUsage(BuildKind::Development);
-    CHECK(development.find("MuClient --authoring --cache FOLDER --model NAME [--textures NAME]...") !=
+    CHECK(development.find("MuClient --authoring --cache FOLDER [--model NAME] [--textures NAME]...") !=
           std::string_view::npos);
 }
 

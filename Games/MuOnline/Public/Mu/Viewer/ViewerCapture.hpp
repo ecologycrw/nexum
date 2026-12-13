@@ -44,11 +44,11 @@ inline constexpr nexum::time::Seconds kCaptureLoadingPatience{60.0};
 // The name of the puppet of the proof scene, as the log and the title give it.
 inline constexpr std::string_view kProofPuppetName = "proof/puppet";
 
-// A model to capture: the VFS that has it, its path in the VFS, the name the log gives it, and the folders of
-// textures where the textures of its materials are looked for, in their order.
+// A model to capture: the VFS that has it, its name, which gives its path in the VFS as --model does
+// (mu::assets::ModelPathOf), and the folders of textures where the textures of its materials are looked for,
+// in their order, as ModelViewer::Start takes them: empty, the folder of the model.
 struct CaptureSource {
     std::unique_ptr<nexum::assets::Vfs> vfs;
-    std::string modelPath;
     std::string name;
     std::vector<std::string> textureFolders;
 };

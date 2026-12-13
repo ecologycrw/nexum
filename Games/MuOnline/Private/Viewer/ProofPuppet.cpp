@@ -32,7 +32,6 @@ using Bytes = std::vector<std::byte>;
 
 namespace {
 
-constexpr std::string_view kModelPath = "models/proof/puppet.nxmodel";
 constexpr std::string_view kTextureFolder = "textures/proof";
 
 // The names of the textures, as a model of the cache keeps them.
@@ -341,7 +340,9 @@ core::Result<CaptureSource> ProofSceneSource() {
     if (!model) {
         return core::MakeError("could not write the puppet of the proof scene: " + model.error().message);
     }
-    files.push_back(MemorySource::File{.name = std::string(kModelPath), .bytes = std::move(*model)});
+    // Where the viewer looks for it, by the rule of the cache.
+    files.push_back(
+        MemorySource::File{.name = assets::ModelCacheName(kProofPuppetName), .bytes = std::move(*model)});
     struct TextureFile {
         std::string_view name;
         core::Image image;
@@ -362,7 +363,6 @@ core::Result<CaptureSource> ProofSceneSource() {
                                            .bytes = std::move(*bytes)});
     }
     CaptureSource source{.vfs = std::make_unique<nexum::assets::Vfs>(),
-                         .modelPath = std::string(kModelPath),
                          .name = std::string(kProofPuppetName),
                          .textureFolders = {std::string(kTextureFolder)}};
     if (auto mounted = source.vfs->Mount(std::make_unique<MemorySource>(std::move(files)), 0); !mounted) {
