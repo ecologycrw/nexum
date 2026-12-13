@@ -1,13 +1,15 @@
 # The tests use ImGui only through the single header Nexum/Authoring/Gui.hpp of the module, never by including or
 # linking the library themselves (ADR 0049, item 3).
 
-# CA-03, CA-07, CA-08, CA-10, CA-14 and CA-15 of slice 5: the shell of the authoring tools, its context of ImGui with
-# the files of ImGui turned off, its mark in the log, whose text the top-level CMakeLists.txt sets, the panels with
-# the Tools menu and the default arrangement, the arrangement kept in the memory and in a file of a folder of the
-# tests, the input bridge and the draw bridge. The tests of the draw bridge use
-# the real graphics card: a hardware one on the developer's computer and a software one on the CI machines.
+# CA-03, CA-07, CA-08, CA-09, CA-10, CA-14 and CA-15 of slice 5: the shell of the authoring tools, its context of
+# ImGui with the files of ImGui turned off, its mark in the log, whose text the top-level CMakeLists.txt sets, the
+# panels with the Tools menu and the default arrangement, the arrangement kept in the memory and in a file of a folder
+# of the tests, the one choice with the Inspector panel, the input bridge and the draw bridge. The tests of the shell
+# share ShellFixture.hpp. The tests of the draw bridge use the real graphics card: a hardware one on the developer's
+# computer and a software one on the CI machines.
 nexum_add_tests(nexum_authoring_tests
-    SOURCES DrawBridgeTest.cpp InputBridgeTest.cpp LayoutTest.cpp ToolPanelsTest.cpp ToolShellTest.cpp
+    SOURCES DrawBridgeTest.cpp InputBridgeTest.cpp InspectorTest.cpp LayoutTest.cpp ToolPanelsTest.cpp
+        ToolShellTest.cpp
     DEPS Nexum::Authoring nexum_test_log nexum_test_paths)
 target_compile_definitions(nexum_authoring_tests PRIVATE NEXUM_AUTHORING_SHELL_MARK="${nexum_authoring_shell_mark}")
 

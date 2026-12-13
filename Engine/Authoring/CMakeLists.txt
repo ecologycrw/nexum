@@ -14,6 +14,7 @@ nexum_add_library(nexum_authoring
         Private/DrawBridge.cpp
         Private/GuiMemory.cpp
         Private/InputBridge.cpp
+        Private/InspectorPanel.cpp
         Private/LayoutText.cpp
         Private/ToolPanels.cpp
         Private/ToolShell.cpp

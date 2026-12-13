@@ -4,8 +4,6 @@
 // send, and the panels read their windows with ImGui, through the single header of the module (ADR 0049).
 #include <doctest/doctest.h>
 
-#include <cmath>
-#include <memory>
 #include <string>
 #include <string_view>
 
@@ -14,106 +12,32 @@
 #include "Nexum/Authoring/ToolShell.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Result.hpp"
-#include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Platform/Application.hpp"
 #include "Nexum/Platform/Input.hpp"
-#include "Nexum/Platform/Window.hpp"
-#include "Nexum/TestSupport/MemoryLogSink.hpp"
-#include "Nexum/Time/Seconds.hpp"
+#include "ShellFixture.hpp"
 
 using nexum::authoring::EventUse;
-using nexum::authoring::Panel;
 using nexum::authoring::PanelEntry;
 using nexum::authoring::PanelSide;
 using nexum::authoring::ToolShell;
+using nexum::authoring_tests::kFrameTime;
+using nexum::authoring_tests::kTarget;
+using nexum::authoring_tests::kTargetHeight;
+using nexum::authoring_tests::kTargetWidth;
+using nexum::authoring_tests::Near;
+using nexum::authoring_tests::ShellFixture;
+using nexum::authoring_tests::WindowSight;
 using nexum::core::Result;
 using nexum::core::Vec2;
-using nexum::debug::Logger;
 using nexum::platform::Event;
 using nexum::platform::EventKind;
 using nexum::platform::MouseButton;
-using nexum::platform::PixelSize;
-using nexum::test_support::MemoryLogSink;
-using nexum::time::Seconds;
 
 namespace {
-
-constexpr PixelSize kTarget{.width = 640, .height = 480};
-constexpr float kTargetWidth = 640.0F;
-constexpr float kTargetHeight = 480.0F;
-constexpr Seconds kFrameTime{1.0 / 60.0};
-
-// What a panel of the tests saw of its window the last time it drew.
-struct PanelSight {
-    int draws = 0;
-    int lastFrame = 0;
-    ImVec2 corner{0.0F, 0.0F};
-    ImVec2 size{0.0F, 0.0F};
-    bool docked = false;
-};
-
-// A neutral panel: it writes a line and keeps what it saw of its window.
-class SightPanel final : public Panel {
-public:
-    SightPanel(PanelSight& sight, const int& frame) : m_sight(&sight), m_frame(&frame) {}
-
-    void Draw() override {
-        ImGui::TextUnformatted("A panel of the tests");
-        ++m_sight->draws;
-        m_sight->lastFrame = *m_frame;
-        m_sight->corner = ImGui::GetWindowPos();
-        m_sight->size = ImGui::GetWindowSize();
-        m_sight->docked = ImGui::IsWindowDocked();
-    }
-
-private:
-    PanelSight* m_sight;
-    const int* m_frame;
-};
-
-struct ShellFixture {
-    MemoryLogSink sink;
-    Logger log{sink};
-    ToolShell shell{log};
-    // The number of the frame of the shell, counted from 1.
-    int frame = 0;
-
-    [[nodiscard]] Result<void> TryAdd(PanelEntry entry, PanelSight& sight) {
-        return shell.AddPanel(entry, std::make_unique<SightPanel>(sight, frame));
-    }
-
-    void Add(std::string_view name, PanelSide side, PanelSight& sight) {
-        const Result<void> added = TryAdd(PanelEntry{.name = name, .title = name, .side = side}, sight);
-        REQUIRE_MESSAGE(added.has_value(), (added ? "" : added.error().message));
-    }
-};
 
 void CheckRefused(const Result<void>& added, std::string_view reason) {
     REQUIRE_FALSE(added.has_value());
     CHECK(added.error().message == reason);
-}
-
-// One frame of the shell with its tools and nothing else.
-void ToolsFrame(ShellFixture& fixture) {
-    ++fixture.frame;
-    fixture.shell.BeginFrame(kTarget, kFrameTime);
-    fixture.shell.DrawTools();
-    fixture.shell.EndFrame();
-}
-
-void ToolsFrames(ShellFixture& fixture, int count) {
-    for (int frame = 0; frame < count; ++frame) {
-        ToolsFrame(fixture);
-    }
-}
-
-[[nodiscard]] bool DrewLast(const ShellFixture& fixture, const PanelSight& sight) {
-    return sight.draws > 0 && sight.lastFrame == fixture.frame;
-}
-
-// Within a pixel, as ImGui rounds the sizes of the places where windows dock.
-[[nodiscard]] bool Near(float actual, float expected) {
-    return std::abs(actual - expected) <= 1.0F;
 }
 
 // Where the fake clicks go, from the style of ImGui and the size of its letters. The bar of the menu is as
@@ -168,11 +92,11 @@ struct MenuPlaces {
 // down. ImGui takes a move of the pointer and each change of a button at the start of a frame of its own.
 [[nodiscard]] EventUse Click(ShellFixture& fixture, Vec2 place) {
     static_cast<void>(fixture.shell.OnEvent(PointerAt(place)));
-    ToolsFrame(fixture);
+    fixture.Frame();
     const EventUse pressed = fixture.shell.OnEvent(ButtonEvent(EventKind::MouseButtonPressed, place));
-    ToolsFrame(fixture);
+    fixture.Frame();
     static_cast<void>(fixture.shell.OnEvent(ButtonEvent(EventKind::MouseButtonReleased, place)));
-    ToolsFrame(fixture);
+    fixture.Frame();
     return pressed;
 }
 
@@ -194,8 +118,8 @@ void ChooseLine(ShellFixture& fixture, const MenuPlaces& places, int index) {
 
 TEST_CASE("[0005-CA-07] the shell adds neutral panels, open, and draws each one in its window") {
     ShellFixture fixture;
-    PanelSight first;
-    PanelSight second;
+    WindowSight first;
+    WindowSight second;
     fixture.Add("Test Panel A", PanelSide::Left, first);
     fixture.Add("Test Panel B", PanelSide::Right, second);
     CHECK(fixture.shell.IsPanelOpen("Test Panel A"));
@@ -203,23 +127,23 @@ TEST_CASE("[0005-CA-07] the shell adds neutral panels, open, and draws each one 
     CHECK_FALSE(fixture.shell.IsPanelOpen("Test Panel C"));
     CHECK(first.draws == 0);
 
-    ToolsFrames(fixture, 2);
+    fixture.Frames(2);
     CHECK(first.draws == 2);
     CHECK(second.draws == 2);
-    CHECK(DrewLast(fixture, first));
-    CHECK(DrewLast(fixture, second));
+    CHECK(fixture.DrewLast(first));
+    CHECK(fixture.DrewLast(second));
 }
 
 TEST_CASE("[0005-CA-07] the Tools menu closes and opens each panel with fake clicks on its lines") {
     ShellFixture fixture;
-    PanelSight first;
-    PanelSight second;
-    PanelSight third;
+    WindowSight first;
+    WindowSight second;
+    WindowSight third;
     fixture.Add("Test Panel A", PanelSide::Left, first);
     fixture.Add("Test Panel B", PanelSide::Right, second);
     fixture.Add("Test Panel C", PanelSide::Bottom, third);
     const MenuPlaces places = MeasureMenu(fixture);
-    ToolsFrames(fixture, 2);
+    fixture.Frames(2);
 
     // The lines keep the order in which the panels were added: the second line is the second panel.
     ChooseLine(fixture, places, 1);
@@ -227,16 +151,16 @@ TEST_CASE("[0005-CA-07] the Tools menu closes and opens each panel with fake cli
     CHECK_FALSE(fixture.shell.IsPanelOpen("Test Panel B"));
     CHECK(fixture.shell.IsPanelOpen("Test Panel C"));
     const int closedDraws = second.draws;
-    ToolsFrames(fixture, 2);
+    fixture.Frames(2);
     CHECK(second.draws == closedDraws);
-    CHECK(DrewLast(fixture, first));
-    CHECK(DrewLast(fixture, third));
+    CHECK(fixture.DrewLast(first));
+    CHECK(fixture.DrewLast(third));
 
     // Opened again, the panel is drawn again, on the side of the default arrangement.
     ChooseLine(fixture, places, 1);
     CHECK(fixture.shell.IsPanelOpen("Test Panel B"));
-    ToolsFrame(fixture);
-    CHECK(DrewLast(fixture, second));
+    fixture.Frame();
+    CHECK(fixture.DrewLast(second));
     CHECK(second.docked);
     CHECK(Near(second.corner.x + second.size.x, kTargetWidth));
 
@@ -245,17 +169,17 @@ TEST_CASE("[0005-CA-07] the Tools menu closes and opens each panel with fake cli
     CHECK_FALSE(fixture.shell.IsPanelOpen("Test Panel A"));
     CHECK(fixture.shell.IsPanelOpen("Test Panel B"));
     CHECK_FALSE(fixture.shell.IsPanelOpen("Test Panel C"));
-    ToolsFrame(fixture);
-    CHECK_FALSE(DrewLast(fixture, first));
-    CHECK(DrewLast(fixture, second));
-    CHECK_FALSE(DrewLast(fixture, third));
+    fixture.Frame();
+    CHECK_FALSE(fixture.DrewLast(first));
+    CHECK(fixture.DrewLast(second));
+    CHECK_FALSE(fixture.DrewLast(third));
 }
 
 TEST_CASE(
     "[0005-CA-07] an empty or repeated name is refused with the reason, and the shell keeps its panels") {
     ShellFixture fixture;
-    PanelSight kept;
-    PanelSight refused;
+    WindowSight kept;
+    WindowSight refused;
     fixture.Add("Test Panel", PanelSide::Left, kept);
 
     CheckRefused(fixture.TryAdd(PanelEntry{.name = "", .title = "Empty", .side = PanelSide::Left}, refused),
@@ -284,14 +208,14 @@ TEST_CASE(
     // Only the panel that was taken is open and drawn.
     CHECK(fixture.shell.IsPanelOpen("Test Panel"));
     CHECK_FALSE(fixture.shell.IsPanelOpen("Other Panel"));
-    ToolsFrames(fixture, 2);
+    fixture.Frames(2);
     CHECK(kept.draws == 2);
     CHECK(refused.draws == 0);
 }
 
 TEST_CASE("[0005-CA-07] the shell holds 32 panels and refuses one more with the reason") {
     ShellFixture fixture;
-    PanelSight sight;
+    WindowSight sight;
     static_assert(ToolShell::kMaxPanels == 32);
     for (int number = 1; number <= 32; ++number) {
         const std::string name = "Panel " + std::to_string(number);
@@ -306,26 +230,26 @@ TEST_CASE("[0005-CA-07] the shell holds 32 panels and refuses one more with the 
     CHECK_FALSE(fixture.shell.IsPanelOpen("Panel 33"));
     // The 32 share the bottom as tabs. ImGui draws every window in the frame that docks them, and only the
     // chosen tab from then on.
-    ToolsFrames(fixture, 2);
+    fixture.Frames(2);
     const int drawsBefore = sight.draws;
-    ToolsFrame(fixture);
+    fixture.Frame();
     CHECK(sight.draws == drawsBefore + 1);
     CHECK(sight.docked);
 }
 
 TEST_CASE("[0005-CA-07] a panel added after the first frame is refused with the reason") {
     ShellFixture fixture;
-    PanelSight first;
-    PanelSight late;
+    WindowSight first;
+    WindowSight late;
     fixture.Add("Test Panel A", PanelSide::Left, first);
-    ToolsFrame(fixture);
+    fixture.Frame();
 
     CheckRefused(
         fixture.TryAdd(PanelEntry{.name = "Test Panel B", .title = "Test Panel B", .side = PanelSide::Right},
                        late),
         "the panel \"Test Panel B\" comes after the first frame of the shell, which arranged the panels it "
         "had");
-    ToolsFrame(fixture);
+    fixture.Frame();
     CHECK_FALSE(fixture.shell.IsPanelOpen("Test Panel B"));
     CHECK(late.draws == 0);
 }
@@ -334,10 +258,10 @@ TEST_CASE(
     "[0005-CA-07] the default arrangement docks each panel on the side it declares, and leaves the center "
     "to the scene") {
     ShellFixture fixture;
-    PanelSight leftOne;
-    PanelSight right;
-    PanelSight leftTwo;
-    PanelSight bottom;
+    WindowSight leftOne;
+    WindowSight right;
+    WindowSight leftTwo;
+    WindowSight bottom;
     // Added out of the order of the sides: the side, not the order, decides where each one goes.
     fixture.Add("Left One", PanelSide::Left, leftOne);
     fixture.Add("Right Panel", PanelSide::Right, right);
@@ -345,14 +269,14 @@ TEST_CASE(
     fixture.Add("Bottom Panel", PanelSide::Bottom, bottom);
     const MenuPlaces places = MeasureMenu(fixture);
     // The background takes the place under the menu from the second frame on.
-    ToolsFrames(fixture, 2);
+    fixture.Frames(2);
 
     // The two panels of the left are tabs of the same place: only the chosen one is drawn.
-    CHECK(DrewLast(fixture, leftOne) != DrewLast(fixture, leftTwo));
-    const PanelSight& left = DrewLast(fixture, leftOne) ? leftOne : leftTwo;
-    REQUIRE(DrewLast(fixture, left));
-    REQUIRE(DrewLast(fixture, right));
-    REQUIRE(DrewLast(fixture, bottom));
+    CHECK(fixture.DrewLast(leftOne) != fixture.DrewLast(leftTwo));
+    const WindowSight& left = fixture.DrewLast(leftOne) ? leftOne : leftTwo;
+    REQUIRE(fixture.DrewLast(left));
+    REQUIRE(fixture.DrewLast(right));
+    REQUIRE(fixture.DrewLast(bottom));
     CHECK(left.docked);
     CHECK(right.docked);
     CHECK(bottom.docked);

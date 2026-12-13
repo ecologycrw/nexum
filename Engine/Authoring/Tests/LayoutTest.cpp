@@ -6,118 +6,62 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
-#include <cmath>
 #include <cstddef>
 #include <filesystem>
-#include <memory>
 #include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
 
-#include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Authoring/Panel.hpp"
 #include "Nexum/Authoring/ToolShell.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Platform/FileBytes.hpp"
-#include "Nexum/Platform/Window.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "Nexum/TestSupport/OutputFolder.hpp"
 #include "Nexum/TestSupport/Utf8Path.hpp"
-#include "Nexum/Time/Seconds.hpp"
+#include "ShellFixture.hpp"
 
-using nexum::authoring::Panel;
-using nexum::authoring::PanelEntry;
 using nexum::authoring::PanelSide;
 using nexum::authoring::ToolShell;
+using nexum::authoring_tests::kTargetWidth;
+using nexum::authoring_tests::Near;
+using nexum::authoring_tests::ShellFixture;
+using nexum::authoring_tests::WindowSight;
 using nexum::core::Result;
-using nexum::debug::Logger;
 using nexum::debug::LogLevel;
-using nexum::platform::PixelSize;
 using nexum::test_support::MemoryLogSink;
 using nexum::test_support::Utf8;
-using nexum::time::Seconds;
 
 namespace {
 
-constexpr PixelSize kTarget{.width = 640, .height = 480};
-constexpr float kTargetWidth = 640.0F;
-constexpr Seconds kFrameTime{1.0 / 60.0};
 // The background takes the place under the menu from the second frame on.
 constexpr int kSettledFrames = 3;
 
 constexpr std::string_view kFirstLine = "; Nexum authoring layout, version 1";
 constexpr std::string_view kLastLine = "; end of the Nexum authoring layout";
 
-// What a panel of the tests saw of its window the last time it drew.
-struct PanelSight {
-    int draws = 0;
-    ImVec2 corner{0.0F, 0.0F};
-    ImVec2 size{0.0F, 0.0F};
-    bool docked = false;
-};
-
-// A neutral panel: it writes a line and keeps what it saw of its window.
-class SightPanel final : public Panel {
-public:
-    explicit SightPanel(PanelSight& sight) : m_sight(&sight) {}
-
-    void Draw() override {
-        ImGui::TextUnformatted("A panel of the tests");
-        ++m_sight->draws;
-        m_sight->corner = ImGui::GetWindowPos();
-        m_sight->size = ImGui::GetWindowSize();
-        m_sight->docked = ImGui::IsWindowDocked();
-    }
-
-private:
-    PanelSight* m_sight;
-};
-
 // The three panels of the tests, one on each side of the default arrangement.
 struct Sights {
-    PanelSight left;
-    PanelSight right;
-    PanelSight bottom;
+    WindowSight left;
+    WindowSight right;
+    WindowSight bottom;
 };
 
 constexpr std::string_view kLeftPanel = "Test Panel A";
 constexpr std::string_view kRightPanel = "Test Panel B";
 constexpr std::string_view kBottomPanel = "Test Panel C";
 
-struct ShellFixture {
-    MemoryLogSink sink;
-    Logger log{sink};
-    ToolShell shell{log};
+struct LayoutFixture : ShellFixture {
     Sights sights;
 
     // The three panels, each on the side its name says, or with the sides turned around, so the default
     // arrangement of this shell puts them elsewhere.
-    explicit ShellFixture(bool sidesTurned = false) {
+    explicit LayoutFixture(bool sidesTurned = false) {
         Add(kLeftPanel, sidesTurned ? PanelSide::Right : PanelSide::Left, sights.left);
         Add(kRightPanel, sidesTurned ? PanelSide::Bottom : PanelSide::Right, sights.right);
         Add(kBottomPanel, sidesTurned ? PanelSide::Left : PanelSide::Bottom, sights.bottom);
-    }
-
-    void Add(std::string_view name, PanelSide side, PanelSight& sight) {
-        const Result<void> added = shell.AddPanel(PanelEntry{.name = name, .title = name, .side = side},
-                                                  std::make_unique<SightPanel>(sight));
-        REQUIRE_MESSAGE(added.has_value(), (added ? "" : added.error().message));
-    }
-
-    void Frames(int count) {
-        for (int frame = 0; frame < count; ++frame) {
-            shell.BeginFrame(kTarget, kFrameTime);
-            shell.DrawTools();
-            shell.EndFrame();
-        }
-    }
-
-    // The last entry of the log, after the mark of the shell.
-    [[nodiscard]] const MemoryLogSink::Entry& LastEntry() const {
-        REQUIRE(sink.Entries().size() > 1);
-        return sink.Entries().back();
     }
 };
 
@@ -150,19 +94,14 @@ void WriteText(const std::filesystem::path& file, std::string_view text) {
     REQUIRE_MESSAGE(written.has_value(), (written ? "" : written.error().message));
 }
 
-// Within a pixel, as ImGui rounds the sizes of the places where windows dock.
-[[nodiscard]] bool Near(float actual, float expected) {
-    return std::abs(actual - expected) <= 1.0F;
-}
-
-[[nodiscard]] bool SamePlace(const PanelSight& actual, const PanelSight& expected) {
+[[nodiscard]] bool SamePlace(const WindowSight& actual, const WindowSight& expected) {
     return Near(actual.corner.x, expected.corner.x) && Near(actual.corner.y, expected.corner.y) &&
            Near(actual.size.x, expected.size.x) && Near(actual.size.y, expected.size.y);
 }
 
 // The default arrangement of a shell whose panels are each on the side their names say: docked, the left one
 // at the left edge, the right one at the right edge and the bottom one between them.
-void CheckDefaultArrangement(const ShellFixture& fixture) {
+void CheckDefaultArrangement(const LayoutFixture& fixture) {
     const Sights& sights = fixture.sights;
     REQUIRE(sights.left.draws > 0);
     REQUIRE(sights.right.draws > 0);
@@ -181,7 +120,7 @@ void CheckDefaultArrangement(const ShellFixture& fixture) {
 
 // The arrangement of a shell with the three panels in the default arrangement, closed or not.
 [[nodiscard]] std::string KeptLayout() {
-    ShellFixture fixture;
+    LayoutFixture fixture;
     fixture.Frames(kSettledFrames);
     return fixture.shell.LayoutText();
 }
@@ -194,7 +133,7 @@ void CheckDefaultArrangement(const ShellFixture& fixture) {
     return text.replace(at, from.size(), to);
 }
 
-void CheckWarnedDefault(ShellFixture& fixture, std::string_view reason) {
+void CheckWarnedDefault(LayoutFixture& fixture, std::string_view reason) {
     const MemoryLogSink::Entry& warning = fixture.LastEntry();
     CHECK(warning.level == LogLevel::Warning);
     CHECK(warning.category == "authoring");
@@ -208,7 +147,7 @@ void CheckWarnedDefault(ShellFixture& fixture, std::string_view reason) {
 TEST_CASE(
     "[0005-CA-08] the arrangement is a text with the first line of its version, the docking of ImGui, the "
     "panels open and a last line") {
-    ShellFixture fixture;
+    LayoutFixture fixture;
     fixture.Frames(kSettledFrames);
     const std::string layout = fixture.shell.LayoutText();
     INFO("the arrangement:\n", layout);
@@ -228,7 +167,7 @@ TEST_CASE(
 TEST_CASE(
     "[0005-CA-08] another shell takes the kept arrangement in the memory, with the docking and the closed "
     "panels, instead of its own default one") {
-    ShellFixture first;
+    LayoutFixture first;
     first.Frames(kSettledFrames);
     std::string layout = first.shell.LayoutText();
     layout =
@@ -236,7 +175,7 @@ TEST_CASE(
 
     // The second shell declares other sides, so only the kept arrangement puts its panels where the first had
     // them.
-    ShellFixture second(true);
+    LayoutFixture second(true);
     const Result<void> taken = second.shell.TakeLayout(layout);
     REQUIRE_MESSAGE(taken.has_value(), (taken ? "" : taken.error().message));
     CHECK(second.shell.IsPanelOpen(kLeftPanel));
@@ -258,7 +197,7 @@ TEST_CASE(
 TEST_CASE(
     "[0005-CA-08] the arrangement is written to its file through a new file, and the next shell reads it") {
     const TestFolder folder("round_trip");
-    ShellFixture first;
+    LayoutFixture first;
     first.Frames(kSettledFrames);
     first.shell.WriteLayout(folder.Path());
     const MemoryLogSink::Entry& kept = first.LastEntry();
@@ -273,7 +212,7 @@ TEST_CASE(
     std::ranges::transform(*bytes, written.begin(), [](std::byte unit) { return static_cast<char>(unit); });
     CHECK(written == first.shell.LayoutText());
 
-    ShellFixture second(true);
+    LayoutFixture second(true);
     second.shell.ReadLayout(folder.Path());
     const MemoryLogSink::Entry& read = second.LastEntry();
     CHECK(read.level == LogLevel::Info);
@@ -288,7 +227,7 @@ TEST_CASE(
     "[0005-CA-08] without the file, the shell opens in the default arrangement and writes nothing in the "
     "log") {
     const TestFolder folder("missing");
-    ShellFixture fixture;
+    LayoutFixture fixture;
     fixture.shell.ReadLayout(folder.Path());
     CHECK(fixture.sink.Entries().size() == 1);
     fixture.Frames(kSettledFrames);
@@ -313,7 +252,7 @@ TEST_CASE("[0005-CA-08] a cut file, one that is not UTF-8 and one without the fi
     SUBCASE("a file cut in the middle") {
         const TestFolder folder("cut");
         WriteText(folder.LayoutFile(), std::string_view(kept).substr(0, kept.size() / 2));
-        ShellFixture fixture;
+        LayoutFixture fixture;
         fixture.shell.ReadLayout(folder.Path());
         CheckWarnedDefault(fixture,
                            "authoring-layout.ini was left out, because the arrangement is cut: it does not "
@@ -322,7 +261,7 @@ TEST_CASE("[0005-CA-08] a cut file, one that is not UTF-8 and one without the fi
     SUBCASE("a file cut inside its first line") {
         const TestFolder folder("cut_first_line");
         WriteText(folder.LayoutFile(), std::string_view(kept).substr(0, 10));
-        ShellFixture fixture;
+        LayoutFixture fixture;
         fixture.shell.ReadLayout(folder.Path());
         CheckWarnedDefault(fixture,
                            "authoring-layout.ini was left out, because the arrangement does not start "
@@ -334,7 +273,7 @@ TEST_CASE("[0005-CA-08] a cut file, one that is not UTF-8 and one without the fi
         const std::size_t at = kept.size() / 2;
         damaged[at] = '\xFF';
         WriteText(folder.LayoutFile(), damaged);
-        ShellFixture fixture;
+        LayoutFixture fixture;
         fixture.shell.ReadLayout(folder.Path());
         CheckWarnedDefault(fixture,
                            "authoring-layout.ini was left out, because the arrangement is not UTF-8 at "
@@ -344,7 +283,7 @@ TEST_CASE("[0005-CA-08] a cut file, one that is not UTF-8 and one without the fi
     SUBCASE("a file without the first line") {
         const TestFolder folder("no_first_line");
         WriteText(folder.LayoutFile(), std::string_view(kept).substr(kFirstLine.size() + 1));
-        ShellFixture fixture;
+        LayoutFixture fixture;
         fixture.shell.ReadLayout(folder.Path());
         CheckWarnedDefault(fixture,
                            "authoring-layout.ini was left out, because the arrangement does not start "
@@ -353,7 +292,7 @@ TEST_CASE("[0005-CA-08] a cut file, one that is not UTF-8 and one without the fi
     SUBCASE("a file of another version") {
         const TestFolder folder("other_version");
         WriteText(folder.LayoutFile(), Replaced(kept, "version 1\n", "version 2\n"));
-        ShellFixture fixture;
+        LayoutFixture fixture;
         fixture.shell.ReadLayout(folder.Path());
         CheckWarnedDefault(fixture,
                            "authoring-layout.ini was left out, because the arrangement does not start "
@@ -377,7 +316,7 @@ TEST_CASE(
     REQUIRE(large.size() > ToolShell::kMaxLayoutBytes);
     WriteText(folder.LayoutFile(), large);
 
-    ShellFixture fixture;
+    LayoutFixture fixture;
     fixture.shell.ReadLayout(folder.Path());
     CheckWarnedDefault(fixture, "the file " + Utf8(folder.LayoutFile()) + " has " +
                                     std::to_string(large.size()) + " bytes, more than the limit of 1048576");
@@ -397,11 +336,11 @@ TEST_CASE(
     REQUIRE(exact.size() == ToolShell::kMaxLayoutBytes);
 
     {
-        ShellFixture fixture(true);
+        LayoutFixture fixture(true);
         const Result<void> taken = fixture.shell.TakeLayout(exact);
         CHECK_MESSAGE(taken.has_value(), (taken ? "" : taken.error().message));
     }
-    ShellFixture fixture;
+    LayoutFixture fixture;
     const Result<void> refused = fixture.shell.TakeLayout(Replaced(exact, "; xx", "; xxx"));
     REQUIRE_FALSE(refused.has_value());
     CHECK(refused.error().message == "the arrangement has 1048577 bytes, more than the limit of 1048576");
@@ -428,7 +367,7 @@ TEST_CASE(
         windows += letter;
     }
 
-    ShellFixture fixture;
+    LayoutFixture fixture;
     const Result<void> taken = fixture.shell.TakeLayout(windows);
     REQUIRE_MESSAGE(taken.has_value(), (taken ? "" : taken.error().message));
     CHECK_FALSE(fixture.shell.IsPanelOpen(kLeftPanel));
@@ -443,7 +382,7 @@ TEST_CASE(
 TEST_CASE("[0005-CA-08] an arrangement given after the first frame is refused, and its file is not read") {
     const TestFolder folder("late");
     WriteText(folder.LayoutFile(), KeptLayout());
-    ShellFixture fixture;
+    LayoutFixture fixture;
     fixture.Frames(1);
 
     const Result<void> taken = fixture.shell.TakeLayout(KeptLayout());

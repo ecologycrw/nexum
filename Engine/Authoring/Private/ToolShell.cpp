@@ -17,6 +17,7 @@
 #include "DrawBridge.hpp"
 #include "GuiMemory.hpp"
 #include "InputBridge.hpp"
+#include "InspectorPanel.hpp"
 #include "LayoutText.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Platform/FileBytes.hpp"
@@ -64,15 +65,20 @@ ImGuiIO& MakeCurrent(ImGuiContext* context) noexcept {
 } // namespace
 
 static_assert(ToolShell::kMaxPanels == ToolPanels::kCapacity);
+static_assert(ToolShell::kMaxSelectionKinds == SelectionKinds::kCapacity);
+static_assert(ToolShell::kInspectorPanelName == InspectorPanel::kName);
 static_assert(ToolShell::kMaxLayoutBytes == kLayoutLimit);
 
-// The panels come after the context, so they are destroyed before it.
+// The panels come after the context, so they are destroyed before it, and after the choice and the kinds,
+// which the Inspector panel reads.
 struct ToolShell::State {
     explicit State(debug::Logger& logTo) : log(&logTo) {}
 
     debug::Logger* log;
     std::unique_ptr<ImGuiContext, DestroyGuiContext> context;
     HeldModifiers modifiers;
+    Selection choice;
+    SelectionKinds kinds;
     ToolPanels panels;
     bool framed = false;
 };
@@ -125,6 +131,38 @@ core::Result<void> ToolShell::AddPanel(const PanelEntry& entry, std::unique_ptr<
 
 bool ToolShell::IsPanelOpen(std::string_view name) const noexcept {
     return m_state->panels.IsOpen(name);
+}
+
+core::Result<SelectionKind> ToolShell::AddSelectionKind(std::string_view title,
+                                                        std::unique_ptr<Inspector> inspector) {
+    // The first kind brings the Inspector, which the first frame arranges with the other panels.
+    if (m_state->framed) {
+        return core::MakeError("the kind of selection \"" + std::string(title) +
+                               "\" comes after the first frame of the shell: the kinds come with the panels, "
+                               "before it");
+    }
+    SelectionKinds& kinds = m_state->kinds;
+    if (core::Result<void> room = kinds.CheckRoom(title); !room) {
+        return tl::unexpected(room.error());
+    }
+    if (kinds.Count() == 0) {
+        const PanelEntry entry{
+            .name = InspectorPanel::kName, .title = InspectorPanel::kTitle, .side = PanelSide::Right};
+        if (core::Result<void> added =
+                m_state->panels.Add(entry, std::make_unique<InspectorPanel>(m_state->choice, kinds));
+            !added) {
+            return tl::unexpected(added.error());
+        }
+    }
+    return SelectionKind{kinds.Add(title, std::move(inspector))};
+}
+
+Selection& ToolShell::Choice() noexcept {
+    return m_state->choice;
+}
+
+const Selection& ToolShell::Choice() const noexcept {
+    return m_state->choice;
 }
 
 std::string ToolShell::LayoutText() {

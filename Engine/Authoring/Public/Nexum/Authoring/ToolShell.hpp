@@ -7,7 +7,9 @@
 #include <string>
 #include <string_view>
 
+#include "Nexum/Authoring/Inspector.hpp"
 #include "Nexum/Authoring/Panel.hpp"
+#include "Nexum/Authoring/Selection.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Platform/Application.hpp"
@@ -42,8 +44,13 @@ enum class EventUse : std::uint8_t {
 // ImGui. A shell that was moved from is only destroyed or given another shell.
 class ToolShell {
 public:
-    // The most panels a shell holds.
+    // The most panels a shell holds, the Inspector included.
     static constexpr std::size_t kMaxPanels = 32;
+
+    // The most kinds of thing a shell chooses.
+    static constexpr std::size_t kMaxSelectionKinds = 32;
+    // The fixed name of the Inspector panel of the shell, which no panel of a game takes.
+    static constexpr std::string_view kInspectorPanelName = "Inspector";
 
     // The name of the file of the arrangement, in the folder that ReadLayout and WriteLayout take.
     static constexpr std::string_view kLayoutFileName = "authoring-layout.ini";
@@ -73,6 +80,25 @@ public:
     // Whether the shell has an open panel of that name: false for a closed one and for a name it does not
     // have.
     [[nodiscard]] bool IsPanelOpen(std::string_view name) const noexcept;
+
+    // Adds a kind of thing that the panels choose, such as a model, with the `title` that the Inspector
+    // shows, in UTF-8, and the inspector that shows the details of a thing of the kind (CA-09 of slice 5).
+    // The inspector may be empty, for a kind whose inspector does not exist yet: the Inspector then says that
+    // the kind has none. The shell owns the inspector from then on.
+    //
+    // The first kind adds the Inspector panel of the shell, named kInspectorPanelName, with the text
+    // "Inspetor" in the Tools menu, after the panels the shell has then and on the right side of the default
+    // arrangement: a shell without kinds has nothing to choose, and no Inspector. The kinds are added before
+    // the first frame, like the panels. Returns the kind, or an error with the reason, keeping only the kinds
+    // and the panels it had, for an empty title, for a kind beyond kMaxSelectionKinds, for a kind added after
+    // the first frame, and for a first kind when the Inspector cannot be added as a panel (AddPanel).
+    [[nodiscard]] core::Result<SelectionKind> AddSelectionKind(std::string_view title,
+                                                               std::unique_ptr<Inspector> inspector);
+
+    // The one choice of the shell, which the panels and the program change and the Inspector shows. It lives
+    // as long as the shell, which a move does not change, so a panel may keep it.
+    [[nodiscard]] Selection& Choice() noexcept;
+    [[nodiscard]] const Selection& Choice() const noexcept;
 
     // The arrangement of the windows and which panels are open, as a text in UTF-8 (CA-08 of slice 5): a
     // first line that names the text and its version, the text of the settings of ImGui with a section of the
