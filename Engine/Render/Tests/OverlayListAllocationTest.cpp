@@ -194,7 +194,11 @@ TEST_CASE("[0005-CA-05] after the first frame with a full overlay and the warm-u
     }
     REQUIRE(firstFailed == 0);
     CHECK(first.requests > 0);
-    REQUIRE(DrawFrames(setup, scene, list, frame, kWarmUpFrames) == 0);
+    // The last frame of the warm-up comes after the GPU has run everything, so that every fence of SDL is
+    // free at once and its list reaches its final size (GpuDevice::WaitForIdle).
+    REQUIRE(DrawFrames(setup, scene, list, frame, kWarmUpFrames - 1) == 0);
+    REQUIRE(gpu.device.WaitForIdle().has_value());
+    REQUIRE(DrawFrames(setup, scene, list, frame, 1) == 0);
 
     AllocationTally measured;
     int failed = 0;

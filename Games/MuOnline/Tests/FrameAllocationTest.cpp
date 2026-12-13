@@ -135,6 +135,17 @@ private:
     std::uint64_t m_framesWithTicks = 0;
 };
 
+// The warm-up before the measured frames: kWarmUpFrames frames, the last one after the GPU has run
+// everything, so that every fence of SDL is free at once and its list reaches its final size
+// (GpuDevice::WaitForIdle). Returns how many frames failed; a failed wait counts as one more.
+[[nodiscard]] std::uint32_t WarmUp(nexum::render::GpuDevice& device, FrameLoop& loop) {
+    std::uint32_t failed = loop.Run(kWarmUpFrames - 1);
+    if (!device.WaitForIdle()) {
+        ++failed;
+    }
+    return failed + loop.Run(1);
+}
+
 // A transport of test with the messages in memory (CA-11 of slice 1). Its first frames bring the way to the
 // world, one connection per frame, and may ask for memory. After that, every frame brings the same messages
 // of the world, from memory made before, as a real connection hands over its queue. Sending only counts, so a
@@ -262,7 +273,7 @@ TEST_CASE("[0000-CA-09] after 3 frames of warm-up, 1000 frames of the foundation
     REQUIRE_MESSAGE(target.has_value(), (target ? "" : target.error().message));
 
     FrameLoop loop(*screen, *target, gpu.store);
-    REQUIRE(loop.Run(kWarmUpFrames) == 0);
+    REQUIRE(WarmUp(gpu.device, loop) == 0);
 
     const std::uint64_t ticksBefore = screen->Ticks().ElapsedTicks();
     const std::uint64_t messagesBefore = sink.Messages();
@@ -306,7 +317,7 @@ TEST_CASE(
     FrameLoop loop(*screen, *target, gpu.store);
     REQUIRE(loop.Run(transport.StageCount()) == 0);
     REQUIRE(server.State() == SessionState::InWorld);
-    REQUIRE(loop.Run(kWarmUpFrames) == 0);
+    REQUIRE(WarmUp(gpu.device, loop) == 0);
     REQUIRE(client.View().HeroState().loaded);
 
     const std::uint64_t ticksBefore = screen->Ticks().ElapsedTicks();
@@ -360,7 +371,7 @@ TEST_CASE("[0002-CA-10] after 3 frames of warm-up, 1000 frames recording, with n
     FrameLoop loop(*screen, *target, gpu.store);
     REQUIRE(loop.Run(transport.StageCount()) == 0);
     REQUIRE(server.State() == SessionState::InWorld);
-    REQUIRE(loop.Run(kWarmUpFrames) == 0);
+    REQUIRE(WarmUp(gpu.device, loop) == 0);
 
     const std::uint64_t framesWithTicksBefore = loop.FramesWithTicks();
     const std::uint32_t messagesBefore = recorder.Messages();
@@ -416,7 +427,7 @@ TEST_CASE("[0002-CA-10] after 3 frames of warm-up, 1000 frames replaying a recor
     FrameLoop loop(*screen, *target, gpu.store);
     REQUIRE(loop.Run(1) == 0);
     REQUIRE(server.Status().state == ServerState::InWorld);
-    REQUIRE(loop.Run(kWarmUpFrames) == 0);
+    REQUIRE(WarmUp(gpu.device, loop) == 0);
 
     const std::uint64_t framesWithTicksBefore = loop.FramesWithTicks();
     const std::size_t messagesBefore = server.Messages();

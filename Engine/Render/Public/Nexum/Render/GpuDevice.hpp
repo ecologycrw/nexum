@@ -46,6 +46,15 @@ public:
 
     [[nodiscard]] const GpuDeviceDescription& Description() const noexcept;
 
+    // Waits until the GPU has run every command sent to the device, and lets SDL take back what those
+    // commands held: their command buffers, and the fences that no target still holds. It may ask for memory,
+    // so a frame never calls it. The tests of the memory of the frames call it at the end of their warm-up,
+    // before one more frame: SDL keeps the free fences in a list that grows when a fence comes back and finds
+    // it full, and the list reaches its final size only when every fence is free at once, which the frames
+    // alone reach only when the GPU happens to finish a frame before SDL looks at it (SDL 3.4.20, the Metal
+    // and Vulkan backends).
+    [[nodiscard]] core::Result<void> WaitForIdle();
+
 private:
     struct State;
     friend struct GpuDeviceAccess;
