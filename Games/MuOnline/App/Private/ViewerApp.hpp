@@ -62,7 +62,8 @@ struct ViewerParts {
     nexum::render::WindowTarget target;
 };
 
-// The model viewer as the platform runs it: a frame of the viewer, drawn into the window, with its title.
+// The model viewer as the platform runs it: a frame of the viewer, drawn into the window, whose title the
+// viewer gives once.
 class ViewerApp final : public nexum::platform::Application {
 public:
     // The size of the drawing area of the window when it opens, in points.

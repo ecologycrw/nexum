@@ -1,8 +1,10 @@
 // The screen of the model viewer (CA-15 of slice 4): the background alone while a worker reads the model,
 // then the model drawn with its textures and playing its first clip; the keys and the mouse of the plan; the
-// clips of 0 or 1 key; a model without keys; and a model that cannot be loaded. The keys are also tried by
-// hand in the real window (the report of the slice). The model of the test and the setup are in
-// ViewerSetup.hpp, which the test of the frames of the viewer shares.
+// clips of 0 or 1 key; a model without keys; and a model that cannot be loaded. The keys were also tried by
+// hand in the real window (the report of slice 4). Since slice 5, the keys call the commands of the viewer,
+// which the panels call too (CA-12), and the title is fixed (CA-13): what it showed is checked through the
+// getters of the viewer and its log. The model of the test and the setup are in ViewerSetup.hpp, which the
+// test of the frames of the viewer shares.
 #include <doctest/doctest.h>
 
 #include <chrono>
@@ -98,13 +100,17 @@ TEST_CASE("[0004-CA-15] the viewer shows only its background while the model loa
     auto setup = MakeSetup(BytesOf(TestModel()), std::chrono::milliseconds{300});
     RunFrame(*setup, kOneTick);
     CHECK(setup->viewer->Loading());
-    CHECK(setup->viewer->Title() == "MuClient - test/model - loading");
     CHECK(setup->viewer->Scene().ClearColor() == mu::viewer::kBackground);
     CHECK(setup->viewer->Scene().Draws().empty());
 
     WaitForTheModel(*setup);
-    CHECK(setup->viewer->Title() == "MuClient - test/model - clip 1 of 3 (4 keys) - key 0.00 - 0.25 keys per "
-                                    "tick (not the game's) - Repeat");
+    // The first clip, at key 0, 0.25 key per tick, Repeat, without the pause and with the light.
+    CHECK(setup->viewer->Clip() == 0);
+    CHECK(setup->viewer->Cursor() == nexum::animation::ClipCursor{});
+    CHECK(setup->viewer->Speed() == doctest::Approx(0.25F));
+    CHECK(setup->viewer->End() == ClipEnd::Repeat);
+    CHECK_FALSE(setup->viewer->Paused());
+    CHECK(setup->viewer->LightOn());
     // The square with its texture, and the triangle with the checkerboard; the hid mesh and the empty one
     // stay out.
     const auto draws = setup->viewer->Scene().Draws();
@@ -119,12 +125,16 @@ TEST_CASE("[0004-CA-15] the viewer shows only its background while the model loa
     CHECK(setup->viewer->Scene().Light() == mu::assets::kModelLight);
     CHECK(setup->viewer->Scene().Bones().size() == 1);
 
-    // The log says what was loaded, and which texture is missing, but nothing of the hid mesh.
+    // The log says what was loaded, which texture is missing and which clip has no keys, but nothing of the
+    // hid mesh.
     CHECK(Mentions(*setup, "loaded the model test/model in "));
     CHECK(
         HasLine(*setup, nexum::debug::LogLevel::Warning,
                 "the texture missing.jpg of the model test/model is not in the cache, so its meshes show the "
                 "checkerboard: looked for textures/test/missing.jpg.ktx2"));
+    CHECK(HasLine(*setup, nexum::debug::LogLevel::Warning,
+                  "of the 3 clips of the model test/model, the clip 2 has no keys: the original would close "
+                  "when drawing it, so the viewer shows the reference pose"));
     CHECK_FALSE(Mentions(*setup, "hidden"));
 
     // One tick per frame, at 0.25 key per tick.
@@ -132,8 +142,6 @@ TEST_CASE("[0004-CA-15] the viewer shows only its background while the model loa
         RunFrame(*setup, kOneTick);
         CHECK(setup->viewer->Cursor().frame == doctest::Approx(0.25 * tick));
     }
-    CHECK(setup->viewer->Title() == "MuClient - test/model - clip 1 of 3 (4 keys) - key 1.50 - 0.25 keys per "
-                                    "tick (not the game's) - Repeat");
 }
 
 TEST_CASE(
@@ -151,7 +159,6 @@ TEST_CASE(
     RunFrame(*setup, kNoTime);
     CHECK_FALSE(setup->viewer->LightOn());
     CHECK_FALSE(setup->viewer->Scene().Draws()[0].light.usesDirection);
-    CHECK(setup->viewer->Title().ends_with(" - Repeat - light off"));
     // Without the factor, the color is flat: the texture times 0.7.
     const core::Rgba8 flat = MiddlePixel(*setup);
     CHECK(static_cast<int>(flat.r) == doctest::Approx(250 * 0.7).epsilon(0.02));
@@ -176,10 +183,9 @@ TEST_CASE("[0004-CA-15] the arrows change the clip, and a clip of 0 keys shows t
     RunFrame(*setup, kOneTick);
     Press(*setup, platform::Key::Right);
     RunFrame(*setup, kNoTime);
+    // The clip of 0 keys, which the log names when the model loads (the first test of this file).
     CHECK(setup->viewer->Clip() == 1);
-    CHECK(setup->viewer->Title() ==
-          "MuClient - test/model - clip 2 of 3 (0 keys: the original would close when "
-          "drawing it) - 0.25 keys per tick (not the game's) - Repeat");
+    CHECK(setup->viewer->Cursor() == nexum::animation::ClipCursor{});
     CHECK(setup->viewer->Scene().Bones()[0] == reference[0]);
     CHECK(setup->viewer->Scene().Draws().size() == 2);
 
@@ -214,7 +220,6 @@ TEST_CASE(
     CHECK(setup->viewer->Cursor().frame == 0.0F);
     // The paused clip stays at key 0, where the root is at Z 0.
     CHECK(setup->viewer->Scene().Bones()[0].rows[11] == 0.0F);
-    CHECK(setup->viewer->Title().ends_with(" - Repeat - paused"));
     // While paused, the point moves the clip one tick, and only one.
     Press(*setup, platform::Key::Period);
     RunFrame(*setup, kOneTick);
@@ -246,8 +251,7 @@ TEST_CASE(
     CHECK(setup->viewer->Speed() == 0.0F);
     RunFrame(*setup, kOneTick);
     CHECK(setup->viewer->Cursor().frame == doctest::Approx(0.5F));
-    CHECK(setup->viewer->Title() == "MuClient - test/model - clip 1 of 3 (4 keys) - key 0.50 - 0.00 keys per "
-                                    "tick (not the game's) - Repeat");
+    CHECK(setup->viewer->End() == ClipEnd::Repeat);
 
     // The end of the clip: Stop at the end holds the clip just before its last key ends.
     Press(*setup, platform::Key::E);
@@ -259,7 +263,6 @@ TEST_CASE(
         RunFrame(*setup, kOneTick);
     }
     CHECK(setup->viewer->Cursor().frame == doctest::Approx(3.99F));
-    CHECK(setup->viewer->Title().ends_with(" - Stop at the end"));
     Press(*setup, platform::Key::E, true);
     CHECK(setup->viewer->End() == ClipEnd::StopAtEnd);
     Press(*setup, platform::Key::E);
@@ -299,7 +302,7 @@ TEST_CASE("[0004-CA-15] dragging and the wheel move the camera, Home brings it b
     CHECK(setup->viewer->OnEvent(KeyEvent(platform::Key::Escape)) == ViewerAnswer::Close);
 }
 
-TEST_CASE("[0004-CA-15] a model whose clips have no keys is not drawn, and the title and the log say so") {
+TEST_CASE("[0004-CA-15] a model whose clips have no keys is not drawn, and the log says so") {
     assets::Model model = TestModel();
     model.clips = {RootClip(0, core::Vec3{})};
     auto setup = MakeSetup(BytesOf(model));
@@ -307,9 +310,106 @@ TEST_CASE("[0004-CA-15] a model whose clips have no keys is not drawn, and the t
     RunFrame(*setup, kOneTick);
     CHECK(setup->viewer->Scene().Draws().empty());
     CHECK(setup->viewer->Scene().ClearColor() == mu::viewer::kBackground);
-    CHECK(setup->viewer->Title() == "MuClient - test/model - no clip has keys: the model is not drawn");
     CHECK(HasLine(*setup, nexum::debug::LogLevel::Warning,
                   "no clip of the model test/model has keys, so it is not drawn"));
+    // The warning of the model is enough: the log does not name each clip again.
+    CHECK_FALSE(Mentions(*setup, "the original would close"));
+}
+
+TEST_CASE("[0005-CA-12] the commands of the viewer do what its keys do, and wait for the model") {
+    auto setup = MakeSetup(BytesOf(TestModel()), std::chrono::milliseconds{300});
+    // Before the model is shown, a command for the clip or the camera changes nothing.
+    setup->viewer->ChooseClip(2);
+    setup->viewer->ResetCamera();
+    CHECK(setup->viewer->Loading());
+    WaitForTheModel(*setup);
+    CHECK(setup->viewer->Clip() == 0);
+
+    // A clip by its number starts at key 0, as with the arrows; a clip the model does not have changes
+    // nothing.
+    RunFrame(*setup, kOneTick);
+    RunFrame(*setup, kOneTick);
+    setup->viewer->ChooseClip(2);
+    CHECK(setup->viewer->Clip() == 2);
+    CHECK(setup->viewer->Cursor() == nexum::animation::ClipCursor{});
+    setup->viewer->ChooseClip(3);
+    CHECK(setup->viewer->Clip() == 2);
+    setup->viewer->ChooseClip(0);
+    CHECK(setup->viewer->Clip() == 0);
+    RunFrame(*setup, kOneTick);
+    CHECK(setup->viewer->Cursor().frame == doctest::Approx(0.25F));
+
+    // While paused, one tick moves the clip once; the pause given again forgets a tick asked before.
+    setup->viewer->SetPaused(true);
+    CHECK(setup->viewer->Paused());
+    setup->viewer->StepOneTick();
+    RunFrame(*setup, kOneTick);
+    RunFrame(*setup, kOneTick);
+    CHECK(setup->viewer->Cursor().frame == doctest::Approx(0.5F));
+    setup->viewer->StepOneTick();
+    setup->viewer->SetPaused(true);
+    RunFrame(*setup, kOneTick);
+    CHECK(setup->viewer->Cursor().frame == doctest::Approx(0.5F));
+    setup->viewer->SetPaused(false);
+    CHECK_FALSE(setup->viewer->Paused());
+
+    // The speed in steps of 0.05, never above 5.
+    setup->viewer->SetSpeedSteps(7);
+    CHECK(setup->viewer->SpeedSteps() == 7);
+    CHECK(setup->viewer->Speed() == doctest::Approx(0.35F));
+    setup->viewer->SetSpeedSteps(1000);
+    CHECK(setup->viewer->SpeedSteps() == mu::viewer::kMostSpeedSteps);
+    CHECK(setup->viewer->Speed() == doctest::Approx(5.0F));
+
+    // The end of the clip, the light and the camera.
+    setup->viewer->SetEnd(ClipEnd::StopAtEnd);
+    CHECK(setup->viewer->End() == ClipEnd::StopAtEnd);
+    setup->viewer->SetEnd(ClipEnd::Repeat);
+    CHECK(setup->viewer->End() == ClipEnd::Repeat);
+    setup->viewer->SetLightOn(false);
+    RunFrame(*setup, kNoTime);
+    CHECK_FALSE(setup->viewer->LightOn());
+    CHECK_FALSE(setup->viewer->Scene().Draws()[0].light.usesDirection);
+    const core::Mat4 start = setup->viewer->Scene().ViewProjection();
+    CHECK(setup->viewer->OnEvent(MouseEvent(platform::EventKind::MouseButtonPressed)) ==
+          ViewerAnswer::Continue);
+    CHECK(setup->viewer->OnEvent(MoveEvent(core::Vec2{30.0F, 0.0F})) == ViewerAnswer::Continue);
+    CHECK(setup->viewer->OnEvent(MouseEvent(platform::EventKind::MouseButtonReleased)) ==
+          ViewerAnswer::Continue);
+    RunFrame(*setup, kNoTime);
+    CHECK(setup->viewer->Scene().ViewProjection() != start);
+    setup->viewer->ResetCamera();
+    RunFrame(*setup, kNoTime);
+    CHECK(setup->viewer->Scene().ViewProjection() == start);
+}
+
+TEST_CASE("[0005-CA-13] the title of the viewer stays the same for 100 ticks of a clip that plays") {
+    auto setup = MakeSetup(BytesOf(TestModel()), std::chrono::milliseconds{300});
+    const std::string title(setup->viewer->Title());
+    CHECK(title == "Nexum: model viewer");
+    WaitForTheModel(*setup);
+    CHECK(setup->viewer->Title() == title);
+
+    // Each tick moves the key of the clip, and the title stays.
+    int moved = 0;
+    int same = 0;
+    for (int tick = 0; tick < 100; ++tick) {
+        const nexum::animation::ClipCursor before = setup->viewer->Cursor();
+        RunFrame(*setup, kOneTick);
+        moved += setup->viewer->Cursor() == before ? 0 : 1;
+        same += setup->viewer->Title() == title ? 1 : 0;
+    }
+    CHECK(setup->viewer->Ticks().ElapsedTicks() == 100);
+    CHECK(moved == 100);
+    CHECK(same == 100);
+
+    // Nor do the keys change it.
+    for (const platform::Key key : {platform::Key::Right, platform::Key::Space, platform::Key::Equals,
+                                    platform::Key::E, platform::Key::L}) {
+        Press(*setup, key);
+        RunFrame(*setup, kOneTick);
+        CHECK(setup->viewer->Title() == title);
+    }
 }
 
 TEST_CASE("[0004-CA-15] a model that is not valid ends the viewer with its name and the reason") {

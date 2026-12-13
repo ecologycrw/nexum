@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -34,7 +35,11 @@ constexpr double kMillisecondsPerSecond = 1000.0;
 // carries the viewer, and a test of MuClient checks that the player build does not have it (INV-19).
 constexpr std::string_view kAuthoringMark = NEXUM_AUTHORING_MARK;
 
-// "a, b and c", for the names a texture was looked for at.
+// The title of the window of the viewer (the plan of slice 5, "O título fixo"), in English as the other texts
+// of the program.
+constexpr std::string_view kTitle = "Nexum: model viewer";
+
+// "a, b and c", for the names a texture was looked for at, and the numbers of the clips without keys.
 [[nodiscard]] std::string JoinNames(const std::vector<std::string>& names) {
     std::string joined;
     for (std::size_t index = 0; index < names.size(); ++index) {
@@ -78,6 +83,20 @@ void Hold(ModelBounds& bounds, bool& first, const core::Vec3& point) noexcept {
                              std::max(bounds.high.z, point.z)};
 }
 
+// The box around the meshes drawn, placed in the reference pose, which the camera frames.
+[[nodiscard]] ModelBounds BoundsOf(const nexum::assets::Model& model,
+                                   std::span<const std::size_t> drawnMeshes,
+                                   std::span<const core::DMat4> reference) {
+    ModelBounds bounds;
+    bool first = true;
+    for (const std::size_t index : drawnMeshes) {
+        for (const nexum::assets::ModelVertex& vertex : model.meshes[index].vertices) {
+            Hold(bounds, first, core::Vec3(animation::PlacedPosition(reference, vertex)));
+        }
+    }
+    return bounds;
+}
+
 } // namespace
 
 core::Result<std::unique_ptr<ModelViewer>> ModelViewer::Start(nexum::jobs::JobSystem& jobs,
@@ -95,9 +114,7 @@ core::Result<std::unique_ptr<ModelViewer>> ModelViewer::Start(nexum::jobs::JobSy
 ModelViewer::ModelViewer(nexum::jobs::JobSystem& jobs, nexum::assets::ModelLoader& loader, std::string name,
                          nexum::debug::Logger& log, Seconds now)
     : m_jobs(&jobs), m_loader(&loader), m_name(std::move(name)), m_log(&log),
-      m_reportTimer(now, kReportPeriod), m_scene(kBackground) {
-    UpdateTitle();
-}
+      m_reportTimer(now, kReportPeriod), m_scene(kBackground) {}
 
 ModelViewer::~ModelViewer() {
     if (m_model) {
@@ -107,6 +124,10 @@ ModelViewer::~ModelViewer() {
 
 float ModelViewer::Speed() const noexcept {
     return static_cast<float>(m_speedSteps) * kSpeedStep;
+}
+
+std::string_view ModelViewer::Title() const noexcept {
+    return kTitle;
 }
 
 core::Result<void> ModelViewer::Frame(Seconds now, Seconds frameTime, render::TargetSize target) {
@@ -122,9 +143,7 @@ core::Result<void> ModelViewer::Frame(Seconds now, Seconds frameTime, render::Ta
     // 5. Fixed ticks.
     RunTicks(frameTime);
     // 6. Drawing, which only reads.
-    auto drawn = Draw(target);
-    UpdateTitle();
-    return drawn;
+    return Draw(target);
 }
 
 core::Result<void> ModelViewer::MoveLoadingOn() {
@@ -140,6 +159,24 @@ core::Result<void> ModelViewer::MoveLoadingOn() {
 }
 
 core::Result<void> ModelViewer::Show(nexum::assets::LoadedModel loaded) {
+    const std::vector<std::size_t> drawnMeshes = KeepDrawnMeshes(loaded);
+    if (m_meshes.size() > render::SceneList::kMaxDraws) {
+        const std::size_t count = m_meshes.size();
+        m_meshes.clear();
+        m_loader->Release(loaded);
+        return core::MakeError("the model " + m_name + " has " + std::to_string(count) +
+                               " meshes to draw, but a scene holds at most " +
+                               std::to_string(render::SceneList::kMaxDraws));
+    }
+    const std::vector<core::DMat4> reference = PreparePose(loaded.model);
+    m_camera.emplace(BoundsOf(loaded.model, drawnMeshes, reference));
+    ReportShown(loaded);
+    m_model.emplace(std::move(loaded));
+    StartClip(0);
+    return {};
+}
+
+std::vector<std::size_t> ModelViewer::KeepDrawnMeshes(const nexum::assets::LoadedModel& loaded) {
     const nexum::assets::Model& model = loaded.model;
     std::vector<bool> warned(model.materials.size(), false);
     std::vector<std::size_t> drawnMeshes;
@@ -165,15 +202,10 @@ core::Result<void> ModelViewer::Show(nexum::assets::LoadedModel loaded) {
             DrawnMesh{.mesh = loaded.meshes[index], .texture = texture.texture, .state = state});
         drawnMeshes.push_back(index);
     }
-    if (m_meshes.size() > render::SceneList::kMaxDraws) {
-        const std::size_t count = m_meshes.size();
-        m_meshes.clear();
-        m_loader->Release(loaded);
-        return core::MakeError("the model " + m_name + " has " + std::to_string(count) +
-                               " meshes to draw, but a scene holds at most " +
-                               std::to_string(render::SceneList::kMaxDraws));
-    }
+    return drawnMeshes;
+}
 
+std::vector<core::DMat4> ModelViewer::PreparePose(const nexum::assets::Model& model) {
     const std::size_t bones = model.bones.size();
     m_skeleton.emplace(model.bones);
     m_pose.resize(bones);
@@ -188,15 +220,11 @@ core::Result<void> ModelViewer::Show(nexum::assets::LoadedModel loaded) {
     for (std::size_t bone = 0; bone < bones; ++bone) {
         m_referencePose[bone] = core::Mat4(reference[bone]);
     }
-    ModelBounds bounds;
-    bool first = true;
-    for (const std::size_t index : drawnMeshes) {
-        for (const nexum::assets::ModelVertex& vertex : model.meshes[index].vertices) {
-            Hold(bounds, first, core::Vec3(animation::PlacedPosition(reference, vertex)));
-        }
-    }
-    m_camera.emplace(bounds);
+    return reference;
+}
 
+void ModelViewer::ReportShown(const nexum::assets::LoadedModel& loaded) {
+    const nexum::assets::Model& model = loaded.model;
     const double milliseconds = m_loadingClock.Elapsed().count() * kMillisecondsPerSecond;
     m_log->Info(kViewerCategory,
                 "loaded the model " + m_name + " in " + std::to_string(std::lround(milliseconds)) +
@@ -205,13 +233,32 @@ core::Result<void> ModelViewer::Show(nexum::assets::LoadedModel loaded) {
                     std::to_string(model.clips.size()) + " clips");
     if (!m_drawable) {
         m_log->Warning(kViewerCategory, "no clip of the model " + m_name + " has keys, so it is not drawn");
+        return;
     }
-    m_model.emplace(std::move(loaded));
-    m_clip = 0;
+    // The knowledge center: no real file has a clip without keys, and the original would close when drawing
+    // it (its spec of the animations, section 7.1). The viewer lists it, and it shows the reference pose.
+    std::vector<std::string> keyless;
+    for (std::size_t clip = 0; clip < model.clips.size(); ++clip) {
+        if (model.clips[clip].keyCount == 0) {
+            keyless.push_back(std::to_string(clip + 1));
+        }
+    }
+    if (!keyless.empty()) {
+        const bool one = keyless.size() == 1;
+        m_log->Warning(kViewerCategory,
+                       "of the " + std::to_string(model.clips.size()) + " clips of the model " + m_name +
+                           (one ? ", the clip " : ", the clips ") + JoinNames(keyless) +
+                           (one ? " has no keys: the original would close when drawing it"
+                                : " have no keys: the original would close when drawing them") +
+                           ", so the viewer shows the reference pose");
+    }
+}
+
+void ModelViewer::StartClip(std::size_t clip) noexcept {
+    m_clip = clip;
     m_cursor = {};
     m_cursorBefore = {};
     m_lastTickSpeed = 0.0F;
-    return {};
 }
 
 void ModelViewer::ReportTicks(Seconds now) noexcept {
@@ -336,21 +383,21 @@ ViewerAnswer ModelViewer::OnKey(platform::Key key, bool repeated) noexcept {
     case Key::Escape:
         return ViewerAnswer::Close;
     case Key::Right:
-        ChangeClip(true);
+        ChooseNextClip(true);
         return ViewerAnswer::Continue;
     case Key::Left:
-        ChangeClip(false);
+        ChooseNextClip(false);
         return ViewerAnswer::Continue;
     case Key::Equals:
     case Key::KeypadPlus:
-        m_speedSteps = std::min(m_speedSteps + 1, kMostSpeedSteps);
+        SetSpeedSteps(m_speedSteps + 1);
         return ViewerAnswer::Continue;
     case Key::Minus:
     case Key::KeypadMinus:
-        m_speedSteps = m_speedSteps == 0 ? 0 : m_speedSteps - 1;
+        SetSpeedSteps(m_speedSteps == 0 ? 0 : m_speedSteps - 1);
         return ViewerAnswer::Continue;
     case Key::Period:
-        m_stepAsked = m_paused;
+        StepOneTick();
         return ViewerAnswer::Continue;
     default:
         break;
@@ -361,20 +408,17 @@ ViewerAnswer ModelViewer::OnKey(platform::Key key, bool repeated) noexcept {
     }
     switch (key) {
     case Key::Space:
-        m_paused = !m_paused;
-        m_stepAsked = false;
+        SetPaused(!m_paused);
         break;
     case Key::E:
-        m_end =
-            m_end == animation::ClipEnd::Repeat ? animation::ClipEnd::StopAtEnd : animation::ClipEnd::Repeat;
+        SetEnd(m_end == animation::ClipEnd::Repeat ? animation::ClipEnd::StopAtEnd
+                                                   : animation::ClipEnd::Repeat);
         break;
     case Key::L:
-        m_lighting.lightOn = !m_lighting.lightOn;
+        SetLightOn(!m_lighting.lightOn);
         break;
     case Key::Home:
-        if (m_camera) {
-            m_camera->Reset();
-        }
+        ResetCamera();
         break;
     default:
         break;
@@ -382,36 +426,48 @@ ViewerAnswer ModelViewer::OnKey(platform::Key key, bool repeated) noexcept {
     return ViewerAnswer::Continue;
 }
 
-void ModelViewer::ChangeClip(bool next) noexcept {
+void ModelViewer::ChooseNextClip(bool forward) noexcept {
     if (!m_model || m_model->model.clips.empty()) {
         return;
     }
     const std::size_t count = m_model->model.clips.size();
-    m_clip = next ? (m_clip + 1) % count : (m_clip + count - 1) % count;
+    ChooseClip(forward ? (m_clip + 1) % count : (m_clip + count - 1) % count);
+}
+
+void ModelViewer::ChooseClip(std::size_t clip) noexcept {
+    if (!m_model || clip >= m_model->model.clips.size()) {
+        return;
+    }
     // The new clip starts at key 0, without blending with the one before (TD-0054).
-    m_cursor = {};
-    m_cursorBefore = {};
-    m_lastTickSpeed = 0.0F;
+    StartClip(clip);
     m_stepAsked = false;
 }
 
-void ModelViewer::UpdateTitle() noexcept {
-    ViewerStatus status{.model = m_name,
-                        .loading = !m_model,
-                        .drawable = m_drawable,
-                        .clip = m_clip,
-                        .clipCount = 0,
-                        .keyCount = 0,
-                        .frame = m_cursor.frame,
-                        .speed = Speed(),
-                        .end = m_end,
-                        .paused = m_paused,
-                        .lightOn = m_lighting.lightOn};
-    if (m_model && !m_model->model.clips.empty()) {
-        status.clipCount = m_model->model.clips.size();
-        status.keyCount = m_model->model.clips[m_clip].keyCount;
+void ModelViewer::SetPaused(bool paused) noexcept {
+    m_paused = paused;
+    m_stepAsked = false;
+}
+
+void ModelViewer::StepOneTick() noexcept {
+    m_stepAsked = m_paused;
+}
+
+void ModelViewer::SetSpeedSteps(std::uint32_t steps) noexcept {
+    m_speedSteps = std::min(steps, kMostSpeedSteps);
+}
+
+void ModelViewer::SetEnd(animation::ClipEnd end) noexcept {
+    m_end = end;
+}
+
+void ModelViewer::SetLightOn(bool on) noexcept {
+    m_lighting.lightOn = on;
+}
+
+void ModelViewer::ResetCamera() noexcept {
+    if (m_camera) {
+        m_camera->Reset();
     }
-    m_title = m_titleText.Format(status);
 }
 
 } // namespace mu::viewer

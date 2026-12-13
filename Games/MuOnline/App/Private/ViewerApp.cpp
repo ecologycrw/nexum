@@ -150,6 +150,8 @@ core::Result<void> ViewerApp::Start(const ClientOptions& options, const ViewerCa
         return tl::unexpected(viewer.error());
     }
     m_viewer = std::move(*viewer);
+    // The title is given here, once, before the first frame shows the window, and the frames never change it
+    // (CA-13 of slice 5).
     return m_parts.window.SetTitle(m_viewer->Title());
 }
 
@@ -178,11 +180,6 @@ AppStatus ViewerApp::Iterate() {
                 return AppStatus::Failure;
             }
         }
-    }
-    // The title changes only when its text does: the same text is not given to SDL again (Window::SetTitle).
-    if (auto titled = m_parts.window.SetTitle(m_viewer->Title()); !titled) {
-        m_log->Error(kPlatform, titled.error().message);
-        return AppStatus::Failure;
     }
     NEXUM_PROFILE_FRAME();
     ++m_frames;

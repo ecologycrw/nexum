@@ -1,8 +1,7 @@
 // CA-17 of slice 4: once the model is shown and plays, the frames of the model viewer ask for no memory
 // (INV-13), counting also what SDL asks for. Like those of the foundation screen (FrameAllocationTest.cpp),
-// the frames are drawn without a window. The window of MuClient also changes its title on each tick that
-// moves the clip, and SDL keeps a copy of each new title, which asks for memory: that stays with the title,
-// until the authoring interface (TD-0052).
+// the frames are drawn without a window. Since slice 5, the window of MuClient gets its title once, before
+// the first frame, so the frames do not give SDL a title to copy (CA-13 of slice 5).
 #include <doctest/doctest.h>
 
 #include <algorithm>

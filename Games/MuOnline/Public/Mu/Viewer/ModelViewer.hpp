@@ -2,23 +2,26 @@
 
 // The screen of the model viewer, only in the development build (the plan of slice 4, "O visualizador"): a
 // model of the cache, loaded by a worker while the screen shows only its background, then drawn with its
-// textures and playing its clips, commanded by the keyboard and the mouse:
+// textures and playing its clips. What the viewer does is in its commands, in one place (the plan of slice 5,
+// "O visualizador com os painéis"): the keyboard calls them, and the panels of the authoring shell call the
+// same ones. The mouse moves the camera in the scene:
 //
 //   left button and drag   turns the camera around the model
 //   wheel                  nearer and farther
-//   → and ←                next and previous clip; the new one starts at key 0, without blending
-//   Space                  pause and go on
-//   .                      while paused, one tick
-//   + and -                the speed 0.05 key per tick higher or lower, from 0 to 5
-//   E                      the end of the clip: Repeat or Stop at the end
-//   L                      the factor of the direction of the light on and off
-//   Home                   the camera back to where it started
+//   → and ←                next and previous clip (ChooseClip); the new one starts at key 0, without blending
+//   Space                  pause and go on (SetPaused)
+//   .                      while paused, one tick (StepOneTick)
+//   + and -                the speed 0.05 key per tick higher or lower, from 0 to 5 (SetSpeedSteps)
+//   E                      the end of the clip: Repeat or Stop at the end (SetEnd)
+//   L                      the factor of the direction of the light on and off (SetLightOn)
+//   Home                   the camera back to where it started (ResetCamera)
 //   Esc                    closes the viewer
 //
 // The rules of MU come from Mu/Assets (the state and the light of each mesh) and from the knowledge center
 // (the clips of 0 or 1 key, its spec of the animations, section 7.1). The rest is the viewer's own and
-// provisional: the speed it chooses (TD-0055), the change of clip without blending (TD-0054), the keys fixed
-// in the code (TD-0053) and the title as its only text (TD-0052).
+// provisional: the speed it chooses (TD-0055), the change of clip without blending (TD-0054) and the keys
+// fixed in the code (TD-0053). The title of the window is fixed: what the viewer shows is in the getters, for
+// the panels.
 
 #include <cstddef>
 #include <cstdint>
@@ -31,7 +34,6 @@
 #include "Mu/Assets/MeshDrawing.hpp"
 #include "Mu/Foundation/TickReportText.hpp"
 #include "Mu/Viewer/ViewerCamera.hpp"
-#include "Mu/Viewer/ViewerTitle.hpp"
 #include "Nexum/Animation/BonePalette.hpp"
 #include "Nexum/Animation/FrameAdvance.hpp"
 #include "Nexum/Animation/Skeleton.hpp"
@@ -96,19 +98,43 @@ public:
                                                   nexum::render::TargetSize target);
 
     // A key, a button, a move of the pointer or a turn of the wheel; the other events change nothing. A key
-    // that the system sends again because it is held only repeats the clip and the speed.
+    // calls its command; one that the system sends again because it is held only repeats the clip and the
+    // speed.
     [[nodiscard]] ViewerAnswer OnEvent(const nexum::platform::Event& event) noexcept;
+
+    // The commands of the viewer, which the keys call (OnEvent) and the panels call too. They change what the
+    // next frame draws, never ask for memory, and may come at any time: one for the clip or the camera before
+    // the model is shown changes nothing.
+
+    // Plays the clip of the model numbered `clip`, counted from 0, from its key 0 and without blending with
+    // the one before (TD-0054), as the arrows do; a tick asked by StepOneTick is forgotten. A clip the model
+    // does not have changes nothing.
+    void ChooseClip(std::size_t clip) noexcept;
+    // Holds the clip where it is, or lets it go on. Either way, a tick asked by StepOneTick is forgotten.
+    void SetPaused(bool paused) noexcept;
+    // While paused, the next tick moves the clip, and only that one; without the pause, it does nothing.
+    void StepOneTick() noexcept;
+    // The speed, in steps of kSpeedStep keys per tick; more than kMostSpeedSteps counts as kMostSpeedSteps.
+    void SetSpeedSteps(std::uint32_t steps) noexcept;
+    // How the clip ends: Repeat or StopAtEnd.
+    void SetEnd(nexum::animation::ClipEnd end) noexcept;
+    // The factor of the direction of the light, on or off; off, the color is flat.
+    void SetLightOn(bool on) noexcept;
+    // The camera back to where it started.
+    void ResetCamera() noexcept;
 
     // What the last frame draws, for WindowTarget::PresentScene or OffscreenTarget::DrawScene.
     [[nodiscard]] const nexum::render::SceneList& Scene() const noexcept { return m_scene; }
 
-    // The title of the window after the last frame.
-    [[nodiscard]] std::string_view Title() const noexcept { return m_title; }
+    // The title of the window, given once when the window opens and the same while the viewer runs (CA-13
+    // of slice 5): what the viewer shows is in the getters below, for the panels, and never in the title.
+    [[nodiscard]] std::string_view Title() const noexcept;
 
     [[nodiscard]] bool Loading() const noexcept { return !m_model; }
     [[nodiscard]] const nexum::time::TickClock& Ticks() const noexcept { return m_ticks; }
     [[nodiscard]] std::size_t Clip() const noexcept { return m_clip; }
     [[nodiscard]] nexum::animation::ClipCursor Cursor() const noexcept { return m_cursor; }
+    [[nodiscard]] std::uint32_t SpeedSteps() const noexcept { return m_speedSteps; }
     [[nodiscard]] float Speed() const noexcept;
     [[nodiscard]] nexum::animation::ClipEnd End() const noexcept { return m_end; }
     [[nodiscard]] bool Paused() const noexcept { return m_paused; }
@@ -126,8 +152,19 @@ private:
 
     // Moves the loading on, and takes the model once it is on the GPU.
     [[nodiscard]] nexum::core::Result<void> MoveLoadingOn();
-    // Gets the model ready to be drawn: its skeleton, its meshes, the room of its pose and the camera.
+    // Gets the model ready to be drawn: its meshes, its skeleton and the room of its pose, and the camera;
+    // then writes to the log what was loaded, and plays its first clip.
     [[nodiscard]] nexum::core::Result<void> Show(nexum::assets::LoadedModel loaded);
+    // Keeps the meshes of the model that the viewer draws, each with its state, and writes to the log what it
+    // cannot draw of their materials. Gives the numbers of those meshes in the model.
+    [[nodiscard]] std::vector<std::size_t> KeepDrawnMeshes(const nexum::assets::LoadedModel& loaded);
+    // Makes the skeleton, the room of the pose and the pose of the reference key, and finds whether some clip
+    // has keys. Gives the reference pose, which frames the camera.
+    [[nodiscard]] std::vector<nexum::core::DMat4> PreparePose(const nexum::assets::Model& model);
+    // Writes to the log what was loaded, and the clips that it cannot play.
+    void ReportShown(const nexum::assets::LoadedModel& loaded);
+    // Plays `clip` from key 0, with nothing of the tick before.
+    void StartClip(std::size_t clip) noexcept;
     void ReportTicks(nexum::time::Seconds now) noexcept;
     void RunTicks(nexum::time::Seconds frameTime) noexcept;
     [[nodiscard]] nexum::core::Result<void> Draw(nexum::render::TargetSize target);
@@ -137,8 +174,8 @@ private:
     // How the clip that plays moves, with the end the viewer chose.
     [[nodiscard]] nexum::animation::ClipTiming Timing(const nexum::assets::ModelClip& clip) const noexcept;
     [[nodiscard]] ViewerAnswer OnKey(nexum::platform::Key key, bool repeated) noexcept;
-    void ChangeClip(bool next) noexcept;
-    void UpdateTitle() noexcept;
+    // The clip after the one that plays, or the one before it, going around: what the arrows choose.
+    void ChooseNextClip(bool forward) noexcept;
 
     nexum::jobs::JobSystem* m_jobs;
     nexum::assets::ModelLoader* m_loader;
@@ -178,8 +215,6 @@ private:
     nexum::time::MonotonicClock m_tickStopwatch;
     foundation::TickReportText m_reportText;
     nexum::render::SceneList m_scene;
-    ViewerTitle m_titleText;
-    std::string_view m_title;
 };
 
 } // namespace mu::viewer
