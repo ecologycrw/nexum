@@ -135,15 +135,12 @@ private:
     std::uint64_t m_framesWithTicks = 0;
 };
 
-// The warm-up before the measured frames: kWarmUpFrames frames, the last one after the GPU has run
-// everything, so that every fence of SDL is free at once and its list reaches its final size
-// (GpuDevice::WaitForIdle). Returns how many frames failed; a failed wait counts as one more.
+// The warm-up before the measured frames: kWarmUpFrames frames, after the GPU has run everything, so that
+// they bring the lists of SDL to their final size (GpuDevice::WaitForIdle). Returns how many frames failed; a
+// failed wait counts as one more.
 [[nodiscard]] std::uint32_t WarmUp(nexum::render::GpuDevice& device, FrameLoop& loop) {
-    std::uint32_t failed = loop.Run(kWarmUpFrames - 1);
-    if (!device.WaitForIdle()) {
-        ++failed;
-    }
-    return failed + loop.Run(1);
+    const std::uint32_t waited = device.WaitForIdle() ? 0U : 1U;
+    return waited + loop.Run(kWarmUpFrames);
 }
 
 // A transport of test with the messages in memory (CA-11 of slice 1). Its first frames bring the way to the

@@ -183,11 +183,10 @@ TEST_CASE(
     REQUIRE_MESSAGE(target.has_value(), (target ? "" : target.error().message));
 
     ViewerFrames loop(*setup->viewer, *target, setup->meshes, setup->textures);
-    // The last frame of the warm-up comes after the GPU has run everything, so that every fence of SDL is
-    // free at once and its list reaches its final size (GpuDevice::WaitForIdle).
-    REQUIRE(loop.Run(kWarmUpFrames - 1) == 0);
+    // The warm-up starts after the GPU has run everything, so that its frames bring the lists of SDL to their
+    // final size (GpuDevice::WaitForIdle).
     REQUIRE(setup->device.WaitForIdle().has_value());
-    REQUIRE(loop.Run(1) == 0);
+    REQUIRE(loop.Run(kWarmUpFrames) == 0);
 
     const std::uint64_t ticksBefore = setup->viewer->Ticks().ElapsedTicks();
     const std::uint64_t messagesBefore = setup->sink.Messages();
