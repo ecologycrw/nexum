@@ -1,8 +1,10 @@
 #include "ViewerApp.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -13,8 +15,10 @@
 #include "Nexum/Assets/FolderSource.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Debug/Profiler.hpp"
+#include "Nexum/Platform/UserFolder.hpp"
 #include "Nexum/Platform/Wait.hpp"
 #include "Nexum/Render/FrameStats.hpp"
+#include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/SceneList.hpp"
 
 namespace mu::app {
@@ -35,10 +39,50 @@ constexpr nexum::debug::LogCategory kViewer{"viewer"};
 constexpr std::int32_t kCachePriority = 0;
 
 // The meshes of one model that a scene draws, and a texture for each of their materials, with the
-// checkerboard of the loader. The viewer opens one model at a time, and gives the one before back to the
-// stores before the next one loads.
+// checkerboard of the loader, and the room of the textures of ImGui. The viewer opens one model at a time,
+// and gives the one before back to the stores before the next one loads.
 constexpr auto kMeshCapacity = static_cast<std::uint32_t>(render::SceneList::kMaxDraws);
-constexpr std::uint32_t kTextureCapacity = kMeshCapacity + 1;
+constexpr std::uint32_t kTextureCapacity = kMeshCapacity + 1 + viewer::ViewerTools::kGuiTextureRoom;
+
+// The user folder of MuClient, where the tools keep their arrangement (platform::UserFolder): on Windows,
+// %APPDATA%\Nexum\MuClient.
+constexpr std::string_view kUserOrganization = "Nexum";
+constexpr std::string_view kUserProgram = "MuClient";
+
+// Where the tools keep their arrangement: the folder of --user-folder, or the user folder of the program. A
+// user folder that the system cannot give leaves the tools in the default arrangement, without keeping it,
+// and writes a warning. The log never names the folder, which has the name of the user.
+[[nodiscard]] std::optional<std::filesystem::path> ToolsFolder(const ClientOptions& options,
+                                                               nexum::debug::Logger& log) {
+    if (options.userFolder) {
+        return std::filesystem::path(*options.userFolder);
+    }
+    auto folder = platform::UserFolder(kUserOrganization, kUserProgram);
+    if (!folder) {
+        log.Warning(kViewer,
+                    "the tools open in the default arrangement, and keep none: " + folder.error().message);
+        return std::nullopt;
+    }
+    return std::move(*folder);
+}
+
+// The counts of a frame without those of the overlay of the tools, as the overlay pass counts each command
+// (render::FrameStats): one draw, and a triangle for each three of its indices, for a command with indices.
+// The tools cut every command to the target, so the pass draws them all, unless the window changed its size
+// between the frame of the tools and the drawing, when the counts of the model may come out a little low.
+[[nodiscard]] render::FrameStats WithoutTools(render::FrameStats frame,
+                                              const render::OverlayList& overlay) noexcept {
+    constexpr std::uint32_t kCornersPerTriangle = 3;
+    for (const render::OverlayCommand& command : overlay.Commands()) {
+        if (command.indexCount == 0) {
+            continue;
+        }
+        const std::uint64_t triangles = command.indexCount / kCornersPerTriangle;
+        frame.draws -= std::min<std::uint32_t>(frame.draws, 1);
+        frame.triangles -= std::min(frame.triangles, triangles);
+    }
+    return frame;
+}
 
 } // namespace
 
@@ -119,6 +163,12 @@ ViewerApp::ViewerApp(ViewerParts parts, std::unique_ptr<nexum::assets::Vfs> vfs,
     : m_log(&log), m_parts(std::move(parts)), m_vfs(std::move(vfs)),
       m_windowSize(m_parts.window.SizeInPixels()), m_frameLimit(frameLimit) {}
 
+ViewerApp::~ViewerApp() {
+    if (m_tools && m_toolsFolder && m_toolsFramed) {
+        m_tools->Shell().WriteLayout(*m_toolsFolder);
+    }
+}
+
 core::Result<void> ViewerApp::Start(const ClientOptions& options) {
     auto workers = nexum::jobs::JobSystem::Start(nexum::jobs::JobSystemOptions{});
     if (!workers) {
@@ -129,6 +179,11 @@ core::Result<void> ViewerApp::Start(const ClientOptions& options) {
         std::make_unique<nexum::assets::ModelLoader>(*m_workers, *m_vfs, m_parts.meshes, m_parts.textures);
     m_viewer =
         viewer::ModelViewer::Start(*m_workers, *m_loader, options.textureFolders, *m_log, m_clock.Elapsed());
+    m_tools = std::make_unique<viewer::ViewerTools>(*m_viewer, *m_workers, *m_vfs, m_parts.textures, *m_log);
+    m_toolsFolder = ToolsFolder(options, *m_log);
+    if (m_toolsFolder) {
+        m_tools->Shell().ReadLayout(*m_toolsFolder);
+    }
     if (options.model) {
         if (auto opened = m_viewer->Open(*options.model); !opened) {
             return opened;
@@ -144,6 +199,7 @@ core::Result<void> ViewerApp::Start(const ClientOptions& options) {
 AppStatus ViewerApp::Iterate() {
     const nexum::time::Seconds frameTime = m_clock.Lap();
     const nexum::time::Seconds now = m_clock.Elapsed();
+    RunTools(frameTime);
     const render::TargetSize target{.width = m_windowSize.width, .height = m_windowSize.height};
     if (auto framed = m_viewer->Frame(now, frameTime, target); !framed) {
         m_log->Error(kClient, "the model viewer failed: " + framed.error().message);
@@ -179,8 +235,24 @@ AppStatus ViewerApp::Iterate() {
     return AppStatus::Continue;
 }
 
+void ViewerApp::RunTools(nexum::time::Seconds frameTime) {
+    const core::Result<void> drawn = m_tools->Frame(m_windowSize, frameTime);
+    m_toolsFramed = true;
+    if (!drawn && !m_toolsRefused) {
+        m_log->Warning(kViewer, "the frame draws the scene without the tools: " + drawn.error().message);
+    } else if (drawn && m_toolsRefused) {
+        m_log->Info(kViewer, "the frame draws the tools again");
+    }
+    m_toolsRefused = !drawn;
+    if (auto followed = m_tools->FollowTextInput(m_parts.window); !followed) {
+        m_log->Warning(kPlatform, "the window does not follow the field of text of the tools: " +
+                                      followed.error().message);
+    }
+}
+
 core::Result<render::FrameOutcome> ViewerApp::Present() {
-    auto shown = m_parts.target.PresentScene(m_viewer->Scene(), m_parts.meshes, m_parts.textures);
+    auto shown =
+        m_parts.target.PresentScene(m_viewer->Scene(), m_parts.meshes, m_parts.textures, m_tools->Overlay());
     if (!shown) {
         return shown;
     }
@@ -188,8 +260,9 @@ core::Result<render::FrameOutcome> ViewerApp::Present() {
     render::WarnAboutSamplers(stats, *m_log);
     if (*shown == render::FrameOutcome::Shown && !m_modelDrawn && m_viewer->ModelShown()) {
         m_modelDrawn = true;
-        m_log->Info(kViewer, "the first frame of the model drew " + std::to_string(stats.draws) +
-                                 " meshes with " + std::to_string(stats.triangles) + " triangles");
+        const render::FrameStats model = WithoutTools(stats, m_tools->Overlay());
+        m_log->Info(kViewer, "the first frame of the model drew " + std::to_string(model.draws) +
+                                 " meshes with " + std::to_string(model.triangles) + " triangles");
     }
     return shown;
 }
@@ -229,14 +302,13 @@ AppStatus ViewerApp::OnEvent(const platform::Event& event) {
     case platform::EventKind::MouseButtonReleased:
     case platform::EventKind::PointerMoved:
     case platform::EventKind::WheelTurned:
-        // The viewer does not ask which window an event comes from: it gets only those of its own.
-        if (ours && m_viewer->OnEvent(event) == viewer::ViewerAnswer::Close) {
+    case platform::EventKind::TextTyped:
+        // The input goes to the tools first, and to the viewer only when they let it through. Neither asks
+        // which window an event comes from: they get only those of their own.
+        if (ours && m_tools->OnEvent(event) == viewer::ViewerAnswer::Close) {
             m_log->Info(kClient, "the viewer was closed with Esc");
             return AppStatus::Success;
         }
-        return AppStatus::Continue;
-    case platform::EventKind::TextTyped:
-        // The window of the viewer does not take text.
         return AppStatus::Continue;
     }
     return AppStatus::Continue;

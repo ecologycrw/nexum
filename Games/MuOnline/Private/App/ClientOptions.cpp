@@ -38,10 +38,11 @@ constexpr std::string_view kAuthoring = "--authoring";
 constexpr std::string_view kCache = "--cache";
 constexpr std::string_view kModel = "--model";
 constexpr std::string_view kTextures = "--textures";
+constexpr std::string_view kUserFolder = "--user-folder";
 
 // The options the player build refuses (INV-19).
-constexpr std::array<std::string_view, 8> kDevelopmentOnly{kCapture,   kRecord, kServerVersion, kReplay,
-                                                           kAuthoring, kCache,  kModel,         kTextures};
+constexpr std::array<std::string_view, 9> kDevelopmentOnly{
+    kCapture, kRecord, kServerVersion, kReplay, kAuthoring, kCache, kModel, kTextures, kUserFolder};
 
 constexpr std::string_view kDevelopmentUsage =
     "Usage: MuClient [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
@@ -49,14 +50,15 @@ constexpr std::string_view kDevelopmentUsage =
     "                 [--world-seconds N] [--record FILE.mucap [--server-version TEXT]]]\n"
     "       MuClient --replay FILE.mucap [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
     "       MuClient --authoring --cache FOLDER [--model NAME] [--textures NAME]... [--frames N]\n"
-    "                [--gpu-driver vulkan|direct3d12|metal]\n"
+    "                [--user-folder FOLDER] [--gpu-driver vulkan|direct3d12|metal]\n"
     "       MuClient --capture FILE.png [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--authoring [--cache FOLDER --model NAME [--textures NAME]...]]\n"
     "       MuClient --version\n"
     "With --connect, the password of the account is typed in the terminal, and it does not show.\n"
     "With --authoring, NAME is a path in the cache without its first folder, such as monster/monster01 for\n"
     "the model and monster for the textures. Without --model, the viewer opens without a model; without\n"
-    "--textures, the textures of each model are looked for in the folder of the model.\n"
+    "--textures, the textures of each model are looked for in the folder of the model. The arrangement of\n"
+    "the windows of the tools is kept in the user folder of MuClient, or in the FOLDER of --user-folder.\n"
     "With --capture, one scene is drawn without a window into FILE.png: the test card, or with --authoring "
     "the\n"
     "proof scene of the model viewer, or the model of --model as the viewer starts showing it.\n";
@@ -162,6 +164,13 @@ template <typename Number>
     return std::string(text);
 }
 
+[[nodiscard]] core::Result<std::string> ParseUserFolder(std::string_view text) {
+    if (text.empty()) {
+        return core::MakeError("--user-folder needs the path of a folder");
+    }
+    return std::string(text);
+}
+
 // The name of a model, as the export of the importer takes it.
 [[nodiscard]] core::Result<std::string> ParseModel(std::string_view text) {
     if (auto path = assets::ModelPathOfName(text, kModel); !path) {
@@ -241,6 +250,10 @@ template <typename Value, typename Parse>
     return ReadOnce(options.model, kModel, [&] { return ParseModel(value); });
 }
 
+[[nodiscard]] core::Result<void> ReadUserFolder(std::string_view value, ClientOptions& options) {
+    return ReadOnce(options.userFolder, kUserFolder, [&] { return ParseUserFolder(value); });
+}
+
 // Each --textures adds a folder, after those given before it.
 [[nodiscard]] core::Result<void> ReadTextures(std::string_view value, ClientOptions& options) {
     auto path = assets::TextureFolderPathOf(value);
@@ -258,7 +271,7 @@ struct ValueOption {
     core::Result<void> (*read)(std::string_view value, ClientOptions& options);
 };
 
-constexpr std::array<ValueOption, 14> kValueOptions{{
+constexpr std::array<ValueOption, 15> kValueOptions{{
     {.name = kFrames, .read = ReadFrames},
     {.name = kGpuDriver, .read = ReadGpuDriver},
     {.name = kCapture, .read = ReadCapture},
@@ -273,6 +286,7 @@ constexpr std::array<ValueOption, 14> kValueOptions{{
     {.name = kCache, .read = ReadCache},
     {.name = kModel, .read = ReadModel},
     {.name = kTextures, .read = ReadTextures},
+    {.name = kUserFolder, .read = ReadUserFolder},
 }};
 
 // The option of this build with this name, before its value is read: null for --authoring, the only option
@@ -322,10 +336,11 @@ constexpr std::array<ValueOption, 14> kValueOptions{{
 // --capture. The network of the authoring mode arrives with the second part of M2.
 [[nodiscard]] core::Result<void> CheckAuthoring(const ClientOptions& options) {
     if (!options.authoring) {
-        const std::array<std::pair<bool, std::string_view>, 3> viewerOptions{{
+        const std::array<std::pair<bool, std::string_view>, 4> viewerOptions{{
             {options.cachePath.has_value(), kCache},
             {options.model.has_value(), kModel},
             {!options.textureFolders.empty(), kTextures},
+            {options.userFolder.has_value(), kUserFolder},
         }};
         for (const auto& [given, name] : viewerOptions) {
             if (given) {
@@ -345,6 +360,11 @@ constexpr std::array<ValueOption, 14> kValueOptions{{
                 "--authoring opens the model viewer without a server, so it comes without " +
                 std::string(name));
         }
+    }
+    if (options.capturePath && options.userFolder) {
+        return core::MakeError(
+            "--capture draws one scene without a window, which keeps no arrangement, so it comes without " +
+            std::string(kUserFolder));
     }
     // Without a model of the cache, the capture draws the proof scene of the viewer, a model of its own
     // (CA-18 of slice 4).

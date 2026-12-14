@@ -29,9 +29,11 @@ endif()
 add_test(NAME muclient_reports_the_build_kind COMMAND MuClient --version)
 set_tests_properties(muclient_reports_the_build_kind PROPERTIES PASS_REGULAR_EXPRESSION "${expected_build_kind}")
 
-# CA-19 of slice 4: the mark of the authoring mode (muonline_authoring_mark, in the CMakeLists.txt of the module) is
-# in the bytes of the MuClient of the development build, and never in those of the player build (INV-19). The
-# usage of the command line, which every build has, is the control of the reading.
+# CA-19 of slice 4 and CA-03 of slice 5: the marks of the authoring mode, that of the model viewer
+# (muonline_authoring_mark, in the CMakeLists.txt of the module) and that of the shell of the authoring tools
+# (nexum_authoring_shell_mark, in the main CMakeLists.txt), are in the bytes of the MuClient of the development
+# build, and never in those of the player build (INV-19). The usage of the command line, which every build has, is
+# the control of the reading.
 if(NEXUM_AUTHORING)
     set(expected_authoring_mark present)
 else()
@@ -40,7 +42,7 @@ endif()
 add_test(NAME muclient_has_the_authoring_mark_only_in_the_development_build
     COMMAND "${CMAKE_COMMAND}"
         -DPROGRAM=$<TARGET_FILE:MuClient>
-        "-DMARK=${muonline_authoring_mark}"
+        "-DMARKS=${muonline_authoring_mark}$<SEMICOLON>${nexum_authoring_shell_mark}"
         "-DCONTROL=Usage: MuClient"
         -DEXPECTED=${expected_authoring_mark}
         -P "${CMAKE_CURRENT_SOURCE_DIR}/../Tests/CheckAuthoringMark.cmake")
@@ -161,19 +163,24 @@ endif()
 # with the prefix hid; the model test/broken, which is not valid; and its index. The viewer opens it, loads it on a
 # worker and draws it, with the textures looked for in the folder of the model or in those of --textures, in their
 # order. The model is found before the window opens, and a command line that the viewer cannot use ends with 2. The
-# player build refuses the options of the viewer (INV-19).
+# player build refuses the options of the viewer (INV-19). Since slice 5, the window has the tools of the viewer,
+# which keep the arrangement of their windows in the folder of --user-folder, here a folder of the build, so the
+# tests never touch the user folder of the developer.
 if(NEXUM_AUTHORING)
     set(viewer_test_dir "${CMAKE_CURRENT_BINARY_DIR}/viewer_test")
     set(viewer_cache "${viewer_test_dir}/cache")
-    file(MAKE_DIRECTORY "${viewer_cache}/models/test" "${viewer_cache}/textures/test")
+    set(viewer_user_folder "${viewer_test_dir}/user")
+    file(MAKE_DIRECTORY "${viewer_cache}/models/test" "${viewer_cache}/textures/test" "${viewer_user_folder}")
     add_test(NAME muclient_viewer_test_cache_is_written
         COMMAND muonline_viewer_test_cache "${viewer_cache}")
     set_tests_properties(muclient_viewer_test_cache_is_written PROPERTIES FIXTURES_SETUP muclient_viewer_cache)
 
-    set(viewer_arguments "--authoring;--cache;${viewer_cache};--model;test/model;--frames;150")
+    set(viewer_arguments
+        "--authoring;--cache;${viewer_cache};--model;test/model;--frames;150;--user-folder;${viewer_user_folder}")
     set(viewer_patterns
         "viewer: loading the model test/model, with its textures looked for in textures/test"
         "viewer: ${muonline_authoring_mark}"
+        "authoring: ${nexum_authoring_shell_mark}"
         "viewer: loaded the model test/model in [0-9]+ ms: 3 of 4 meshes drawn, 1 textures, 1 clips"
         "viewer: the texture missing\\.jpg of the model test/model is not in the cache, so its meshes show the checkerboard: looked for textures/test/missing\\.jpg\\.ktx2"
         "viewer: the texture sub/outside\\.jpg of the model test/model is not in the cache, so its meshes show the checkerboard: there was no name to look for"
@@ -218,9 +225,60 @@ if(NEXUM_AUTHORING)
         "client: drew 30 frames, as --frames asked"
         "${first_frame_order}")
     muclient_add_run_test(muclient_viewer_opens_without_a_model
-        "--authoring;--cache;${viewer_cache};--textures;test;--frames;30" 0 "${viewer_empty_patterns}"
+        "--authoring;--cache;${viewer_cache};--textures;test;--frames;30;--user-folder;${viewer_user_folder}" 0
+        "${viewer_empty_patterns}"
         ABSENT "[error];loading the model;the first frame of the model")
     set_tests_properties(muclient_viewer_opens_without_a_model PROPERTIES FIXTURES_REQUIRED muclient_viewer_cache)
+
+    # [0005-CA-08] The tools keep the arrangement of their windows in the folder of --user-folder: a run without
+    # the file opens them in the default arrangement and writes the file after its last frame, and the next run
+    # reads it before its first frame, both without a warning of the shell. A file that is not an arrangement
+    # leaves the default arrangement, and so does a folder where the file cannot be written, each with a warning
+    # and without changing the exit code. Each run starts its folder as the test needs it, because a run writes
+    # the file at its end.
+    set(layout_dir "${viewer_test_dir}/layout")
+    set(layout_kept "${layout_dir}/kept")
+    set(layout_bad "${layout_dir}/not-an-arrangement")
+    file(MAKE_DIRECTORY "${layout_kept}" "${layout_bad}")
+    file(WRITE "${layout_dir}/not-an-arrangement.ini" "This is not an arrangement.\n")
+    set(layout_file "authoring-layout\\.ini")
+    set(layout_kept_line "authoring: the arrangement of the tools was kept in ${layout_file}")
+    set(layout_read_line "authoring: the tools open in the arrangement of ${layout_file}")
+    add_test(NAME muclient_layout_folder_starts_without_the_file
+        COMMAND "${CMAKE_COMMAND}" -E rm -f "${layout_kept}/authoring-layout.ini")
+    set_tests_properties(muclient_layout_folder_starts_without_the_file PROPERTIES
+        FIXTURES_SETUP muclient_layout_without_file)
+    muclient_add_run_test(muclient_viewer_writes_the_arrangement_of_its_tools
+        "--authoring;--cache;${viewer_cache};--frames;30;--user-folder;${layout_kept}" 0
+        "authoring: ${nexum_authoring_shell_mark};${layout_kept_line}"
+        ABSENT "[error];[warning] authoring;the tools open in the arrangement of")
+    set_tests_properties(muclient_viewer_writes_the_arrangement_of_its_tools PROPERTIES
+        FIXTURES_REQUIRED "muclient_viewer_cache;muclient_layout_without_file"
+        FIXTURES_SETUP muclient_layout_kept)
+    muclient_add_run_test(muclient_viewer_reads_the_arrangement_of_its_tools
+        "--authoring;--cache;${viewer_cache};--frames;30;--user-folder;${layout_kept}" 0
+        "${layout_read_line};${layout_kept_line}"
+        ABSENT "[error];[warning] authoring")
+    set_tests_properties(muclient_viewer_reads_the_arrangement_of_its_tools PROPERTIES
+        FIXTURES_REQUIRED "muclient_viewer_cache;muclient_layout_kept")
+    add_test(NAME muclient_layout_folder_gets_a_file_that_is_not_an_arrangement
+        COMMAND "${CMAKE_COMMAND}" -E copy
+            "${layout_dir}/not-an-arrangement.ini" "${layout_bad}/authoring-layout.ini")
+    set_tests_properties(muclient_layout_folder_gets_a_file_that_is_not_an_arrangement PROPERTIES
+        FIXTURES_SETUP muclient_layout_not_an_arrangement)
+    muclient_add_run_test(muclient_viewer_leaves_out_a_file_that_is_not_an_arrangement
+        "--authoring;--cache;${viewer_cache};--frames;30;--user-folder;${layout_bad}" 0
+        "authoring: the tools open in the default arrangement: ${layout_file} was left out, because the arrangement does not start with the line ;${layout_kept_line}"
+        ABSENT "[error];the tools open in the arrangement of")
+    set_tests_properties(muclient_viewer_leaves_out_a_file_that_is_not_an_arrangement PROPERTIES
+        FIXTURES_REQUIRED "muclient_viewer_cache;muclient_layout_not_an_arrangement")
+    # The folder "missing" never exists.
+    muclient_add_run_test(muclient_viewer_goes_on_when_it_cannot_keep_the_arrangement
+        "--authoring;--cache;${viewer_cache};--frames;30;--user-folder;${layout_dir}/missing" 0
+        "client: drew 30 frames, as --frames asked;authoring: the arrangement of the tools was not kept: "
+        ABSENT "[error];the tools open in the")
+    set_tests_properties(muclient_viewer_goes_on_when_it_cannot_keep_the_arrangement PROPERTIES
+        FIXTURES_REQUIRED muclient_viewer_cache)
 
     # [0005-CA-11] A model that cannot be opened leaves the window open, without a model, and the log says which
     # and why (the decision of the owner in slice 5, T19); only its capture ends with 1, so the proof fails.
@@ -230,7 +288,8 @@ if(NEXUM_AUTHORING)
         "client: drew 30 frames, as --frames asked"
         "${first_frame_order}")
     muclient_add_run_test(muclient_viewer_stays_open_for_a_model_that_cannot_be_opened
-        "--authoring;--cache;${viewer_cache};--model;test/broken;--frames;30" 0 "${viewer_broken_patterns}"
+        "--authoring;--cache;${viewer_cache};--model;test/broken;--frames;30;--user-folder;${viewer_user_folder}" 0
+        "${viewer_broken_patterns}"
         ABSENT "[error];the first frame of the model")
     muclient_add_run_test(muclient_capture_ends_for_a_model_that_cannot_be_opened
         "--capture;${CMAKE_CURRENT_BINARY_DIR}/capture_viewer_test/broken.png;--authoring;--cache;${viewer_cache};--model;test/broken"
@@ -273,6 +332,9 @@ if(NEXUM_AUTHORING)
 
     muclient_add_run_test(muclient_viewer_needs_the_cache "--authoring;--model;test/model" 2
         "--authoring needs --cache, the folder of the converted cache;Usage: MuClient")
+    muclient_add_run_test(muclient_capture_comes_without_a_user_folder
+        "--capture;${capture_viewer_dir}/user.png;--authoring;--user-folder;${viewer_user_folder}" 2
+        "--capture draws one scene without a window, which keeps no arrangement, so it comes without --user-folder;Usage: MuClient")
     # The window opens without a model (CA-13 of slice 5), but the capture draws the model it was given.
     muclient_add_run_test(muclient_capture_of_the_cache_needs_a_model
         "--capture;${capture_viewer_dir}/no-model.png;--authoring;--cache;${viewer_cache}" 2
@@ -295,7 +357,7 @@ if(NEXUM_AUTHORING)
             ABSENT "Password of the account")
     endforeach()
 else()
-    foreach(option IN ITEMS authoring cache model textures)
+    foreach(option IN ITEMS authoring cache model textures user-folder)
         muclient_add_run_test(muclient_player_build_refuses_${option} "--${option};test/model" 2
             "--${option} exists only in the development build;Usage: MuClient")
     endforeach()

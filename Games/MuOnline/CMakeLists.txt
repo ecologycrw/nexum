@@ -59,7 +59,8 @@ if(NEXUM_AUTHORING)
         Private/Viewer/ModelViewer.cpp
         Private/Viewer/ProofPuppet.cpp
         Private/Viewer/ViewerCamera.cpp
-        Private/Viewer/ViewerCapture.cpp)
+        Private/Viewer/ViewerCapture.cpp
+        Private/Viewer/ViewerTools.cpp)
     target_link_libraries(MuOnline PUBLIC Nexum::Assets Nexum::Authoring Nexum::Jobs Nexum::Platform)
     target_compile_definitions(MuOnline PRIVATE NEXUM_AUTHORING_MARK="${muonline_authoring_mark}")
 endif()

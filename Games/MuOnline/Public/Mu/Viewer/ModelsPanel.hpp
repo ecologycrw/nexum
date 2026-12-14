@@ -18,6 +18,7 @@
 #include "Mu/Viewer/ModelViewer.hpp"
 #include "Nexum/Authoring/Panel.hpp"
 #include "Nexum/Authoring/Selection.hpp"
+#include "Nexum/Core/Math.hpp"
 
 namespace mu::viewer {
 
@@ -70,6 +71,10 @@ public:
     // How many lines of models the last Draw drew: those in sight, and every line in a frame in which ImGui
     // writes what it shows to a log (ImGui::LogToClipboard).
     [[nodiscard]] std::size_t LinesDrawn() const noexcept { return m_linesDrawn; }
+    // The middle of the field of the search in the last frame that drew it, in pixels of the target of the
+    // shell, where a click gives it the keyboard; nothing before a frame drew it, which needs the list. The
+    // tests click it there.
+    [[nodiscard]] std::optional<nexum::core::Vec2> SearchMiddle() const noexcept { return m_searchMiddle; }
 
 private:
     // Once the list is there: makes room for its lines, and applies the search.
@@ -87,6 +92,7 @@ private:
     bool m_listTaken = false;
     std::vector<std::size_t> m_shown;
     std::size_t m_linesDrawn = 0;
+    std::optional<nexum::core::Vec2> m_searchMiddle;
 };
 
 } // namespace mu::viewer

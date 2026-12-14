@@ -21,7 +21,7 @@ As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo), 2 (a gravação e o
 
 ## Próxima ação
 
-1. `/implementar` da fatia 5, a partir da T22: o `MuClient` com a casca no modo de autoria. As tarefas feitas estão na [lista de tarefas](../specs/0005-imgui/tasks.md), e o [PR #20](https://github.com/ecologycrw/nexum/pull/20) fica em rascunho até o `/fechar`.
+1. `/implementar` da fatia 5, a partir da T23: o teste de memória do quadro com a casca. As tarefas feitas estão na [lista de tarefas](../specs/0005-imgui/tasks.md), e o [PR #20](https://github.com/ecologycrw/nexum/pull/20) fica em rascunho até o `/fechar`.
 2. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
 
 ## Bloqueios

@@ -80,6 +80,11 @@ struct ClientOptions {
     // with
     // --authoring.
     std::vector<std::string> textureFolders;
+    // --user-folder FOLDER: the folder where the window of the viewer reads and writes the arrangement of its
+    // tools, in place of the user folder of the program that the system gives (nexum::platform::UserFolder),
+    // so the tests never touch the arrangement of the developer (CA-08 of slice 5). It comes with
+    // --authoring, and without --capture, which keeps nothing.
+    std::optional<std::string> userFolder;
 
     // True when the client goes to the world.
     [[nodiscard]] bool Online() const noexcept { return connectServer.has_value(); }
@@ -95,9 +100,10 @@ struct ClientOptions {
 // among them, come with --connect. --server-version comes with --record, and --replay without the way to the
 // world, --record and --capture. --authoring comes with --cache, but with --capture, where all three of
 // --cache, --model and --textures may be missing, or none, and without --connect, --replay and --record;
-// --cache, --model and --textures come with --authoring, and the names of the model and of the folders of
-// textures must make paths of the cache. The player build refuses --capture, --record,
-// --server-version, --replay, --authoring, --cache, --model and --textures (INV-19).
+// --cache, --model, --textures and --user-folder come with --authoring, and the names of the model and of the
+// folders of textures must make paths of the cache; --user-folder comes without --capture. The player build
+// refuses --capture, --record, --server-version, --replay, --authoring, --cache, --model, --textures and
+// --user-folder (INV-19).
 [[nodiscard]] nexum::core::Result<ClientOptions>
 ParseClientOptions(std::span<const std::string_view> arguments, BuildKind build);
 

@@ -445,6 +445,36 @@ TEST_CASE("[0005-CA-13] --authoring opens the viewer without a model when --mode
     CHECK(development.find("Without --model, the viewer opens without a model") != std::string_view::npos);
 }
 
+TEST_CASE("[0005-CA-08] --user-folder takes the folder of the arrangement of the tools, with --authoring and "
+          "without --capture") {
+    const auto given = Parse({"--authoring", "--cache", "c", "--user-folder", "layout folder"});
+    REQUIRE(given.has_value());
+    CHECK(given->userFolder == "layout folder");
+    // Without it, the window keeps the arrangement in the user folder of the program.
+    const auto missing = Parse({"--authoring", "--cache", "c"});
+    REQUIRE(missing.has_value());
+    CHECK_FALSE(missing->userFolder.has_value());
+
+    CHECK(ErrorOf(Parse({"--authoring", "--cache", "c", "--user-folder", ""})) ==
+          "--user-folder needs the path of a folder");
+    CHECK(ErrorOf(Parse({"--authoring", "--cache", "c", "--user-folder", "a", "--user-folder", "b"})) ==
+          "--user-folder was given twice");
+    CHECK(ErrorOf(Parse({"--user-folder", "a"})) == "--user-folder comes with --authoring, the model viewer");
+    // The capture draws without a window, and keeps no arrangement.
+    CHECK(ErrorOf(Parse({"--capture", "a.png", "--authoring", "--user-folder", "a"})) ==
+          "--capture draws one scene without a window, which keeps no arrangement, so it comes without "
+          "--user-folder");
+    CHECK(ErrorOf(Parse(
+              {"--capture", "a.png", "--authoring", "--cache", "c", "--model", "m", "--user-folder", "a"})) ==
+          "--capture draws one scene without a window, which keeps no arrangement, so it comes without "
+          "--user-folder");
+
+    CHECK(ErrorOf(Parse({"--user-folder", "a"}, BuildKind::Player)) ==
+          "--user-folder exists only in the development build");
+    CHECK(ClientUsage(BuildKind::Player).find("--user-folder") == std::string_view::npos);
+    CHECK(ClientUsage(BuildKind::Development).find("[--user-folder FOLDER]") != std::string_view::npos);
+}
+
 TEST_CASE("[0004-CA-15] --authoring comes without --connect, --replay and --record") {
     const std::vector<std::vector<std::string_view>> others{
         {"--connect", "127.0.0.1:44406", "--account", "test0"},

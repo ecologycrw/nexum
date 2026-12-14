@@ -1,0 +1,109 @@
+#pragma once
+
+// The tools of the model viewer (the plan of slice 5, "O MuClient com a casca"), only in the development
+// build: the shell of the authoring tools (Engine/Authoring) over the screen of the viewer, with the panels
+// Models, Animations and Controls and the inspectors of a model and of a clip, and the way of the input: each
+// event goes to the shell first, and to the viewer only when the shell lets it through (CA-10 of slice 5).
+// MuClient draws what the tools draw over the scene of the viewer, in its window, and gives them its events;
+// the tests run the same tools without a window.
+
+#include <cstdint>
+#include <memory>
+
+#include "Mu/Viewer/AnimationsPanel.hpp"
+#include "Mu/Viewer/ControlsPanel.hpp"
+#include "Mu/Viewer/ModelList.hpp"
+#include "Mu/Viewer/ModelViewer.hpp"
+#include "Mu/Viewer/ModelsPanel.hpp"
+#include "Nexum/Assets/Vfs.hpp"
+#include "Nexum/Authoring/ToolShell.hpp"
+#include "Nexum/Core/Result.hpp"
+#include "Nexum/Debug/Logger.hpp"
+#include "Nexum/Jobs/JobSystem.hpp"
+#include "Nexum/Platform/Application.hpp"
+#include "Nexum/Platform/Window.hpp"
+#include "Nexum/Render/OverlayList.hpp"
+#include "Nexum/Render/TextureStore.hpp"
+#include "Nexum/Time/Seconds.hpp"
+
+namespace mu::viewer {
+
+class ViewerTools {
+public:
+    // The places of the store of textures that the tools need for ImGui, beside those of the models: the
+    // atlas of its letters and, in a frame in which the atlas grows more than once, each larger texture ImGui
+    // makes, which keeps its place until ImGui destroys the old ones at the next frame (the notes of T13 of
+    // slice 5, where one frame made 4).
+    static constexpr std::uint32_t kGuiTextureRoom = 32;
+
+    // Makes the shell, with the kind of a model and its inspector, which brings the Inspector panel, the kind
+    // of a clip and its inspector, and the panels Models, Animations and Controls, in that order in the Tools
+    // menu; and the list of the models of `vfs`, which a worker of `jobs` reads. The shell writes its mark in
+    // `log` (CA-03 of slice 5). The panels open in the default arrangement: Models and Animations in tabs on
+    // the left, the Inspector on the right and Controls at the bottom. `viewer`, `jobs`, `vfs`, `textures`,
+    // the store where the loader of the viewer sends the textures and where ImGui sends its own, and `log`
+    // must outlive the tools, and the job system must stop before the VFS goes (ModelList).
+    ViewerTools(ModelViewer& viewer, nexum::jobs::JobSystem& jobs, const nexum::assets::Vfs& vfs,
+                nexum::render::TextureStore& textures, nexum::debug::Logger& log);
+
+    ViewerTools(const ViewerTools&) = delete;
+    ViewerTools& operator=(const ViewerTools&) = delete;
+    ViewerTools(ViewerTools&&) = delete;
+    ViewerTools& operator=(ViewerTools&&) = delete;
+    // Releases from the store every texture that ImGui sent there, then destroys the shell, its panels and
+    // the list.
+    ~ViewerTools();
+
+    // Gives an event of the window of the viewer to the shell, and then to the viewer only when the shell
+    // lets it through (nexum::authoring::ToolShell::OnEvent): a drag or a turn of the wheel over a panel does
+    // not move the camera, and a key typed in a field of text runs no shortcut of the viewer, while a button
+    // or a key that goes up always reaches the viewer too. Returns what the viewer answers, or Continue for
+    // an event that only the shell uses.
+    [[nodiscard]] ViewerAnswer OnEvent(const nexum::platform::Event& event) noexcept;
+
+    // A frame of the tools, at the first step of the frame of the viewer, before its loads and its ticks
+    // (the plan of slice 5, "A ordem do quadro"): ImGui takes the events given since the frame before, the
+    // panels draw, and may run the commands of the viewer, and the overlay of the tools is filled for the
+    // drawing (Overlay). `target` is the size in pixels of what the frame is drawn into, and `sincePrevious`
+    // the time since the frame before. Returns an error with the reason when the shell cannot fill the
+    // overlay (nexum::authoring::ToolShell::EndFrame), which is then empty, so the frame draws only the
+    // scene.
+    [[nodiscard]] nexum::core::Result<void> Frame(nexum::platform::PixelSize target,
+                                                  nexum::time::Seconds sincePrevious);
+
+    // What the last frame of the tools draws over the scene of the viewer, with the textures of the store
+    // (nexum::render::WindowTarget::PresentScene).
+    [[nodiscard]] const nexum::render::OverlayList& Overlay() const noexcept { return m_overlay; }
+
+    // Makes `window` take text when a field of text of the shell becomes active, and stop when none is
+    // (nexum::authoring::ToolShell::WantsText), after a frame of the tools. The window opens without taking
+    // text, and a field of text is active only after a frame, so the first call finds the window as it
+    // opened. A change that the window refuses is returned once, with the reason, and asked again only when
+    // the field changes again.
+    [[nodiscard]] nexum::core::Result<void> FollowTextInput(nexum::platform::Window& window);
+
+    // The shell, for its arrangement: read (ReadLayout) before the first frame, and written (WriteLayout)
+    // after the last.
+    [[nodiscard]] nexum::authoring::ToolShell& Shell() noexcept { return m_shell; }
+    // The list of the models and the panels, for the tests.
+    [[nodiscard]] const ModelList& List() const noexcept { return m_list; }
+    [[nodiscard]] ModelsPanel& Models() const noexcept { return *m_models; }
+    [[nodiscard]] AnimationsPanel& Animations() const noexcept { return *m_animations; }
+    [[nodiscard]] ControlsPanel& Controls() const noexcept { return *m_controls; }
+
+private:
+    ModelViewer* m_viewer;
+    nexum::render::TextureStore* m_textures;
+    // The panels point to the list, so it goes after the shell.
+    ModelList m_list;
+    nexum::authoring::ToolShell m_shell;
+    // The panels, which the shell owns.
+    ModelsPanel* m_models = nullptr;
+    AnimationsPanel* m_animations = nullptr;
+    ControlsPanel* m_controls = nullptr;
+    nexum::render::OverlayList m_overlay;
+    // Whether the last change asked of the window was to take text.
+    bool m_textAsked = false;
+};
+
+} // namespace mu::viewer
