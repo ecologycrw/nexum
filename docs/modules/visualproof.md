@@ -18,7 +18,7 @@ Pasta `Tools/VisualProof/` ([ADR 0023](../adr/0023-arquivos-e-includes-em-pascal
 ## Conceitos
 
 - **Uso:** `visualproof CAPTURA.png APROVADA.png --tolerance NÍVEIS [--pixels-beyond QUANTOS]`. Termina com 0 quando aprova, 1 quando recusa e 2 quando a linha de comando está errada.
-- **Tolerância** (`Tolerance`): a maior diferença aceita por canal, de 0 a 255, e quantos pixels ainda podem passar dela (`--pixels-beyond`, 0 quando falta). Os níveis são obrigatórios, porque cada cena declara os seus. A cena da fatia 0 usa 1 nível e nenhum pixel acima; a do visualizador, 1 nível e até 30 pixels acima, por causa do llvmpipe da CI do Linux ([TD-0056](../TECH_DEBT.md)).
+- **Tolerância** (`Tolerance`): a maior diferença aceita por canal, de 0 a 255, e quantos pixels ainda podem passar dela (`--pixels-beyond`, 0 quando falta). Os níveis são obrigatórios, porque cada cena declara os seus. A cena da fatia 0 usa 1 nível e nenhum pixel acima; as duas do visualizador, com e sem as ferramentas, 1 nível e até 5 pixels acima, por causa do llvmpipe da CI do Linux ([TD-0056](../TECH_DEBT.md)).
 - **`CompareImages` e `CompareFiles`** (`ImageComparison.hpp`): recusam, cada caso com a sua mensagem:
   - tamanhos diferentes;
   - mais pixels acima dos níveis do que a tolerância aceita, com quantos são e o primeiro deles (a posição e as duas cores);

@@ -28,16 +28,17 @@ if(NEXUM_AUTHORING)
     # CA-07 of specs/0000-fundacao/spec.md: the test card at tick 50 with alpha 0.5, at most 1 level per channel
     # and no pixel beyond.
     visual_proof_add_scene(visual_proof_0000_test_card 0000-test-card.png 1)
+    # The two scenes of the puppet allow at most 5 pixels beyond 1 level, for llvmpipe, the GPU drawn by software on
+    # the Linux of the CI (TD-0056, P-0008). The owner chose 30 for the scene of slice 4 on 2026-12-11, and 5 for both
+    # on 2026-12-15; if either scene fails again for that reason, both go back to 30.
     # CA-18 of specs/0004-visualizador/spec.md: the puppet of the model viewer at tick 10 with alpha 0.5, with the
-    # camera the viewer starts with, at most 1 level per channel and at most 30 pixels beyond, 0.01% of the image.
-    # The owner chose the 30 pixels on 2026-12-11, when llvmpipe, the GPU drawn by software on the Linux of the CI,
-    # gave 5 pixels another texel where two texels meet (TD-0056, P-0008).
-    visual_proof_add_scene(visual_proof_0004_model_viewer 0004-model-viewer.png 1 PIXELS_BEYOND 30
+    # camera the viewer starts with. llvmpipe gave 5 pixels another texel where two texels meet.
+    visual_proof_add_scene(visual_proof_0004_model_viewer 0004-model-viewer.png 1 PIXELS_BEYOND 5
         ARGUMENTS --authoring)
     # [0005-CA-15]
     # CA-15 of specs/0005-imgui/spec.md: the same puppet with the tools of the viewer over it, in 1024 x 768, in the
-    # default arrangement and framed in the center that the panels leave free (the decision of the owner in T24), at
-    # most 1 level per channel and no pixel beyond.
-    visual_proof_add_scene(visual_proof_0005_authoring_shell 0005-authoring-shell.png 1
+    # default arrangement and framed in the center that the panels leave free (the decision of the owner in T24).
+    # llvmpipe gave 1 pixel at the edge of the glow of the hand another color.
+    visual_proof_add_scene(visual_proof_0005_authoring_shell 0005-authoring-shell.png 1 PIXELS_BEYOND 5
         ARGUMENTS --authoring --tools)
 endif()
