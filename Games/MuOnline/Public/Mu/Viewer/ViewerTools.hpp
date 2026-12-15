@@ -12,6 +12,7 @@
 
 #include "Mu/Viewer/AnimationsPanel.hpp"
 #include "Mu/Viewer/ControlsPanel.hpp"
+#include "Mu/Viewer/ModelInspector.hpp"
 #include "Mu/Viewer/ModelList.hpp"
 #include "Mu/Viewer/ModelViewer.hpp"
 #include "Mu/Viewer/ModelsPanel.hpp"
@@ -90,6 +91,9 @@ public:
     [[nodiscard]] ModelsPanel& Models() const noexcept { return *m_models; }
     [[nodiscard]] AnimationsPanel& Animations() const noexcept { return *m_animations; }
     [[nodiscard]] ControlsPanel& Controls() const noexcept { return *m_controls; }
+    // The inspector of a model, for the tests, which put the pointer on the line of a texture
+    // (ModelInspector::TextureMiddle).
+    [[nodiscard]] const ModelInspector& InspectorOfModel() const noexcept { return *m_modelInspector; }
 
 private:
     ModelViewer* m_viewer;
@@ -97,7 +101,8 @@ private:
     // The panels point to the list, so it goes after the shell.
     ModelList m_list;
     nexum::authoring::ToolShell m_shell;
-    // The panels, which the shell owns.
+    // The inspector of a model and the panels, which the shell owns.
+    ModelInspector* m_modelInspector = nullptr;
     ModelsPanel* m_models = nullptr;
     AnimationsPanel* m_animations = nullptr;
     ControlsPanel* m_controls = nullptr;

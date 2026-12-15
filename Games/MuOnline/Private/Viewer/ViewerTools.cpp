@@ -42,8 +42,9 @@ ViewerTools::ViewerTools(ModelViewer& viewer, nexum::jobs::JobSystem& jobs, cons
                          nexum::render::TextureStore& textures, nexum::debug::Logger& log)
     : m_viewer(&viewer), m_textures(&textures), m_list(jobs, vfs, log), m_shell(log) {
     // The first kind brings the Inspector, which the panels need for their choices.
-    const authoring::SelectionKind modelKind =
-        AddKind(m_shell, kModelKindTitle, std::make_unique<ModelInspector>(viewer, textures));
+    auto modelInspector = std::make_unique<ModelInspector>(viewer, textures);
+    m_modelInspector = modelInspector.get();
+    const authoring::SelectionKind modelKind = AddKind(m_shell, kModelKindTitle, std::move(modelInspector));
     const authoring::SelectionKind animationKind =
         AddKind(m_shell, kAnimationKindTitle, std::make_unique<AnimationInspector>(viewer));
     m_models = AddPanel(m_shell, ModelsPanel::kEntry,

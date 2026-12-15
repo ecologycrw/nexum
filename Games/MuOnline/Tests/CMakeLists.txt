@@ -60,10 +60,12 @@ add_dependencies(muonline_packet_tests muonline_packets)
 nexum_add_tests(muonline_frame_allocation_tests
     SOURCES FrameAllocationTest.cpp
     DEPS MuOnline nexum_test_allocation_counter)
-# CA-17 of slice 4: the frames of the model viewer, playing a model, ask for no memory either. The viewer is only
-# in the development build.
+# CA-17 of slice 4: the frames of the model viewer, playing a model, ask for no memory either; and CA-14 of slice
+# 5: nor do those of MuClient with the tools of the viewer, which click the panels as the tests of the panels do
+# (ViewerShell.hpp). The viewer is only in the development build.
 if(NEXUM_AUTHORING)
     target_sources(muonline_frame_allocation_tests PRIVATE ViewerFrameAllocationTest.cpp)
+    target_link_libraries(muonline_frame_allocation_tests PRIVATE nexum_test_log)
 endif()
 
 # A fuzz target for each reader of outside data: the frames, the encryption, the item, the appearance and the
