@@ -21,6 +21,7 @@ Termos usados no projeto, em português simples.
 | **C1, C2, C3, C4** | Os quatro tipos de pacote do protocolo do MU. C1 e C3 têm tamanho de 1 byte; C2 e C4, de 2 bytes. C3 e C4 são cifrados |
 | **CA** | Critério de aceitação: uma frase verificável que diz quando uma fatia está pronta (por exemplo, `CA-01`) |
 | **Cache convertido** | A pasta, na máquina do dev, com os arquivos originais já convertidos pelo `muimport` para os formatos da engine. Os áudios são a exceção: ficam como cópias idênticas, sem conversão |
+| **Casca das ferramentas** | A base comum de todas as ferramentas de autoria, no módulo `Engine/Authoring`: o menu "Ferramentas", as janelas dos painéis, que se arrastam, se encaixam nas bordas, se empilham em abas ou ficam soltas, a escolha única com o Inspetor e a arrumação das janelas salva no computador do dev. Só existe no build de desenvolvimento |
 | **Central de conhecimento** | Um projeto separado, só no computador do dono, que estuda o MuMain e o OpenMU e escreve specs, achados e lições |
 | **Chave e clipe** | Um clipe é uma animação de um modelo, como "andar" ou "atacar", e cada chave é uma pose dela, com a posição e o giro de cada osso. O jogo anda de chave em chave a cada tick, numa velocidade que é dado do jogo, e a tela mostra a mistura entre duas chaves |
 | **CI** | Integração contínua: os testes que rodam nas máquinas do GitHub a cada envio de código, nos 3 sistemas |
@@ -45,26 +46,31 @@ Termos usados no projeto, em português simples.
 | **GridRpg** | O kit do gênero do Nexum: os sistemas de um RPG de ação em grade, sem nada específico do MU |
 | **Handle geracional** | Uma referência a algo que pode deixar de existir, feita de um índice e de uma "geração". Um handle velho nunca aponta para um objeto novo que ocupou o mesmo lugar |
 | **Hook** | Um script que roda automaticamente antes ou depois de uma ação (um commit, um comando da IA) e pode bloqueá-la |
+| **ImGui (Dear ImGui)** | A biblioteca das janelas das ferramentas de autoria. Desenha as janelas de novo a cada quadro, dentro do próprio programa, e some do build de jogador. No Nexum, só o `Engine/Authoring` a usa |
 | **Índice do cache** | O arquivo `cache.nxindex`, dentro do cache convertido, que diz o que cada arquivo da instalação virou: convertido, outro conteúdo, recusado ou com falha. Com ele, a importação seguinte refaz só o que mudou |
+| **Inspetor** | O painel da casca que mostra os detalhes do que está escolhido agora: de um modelo, os ossos, as malhas e as texturas; de uma animação, as chaves e o fim |
 | **Interpolação de render** | Com o tick fixo, a tela desenha "entre" dois ticks, misturando o estado anterior e o atual. Assim o movimento fica liso a 144 Hz, com a lógica a 25 Hz |
 | **Invariante** | Uma regra que nenhuma mudança pode violar (`INV-01`…, em [ARCHITECTURE.md](ARCHITECTURE.md#invariantes)) |
 | **KTX2** | Um formato aberto de texturas, da mesma organização que criou o glTF (a Khronos). O cache guarda as texturas num pedaço dele |
 | **Light mood** | A luz própria de cada mapa no Enhanced: deixa a luz fixa do chão mais escura, para tochas, fogueiras e magias se destacarem. No Classic fica desligado |
 | **Linha vermelha** | A regra de que a Engine e o Kit não sabem o que é MU: nenhum nome, número ou código de pacote do jogo dentro deles. Uma checagem automática confere |
+| **Lista 2D** | O que um quadro desenha por cima da cena em 3D: triângulos com textura e cor, cada grupo só dentro de um retângulo. Hoje leva as janelas das ferramentas; no M6, também a interface do jogo |
 | **LUT de cor** | Uma tabela que troca cada cor da tela por outra, para dar um tom próprio a cada mapa. No Enhanced é opcional e nunca clareia a imagem |
 | **`main`** | A branch principal: a versão oficial, aprovada pelo dono |
 | **Marcas do material** | O que o nome da textura de uma malha pede ao desenho, como "pode brilhar" ou "fica escondida". O `muimport` as lê do nome e as grava no modelo; a engine só as guarda, e o módulo MU sabe o que cada uma quer dizer |
 | **Marco** | Um objetivo grande do roteiro (M0 a M15), como "rede sem gráficos". Pode virar várias fatias |
 | **Merge (squash)** | Juntar uma branch na `main`. O *squash* transforma todos os commits da branch num commit só |
-| **Modo de autoria (Authoring)** | O modo do build de desenvolvimento com as ferramentas em ImGui: inspetores, visualizadores, editores e console. Hoje ele tem o visualizador de modelos (`MuClient --authoring`), ainda sem o ImGui |
+| **Modo de autoria (Authoring)** | O modo do build de desenvolvimento com as ferramentas em ImGui: inspetores, visualizadores, editores e console. Hoje ele tem o visualizador de modelos (`MuClient --authoring`), com as ferramentas da casca por cima |
 | **Módulo** | Uma peça da engine com função própria, guardada numa pasta com o código e os testes dela. `Core` e `Platform` são módulos |
 | **Módulo MU** | A camada de cima, em `Games/MuOnline`: tudo o que é específico do MU e do OpenMU |
 | **muimport** | A ferramenta do dev do cliente de MU: lê os arquivos originais da instalação dele e grava o cache convertido. O jogador não a usa |
 | **MuMain** | O cliente open source em C++ estudado pela central. Não tem licença, e o Nexum nunca lê o código dele |
 | **Normal aproximada** | A normal diz para que lado cada ponto de uma malha está virado, e a luz depende dela. No MU, ela pode seguir um osso diferente do osso do ponto; no glTF, cada ponto tem um osso só. Por isso, quando os dois ossos giram de jeitos diferentes, a normal só fica exata na pose de referência, e o `muimport` avisa quantos cantos isso afeta |
 | **OpenMU** | O servidor open source em C#, com licença MIT. É o servidor do Nexum, sem modificações |
+| **Painel** | Uma ferramenta da casca, numa janela própria, com uma linha no menu "Ferramentas" que a abre e fecha, como os painéis Modelos, Animações e Controles do visualizador |
 | **Paleta de ossos** | A lista com o lugar de cada osso de um modelo no quadro, que a placa de vídeo usa para pôr cada ponto da malha no lugar (o skinning) |
 | **Paridade (P0 a P3)** | Os níveis de fidelidade ao original: P0 protocolo, P1 comportamento, P2 visual clássico, P3 visual aprimorado. Cada nível tem um teste |
+| **Pasta de usuário** | A pasta onde um programa guarda os próprios arquivos no computador de quem o usa, fora da instalação e do repositório (no Windows, dentro de `%APPDATA%`). O `MuClient` guarda nela a arrumação das ferramentas |
 | **Picking** | Descobrir o que está sob o cursor do mouse: uma célula do chão ou um objeto |
 | **Pose de referência** | A posição dos ossos em que o glTF exportado mostra o modelo parado: a primeira chave da primeira animação que tem chaves. O visualizador enquadra o modelo nela, e é ela que ele mostra numa animação sem chaves |
 | **Ponto de controle** | O retrato resumido do mundo (a impressão do estado, os objetos na visão e os itens) que a gravação guarda a cada 5 segundos e no fim. O replay confere se chegou ao mesmo retrato |
@@ -97,5 +103,5 @@ Termos usados no projeto, em português simples.
 | **Trava** | Qualquer proteção automática: hook, permissão, teste de arquitetura, CI, regra do GitHub |
 | **vcpkg** | O programa que baixa e compila as bibliotecas externas de C++ nas versões combinadas |
 | **VFS** | Sistema de arquivos virtual: o jeito único de o jogo abrir arquivos, juntando o cache convertido, o conteúdo próprio e os mods, sem diferenciar maiúsculas |
-| **Visualizador de modelos** | A tela do modo de autoria que abre um modelo do cache convertido, com as texturas e as animações, para o dev conferir. Gira a câmera com o mouse e troca de animação, pausa e muda a velocidade pelo teclado (`MuClient --authoring`) |
+| **Visualizador de modelos** | A tela do modo de autoria que abre um modelo do cache convertido, com as texturas e as animações, para o dev conferir. Gira a câmera com o mouse e troca de animação, pausa e muda a velocidade pelo teclado ou pelos painéis da casca, e escolhe o modelo na lista do cache (`MuClient --authoring`) |
 | **Worker** | Uma thread que faz o trabalho pesado, como ler e conferir arquivos, longe da thread principal. O resultado volta por uma fila que a principal lê a cada quadro, sem esperar, para a tela nunca travar |

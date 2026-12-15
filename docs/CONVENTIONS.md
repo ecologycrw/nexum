@@ -140,6 +140,9 @@ A IA imita o código que já existe. Por isso, os melhores exemplos de cada padr
 | um trabalho pesado longe da thread principal: lido e conferido num worker e entregue à principal, que envia à placa um pouco a cada quadro | `Engine/Assets/Public/Nexum/Assets/ModelLoader.hpp` e `Engine/Assets/Private/ModelLoader.cpp`, com os testes em `Engine/Assets/Tests/ModelLoaderTest.cpp` |
 | traduzir uma regra do jogo em escolhas neutras da engine, sem a engine saber de onde vêm | `Games/MuOnline/Public/Mu/Assets/MeshDrawing.hpp`, que dá o `MeshMaterial` e a `MeshLight` do `Engine/Render` |
 | comparar o desenho da placa com a mesma cena calculada na CPU, em cada backend | `Engine/Render/Tests/SceneDrawTest.cpp`, com as peças comuns em `Engine/Render/Tests/GpuFixture.hpp` |
+| um painel das ferramentas de autoria de um jogo: os comandos sem nada do ImGui, e só o desenho com o ImGui, pelo cabeçalho único | `Games/MuOnline/Public/Mu/Viewer/ModelsPanel.hpp` e `Games/MuOnline/Private/Viewer/ModelsPanel.cpp` ([Authoring](modules/authoring.md)) |
+| testar um painel com cliques de mentira onde ele desenhou cada controle, lendo o texto que ele mostra | `Games/MuOnline/Tests/ViewerShell.hpp`, com os testes em `Games/MuOnline/Tests/ViewerPanelsTest.cpp` |
+| ligar uma biblioteca de terceiros às peças neutras da engine por uma ponte própria, sem pedir memória depois dos primeiros quadros | `Engine/Authoring/Private/InputBridge.cpp` e `Engine/Authoring/Private/DrawBridge.cpp`, com os testes de memória em `Engine/Authoring/Tests/InputBridgeAllocationTest.cpp` e `DrawBridgeAllocationTest.cpp` |
 
 ## Testes
 

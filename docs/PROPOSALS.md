@@ -194,7 +194,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   - **Fica de fora da fatia 5:** o editor de mapa e o de dados, os plugins em DLL e o Qt. O dono decide depois, quando os formatos de mapa e de dados estiverem estáveis, se o editor de verdade vem antes do M15. Isso muda o ROADMAP e pede a aprovação dele.
   - **O teste do dono, se a proposta entrar:** abrir o `MuClient --authoring`, ver o menu "Ferramentas" e abrir os painéis. Arrastar e encaixar as janelas, e fechar e reabrir o programa com a arrumação mantida. Escolher um modelo e uma animação com o mouse, sem decorar teclas.
 - Prioridade sugerida: alta (decidir no `/planejar` da fatia 5, que é a próxima; a IA estimou uma ou duas tarefas a mais do que um ImGui só para o visualizador)
-- Status: aceita na aprovação da spec da fatia 5 (2026-12-12), com o dono respondendo "Sim, aprovo" à decisão 2.
+- Status: aceita na aprovação da spec da fatia 5 (2026-12-12), com o dono respondendo "Sim, aprovo" à decisão 2, e aplicada na fatia 5: a regra dos comandos no ADR 0049 (T04, `c84e507`), a casca no `Engine/Authoring` (T06, `821939e`), os painéis e o menu (T14, `8dbc00e`), a arrumação salva (T15, `267cc9b`), a escolha e o Inspetor (T16, `915dd6b`) e os painéis do visualizador (T19 a T22). A página do [Authoring](modules/authoring.md) descreve a casca.
 - Destino: a fatia 5 ([spec](../specs/0005-imgui/spec.md), decisão 2): as janelas acopláveis com a arrumação salva na pasta de usuário, os painéis cadastrados na casca do `Engine/Authoring` (Modelos, Animações e Controles, no visualizador), a escolha única com o painel Inspetor e a regra dos comandos que se desfazem no ADR 0049, sem o código deles. A casca mora no `Engine/Authoring`, só no build de desenvolvimento (decisão 1).
 
 ### P-0041: o plano diz em que camada fica cada regra do original
@@ -225,7 +225,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   - **O limite:** o `clang-tidy` usa os comandos do MSVC. Ele não vê o código que só existe no Linux ou no macOS (os `#if` de cada sistema) nem os avisos que só o GCC dá. A CI do PR em rascunho continua sendo a última defesa.
   - **A conferir no plano:** quanto o `verify` fica mais lento e quantos avisos o código de hoje já tem. Cada aviso é corrigido ou entra numa exceção com o motivo.
 - Prioridade sugerida: alta (o erro de compilação voltou em quatro fatias seguidas)
-- Status: aceita na retrospectiva da fatia 4 (2026-12-11), com o dono escolhendo "Aceito todas (Recomendado)".
+- Status: aceita na retrospectiva da fatia 4 (2026-12-11), com o dono escolhendo "Aceito todas (Recomendado)", e aplicada na fatia 5 (T01, `f9240b2`, o `tidy` com os avisos do Linux, e T02, `3280529`, a checagem `cmake-scripts`).
 - Destino: a primeira tarefa da fatia 5, com a mudança nas travas (`scripts/dev.py` e, se preciso, `.clang-tidy` e `scripts/checks/`) pedida na spec, para o "sim" do dono. O plano mede o tempo a mais do `verify` e conta os avisos do código de hoje.
 
 ### P-0036: trocar a cópia da spec de referência pela versão da central de 2026-12-05
