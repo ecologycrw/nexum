@@ -1,6 +1,5 @@
 #include "ViewerApp.hpp"
 
-#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
@@ -18,7 +17,6 @@
 #include "Nexum/Platform/UserFolder.hpp"
 #include "Nexum/Platform/Wait.hpp"
 #include "Nexum/Render/FrameStats.hpp"
-#include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/SceneList.hpp"
 
 namespace mu::app {
@@ -64,24 +62,6 @@ constexpr std::string_view kUserProgram = "MuClient";
         return std::nullopt;
     }
     return std::move(*folder);
-}
-
-// The counts of a frame without those of the overlay of the tools, as the overlay pass counts each command
-// (render::FrameStats): one draw, and a triangle for each three of its indices, for a command with indices.
-// The tools cut every command to the target, so the pass draws them all, unless the window changed its size
-// between the frame of the tools and the drawing, when the counts of the model may come out a little low.
-[[nodiscard]] render::FrameStats WithoutTools(render::FrameStats frame,
-                                              const render::OverlayList& overlay) noexcept {
-    constexpr std::uint32_t kCornersPerTriangle = 3;
-    for (const render::OverlayCommand& command : overlay.Commands()) {
-        if (command.indexCount == 0) {
-            continue;
-        }
-        const std::uint64_t triangles = command.indexCount / kCornersPerTriangle;
-        frame.draws -= std::min<std::uint32_t>(frame.draws, 1);
-        frame.triangles -= std::min(frame.triangles, triangles);
-    }
-    return frame;
 }
 
 } // namespace
@@ -179,7 +159,8 @@ core::Result<void> ViewerApp::Start(const ClientOptions& options) {
         std::make_unique<nexum::assets::ModelLoader>(*m_workers, *m_vfs, m_parts.meshes, m_parts.textures);
     m_viewer =
         viewer::ModelViewer::Start(*m_workers, *m_loader, options.textureFolders, *m_log, m_clock.Elapsed());
-    m_tools = std::make_unique<viewer::ViewerTools>(*m_viewer, *m_workers, *m_vfs, m_parts.textures, *m_log);
+    m_tools =
+        std::make_unique<viewer::ViewerTools>(*m_viewer, *m_workers, m_vfs.get(), m_parts.textures, *m_log);
     m_toolsFolder = ToolsFolder(options, *m_log);
     if (m_toolsFolder) {
         m_tools->Shell().ReadLayout(*m_toolsFolder);
@@ -260,7 +241,7 @@ core::Result<render::FrameOutcome> ViewerApp::Present() {
     render::WarnAboutSamplers(stats, *m_log);
     if (*shown == render::FrameOutcome::Shown && !m_modelDrawn && m_viewer->ModelShown()) {
         m_modelDrawn = true;
-        const render::FrameStats model = WithoutTools(stats, m_tools->Overlay());
+        const render::FrameStats model = viewer::WithoutTools(stats, m_tools->Overlay());
         m_log->Info(kViewer, "the first frame of the model drew " + std::to_string(model.draws) +
                                  " meshes with " + std::to_string(model.triangles) + " triangles");
     }

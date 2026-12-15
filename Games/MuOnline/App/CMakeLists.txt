@@ -325,6 +325,21 @@ if(NEXUM_AUTHORING)
     set_tests_properties(muclient_captures_a_model_of_the_cache
         muclient_capture_ends_without_the_gpu_for_a_model_not_in_the_cache PROPERTIES
         FIXTURES_REQUIRED muclient_viewer_cache)
+    # [0005-CA-15]
+    # With --tools, the capture draws the proof scene of the viewer with the tools of the viewer over it, without a
+    # cache, and the visual proof of tests/visual compares it with the approved image.
+    set(capture_tools_patterns
+        "viewer: the list of models is empty: no cache is open"
+        "viewer: the capture of the model proof/puppet drew 3 meshes with 26 triangles, at tick 10 with alpha 0\\.5, and the tools over it drew [0-9]+ commands"
+        "client: wrote the proof scene of the model viewer with its tools to .*viewer-tools\\.png")
+    muclient_add_run_test(muclient_captures_the_proof_scene_with_the_tools
+        "--capture;${capture_viewer_dir}/viewer-tools.png;--authoring;--tools" 0 "${capture_tools_patterns}"
+        ABSENT "[error];checkerboard")
+    muclient_add_run_test(muclient_tools_come_with_a_capture "--authoring;--cache;${viewer_cache};--tools" 2
+        "--tools draws the tools over the proof scene of the viewer in a capture, so it comes with --capture;Usage: MuClient")
+    muclient_add_run_test(muclient_capture_with_the_tools_comes_without_a_model
+        "--capture;${capture_viewer_dir}/tools-model.png;--authoring;--tools;--cache;${viewer_cache};--model;test/model" 2
+        "--tools draws the proof scene of the viewer, a model of its own, so it comes without --cache;Usage: MuClient")
     # The folder "missing" never exists.
     muclient_add_run_test(muclient_reports_a_capture_of_the_viewer_it_cannot_write
         "--capture;${capture_viewer_dir}/missing/viewer-proof.png;--authoring" 1
@@ -357,7 +372,7 @@ if(NEXUM_AUTHORING)
             ABSENT "Password of the account")
     endforeach()
 else()
-    foreach(option IN ITEMS authoring cache model textures user-folder)
+    foreach(option IN ITEMS authoring cache model textures user-folder tools)
         muclient_add_run_test(muclient_player_build_refuses_${option} "--${option};test/model" 2
             "--${option} exists only in the development build;Usage: MuClient")
     endforeach()

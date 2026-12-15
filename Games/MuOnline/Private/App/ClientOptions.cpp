@@ -39,10 +39,11 @@ constexpr std::string_view kCache = "--cache";
 constexpr std::string_view kModel = "--model";
 constexpr std::string_view kTextures = "--textures";
 constexpr std::string_view kUserFolder = "--user-folder";
+constexpr std::string_view kTools = "--tools";
 
 // The options the player build refuses (INV-19).
-constexpr std::array<std::string_view, 9> kDevelopmentOnly{
-    kCapture, kRecord, kServerVersion, kReplay, kAuthoring, kCache, kModel, kTextures, kUserFolder};
+constexpr std::array<std::string_view, 10> kDevelopmentOnly{
+    kCapture, kRecord, kServerVersion, kReplay, kAuthoring, kCache, kModel, kTextures, kUserFolder, kTools};
 
 constexpr std::string_view kDevelopmentUsage =
     "Usage: MuClient [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
@@ -52,16 +53,17 @@ constexpr std::string_view kDevelopmentUsage =
     "       MuClient --authoring --cache FOLDER [--model NAME] [--textures NAME]... [--frames N]\n"
     "                [--user-folder FOLDER] [--gpu-driver vulkan|direct3d12|metal]\n"
     "       MuClient --capture FILE.png [--gpu-driver vulkan|direct3d12|metal]\n"
-    "                [--authoring [--cache FOLDER --model NAME [--textures NAME]...]]\n"
+    "                [--authoring [--cache FOLDER --model NAME [--textures NAME]... | --tools]]\n"
     "       MuClient --version\n"
     "With --connect, the password of the account is typed in the terminal, and it does not show.\n"
     "With --authoring, NAME is a path in the cache without its first folder, such as monster/monster01 for\n"
     "the model and monster for the textures. Without --model, the viewer opens without a model; without\n"
     "--textures, the textures of each model are looked for in the folder of the model. The arrangement of\n"
     "the windows of the tools is kept in the user folder of MuClient, or in the FOLDER of --user-folder.\n"
-    "With --capture, one scene is drawn without a window into FILE.png: the test card, or with --authoring "
-    "the\n"
-    "proof scene of the model viewer, or the model of --model as the viewer starts showing it.\n";
+    "With --capture, one scene is drawn without a window into FILE.png: the test card, or with --authoring\n"
+    "the proof scene of the model viewer, with --tools under the tools of the viewer, or the model of "
+    "--model\n"
+    "as the viewer starts showing it.\n";
 constexpr std::string_view kPlayerUsage =
     "Usage: MuClient [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--connect HOST:PORT --account NAME [--server ID] [--character NAME]\n"
@@ -289,8 +291,19 @@ constexpr std::array<ValueOption, 15> kValueOptions{{
     {.name = kUserFolder, .read = ReadUserFolder},
 }};
 
-// The option of this build with this name, before its value is read: null for --authoring, the only option
-// that takes no value.
+// An option that takes no value, and the field it sets.
+struct FlagOption {
+    std::string_view name;
+    bool ClientOptions::* field;
+};
+
+constexpr std::array<FlagOption, 2> kFlagOptions{{
+    {.name = kAuthoring, .field = &ClientOptions::authoring},
+    {.name = kTools, .field = &ClientOptions::tools},
+}};
+
+// The option of this build with this name, before its value is read: null for an option that takes no value
+// (kFlagOptions).
 [[nodiscard]] core::Result<const ValueOption*> FindOption(std::string_view option, BuildKind build) {
     if (option == kVersion) {
         return core::MakeError("--version comes alone, without other options");
@@ -298,7 +311,7 @@ constexpr std::array<ValueOption, 15> kValueOptions{{
     if (build == BuildKind::Player && std::ranges::find(kDevelopmentOnly, option) != kDevelopmentOnly.end()) {
         return core::MakeError(std::string(option) + " exists only in the development build");
     }
-    if (option == kAuthoring) {
+    if (std::ranges::find(kFlagOptions, option, &FlagOption::name) != kFlagOptions.end()) {
         return static_cast<const ValueOption*>(nullptr);
     }
     const auto known = std::ranges::find(kValueOptions, option, &ValueOption::name);
@@ -332,15 +345,40 @@ constexpr std::array<ValueOption, 15> kValueOptions{{
     return {};
 }
 
+// The proof scene of the viewer with its tools (CA-15 of slice 5): the window always shows the tools, and the
+// puppet of the proof scene needs no cache.
+[[nodiscard]] core::Result<void> CheckTools(const ClientOptions& options) {
+    if (!options.capturePath) {
+        return core::MakeError(
+            "--tools draws the tools over the proof scene of the viewer in a capture, so it "
+            "comes with --capture; the window always shows them");
+    }
+    const std::array<std::pair<bool, std::string_view>, 3> cacheOptions{{
+        {options.cachePath.has_value(), kCache},
+        {options.model.has_value(), kModel},
+        {!options.textureFolders.empty(), kTextures},
+    }};
+    for (const auto& [given, name] : cacheOptions) {
+        if (given) {
+            return core::MakeError(
+                "--tools draws the proof scene of the viewer, a model of its own, so it comes "
+                "without " +
+                std::string(name));
+        }
+    }
+    return {};
+}
+
 // The model viewer reads only the cache, without a server, and draws in a window, or into the file of
 // --capture. The network of the authoring mode arrives with the second part of M2.
 [[nodiscard]] core::Result<void> CheckAuthoring(const ClientOptions& options) {
     if (!options.authoring) {
-        const std::array<std::pair<bool, std::string_view>, 4> viewerOptions{{
+        const std::array<std::pair<bool, std::string_view>, 5> viewerOptions{{
             {options.cachePath.has_value(), kCache},
             {options.model.has_value(), kModel},
             {!options.textureFolders.empty(), kTextures},
             {options.userFolder.has_value(), kUserFolder},
+            {options.tools, kTools},
         }};
         for (const auto& [given, name] : viewerOptions) {
             if (given) {
@@ -365,6 +403,9 @@ constexpr std::array<ValueOption, 15> kValueOptions{{
         return core::MakeError(
             "--capture draws one scene without a window, which keeps no arrangement, so it comes without " +
             std::string(kUserFolder));
+    }
+    if (options.tools) {
+        return CheckTools(options);
     }
     // Without a model of the cache, the capture draws the proof scene of the viewer, a model of its own
     // (CA-18 of slice 4).
@@ -441,10 +482,11 @@ core::Result<ClientOptions> ParseClientOptions(std::span<const std::string_view>
             return tl::unexpected(option.error());
         }
         if (*option == nullptr) {
-            if (options.authoring) {
+            bool& flag = options.*(std::ranges::find(kFlagOptions, name, &FlagOption::name)->field);
+            if (flag) {
                 return tl::unexpected(GivenTwice(name));
             }
-            options.authoring = true;
+            flag = true;
             continue;
         }
         if (index + 1 == given.size()) {

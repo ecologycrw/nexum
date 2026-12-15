@@ -74,7 +74,7 @@ struct ViewerShell {
     ViewerShell(std::vector<viewer_test_cache::CacheFile> files, nexum::platform::PixelSize shellTarget)
         : setup(viewer_setup::MakeSetupOf<nexum::test_support::MemoryLogSink>(
               std::move(files), std::chrono::milliseconds{0}, {})),
-          list(std::make_unique<mu::viewer::ModelList>(*setup->workers, setup->vfs, setup->log)),
+          list(std::make_unique<mu::viewer::ModelList>(*setup->workers, &setup->vfs, setup->log)),
           shell(setup->log), target(shellTarget) {}
 
     ViewerShell(const ViewerShell&) = delete;

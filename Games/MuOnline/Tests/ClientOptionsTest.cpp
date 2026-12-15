@@ -4,6 +4,7 @@
 #include <initializer_list>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "Mu/App/ClientOptions.hpp"
@@ -536,7 +537,7 @@ TEST_CASE(
           "--capture exists only in the development build");
 
     const std::string_view development = ClientUsage(BuildKind::Development);
-    CHECK(development.find("[--authoring [--cache FOLDER --model NAME [--textures NAME]...]]") !=
+    CHECK(development.find("[--authoring [--cache FOLDER --model NAME [--textures NAME]... | --tools]]") !=
           std::string_view::npos);
 }
 
@@ -587,4 +588,54 @@ TEST_CASE(
     CHECK(ErrorOf(MakeSessionOptions(*options, "")) == "the password is empty");
     CHECK(ErrorOf(MakeSessionOptions(ClientOptions{}, "test0")) ==
           "the way to the world needs --connect and --account");
+}
+
+TEST_CASE(
+    "[0005-CA-15] --tools captures the proof scene of the viewer with the tools of the viewer over it") {
+    const auto tools = Parse({"--capture", "shell.png", "--authoring", "--tools"});
+    REQUIRE(tools.has_value());
+    CHECK(tools->tools);
+    CHECK(tools->authoring);
+    CHECK(tools->capturePath == "shell.png");
+    CHECK_FALSE(tools->cachePath.has_value());
+    CHECK_FALSE(tools->model.has_value());
+    // In any order, and without it, the capture of the viewer as in slice 4.
+    CHECK(Parse({"--tools", "--authoring", "--capture", "shell.png"}).has_value());
+    const auto without = Parse({"--capture", "viewer.png", "--authoring"});
+    REQUIRE(without.has_value());
+    CHECK_FALSE(without->tools);
+    CHECK_FALSE(Parse({})->tools);
+}
+
+TEST_CASE(
+    "[0005-CA-15] --tools comes with --authoring and --capture, once, and without a model of the cache") {
+    CHECK(ErrorOf(Parse({"--capture", "a.png", "--tools"})) ==
+          "--tools comes with --authoring, the model viewer");
+    CHECK(ErrorOf(Parse({"--tools"})) == "--tools comes with --authoring, the model viewer");
+    // The window always shows the tools.
+    CHECK(ErrorOf(Parse({"--authoring", "--cache", "c", "--tools"})) ==
+          "--tools draws the tools over the proof scene of the viewer in a capture, so it comes with "
+          "--capture; "
+          "the window always shows them");
+    const std::vector<std::pair<std::vector<std::string_view>, std::string_view>> cacheOptions{
+        {{"--cache", "c", "--model", "m"}, "--cache"},
+        {{"--model", "m"}, "--model"},
+        {{"--textures", "t"}, "--textures"},
+    };
+    for (const auto& [options, named] : cacheOptions) {
+        CAPTURE(named);
+        std::vector<std::string_view> arguments{"MuClient", "--capture", "a.png", "--authoring", "--tools"};
+        arguments.insert(arguments.end(), options.begin(), options.end());
+        CHECK(ErrorOf(ParseClientOptions(arguments, BuildKind::Development)) ==
+              "--tools draws the proof scene of the viewer, a model of its own, so it comes without " +
+                  std::string(named));
+    }
+    CHECK(ErrorOf(Parse({"--capture", "a.png", "--authoring", "--tools", "--tools"})) ==
+          "--tools was given twice");
+
+    CHECK(ErrorOf(Parse({"--capture", "a.png", "--authoring", "--tools"}, BuildKind::Player)) ==
+          "--capture exists only in the development build");
+    CHECK(ErrorOf(Parse({"--tools"}, BuildKind::Player)) == "--tools exists only in the development build");
+    CHECK(ClientUsage(BuildKind::Player).find("--tools") == std::string_view::npos);
+    CHECK(ClientUsage(BuildKind::Development).find("| --tools]") != std::string_view::npos);
 }

@@ -2,7 +2,9 @@
 // state and a clip of 4 keys, loaded through the VFS as a model of the cache; the frame it is drawn at, tick
 // 10 with α 0.5, between key 1 and key 2; and the image, 640 × 480 with the background around the puppet. The
 // comparison with the approved image is the visual proof, in tests/visual. A model that cannot be opened
-// ends the capture with the reason (CA-11 of slice 5, the decision of the owner in T19).
+// ends the capture with the reason (CA-11 of slice 5, the decision of the owner in T19). The capture with the
+// tools of the viewer over the proof scene is 1024 x 768, with the puppet in the center that the panels leave
+// free (CA-15 of slice 5).
 #include <doctest/doctest.h>
 
 #include <chrono>
@@ -223,4 +225,39 @@ TEST_CASE("[0005-CA-11] the capture of a model that cannot be opened ends with t
     REQUIRE_FALSE(image.has_value());
     CHECK(image.error().message ==
           "the model models/test/broken.nxmodel is not valid: " + parsed.error().message);
+}
+
+TEST_CASE("[0005-CA-15] the capture with the tools is 1024 x 768, with the panels around the puppet") {
+    const auto gpu = StartGpu();
+    auto image = mu::viewer::CaptureProofSceneWithTools(gpu->device, gpu->log);
+    REQUIRE_MESSAGE(image.has_value(), (image ? "" : image.error().message));
+    CHECK(image->Width() == mu::viewer::kToolsCaptureSize.width);
+    CHECK(image->Height() == mu::viewer::kToolsCaptureSize.height);
+    CHECK(image->Width() == 1024);
+    CHECK(image->Height() == 768);
+
+    // The menu and the panels cover the corners, and the scene shows only in the free center: near its top
+    // left corner, the background, and in its middle, the body of the puppet.
+    for (const auto& [x, y] :
+         {std::pair<std::uint32_t, std::uint32_t>{0, 0}, {1023, 0}, {0, 767}, {1023, 767}, {512, 700}}) {
+        CAPTURE(x);
+        CAPTURE(y);
+        CHECK(image->At(x, y) != mu::viewer::kBackground);
+    }
+    CHECK(image->At(230, 60) == mu::viewer::kBackground);
+    CHECK(image->At(800, 490) == mu::viewer::kBackground);
+    CHECK(image->At(512, 265) != mu::viewer::kBackground);
+
+    // The puppet drawn as in slice 4, and the tools over it.
+    const std::string drawn =
+        "the capture of the model proof/puppet drew 3 meshes with 26 triangles, at tick 10 "
+        "with alpha 0.5, and the tools over it drew ";
+    bool found = false;
+    bool noCache = false;
+    for (const auto& entry : gpu->sink.Entries()) {
+        found = found || entry.message.starts_with(drawn);
+        noCache = noCache || entry.message == "the list of models is empty: no cache is open";
+    }
+    CHECK(found);
+    CHECK(noCache);
 }

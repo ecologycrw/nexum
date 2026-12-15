@@ -1,5 +1,7 @@
 #include "Mu/Viewer/ViewerTools.hpp"
 
+#include <algorithm>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -16,6 +18,7 @@ namespace mu::viewer {
 
 namespace authoring = nexum::authoring;
 namespace core = nexum::core;
+namespace render = nexum::render;
 
 namespace {
 
@@ -39,13 +42,14 @@ template <typename Made>
 
 } // namespace
 
-ViewerTools::ViewerTools(ModelViewer& viewer, nexum::jobs::JobSystem& jobs, const nexum::assets::Vfs& vfs,
+ViewerTools::ViewerTools(ModelViewer& viewer, nexum::jobs::JobSystem& jobs, const nexum::assets::Vfs* cache,
                          nexum::render::TextureStore& textures, nexum::debug::Logger& log)
-    : m_viewer(&viewer), m_textures(&textures), m_list(jobs, vfs, log), m_shell(log) {
+    : m_viewer(&viewer), m_textures(&textures), m_list(jobs, cache, log), m_shell(log) {
     // The first kind brings the Inspector, which the panels need for their choices.
     auto modelInspector = std::make_unique<ModelInspector>(viewer, textures);
     m_modelInspector = modelInspector.get();
     const authoring::SelectionKind modelKind = AddKind(m_shell, kModelKindTitle, std::move(modelInspector));
+    m_modelKind = modelKind;
     const authoring::SelectionKind animationKind =
         AddKind(m_shell, kAnimationKindTitle, std::make_unique<AnimationInspector>(viewer));
     m_models = AddPanel(m_shell, ModelsPanel::kEntry,
@@ -83,6 +87,23 @@ core::Result<void> ViewerTools::FollowTextInput(nexum::platform::Window& window)
     }
     m_textAsked = wanted;
     return wanted ? window.StartTextInput() : window.StopTextInput();
+}
+
+void ViewerTools::ChooseModelOfViewer() noexcept {
+    m_shell.Choice().Choose(*m_modelKind, kNotListed);
+}
+
+render::FrameStats WithoutTools(render::FrameStats frame, const render::OverlayList& overlay) noexcept {
+    constexpr std::uint32_t kCornersPerTriangle = 3;
+    for (const render::OverlayCommand& command : overlay.Commands()) {
+        if (command.indexCount == 0) {
+            continue;
+        }
+        const std::uint64_t triangles = command.indexCount / kCornersPerTriangle;
+        frame.draws -= std::min<std::uint32_t>(frame.draws, 1);
+        frame.triangles -= std::min(frame.triangles, triangles);
+    }
+    return frame;
 }
 
 } // namespace mu::viewer

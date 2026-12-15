@@ -8,7 +8,9 @@
 // the tests run the same tools without a window.
 
 #include <cstdint>
+#include <limits>
 #include <memory>
+#include <optional>
 
 #include "Mu/Viewer/AnimationsPanel.hpp"
 #include "Mu/Viewer/ControlsPanel.hpp"
@@ -17,12 +19,14 @@
 #include "Mu/Viewer/ModelViewer.hpp"
 #include "Mu/Viewer/ModelsPanel.hpp"
 #include "Nexum/Assets/Vfs.hpp"
+#include "Nexum/Authoring/Selection.hpp"
 #include "Nexum/Authoring/ToolShell.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Jobs/JobSystem.hpp"
 #include "Nexum/Platform/Application.hpp"
 #include "Nexum/Platform/Window.hpp"
+#include "Nexum/Render/FrameStats.hpp"
 #include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/TextureStore.hpp"
 #include "Nexum/Time/Seconds.hpp"
@@ -39,12 +43,14 @@ public:
 
     // Makes the shell, with the kind of a model and its inspector, which brings the Inspector panel, the kind
     // of a clip and its inspector, and the panels Models, Animations and Controls, in that order in the Tools
-    // menu; and the list of the models of `vfs`, which a worker of `jobs` reads. The shell writes its mark in
-    // `log` (CA-03 of slice 5). The panels open in the default arrangement: Models and Animations in tabs on
-    // the left, the Inspector on the right and Controls at the bottom. `viewer`, `jobs`, `vfs`, `textures`,
-    // the store where the loader of the viewer sends the textures and where ImGui sends its own, and `log`
-    // must outlive the tools, and the job system must stop before the VFS goes (ModelList).
-    ViewerTools(ModelViewer& viewer, nexum::jobs::JobSystem& jobs, const nexum::assets::Vfs& vfs,
+    // menu; and the list of the models of `cache`, which a worker of `jobs` reads, or, without a cache
+    // (null), as in the capture of the proof scene with the tools, a list that says no cache is open (CA-15
+    // of slice 5). The shell writes its mark in `log` (CA-03 of slice 5). The panels open in the default
+    // arrangement: Models and Animations in tabs on the left, the Inspector on the right and Controls at the
+    // bottom. `viewer`, `jobs`, the cache, `textures`, the store where the loader of the viewer sends the
+    // textures and where ImGui sends its own, and `log` must outlive the tools, and the job system must stop
+    // before the cache goes (ModelList).
+    ViewerTools(ModelViewer& viewer, nexum::jobs::JobSystem& jobs, const nexum::assets::Vfs* cache,
                 nexum::render::TextureStore& textures, nexum::debug::Logger& log);
 
     ViewerTools(const ViewerTools&) = delete;
@@ -84,6 +90,14 @@ public:
     // the field changes again.
     [[nodiscard]] nexum::core::Result<void> FollowTextInput(nexum::platform::Window& window);
 
+    // Chooses the model of the viewer for the Inspector, as a click on its line of the panel Models does, but
+    // for a model that is in no list, such as the puppet of the proof scene (CA-15 of slice 5): the inspector
+    // of a model shows the model of the viewer, whatever the value of the choice (ModelInspector), and the
+    // value is kNotListed.
+    void ChooseModelOfViewer() noexcept;
+    // The value of the choice of a model that is in no list: no place of a list.
+    static constexpr std::uint64_t kNotListed = std::numeric_limits<std::uint64_t>::max();
+
     // The shell, for its arrangement: read (ReadLayout) before the first frame, and written (WriteLayout)
     // after the last.
     [[nodiscard]] nexum::authoring::ToolShell& Shell() noexcept { return m_shell; }
@@ -102,6 +116,8 @@ private:
     // The panels point to the list, so it goes after the shell.
     ModelList m_list;
     nexum::authoring::ToolShell m_shell;
+    // The kind of a model in the shell, added in the constructor.
+    std::optional<nexum::authoring::SelectionKind> m_modelKind;
     // The inspector of a model and the panels, which the shell owns.
     ModelInspector* m_modelInspector = nullptr;
     ModelsPanel* m_models = nullptr;
@@ -111,5 +127,13 @@ private:
     // Whether the last change asked of the window was to take text.
     bool m_textAsked = false;
 };
+
+// The counts of a frame of the viewer without those of the overlay of its tools, as the overlay pass counts
+// each command (nexum::render::FrameStats): one draw, and a triangle for each three of its indices, for a
+// command with indices. The tools cut every command to the target, so the pass draws them all, unless the
+// target changed its size between the frame of the tools and the drawing, when the counts of the model may
+// come out a little low.
+[[nodiscard]] nexum::render::FrameStats WithoutTools(nexum::render::FrameStats frame,
+                                                     const nexum::render::OverlayList& overlay) noexcept;
 
 } // namespace mu::viewer

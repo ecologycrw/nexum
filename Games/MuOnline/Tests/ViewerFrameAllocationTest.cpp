@@ -562,7 +562,7 @@ TEST_CASE(
     auto target = nexum::render::OffscreenTarget::Create(setup->device, kWindowTarget);
     REQUIRE_MESSAGE(target.has_value(), (target ? "" : target.error().message));
     // The tools point to the viewer and give their textures back to its store, so they go before the setup.
-    auto tools = std::make_unique<ViewerTools>(*setup->viewer, *setup->workers, setup->vfs, setup->textures,
+    auto tools = std::make_unique<ViewerTools>(*setup->viewer, *setup->workers, &setup->vfs, setup->textures,
                                                setup->log);
     const auto opened = setup->viewer->Open(viewer_setup::kModelName);
     REQUIRE_MESSAGE(opened.has_value(), (opened ? "" : opened.error().message));

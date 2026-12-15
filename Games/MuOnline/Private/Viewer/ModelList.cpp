@@ -116,10 +116,15 @@ private:
 
 } // namespace
 
-ModelList::ModelList(nexum::jobs::JobSystem& jobs, const nexum::assets::Vfs& vfs, nexum::debug::Logger& log)
+ModelList::ModelList(nexum::jobs::JobSystem& jobs, const nexum::assets::Vfs* cache, nexum::debug::Logger& log)
     : m_shelf(std::make_shared<Shelf>()) {
     m_shelf->log = &log;
-    if (auto submitted = jobs.Submit(std::make_unique<ReadIndexJob>(vfs, m_shelf)); !submitted) {
+    if (cache == nullptr) {
+        log.Info(kViewerCategory, "the list of models is empty: no cache is open");
+        m_shelf->state = ModelListState::NoCache;
+        return;
+    }
+    if (auto submitted = jobs.Submit(std::make_unique<ReadIndexJob>(*cache, m_shelf)); !submitted) {
         m_shelf->Refuse("could not start reading " + std::string(nexum::assets::kCacheIndexName) + ": " +
                         submitted.error().message);
     }

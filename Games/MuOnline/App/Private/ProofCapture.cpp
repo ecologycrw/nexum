@@ -1,6 +1,7 @@
 #include "ProofCapture.hpp"
 
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -73,8 +74,10 @@ constexpr int kFailure = 1;
         .vfs = std::move(*cache), .name = *options.model, .textureFolders = options.textureFolders};
 }
 
+// Captures the model of `source`, or, without a source, the proof scene of the viewer with its tools
+// (--tools), which makes its own source.
 [[nodiscard]] core::Result<void> CaptureViewerToFile(const ClientOptions& options,
-                                                     const viewer::CaptureSource& source,
+                                                     const viewer::CaptureSource* source,
                                                      nexum::debug::Logger& log) {
     // Declared in this order so they end in the reverse one, as in CaptureToFile.
     const nexum::platform::SdlLogRoute sdlLog(log);
@@ -86,11 +89,21 @@ constexpr int kFailure = 1;
     if (!device) {
         return tl::unexpected(device.error());
     }
-    auto image = viewer::CaptureModel(*device, source, log);
+    auto image = source != nullptr ? viewer::CaptureModel(*device, *source, log)
+                                   : viewer::CaptureProofSceneWithTools(*device, log);
     if (!image) {
         return tl::unexpected(image.error());
     }
     return WriteCapture(*image, *options.capturePath);
+}
+
+// What the capture of the viewer draws, for the log.
+[[nodiscard]] std::string WhatIsCaptured(const ClientOptions& options) {
+    if (options.model) {
+        return "the model " + *options.model;
+    }
+    return options.tools ? "the proof scene of the model viewer with its tools"
+                         : "the proof scene of the model viewer";
 }
 
 } // namespace
@@ -106,16 +119,19 @@ int RunProofCapture(const ClientOptions& options, nexum::debug::Logger& log) {
 
 int RunViewerCapture(const ClientOptions& options, nexum::debug::Logger& log) {
     NEXUM_ASSERT(options.authoring && options.capturePath.has_value());
-    const std::string what =
-        options.model ? "the model " + *options.model : std::string("the proof scene of the model viewer");
+    const std::string what = WhatIsCaptured(options);
     // The cache is opened, and the model found, before the video starts: a model that is not there ends the
-    // client without starting the GPU.
-    auto source = SourceOfCapture(options, log);
-    if (!source) {
-        log.Error(kClient, source.error().message);
-        return kFailure;
+    // client without starting the GPU. The capture with the tools makes its own proof scene.
+    std::optional<viewer::CaptureSource> source;
+    if (!options.tools) {
+        auto found = SourceOfCapture(options, log);
+        if (!found) {
+            log.Error(kClient, found.error().message);
+            return kFailure;
+        }
+        source = std::move(*found);
     }
-    if (auto captured = CaptureViewerToFile(options, *source, log); !captured) {
+    if (auto captured = CaptureViewerToFile(options, source ? &*source : nullptr, log); !captured) {
         log.Error(kClient, "could not capture " + what + ": " + captured.error().message);
         return kFailure;
     }

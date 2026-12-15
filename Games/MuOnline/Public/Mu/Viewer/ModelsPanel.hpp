@@ -41,11 +41,11 @@ public:
                 nexum::authoring::SelectionKind modelKind);
 
     // Draws, from the top: the model that could not be opened, and why (ModelViewer::Failure); then, while
-    // the list is read, that it is read; without a list, why; and with it, the search, how many models it
-    // shows, and the line of each model it shows, marked for the model that the viewer opened last
-    // (ModelViewer::ModelName). Only the lines in sight are drawn. Typing in the search does what Search
-    // does, and a click on a line does what Choose does. After the first frame with the list, which makes
-    // room for its lines, a frame asks for no memory (INV-13).
+    // the list is read, that it is read; without a list, why, or that no cache is open (CA-15 of slice 5);
+    // and with it, the search, how many models it shows, and the line of each model it shows, marked for the
+    // model that the viewer opened last (ModelViewer::ModelName). Only the lines in sight are drawn. Typing
+    // in the search does what Search does, and a click on a line does what Choose does. After the first frame
+    // with the list, which makes room for its lines, a frame asks for no memory (INV-13).
     void Draw() override;
 
     // The commands of the panel, which the search and the clicks call.

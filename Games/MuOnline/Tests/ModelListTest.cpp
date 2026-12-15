@@ -9,6 +9,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
@@ -128,12 +129,21 @@ void WaitForTheList(const ModelList& list, nexum::jobs::JobSystem& workers) {
     REQUIRE(list.State() != ModelListState::Reading);
 }
 
-// A viewer of the tests with a list of its cache, and a shell with the kind of a model and the panel Models.
+// Whether the list of a fixture reads the cache of the viewer, or has no cache.
+enum class ListCache : std::uint8_t { Open, None };
+
+// A viewer of the tests with a list of its cache, or a list without a cache, and a shell with the kind of a
+// model and the panel Models.
 struct PanelFixture : viewer_shell::ViewerShell {
     std::optional<authoring::SelectionKind> modelKind;
     ModelsPanel* panel = nullptr;
 
-    explicit PanelFixture(std::vector<CacheFile> files) : ViewerShell(std::move(files), kShellTarget) {
+    explicit PanelFixture(std::vector<CacheFile> files, ListCache cache = ListCache::Open)
+        : ViewerShell(std::move(files), kShellTarget) {
+        if (cache == ListCache::None) {
+            // In place of the list of the cache, which may go before its job ends.
+            list = std::make_unique<ModelList>(*setup->workers, nullptr, setup->log);
+        }
         auto kind = shell.AddSelectionKind(mu::viewer::kModelKindTitle, nullptr);
         REQUIRE_MESSAGE(kind.has_value(), (kind ? "" : kind.error().message));
         modelKind = *kind;
@@ -181,7 +191,7 @@ TEST_CASE("[0005-CA-11] the list has the models of the index of the cache, read 
     REQUIRE_MESSAGE(workers.has_value(), (workers ? "" : workers.error().message));
 
     {
-        const ModelList list(**workers, vfs, log);
+        const ModelList list(**workers, &vfs, log);
         // The worker waits at the gate, and the main thread does not wait for it.
         for (int frame = 0; frame < 5; ++frame) {
             (*workers)->Poll();
@@ -210,7 +220,7 @@ TEST_CASE("[0005-CA-11] the list has the models of the index of the cache, read 
     }
 
     // The order is the one of the names, not the one of the sources of the index.
-    const ModelList list(**workers, many, log);
+    const ModelList list(**workers, &many, log);
     WaitForTheList(list, **workers);
     REQUIRE(list.Names().size() == 1000);
     CHECK(list.Names().front() == "many/000");
@@ -398,4 +408,25 @@ TEST_CASE("[0005-CA-11] the panel draws only the lines of the list in sight") {
     fixture.Frame();
     REQUIRE(fixture.panel->Shown().size() == 1);
     CHECK(fixture.panel->LinesDrawn() == 1);
+}
+
+TEST_CASE("[0005-CA-15] without a cache, the list has no model, and the panel says that no cache is open") {
+    PanelFixture fixture(TestCacheFiles(), ListCache::None);
+    CHECK(fixture.list->State() == ModelListState::NoCache);
+    CHECK(fixture.list->Names().empty());
+    CHECK(fixture.list->Refusal().empty());
+    CHECK(HasLine(fixture.setup->sink, LogLevel::Info, "the list of models is empty: no cache is open"));
+    fixture.Frames(viewer_shell::kSettledFrames);
+    CHECK(fixture.list->State() == ModelListState::NoCache);
+    const std::string shown = fixture.ShownText();
+    INFO("what ImGui shows:\n", shown);
+    CHECK(Shows(shown, "Nenhum cache aberto: a lista dos modelos vem do cache."));
+    CHECK_FALSE(Shows(shown, "Sem a lista dos modelos"));
+    CHECK_FALSE(Shows(shown, "Lendo"));
+    CHECK(fixture.panel->Shown().empty());
+
+    // Nothing to choose in the list.
+    fixture.panel->Choose(0);
+    CHECK(fixture.setup->viewer->ModelName().empty());
+    CHECK_FALSE(fixture.shell.Choice().Current().has_value());
 }

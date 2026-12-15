@@ -54,6 +54,9 @@ void ModelsPanel::Draw() {
     case ModelListState::Refused:
         ImGui::TextWrapped("Sem a lista dos modelos: %s", m_list->Refusal().c_str());
         break;
+    case ModelListState::NoCache:
+        ImGui::TextWrapped("Nenhum cache aberto: a lista dos modelos vem do cache.");
+        break;
     case ModelListState::Listed:
         DrawList();
         break;

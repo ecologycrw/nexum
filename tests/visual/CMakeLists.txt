@@ -34,4 +34,10 @@ if(NEXUM_AUTHORING)
     # gave 5 pixels another texel where two texels meet (TD-0056, P-0008).
     visual_proof_add_scene(visual_proof_0004_model_viewer 0004-model-viewer.png 1 PIXELS_BEYOND 30
         ARGUMENTS --authoring)
+    # [0005-CA-15]
+    # CA-15 of specs/0005-imgui/spec.md: the same puppet with the tools of the viewer over it, in 1024 x 768, in the
+    # default arrangement and framed in the center that the panels leave free (the decision of the owner in T24), at
+    # most 1 level per channel and no pixel beyond.
+    visual_proof_add_scene(visual_proof_0005_authoring_shell 0005-authoring-shell.png 1
+        ARGUMENTS --authoring --tools)
 endif()

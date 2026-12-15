@@ -106,7 +106,7 @@ struct ToolsFixture {
 
     ToolsFixture()
         : setup(viewer_setup::MakeSetupOf<MemoryLogSink>(TestCacheFiles(), std::chrono::milliseconds{0}, {})),
-          tools(std::make_unique<ViewerTools>(*setup->viewer, *setup->workers, setup->vfs, setup->textures,
+          tools(std::make_unique<ViewerTools>(*setup->viewer, *setup->workers, &setup->vfs, setup->textures,
                                               setup->log)) {}
 
     [[nodiscard]] mu::viewer::ModelViewer& Viewer() const { return *setup->viewer; }

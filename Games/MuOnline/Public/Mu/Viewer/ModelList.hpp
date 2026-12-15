@@ -25,17 +25,21 @@ enum class ModelListState : std::uint8_t {
     Listed,
     // The index could not be read, or it is not valid: the list has no name, and the reason says why.
     Refused,
+    // No cache is open, as in the capture of the proof scene of the viewer with its tools, whose puppet is in
+    // no cache (CA-15 of slice 5): the list has no name, and nothing is read.
+    NoCache,
 };
 
 class ModelList {
 public:
-    // Gives the reading of the index of `vfs` to a worker of `jobs`. The list is there once the job system
+    // Gives the reading of the index of `cache` to a worker of `jobs`. The list is there once the job system
     // completes the job, at a JobSystem::Poll of the main thread, such as the one of ModelViewer::Frame,
     // which then writes to `log` how many models the list has, or why it has none: the index is missing or
     // cannot be read, it is not valid, or the job system refused the job, which leaves the list Refused at
-    // once. The job system must stop before the VFS is destroyed, because a worker may still be reading it;
-    // the list itself may go before its job completes. `log` must outlive the job system.
-    ModelList(nexum::jobs::JobSystem& jobs, const nexum::assets::Vfs& vfs, nexum::debug::Logger& log);
+    // once. Without a cache (null), the list is NoCache at once, and says so in `log`. The job system must
+    // stop before the VFS of the cache is destroyed, because a worker may still be reading it; the list
+    // itself may go before its job completes. `log` must outlive the job system.
+    ModelList(nexum::jobs::JobSystem& jobs, const nexum::assets::Vfs* cache, nexum::debug::Logger& log);
     ModelList(const ModelList&) = delete;
     ModelList& operator=(const ModelList&) = delete;
     ModelList(ModelList&&) = delete;
