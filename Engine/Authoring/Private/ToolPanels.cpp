@@ -1,6 +1,8 @@
 #include "ToolPanels.hpp"
 
 #include <algorithm>
+#include <cmath>
+#include <cstdint>
 #include <string>
 #include <utility>
 
@@ -127,6 +129,7 @@ void ToolPanels::Draw() {
     ImGui::DockSpaceOverViewport(background, ImGui::GetMainViewport(),
                                  ImGuiDockNodeFlags_PassthruCentralNode |
                                      ImGuiDockNodeFlags_NoDockingOverCentralNode);
+    KeepSceneArea(background);
     DrawWindows();
 }
 
@@ -224,6 +227,22 @@ void ToolPanels::BuildDefaultArrangement(ImGuiID background) const {
         ImGui::DockBuilderDockWindow(slot.windowTitle.c_str(), sides.at(SideIndex(slot.side)));
     }
     ImGui::DockBuilderFinish(background);
+}
+
+// ImGui lays the background out when it is drawn (DockSpaceOverViewport), so its center is the one of this
+// frame: as large as the background under the menu without panels, and larger when a panel closes. The places
+// of the dock come in whole pixels.
+void ToolPanels::KeepSceneArea(ImGuiID background) {
+    const ImGuiDockNode* const center = ImGui::DockBuilderGetCentralNode(background);
+    if (center == nullptr) {
+        m_sceneArea.reset();
+        return;
+    }
+    const auto pixels = [](float value) { return static_cast<std::int32_t>(std::lround(value)); };
+    m_sceneArea = render::ClipRect{.x = pixels(center->Pos.x),
+                                   .y = pixels(center->Pos.y),
+                                   .width = pixels(center->Size.x),
+                                   .height = pixels(center->Size.y)};
 }
 
 void ToolPanels::DrawWindows() {

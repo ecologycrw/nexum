@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -11,6 +12,7 @@
 
 #include "Nexum/Authoring/Panel.hpp"
 #include "Nexum/Core/Result.hpp"
+#include "Nexum/Render/OverlayList.hpp"
 
 // The handler of a section of the settings of ImGui (imgui_internal.h).
 struct ImGuiSettingsHandler;
@@ -42,6 +44,10 @@ public:
     // background, it builds the default one first.
     void Draw();
 
+    // The center of the background in the last Draw, which no panel covers, in pixels of the target; nothing
+    // before the first Draw.
+    [[nodiscard]] const std::optional<render::ClipRect>& SceneArea() const noexcept { return m_sceneArea; }
+
 private:
     struct Slot {
         std::string name;
@@ -69,10 +75,12 @@ private:
 
     void DrawMenu();
     void BuildDefaultArrangement(ImGuiID background) const;
+    void KeepSceneArea(ImGuiID background);
     void DrawWindows();
 
     std::array<Slot, kCapacity> m_slots;
     std::size_t m_count = 0;
+    std::optional<render::ClipRect> m_sceneArea;
 };
 
 } // namespace nexum::authoring

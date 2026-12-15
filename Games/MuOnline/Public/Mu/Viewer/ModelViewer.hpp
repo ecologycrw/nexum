@@ -47,6 +47,7 @@
 #include "Nexum/Jobs/JobSystem.hpp"
 #include "Nexum/Platform/Application.hpp"
 #include "Nexum/Render/OffscreenTarget.hpp"
+#include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/SceneList.hpp"
 #include "Nexum/Time/MonotonicClock.hpp"
 #include "Nexum/Time/Seconds.hpp"
@@ -149,6 +150,15 @@ public:
     void SetLightOn(bool on) noexcept;
     // The camera back to where it started.
     void ResetCamera() noexcept;
+
+    // The part of the target, in pixels, where the scene is seen, such as the center that the panels of the
+    // tools leave free: the camera frames the model in it, and the drawing still fills the whole target (the
+    // decision of the owner in slice 5, T24). Nothing, as the viewer starts, is the whole target. Each frame
+    // cuts the area to its target, and an area with nothing inside the target is the whole target too.
+    void SetSceneArea(std::optional<nexum::render::ClipRect> area) noexcept { m_sceneArea = area; }
+    [[nodiscard]] const std::optional<nexum::render::ClipRect>& SceneArea() const noexcept {
+        return m_sceneArea;
+    }
 
     // What the last frame draws, for WindowTarget::PresentScene or OffscreenTarget::DrawScene.
     [[nodiscard]] const nexum::render::SceneList& Scene() const noexcept { return m_scene; }
@@ -271,6 +281,7 @@ private:
     std::vector<nexum::animation::PaletteBone> m_palette;
     std::vector<nexum::render::PaletteBone> m_sceneBones;
     std::optional<ViewerCamera> m_camera;
+    std::optional<nexum::render::ClipRect> m_sceneArea;
 
     std::size_t m_clip = 0;
     // The cursor of the last tick, and of the tick before it, which the drawing moves on by α (IV.10).

@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -251,6 +252,10 @@ void ToolShell::BeginFrame(platform::PixelSize targetSize, time::Seconds sincePr
 void ToolShell::DrawTools() {
     MakeCurrent(m_state->context.get());
     m_state->panels.Draw();
+}
+
+std::optional<render::ClipRect> ToolShell::SceneArea() const noexcept {
+    return m_state->panels.SceneArea();
 }
 
 void ToolShell::EndFrame() noexcept {

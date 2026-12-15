@@ -4,6 +4,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -166,6 +167,13 @@ public:
     // the side its entry gives. The panels draw their content here, so they may run the commands of the
     // program, between its ticks.
     void DrawTools();
+
+    // The center of the background with docking in the last frame that drew the tools, in pixels of the
+    // target: the part of the target under the menu that no panel covers, where the scene is seen, and where
+    // the program frames what it shows (the decision of the owner in slice 5, T24). It grows when a panel
+    // closes or moves away, and may be empty when the panels take every pixel. Nothing before a frame drew
+    // the tools.
+    [[nodiscard]] std::optional<render::ClipRect> SceneArea() const noexcept;
 
     // Ends the frame that BeginFrame started without drawing it: nothing is drawn, and ImGui keeps asking for
     // its textures.

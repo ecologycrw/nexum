@@ -9,8 +9,10 @@
 // the setup are in ViewerSetup.hpp, which the test of the frames of the viewer shares.
 #include <doctest/doctest.h>
 
+#include <array>
 #include <chrono>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -24,6 +26,7 @@
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Platform/Application.hpp"
 #include "Nexum/Render/OffscreenTarget.hpp"
+#include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "Nexum/Time/Seconds.hpp"
 #include "ViewerSetup.hpp"
@@ -693,4 +696,37 @@ TEST_CASE("[0005-CA-11] a model whose loading the workers refuse leaves the view
                   "models/test/model.nxmodel: the job system is stopping and starts no new job"));
     RunFrame(*setup, kOneTick);
     CHECK(setup->viewer->Scene().Draws().empty());
+}
+
+TEST_CASE(
+    "[0005-CA-15] the viewer frames the model in its scene area, cut to the target, or in the whole target") {
+    auto setup = MakeSetup(BytesOf(TestModel()));
+    WaitForTheModel(*setup);
+    REQUIRE(setup->viewer->Camera() != nullptr);
+    const mu::viewer::ViewerCamera& camera = *setup->viewer->Camera();
+    const core::Mat4 whole =
+        camera.ViewProjection(static_cast<float>(kTarget.width) / static_cast<float>(kTarget.height));
+    CHECK_FALSE(setup->viewer->SceneArea().has_value());
+    CHECK(setup->viewer->Scene().ViewProjection() == whole);
+
+    constexpr render::ClipRect kArea{.x = 10, .y = 4, .width = 30, .height = 20};
+    setup->viewer->SetSceneArea(kArea);
+    RunFrame(*setup, kNoTime);
+    CHECK(setup->viewer->Scene().ViewProjection() == camera.ViewProjection(kTarget, kArea));
+
+    // Only the part inside the target of the frame counts.
+    setup->viewer->SetSceneArea(render::ClipRect{.x = 40, .y = -8, .width = 100, .height = 30});
+    RunFrame(*setup, kNoTime);
+    CHECK(setup->viewer->Scene().ViewProjection() ==
+          camera.ViewProjection(kTarget, render::ClipRect{.x = 40, .y = 0, .width = 24, .height = 22}));
+
+    // An area with nothing inside the target, an empty one, and none at all are the whole target.
+    const std::array<std::optional<render::ClipRect>, 3> wholeTarget{
+        render::ClipRect{.x = 64, .y = 0, .width = 10, .height = 10},
+        render::ClipRect{.x = 5, .y = 5, .width = 0, .height = 10}, std::nullopt};
+    for (const std::optional<render::ClipRect>& area : wholeTarget) {
+        setup->viewer->SetSceneArea(area);
+        RunFrame(*setup, kNoTime);
+        CHECK(setup->viewer->Scene().ViewProjection() == whole);
+    }
 }

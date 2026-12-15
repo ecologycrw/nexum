@@ -7,6 +7,8 @@
 // the Nexum's own: the original has no viewer.
 
 #include "Nexum/Core/Math.hpp"
+#include "Nexum/Render/OffscreenTarget.hpp"
+#include "Nexum/Render/OverlayList.hpp"
 
 namespace mu::viewer {
 
@@ -54,6 +56,14 @@ public:
 
     // The view and then the perspective projection, for an image `aspect` times wider than it is tall.
     [[nodiscard]] nexum::core::Mat4 ViewProjection(float aspect) const noexcept;
+
+    // The view and the projection for the part `area` of an image of `target` pixels, such as the center
+    // that the panels of the tools leave free (the decision of the owner in slice 5, T24): the projection of
+    // an image of the size of the area, moved and squeezed into it, so the model is framed in the area as it
+    // would be in a whole image of that size. What falls outside the area is still drawn, around it. `area`
+    // must be inside the target and not empty.
+    [[nodiscard]] nexum::core::Mat4 ViewProjection(nexum::render::TargetSize target,
+                                                   nexum::render::ClipRect area) const noexcept;
 
 private:
     nexum::core::Vec3 m_center;

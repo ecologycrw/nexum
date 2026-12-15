@@ -1,6 +1,7 @@
 // The tools of the model viewer of slice 5 (CA-10), as MuClient runs them in its window: the shell of the
 // authoring tools over the screen of the viewer, with the Inspector and the panels Models, Animations and
-// Controls, and each event given to the shell first, and to the viewer only when the shell lets it through.
+// Controls, and each event given to the shell first, and to the viewer only when the shell lets it through;
+// and the model framed in the center that the panels leave free (CA-15, the decision of the owner in T24).
 // The viewer of the tests (ViewerSetup.hpp) reads the cache of the tests of the viewer (ViewerTestCache.hpp)
 // from memory and shows its model test/model; the shell draws into a target of the size of the scene of proof
 // of the slice, in the default arrangement. Each event is followed by a frame, the tools first and then the
@@ -27,6 +28,7 @@
 #include "Nexum/Platform/Application.hpp"
 #include "Nexum/Platform/Input.hpp"
 #include "Nexum/Platform/Window.hpp"
+#include "Nexum/Render/OffscreenTarget.hpp"
 #include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/TextureStore.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
@@ -109,11 +111,14 @@ struct ToolsFixture {
 
     [[nodiscard]] mu::viewer::ModelViewer& Viewer() const { return *setup->viewer; }
 
-    // A frame as MuClient runs it: the tools first, then the viewer, without ticks.
+    // A frame as MuClient runs it: the tools first, then the viewer, without ticks, into the same target.
     void Frame() {
         const core::Result<void> drawn = tools->Frame(kTarget, viewer_shell::kShellFrame);
         REQUIRE_MESSAGE(drawn.has_value(), (drawn ? "" : drawn.error().message));
-        viewer_setup::RunFrame(*setup, viewer_setup::kNoTime);
+        const core::Result<void> framed =
+            setup->viewer->Frame(viewer_setup::kNoTime, viewer_setup::kNoTime,
+                                 nexum::render::TargetSize{.width = kTarget.width, .height = kTarget.height});
+        REQUIRE_MESSAGE(framed.has_value(), (framed ? "" : framed.error().message));
     }
 
     // Gives an event to the tools, as MuClient gives them each input of its window, then a frame, in which
@@ -287,4 +292,27 @@ TEST_CASE("[0005-CA-10] with the search of the panel Models active, the keys typ
     fixture.Press(Key::E);
     CHECK(fixture.Viewer().End() == ClipEnd::Repeat);
     CHECK(fixture.Give(viewer_setup::KeyEvent(Key::Escape)) == ViewerAnswer::Close);
+}
+
+TEST_CASE(
+    "[0005-CA-15] with the panels open, the viewer frames the model in the center that no panel covers") {
+    ToolsFixture fixture;
+    fixture.ShowTheModel();
+    const std::optional<nexum::render::ClipRect> area = fixture.tools->Shell().SceneArea();
+    REQUIRE(area.has_value());
+    // Between the panels: away from the edges of the target, under the menu and above the bottom panel.
+    CHECK(area->x > 0);
+    CHECK(area->y > 0);
+    CHECK(area->x + area->width < static_cast<std::int32_t>(kTarget.width));
+    CHECK(area->y + area->height < static_cast<std::int32_t>(kTarget.height));
+    CHECK(fixture.Viewer().SceneArea() == area);
+
+    // The center of the model lands in the middle of the area, in pixels of the target.
+    const core::Vec3 middle = core::ProjectPoint(fixture.View(), fixture.Viewer().Camera()->Center());
+    const float column = (middle.x + 1.0F) * 0.5F * static_cast<float>(kTarget.width);
+    const float row = (1.0F - middle.y) * 0.5F * static_cast<float>(kTarget.height);
+    CHECK(column == doctest::Approx(static_cast<float>(area->x) + (static_cast<float>(area->width) / 2.0F))
+                        .epsilon(0.001));
+    CHECK(row == doctest::Approx(static_cast<float>(area->y) + (static_cast<float>(area->height) / 2.0F))
+                     .epsilon(0.001));
 }

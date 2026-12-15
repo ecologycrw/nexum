@@ -1,9 +1,11 @@
 // The panels of the shell of slice 5 (CA-07): neutral panels of the tests, with nothing of a game, added to
 // the shell, closed and opened by fake clicks on the lines of the Tools menu, and docked by the default
-// arrangement on the side each one declares. The tests give the shell the events that the platform would
-// send, and the panels read their windows with ImGui, through the single header of the module (ADR 0049).
+// arrangement on the side each one declares; and the area of the scene that they leave free (CA-15, the
+// decision of the owner in T24). The tests give the shell the events that the platform would send, and the
+// panels read their windows with ImGui, through the single header of the module (ADR 0049).
 #include <doctest/doctest.h>
 
+#include <cstdint>
 #include <string>
 #include <string_view>
 
@@ -303,4 +305,59 @@ TEST_CASE(
     CHECK(Click(fixture, center) == EventUse::Program);
     const Vec2 overBottom{bottom.corner.x + (bottom.size.x / 2.0F), bottom.corner.y + (bottom.size.y / 2.0F)};
     CHECK(Click(fixture, overBottom) == EventUse::Shell);
+}
+
+TEST_CASE("[0005-CA-15] the scene area is the center that no panel covers, and grows when a panel closes") {
+    ShellFixture fixture;
+    WindowSight left;
+    WindowSight right;
+    WindowSight bottom;
+    fixture.Add("Test Panel A", PanelSide::Left, left);
+    fixture.Add("Test Panel B", PanelSide::Right, right);
+    fixture.Add("Test Panel C", PanelSide::Bottom, bottom);
+    CHECK_FALSE(fixture.shell.SceneArea().has_value());
+    const MenuPlaces places = MeasureMenu(fixture);
+    fixture.Frames(2);
+    REQUIRE(fixture.DrewLast(left));
+    REQUIRE(fixture.DrewLast(right));
+    REQUIRE(fixture.DrewLast(bottom));
+
+    // Under the menu, between the panels of the sides, and above the panel at the bottom, past the line that
+    // separates two places of the background, where the pointer resizes them.
+    const auto area = fixture.shell.SceneArea();
+    REQUIRE(area.has_value());
+    const auto edge = [](std::int32_t pixels) { return static_cast<float>(pixels); };
+    const float line = ImGui::GetStyle().DockingSeparatorSize;
+    CAPTURE(area->x);
+    CAPTURE(area->y);
+    CAPTURE(area->width);
+    CAPTURE(area->height);
+    CHECK(Near(edge(area->x), left.corner.x + left.size.x + line));
+    CHECK(Near(edge(area->x + area->width) + line, right.corner.x));
+    CHECK(Near(edge(area->y), places.barHeight));
+    CHECK(Near(edge(area->y + area->height) + line, bottom.corner.y));
+    CHECK(Near(edge(area->x), bottom.corner.x));
+    CHECK(Near(edge(area->width), bottom.size.x));
+
+    // Closed, the panel of the left gives its place to the area, which then starts at the edge of the target.
+    ChooseLine(fixture, places, 0);
+    fixture.Frame();
+    const auto wider = fixture.shell.SceneArea();
+    REQUIRE(wider.has_value());
+    CHECK(wider->x == 0);
+    CHECK(Near(edge(wider->x + wider->width) + line, right.corner.x));
+    CHECK(wider->y == area->y);
+    CHECK(wider->height == area->height);
+}
+
+TEST_CASE("[0005-CA-15] without panels, the scene area is the whole target under the menu") {
+    ShellFixture fixture;
+    const MenuPlaces places = MeasureMenu(fixture);
+    fixture.Frames(2);
+    const auto area = fixture.shell.SceneArea();
+    REQUIRE(area.has_value());
+    CHECK(area->x == 0);
+    CHECK(Near(static_cast<float>(area->y), places.barHeight));
+    CHECK(area->width == static_cast<std::int32_t>(kTarget.width));
+    CHECK(area->y + area->height == static_cast<std::int32_t>(kTarget.height));
 }

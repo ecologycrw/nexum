@@ -1,6 +1,7 @@
 #include "Mu/Viewer/ViewerTools.hpp"
 
 #include <memory>
+#include <optional>
 #include <string_view>
 #include <utility>
 
@@ -68,7 +69,11 @@ ViewerAnswer ViewerTools::OnEvent(const nexum::platform::Event& event) noexcept 
 core::Result<void> ViewerTools::Frame(nexum::platform::PixelSize target, nexum::time::Seconds sincePrevious) {
     m_shell.BeginFrame(target, sincePrevious);
     m_shell.DrawTools();
-    return m_shell.EndFrame(*m_textures, m_overlay);
+    core::Result<void> drawn = m_shell.EndFrame(*m_textures, m_overlay);
+    // The viewer frames the model in the center that no panel covers, or in the whole target when the frame
+    // draws no tools (the decision of the owner in slice 5, T24).
+    m_viewer->SetSceneArea(drawn ? m_shell.SceneArea() : std::nullopt);
+    return drawn;
 }
 
 core::Result<void> ViewerTools::FollowTextInput(nexum::platform::Window& window) {

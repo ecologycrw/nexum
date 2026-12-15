@@ -5,6 +5,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -106,6 +107,25 @@ void Hold(ModelBounds& bounds, bool& first, const core::Vec3& point) noexcept {
         }
     }
     return bounds;
+}
+
+// The part of `area` inside the target; nothing without an area, or when none of it is inside.
+[[nodiscard]] std::optional<render::ClipRect> CutToTarget(const std::optional<render::ClipRect>& area,
+                                                          render::TargetSize target) noexcept {
+    if (!area) {
+        return std::nullopt;
+    }
+    const std::int64_t left = std::max<std::int64_t>(area->x, 0);
+    const std::int64_t top = std::max<std::int64_t>(area->y, 0);
+    const std::int64_t right = std::min<std::int64_t>(std::int64_t{area->x} + area->width, target.width);
+    const std::int64_t bottom = std::min<std::int64_t>(std::int64_t{area->y} + area->height, target.height);
+    if (right <= left || bottom <= top) {
+        return std::nullopt;
+    }
+    return render::ClipRect{.x = static_cast<std::int32_t>(left),
+                            .y = static_cast<std::int32_t>(top),
+                            .width = static_cast<std::int32_t>(right - left),
+                            .height = static_cast<std::int32_t>(bottom - top)};
 }
 
 } // namespace
@@ -404,10 +424,14 @@ core::Result<void> ModelViewer::Draw(render::TargetSize target) {
     if (!m_model || !m_skeleton || !m_camera || !m_drawable) {
         return {};
     }
-    const float aspect = target.width == 0 || target.height == 0
-                             ? 1.0F
-                             : static_cast<float>(target.width) / static_cast<float>(target.height);
-    m_scene.SetViewProjection(m_camera->ViewProjection(aspect));
+    if (const std::optional<render::ClipRect> area = CutToTarget(m_sceneArea, target)) {
+        m_scene.SetViewProjection(m_camera->ViewProjection(target, *area));
+    } else {
+        const float aspect = target.width == 0 || target.height == 0
+                                 ? 1.0F
+                                 : static_cast<float>(target.width) / static_cast<float>(target.height);
+        m_scene.SetViewProjection(m_camera->ViewProjection(aspect));
+    }
     m_scene.SetLight(assets::kModelLight);
     const auto firstBone = AddPose(*m_skeleton, m_model->model.clips[m_clip]);
     if (!firstBone) {

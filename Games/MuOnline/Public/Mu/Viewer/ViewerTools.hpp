@@ -65,10 +65,11 @@ public:
     // A frame of the tools, at the first step of the frame of the viewer, before its loads and its ticks
     // (the plan of slice 5, "A ordem do quadro"): ImGui takes the events given since the frame before, the
     // panels draw, and may run the commands of the viewer, and the overlay of the tools is filled for the
-    // drawing (Overlay). `target` is the size in pixels of what the frame is drawn into, and `sincePrevious`
-    // the time since the frame before. Returns an error with the reason when the shell cannot fill the
-    // overlay (nexum::authoring::ToolShell::EndFrame), which is then empty, so the frame draws only the
-    // scene.
+    // drawing (Overlay). The viewer then frames its model in the center that no panel covers
+    // (ModelViewer::SetSceneArea, the decision of the owner in slice 5, T24). `target` is the size in pixels
+    // of what the frame is drawn into, and `sincePrevious` the time since the frame before. Returns an error
+    // with the reason when the shell cannot fill the overlay (nexum::authoring::ToolShell::EndFrame), which
+    // is then empty, so the frame draws only the scene, and the viewer frames its model in the whole target.
     [[nodiscard]] nexum::core::Result<void> Frame(nexum::platform::PixelSize target,
                                                   nexum::time::Seconds sincePrevious);
 

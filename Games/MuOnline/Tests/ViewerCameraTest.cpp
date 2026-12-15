@@ -1,12 +1,17 @@
 // The camera of the model viewer (CA-15 of slice 4): it starts looking at the front of the model, from −Y and
 // a little above, with Z up, and far enough for the whole model to fit; it turns, comes nearer and goes back.
+// Since slice 5, it frames the model in a part of the image too, the center between the panels of the tools
+// (CA-15 of slice 5, the decision of the owner in T24).
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <array>
 #include <cmath>
 
 #include "Mu/Viewer/ViewerCamera.hpp"
 #include "Nexum/Core/Math.hpp"
+#include "Nexum/Render/OffscreenTarget.hpp"
+#include "Nexum/Render/OverlayList.hpp"
 
 using mu::viewer::ModelBounds;
 using mu::viewer::ViewerCamera;
@@ -108,4 +113,44 @@ TEST_CASE("a camera of a model without vertices still sees its point") {
     CHECK(middle.x == doctest::Approx(0.0F).epsilon(0.0001));
     CHECK(middle.z >= 0.0F);
     CHECK(middle.z <= 1.0F);
+}
+
+TEST_CASE(
+    "[0005-CA-15] in a part of the image, the camera frames the model as in a whole image of that size") {
+    const ViewerCamera camera(kBounds);
+    constexpr nexum::render::TargetSize kImage{.width = 1000, .height = 500};
+    constexpr nexum::render::ClipRect kPart{.x = 600, .y = 100, .width = 300, .height = 200};
+    const Mat4 inPart = camera.ViewProjection(kImage, kPart);
+    const Mat4 alone = camera.ViewProjection(300.0F / 200.0F);
+
+    // Each corner of the model, and its center, lands on the pixel of the part where an image of the size of
+    // the part alone puts it, at the same depth. The pixels go down from the top, and the clip space goes up.
+    std::array<Vec3, 9> points{};
+    const std::array<Vec3, 8> corners = CornersOf(kBounds);
+    std::copy(corners.begin(), corners.end(), points.begin());
+    points.back() = camera.Center();
+    for (const Vec3& point : points) {
+        CAPTURE(point.x);
+        CAPTURE(point.y);
+        CAPTURE(point.z);
+        const Vec3 placed = nexum::core::ProjectPoint(inPart, point);
+        const Vec3 seen = nexum::core::ProjectPoint(alone, point);
+        CHECK((placed.x + 1.0F) * 500.0F == doctest::Approx(600.0F + ((seen.x + 1.0F) * 150.0F)));
+        CHECK((1.0F - placed.y) * 250.0F == doctest::Approx(100.0F + ((1.0F - seen.y) * 100.0F)));
+        CHECK(placed.z == doctest::Approx(seen.z));
+    }
+    // The center of the model in the middle of the part, the pixel (750, 200) of the image.
+    const Vec3 middle = nexum::core::ProjectPoint(inPart, camera.Center());
+    CHECK(middle.x == doctest::Approx(0.5F));
+    CHECK(middle.y == doctest::Approx(0.2F));
+
+    // The whole image as the part is the projection of the whole image.
+    const Mat4 whole =
+        camera.ViewProjection(kImage, nexum::render::ClipRect{.x = 0, .y = 0, .width = 1000, .height = 500});
+    const Mat4 before = camera.ViewProjection(2.0F);
+    for (int column = 0; column < 4; ++column) {
+        for (int row = 0; row < 4; ++row) {
+            CHECK(whole[column][row] == doctest::Approx(before[column][row]));
+        }
+    }
 }
