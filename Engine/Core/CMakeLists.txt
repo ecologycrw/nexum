@@ -8,6 +8,7 @@ nexum_add_library(nexum_core
         Private/Image.cpp
         Private/Rgba8.cpp
         Private/Sha256.cpp
+        Private/Utf8.cpp
         Private/Version.cpp
     PUBLIC_DEPS tl::expected glm::glm-header-only)
 

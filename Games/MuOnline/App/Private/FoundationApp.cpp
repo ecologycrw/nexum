@@ -235,6 +235,7 @@ AppStatus FoundationApp::OnEvent(const platform::Event& event) {
     case platform::EventKind::MouseButtonReleased:
     case platform::EventKind::PointerMoved:
     case platform::EventKind::WheelTurned:
+    case platform::EventKind::TextTyped:
         // The foundation screen takes no input.
         return AppStatus::Continue;
     }

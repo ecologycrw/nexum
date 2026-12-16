@@ -16,6 +16,7 @@
 
 using nexum::platform::ReadFileBytes;
 using nexum::platform::ReadFileStart;
+using nexum::platform::ReplaceFileBytes;
 using nexum::platform::WriteFileBytes;
 using nexum::test_support::Utf8;
 
@@ -34,6 +35,13 @@ std::array<std::byte, 256> EveryByte() {
         bytes.at(index) = static_cast<std::byte>(index);
     }
     return bytes;
+}
+
+// The new file that ReplaceFileBytes writes next to `file`.
+std::filesystem::path NewFileOf(const std::filesystem::path& file) {
+    std::filesystem::path fresh = file;
+    fresh += ".new";
+    return fresh;
 }
 
 // Writes the file with the C++ library, outside the code under test.
@@ -162,4 +170,63 @@ TEST_CASE("a file whose name has letters outside ASCII is written and read") {
     const auto read = ReadFileBytes(file, written.size());
     REQUIRE_MESSAGE(read.has_value(), (read ? "" : read.error().message));
     CHECK(std::ranges::equal(*read, written));
+}
+
+TEST_CASE("[0005-CA-08] replacing a file writes a new file next to it, which takes the place of the file") {
+    const std::filesystem::path file = FreshFolder("replace_through_new") / "bytes.bin";
+    // A file that is not there yet is created the same way.
+    REQUIRE(ReplaceFileBytes(file, EveryByte()).has_value());
+    CHECK_FALSE(std::filesystem::exists(NewFileOf(file)));
+    const std::array<std::byte, 3> second{std::byte{7}, std::byte{8}, std::byte{9}};
+    const auto replaced = ReplaceFileBytes(file, second);
+    REQUIRE_MESSAGE(replaced.has_value(), (replaced ? "" : replaced.error().message));
+
+    const auto read = ReadFileBytes(file, 1024);
+    REQUIRE_MESSAGE(read.has_value(), (read ? "" : read.error().message));
+    CHECK(std::ranges::equal(*read, second));
+    CHECK_FALSE(std::filesystem::exists(NewFileOf(file)));
+}
+
+TEST_CASE(
+    "[0005-CA-08] a new file that an interruption left next to the file is replaced at the next writing") {
+    const std::filesystem::path file = FreshFolder("left_new_file") / "bytes.bin";
+    WriteWithTheLibrary(file, 10);
+    WriteWithTheLibrary(NewFileOf(file), 5000);
+
+    const auto replaced = ReplaceFileBytes(file, EveryByte());
+    REQUIRE_MESSAGE(replaced.has_value(), (replaced ? "" : replaced.error().message));
+    const auto read = ReadFileBytes(file, 1024);
+    REQUIRE_MESSAGE(read.has_value(), (read ? "" : read.error().message));
+    CHECK(std::ranges::equal(*read, EveryByte()));
+    CHECK_FALSE(std::filesystem::exists(NewFileOf(file)));
+}
+
+TEST_CASE(
+    "[0005-CA-08] a new file that cannot take the place of the file is removed, and the place stays as it "
+    "was") {
+    // A folder with a file inside is in the place of the file: the new file cannot take it on any system.
+    const std::filesystem::path file = FreshFolder("place_taken") / "bytes.bin";
+    std::filesystem::create_directories(file);
+    WriteWithTheLibrary(file / "inside.txt", 3);
+
+    const auto replaced = ReplaceFileBytes(file, EveryByte());
+    REQUIRE_FALSE(replaced.has_value());
+    MESSAGE(replaced.error().message);
+    CHECK(replaced.error().message.starts_with("could not put the file " + Utf8(NewFileOf(file)) +
+                                               " in the place of " + Utf8(file) + ": "));
+    CHECK(std::filesystem::is_directory(file));
+    CHECK(std::filesystem::exists(file / "inside.txt"));
+    CHECK_FALSE(std::filesystem::exists(NewFileOf(file)));
+}
+
+TEST_CASE(
+    "[0005-CA-08] replacing a file in a folder that does not exist gives an error with the path of the new "
+    "file") {
+    const std::filesystem::path file = FreshFolder("replace_no_folder") / "missing" / "bytes.bin";
+    const auto replaced = ReplaceFileBytes(file, EveryByte());
+    REQUIRE_FALSE(replaced.has_value());
+    MESSAGE(replaced.error().message);
+    CHECK(replaced.error().message.starts_with("could not write the file " + Utf8(NewFileOf(file)) + ": "));
+    CHECK_FALSE(std::filesystem::exists(file));
+    CHECK_FALSE(std::filesystem::exists(NewFileOf(file)));
 }

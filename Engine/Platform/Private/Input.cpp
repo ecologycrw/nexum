@@ -351,6 +351,8 @@ core::Result<SDL_Event> ToSdlInput(const Event& event) {
     case EventKind::WindowMinimized:
     case EventKind::WindowRestored:
     case EventKind::WindowCloseRequested:
+    // The typed text goes by SendSyntheticText, with a copy of the text that the event of SDL points to.
+    case EventKind::TextTyped:
         break;
     }
     return core::MakeError(

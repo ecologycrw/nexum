@@ -253,15 +253,18 @@ class RealTermsTests(TempRepositoryTest):
                                   f"not even written in binary ({written}); a use with another meaning needs an "
                                   f"exception in {terms_check.EXCEPTIONS_FILE} (INV-03, INV-08)"])
 
-    def test_the_real_exceptions_are_todays_five_uses_each_with_a_reason(self) -> None:
-        """[0004-CA-01] The list starts with the five uses of slice 3, all in the engine (P-0031)."""
+    def test_the_real_exceptions_are_todays_three_uses_each_with_a_reason(self) -> None:
+        """[0004-CA-01] The list has today's three uses, all in the tests of the engine (P-0031).
+
+        Slice 3 started it with five; the two of Engine/Assets/Private/Text.cpp left in slice 5, when the texts of
+        the cache started checking UTF-8 with Engine/Core and the control characters by their number.
+        """
         real = support_root() / terms_check.EXCEPTIONS_FILE
         terms, _ = terms_check.load_terms(support_root())
         exceptions, problems = terms_check.load_exceptions(real.read_text(encoding="utf-8"), terms)
         self.assertEqual(problems, [])
         self.assertEqual(sorted((exception.path, exception.term) for exception in exceptions),
-                         [("Engine/Assets/Private/Text.cpp", "0xc2"), ("Engine/Assets/Private/Text.cpp", "0xc2"),
-                          ("Engine/Assets/Tests/CacheIndexTest.cpp", "0xc4"),
+                         [("Engine/Assets/Tests/CacheIndexTest.cpp", "0xc4"),
                           ("Engine/Assets/Tests/ModelTest.cpp", "0xc2"), ("Engine/Assets/Tests/ModelTest.cpp", "0xc3")])
         self.assertTrue(all(exception.reason for exception in exceptions))
 

@@ -13,6 +13,10 @@
 // with holes, through which its back face shows, in a color of its own, and a border half transparent; and a
 // glow at the hand, added to what is behind it. The viewer starts the clip at 0.25 key per tick, so at tick
 // 10 with α 0.5 the frame is 2.625, and the pose blends key 1 and key 2, the keys in the middle of the clip.
+//
+// Since slice 5, MuClient --capture FILE --authoring --tools draws the proof scene with the tools of the
+// viewer over it (Mu/Viewer/ViewerTools.hpp), as the window shows them, in 1024 × 768 pixels (CA-15 of slice
+// 5).
 
 #include <cstdint>
 #include <memory>
@@ -31,8 +35,11 @@
 
 namespace mu::viewer {
 
-// The size of every capture of the viewer.
+// The size of a capture of the viewer without its tools.
 inline constexpr nexum::render::TargetSize kCaptureSize{.width = 640, .height = 480};
+// The size of the capture of the proof scene with the tools, where every control of the panel Controls fits
+// under the scene in the default arrangement.
+inline constexpr nexum::render::TargetSize kToolsCaptureSize{.width = 1024, .height = 768};
 
 // The tick a capture draws, and how far it is from it to the next one.
 inline constexpr std::uint64_t kCaptureTick = 10;
@@ -44,11 +51,11 @@ inline constexpr nexum::time::Seconds kCaptureLoadingPatience{60.0};
 // The name of the puppet of the proof scene, as the log and the title give it.
 inline constexpr std::string_view kProofPuppetName = "proof/puppet";
 
-// A model to capture: the VFS that has it, its path in the VFS, the name the log gives it, and the folders of
-// textures where the textures of its materials are looked for, in their order.
+// A model to capture: the VFS that has it, its name, which gives its path in the VFS as --model does
+// (mu::assets::ModelPathOf), and the folders of textures where the textures of its materials are looked for,
+// in their order, as ModelViewer::Start takes them: empty, the folder of the model.
 struct CaptureSource {
     std::unique_ptr<nexum::assets::Vfs> vfs;
-    std::string modelPath;
     std::string name;
     std::vector<std::string> textureFolders;
 };
@@ -68,5 +75,16 @@ struct CaptureSource {
 // kCaptureLoadingPatience, a model that the viewer cannot draw, and a failure of the GPU.
 [[nodiscard]] nexum::core::Result<nexum::core::Image>
 CaptureModel(nexum::render::GpuDevice& device, const CaptureSource& source, nexum::debug::Logger& log);
+
+// Draws the proof scene of the viewer (ProofSceneSource) as CaptureModel does, in kToolsCaptureSize, with the
+// tools of the viewer over the scene, as the window shows them in the default arrangement (CA-15 of slice 5):
+// the tools have no cache, so the panel Models says that none is open, and the puppet is chosen for the
+// Inspector, though it is in no list (ViewerTools::ChooseModelOfViewer). Each frame runs the tools and then
+// the viewer, as the window does; before the frames of RunToTheCapture, the tools draw a few frames without
+// ticks, which lay their panels out. The frames of the tools have no wall time either, and no pointer, so the
+// image is always the same. Writes to the log what CaptureModel writes, with the draws of the tools. Refuses
+// what CaptureModel refuses, and a frame of the tools that cannot fill its overlay.
+[[nodiscard]] nexum::core::Result<nexum::core::Image>
+CaptureProofSceneWithTools(nexum::render::GpuDevice& device, nexum::debug::Logger& log);
 
 } // namespace mu::viewer

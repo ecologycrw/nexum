@@ -128,4 +128,11 @@ const GpuDeviceDescription& GpuDevice::Description() const noexcept {
     return m_state->description;
 }
 
+core::Result<void> GpuDevice::WaitForIdle() {
+    if (!SDL_WaitForGPUIdle(m_state->device.get())) {
+        return core::MakeError("could not wait for the GPU: " + SdlError());
+    }
+    return {};
+}
+
 } // namespace nexum::render

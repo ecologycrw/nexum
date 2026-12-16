@@ -30,12 +30,14 @@ nexum_add_tests(muonline_tests
         TranslatorTest.cpp
         WorldViewTest.cpp
     DEPS MuOnline nexum_test_log nexum_test_paths Nexum::NetTestServer)
-# CA-15 and CA-18 of slice 4: the model viewer and its capture, only in the development build, with a model of the
-# test on a worker and the GPU.
-# The tests of MuClient --authoring (App/CMakeLists.txt) read a cache that muonline_viewer_test_cache writes.
+# CA-15 and CA-18 of slice 4, and CA-10 to CA-13 of slice 5: the model viewer, its commands, its capture, its list of
+# models, its panels (Models, Animations and Controls), its inspectors and its tools, which take the input first, only
+# in the development build, with the models of the test on a worker and the GPU. The tests of MuClient --authoring
+# (App/CMakeLists.txt) read a cache that muonline_viewer_test_cache writes, with the files of ViewerTestCache.hpp,
+# which the tests of the list and of the tools mount in memory.
 if(NEXUM_AUTHORING)
-    target_sources(muonline_tests PRIVATE ModelViewerTest.cpp ViewerCameraTest.cpp ViewerCaptureTest.cpp
-        ViewerTitleTest.cpp)
+    target_sources(muonline_tests PRIVATE ModelListTest.cpp ModelViewerTest.cpp ViewerCameraTest.cpp
+        ViewerCaptureTest.cpp ViewerInspectorsTest.cpp ViewerPanelsTest.cpp ViewerToolsTest.cpp)
     nexum_add_program(muonline_viewer_test_cache
         SOURCES ViewerCacheWriterTest.cpp
         DEPS MuOnline Nexum::Assets Nexum::Platform)
@@ -58,10 +60,12 @@ add_dependencies(muonline_packet_tests muonline_packets)
 nexum_add_tests(muonline_frame_allocation_tests
     SOURCES FrameAllocationTest.cpp
     DEPS MuOnline nexum_test_allocation_counter)
-# CA-17 of slice 4: the frames of the model viewer, playing a model, ask for no memory either. The viewer is only
-# in the development build.
+# CA-17 of slice 4: the frames of the model viewer, playing a model, ask for no memory either; and CA-14 of slice
+# 5: nor do those of MuClient with the tools of the viewer, which click the panels as the tests of the panels do
+# (ViewerShell.hpp). The viewer is only in the development build.
 if(NEXUM_AUTHORING)
     target_sources(muonline_frame_allocation_tests PRIVATE ViewerFrameAllocationTest.cpp)
+    target_link_libraries(muonline_frame_allocation_tests PRIVATE nexum_test_log)
 endif()
 
 # A fuzz target for each reader of outside data: the frames, the encryption, the item, the appearance and the

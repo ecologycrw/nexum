@@ -26,6 +26,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 2 (2026-11-27): continua aberta até o ponto de decisão.
 - Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta até o ponto de decisão.
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta até o ponto de decisão.
+- Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta até o ponto de decisão.
 
 ### P-0008: a prova visual do M3 com as placas de vídeo por software da CI
 - Origem: feedback do dono, depois da revisão da fatia 0 (a pergunta sobre placa de vídeo nas máquinas do GitHub)
@@ -43,7 +44,9 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 2 (2026-11-27): continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta até o planejamento do M3.
 - Na T28 da fatia 4 (2026-12-11), a primeira cena com texturas em 3D, o boneco do visualizador, bateu pixel a pixel no Vulkan e no Direct3D 12 da placa do dono e na placa virtual do macOS, mas o llvmpipe do Linux desenhou 5 dos 307.200 pixels com outro texel, onde dois texels se encontram. O dono escolheu aceitar até 30 pixels acima da tolerância só nessa cena ([TD-0056](TECH_DEBT.md)); a decisão de fundo continua aberta até o planejamento do M3.
+- Na T24 da fatia 5 (2026-12-15), a cena da casca das ferramentas, o mesmo boneco com os painéis por cima, também bateu pixel a pixel no Windows e no macOS, e o llvmpipe desenhou 1 pixel com outra cor na borda do brilho da mão. O dono escolheu até 5 pixels nas duas cenas do boneco, com a volta das duas para 30 se uma delas falhar de novo por esse motivo.
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
+- Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 
 ### P-0009: as opções para a CI ter uma placa de vídeo de verdade
 - Origem: feedback do dono, na mesma conversa da P-0008
@@ -61,6 +64,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 2 (2026-11-27): continua aberta, para rever junto com a P-0008.
 - Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta, para rever junto com a P-0008.
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta, para rever junto com a P-0008.
+- Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta, para rever junto com a P-0008.
 
 ### P-0028: a queda intermitente do teste do replay sem memória no Windows da CI
 - Origem: checagem (a CI do PR #17, na fatia 3, execução 47188494824, commit `237ccf2`), durante o aviso automático da CI
@@ -87,6 +91,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 3 (2026-12-05): a queda não voltou. Desde o `237ccf2`, o job `release (windows)` passou nas 33 execuções da CI que chegaram ao fim; as outras foram canceladas, e as três vermelhas foram o Linux e o macOS do `9e557a3` (o código da T13, corrigido no `abed26c`) e dois jobs do macOS sem máquina no GitHub. O dono escolheu "Sim (Recomendado)": continua aberta. Se a queda voltar, ela é investigada antes da tarefa seguinte, a partir do passo 1 do plano.
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: a queda não voltou. Nenhum job do Windows falhou nas rodadas da CI da fatia 4; as que ficaram vermelhas foram o Linux e o macOS. Continua aberta.
 - Na consolidação de 2026-12-11: a "Prioridade sugerida" ainda cita o `/fechar` da fatia 3, que já passou. Vale o que a retrospectiva da fatia 3 decidiu: se a queda voltar, ela é investigada antes da tarefa seguinte, a partir do passo 1 do plano.
+- Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: a queda não voltou. Nenhum job do Windows falhou nas 39 rodadas da CI da fatia 5; as que ficaram vermelhas foram o Linux e o macOS. Continua aberta.
 
 ### P-0029: os nomes dos modelos em UTF-8, convertidos de CP949, no `muimport`
 - Origem: fatia 3, T27 (2026-12-04), decisão do dono depois da resposta da central
@@ -96,6 +101,8 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aberta
 - Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta. O `/planejar` da fatia que mostrar os nomes dos ossos decide se a conversão entra nela.
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta. O `/planejar` da fatia que mostrar os nomes dos ossos decide se a conversão entra nela.
+- Decidida no `/planejar` da fatia 5 (2026-12-12), a primeira que mostra os nomes dos ossos (no Inspetor), com o dono aprovando a spec ("Sim, aprovo", decisão 6): a conversão não entra, e os nomes continuam com `%XX`. Converter pediria uma tabela do coreano, refazer o cache inteiro e uma fonte de letras com o alfabeto coreano no ImGui. Continua aberta, para rever no M7, junto com o [TD-0013](TECH_DEBT.md) e a P-0017, que também tratam de textos fora do ASCII.
+- Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta, para rever no M7.
 
 ### P-0030: o pacote de assets que o dev entrega com o jogo, montado pelo VFS
 - Origem: feedback do dono, em 2026-12-05, depois da T29 da fatia 3
@@ -111,6 +118,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 3 (2026-12-05): o dono escolheu "Sim (Recomendado)". O plano da fatia que criar o VFS (provavelmente a fatia 4, o visualizador) deixa as montagens prontas para um pacote, sem criá-lo. O pacote continua aberto, com o destino no ponto de decisão depois do M7.
 - Na fatia 4 (T10, `2c5afbb`): o VFS do `Engine/Assets` nasceu com as montagens por prioridade, e cada montagem é uma fonte com a mesma interface (`VfsSource`). Hoje só existe a fonte de uma pasta; o pacote vira outra fonte, sem mudar quem lê ([Assets](modules/assets.md#o-vfs)). A parte de média prioridade desta proposta está feita, e o resto continua aberto.
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta só com o pacote, com o destino no ponto de decisão depois do M7.
+- Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta só com o pacote, com o destino no ponto de decisão depois do M7.
 
 ### P-0037: as áreas dentro dos módulos de um alvo só (o Kit e cada jogo), agrupadas e com as fronteiras vigiadas
 - Origem: feedback do dono, em 2026-12-11, na fatia 4, depois da T30, numa conversa sobre a organização das pastas
@@ -125,6 +133,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (analisar antes de chegarem as áreas `Rules`, `Effects` e `Ui`, porque mover arquivos custa mais quanto maior for o módulo)
 - Status: aberta
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta. O `/planejar` da próxima fatia que criar uma área nova no módulo MU decide.
+- Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta. A fatia 5 não criou área nova (os painéis ficaram em `Mu/Viewer`), e o `/planejar` da próxima que criar uma decide.
 
 ### P-0038: a carga de modelos num alvo próprio, para os formatos não dependerem da placa de vídeo
 - Origem: revisão da fatia 4 (achado M-3 do revisor), em 2026-12-11
@@ -133,6 +142,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (analisar antes do M3, quando a carga ganhar os grupos de vida e os mapas)
 - Status: aberta
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
+- Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 
 ### P-0039: as três regras do original que ficaram no `Engine/Animation`
 - Origem: feedback do dono, em 2026-12-11, na revisão da fatia 4, depois do achado I-1
@@ -152,15 +162,93 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aberta
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta. O `/planejar` da fatia que animar as classes e os monstros decide.
 - Na consolidação de 2026-12-11: a "Prioridade sugerida" fala em "antes do M4", mas o momento de decidir é o da linha acima, o `/planejar` da fatia das classes e dos monstros, que ainda é do M1.
+- Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta. A próxima é a fatia 6, a das classes e dos monstros, escolhida pelo dono, e o `/planejar` dela decide.
+
+### P-0047: as contagens do quadro com a cena separada da lista 2D
+- Origem: revisão da fatia 5 (achado M-4 do revisor), em 2026-12-15, levada à retrospectiva da fatia 5
+- Tipo: decisão
+- Evidência: desde a T11 da fatia 5 (`6fe41ee`), o `FrameStats` do Render soma os desenhos e os triângulos da cena e os da lista 2D, que é desenhada por cima. Para contar só o modelo, o visualizador refaz a conta da lista no `WithoutTools` (`Mu/Viewer/ViewerTools.hpp`), que o log do primeiro quadro do modelo e a captura usam. É uma conta do Render repetida no jogo: se a lista mudar o jeito de desenhar, o número do visualizador fica errado sem aviso. A sugestão do revisor é o `FrameStats` trazer a cena e a lista separadas, e o visualizador ler só a cena. Ficou fora do escopo da revisão.
+- Prioridade sugerida: baixa (decidir no `/planejar` da próxima fatia que mexer no visualizador ou nas contagens do quadro)
+- Status: aberta
+
+### P-0048: a troca de modelos do visualizador numa classe própria
+- Origem: revisão da fatia 5 (achado M-6 do revisor), em 2026-12-15, levada à retrospectiva da fatia 5
+- Tipo: decisão
+- Evidência: o `ModelViewer` (`Mu/Viewer/ModelViewer.hpp`) junta a fila de abertura dos modelos, os comandos, a câmera e o desenho. A fatia 5 acrescentou a troca de modelo pela lista e o modelo que não abre, e a classe cresceu. O revisor sugeriu separar a troca de modelos numa classe própria, uma refatoração que ficou fora do escopo da revisão. A fatia 6, que vai animar as classes e os monstros, deve mexer no visualizador, e é a hora de decidir antes de a classe crescer mais.
+- Prioridade sugerida: média (decidir no `/planejar` da próxima fatia que mexer no visualizador)
+- Status: aberta
+
+## Processadas
+
+### P-0046: o dado de fora conferido antes de ir para uma biblioteca, e o plano com o alvo de fuzzing de cada dado de fora
+- Origem: escada de erros, na retrospectiva da fatia 5 (segunda ocorrência)
+- Tipo: regra e trava (`scripts/checks/`)
+- Evidência: duas vezes, um dado de fora chegou ao programa sem toda a conferência (INV-12), e só a revisão viu:
+  - na fatia 2 (achado M3), os textos do cabeçalho do `.mucap` eram lidos sem a conferência do UTF-8;
+  - na fatia 5 (achado I-2), o texto da arrumação das janelas ia para o leitor do ImGui sem conferência e sem alvo de fuzzing. Um nó do encaixe que é pai de si mesmo derrubava o programa dentro do ImGui a cada abertura.
+
+  Nos dois casos, o plano não listava os dados de fora da fatia. A regra "todo leitor de dados externos tem testes com dados inválidos" já existia, mas quem lia a arrumação era o leitor do ImGui, e ninguém o tratou como um leitor do Nexum.
+  - **A proposta:** um dado de fora que vai para uma biblioteca de terceiros é conferido pelo Nexum antes, porque o leitor da biblioteca pode confiar no texto e parar o programa. O plano ganha a tabela "Dados de fora (INV-12)": cada dado que a fatia lê de fora (pacote, arquivo do cache ou do computador do dev, texto digitado), com a conferência do Nexum e o alvo de fuzzing. Como a escada pede, a parte que uma máquina vê vira checagem: a `docs` confere que cada alvo de fuzzing citado na tabela existe no build.
+- Prioridade sugerida: média
+- Status: aceita na retrospectiva da fatia 5 (2026-12-16), com o dono escolhendo "Aceitar as duas (Recomendado)". A regra foi aplicada, e a checagem fica para a fatia 6.
+- Destino: a regra na seção "Testes" da [CONVENTIONS](CONVENTIONS.md), a tabela "Dados de fora (INV-12)" no modelo do plano (`templates/plan.md`) e o item 7 da lista do `revisor` (`.claude/agents/revisor.md`), aplicados na retrospectiva; a checagem dos alvos de fuzzing citados no plano é uma tarefa pequena da fatia 6, com a mudança na trava `scripts/checks/` pedida na spec, para o "sim" do dono.
+
+### P-0045: o teste de um critério olha o efeito onde o critério diz, e a sabotagem muda o programa nesse caminho
+- Origem: escada de erros, na retrospectiva da fatia 5 (o erro voltou com as regras valendo)
+- Tipo: regra
+- Evidência: pela terceira vez, um teste passou sem provar o que dizia, e só a revisão viu:
+  - na fatia 0, o teste do CA-09 não via a memória que o SDL pede; na fatia 1, o teste do checksum errado falhava antes de chegar ao checksum. Os dois deram a P-0020 (o motivo exato e a sabotagem);
+  - na fatia 3, quatro sabotagens não derrubaram o caso certo na primeira tentativa, o que deu a P-0034 (recompilar e conferir o caso que falhou);
+  - na fatia 5 (achado I-1), o teste `[0005-CA-13]` do título comparava o `ModelViewer::Title()`, uma constante, com ele mesmo. A sabotagem da T17 mudou a constante que o próprio teste lia, e o teste falhou: as duas regras foram seguidas. Mas o que o critério pedia, o título da janela de verdade, nunca era conferido.
+
+  Uma máquina não sabe o que o critério pede, e o teste de mutação continua para o M7 (P-0020). A regra fica no texto, no plano e na lista do revisor.
+  - **A proposta:** o teste de um critério olha o efeito onde o critério diz (a janela, o arquivo gravado, o log, o pacote enviado), e não um valor que ele calcula com o mesmo código do programa. A sabotagem muda o programa nesse caminho, e nunca algo que o próprio teste também lê: se ela muda o valor esperado junto com o resultado, não prova nada. A tabela "Testes" do plano diz onde cada critério é observado.
+- Prioridade sugerida: média
+- Status: aceita e aplicada na retrospectiva da fatia 5 (2026-12-16), com o dono escolhendo "Aceitar as duas (Recomendado)".
+- Destino: a seção "Testes" da [CONVENTIONS](CONVENTIONS.md), a tabela "Testes" do modelo do plano (`templates/plan.md`) e o item 5 da lista do `revisor` (`.claude/agents/revisor.md`).
+
+### P-0044: um orquestrador que abre uma sessão por tarefa e traz as decisões ao dono
+- Origem: feedback do dono, na fatia 5, depois da T01 (2026-12-12)
+- Tipo: skill (`.claude/skills/`, uma trava, e a lista dos comandos no `AGENTS.md` e no `CLAUDE.md`)
+- Evidência: o dono escreveu: "Durante todas essas 4 fatias que foram feitas, eu tive experiencia o suficiente pra ver que ficar tendo que abrir sessões a cada tarefa nova, ficar aprovando quando a edicao mexe em travas e etc ... é um saco. Existe alguma forma mais eficiente ? Algo como um Task Orchestrator algo assim que automatize isso ?". Hoje, entre duas tarefas, a IA mostra um cartão, e o dono abre à mão a sessão da tarefa seguinte, para cada tarefa começar com a memória limpa.
+  - **A ideia:** uma sessão coordenadora conversa com o dono e abre, uma de cada vez, uma sessão nova para cada tarefa do `tasks.md`, com a instrução de fazer só aquela tarefa pelo `/implementar` e parar em qualquer decisão do dono.
+  - **Quem faz o quê:** a sessão da tarefa testa, implementa, roda o `verify`, faz o commit e o envia; a coordenadora não grava nada durante as tarefas, confere as provas (o commit, o que mudou, o `verify` e a CI, e não só o resumo que recebe) e, se achar um problema, devolve a correção à mesma sessão da tarefa. O Auto-fix do PR fica com a coordenadora. A memória entre as tarefas continua sendo o repositório (`tasks.md`, notas e commits), e o resumo só avisa.
+  - **As perguntas:** uma decisão do dono faz a sessão da tarefa parar com a pergunta completa em "Bloqueios"; a coordenadora mostra o cartão com as mesmas palavras e leva a resposta de volta, e a sessão da tarefa a grava em "Decisões do dono". A confirmação de cada edição numa trava continua aparecendo na sessão da tarefa.
+  - **Os limites:** o custo é parecido com o de uma sessão aberta à mão por tarefa; as tarefas continuam uma de cada vez (o mesmo build); depois de várias tarefas seguidas sem uma mensagem do dono, o aplicativo pausa a corrente até ele escrever.
+  - **O teste, sem mudar trava:** a partir da T02 da fatia 5, o dono abre uma sessão nova e escreve "Orquestre a fatia 5 a partir da T02: uma sessão por tarefa, uma de cada vez, me trazendo as decisões." A IA recomendou um comando (skill `/orquestrar`), e não um agente, porque os agentes do Claude Code não conversam com o dono nem abrem sessões. O dono respondeu "Sim, registre e atualize a nota".
+  - **O resultado do teste:** a coordenadora levou a fatia 5 da T02 à T27, uma sessão por tarefa, e as decisões da T19, da T24 e da T25 chegaram ao dono em cartões, com as palavras das sessões das tarefas. Duas lições: o aplicativo só deixa abrir uma sessão no turno de uma mensagem do dono, então, depois do aviso de uma sessão ou da CI, a tarefa seguinte vira um cartão que o dono clica; e a CI cancela a rodada da branch a cada rodada nova, então pedir de novo um job de um commit antigo cancelou a rodada da T02.
+- Prioridade sugerida: média (analisar na `/retrospectiva` da fatia 5, com o resultado do teste)
+- Status: aceita e aplicada na retrospectiva da fatia 5 (2026-12-16), com o dono escolhendo "Virar o /orquestrar (Recomendado)".
+- Destino: o comando `/orquestrar` (`.claude/skills/orquestrar/SKILL.md`), citado no `AGENTS.md`, no `CLAUDE.md` e no [WORKFLOW](WORKFLOW.md), com o teste do ambiente da IA (`tests/hooks/test_claude_environment.py`) conferindo que ele existe.
+
+### P-0043: o ImGui da fatia 5 como a casca de todas as ferramentas de autoria
+- Origem: feedback do dono, em 2026-12-11, depois do merge da consolidação e antes do `/planejar` da fatia 5
+- Tipo: decisão
+- Evidência: o dono perguntou: "Poderíamos pensar em um editor já no começo, ainda na M1 ? Qual sua opinião sobre. Eu sei que nas documentações, o editor foi citado como algo futuro." E: "Se um editor é bem planejado desde o inicio, lidar com ele talvez seria fácil no inicio." Depois, perguntou "a melhor escolha é ImGui ou Qt6 ?", e, com a comparação da IA, escolheu: "Entendi, vamos de ImGui então." Depois da explicação abaixo, pediu: "Então registre".
+  - **O que já está decidido:** o [ADR 0013](adr/0013-ferramentas-de-autoria-em-imgui.md) põe o editor dentro do executável de desenvolvimento, no modo de autoria, com o ImGui no ramo de janelas acopláveis, e lista as ferramentas em ordem de prioridade. O que fica para o M15 do [ROADMAP](ROADMAP.md) é o editor completo de mapa e de dados, e não a base dele. O Qt 6 continua adiado, como o ADR 0013 diz: ele só volta se a ferramenta passar do que o ImGui aguenta e se a interface da engine estiver estável. A comparação dada ao dono:
+    - **a favor do ImGui:** ele roda dentro do jogo, com o mundo, a rede e as animações vivos, e desenha pela mesma placa de vídeo, com o ligador oficial do SDL GPU. São poucos arquivos, em licença MIT, e ele some do build de jogador (INV-19);
+    - **contra o Qt 6:** ele tem o próprio desenho e o próprio laço de eventos, e pôr o SDL GPU numa janela Qt é diferente em cada sistema. A biblioteca é enorme no vcpkg e na CI, a LGPL traz obrigações se o editor for distribuído, e ele pediria uma interface estável da engine, que ainda muda muito;
+    - **onde o Qt é melhor:** formulários grandes, tabelas, edição de texto e uma aparência amigável para quem não programa. Isso vale se o editor virar um produto para modders ou equipes, e o momento de rever é o ponto de decisão depois do M7.
+  - **O que importa mais do que a biblioteca:** a lógica do editor fica separada das janelas. Por lógica entende-se o que está escolhido, os comandos que se desfazem e a gravação pelos formatos da engine. Assim, trocar de biblioteca um dia refaz só as janelas.
+  - **A proposta, para o `/planejar` da fatia 5:** em vez de um ImGui só para o visualizador, a fatia entrega a casca de todas as ferramentas:
+    1. **Janelas acopláveis:** cada ferramenta abre numa janela que se arrasta, encaixa, empilha em abas ou solta. A arrumação fica salva no computador do dev, fora do repositório.
+    2. **Cada ferramenta entra como um painel, do mesmo jeito:** todo painel tem um nome, um lugar no menu "Ferramentas", o estado aberto ou fechado, e sabe se desenhar. A casca é da engine e não sabe o que é MU (INV-03). Os painéis do MU moram no módulo do jogo e se cadastram nela. Na fatia 5, o visualizador vira os painéis Modelos, Animações e Controles, no lugar das teclas e do título da janela ([TD-0052](TECH_DEBT.md) e [TD-0053](TECH_DEBT.md)).
+    3. **Um jeito único de escolher e inspecionar algo:** um lugar só diz o que está escolhido agora, e o painel Inspetor mostra os detalhes. Na fatia 5, o escolhido é um modelo, com os ossos, os materiais e as texturas, ou uma animação, com as chaves e o modo de fim. Mais tarde, a mesma regra serve para uma célula do mapa, uma entidade ou um pacote. O inspetor automático de qualquer tipo da engine fica para o M4, com as entidades.
+    4. **Toda edição como um comando que se desfaz:** cada mudança feita pelo editor sabe fazer e desfazer, com uma história de desfazer e refazer. Ela é aplicada entre os ticks e nunca durante o desenho (INV-04), e o editor grava só pelos formatos da engine. Na fatia 5, entra **só a regra**, escrita no ADR sobre onde mora o ImGui, porque o visualizador não edita nada que se grave. O código dos comandos chega com a primeira edição de verdade.
+  - **Onde a casca mora:** depende do ADR sobre onde mora o ImGui (veja a "Próxima ação" do [STATUS](STATUS.md)). Um caminho possível é um módulo da engine só para a autoria, acima do `Engine/Platform` e do `Engine/Render`, que existe só no build de desenvolvimento. O `/planejar` compara as opções para o dono decidir.
+  - **Fica de fora da fatia 5:** o editor de mapa e o de dados, os plugins em DLL e o Qt. O dono decide depois, quando os formatos de mapa e de dados estiverem estáveis, se o editor de verdade vem antes do M15. Isso muda o ROADMAP e pede a aprovação dele.
+  - **O teste do dono, se a proposta entrar:** abrir o `MuClient --authoring`, ver o menu "Ferramentas" e abrir os painéis. Arrastar e encaixar as janelas, e fechar e reabrir o programa com a arrumação mantida. Escolher um modelo e uma animação com o mouse, sem decorar teclas.
+- Prioridade sugerida: alta (decidir no `/planejar` da fatia 5, que é a próxima; a IA estimou uma ou duas tarefas a mais do que um ImGui só para o visualizador)
+- Status: aceita na aprovação da spec da fatia 5 (2026-12-12), com o dono respondendo "Sim, aprovo" à decisão 2, e aplicada na fatia 5: a regra dos comandos no ADR 0049 (T04, `c84e507`), a casca no `Engine/Authoring` (T06, `821939e`), os painéis e o menu (T14, `8dbc00e`), a arrumação salva (T15, `267cc9b`), a escolha e o Inspetor (T16, `915dd6b`) e os painéis do visualizador (T19 a T22). A página do [Authoring](modules/authoring.md) descreve a casca.
+- Destino: a fatia 5 ([spec](../specs/0005-imgui/spec.md), decisão 2): as janelas acopláveis com a arrumação salva na pasta de usuário, os painéis cadastrados na casca do `Engine/Authoring` (Modelos, Animações e Controles, no visualizador), a escolha única com o painel Inspetor e a regra dos comandos que se desfazem no ADR 0049, sem o código deles. A casca mora no `Engine/Authoring`, só no build de desenvolvimento (decisão 1).
 
 ### P-0042: a checagem `docs` recusar os destinos vencidos
 - Origem: consolidação de 2026-12-11, achado 22(a) do `auditor`
 - Tipo: trava (`scripts/checks/`)
 - Evidência: hoje a checagem `docs` só confere a forma do destino de cada item do `docs/TECH_DEBT.md` ("fatia 3" ou "M2", em `_DEBT_DESTINATION`), e não se ele já passou. Quem confere é a leitura do `/consolidar` e da `/retrospectiva`, que pegou destinos vencidos antes (P-0013). A checagem poderia recusar "fatia N" quando a spec `specs/NNNN-*/spec.md` dessa fatia está `concluida`, e o "M0", que já fechou; e, talvez, fazer o mesmo com os destinos das propostas aceitas com algo ainda por fazer. Na consolidação de 2026-12-11, nenhum item estava vencido, então é só prevenção. A IA recomendou registrar como proposta em vez de fazer agora, e o dono respondeu "Sim, como recomendou".
 - Prioridade sugerida: baixa (prevenção; analisar na próxima `/retrospectiva`, ou antes se um destino vencido escapar da leitura)
-- Status: aberta
-
-## Processadas
+- Status: aceita na retrospectiva da fatia 5 (2026-12-16), com o dono escolhendo "Aceito (Recomendado)".
+- Destino: uma tarefa pequena da fatia 6, com a mudança na trava `scripts/checks/` pedida na spec, para o "sim" do dono: a `docs` recusa no `docs/TECH_DEBT.md` um destino "fatia N" cuja spec está `concluida`, e o "M0". O plano decide se os destinos das propostas aceitas entram também.
 
 ### P-0041: o plano diz em que camada fica cada regra do original
 - Origem: escada de erros, na retrospectiva da fatia 4 (segunda ocorrência)
@@ -190,7 +278,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   - **O limite:** o `clang-tidy` usa os comandos do MSVC. Ele não vê o código que só existe no Linux ou no macOS (os `#if` de cada sistema) nem os avisos que só o GCC dá. A CI do PR em rascunho continua sendo a última defesa.
   - **A conferir no plano:** quanto o `verify` fica mais lento e quantos avisos o código de hoje já tem. Cada aviso é corrigido ou entra numa exceção com o motivo.
 - Prioridade sugerida: alta (o erro de compilação voltou em quatro fatias seguidas)
-- Status: aceita na retrospectiva da fatia 4 (2026-12-11), com o dono escolhendo "Aceito todas (Recomendado)".
+- Status: aceita na retrospectiva da fatia 4 (2026-12-11), com o dono escolhendo "Aceito todas (Recomendado)", e aplicada na fatia 5 (T01, `f9240b2`, o `tidy` com os avisos do Linux, e T02, `3280529`, a checagem `cmake-scripts`).
 - Destino: a primeira tarefa da fatia 5, com a mudança nas travas (`scripts/dev.py` e, se preciso, `.clang-tidy` e `scripts/checks/`) pedida na spec, para o "sim" do dono. O plano mede o tempo a mais do `verify` e conta os avisos do código de hoje.
 
 ### P-0036: trocar a cópia da spec de referência pela versão da central de 2026-12-05

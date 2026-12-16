@@ -9,6 +9,7 @@
 // Every path here is relative to the cache, in UTF-8, with "/" between its parts. The ASCII letters are in
 // small letters, as in the VFS, and every other byte stays as it was.
 
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -37,6 +38,18 @@ namespace mu::assets {
 // The name of a model from its path in the cache, as ModelPathOf gave it: the path without the folder of the
 // models and without the ending.
 [[nodiscard]] std::string_view ModelNameOf(std::string_view path);
+
+// The path of a model in the cache from a name as --model, the model viewer and its list of models take it
+// (monster/monster01): ModelPathOf, which also refuses an empty name and a name that ends with "/", which
+// names a folder that the path would hide (models/monster/.nxmodel). The reason starts with `who`, what needs
+// the name: "--model needs the name of a model, such as monster/monster01, not ''".
+[[nodiscard]] nexum::core::Result<std::string> ModelPathOfName(std::string_view name, std::string_view who);
+
+// The other way of ModelPathOfName: the name of the model whose path in the cache is `path`, when the path
+// is in the folder of the models, ends with .nxmodel and gives a name that ModelPathOfName takes, as a path
+// of the index of the cache does (nexum::assets::CacheEntry::result). Nothing otherwise. A path in small
+// letters, as ModelPathOf gives them, comes back from the name as it was.
+[[nodiscard]] std::optional<std::string_view> ModelNameOfPath(std::string_view path);
 
 // The path of a folder of textures in the cache from its name, without the "/" at the end:
 // textures/<name>, in small letters. Refuses, with the reason, a name that does not make a path of the cache.

@@ -10,6 +10,7 @@ nexum_add_tests(nexum_core_tests
         MathTest.cpp
         ResultTest.cpp
         Sha256Test.cpp
+        Utf8Test.cpp
         VersionTest.cpp
     DEPS Nexum::Core)
 

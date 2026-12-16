@@ -6,6 +6,9 @@
 #
 # cmake -DPROGRAM=<path> -DOUTPUT_FOLDER=<folder> -DWORK_DIR=<folder> -P CheckOutputFolder.cmake
 
+# A script run with -P is outside the project, so it states the version of CMake of the repository itself.
+cmake_minimum_required(VERSION 3.28)
+
 file(REMOVE_RECURSE "${WORK_DIR}" "${OUTPUT_FOLDER}")
 file(MAKE_DIRECTORY "${WORK_DIR}")
 

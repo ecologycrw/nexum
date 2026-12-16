@@ -4,6 +4,9 @@
 #
 # cmake -DPROGRAM=<path> -DASSERTS_ENABLED=<ON|OFF> -P CheckAssertFailure.cmake
 
+# A script run with -P is outside the project, so it states the version of CMake of the repository itself.
+cmake_minimum_required(VERSION 3.28)
+
 execute_process(COMMAND "${PROGRAM}" RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE output)
 
 set(message_pattern "NEXUM_ASSERT failed: cells \\+ 1 == 4 at [^\n]*AssertFailureTest\\.cpp:[0-9]+")

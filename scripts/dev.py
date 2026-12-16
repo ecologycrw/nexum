@@ -41,7 +41,16 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 IS_WINDOWS = platform.system() == "Windows"
-TIDY_FOLDERS = ("Engine", "Kit", "Games", "Tools")
+TIDY_FOLDERS = ("Engine", "Kit", "Games", "Tools", "tests")
+# The warning options of the Linux build (cmake/NexumModule.cmake), where they are errors. With the MSVC commands,
+# clang-tidy reads -Wall as /Wall, every warning Clang knows, so it stays out: the /W4 of those commands already
+# matches -Wall -Wextra.
+LINUX_WARNINGS = ("-Wextra", "-Wpedantic", "-Wconversion", "-Wsign-conversion", "-Wshadow")
+# --checks adds to the Checks of .clang-tidy. The sources keep its rules and get the compiler warnings; the tests get
+# only the warnings. With no rule of its own, clang-tidy answers "No checks enabled" and analyzes nothing, so one rule
+# of .clang-tidy that never fires in the tests stays on with them.
+SOURCE_CHECKS = "clang-diagnostic-*"
+TEST_CHECKS = "-*,clang-diagnostic-*,misc-unconventional-assign-operator"
 
 
 def system_name(platform_name: str) -> str:
@@ -201,6 +210,21 @@ def cpp_files(folders: Sequence[str] = (), sources_only: bool = False) -> list[s
     return [path for path in existing if path.split("/", 1)[0] in folders]
 
 
+def is_test_file(path: str) -> bool:
+    """The tests of each module (a Tests folder) and the shared ones (the tests folder at the root)."""
+    return path.startswith("tests/") or "/Tests/" in path
+
+
+def tidy_command(tool: str, build_folder: Path, path: str) -> list[str]:
+    """One clang-tidy run: the rules of .clang-tidy and the compiler warnings of the Linux build, as errors, for a
+    source; only the warnings for a test (P-0040)."""
+    checks = TEST_CHECKS if is_test_file(path) else SOURCE_CHECKS
+    return [
+        tool, "--quiet", "-p", str(build_folder), f"--checks={checks}", "--extra-arg=-Wno-unused-command-line-argument",
+        *(f"--extra-arg={option}" for option in LINUX_WARNINGS), path,
+    ]
+
+
 class Builder:
     """Configures, builds and tests one kind of build with the chosen compiler."""
 
@@ -247,11 +271,12 @@ class Builder:
         self.build("dev")
         tool = find_llvm_tool("clang-tidy", environment)
         build_folder = ROOT / "build" / self.preset("dev")
-        files = [path for path in cpp_files(TIDY_FOLDERS, sources_only=True) if "/Tests/" not in path]
+        files = cpp_files(TIDY_FOLDERS, sources_only=True)
+        tests = sum(1 for path in files if is_test_file(path))
 
         def analyze(path: str) -> subprocess.CompletedProcess[str]:
             return subprocess.run(
-                [tool, "--quiet", "-p", str(build_folder), "--extra-arg=-Wno-unused-command-line-argument", path],
+                tidy_command(tool, build_folder, path),
                 cwd=ROOT, env=environment, capture_output=True, text=True, errors="replace", check=False,
             )
 
@@ -263,7 +288,7 @@ class Builder:
             print(result.stdout, result.stderr, sep="\n")
         if failed:
             raise StepFailed(f"Static analysis found problems in {len(failed)} file(s).")
-        print(f"Static analysis: {len(files)} file(s) analyzed, no problems.")
+        print(f"Static analysis: {len(files) - tests} source file(s) and {tests} test file(s) analyzed, no problems.")
 
 
 def format_code(fix: bool = False) -> None:

@@ -1,9 +1,9 @@
 #include "ViewerApp.hpp"
 
-#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -14,6 +14,7 @@
 #include "Nexum/Assets/FolderSource.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Debug/Profiler.hpp"
+#include "Nexum/Platform/UserFolder.hpp"
 #include "Nexum/Platform/Wait.hpp"
 #include "Nexum/Render/FrameStats.hpp"
 #include "Nexum/Render/SceneList.hpp"
@@ -36,24 +37,38 @@ constexpr nexum::debug::LogCategory kViewer{"viewer"};
 constexpr std::int32_t kCachePriority = 0;
 
 // The meshes of one model that a scene draws, and a texture for each of their materials, with the
-// checkerboard of the loader.
+// checkerboard of the loader, and the room of the textures of ImGui. The viewer opens one model at a time,
+// and gives the one before back to the stores before the next one loads.
 constexpr auto kMeshCapacity = static_cast<std::uint32_t>(render::SceneList::kMaxDraws);
-constexpr std::uint32_t kTextureCapacity = kMeshCapacity + 1;
+constexpr std::uint32_t kTextureCapacity = kMeshCapacity + 1 + viewer::ViewerTools::kGuiTextureRoom;
 
-// "textures/a", "textures/a, then textures/b".
-[[nodiscard]] std::string InOrder(const std::vector<std::string>& folders) {
-    std::string text;
-    for (std::size_t index = 0; index < folders.size(); ++index) {
-        text += index == 0 ? "" : ", then ";
-        text += folders[index];
+// The user folder of MuClient, where the tools keep their arrangement (platform::UserFolder): on Windows,
+// %APPDATA%\Nexum\MuClient.
+constexpr std::string_view kUserOrganization = "Nexum";
+constexpr std::string_view kUserProgram = "MuClient";
+
+// Where the tools keep their arrangement: the folder of --user-folder, or the user folder of the program. A
+// user folder that the system cannot give leaves the tools in the default arrangement, without keeping it,
+// and writes a warning. The log never names the folder, which has the name of the user.
+[[nodiscard]] std::optional<std::filesystem::path> ToolsFolder(const ClientOptions& options,
+                                                               nexum::debug::Logger& log) {
+    if (options.userFolder) {
+        return std::filesystem::path(*options.userFolder);
     }
-    return text;
+    auto folder = platform::UserFolder(kUserOrganization, kUserProgram);
+    if (!folder) {
+        log.Warning(kViewer,
+                    "the tools open in the default arrangement, and keep none: " + folder.error().message);
+        return std::nullopt;
+    }
+    return std::move(*folder);
 }
 
 } // namespace
 
-core::Result<ViewerCache> OpenViewerCache(const ClientOptions& options, nexum::debug::Logger& log) {
-    NEXUM_ASSERT(options.cachePath.has_value() && options.model.has_value());
+core::Result<std::unique_ptr<nexum::assets::Vfs>> OpenViewerCache(const ClientOptions& options,
+                                                                  nexum::debug::Logger& log) {
+    NEXUM_ASSERT(options.cachePath.has_value());
     const std::string& folder = *options.cachePath;
     auto source = nexum::assets::FolderSource::Open(std::filesystem::path(folder));
     if (!source) {
@@ -67,27 +82,26 @@ core::Result<ViewerCache> OpenViewerCache(const ClientOptions& options, nexum::d
         warning += ": it is a link, or neither a file nor a folder";
         log.Warning(kViewer, warning);
     }
-    ViewerCache cache;
-    cache.vfs = std::make_unique<nexum::assets::Vfs>();
-    if (auto mounted = cache.vfs->Mount(std::move(*source), kCachePriority); !mounted) {
+    auto cache = std::make_unique<nexum::assets::Vfs>();
+    if (auto mounted = cache->Mount(std::move(*source), kCachePriority); !mounted) {
         return core::MakeError("could not mount the cache " + folder + ": " + mounted.error().message);
+    }
+    if (!options.model) {
+        return cache;
     }
     auto modelPath = assets::ModelPathOf(*options.model);
     // The command line refuses a name that does not make a path of the cache.
     NEXUM_ASSERT(modelPath.has_value());
-    if (auto found = cache.vfs->Find(*modelPath); !found) {
+    if (auto found = cache->Find(*modelPath); !found) {
         return core::MakeError("the model " + *options.model + " is not in the cache " + folder + ": " +
                                found.error().message);
     }
-    cache.modelPath = std::move(*modelPath);
-    cache.textureFolders = options.textureFolders.empty()
-                               ? std::vector<std::string>{assets::TextureFolderOfModel(*options.model)}
-                               : options.textureFolders;
     return cache;
 }
 
 core::Result<std::unique_ptr<platform::Application>>
-ViewerApp::Create(const ClientOptions& options, ViewerCache cache, nexum::debug::Logger& log) {
+ViewerApp::Create(const ClientOptions& options, std::unique_ptr<nexum::assets::Vfs> cache,
+                  nexum::debug::Logger& log) {
     auto sdlLog = std::make_unique<platform::SdlLogRoute>(log);
     auto video = StartVideo(log);
     if (!video) {
@@ -117,8 +131,8 @@ ViewerApp::Create(const ClientOptions& options, ViewerCache cache, nexum::debug:
     }
     ViewerParts parts{std::move(sdlLog),  std::move(*video),    std::move(*device), std::move(*window),
                       std::move(*meshes), std::move(*textures), std::move(*target)};
-    auto app = std::make_unique<ViewerApp>(std::move(parts), std::move(cache.vfs), log, options.frameLimit);
-    if (auto started = app->Start(options, cache); !started) {
+    auto app = std::make_unique<ViewerApp>(std::move(parts), std::move(cache), log, options.frameLimit);
+    if (auto started = app->Start(options); !started) {
         return tl::unexpected(started.error());
     }
     return std::unique_ptr<platform::Application>(std::move(app));
@@ -129,7 +143,13 @@ ViewerApp::ViewerApp(ViewerParts parts, std::unique_ptr<nexum::assets::Vfs> vfs,
     : m_log(&log), m_parts(std::move(parts)), m_vfs(std::move(vfs)),
       m_windowSize(m_parts.window.SizeInPixels()), m_frameLimit(frameLimit) {}
 
-core::Result<void> ViewerApp::Start(const ClientOptions& options, const ViewerCache& cache) {
+ViewerApp::~ViewerApp() {
+    if (m_tools && m_toolsFolder && m_toolsFramed) {
+        m_tools->Shell().WriteLayout(*m_toolsFolder);
+    }
+}
+
+core::Result<void> ViewerApp::Start(const ClientOptions& options) {
     auto workers = nexum::jobs::JobSystem::Start(nexum::jobs::JobSystemOptions{});
     if (!workers) {
         return core::MakeError("could not start the workers: " + workers.error().message);
@@ -137,25 +157,30 @@ core::Result<void> ViewerApp::Start(const ClientOptions& options, const ViewerCa
     m_workers = std::move(*workers);
     m_loader =
         std::make_unique<nexum::assets::ModelLoader>(*m_workers, *m_vfs, m_parts.meshes, m_parts.textures);
-    // The search runs on a worker, so it keeps its own copy of the folders.
-    nexum::assets::ModelRequest request{
-        .model = cache.modelPath, .textureNames = [folders = cache.textureFolders](std::string_view texture) {
-            return assets::TexturePathsIn(folders, texture);
-        }};
-    m_log->Info(kViewer, "loading the model " + *options.model + ", with its textures looked for in " +
-                             InOrder(cache.textureFolders));
-    auto viewer = viewer::ModelViewer::Start(*m_workers, *m_loader, std::move(request), *options.model,
-                                             *m_log, m_clock.Elapsed());
-    if (!viewer) {
-        return tl::unexpected(viewer.error());
+    m_viewer =
+        viewer::ModelViewer::Start(*m_workers, *m_loader, options.textureFolders, *m_log, m_clock.Elapsed());
+    m_tools =
+        std::make_unique<viewer::ViewerTools>(*m_viewer, *m_workers, m_vfs.get(), m_parts.textures, *m_log);
+    m_toolsFolder = ToolsFolder(options, *m_log);
+    if (m_toolsFolder) {
+        m_tools->Shell().ReadLayout(*m_toolsFolder);
     }
-    m_viewer = std::move(*viewer);
+    if (options.model) {
+        if (auto opened = m_viewer->Open(*options.model); !opened) {
+            return opened;
+        }
+    } else {
+        m_log->Info(kViewer, "the viewer opened without a model");
+    }
+    // The title is given here, once, before the first frame shows the window, and the frames never change it
+    // (CA-13 of slice 5).
     return m_parts.window.SetTitle(m_viewer->Title());
 }
 
 AppStatus ViewerApp::Iterate() {
     const nexum::time::Seconds frameTime = m_clock.Lap();
     const nexum::time::Seconds now = m_clock.Elapsed();
+    RunTools(frameTime);
     const render::TargetSize target{.width = m_windowSize.width, .height = m_windowSize.height};
     if (auto framed = m_viewer->Frame(now, frameTime, target); !framed) {
         m_log->Error(kClient, "the model viewer failed: " + framed.error().message);
@@ -179,14 +204,14 @@ AppStatus ViewerApp::Iterate() {
             }
         }
     }
-    // The title changes only when its text does: the same text is not given to SDL again (Window::SetTitle).
-    if (auto titled = m_parts.window.SetTitle(m_viewer->Title()); !titled) {
-        m_log->Error(kPlatform, titled.error().message);
-        return AppStatus::Failure;
-    }
     NEXUM_PROFILE_FRAME();
     ++m_frames;
     if (m_frameLimit && m_frames >= *m_frameLimit) {
+        // The title the window has at the end, read from the window, so a test sees that the ticks did not
+        // change it (CA-13 of slice 5).
+        m_log->Info(kViewer, "after " + std::to_string(m_viewer->Ticks().ElapsedTicks()) +
+                                 " ticks, the window has the title '" + std::string(m_parts.window.Title()) +
+                                 "'");
         m_log->Info(kClient, "drew " + std::to_string(m_frames) + " frames, as --frames asked");
         return AppStatus::Success;
     }
@@ -196,17 +221,34 @@ AppStatus ViewerApp::Iterate() {
     return AppStatus::Continue;
 }
 
+void ViewerApp::RunTools(nexum::time::Seconds frameTime) {
+    const core::Result<void> drawn = m_tools->Frame(m_windowSize, frameTime);
+    m_toolsFramed = true;
+    if (!drawn && !m_toolsRefused) {
+        m_log->Warning(kViewer, "the frame draws the scene without the tools: " + drawn.error().message);
+    } else if (drawn && m_toolsRefused) {
+        m_log->Info(kViewer, "the frame draws the tools again");
+    }
+    m_toolsRefused = !drawn;
+    if (auto followed = m_tools->FollowTextInput(m_parts.window); !followed) {
+        m_log->Warning(kPlatform, "the window does not follow the field of text of the tools: " +
+                                      followed.error().message);
+    }
+}
+
 core::Result<render::FrameOutcome> ViewerApp::Present() {
-    auto shown = m_parts.target.PresentScene(m_viewer->Scene(), m_parts.meshes, m_parts.textures);
+    auto shown =
+        m_parts.target.PresentScene(m_viewer->Scene(), m_parts.meshes, m_parts.textures, m_tools->Overlay());
     if (!shown) {
         return shown;
     }
     const render::FrameStats stats = m_parts.target.LastFrameStats();
     render::WarnAboutSamplers(stats, *m_log);
-    if (*shown == render::FrameOutcome::Shown && !m_modelDrawn && !m_viewer->Loading()) {
+    if (*shown == render::FrameOutcome::Shown && !m_modelDrawn && m_viewer->ModelShown()) {
         m_modelDrawn = true;
-        m_log->Info(kViewer, "the first frame of the model drew " + std::to_string(stats.draws) +
-                                 " meshes with " + std::to_string(stats.triangles) + " triangles");
+        const render::FrameStats model = viewer::WithoutTools(stats, m_tools->Overlay());
+        m_log->Info(kViewer, "the first frame of the model drew " + std::to_string(model.draws) +
+                                 " meshes with " + std::to_string(model.triangles) + " triangles");
     }
     return shown;
 }
@@ -246,8 +288,10 @@ AppStatus ViewerApp::OnEvent(const platform::Event& event) {
     case platform::EventKind::MouseButtonReleased:
     case platform::EventKind::PointerMoved:
     case platform::EventKind::WheelTurned:
-        // The viewer does not ask which window an event comes from: it gets only those of its own.
-        if (ours && m_viewer->OnEvent(event) == viewer::ViewerAnswer::Close) {
+    case platform::EventKind::TextTyped:
+        // The input goes to the tools first, and to the viewer only when they let it through. Neither asks
+        // which window an event comes from: they get only those of their own.
+        if (ours && m_tools->OnEvent(event) == viewer::ViewerAnswer::Close) {
             m_log->Info(kClient, "the viewer was closed with Esc");
             return AppStatus::Success;
         }

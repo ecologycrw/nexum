@@ -13,6 +13,9 @@
 # cmake -DCLIENT_RUN_CHECK=<CheckClientRun.cmake> -DPROGRAM=<path> -DINPUT=<file with the password of test0>
 #       -DRECORDING=<path of the .mucap> -P RecordAndReplay.cmake
 
+# A script run with -P is outside the project, so it states the version of CMake of the repository itself.
+cmake_minimum_required(VERSION 3.28)
+
 set(address "$ENV{NEXUM_OPENMU_ADDRESS}")
 if(address STREQUAL "")
     message(STATUS "skipped: NEXUM_OPENMU_ADDRESS does not name the Connect Server of an OpenMU test server")

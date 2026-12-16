@@ -6,6 +6,9 @@
 # cmake -DCLIENT_RUN_CHECK=<CheckClientRun.cmake> -DPROGRAM=<path> -DARGUMENTS=<list> -DEXIT_CODE=<number>
 #       -DPATTERNS=<list of regular expressions> -DINPUT=<file> [-DABSENT=<list of texts>] -P CheckOpenMuSession.cmake
 
+# A script run with -P is outside the project, so it states the version of CMake of the repository itself.
+cmake_minimum_required(VERSION 3.28)
+
 set(address "$ENV{NEXUM_OPENMU_ADDRESS}")
 if(address STREQUAL "")
     message(STATUS "skipped: NEXUM_OPENMU_ADDRESS does not name the Connect Server of an OpenMU test server")

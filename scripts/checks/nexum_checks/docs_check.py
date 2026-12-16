@@ -11,11 +11,11 @@ import ast
 import itertools
 import re
 import warnings
-from collections.abc import Iterator
 from pathlib import Path
 from urllib.parse import unquote
 
 from . import markdown
+from .cmake_language import line_comments
 from .findings import Finding
 from .repository import iter_files, read_text, relative
 
@@ -29,7 +29,6 @@ _SPEC_NUMBER = re.compile(r"^\d{4}$")
 _CRITERION = re.compile(r"^\s*[-*]\s+\**(?P<id>CA-\d{2})\**\s*:")
 _TAG = re.compile(r"\[\d{4}-CA-\d{2}\]")
 _CMAKE_TAG_COMMENT = re.compile(r"^\s*(?P<tag>\[\d{4}-CA-\d{2}\])\s*$")
-_CMAKE_BRACKET_OPEN = re.compile(r"\[(?P<level>=*)\[")
 # The tests of the checks themselves, which are Python (P-0024).
 _CHECK_TESTS = ("scripts", "checks", "tests")
 _ADR_FILE = re.compile(r"^(?P<number>\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
@@ -195,49 +194,8 @@ def python_test_tags(text: str) -> set[str]:
 
 
 def cmake_test_tags(text: str) -> set[str]:
-    """The tags that are the whole text of a line comment of a CMake script."""
-    return {match.group("tag") for comment in cmake_line_comments(text) if (match := _CMAKE_TAG_COMMENT.match(comment))}
-
-
-def cmake_line_comments(text: str) -> Iterator[str]:
-    """The text after the '#' of each line comment, skipping quoted and bracket arguments and bracket comments.
-
-    These are the lexical rules of the CMake language (cmake-language(7)): a '#' inside a string is text, and a
-    bracket ('[[ ]]', '[=[ ]=]', ...) holds everything up to its own closing bracket, lines included.
-    """
-    index = 0
-    while index < len(text):
-        char = text[index]
-        if char == "\\":
-            index += 2
-        elif char == '"':
-            index = _end_of_quoted_argument(text, index + 1)
-        elif char in "#[":
-            bracket = _CMAKE_BRACKET_OPEN.match(text, index + 1 if char == "#" else index)
-            if bracket:
-                closing = f"]{bracket.group('level')}]"
-                end = text.find(closing, bracket.end())
-                index = len(text) if end < 0 else end + len(closing)
-            elif char == "#":
-                end = text.find("\n", index)
-                end = len(text) if end < 0 else end
-                yield text[index + 1:end]
-                index = end
-            else:
-                index += 1
-        else:
-            index += 1
-
-
-def _end_of_quoted_argument(text: str, index: int) -> int:
-    while index < len(text):
-        if text[index] == "\\":
-            index += 2
-        elif text[index] == '"':
-            return index + 1
-        else:
-            index += 1
-    return len(text)
+    """The tags that are the whole text of a line comment of a CMake script, outside its strings and brackets."""
+    return {match.group("tag") for comment in line_comments(text) if (match := _CMAKE_TAG_COMMENT.match(comment))}
 
 
 def _check_specs(root: Path, findings: list[Finding]) -> None:

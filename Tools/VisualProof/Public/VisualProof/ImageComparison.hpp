@@ -11,9 +11,9 @@ namespace visualproof {
 
 // The largest difference allowed in each channel of each pixel, in levels from 0 to 255, and how many pixels
 // may still be beyond it. Each scene states its own tolerance next to it (docs/VISUAL.md): the one of slice 0
-// is 1 level and no pixel beyond (CA-07 of specs/0000-fundacao/spec.md); the one of the model viewer is 1
-// level and at most 30 pixels beyond, which the GPU drawn by software on Linux needs (CA-18 of
-// specs/0004-visualizador/spec.md).
+// is 1 level and no pixel beyond (CA-07 of specs/0000-fundacao/spec.md); those of the model viewer, with and
+// without its tools, are 1 level and at most 5 pixels beyond, which the GPU drawn by software on Linux needs
+// (CA-18 of specs/0004-visualizador/spec.md and CA-15 of specs/0005-imgui/spec.md, TD-0056).
 struct Tolerance {
     std::uint8_t levels = 0;
     std::uint32_t pixelsBeyond = 0;

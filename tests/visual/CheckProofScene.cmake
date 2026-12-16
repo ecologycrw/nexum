@@ -6,6 +6,9 @@
 #       -DCAPTURE=<new PNG file> -DAPPROVED=<approved PNG file>
 #       -DTOLERANCE=<levels> -DPIXELS_BEYOND=<pixels allowed beyond the levels> -P CheckProofScene.cmake
 
+# A script run with -P is outside the project, so it states the version of CMake of the repository itself.
+cmake_minimum_required(VERSION 3.28)
+
 # A capture left by an earlier run never stands in for a new one.
 file(REMOVE "${CAPTURE}")
 execute_process(COMMAND "${CLIENT}" --capture "${CAPTURE}" ${CLIENT_ARGUMENTS}

@@ -1,8 +1,9 @@
 #pragma once
 
-// SHA-256 (FIPS 180-4), written here instead of taken from a library: the importer only needs to know whether
-// a source file changed, and the algorithm is short and checked against the published test values. Nothing is
-// allocated, so a file of any size is hashed in parts with the same memory.
+// SHA-256 (FIPS 180-4), written here instead of taken from a library: the importer and the arrangement of the
+// authoring tools only need to know whether a file changed, and the algorithm is short and checked against
+// the published test values. Nothing is allocated, so a file of any size is hashed in parts with the same
+// memory.
 
 #include <array>
 #include <cstddef>

@@ -1,7 +1,10 @@
 #include "Nexum/Platform/Application.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <deque>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
@@ -16,6 +19,9 @@
 #include <SDL3/SDL_main.h>
 
 #include "InputTranslation.hpp"
+#include "Nexum/Core/Assert.hpp"
+#include "Nexum/Core/Utf8.hpp"
+#include "TypedTextPieces.hpp"
 
 namespace nexum::platform {
 
@@ -29,6 +35,10 @@ struct Launch {
     const ApplicationFactory* factory = nullptr;
     debug::Logger* log = nullptr;
     std::unique_ptr<Application> application;
+    // The synthetic texts on their way, in the order they were sent. The event of SDL holds only a pointer to
+    // its text, which lives here until the event arrives. A deque keeps each text in its place when one is
+    // added at the end or taken from the start.
+    std::deque<std::string> syntheticTexts;
 };
 
 // The one mutable global of the platform: SDL_RunApp calls MainFunction with only argc and argv, so the
@@ -60,10 +70,10 @@ Launch* currentLaunch = nullptr;
     return event;
 }
 
-// The events the program learns about: the window, the keys and the mouse (InputTranslation.hpp). The others
-// are ignored until a slice needs them (the text, the touch...). SDL sends WINDOW_RESIZED in points and
-// WINDOW_PIXEL_SIZE_CHANGED in pixels; the GPU draws pixels, and the pixel size also changes when the window
-// moves to a screen of another density.
+// The events the program learns about: the window, the keys and the mouse (InputTranslation.hpp). The typed
+// text comes by DeliverText, and the others are ignored until a slice needs them (the composition of the
+// text, the touch...). SDL sends WINDOW_RESIZED in points and WINDOW_PIXEL_SIZE_CHANGED in pixels; the GPU
+// draws pixels, and the pixel size also changes when the window moves to a screen of another density.
 [[nodiscard]] std::optional<Event> Translate(const SDL_Event& event) noexcept {
     switch (event.type) {
     case SDL_EVENT_QUIT: {
@@ -86,6 +96,64 @@ Launch* currentLaunch = nullptr;
     default:
         return TranslateInput(event);
     }
+}
+
+// Whether a window of the program takes text now (Window::StartTextInput).
+[[nodiscard]] bool TakesText(SDL_WindowID id) noexcept {
+    SDL_Window* const window = SDL_GetWindowFromID(id);
+    return window != nullptr && SDL_TextInputActive(window);
+}
+
+// The typed text, in TextTyped events of whole characters, while its window takes text: SDL may still hold a
+// text typed before the window stopped. A text that is not UTF-8 is left out, with a warning (INV-12).
+[[nodiscard]] AppStatus DeliverText(const SDL_TextInputEvent& typed) {
+    if (typed.text == nullptr || !TakesText(typed.windowID)) {
+        return AppStatus::Continue;
+    }
+    std::string_view rest(typed.text);
+    if (const std::optional<std::size_t> fault = core::FindNotUtf8(rest)) {
+        currentLaunch->log->Warning(kPlatform, "a typed text that is not UTF-8 at its byte " +
+                                                   std::to_string(*fault) + " was left out");
+        return AppStatus::Continue;
+    }
+    Event event;
+    event.kind = EventKind::TextTyped;
+    event.window = WindowId{.value = typed.windowID};
+    while (!rest.empty()) {
+        event.text = FirstTypedPiece(rest);
+        // A character of UTF-8 has at most 4 bytes, so a piece of a text in UTF-8 is never empty.
+        NEXUM_ASSERT(event.text.size > 0);
+        rest.remove_prefix(event.text.size);
+        if (const AppStatus status = currentLaunch->application->OnEvent(event);
+            status != AppStatus::Continue) {
+            return status;
+        }
+    }
+    return AppStatus::Continue;
+}
+
+// Takes the synthetic text of an event that arrived out of the texts on their way. SDL delivers its events in
+// order, so the texts sent before it are gone too, in the rare case that their events never arrived.
+void ForgetSyntheticText(const char* arrived) {
+    std::deque<std::string>& texts = currentLaunch->syntheticTexts;
+    const auto found =
+        std::ranges::find_if(texts, [arrived](const std::string& text) { return text.c_str() == arrived; });
+    if (found != texts.end()) {
+        texts.erase(texts.begin(), std::next(found));
+    }
+}
+
+[[nodiscard]] core::Result<void> CheckSyntheticText(std::string_view text) {
+    if (text.empty()) {
+        return core::MakeError("a synthetic text cannot be empty");
+    }
+    if (text.find('\0') != std::string_view::npos) {
+        return core::MakeError("a synthetic text cannot have a null byte");
+    }
+    if (const std::optional<std::size_t> fault = core::FindNotUtf8(text)) {
+        return core::MakeError("a synthetic text is not UTF-8 at its byte " + std::to_string(*fault));
+    }
+    return {};
 }
 
 SDL_AppResult SDLCALL InitCallback(void** appState, int argc, char* argv[]) {
@@ -111,6 +179,11 @@ SDL_AppResult SDLCALL IterateCallback(void* /*appState*/) {
 }
 
 SDL_AppResult SDLCALL EventCallback(void* /*appState*/, SDL_Event* event) {
+    if (event->type == SDL_EVENT_TEXT_INPUT) {
+        const AppStatus status = DeliverText(event->text);
+        ForgetSyntheticText(event->text.text);
+        return ToSdl(status);
+    }
     const std::optional<Event> translated = Translate(*event);
     if (!translated) {
         return SDL_APP_CONTINUE;
@@ -134,7 +207,7 @@ int RunApplication(int argc, char* argv[], const ApplicationFactory& factory, de
         log.Error(kPlatform, "a program is already running: only one runs at a time");
         return 1;
     }
-    Launch launch{.factory = &factory, .log = &log, .application = nullptr};
+    Launch launch{.factory = &factory, .log = &log, .application = nullptr, .syntheticTexts = {}};
     currentLaunch = &launch;
     // SDL_RunApp does what the main function of SDL would do before the callbacks on each system.
     const int exitCode = SDL_RunApp(argc, argv, MainFunction, nullptr);
@@ -158,6 +231,31 @@ core::Result<void> SendSyntheticInput(const Event& event) {
     }
     if (!SDL_PushEvent(&*sdl)) {
         return core::MakeError(std::string("could not send the synthetic input: ") + SDL_GetError());
+    }
+    return {};
+}
+
+// The event of SDL points to a copy of the text, kept by the running program until the event arrives
+// (EventCallback).
+core::Result<void> SendSyntheticText(WindowId window, std::string_view text) {
+    if (auto valid = CheckSyntheticText(text); !valid) {
+        return valid;
+    }
+    if (currentLaunch == nullptr) {
+        return core::MakeError("a synthetic text needs a running program");
+    }
+    if (!TakesText(window.value)) {
+        return core::MakeError("the window " + std::to_string(window.value) + " does not take text now");
+    }
+    std::deque<std::string>& texts = currentLaunch->syntheticTexts;
+    texts.emplace_back(text);
+    SDL_Event event{};
+    event.text.type = SDL_EVENT_TEXT_INPUT;
+    event.text.windowID = window.value;
+    event.text.text = texts.back().c_str();
+    if (!SDL_PushEvent(&event)) {
+        texts.pop_back();
+        return core::MakeError(std::string("could not send the synthetic text: ") + SDL_GetError());
     }
     return {};
 }

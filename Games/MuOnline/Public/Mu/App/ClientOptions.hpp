@@ -64,21 +64,31 @@ struct ClientOptions {
     // The model viewer of the authoring mode (specs/0004-visualizador/spec.md, CA-15). Only the development
     // build has them.
     // --authoring, without a value: open the model viewer in place of the foundation screen. It comes with
-    // --cache and --model, and without a server: no --connect, --replay or --record. With --capture, it
-    // captures the model of --cache and --model, or, without them and --textures, the proof scene of the
-    // viewer.
+    // --cache, and without a server: no --connect, --replay or --record. With --capture, it captures the
+    // model of --cache and --model, or, without them and --textures, the proof scene of the viewer.
     bool authoring = false;
     // --cache FOLDER: the folder of the converted cache, the only one the viewer reads. It comes with
     // --authoring.
     std::optional<std::string> cachePath;
     // --model NAME: the model to open, by its path in the cache without the folder of the models and without
     // the ending (monster/monster01), as mu::assets::ModelPathOf accepts it. It comes with --authoring.
+    // Empty: the viewer opens without a model (CA-13 of slice 5), but a capture of the cache needs it.
     std::optional<std::string> model;
-    // --textures NAME, once or more: the folders of textures where the textures of the materials are looked
-    // for, in the order given, as mu::assets::TextureFolderPathOf gives their paths in the cache
-    // (textures/monster). Empty: the folder of the model (mu::assets::TextureFolderOfModel). It comes with
+    // --textures NAME, once or more: the folders of textures where the textures of the materials of every
+    // model are looked for, in the order given, as mu::assets::TextureFolderPathOf gives their paths in the
+    // cache (textures/monster). Empty: the folder of each model (mu::assets::TextureFolderOfModel). It comes
+    // with
     // --authoring.
     std::vector<std::string> textureFolders;
+    // --user-folder FOLDER: the folder where the window of the viewer reads and writes the arrangement of its
+    // tools, in place of the user folder of the program that the system gives (nexum::platform::UserFolder),
+    // so the tests never touch the arrangement of the developer (CA-08 of slice 5). It comes with
+    // --authoring, and without --capture, which keeps nothing.
+    std::optional<std::string> userFolder;
+    // --tools, without a value: the capture draws the proof scene of the viewer with the tools of the viewer
+    // over it, as the window shows them (CA-15 of slice 5). It comes with --authoring and --capture, and
+    // without --cache, --model and --textures; the window always shows the tools.
+    bool tools = false;
 
     // True when the client goes to the world.
     [[nodiscard]] bool Online() const noexcept { return connectServer.has_value(); }
@@ -92,11 +102,13 @@ struct ClientOptions {
 // seconds goes from 1 to 4294967295, and --capture, which draws without a window, comes without --frames and
 // without --connect. --connect comes with --account, and the other options of the way to the world, --record
 // among them, come with --connect. --server-version comes with --record, and --replay without the way to the
-// world, --record and --capture. --authoring comes with --cache and --model, but with --capture, where all
-// three of --cache, --model and --textures may be missing, and without --connect, --replay and --record;
-// --cache, --model and --textures come with --authoring, and the names of the model and of the folders of
-// textures must make paths of the cache. The player build refuses --capture, --record,
-// --server-version, --replay, --authoring, --cache, --model and --textures (INV-19).
+// world, --record and --capture. --authoring comes with --cache, but with --capture, where all three of
+// --cache, --model and --textures may be missing, or none, and without --connect, --replay and --record;
+// --cache, --model, --textures, --user-folder and --tools come with --authoring, and the names of the model
+// and of the folders of textures must make paths of the cache; --user-folder comes without --capture, and
+// --tools with --capture, without --cache, --model and --textures. The player build refuses --capture,
+// --record, --server-version, --replay, --authoring, --cache, --model, --textures, --user-folder and --tools
+// (INV-19).
 [[nodiscard]] nexum::core::Result<ClientOptions>
 ParseClientOptions(std::span<const std::string_view> arguments, BuildKind build);
 

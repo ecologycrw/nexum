@@ -7,6 +7,9 @@
 #
 # cmake -DPROGRAM=<path> -DSEEDS=<folder of seeds> -P CheckFailingSeed.cmake
 
+# A script run with -P is outside the project, so it states the version of CMake of the repository itself.
+cmake_minimum_required(VERSION 3.28)
+
 execute_process(COMMAND "${PROGRAM}" "${SEEDS}"
     RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE output TIMEOUT 30)
 

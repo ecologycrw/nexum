@@ -1,7 +1,10 @@
 // The capture of the model viewer (CA-18 of slice 4): the puppet of the proof scene, with a mesh in each
 // state and a clip of 4 keys, loaded through the VFS as a model of the cache; the frame it is drawn at, tick
 // 10 with α 0.5, between key 1 and key 2; and the image, 640 × 480 with the background around the puppet. The
-// comparison with the approved image is the visual proof, in tests/visual.
+// comparison with the approved image is the visual proof, in tests/visual. A model that cannot be opened
+// ends the capture with the reason (CA-11 of slice 5, the decision of the owner in T19). The capture with the
+// tools of the viewer over the proof scene is 1024 x 768, with the puppet in the center that the panels leave
+// free (CA-15 of slice 5).
 #include <doctest/doctest.h>
 
 #include <chrono>
@@ -10,7 +13,6 @@
 #include <memory>
 #include <set>
 #include <string>
-#include <string_view>
 #include <thread>
 #include <tuple>
 #include <utility>
@@ -35,6 +37,8 @@
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "Nexum/Time/MonotonicClock.hpp"
 #include "Nexum/Time/Seconds.hpp"
+#include "ViewerSetup.hpp"
+#include "ViewerTestCache.hpp"
 
 namespace {
 
@@ -51,7 +55,7 @@ constexpr std::size_t kLimit = std::size_t{1} << 20U;
 }
 
 [[nodiscard]] nexum::assets::Model ReadPuppet(const CaptureSource& source) {
-    auto bytes = source.vfs->Read(source.modelPath, kLimit);
+    auto bytes = source.vfs->Read(mu::assets::ModelCacheName(source.name), kLimit);
     REQUIRE_MESSAGE(bytes.has_value(), (bytes ? "" : bytes.error().message));
     auto model = nexum::assets::ParseModel(*bytes);
     REQUIRE_MESSAGE(model.has_value(), (model ? "" : model.error().message));
@@ -142,31 +146,28 @@ TEST_CASE("[0004-CA-18] the capture draws tick 10 with alpha 0.5, where the arm 
     auto workers = nexum::jobs::JobSystem::Start(nexum::jobs::JobSystemOptions{});
     REQUIRE_MESSAGE(workers.has_value(), (workers ? "" : workers.error().message));
     nexum::assets::ModelLoader loader(**workers, *source.vfs, *meshes, *textures);
-    nexum::assets::ModelRequest request{
-        .model = source.modelPath, .textureNames = [folders = source.textureFolders](std::string_view name) {
-            return mu::assets::TexturePathsIn(folders, name);
-        }};
-    auto viewer = mu::viewer::ModelViewer::Start(**workers, loader, std::move(request), source.name, gpu->log,
-                                                 Seconds{0.0});
-    REQUIRE_MESSAGE(viewer.has_value(), (viewer ? "" : viewer.error().message));
+    const auto viewer =
+        mu::viewer::ModelViewer::Start(**workers, loader, source.textureFolders, gpu->log, Seconds{0.0});
+    const auto opened = viewer->Open(source.name);
+    REQUIRE_MESSAGE(opened.has_value(), (opened ? "" : opened.error().message));
     const nexum::time::MonotonicClock clock;
-    while ((*viewer)->Loading() && clock.Elapsed() < mu::viewer::kCaptureLoadingPatience) {
-        const auto framed = (*viewer)->Frame(Seconds{0.0}, Seconds{0.0}, mu::viewer::kCaptureSize);
+    while (viewer->Loading() && clock.Elapsed() < mu::viewer::kCaptureLoadingPatience) {
+        const auto framed = viewer->Frame(Seconds{0.0}, Seconds{0.0}, mu::viewer::kCaptureSize);
         REQUIRE_MESSAGE(framed.has_value(), (framed ? "" : framed.error().message));
         std::this_thread::sleep_for(std::chrono::milliseconds(1));
     }
-    REQUIRE_FALSE((*viewer)->Loading());
-    CHECK((*viewer)->Ticks().ElapsedTicks() == 0);
+    REQUIRE(viewer->ModelShown());
+    CHECK(viewer->Ticks().ElapsedTicks() == 0);
 
-    const auto ran = mu::viewer::RunToTheCapture(**viewer);
+    const auto ran = mu::viewer::RunToTheCapture(*viewer);
     REQUIRE_MESSAGE(ran.has_value(), (ran ? "" : ran.error().message));
-    CHECK((*viewer)->Ticks().ElapsedTicks() == mu::viewer::kCaptureTick);
-    CHECK((*viewer)->Ticks().Alpha() == mu::viewer::kCaptureAlpha);
+    CHECK(viewer->Ticks().ElapsedTicks() == mu::viewer::kCaptureTick);
+    CHECK(viewer->Ticks().Alpha() == mu::viewer::kCaptureAlpha);
     // 10 ticks of 0.25 key from key 0, which left key 1 at tick 8. The drawing moves it on by α, to 2.625:
     // the displayed pose blends key 1 and key 2 (Nexum/Animation/DisplayedPose.hpp).
-    CHECK((*viewer)->Speed() == doctest::Approx(0.25F));
-    CHECK((*viewer)->Cursor() == nexum::animation::ClipCursor{.frame = 2.5F, .previousKey = 1});
-    CHECK((*viewer)->Scene().Draws().size() == 3);
+    CHECK(viewer->Speed() == doctest::Approx(0.25F));
+    CHECK(viewer->Cursor() == nexum::animation::ClipCursor{.frame = 2.5F, .previousKey = 1});
+    CHECK(viewer->Scene().Draws().size() == 3);
 }
 
 TEST_CASE("[0004-CA-18] the capture of the proof scene is 640 x 480, with the background around the puppet") {
@@ -196,4 +197,67 @@ TEST_CASE("[0004-CA-18] the capture of the proof scene is 640 x 480, with the ba
                              "at tick 10 with alpha 0.5";
     }
     CHECK(found);
+}
+
+TEST_CASE("[0005-CA-11] the capture of a model that cannot be opened ends with the reason") {
+    // The window goes on without a model that cannot be opened, but a capture fails, so its proof fails too
+    // (the decision of the owner in slice 5, T19).
+    const auto gpu = StartGpu();
+    auto files = viewer_test_cache::CacheFiles();
+    REQUIRE_MESSAGE(files.has_value(), (files ? "" : files.error().message));
+    std::vector<std::byte> broken;
+    for (const viewer_test_cache::CacheFile& file : *files) {
+        if (file.name == viewer_test_cache::kBrokenPath) {
+            broken = file.bytes;
+        }
+    }
+    const auto parsed = nexum::assets::ParseModel(broken);
+    REQUIRE_FALSE(parsed.has_value());
+    auto vfs = std::make_unique<nexum::assets::Vfs>();
+    REQUIRE(vfs->Mount(std::make_unique<viewer_setup::MemorySource>(std::move(*files),
+                                                                    std::chrono::milliseconds{0}),
+                       0)
+                .has_value());
+    const CaptureSource source{
+        .vfs = std::move(vfs), .name = std::string(viewer_test_cache::kBrokenName), .textureFolders = {}};
+
+    const auto image = mu::viewer::CaptureModel(gpu->device, source, gpu->log);
+    REQUIRE_FALSE(image.has_value());
+    CHECK(image.error().message ==
+          "the model models/test/broken.nxmodel is not valid: " + parsed.error().message);
+}
+
+TEST_CASE("[0005-CA-15] the capture with the tools is 1024 x 768, with the panels around the puppet") {
+    const auto gpu = StartGpu();
+    auto image = mu::viewer::CaptureProofSceneWithTools(gpu->device, gpu->log);
+    REQUIRE_MESSAGE(image.has_value(), (image ? "" : image.error().message));
+    CHECK(image->Width() == mu::viewer::kToolsCaptureSize.width);
+    CHECK(image->Height() == mu::viewer::kToolsCaptureSize.height);
+    CHECK(image->Width() == 1024);
+    CHECK(image->Height() == 768);
+
+    // The menu and the panels cover the corners, and the scene shows only in the free center: near its top
+    // left corner, the background, and in its middle, the body of the puppet.
+    for (const auto& [x, y] :
+         {std::pair<std::uint32_t, std::uint32_t>{0, 0}, {1023, 0}, {0, 767}, {1023, 767}, {512, 700}}) {
+        CAPTURE(x);
+        CAPTURE(y);
+        CHECK(image->At(x, y) != mu::viewer::kBackground);
+    }
+    CHECK(image->At(230, 60) == mu::viewer::kBackground);
+    CHECK(image->At(800, 490) == mu::viewer::kBackground);
+    CHECK(image->At(512, 265) != mu::viewer::kBackground);
+
+    // The puppet drawn as in slice 4, and the tools over it.
+    const std::string drawn =
+        "the capture of the model proof/puppet drew 3 meshes with 26 triangles, at tick 10 "
+        "with alpha 0.5, and the tools over it drew ";
+    bool found = false;
+    bool noCache = false;
+    for (const auto& entry : gpu->sink.Entries()) {
+        found = found || entry.message.starts_with(drawn);
+        noCache = noCache || entry.message == "the list of models is empty: no cache is open";
+    }
+    CHECK(found);
+    CHECK(noCache);
 }

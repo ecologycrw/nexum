@@ -28,6 +28,9 @@
 
 namespace nexum::assets {
 
+// The name of the index, at the top of the folder of the cache.
+inline constexpr std::string_view kCacheIndexName = "cache.nxindex";
+
 // The version of the format that this Nexum writes and reads. It grows when the layout of the file changes.
 inline constexpr std::uint16_t kCacheIndexFormatVersion = 1;
 // The largest index that is read, and so the largest that is written: 64 MiB.

@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "scripts" / "checks"))
 from nexum_checks import pr_summary  # noqa: E402
 
 SKILLS = ("situacao", "planejar", "implementar", "verificar", "revisar", "fechar", "retrospectiva", "consolidar",
-          "propor", "consultar-central")
+          "propor", "consultar-central", "orquestrar")
 AGENTS = ("revisor", "auditor")
 HOOKS = ("guard-bash", "guard-central", "session-start", "stop-check")
 

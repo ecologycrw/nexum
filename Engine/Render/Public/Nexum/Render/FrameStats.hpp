@@ -21,17 +21,17 @@ inline constexpr bool kFrameStatsEnabled = NEXUM_FRAME_STATS_ENABLED != 0;
 inline constexpr std::uint32_t kMostSamplersPerFrame = 2048;
 
 // The work of one frame on its target. In the player build (kFrameStatsEnabled false), every number stays 0.
-// Only the scenes of 3D are counted: the clears and the copies of textures are drawn by SDL itself, with
-// pipelines and samplers of its own.
+// Only the scenes of 3D and the overlays over them are counted: the clears and the copies of textures are
+// drawn by SDL itself, with pipelines and samplers of its own.
 struct FrameStats {
     // Each texture bound with its sampler to a draw. The Direct3D 12 of SDL may take a descriptor of its
     // sampler heap for each one, so this is the most the frame takes from that heap.
     std::uint32_t samplers = 0;
-    // The meshes drawn.
+    // The meshes drawn, and the commands of the overlay.
     std::uint32_t draws = 0;
-    // The triangles of the meshes drawn.
+    // The triangles of the meshes and of the commands drawn.
     std::uint64_t triangles = 0;
-    // Each time a pipeline is bound, the first one of each scene included.
+    // Each time a pipeline is bound, the first one of each scene and of each overlay included.
     std::uint32_t pipelineChanges = 0;
 
     // Adds the work of another pass of the same frame.

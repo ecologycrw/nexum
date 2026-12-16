@@ -132,6 +132,27 @@ core::Result<void> Window::RequestClose() const {
     return {};
 }
 
+core::Result<void> Window::StartTextInput() {
+    if (!SDL_StartTextInput(m_state->window.get())) {
+        return core::MakeError(std::string("could not start the text input of the window: ") +
+                               SDL_GetError());
+    }
+    return {};
+}
+
+// SDL leaves out a text still on its way after this: the translation of the events asks it whether the window
+// takes text when the text arrives (Private/Application.cpp).
+core::Result<void> Window::StopTextInput() {
+    if (!SDL_StopTextInput(m_state->window.get())) {
+        return core::MakeError(std::string("could not stop the text input of the window: ") + SDL_GetError());
+    }
+    return {};
+}
+
+bool Window::IsTakingText() const noexcept {
+    return SDL_TextInputActive(m_state->window.get());
+}
+
 NativeWindow Window::Native() const noexcept {
     return NativeWindow{.handle = m_state->window.get()};
 }

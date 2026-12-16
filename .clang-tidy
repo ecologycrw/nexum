@@ -24,7 +24,7 @@ Checks: >
   readability-identifier-naming,
   readability-misleading-indentation
 WarningsAsErrors: '*'
-HeaderFilterRegex: '.*[/\\](Engine|Kit|Games|Tools)[/\\].*'
+HeaderFilterRegex: '.*[/\\](Engine|Kit|Games|Tools|tests)[/\\].*'
 CheckOptions:
   readability-function-cognitive-complexity.Threshold: 25
   readability-function-size.LineThreshold: 80

@@ -84,6 +84,20 @@ public:
     // two frames and decides what to do.
     [[nodiscard]] core::Result<void> RequestClose() const;
 
+    // Starts taking text: the text typed in the window comes in TextTyped events
+    // (Nexum/Platform/Application.hpp) until StopTextInput. A window opens without taking text. On some
+    // systems this also starts the composition of a language such as Korean, which may keep some keys from
+    // arriving, so a program takes text only while a field of text waits for it. Starting a window that
+    // already takes text changes nothing.
+    [[nodiscard]] core::Result<void> StartTextInput();
+
+    // Stops taking text. A text typed before and still on its way is left out too. Stopping a window that
+    // does not take text changes nothing.
+    [[nodiscard]] core::Result<void> StopTextInput();
+
+    // Whether the window takes text now.
+    [[nodiscard]] bool IsTakingText() const noexcept;
+
     [[nodiscard]] NativeWindow Native() const noexcept;
 
 private:

@@ -309,20 +309,17 @@ core::Result<void> CacheFolder::RemoveResult(std::string_view result) const {
     return RemoveFile(*path, "the result " + std::string(result));
 }
 
+// The platform writes the index through the new file next to it.
+static_assert(kNewCacheIndexName.size() == kCacheIndexName.size() + nexum::platform::kNewFileEnding.size() &&
+              kNewCacheIndexName.starts_with(kCacheIndexName) &&
+              kNewCacheIndexName.ends_with(nexum::platform::kNewFileEnding));
+
 core::Result<void> CacheFolder::WriteIndex(std::span<const std::byte> bytes) const {
-    const fs::path fresh = m_folder / kNewCacheIndexName;
-    if (auto removed = RemoveFile(fresh, "the new index of the cache"); !removed) {
+    // A link in the place of the new index is removed, never followed, as for a result.
+    if (auto removed = RemoveFile(m_folder / kNewCacheIndexName, "the new index of the cache"); !removed) {
         return removed;
     }
-    if (auto written = nexum::platform::WriteFileBytes(fresh, bytes); !written) {
-        return written;
-    }
-    std::error_code error;
-    fs::rename(fresh, m_folder / kCacheIndexName, error);
-    if (error) {
-        return core::MakeError("could not put the new index of the cache in its place: " + error.message());
-    }
-    return {};
+    return nexum::platform::ReplaceFileBytes(m_folder / kCacheIndexName, bytes);
 }
 
 core::Result<void> CacheFolder::WriteReport(std::string_view text) const {

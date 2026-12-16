@@ -1,0 +1,395 @@
+// The panels of the shell of slice 5 (CA-07): neutral panels of the tests, with nothing of a game, added to
+// the shell, closed and opened by fake clicks on the lines of the Tools menu, and docked by the default
+// arrangement on the side each one declares; and the area of the scene that they leave free (CA-15, the
+// decision of the owner in T24). The tests give the shell the events that the platform would send, and the
+// panels read their windows with ImGui, through the single header of the module (ADR 0049).
+#include <doctest/doctest.h>
+
+#include <cstdint>
+#include <string>
+#include <string_view>
+
+#include "Nexum/Authoring/Gui.hpp"
+#include "Nexum/Authoring/Panel.hpp"
+#include "Nexum/Authoring/ToolShell.hpp"
+#include "Nexum/Core/Math.hpp"
+#include "Nexum/Core/Result.hpp"
+#include "Nexum/Platform/Application.hpp"
+#include "Nexum/Platform/Input.hpp"
+#include "ShellFixture.hpp"
+
+using nexum::authoring::EventUse;
+using nexum::authoring::PanelEntry;
+using nexum::authoring::PanelSide;
+using nexum::authoring::ToolShell;
+using nexum::authoring_tests::kFrameTime;
+using nexum::authoring_tests::kTarget;
+using nexum::authoring_tests::kTargetHeight;
+using nexum::authoring_tests::kTargetWidth;
+using nexum::authoring_tests::Near;
+using nexum::authoring_tests::ShellFixture;
+using nexum::authoring_tests::WindowSight;
+using nexum::core::Result;
+using nexum::core::Vec2;
+using nexum::platform::Event;
+using nexum::platform::EventKind;
+using nexum::platform::MouseButton;
+
+namespace {
+
+void CheckRefused(const Result<void>& added, std::string_view reason) {
+    REQUIRE_FALSE(added.has_value());
+    CHECK(added.error().message == reason);
+}
+
+// Where the fake clicks go, from the style of ImGui and the size of its letters. The bar of the menu is as
+// high as a frame of ImGui (the letters and the padding of a frame above and below them), and the word of the
+// menu starts after the spacing between items. The menu opens under the bar, with the padding of a window,
+// and its lines are as high as the letters, with the spacing between items: a click in the middle of a line
+// can only choose that line.
+struct MenuPlaces {
+    float barHeight = 0.0F;
+    Vec2 menu{0.0F, 0.0F};
+    float firstLineMiddle = 0.0F;
+    float lineStep = 0.0F;
+
+    [[nodiscard]] Vec2 Line(int index) const {
+        return Vec2{menu.x, firstLineMiddle + (static_cast<float>(index) * lineStep)};
+    }
+};
+
+// One frame of the shell that measures where the clicks go.
+[[nodiscard]] MenuPlaces MeasureMenu(ShellFixture& fixture) {
+    ++fixture.frame;
+    fixture.shell.BeginFrame(kTarget, kFrameTime);
+    const ImGuiStyle& style = ImGui::GetStyle();
+    const float letters = ImGui::GetFontSize();
+    MenuPlaces places;
+    places.barHeight = ImGui::GetFrameHeight();
+    places.menu =
+        Vec2{style.ItemSpacing.x + (ImGui::CalcTextSize("Ferramentas").x / 2.0F), places.barHeight / 2.0F};
+    places.firstLineMiddle = places.barHeight + style.WindowPadding.y + (letters / 2.0F);
+    places.lineStep = letters + style.ItemSpacing.y;
+    fixture.shell.DrawTools();
+    fixture.shell.EndFrame();
+    return places;
+}
+
+[[nodiscard]] Event PointerAt(Vec2 place) {
+    Event event;
+    event.kind = EventKind::PointerMoved;
+    event.pointer = place;
+    return event;
+}
+
+[[nodiscard]] Event ButtonEvent(EventKind kind, Vec2 place) {
+    Event event;
+    event.kind = kind;
+    event.button = MouseButton::Left;
+    event.pointer = place;
+    return event;
+}
+
+// A click of the left button at `place`, as the platform would send it, and who used the button that went
+// down. ImGui takes a move of the pointer and each change of a button at the start of a frame of its own.
+[[nodiscard]] EventUse Click(ShellFixture& fixture, Vec2 place) {
+    static_cast<void>(fixture.shell.OnEvent(PointerAt(place)));
+    fixture.Frame();
+    const EventUse pressed = fixture.shell.OnEvent(ButtonEvent(EventKind::MouseButtonPressed, place));
+    fixture.Frame();
+    static_cast<void>(fixture.shell.OnEvent(ButtonEvent(EventKind::MouseButtonReleased, place)));
+    fixture.Frame();
+    return pressed;
+}
+
+[[nodiscard]] bool MenuOpen() {
+    return ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId);
+}
+
+// Opens the Tools menu with a click on its word and chooses the line `index`, counted from 0, with a click in
+// its middle. The menu closes when a line is chosen.
+void ChooseLine(ShellFixture& fixture, const MenuPlaces& places, int index) {
+    REQUIRE_FALSE(MenuOpen());
+    CHECK(Click(fixture, places.menu) == EventUse::Shell);
+    REQUIRE(MenuOpen());
+    CHECK(Click(fixture, places.Line(index)) == EventUse::Shell);
+    CHECK_FALSE(MenuOpen());
+}
+
+} // namespace
+
+TEST_CASE(
+    "[0005-CA-10] while the Tools menu is open, a key that goes down is the shell's, and Esc closes it") {
+    ShellFixture fixture;
+    WindowSight sight;
+    fixture.Add("Test Panel A", PanelSide::Left, sight);
+    const MenuPlaces places = MeasureMenu(fixture);
+    fixture.Frames(2);
+    const auto key = [&fixture](EventKind kind) {
+        Event event;
+        event.kind = kind;
+        event.key = nexum::platform::Key::Escape;
+        return fixture.shell.OnEvent(event);
+    };
+
+    CHECK(Click(fixture, places.menu) == EventUse::Shell);
+    REQUIRE(MenuOpen());
+    // A few frames later, with no control of ImGui active, the menu is still open, and Esc goes only to the
+    // shell, which closes the menu with it. The program, which closes the window with Esc, never sees it.
+    fixture.Frames(3);
+    REQUIRE(MenuOpen());
+    CHECK(key(EventKind::KeyPressed) == EventUse::Shell);
+    fixture.Frame();
+    CHECK(key(EventKind::KeyReleased) == EventUse::Program);
+    fixture.Frame();
+    CHECK_FALSE(MenuOpen());
+    CHECK(fixture.shell.IsPanelOpen("Test Panel A"));
+
+    // With the menu closed, Esc is the program's again.
+    fixture.Frames(2);
+    CHECK(key(EventKind::KeyPressed) == EventUse::Program);
+}
+
+TEST_CASE("[0005-CA-07] the shell adds neutral panels, open, and draws each one in its window") {
+    ShellFixture fixture;
+    WindowSight first;
+    WindowSight second;
+    fixture.Add("Test Panel A", PanelSide::Left, first);
+    fixture.Add("Test Panel B", PanelSide::Right, second);
+    CHECK(fixture.shell.IsPanelOpen("Test Panel A"));
+    CHECK(fixture.shell.IsPanelOpen("Test Panel B"));
+    CHECK_FALSE(fixture.shell.IsPanelOpen("Test Panel C"));
+    CHECK(first.draws == 0);
+
+    fixture.Frames(2);
+    CHECK(first.draws == 2);
+    CHECK(second.draws == 2);
+    CHECK(fixture.DrewLast(first));
+    CHECK(fixture.DrewLast(second));
+}
+
+TEST_CASE("[0005-CA-07] the Tools menu closes and opens each panel with fake clicks on its lines") {
+    ShellFixture fixture;
+    WindowSight first;
+    WindowSight second;
+    WindowSight third;
+    fixture.Add("Test Panel A", PanelSide::Left, first);
+    fixture.Add("Test Panel B", PanelSide::Right, second);
+    fixture.Add("Test Panel C", PanelSide::Bottom, third);
+    const MenuPlaces places = MeasureMenu(fixture);
+    fixture.Frames(2);
+
+    // The lines keep the order in which the panels were added: the second line is the second panel.
+    ChooseLine(fixture, places, 1);
+    CHECK(fixture.shell.IsPanelOpen("Test Panel A"));
+    CHECK_FALSE(fixture.shell.IsPanelOpen("Test Panel B"));
+    CHECK(fixture.shell.IsPanelOpen("Test Panel C"));
+    const int closedDraws = second.draws;
+    fixture.Frames(2);
+    CHECK(second.draws == closedDraws);
+    CHECK(fixture.DrewLast(first));
+    CHECK(fixture.DrewLast(third));
+
+    // Opened again, the panel is drawn again, on the side of the default arrangement.
+    ChooseLine(fixture, places, 1);
+    CHECK(fixture.shell.IsPanelOpen("Test Panel B"));
+    fixture.Frame();
+    CHECK(fixture.DrewLast(second));
+    CHECK(second.docked);
+    CHECK(Near(second.corner.x + second.size.x, kTargetWidth));
+
+    ChooseLine(fixture, places, 0);
+    ChooseLine(fixture, places, 2);
+    CHECK_FALSE(fixture.shell.IsPanelOpen("Test Panel A"));
+    CHECK(fixture.shell.IsPanelOpen("Test Panel B"));
+    CHECK_FALSE(fixture.shell.IsPanelOpen("Test Panel C"));
+    fixture.Frame();
+    CHECK_FALSE(fixture.DrewLast(first));
+    CHECK(fixture.DrewLast(second));
+    CHECK_FALSE(fixture.DrewLast(third));
+}
+
+TEST_CASE(
+    "[0005-CA-07] an empty or repeated name is refused with the reason, and the shell keeps its panels") {
+    ShellFixture fixture;
+    WindowSight kept;
+    WindowSight refused;
+    fixture.Add("Test Panel", PanelSide::Left, kept);
+
+    CheckRefused(fixture.TryAdd(PanelEntry{.name = "", .title = "Empty", .side = PanelSide::Left}, refused),
+                 "the name of a panel is empty");
+    CheckRefused(
+        fixture.TryAdd(PanelEntry{.name = "Test Panel", .title = "Again", .side = PanelSide::Right}, refused),
+        "the shell already has a panel named \"Test Panel\"");
+    // The name identifies the panel in a file, so it keeps to ASCII letters, digits and spaces.
+    for (const std::string_view name :
+         {std::string_view{" Test Panel"}, std::string_view{"Test Panel "}, std::string_view{"Test/Panel"},
+          std::string_view{"Test#Panel"}, std::string_view{"Test\xC3\xA9"}}) {
+        INFO("the name: ", std::string(name));
+        CheckRefused(
+            fixture.TryAdd(PanelEntry{.name = name, .title = "Other", .side = PanelSide::Left}, refused),
+            "the name of the panel \"" + std::string(name) +
+                "\" must be ASCII letters, digits and spaces, without a space at either end");
+    }
+    CheckRefused(
+        fixture.TryAdd(PanelEntry{.name = "Other Panel", .title = "", .side = PanelSide::Left}, refused),
+        "the panel \"Other Panel\" has no text for the Tools menu");
+    CheckRefused(
+        fixture.TryAdd(PanelEntry{.name = "Other Panel", .title = "Other##Hidden", .side = PanelSide::Left},
+                       refused),
+        "the text of the panel \"Other Panel\" has \"##\", which ImGui does not show");
+
+    // Only the panel that was taken is open and drawn.
+    CHECK(fixture.shell.IsPanelOpen("Test Panel"));
+    CHECK_FALSE(fixture.shell.IsPanelOpen("Other Panel"));
+    fixture.Frames(2);
+    CHECK(kept.draws == 2);
+    CHECK(refused.draws == 0);
+}
+
+TEST_CASE("[0005-CA-07] the shell holds 32 panels and refuses one more with the reason") {
+    ShellFixture fixture;
+    WindowSight sight;
+    static_assert(ToolShell::kMaxPanels == 32);
+    for (int number = 1; number <= 32; ++number) {
+        const std::string name = "Panel " + std::to_string(number);
+        fixture.Add(name, PanelSide::Bottom, sight);
+    }
+    CheckRefused(
+        fixture.TryAdd(PanelEntry{.name = "Panel 33", .title = "Panel 33", .side = PanelSide::Bottom}, sight),
+        "the shell holds at most 32 panels, so \"Panel 33\" does not fit");
+
+    CHECK(fixture.shell.IsPanelOpen("Panel 1"));
+    CHECK(fixture.shell.IsPanelOpen("Panel 32"));
+    CHECK_FALSE(fixture.shell.IsPanelOpen("Panel 33"));
+    // The 32 share the bottom as tabs. ImGui draws every window in the frame that docks them, and only the
+    // chosen tab from then on.
+    fixture.Frames(2);
+    const int drawsBefore = sight.draws;
+    fixture.Frame();
+    CHECK(sight.draws == drawsBefore + 1);
+    CHECK(sight.docked);
+}
+
+TEST_CASE("[0005-CA-07] a panel added after the first frame is refused with the reason") {
+    ShellFixture fixture;
+    WindowSight first;
+    WindowSight late;
+    fixture.Add("Test Panel A", PanelSide::Left, first);
+    fixture.Frame();
+
+    CheckRefused(
+        fixture.TryAdd(PanelEntry{.name = "Test Panel B", .title = "Test Panel B", .side = PanelSide::Right},
+                       late),
+        "the panel \"Test Panel B\" comes after the first frame of the shell, which arranged the panels it "
+        "had");
+    fixture.Frame();
+    CHECK_FALSE(fixture.shell.IsPanelOpen("Test Panel B"));
+    CHECK(late.draws == 0);
+}
+
+TEST_CASE(
+    "[0005-CA-07] the default arrangement docks each panel on the side it declares, and leaves the center "
+    "to the scene") {
+    ShellFixture fixture;
+    WindowSight leftOne;
+    WindowSight right;
+    WindowSight leftTwo;
+    WindowSight bottom;
+    // Added out of the order of the sides: the side, not the order, decides where each one goes.
+    fixture.Add("Left One", PanelSide::Left, leftOne);
+    fixture.Add("Right Panel", PanelSide::Right, right);
+    fixture.Add("Left Two", PanelSide::Left, leftTwo);
+    fixture.Add("Bottom Panel", PanelSide::Bottom, bottom);
+    const MenuPlaces places = MeasureMenu(fixture);
+    // The background takes the place under the menu from the second frame on.
+    fixture.Frames(2);
+
+    // The two panels of the left are tabs of the same place: only the chosen one is drawn.
+    CHECK(fixture.DrewLast(leftOne) != fixture.DrewLast(leftTwo));
+    const WindowSight& left = fixture.DrewLast(leftOne) ? leftOne : leftTwo;
+    REQUIRE(fixture.DrewLast(left));
+    REQUIRE(fixture.DrewLast(right));
+    REQUIRE(fixture.DrewLast(bottom));
+    CHECK(left.docked);
+    CHECK(right.docked);
+    CHECK(bottom.docked);
+
+    // The left and the right sides go from the menu to the bottom of the target, at its edges.
+    CHECK(Near(left.corner.x, 0.0F));
+    CHECK(Near(left.corner.y, places.barHeight));
+    CHECK(Near(left.corner.y + left.size.y, kTargetHeight));
+    CHECK(left.size.x < kTargetWidth / 3.0F);
+    CHECK(Near(right.corner.x + right.size.x, kTargetWidth));
+    CHECK(Near(right.corner.y, places.barHeight));
+    CHECK(Near(right.corner.y + right.size.y, kTargetHeight));
+    CHECK(right.corner.x > kTargetWidth * 2.0F / 3.0F);
+    // The bottom is under the center, between the two sides.
+    const float leftEdge = left.corner.x + left.size.x;
+    CHECK(bottom.corner.x >= leftEdge);
+    CHECK(bottom.corner.x + bottom.size.x <= right.corner.x);
+    CHECK(Near(bottom.corner.y + bottom.size.y, kTargetHeight));
+    CHECK(bottom.corner.y > (places.barHeight + kTargetHeight) / 2.0F);
+
+    // The center shows the scene: a click there reaches the program, and a click on a panel stays with the
+    // shell.
+    const Vec2 center{(leftEdge + right.corner.x) / 2.0F, (places.barHeight + bottom.corner.y) / 2.0F};
+    CHECK(Click(fixture, center) == EventUse::Program);
+    const Vec2 overBottom{bottom.corner.x + (bottom.size.x / 2.0F), bottom.corner.y + (bottom.size.y / 2.0F)};
+    CHECK(Click(fixture, overBottom) == EventUse::Shell);
+}
+
+TEST_CASE("[0005-CA-15] the scene area is the center that no panel covers, and grows when a panel closes") {
+    ShellFixture fixture;
+    WindowSight left;
+    WindowSight right;
+    WindowSight bottom;
+    fixture.Add("Test Panel A", PanelSide::Left, left);
+    fixture.Add("Test Panel B", PanelSide::Right, right);
+    fixture.Add("Test Panel C", PanelSide::Bottom, bottom);
+    CHECK_FALSE(fixture.shell.SceneArea().has_value());
+    const MenuPlaces places = MeasureMenu(fixture);
+    fixture.Frames(2);
+    REQUIRE(fixture.DrewLast(left));
+    REQUIRE(fixture.DrewLast(right));
+    REQUIRE(fixture.DrewLast(bottom));
+
+    // Under the menu, between the panels of the sides, and above the panel at the bottom, past the line that
+    // separates two places of the background, where the pointer resizes them.
+    const auto area = fixture.shell.SceneArea();
+    REQUIRE(area.has_value());
+    const auto edge = [](std::int32_t pixels) { return static_cast<float>(pixels); };
+    const float line = ImGui::GetStyle().DockingSeparatorSize;
+    CAPTURE(area->x);
+    CAPTURE(area->y);
+    CAPTURE(area->width);
+    CAPTURE(area->height);
+    CHECK(Near(edge(area->x), left.corner.x + left.size.x + line));
+    CHECK(Near(edge(area->x + area->width) + line, right.corner.x));
+    CHECK(Near(edge(area->y), places.barHeight));
+    CHECK(Near(edge(area->y + area->height) + line, bottom.corner.y));
+    CHECK(Near(edge(area->x), bottom.corner.x));
+    CHECK(Near(edge(area->width), bottom.size.x));
+
+    // Closed, the panel of the left gives its place to the area, which then starts at the edge of the target.
+    ChooseLine(fixture, places, 0);
+    fixture.Frame();
+    const auto wider = fixture.shell.SceneArea();
+    REQUIRE(wider.has_value());
+    CHECK(wider->x == 0);
+    CHECK(Near(edge(wider->x + wider->width) + line, right.corner.x));
+    CHECK(wider->y == area->y);
+    CHECK(wider->height == area->height);
+}
+
+TEST_CASE("[0005-CA-15] without panels, the scene area is the whole target under the menu") {
+    ShellFixture fixture;
+    const MenuPlaces places = MeasureMenu(fixture);
+    fixture.Frames(2);
+    const auto area = fixture.shell.SceneArea();
+    REQUIRE(area.has_value());
+    CHECK(area->x == 0);
+    CHECK(Near(static_cast<float>(area->y), places.barHeight));
+    CHECK(area->width == static_cast<std::int32_t>(kTarget.width));
+    CHECK(area->y + area->height == static_cast<std::int32_t>(kTarget.height));
+}

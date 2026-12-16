@@ -2,6 +2,8 @@ import contextlib
 import importlib.util
 import io
 import json
+import re
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -135,6 +137,70 @@ class SummaryTests(unittest.TestCase):
         builder.configure_once("dev")
         builder.configure_once("release")
         self.assertEqual(configured, ["dev", "release"])
+
+
+class TidyTests(unittest.TestCase):
+    SOURCE = "Engine/Core/Private/Log.cpp"
+    TESTS = ("Engine/Core/Tests/LogTest.cpp", "Games/MuOnline/Tests/ViewerTest.cpp", "tests/support/DoctestMain.cpp")
+
+    @staticmethod
+    def checks_of(command: list[str]) -> str:
+        return next(argument for argument in command if argument.startswith("--checks="))
+
+    def test_a_source_gets_the_rules_and_the_compiler_warnings_of_linux(self) -> None:
+        """[0005-CA-01] The rules of .clang-tidy stay, and the compiler warnings are added to them."""
+        command = dev.tidy_command("clang-tidy", Path("build"), self.SOURCE)
+        self.assertEqual(self.checks_of(command), "--checks=clang-diagnostic-*")
+        for option in dev.LINUX_WARNINGS:
+            self.assertIn(f"--extra-arg={option}", command)
+        self.assertNotIn("--extra-arg=-Wall", command)
+        self.assertEqual(command[-1], self.SOURCE)
+
+    def test_a_test_gets_only_the_compiler_warnings(self) -> None:
+        """[0005-CA-01] The tests of each module and the shared ones get the warnings, without the other rules."""
+        for path in self.TESTS:
+            with self.subTest(path=path):
+                command = dev.tidy_command("clang-tidy", Path("build"), path)
+                self.assertEqual(self.checks_of(command),
+                                 "--checks=-*,clang-diagnostic-*,misc-unconventional-assign-operator")
+                for option in dev.LINUX_WARNINGS:
+                    self.assertIn(f"--extra-arg={option}", command)
+
+    def test_the_rule_kept_on_in_the_tests_is_a_rule_of_the_sources(self) -> None:
+        """[0005-CA-01] The one rule that keeps clang-tidy running on the tests is not a new rule."""
+        rules = [rule for rule in dev.TEST_CHECKS.split(",") if rule not in ("-*", "clang-diagnostic-*")]
+        configured = (ROOT / ".clang-tidy").read_text(encoding="utf-8")
+        self.assertEqual(len(rules), 1)
+        self.assertRegex(configured, rf"(?m)^\s*{re.escape(rules[0])},?$")
+
+    def test_the_warnings_are_those_of_the_linux_build(self) -> None:
+        """[0005-CA-01] The options of cmake/NexumModule.cmake, without -Wall, which clang-tidy reads as /Wall with the
+        MSVC commands, and -Werror, which .clang-tidy already does with WarningsAsErrors."""
+        module = (ROOT / "cmake" / "NexumModule.cmake").read_text(encoding="utf-8")
+        line = next(line for line in module.splitlines() if "-Wall" in line)
+        self.assertEqual(set(re.findall(r"-W[\w-]+", line)) - {"-Wall", "-Werror"}, set(dev.LINUX_WARNINGS))
+
+    def test_every_folder_with_cpp_files_is_analyzed(self) -> None:
+        """[0005-CA-01] A C++ file outside the analyzed folders would escape the warnings."""
+        listed = subprocess.run(
+            ["git", "ls-files", "--", "*.cpp", "*.hpp"], cwd=ROOT, capture_output=True, text=True, check=True,
+            env=dev.without_git_variables(dict(dev.os.environ)),
+        ).stdout.splitlines()
+        self.assertEqual({path.split("/", 1)[0] for path in listed} - set(dev.TIDY_FOLDERS), set())
+
+    def test_the_headers_of_every_analyzed_folder_are_analyzed(self) -> None:
+        """[0005-CA-01] A warning in a header, such as one of tests/support, also counts."""
+        configured = (ROOT / ".clang-tidy").read_text(encoding="utf-8")
+        header_filter = re.search(r"^HeaderFilterRegex: '(.*)'$", configured, re.MULTILINE).group(1)
+        for folder in dev.TIDY_FOLDERS:
+            with self.subTest(folder=folder):
+                self.assertRegex(f"C:\\Nexum\\{folder}\\Public\\A.hpp", header_filter)
+                self.assertRegex(f"/home/dev/nexum/{folder}/Public/A.hpp", header_filter)
+
+    def test_only_the_tests_folders_hold_tests(self) -> None:
+        self.assertTrue(all(dev.is_test_file(path) for path in self.TESTS))
+        self.assertFalse(dev.is_test_file(self.SOURCE))
+        self.assertFalse(dev.is_test_file("Games/MuOnline/Tools/MuImport/Private/Tests.cpp"))
 
 
 if __name__ == "__main__":

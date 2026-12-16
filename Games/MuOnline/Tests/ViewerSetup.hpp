@@ -1,9 +1,10 @@
 #pragma once
 
 // The model of the test and everything a model viewer needs, for the tests of its screen
-// (ModelViewerTest.cpp, CA-15 of slice 4) and of its frames (ViewerFrameAllocationTest.cpp, CA-17), only in
-// the development build. The setup takes the output of its log, because the frame test needs one that asks
-// for no memory.
+// (ModelViewerTest.cpp, CA-15 of slice 4 and CA-12 and CA-13 of slice 5), of its list of models and its
+// panels and inspectors (ModelListTest.cpp, ViewerPanelsTest.cpp and ViewerInspectorsTest.cpp, CA-11 and
+// CA-12 of slice 5) and of its frames (ViewerFrameAllocationTest.cpp, CA-17), only in the development build.
+// The setup takes the output of its log, because the frame test needs one that asks for no memory.
 
 #include <doctest/doctest.h>
 
@@ -38,11 +39,14 @@
 #include "Nexum/Render/TextureStore.hpp"
 #include "Nexum/Time/MonotonicClock.hpp"
 #include "Nexum/Time/Seconds.hpp"
+#include "ViewerTestCache.hpp"
 
 namespace viewer_setup {
 
 using Bytes = std::vector<std::byte>;
 
+// The model of the test, by its name and by its path in the cache, and its texture.
+inline constexpr std::string_view kModelName = "test/model";
 inline constexpr std::string_view kModelPath = "models/test/model.nxmodel";
 inline constexpr std::string_view kSkinPath = "textures/test/skin.jpg.ktx2";
 // Longer than any test waits for a worker that works.
@@ -51,13 +55,10 @@ inline constexpr nexum::time::Seconds kNoTime{0.0};
 inline constexpr nexum::render::TargetSize kTarget{.width = 64, .height = 48};
 inline constexpr nexum::core::Rgba8 kSkinColor{.r = 250, .g = 0, .b = 0, .a = 255};
 
-// A source of the test with its files in memory. The reading of the model waits `delay`.
+// A source of the test with its files in memory. The reading of each model waits `delay`.
 class MemorySource final : public nexum::assets::VfsSource {
 public:
-    struct File {
-        std::string name;
-        Bytes bytes;
-    };
+    using File = viewer_test_cache::CacheFile;
 
     MemorySource(std::vector<File> files, std::chrono::milliseconds delay)
         : m_files(std::move(files)), m_delay(delay) {
@@ -70,7 +71,7 @@ public:
 
     [[nodiscard]] nexum::core::Result<Bytes> Read(std::size_t index, std::size_t limit) const override {
         const File& file = m_files.at(index);
-        if (file.name == kModelPath) {
+        if (file.name.starts_with("models/")) {
             std::this_thread::sleep_for(m_delay);
         }
         if (file.bytes.size() > limit) {
@@ -160,11 +161,6 @@ private:
     return std::move(*bytes);
 }
 
-// Each texture is looked for in the folder of the model, with the ending of the cache.
-[[nodiscard]] inline std::vector<std::string> NamesOf(std::string_view texture) {
-    return {"textures/test/" + std::string(texture) + ".ktx2"};
-}
-
 // Everything a viewer needs, destroyed in the right order: the viewer, the loader, the workers, the VFS that
 // they read, the stores, the device and, last, the log, which `Sink` writes to.
 template <typename Sink>
@@ -186,10 +182,12 @@ struct Setup {
           textures(std::move(textureStore)) {}
 };
 
-// A viewer that starts loading `model`, from a cache in memory that has it and the texture skin.jpg.
+// A viewer without a model, with a cache in memory that has `files`. The models opened look for their
+// textures in `textureFolders`, or in their own folder.
 template <typename Sink>
-[[nodiscard]] std::unique_ptr<Setup<Sink>>
-MakeSetup(Bytes model, std::chrono::milliseconds delay = std::chrono::milliseconds{0}) {
+[[nodiscard]] std::unique_ptr<Setup<Sink>> MakeSetupOf(std::vector<MemorySource::File> files,
+                                                       std::chrono::milliseconds delay,
+                                                       std::vector<std::string> textureFolders) {
     auto video = nexum::platform::VideoSystem::Start();
     REQUIRE_MESSAGE(video.has_value(), (video ? "" : video.error().message));
     auto device = nexum::render::GpuDevice::Create(*video, nexum::render::GpuDeviceOptions{});
@@ -200,8 +198,6 @@ MakeSetup(Bytes model, std::chrono::milliseconds delay = std::chrono::millisecon
     REQUIRE(textures.has_value());
     auto setup = std::make_unique<Setup<Sink>>(std::move(*video), std::move(*device), std::move(*meshes),
                                                std::move(*textures));
-    std::vector<MemorySource::File> files{{.name = std::string(kModelPath), .bytes = std::move(model)},
-                                          {.name = std::string(kSkinPath), .bytes = SkinBytes()}};
     const auto mounted = setup->vfs.Mount(std::make_unique<MemorySource>(std::move(files), delay), 0);
     REQUIRE_MESSAGE(mounted.has_value(), (mounted ? "" : mounted.error().message));
     auto workers = nexum::jobs::JobSystem::Start(nexum::jobs::JobSystemOptions{});
@@ -209,12 +205,34 @@ MakeSetup(Bytes model, std::chrono::milliseconds delay = std::chrono::millisecon
     setup->workers = std::move(*workers);
     setup->loader = std::make_unique<nexum::assets::ModelLoader>(*setup->workers, setup->vfs, setup->meshes,
                                                                  setup->textures);
-    auto viewer = mu::viewer::ModelViewer::Start(
-        *setup->workers, *setup->loader,
-        nexum::assets::ModelRequest{.model = std::string(kModelPath), .textureNames = NamesOf}, "test/model",
-        setup->log, nexum::time::Seconds{0.0});
-    REQUIRE_MESSAGE(viewer.has_value(), (viewer ? "" : viewer.error().message));
-    setup->viewer = std::move(*viewer);
+    setup->viewer = mu::viewer::ModelViewer::Start(*setup->workers, *setup->loader, std::move(textureFolders),
+                                                   setup->log, nexum::time::Seconds{0.0});
+    return setup;
+}
+
+// A viewer without a model, with a cache in memory that has `model` as test/model, the texture skin.jpg in
+// its folder, and the files of `more`. The models opened look for their textures in `textureFolders`, or in
+// their own folder.
+template <typename Sink>
+[[nodiscard]] std::unique_ptr<Setup<Sink>>
+MakeEmptySetup(Bytes model, std::chrono::milliseconds delay = std::chrono::milliseconds{0},
+               std::vector<MemorySource::File> more = {}, std::vector<std::string> textureFolders = {}) {
+    std::vector<MemorySource::File> files{{.name = std::string(kModelPath), .bytes = std::move(model)},
+                                          {.name = std::string(kSkinPath), .bytes = SkinBytes()}};
+    for (MemorySource::File& file : more) {
+        files.push_back(std::move(file));
+    }
+    return MakeSetupOf<Sink>(std::move(files), delay, std::move(textureFolders));
+}
+
+// A viewer that starts loading the model test/model, `model`, from the cache of MakeEmptySetup.
+template <typename Sink>
+[[nodiscard]] std::unique_ptr<Setup<Sink>>
+MakeSetup(Bytes model, std::chrono::milliseconds delay = std::chrono::milliseconds{0},
+          std::vector<MemorySource::File> more = {}) {
+    auto setup = MakeEmptySetup<Sink>(std::move(model), delay, std::move(more));
+    const auto opened = setup->viewer->Open(kModelName);
+    REQUIRE_MESSAGE(opened.has_value(), (opened ? "" : opened.error().message));
     return setup;
 }
 
@@ -224,9 +242,9 @@ void RunFrame(Setup<Sink>& setup, nexum::time::Seconds frameTime) {
     REQUIRE_MESSAGE(framed.has_value(), (framed ? "" : framed.error().message));
 }
 
-// Frames without ticks until the model is shown.
+// Frames without ticks until no model loads or waits: the model asked is shown, or it could not be opened.
 template <typename Sink>
-void WaitForTheModel(Setup<Sink>& setup) {
+void WaitForTheLoading(Setup<Sink>& setup) {
     const nexum::time::MonotonicClock clock;
     while (setup.viewer->Loading() && clock.Elapsed() < kPatience) {
         RunFrame(setup, kNoTime);
@@ -235,6 +253,13 @@ void WaitForTheModel(Setup<Sink>& setup) {
         }
     }
     REQUIRE_FALSE(setup.viewer->Loading());
+}
+
+// Frames without ticks until the model is shown.
+template <typename Sink>
+void WaitForTheModel(Setup<Sink>& setup) {
+    WaitForTheLoading(setup);
+    REQUIRE(setup.viewer->ModelShown());
 }
 
 [[nodiscard]] inline nexum::platform::Event KeyEvent(nexum::platform::Key key, bool repeated = false) {
