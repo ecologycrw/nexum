@@ -118,6 +118,38 @@ void ChooseLine(ShellFixture& fixture, const MenuPlaces& places, int index) {
 
 } // namespace
 
+TEST_CASE(
+    "[0005-CA-10] while the Tools menu is open, a key that goes down is the shell's, and Esc closes it") {
+    ShellFixture fixture;
+    WindowSight sight;
+    fixture.Add("Test Panel A", PanelSide::Left, sight);
+    const MenuPlaces places = MeasureMenu(fixture);
+    fixture.Frames(2);
+    const auto key = [&fixture](EventKind kind) {
+        Event event;
+        event.kind = kind;
+        event.key = nexum::platform::Key::Escape;
+        return fixture.shell.OnEvent(event);
+    };
+
+    CHECK(Click(fixture, places.menu) == EventUse::Shell);
+    REQUIRE(MenuOpen());
+    // A few frames later, with no control of ImGui active, the menu is still open, and Esc goes only to the
+    // shell, which closes the menu with it. The program, which closes the window with Esc, never sees it.
+    fixture.Frames(3);
+    REQUIRE(MenuOpen());
+    CHECK(key(EventKind::KeyPressed) == EventUse::Shell);
+    fixture.Frame();
+    CHECK(key(EventKind::KeyReleased) == EventUse::Program);
+    fixture.Frame();
+    CHECK_FALSE(MenuOpen());
+    CHECK(fixture.shell.IsPanelOpen("Test Panel A"));
+
+    // With the menu closed, Esc is the program's again.
+    fixture.Frames(2);
+    CHECK(key(EventKind::KeyPressed) == EventUse::Program);
+}
+
 TEST_CASE("[0005-CA-07] the shell adds neutral panels, open, and draws each one in its window") {
     ShellFixture fixture;
     WindowSight first;

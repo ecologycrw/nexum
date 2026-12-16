@@ -202,6 +202,11 @@ void ToolPanels::DrawMenu() {
         for (Slot& slot : Filled()) {
             ImGui::MenuItem(slot.menuLine.c_str(), nullptr, &slot.open);
         }
+        // Without the navigation of ImGui by the keyboard, Esc would not close the menu; the shell keeps the
+        // key while the menu is open (ToolShell::OnEvent), so it does not reach the program either.
+        if (ImGui::IsKeyPressed(ImGuiKey_Escape, false)) {
+            ImGui::CloseCurrentPopup();
+        }
         ImGui::EndMenu();
     }
     ImGui::EndMainMenuBar();

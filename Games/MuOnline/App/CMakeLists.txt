@@ -276,10 +276,11 @@ if(NEXUM_AUTHORING)
     set_tests_properties(muclient_viewer_leaves_out_a_file_that_is_not_an_arrangement PROPERTIES
         FIXTURES_REQUIRED "muclient_viewer_cache;muclient_layout_not_an_arrangement")
     # The folder "missing" never exists.
+    # The warning names the file only by its name, never the folder, which has the name of the user's account.
     muclient_add_run_test(muclient_viewer_goes_on_when_it_cannot_keep_the_arrangement
         "--authoring;--cache;${viewer_cache};--frames;30;--user-folder;${layout_dir}/missing" 0
-        "client: drew 30 frames, as --frames asked;authoring: the arrangement of the tools was not kept: "
-        ABSENT "[error];the tools open in the")
+        "client: drew 30 frames, as --frames asked;authoring: the arrangement of the tools was not kept: could not write the file authoring-layout\\.ini\\.new: "
+        ABSENT "[error];the tools open in the;${layout_dir}")
     set_tests_properties(muclient_viewer_goes_on_when_it_cannot_keep_the_arrangement PROPERTIES
         FIXTURES_REQUIRED muclient_viewer_cache)
 

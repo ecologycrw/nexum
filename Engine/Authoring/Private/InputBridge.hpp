@@ -36,7 +36,9 @@ private:
 // not input change nothing.
 void GiveToGui(ImGuiIO& io, const platform::Event& event, HeldModifiers& modifiers) noexcept;
 
-// Who uses an event of the window, by what ImGui said at the start of the last frame (ToolShell::OnEvent).
-[[nodiscard]] EventUse UseOf(const ImGuiIO& io, const platform::Event& event) noexcept;
+// Who uses an event of the window, by what ImGui said at the start of the last frame and whether a menu of
+// the shell is open (ToolShell::OnEvent). ImGui wants the keyboard only for an active control, so a key that
+// goes down while a menu is open is the shell's too: the menu closes with Esc, which would close the program.
+[[nodiscard]] EventUse UseOf(const ImGuiIO& io, const platform::Event& event, bool menuOpen) noexcept;
 
 } // namespace nexum::authoring

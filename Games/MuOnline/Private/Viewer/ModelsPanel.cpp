@@ -9,6 +9,7 @@
 #include <string>
 #include <string_view>
 
+#include "Mu/Viewer/ItemMiddle.hpp"
 #include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Core/Assert.hpp"
 
@@ -74,9 +75,7 @@ void ModelsPanel::DrawList() {
     if (ImGui::InputTextWithHint("##search", "Buscar", m_search.data(), m_search.size())) {
         ApplySearch();
     }
-    const ImVec2 min = ImGui::GetItemRectMin();
-    const ImVec2 max = ImGui::GetItemRectMax();
-    m_searchMiddle = nexum::core::Vec2{(min.x + max.x) / 2.0F, (min.y + max.y) / 2.0F};
+    m_searchMiddle = LastItemMiddle();
     ImGui::Text("%zu de %zu modelos", m_shown.size(), m_list->Names().size());
     if (ImGui::BeginChild("lines")) {
         DrawLines();

@@ -9,6 +9,7 @@
 #include <string_view>
 
 #include "Mu/Assets/MeshDrawing.hpp"
+#include "Mu/Viewer/ItemMiddle.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Authoring/GuiTexture.hpp"
@@ -187,9 +188,7 @@ void ModelInspector::DrawTexture(const LoadedModel& shown, std::size_t texture) 
     } else {
         ImGui::Text("%zu. %s: tamanho desconhecido", texture + 1, name);
     }
-    const ImVec2 min = ImGui::GetItemRectMin();
-    const ImVec2 max = ImGui::GetItemRectMax();
-    m_textureMiddles[texture] = nexum::core::Vec2{(min.x + max.x) / 2.0F, (min.y + max.y) / 2.0F};
+    m_textureMiddles[texture] = LastItemMiddle();
     // The small image, at once, while the pointer is on the line.
     if (size && ImGui::IsItemHovered() && ImGui::BeginTooltip()) {
         ImGui::Image(ImTextureRef(static_cast<ImTextureID>(nexum::authoring::GuiTexture(handle))),

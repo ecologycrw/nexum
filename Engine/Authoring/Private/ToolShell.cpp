@@ -4,6 +4,7 @@
 #include <cmath>
 #include <cstddef>
 #include <filesystem>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <span>
@@ -61,6 +62,25 @@ ImGuiIO& MakeCurrent(ImGuiContext* context) noexcept {
         return static_cast<float>(kShortestFrame.count());
     }
     return static_cast<float>(std::clamp(sincePrevious, kShortestFrame, kLongestFrame).count());
+}
+
+// The reason of a failure to read or write the file of the arrangement, with the file named only by its name.
+// The platform names the file by its whole path, as the system may too, and the folder of the program has the
+// name of the account of the user, which the log of the shell never shows: a log may be copied into a report.
+[[nodiscard]] std::string WithoutFolder(std::string reason, const std::filesystem::path& file) {
+    const std::u8string whole = file.u8string();
+    std::string path;
+    path.reserve(whole.size());
+    std::ranges::transform(whole, std::back_inserter(path),
+                           [](char8_t unit) { return static_cast<char>(unit); });
+    if (path.empty()) {
+        return reason;
+    }
+    for (std::size_t at = reason.find(path); at != std::string::npos;
+         at = reason.find(path, at + ToolShell::kLayoutFileName.size())) {
+        reason.replace(at, path.size(), ToolShell::kLayoutFileName);
+    }
+    return reason;
 }
 
 } // namespace
@@ -204,7 +224,7 @@ void ToolShell::ReadLayout(const std::filesystem::path& folder) {
     }
     const core::Result<std::vector<std::byte>> bytes = platform::ReadFileBytes(file, kMaxLayoutBytes);
     if (!bytes) {
-        log.Warning(kAuthoringCategory, defaultLayout + bytes.error().message);
+        log.Warning(kAuthoringCategory, defaultLayout + WithoutFolder(bytes.error().message, file));
         return;
     }
     std::string text(bytes->size(), '\0');
@@ -219,11 +239,11 @@ void ToolShell::ReadLayout(const std::filesystem::path& folder) {
 
 void ToolShell::WriteLayout(const std::filesystem::path& folder) {
     const std::string text = LayoutText();
-    const core::Result<void> written =
-        platform::ReplaceFileBytes(folder / kLayoutFileName, std::as_bytes(std::span(text)));
+    const std::filesystem::path file = folder / kLayoutFileName;
+    const core::Result<void> written = platform::ReplaceFileBytes(file, std::as_bytes(std::span(text)));
     if (!written) {
-        m_state->log->Warning(kAuthoringCategory,
-                              "the arrangement of the tools was not kept: " + written.error().message);
+        m_state->log->Warning(kAuthoringCategory, "the arrangement of the tools was not kept: " +
+                                                      WithoutFolder(written.error().message, file));
         return;
     }
     m_state->log->Info(kAuthoringCategory,
@@ -233,7 +253,7 @@ void ToolShell::WriteLayout(const std::filesystem::path& folder) {
 EventUse ToolShell::OnEvent(const platform::Event& event) noexcept {
     ImGuiIO& io = MakeCurrent(m_state->context.get());
     GiveToGui(io, event, m_state->modifiers);
-    return UseOf(io, event);
+    return UseOf(io, event, ImGui::IsPopupOpen("", ImGuiPopupFlags_AnyPopupId));
 }
 
 bool ToolShell::WantsText() const noexcept {

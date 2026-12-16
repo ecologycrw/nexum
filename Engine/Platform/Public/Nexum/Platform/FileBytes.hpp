@@ -33,11 +33,13 @@ namespace nexum::platform {
 inline constexpr std::string_view kNewFileEnding = ".new";
 
 // Writes the bytes as the whole content of a file through a new file next to it, named as the file with
-// kNewFileEnding at the end, which then takes the place of the file. So an interruption leaves the file as it
-// was or with all of the new bytes, never with part of them; a new file that an interruption leaves is
-// replaced at the next writing. Returns an error with the reason when the new file cannot be written or
-// cannot take the place of the file, which then stays as it was, without the new file next to it. The writing
-// waits for the disk, so it never runs inside the frame (INV-06).
+// kNewFileEnding at the end, which then takes the place of the file. So a program that stops in the middle
+// leaves the file as it was or with all of the new bytes, never with part of them; a new file that it leaves
+// is replaced at the next writing. The bytes are not forced to the disk before the new file takes the place,
+// so a failure of the system or of the power may still leave the file cut: a reader checks what it reads.
+// Returns an error with the reason when the new file cannot be written or cannot take the place of the file,
+// which then stays as it was, without the new file next to it. The writing waits for the disk, so it never
+// runs inside the frame (INV-06).
 [[nodiscard]] core::Result<void> ReplaceFileBytes(const std::filesystem::path& path,
                                                   std::span<const std::byte> bytes);
 

@@ -88,3 +88,4 @@ O teste `nexum_render_shaders_match` (`Tests/CheckShaders.cmake`, CA-05 da fatia
 - [TD-0021](../TECH_DEBT.md): um handle de textura não diz de qual depósito veio.
 - [TD-0018](../TECH_DEBT.md): a CI só tem placas por software.
 - [TD-0047](../TECH_DEBT.md): os shaders não são compilados de novo com o programa aberto.
+- [TD-0062](../TECH_DEBT.md): a lista 2D só mistura com o alfa direto e segue o vértice do ImGui; a interface do jogo do M6 vai pedir mais.

@@ -272,8 +272,12 @@ TEST_CASE(
     CHECK(warning.level == LogLevel::Warning);
     std::filesystem::path newFile = missing / ToolShell::kLayoutFileName;
     newFile += ".new";
-    CHECK(warning.message.starts_with("the arrangement of the tools was not kept: could not write the file " +
-                                      Utf8(newFile) + ": "));
+    // The warning names the file only by its name: the folder of the program has the name of the account of
+    // the user, and neither the shell nor the reason of the system shows it.
+    CHECK(warning.message.starts_with(
+        "the arrangement of the tools was not kept: could not write the file authoring-layout.ini.new: "));
+    CHECK(warning.message.find(Utf8(folder.Path())) == std::string::npos);
+    CHECK(warning.message.find(Utf8(newFile)) == std::string::npos);
     CHECK_FALSE(std::filesystem::exists(missing));
 }
 
@@ -404,8 +408,8 @@ TEST_CASE(
 
     LayoutFixture fixture;
     fixture.shell.ReadLayout(folder.Path());
-    CheckWarnedDefault(fixture, "the file " + Utf8(folder.LayoutFile()) + " has " +
-                                    std::to_string(large.size()) + " bytes, more than the limit of 1048576");
+    CheckWarnedDefault(fixture, "the file authoring-layout.ini has " + std::to_string(large.size()) +
+                                    " bytes, more than the limit of 1048576");
 }
 
 TEST_CASE(

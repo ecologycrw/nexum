@@ -5,6 +5,7 @@
 #include <optional>
 #include <span>
 
+#include "Mu/Viewer/ItemMiddle.hpp"
 #include "Nexum/Animation/FrameAdvance.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Authoring/Gui.hpp"
@@ -112,10 +113,7 @@ void ControlsPanel::DrawLightAndCamera() {
 }
 
 void ControlsPanel::KeepMiddle(Control control) noexcept {
-    const ImVec2 min = ImGui::GetItemRectMin();
-    const ImVec2 max = ImGui::GetItemRectMax();
-    m_middles[static_cast<std::size_t>(control)] =
-        nexum::core::Vec2{(min.x + max.x) / 2.0F, (min.y + max.y) / 2.0F};
+    m_middles[static_cast<std::size_t>(control)] = LastItemMiddle();
 }
 
 std::optional<nexum::core::Vec2> ControlsPanel::Middle(Control control) const noexcept {

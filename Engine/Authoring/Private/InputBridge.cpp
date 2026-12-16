@@ -279,14 +279,14 @@ void GiveToGui(ImGuiIO& io, const platform::Event& event, HeldModifiers& modifie
     }
 }
 
-EventUse UseOf(const ImGuiIO& io, const platform::Event& event) noexcept {
+EventUse UseOf(const ImGuiIO& io, const platform::Event& event, bool menuOpen) noexcept {
     switch (event.kind) {
     case EventKind::PointerMoved:
     case EventKind::MouseButtonPressed:
     case EventKind::WheelTurned:
         return ShellWhen(io.WantCaptureMouse);
     case EventKind::KeyPressed:
-        return ShellWhen(io.WantCaptureKeyboard);
+        return ShellWhen(io.WantCaptureKeyboard || menuOpen);
     case EventKind::TextTyped:
         return ShellWhen(io.WantTextInput);
     case EventKind::MouseButtonReleased:

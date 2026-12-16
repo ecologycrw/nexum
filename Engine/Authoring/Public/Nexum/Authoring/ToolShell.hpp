@@ -122,14 +122,16 @@ public:
     // default arrangement, and writes nothing in the log. A file that cannot be read, that is larger than
     // kMaxLayoutBytes or that TakeLayout refuses leaves the default arrangement too, with a warning in the
     // log with the reason, and so does a reading asked after the first frame, which does not read the file.
+    // The log names the file only by kLayoutFileName, never `folder`, which may have the name of the user.
     // It waits for the disk, so it runs before the frames (INV-06).
     void ReadLayout(const std::filesystem::path& folder);
 
     // Writes LayoutText to the file kLayoutFileName of `folder`, through a new file next to it that then
-    // takes its place (platform::ReplaceFileBytes), so an interruption never leaves a part of the
-    // arrangement. A writing that fails leaves the file as it was and writes a warning in the log with the
-    // reason: the program goes on as before, and its exit code does not change. It waits for the disk, so it
-    // runs after the last frame (INV-06).
+    // takes its place (platform::ReplaceFileBytes), so a program that stops in the middle never leaves a part
+    // of the arrangement, and a cut that a failure of the system leaves is refused by the reading. A writing
+    // that fails leaves the file as it was and writes a warning in the log with the reason, without `folder`:
+    // the program goes on as before, and its exit code does not change. It waits for the disk, so it runs
+    // after the last frame (INV-06).
     void WriteLayout(const std::filesystem::path& folder);
 
     // Gives an event of the window where the shell is drawn to ImGui, before the program sees it, and says
@@ -143,7 +145,7 @@ public:
     //   its windows, and while a drag that started over one goes on. A drag that started over the scene stays
     //   with the program, even over a panel;
     // - a key that goes down is the shell's while one of its fields of text, or another of its controls, is
-    //   active; the typed text, while a field of text is;
+    //   active, and while the Tools menu is open, which Esc closes; the typed text, while a field of text is;
     // - a button or a key that goes up always reaches the program too, so a drag or a held key that started
     //   on one side never stays held on the other.
     // The other events are not input: the program uses them, and the shell does not look at them.
