@@ -68,11 +68,21 @@ Perguntas abertas para a central: nenhuma
 - O que pode dar errado e como o plano reduz esse risco.
 - **A interrupção:** para cada comando ou operação que grava ou lê arquivos ou uma sequência de dados, o que acontece se ela parar no meio (o programa fechado, o arquivo cortado, o disco cheio): o que fica gravado, o que a próxima rodada faz com isso, e o teste que prova ([P-0035](../docs/PROPOSALS.md)).
 
+## Dados de fora (INV-12)
+
+Cada dado que a fatia lê de fora: pacote, arquivo do cache ou do computador do dev, texto digitado. Um dado que vai para uma biblioteca de terceiros é conferido pelo Nexum antes ([P-0046](../docs/PROPOSALS.md)). Se a fatia não lê nada de fora: "nenhum".
+
+| Dado | Conferência do Nexum | Alvo de fuzzing |
+|---|---|---|
+| ... | o que é recusado, e onde | `nome_do_alvo` |
+
 ## Testes
 
-| Critério | Como é provado |
-|---|---|
-| CA-01 | teste automático em `...` |
+Cada critério é provado onde ele diz que o efeito aparece (a janela, o arquivo gravado, o log, o pacote enviado), e a sabotagem muda o programa nesse caminho, nunca algo que o próprio teste também lê ([P-0045](../docs/PROPOSALS.md)).
+
+| Critério | Como é provado | Onde o efeito é observado |
+|---|---|---|
+| CA-01 | teste automático em `...` | ... |
 
 ## Diagramas
 

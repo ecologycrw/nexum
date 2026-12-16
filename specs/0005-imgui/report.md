@@ -13,6 +13,8 @@ Por baixo, a fatia criou o módulo `Engine/Authoring`, só do build de desenvolv
 1. **O aviso de que a velocidade do painel Controles não é a do jogo** (achado M-2). A recomendação é deixar como está até a fatia que trouxer a velocidade de cada ação ([TD-0055](../../docs/TECH_DEBT.md)). Pôr o aviso agora mudaria a imagem que você aprovou.
 2. **O título da janela em inglês**, "Nexum: model viewer", e não o "Nexum: visualizador de modelos" do plano (achado M-9). A recomendação é aceitar: os outros textos do programa e o título da fatia 4 também são em inglês.
 
+**Decididos depois do teste (2026-12-16):** você aceitou as duas recomendações ("Aceito as duas recomendações do report e o CI passou"). O painel Controles fica sem o aviso até a fatia que trouxer a velocidade de cada ação, e o título continua em inglês.
+
 ## Critérios de aceitação
 
 As provas automáticas rodam em todo `py scripts/dev.py verify` e na CI. A última execução da CI antes do fechamento, com todo o código da fatia e as correções da revisão, ficou verde nos 10 checks. Ela e o `verify` desta sessão estão em "O `verify` do fechamento", no fim desta seção.
@@ -224,14 +226,14 @@ A revisão independente rodou em 2026-12-15, sobre o commit `580beda` (37 commit
 - **M-8:** a lista 2D ainda não é a peça que o RmlUi do M6 vai usar como está (o alfa direto e o vértice do ImGui). Foi registrado no [TD-0062](../../docs/TECH_DEBT.md) (M6), em `2f51c93`.
 - **M-10:** o comentário do `ReplaceFileBytes` prometia que uma interrupção nunca deixa parte dos bytes, mas os bytes não são forçados para o disco. O comentário e as páginas do Platform e do Authoring foram corrigidos em `2f51c93`. A leitura da arrumação confere o corte de qualquer jeito.
 
-**Para você decidir:**
+**Para você decidir** (decididos em 2026-12-16: você aceitou as duas recomendações):
 
 - **M-2, o aviso da velocidade.** O TD-0055 ainda dizia que o título avisa que a velocidade não é a do jogo, e o texto foi corrigido em `2f51c93`. Hoje o painel Controles mostra a velocidade em "chaves por tick", sem esse aviso. As opções:
   - **deixar como está até a fatia que trouxer a velocidade de cada ação** (a recomendação). O [TD-0055](../../docs/TECH_DEBT.md) já registra que a velocidade é escolhida no visualizador, com destino no M1, e o visualizador é uma ferramenta do dev. Quando a velocidade do jogo chegar, o painel passa a mostrá-la, e a imagem aprovada muda uma vez só;
   - **pôr o aviso no painel agora:** a imagem aprovada da cena de prova muda. A IA faz a captura nova, você aprova e copia a imagem de novo, e a CI precisa passar de novo nos 3 sistemas.
 - **M-9, o título em inglês.** O título é "Nexum: model viewer", e não o "Nexum: visualizador de modelos" do plano. O desvio estava registrado só no commit `8eb1b6a`. A recomendação é aceitar: os outros textos do programa e o título da fatia 4 são em inglês (achado M-7 da fatia 4). Os painéis, que são para você usar, estão em português.
 
-**Para a retrospectiva decidir se viram propostas:**
+**Para a retrospectiva decidir se viram propostas** (na retrospectiva de 2026-12-16, os dois viraram propostas, a [P-0047](../../docs/PROPOSALS.md) e a [P-0048](../../docs/PROPOSALS.md), para a próxima fatia que mexer no visualizador):
 
 - **M-4:** o `WithoutTools` do visualizador refaz a conta de desenhos e triângulos da lista 2D do Render. Corrigir pede separar a cena da lista no `FrameStats`, o que estava fora do escopo da revisão.
 - **M-6:** o `ModelViewer` acumula a fila de abertura dos modelos, os comandos, a câmera e o desenho. Separar a troca de modelos numa classe própria é uma refatoração fora do escopo da revisão.
@@ -301,6 +303,8 @@ Ocorrências da escada do `docs/WORKFLOW.md`, para a `/retrospectiva` decidir o 
 4. **Uma tecla que escapava da casca** (achado M-1): com o menu aberto, o `Esc` fechava o programa. Os testes da T12 cobriam o campo de texto e o ponteiro, mas não o menu. Primeira ocorrência.
 5. **Uma correção da CI que precisou de duas tentativas** (`b0c8456` e `ccd5159`). No macOS, o SDL pediu memória depois do aquecimento, primeiro nas cercas e depois nas listas de comandos. A primeira correção esperou a placa antes do último quadro do aquecimento, e a CI falhou de novo, no teste da fatia 0. A segunda espera antes dos quadros do aquecimento. O Windows não mostra a falha, e cada tentativa só se prova na CI. Primeira ocorrência.
 
+**Decidido na retrospectiva (2026-12-16):** o item 1 é o mesmo erro da fatia 0 (o CA-09), da fatia 1 (o CA-02, que deu a P-0020) e das sabotagens da fatia 3 (a P-0034), e voltou com as duas regras valendo: virou a [P-0045](../../docs/PROPOSALS.md), aceita e aplicada. O item 2 repete o achado M3 da fatia 2 (os textos do cabeçalho do `.mucap` sem a conferência do UTF-8, INV-12): virou a [P-0046](../../docs/PROPOSALS.md), aceita, com a regra aplicada e a checagem para a fatia 6. Os itens 3 a 5 ficam como primeira ocorrência.
+
 **O que funcionou:** a P-0040 cumpriu o que prometia. Esta é a primeira fatia, desde a fatia 0, sem nenhum commit de correção de aviso que só o Linux pegava. As três correções que a CI pediu foram de comportamento em outra placa ou com outro compilador, e não de aviso.
 
 Lições técnicas, sem erro da IA, que ficam para as próximas fatias:
@@ -314,7 +318,8 @@ Lições técnicas, sem erro da IA, que ficam para as próximas fatias:
 
 ## Propostas geradas
 
-- **P-0044:** um orquestrador que abre uma sessão por tarefa e traz as decisões ao dono. Veio do seu pedido depois da T01. Você testou a ideia da T02 à T27, sem mudar trava, e ela está aberta para a `/retrospectiva` decidir, com o resultado do teste.
+- **P-0044:** um orquestrador que abre uma sessão por tarefa e traz as decisões ao dono. Veio do seu pedido depois da T01. Você testou a ideia da T02 à T27, sem mudar trava. Na retrospectiva, com o seu "Virar o /orquestrar (Recomendado)", ela virou o comando `/orquestrar`.
+- **Da retrospectiva (2026-12-16):** a P-0045 (o teste olha o efeito onde o critério diz) e a P-0046 (o dado de fora conferido antes de ir para uma biblioteca, com o alvo de fuzzing no plano), da escada de erros, aceitas; e a P-0047 e a P-0048, os achados M-4 e M-6 da revisão, abertas.
 
 A [P-0040](../../docs/PROPOSALS.md) (o `verify` com os avisos do Linux) e a [P-0043](../../docs/PROPOSALS.md) (a casca de todas as ferramentas), aceitas para esta fatia, foram aplicadas: a P-0040 na T01 e na T02, e a P-0043 da T04 à T16. A [P-0029](../../docs/PROPOSALS.md) (os nomes com `%XX`) foi decidida no `/planejar`: continua aberta até o M7. A [P-0008](../../docs/PROPOSALS.md) ganhou o registro do pixel do llvmpipe na cena nova.
 

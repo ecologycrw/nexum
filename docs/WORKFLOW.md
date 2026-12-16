@@ -39,7 +39,7 @@ flowchart LR
 
 **Onde fica a etapa.** Nenhum documento guarda uma cópia da etapa, porque cópia envelhece. O hook do início da sessão a calcula toda vez e escreve a etapa, o próximo passo e quem age, com um aviso quando algo não bate. Ele usa o `spec-atual` do STATUS, a branch, o status da spec, as tarefas do `tasks.md` e a lista "Etapas", que fica no `tasks.md` depois das tarefas. Cada etapa marca a sua linha ao terminar: a revisão, com a data e o commit; o fechamento; o teste do dono, quando ele conta o resultado; e a retrospectiva. Depois da retrospectiva, o `spec-atual` vazio na branch da fatia quer dizer que ela espera o merge. Fora dela, numa branch que não é de fatia, o hook avisa quando o STATUS ainda cita a branch de uma fatia: em geral, o merge foi feito e a linha dele falta no "Histórico". O `/situacao` usa a linha do hook (P-0006).
 
-Outras skills: `/situacao` (onde estamos), `/propor` (registrar uma proposta), `/consolidar` (a faxina periódica) e `/consultar-central` (buscar uma spec, um achado ou uma lição na central).
+Outras skills: `/situacao` (onde estamos), `/propor` (registrar uma proposta), `/consolidar` (a faxina periódica), `/consultar-central` (buscar uma spec, um achado ou uma lição na central) e `/orquestrar` (abrir uma sessão nova para cada tarefa do `/implementar`, trazendo as decisões ao dono).
 
 ## Specs
 
