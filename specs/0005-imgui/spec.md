@@ -1,7 +1,7 @@
 ---
 id: 0005
 titulo: O ImGui e a casca das ferramentas de autoria
-status: em-andamento
+status: concluida
 aprovada-em: 2026-12-12
 marco: M1
 ---
