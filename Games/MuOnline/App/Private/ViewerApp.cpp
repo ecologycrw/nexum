@@ -207,6 +207,11 @@ AppStatus ViewerApp::Iterate() {
     NEXUM_PROFILE_FRAME();
     ++m_frames;
     if (m_frameLimit && m_frames >= *m_frameLimit) {
+        // The title the window has at the end, read from the window, so a test sees that the ticks did not
+        // change it (CA-13 of slice 5).
+        m_log->Info(kViewer, "after " + std::to_string(m_viewer->Ticks().ElapsedTicks()) +
+                                 " ticks, the window has the title '" + std::string(m_parts.window.Title()) +
+                                 "'");
         m_log->Info(kClient, "drew " + std::to_string(m_frames) + " frames, as --frames asked");
         return AppStatus::Success;
     }

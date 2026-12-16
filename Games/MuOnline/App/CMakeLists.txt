@@ -185,6 +185,9 @@ if(NEXUM_AUTHORING)
         "viewer: the texture missing\\.jpg of the model test/model is not in the cache, so its meshes show the checkerboard: looked for textures/test/missing\\.jpg\\.ktx2"
         "viewer: the texture sub/outside\\.jpg of the model test/model is not in the cache, so its meshes show the checkerboard: there was no name to look for"
         "viewer: the first frame of the model drew 3 meshes with 4 triangles"
+        # [0005-CA-13] The title is given once, before the first frame, and the ticks of the clip that plays do not
+        # change it: the window still has it at the end.
+        "viewer: after [1-9][0-9]* ticks, the window has the title 'Nexum: model viewer'"
         "client: drew 150 frames, as --frames asked"
         "${first_frame_order}")
     muclient_add_run_test(muclient_opens_the_model_viewer "${viewer_arguments}" 0 "${viewer_patterns}"
