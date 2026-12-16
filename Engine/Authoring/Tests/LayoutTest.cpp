@@ -1,8 +1,9 @@
 // The arrangement the shell of slice 5 keeps (CA-08): the docking of the windows and which panels are open,
-// as a text with a first line of its version and a last line, kept in the memory and in a file through a new
-// file next to it, and refused with a warning and the default arrangement when the file is cut, is not UTF-8,
-// has no first line or is larger than 1 MiB. The panels are neutral panels of the tests, with nothing of a
-// game, and each test writes its files in a folder of its own, inside the build folder, removed at its end.
+// as a text with a first line of its version and a last line with the SHA-256 of the settings, kept in the
+// memory and in a file through a new file next to it, and refused with a warning and the default arrangement
+// when the file is cut, is not UTF-8, has no first line, was changed after the shell wrote it or is larger
+// than 1 MiB. The panels are neutral panels of the tests, with nothing of a game, and each test writes its
+// files in a folder of its own, inside the build folder, removed at its end.
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -16,6 +17,7 @@
 #include "Nexum/Authoring/Panel.hpp"
 #include "Nexum/Authoring/ToolShell.hpp"
 #include "Nexum/Core/Result.hpp"
+#include "Nexum/Core/Sha256.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Platform/FileBytes.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
@@ -39,8 +41,10 @@ namespace {
 // The background takes the place under the menu from the second frame on.
 constexpr int kSettledFrames = 3;
 
-constexpr std::string_view kFirstLine = "; Nexum authoring layout, version 1";
-constexpr std::string_view kLastLine = "; end of the Nexum authoring layout";
+constexpr std::string_view kFirstLine = "; Nexum authoring layout, version 2";
+// The last line is this start and the SHA-256 of the settings before it, as 64 lowercase hexadecimal digits.
+constexpr std::string_view kLastLineStart = "; end of the Nexum authoring layout, sha256 ";
+constexpr std::size_t kLastLineSize = kLastLineStart.size() + 64 + 1;
 
 // The three panels of the tests, one on each side of the default arrangement.
 struct Sights {
@@ -133,6 +137,33 @@ void CheckDefaultArrangement(const LayoutFixture& fixture) {
     return text.replace(at, from.size(), to);
 }
 
+// The SHA-256 of a text, as 64 lowercase hexadecimal digits, computed here from its bytes.
+[[nodiscard]] std::string SumOf(std::string_view text) {
+    return nexum::core::ToString(nexum::core::Sha256Of(std::as_bytes(std::span(text.data(), text.size()))));
+}
+
+// An arrangement without its last line: the first line and the settings of ImGui.
+[[nodiscard]] std::string BodyOf(std::string_view layout) {
+    REQUIRE(layout.ends_with('\n'));
+    const std::size_t lastLine = layout.rfind('\n', layout.size() - 2) + 1;
+    REQUIRE(layout.substr(lastLine).starts_with(kLastLineStart));
+    return std::string(layout.substr(0, lastLine));
+}
+
+// The settings of ImGui of an arrangement, between its first and its last line.
+[[nodiscard]] std::string SettingsIn(std::string_view layout) {
+    REQUIRE(layout.starts_with(std::string(kFirstLine) + "\n"));
+    return BodyOf(layout).substr(kFirstLine.size() + 1);
+}
+
+// The arrangement of a body whose settings were changed, with the last line written for them, as the shell
+// writes it.
+[[nodiscard]] std::string Sealed(std::string_view body) {
+    REQUIRE(body.starts_with(std::string(kFirstLine) + "\n"));
+    REQUIRE(body.ends_with('\n'));
+    return std::string(body) + std::string(kLastLineStart) + SumOf(body.substr(kFirstLine.size() + 1)) + "\n";
+}
+
 void CheckWarnedDefault(LayoutFixture& fixture, std::string_view reason) {
     const MemoryLogSink::Entry& warning = fixture.LastEntry();
     CHECK(warning.level == LogLevel::Warning);
@@ -146,14 +177,16 @@ void CheckWarnedDefault(LayoutFixture& fixture, std::string_view reason) {
 
 TEST_CASE(
     "[0005-CA-08] the arrangement is a text with the first line of its version, the docking of ImGui, the "
-    "panels open and a last line") {
+    "panels open and a last line with the SHA-256 of the settings") {
     LayoutFixture fixture;
     fixture.Frames(kSettledFrames);
     const std::string layout = fixture.shell.LayoutText();
     INFO("the arrangement:\n", layout);
 
     CHECK(layout.starts_with(std::string(kFirstLine) + "\n"));
-    CHECK(layout.ends_with("\n" + std::string(kLastLine) + "\n"));
+    const std::string settings = SettingsIn(layout);
+    CHECK(layout.ends_with("\n" + std::string(kLastLineStart) + SumOf(settings) + "\n"));
+    CHECK(layout.size() == kFirstLine.size() + 1 + settings.size() + kLastLineSize);
     CHECK(layout.find("[Docking][Data]\n") != std::string::npos);
     // ImGui keeps each window by the fixed name of its panel, after "###", whatever the text of its title.
     CHECK(layout.find("[Window][Test Panel A]\n") != std::string::npos);
@@ -170,8 +203,8 @@ TEST_CASE(
     LayoutFixture first;
     first.Frames(kSettledFrames);
     std::string layout = first.shell.LayoutText();
-    layout =
-        Replaced(layout, "[Nexum Panel][Test Panel C]\nOpen=1\n", "[Nexum Panel][Test Panel C]\nOpen=0\n");
+    layout = Sealed(BodyOf(
+        Replaced(layout, "[Nexum Panel][Test Panel C]\nOpen=1\n", "[Nexum Panel][Test Panel C]\nOpen=0\n")));
 
     // The second shell declares other sides, so only the kept arrangement puts its panels where the first had
     // them.
@@ -255,8 +288,19 @@ TEST_CASE("[0005-CA-08] a cut file, one that is not UTF-8 and one without the fi
         LayoutFixture fixture;
         fixture.shell.ReadLayout(folder.Path());
         CheckWarnedDefault(fixture,
-                           "authoring-layout.ini was left out, because the arrangement is cut: it does not "
-                           "end with the line \"; end of the Nexum authoring layout\"");
+                           "authoring-layout.ini was left out, because the arrangement is cut: it does "
+                           "not end with the line \"; end of the Nexum authoring layout, sha256 \" "
+                           "and the 64 lowercase hexadecimal digits of its sum");
+    }
+    SUBCASE("a file cut inside the sum of its last line") {
+        const TestFolder folder("cut_sum");
+        WriteText(folder.LayoutFile(), std::string_view(kept).substr(0, kept.size() - 2));
+        LayoutFixture fixture;
+        fixture.shell.ReadLayout(folder.Path());
+        CheckWarnedDefault(fixture,
+                           "authoring-layout.ini was left out, because the arrangement is cut: it does "
+                           "not end with the line \"; end of the Nexum authoring layout, sha256 \" "
+                           "and the 64 lowercase hexadecimal digits of its sum");
     }
     SUBCASE("a file cut inside its first line") {
         const TestFolder folder("cut_first_line");
@@ -265,7 +309,7 @@ TEST_CASE("[0005-CA-08] a cut file, one that is not UTF-8 and one without the fi
         fixture.shell.ReadLayout(folder.Path());
         CheckWarnedDefault(fixture,
                            "authoring-layout.ini was left out, because the arrangement does not start "
-                           "with the line \"; Nexum authoring layout, version 1\"");
+                           "with the line \"; Nexum authoring layout, version 2\"");
     }
     SUBCASE("a file with a byte that is not UTF-8") {
         const TestFolder folder("not_utf8");
@@ -287,16 +331,60 @@ TEST_CASE("[0005-CA-08] a cut file, one that is not UTF-8 and one without the fi
         fixture.shell.ReadLayout(folder.Path());
         CheckWarnedDefault(fixture,
                            "authoring-layout.ini was left out, because the arrangement does not start "
-                           "with the line \"; Nexum authoring layout, version 1\"");
+                           "with the line \"; Nexum authoring layout, version 2\"");
     }
     SUBCASE("a file of another version") {
         const TestFolder folder("other_version");
-        WriteText(folder.LayoutFile(), Replaced(kept, "version 1\n", "version 2\n"));
+        WriteText(folder.LayoutFile(), Replaced(kept, "version 2\n", "version 3\n"));
         LayoutFixture fixture;
         fixture.shell.ReadLayout(folder.Path());
         CheckWarnedDefault(fixture,
                            "authoring-layout.ini was left out, because the arrangement does not start "
-                           "with the line \"; Nexum authoring layout, version 1\"");
+                           "with the line \"; Nexum authoring layout, version 2\"");
+    }
+    SUBCASE("a file of version 1, before the sum, as slice 5 wrote it before its review") {
+        const TestFolder folder("version_1");
+        std::string old = Replaced(BodyOf(kept), "version 2\n", "version 1\n");
+        old += "; end of the Nexum authoring layout\n";
+        WriteText(folder.LayoutFile(), old);
+        LayoutFixture fixture;
+        fixture.shell.ReadLayout(folder.Path());
+        CheckWarnedDefault(fixture,
+                           "authoring-layout.ini was left out, because the arrangement does not start "
+                           "with the line \"; Nexum authoring layout, version 2\"");
+    }
+}
+
+TEST_CASE(
+    "[0005-CA-08] a file changed after the shell wrote it leaves the default arrangement, with a warning and "
+    "the reason, so ImGui reads only the settings it wrote") {
+    const std::string kept = KeptLayout();
+    const std::string keptSum = SumOf(SettingsIn(kept));
+    const auto checkRefused = [&keptSum](const std::string& changed, std::string_view name) {
+        const TestFolder folder(name);
+        WriteText(folder.LayoutFile(), changed);
+        LayoutFixture fixture;
+        fixture.shell.ReadLayout(folder.Path());
+        CheckWarnedDefault(fixture, "authoring-layout.ini was left out, because the arrangement was changed "
+                                    "after the shell wrote it: its settings have the sum " +
+                                        SumOf(SettingsIn(changed)) + ", and its last line says " + keptSum);
+    };
+
+    SUBCASE("a node of the docking that is its own parent, which stops ImGui when it reads it") {
+        const std::string docking = "[Docking][Data]\n";
+        checkRefused(
+            Replaced(kept, docking, docking + "DockNode ID=0x00000001 Parent=0x00000001 SizeRef=1,1\n"),
+            "own_parent");
+    }
+    SUBCASE("a window with a place and a size far outside the target") {
+        checkRefused(Replaced(kept, "[Window][Test Panel A]\n",
+                              "[Window][Test Panel A]\nPos=-2147483648,2147483647\nSize=99999999,-5\n"),
+                     "far_window");
+    }
+    SUBCASE("a panel closed by hand") {
+        checkRefused(
+            Replaced(kept, "[Nexum Panel][Test Panel C]\nOpen=1\n", "[Nexum Panel][Test Panel C]\nOpen=0\n"),
+            "closed_by_hand");
     }
 }
 
@@ -305,14 +393,12 @@ TEST_CASE(
     "arrangement") {
     static_assert(ToolShell::kMaxLayoutBytes == 1024 * 1024);
     const TestFolder folder("too_large");
-    const std::string kept = KeptLayout();
     // A kept arrangement, made larger with lines of comments before its last line.
-    std::string large = kept.substr(0, kept.size() - kLastLine.size() - 1);
-    while (large.size() + kLastLine.size() + 1 <= ToolShell::kMaxLayoutBytes) {
+    std::string large = BodyOf(KeptLayout());
+    while (large.size() + kLastLineSize <= ToolShell::kMaxLayoutBytes) {
         large += "; a line of comments\n";
     }
-    large += kLastLine;
-    large += '\n';
+    large = Sealed(large);
     REQUIRE(large.size() > ToolShell::kMaxLayoutBytes);
     WriteText(folder.LayoutFile(), large);
 
@@ -324,15 +410,13 @@ TEST_CASE(
 
 TEST_CASE(
     "[0005-CA-08] an arrangement of exactly 1 MiB is taken, and one byte more is refused with the reason") {
-    const std::string kept = KeptLayout();
-    std::string exact = kept.substr(0, kept.size() - kLastLine.size() - 1);
-    const std::size_t room = ToolShell::kMaxLayoutBytes - exact.size() - kLastLine.size() - 1;
+    std::string exact = BodyOf(KeptLayout());
+    const std::size_t room = ToolShell::kMaxLayoutBytes - exact.size() - kLastLineSize;
     // One line of comments that fills the room, with its line feed.
     exact += "; ";
     exact += std::string(room - 3, 'x');
     exact += '\n';
-    exact += kLastLine;
-    exact += '\n';
+    exact = Sealed(exact);
     REQUIRE(exact.size() == ToolShell::kMaxLayoutBytes);
 
     {
@@ -359,6 +443,8 @@ TEST_CASE(
     layout =
         Replaced(layout, "[Nexum Panel][Test Panel B]\nOpen=1\n", "[Nexum Panel][Other Panel]\nOpen=0\n");
     layout = Replaced(layout, "[Nexum Panel][Test Panel C]\nOpen=1\n", "");
+    // The sum of the last line does not see the carriage returns, so it is written before them.
+    layout = Sealed(BodyOf(layout));
     std::string windows;
     for (const char letter : layout) {
         if (letter == '\n') {

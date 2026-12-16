@@ -20,3 +20,10 @@ target_compile_definitions(nexum_authoring_tests PRIVATE NEXUM_AUTHORING_SHELL_M
 nexum_add_tests(nexum_authoring_allocation_tests
     SOURCES DrawBridgeAllocationTest.cpp GuiMemoryAllocationTest.cpp InputBridgeAllocationTest.cpp
     DEPS Nexum::Authoring nexum_test_log nexum_test_allocation_counter)
+
+# A fuzz target for each reader of outside data: its seeds run here as a test on every system. CA-08 of slice 5:
+# the arrangement the shell reads from its file, which a person or another program may change.
+nexum_add_fuzz_target(nexum_authoring_layout
+    SOURCES LayoutFuzzTest.cpp
+    SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/Layout"
+    DEPS Nexum::Authoring nexum_test_log)

@@ -103,15 +103,18 @@ public:
 
     // The arrangement of the windows and which panels are open, as a text in UTF-8 (CA-08 of slice 5): a
     // first line that names the text and its version, the text of the settings of ImGui with a section of the
-    // shell for the panels, and a last line, so a text that was cut shows. It asks for memory, so it is taken
-    // outside the frames, such as after the last one.
+    // shell for the panels, and a last line with the SHA-256 of those settings, so a text that was cut or
+    // changed afterwards shows. It asks for memory, so it is taken outside the frames, such as after the last
+    // one.
     [[nodiscard]] std::string LayoutText();
 
     // Takes the arrangement of a text of LayoutText, before the first frame, which then shows it instead of
     // building the default one. A panel that the text does not name keeps its state, and a name that the
     // shell does not have is left out. Returns an error with the reason, and changes nothing, for a text
     // given after the first frame, larger than kMaxLayoutBytes, that is not UTF-8, without the first line of
-    // this version or without the last line (INV-12).
+    // this version, without the last line or whose settings do not have the sum of the last line, as a text
+    // changed after LayoutText gave it (INV-12). So ImGui reads only settings that it wrote itself: its
+    // reader trusts them, and a docking it did not write may stop the program.
     [[nodiscard]] core::Result<void> TakeLayout(std::string_view text);
 
     // Reads the arrangement from the file kLayoutFileName of `folder`, such as the user folder of the program
