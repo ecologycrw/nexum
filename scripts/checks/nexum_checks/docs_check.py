@@ -33,6 +33,12 @@ _CMAKE_TAG_COMMENT = re.compile(r"^\s*(?P<tag>\[\d{4}-CA-\d{2}\])\s*$")
 _CHECK_TESTS = ("scripts", "checks", "tests")
 _ADR_FILE = re.compile(r"^(?P<number>\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 _DEBT_DESTINATION = re.compile(r"^(fatia (\d+|de [\w ]+|da [\w ]+|do [\w ]+)|M\d+)$", re.IGNORECASE)
+# A destination that already passed is refused too (P-0042): a slice whose spec is finished, and the milestones already
+# closed (docs/ROADMAP.md). The destinations of the proposals are free text, often of something done, and stay out.
+_DEBT_SLICE = re.compile(r"^fatia (?P<number>\d+)$", re.IGNORECASE)
+_DEBT_MILESTONE = re.compile(r"^M(?P<number>\d+)$", re.IGNORECASE)
+_CLOSED_MILESTONES = frozenset({0})
+_STILL_TO_COME = "move it to a slice or a milestone still to come"
 _PROPOSAL_HEADING = re.compile(r"^###\s+(?P<id>P-\d{4})\b")
 _PROPOSAL_STATUS = re.compile(r"^\s*[-*]\s+Status:\s*(?P<value>[\w-]+)")
 _VISUAL_PROOF = "Prova visual"
@@ -378,7 +384,9 @@ def _check_tech_debt(root: Path, findings: list[Finding]) -> None:
     file = root / "docs" / "TECH_DEBT.md"
     if not file.is_file():
         return
+    finished = _finished_slices(root)
     column: int | None = None
+    id_column = 0
     row = 0
     for number, line in enumerate(markdown.prose_lines(read_text(file)), start=1):
         trimmed = line.strip()
@@ -391,6 +399,7 @@ def _check_tech_debt(root: Path, findings: list[Finding]) -> None:
         if row == 1:
             lowered = [cell.lower() for cell in cells]
             column = lowered.index("destino") if "destino" in lowered else None
+            id_column = lowered.index("id") if "id" in lowered else 0
         elif row > 2 and column is not None:
             destination = cells[column] if column < len(cells) else ""
             if not _DEBT_DESTINATION.match(destination):
@@ -400,6 +409,37 @@ def _check_tech_debt(root: Path, findings: list[Finding]) -> None:
                         f"line {number}: every item needs a destination like 'fatia 3' or 'M2' (found '{destination}')",
                     )
                 )
+                continue
+            reason = _passed_destination(destination, finished)
+            if reason:
+                item = cells[id_column] if id_column < len(cells) else ""
+                findings.append(
+                    Finding(NAME, where, f"line {number}: {item} points to '{destination}', but {reason}: {_STILL_TO_COME}")
+                )
+
+
+def _finished_slices(root: Path) -> dict[int, str]:
+    """The number of each slice whose spec has the status 'concluida', with the path of that spec."""
+    specs = root / "specs"
+    if not specs.is_dir():
+        return {}
+    finished: dict[int, str] = {}
+    for folder in sorted(entry for entry in specs.iterdir() if entry.is_dir() and _SPEC_FOLDER.match(entry.name)):
+        spec_file = folder / "spec.md"
+        if spec_file.is_file() and markdown.read_front_matter(read_text(spec_file)).get("status") == "concluida":
+            finished.setdefault(int(folder.name[:4]), f"specs/{folder.name}/spec.md")
+    return finished
+
+
+def _passed_destination(destination: str, finished: dict[int, str]) -> str:
+    """Why a destination already passed, or an empty text when it is still to come."""
+    slice_match = _DEBT_SLICE.match(destination)
+    if slice_match and int(slice_match.group("number")) in finished:
+        return f"that slice is already finished ({finished[int(slice_match.group('number'))]} has status 'concluida')"
+    milestone = _DEBT_MILESTONE.match(destination)
+    if milestone and int(milestone.group("number")) in _CLOSED_MILESTONES:
+        return f"milestone M{int(milestone.group('number'))} is already closed"
+    return ""
 
 
 def _check_proposals(root: Path, findings: list[Finding]) -> None:

@@ -420,10 +420,59 @@ class DocsCheckTests(TempRepositoryTest):
                 self.assert_refused(self.run_check(), "needs a destination")
 
     def test_a_provisional_item_can_point_to_a_slice_or_a_milestone(self) -> None:
-        for destination in ("fatia 3", "fatia de escala", "M0", "M12"):
+        for destination in ("fatia 3", "fatia de escala", "M1", "M12"):
             with self.subTest(destination=destination):
                 self.debt(destination)
                 self.assertEqual(self.run_check(), [])
+
+    def finished_slice(self) -> None:
+        """Slice 1 of the temporary repository is finished, with everything a finished slice needs."""
+        self.spec("concluida", extra=("tasks.md",))
+        self.report("| CA-01 | verificação manual: abri a janela |\n")
+
+    def test_a_destination_in_a_finished_slice_is_refused(self) -> None:
+        """[0006-CA-01] A slice whose spec is 'concluida' is no longer a destination: the item would be forgotten."""
+        self.finished_slice()
+        for destination in ("fatia 1", "Fatia 01"):
+            with self.subTest(destination=destination):
+                self.debt(destination)
+                self.assert_refused(
+                    self.run_check(),
+                    f"docs/TECH_DEBT.md: line 3: TD-0001 points to '{destination}', but that slice is already finished "
+                    "(specs/0001-first/spec.md has status 'concluida'): move it to a slice or a milestone still to come",
+                )
+
+    def test_the_closed_milestone_m0_is_refused(self) -> None:
+        """[0006-CA-01] M0 closed with slice 0, so an item cannot wait for it."""
+        for destination in ("M0", "m0", "M00"):
+            with self.subTest(destination=destination):
+                self.debt(destination)
+                self.assert_refused(
+                    self.run_check(),
+                    f"docs/TECH_DEBT.md: line 3: TD-0001 points to '{destination}', but milestone M0 is already closed: "
+                    "move it to a slice or a milestone still to come",
+                )
+
+    def test_a_destination_in_a_slice_still_to_come_is_accepted(self) -> None:
+        """[0006-CA-01] Only a finished spec closes a slice: a draft, an approved one, one in progress, or none yet."""
+        for status in ("rascunho", "aprovada", "em-andamento"):
+            with self.subTest(status=status):
+                self.spec(status, extra=("tasks.md",))
+                self.debt("fatia 1")
+                self.assertEqual(self.run_check(), [])
+        self.finished_slice()
+        for destination in ("fatia 2", "fatia de escala", "M1"):
+            with self.subTest(destination=destination):
+                self.debt(destination)
+                self.assertEqual(self.run_check(), [])
+
+    def test_only_the_destination_of_a_provisional_item_is_checked(self) -> None:
+        """[0006-CA-01] The origin of an item and the destination of a proposal may name a finished slice (P-0042)."""
+        self.finished_slice()
+        self.write("docs/TECH_DEBT.md",
+                   "| ID | Item | Destino | Origem |\n|---|---|---|---|\n| TD-0001 | Thing | M3 | fatia 1 |\n")
+        self.write("docs/PROPOSALS.md", "### P-0001: Idea\n- Status: aceita\n- Destino: fatia 1\n")
+        self.assertEqual(self.run_check(), [])
 
     def test_a_proposal_needs_a_status(self) -> None:
         self.write("docs/PROPOSALS.md", "## Abertas\n\n### P-0001: Idea\n- Origem: owner\n")
