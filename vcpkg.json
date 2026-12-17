@@ -24,6 +24,11 @@
       "name": "imgui",
       "default-features": false,
       "features": ["docking-experimental"]
+    },
+    {
+      "name": "yyjson",
+      "default-features": false,
+      "features": ["reader", "fast-fp-conv"]
     }
   ],
   "features": {
