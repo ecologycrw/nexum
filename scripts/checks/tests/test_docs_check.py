@@ -15,6 +15,26 @@ CHECKED_PLAN = (
     "\n## Suficiência das descrições\n\n### Andar\n\n| Item | O que a descrição diz |\n|---|---|\n"
     "| Ordem dos passos | um passo por vez |\n\n{questions}\n\n## Riscos\n\nNenhum.\n"
 )
+OUTSIDE_DATA = (
+    "\n## Dados de fora (INV-12)\n\n| Dado | Conferência do Nexum | Alvo de fuzzing |\n|---|---|---|\n{rows}"
+    "\n## Testes\n\nNenhum.\n"
+)
+JSON_ROW = "| O texto do arquivo | o tamanho e o UTF-8, antes da biblioteca (`Engine/Core`) | `nexum_core_json` |\n"
+FUZZ_TARGET_MISSING = (
+    "[docs] specs/0001-first/plan.md: line {line}: the fuzz target '{name}' of the table 'Dados de fora (INV-12)' is not "
+    "declared by any nexum_add_fuzz_target( of a CMakeLists.txt: add the target to the build, or fix its name in the "
+    "plan"
+)
+READERS_LOOP = (
+    'foreach(fuzzed IN ITEMS "FrameReader;frame_reader" "CharactersData;characters_data")\n'
+    "    list(GET fuzzed 0 reader)\n"
+    "    list(GET fuzzed 1 target)\n"
+    "    nexum_add_fuzz_target(muonline_${target}\n"
+    "        SOURCES ${reader}FuzzTest.cpp\n"
+    '        SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/${reader}"\n'
+    "        DEPS MuOnline)\n"
+    "endforeach()\n"
+)
 CLEAN_ROOM = "\n## Sala limpa\n\nNão se aplica.\n"
 LOCKS_AND_TESTS = "\n## Travas alteradas e testes removidos\n\n- Travas alteradas: nenhuma.\n- Testes removidos: nenhum.\n"
 
@@ -473,6 +493,126 @@ class DocsCheckTests(TempRepositoryTest):
                    "| ID | Item | Destino | Origem |\n|---|---|---|---|\n| TD-0001 | Thing | M3 | fatia 1 |\n")
         self.write("docs/PROPOSALS.md", "### P-0001: Idea\n- Status: aceita\n- Destino: fatia 1\n")
         self.assertEqual(self.run_check(), [])
+
+    def fuzzed_slice(self, status: str, outside_data: str = OUTSIDE_DATA.format(rows=JSON_ROW)) -> None:
+        """Slice 1 with the table of the outside data in its plan; a finished one has its report too."""
+        self.spec(status, extra=("tasks.md",), plan=PLAN + outside_data)
+        if status == "concluida":
+            self.report("| CA-01 | verificação manual: abri a janela |\n")
+
+    def assert_fuzz_targets_missing(self, *missing: tuple[int, str]) -> None:
+        """The findings are exactly these targets of the plan, each with its line, and nothing else."""
+        expected = "\n".join(FUZZ_TARGET_MISSING.format(line=line, name=name) for line, name in missing)
+        self.assertEqual(self.messages(self.run_check()), expected)
+
+    def test_a_fuzz_target_missing_from_the_build_is_refused(self) -> None:
+        """[0006-CA-02] A finished plan cites a fuzz target that no nexum_add_fuzz_target( of the build declares."""
+        self.fuzzed_slice("concluida")
+        self.assert_fuzz_targets_missing((15, "nexum_core_json"))
+        builds = {
+            "another target": ("Engine/Core/Tests/CMakeLists.txt",
+                               "nexum_add_fuzz_target(nexum_core_parse_version\n    SOURCES A.cpp\n    SEEDS x)\n"),
+            "a name that only starts the same": ("Engine/Core/Tests/CMakeLists.txt",
+                                                 "nexum_add_fuzz_target(nexum_core_json_v2 SOURCES A.cpp)\n"
+                                                 "nexum_add_fuzz_target(nexum_core SOURCES B.cpp)\n"),
+            "another argument": ("Engine/Core/Tests/CMakeLists.txt",
+                                 "nexum_add_fuzz_target(nexum_core_parse_version SOURCES nexum_core_json)\n"),
+            "another command": ("Engine/Core/Tests/CMakeLists.txt", "nexum_add_tests(nexum_core_json SOURCES A.cpp)\n"),
+            "a line comment": ("Engine/Core/Tests/CMakeLists.txt",
+                               "# nexum_add_fuzz_target(nexum_core_json SOURCES A.cpp)\n"),
+            "a bracket comment": ("Engine/Core/Tests/CMakeLists.txt",
+                                  "#[[\nnexum_add_fuzz_target(nexum_core_json SOURCES A.cpp)\n]]\n"),
+            "a string": ("Engine/Core/Tests/CMakeLists.txt",
+                         'message("nexum_add_fuzz_target(nexum_core_json SOURCES A.cpp)")\n'),
+            "a file that is not a CMakeLists.txt": ("cmake/NexumFuzzing.cmake",
+                                                    "nexum_add_fuzz_target(nexum_core_json SOURCES A.cpp)\n"),
+        }
+        for case, (path, content) in builds.items():
+            with self.subTest(case=case):
+                file = self.write(path, content)
+                self.assert_fuzz_targets_missing((15, "nexum_core_json"))
+                file.unlink()
+
+    def test_a_fuzz_target_declared_in_the_build_is_accepted(self) -> None:
+        """[0006-CA-02] The first argument of a nexum_add_fuzz_target( of any CMakeLists.txt, however it is written."""
+        self.fuzzed_slice("concluida")
+        calls = {
+            "a call over several lines": "nexum_add_fuzz_target(nexum_core_json\n    SOURCES JsonFuzzTest.cpp\n"
+                                         '    SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/Json"\n'
+                                         "    DEPS nexum_core)\n",
+            "upper case and spaces": "NEXUM_ADD_FUZZ_TARGET ( nexum_core_json SOURCES A.cpp )\n",
+            "a quoted name": 'nexum_add_fuzz_target("nexum_core_json" SOURCES A.cpp)\n',
+            "inside a condition": "if(NEXUM_FUZZ)\n    nexum_add_fuzz_target(nexum_core_json SOURCES A.cpp)\nendif()\n",
+        }
+        for case, call in calls.items():
+            for path in ("CMakeLists.txt", "Engine/Core/Tests/CMakeLists.txt"):
+                with self.subTest(case=case, path=path):
+                    file = self.write(path, call)
+                    self.assertEqual(self.run_check(), [])
+                    file.unlink()
+
+    def test_every_fuzz_target_of_the_table_is_checked(self) -> None:
+        """[0006-CA-02] Each row, and each name of a cell that has several, is a target of its own."""
+        rows = JSON_ROW + ("| As texturas e o índice | como desde a fatia 4 "
+                           "| `nexum_assets_texture`, `nexum_assets_cache_index` |\n")
+        self.fuzzed_slice("concluida", OUTSIDE_DATA.format(rows=rows))
+        self.write("Engine/Core/Tests/CMakeLists.txt", "nexum_add_fuzz_target(nexum_core_json SOURCES A.cpp)\n")
+        assets = self.write("Engine/Assets/Tests/CMakeLists.txt",
+                            "nexum_add_fuzz_target(nexum_assets_cache_index SOURCES A.cpp)\n")
+        self.assert_fuzz_targets_missing((16, "nexum_assets_texture"))
+        assets.unlink()
+        self.assert_fuzz_targets_missing((16, "nexum_assets_texture"), (16, "nexum_assets_cache_index"))
+        self.write("Engine/Assets/Tests/CMakeLists.txt",
+                   "nexum_add_fuzz_target(nexum_assets_texture SOURCES A.cpp)\n"
+                   "nexum_add_fuzz_target(nexum_assets_cache_index SOURCES B.cpp)\n")
+        self.assertEqual(self.run_check(), [])
+
+    def test_a_name_built_in_a_loop_stands_for_each_value_of_the_loop(self) -> None:
+        """[0006-CA-02] As the readers of the MU module: 'muonline_${target}' is each word a foreach of its file lists."""
+        rows = ("| O arquivo de dados | cada campo | `muonline_characters_data` |\n"
+                "| Os quadros | cada quadro | `muonline_frame_reader` |\n")
+        self.fuzzed_slice("concluida", OUTSIDE_DATA.format(rows=rows))
+        for case, loop in {"a list of pairs": READERS_LOOP,
+                           "a list of words": "foreach(target IN ITEMS characters_data frame_reader)\n"
+                                              "    nexum_add_fuzz_target(muonline_${target} SOURCES A.cpp)\n"
+                                              "endforeach()\n"}.items():
+            with self.subTest(case=case):
+                self.write("Games/MuOnline/Tests/CMakeLists.txt", loop)
+                self.assertEqual(self.run_check(), [])
+
+    def test_a_name_built_in_a_loop_stands_only_for_the_values_of_the_loop(self) -> None:
+        """[0006-CA-02] Not a word left out of the list, a keyword, a variable, a comment or a list of another file."""
+        names = ("muonline_cipher", "muonline_recording", "muonline_fuzzed", "muonline_target", "muonline_ITEMS",
+                 "muonline_", "muonline_characters", "kit_grid")
+        rows = "".join(f"| O dado {index} | conferido | `{name}` |\n" for index, name in enumerate(names))
+        self.fuzzed_slice("concluida", OUTSIDE_DATA.format(rows=rows))
+        self.write("Games/MuOnline/Tests/CMakeLists.txt",
+                   READERS_LOOP + '# foreach(fuzzed IN ITEMS "Recording;recording")\n')
+        self.write("Games/MuOnline/Tools/CMakeLists.txt", "foreach(reader IN ITEMS cipher grid)\nendforeach()\n")
+        self.write("Kit/GridRpg/Tests/CMakeLists.txt", "nexum_add_fuzz_target(kit_${target} SOURCES A.cpp)\n")
+        self.assert_fuzz_targets_missing(*((15 + index, name) for index, name in enumerate(names)))
+
+    def test_only_a_finished_slice_has_its_fuzz_targets_checked(self) -> None:
+        """[0006-CA-02] Before the code, the targets do not exist yet: a draft, an approved plan, one in progress."""
+        for status in ("rascunho", "aprovada", "em-andamento"):
+            with self.subTest(status=status):
+                self.fuzzed_slice(status)
+                self.assertEqual(self.run_check(), [])
+
+    def test_only_the_fuzz_column_of_the_outside_data_table_is_read(self) -> None:
+        """[0006-CA-02] The code of other columns, tables, sections, code blocks and prose names no target."""
+        outside_data = (
+            "\n## Dados de fora (INV-12)\n\nO texto cita `not_a_target_in_prose`.\n\n"
+            "| Alvo de fuzzing | Dado | Conferência do Nexum |\n|---|---|---|\n"
+            "| `nexum_core_json` | O texto | o UTF-8, antes da biblioteca (`not_a_target_in_another_column`) |\n"
+            "| nenhum: só um teste lê o índice | O índice | `not_a_target_either` |\n"
+            "\n| Item | Nota |\n|---|---|\n| a | `not_a_target_in_another_table` |\n"
+            "\n```text\n| x | y | `not_a_target_in_a_code_block` |\n```\n"
+            "\n### Uma parte da seção\n\n| Dado | Alvo de fuzzing |\n|---|---|\n| O replay | `nexum_replay` |\n"
+            "\n## Testes\n\n| Critério | Alvo de fuzzing |\n|---|---|\n| CA-01 | `not_a_target_of_another_section` |\n"
+        )
+        self.fuzzed_slice("concluida", outside_data)
+        self.assert_fuzz_targets_missing((17, "nexum_core_json"), (32, "nexum_replay"))
 
     def test_a_proposal_needs_a_status(self) -> None:
         self.write("docs/PROPOSALS.md", "## Abertas\n\n### P-0001: Idea\n- Origem: owner\n")
