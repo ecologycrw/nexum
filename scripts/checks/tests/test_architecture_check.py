@@ -394,6 +394,45 @@ class OwnerTests(ArchitectureTest):
                 self.assert_only(path, "#include <glm/vec3.hpp>\n",
                                  [f"[architecture] {path}: includes <glm/vec3.hpp>: this code {reason}"])
 
+    def test_yyjson_stays_in_the_private_part_and_the_cmake_file_of_the_core(self) -> None:
+        """[0006-CA-03] The JSON library is used only behind the neutral reader of the core (ADR 0050)."""
+        self.write(f"{CORE}/Private/Json.cpp", "#include <yyjson.h>\n")
+        self.write(f"{CORE}/Private/Json/Document.cpp", '#include "yyjson.h"\n')
+        self.write(f"{CORE}/CMakeLists.txt",
+                   "find_package(yyjson CONFIG REQUIRED)\n"
+                   "nexum_add_library(nexum_core ALIAS Nexum::Core PRIVATE_DEPS yyjson::yyjson)\n")
+        self.assertEqual(architecture_check.run(self.root), [])
+
+    def test_yyjson_is_refused_everywhere_else_even_in_the_public_reader_and_the_tests_of_the_core(self) -> None:
+        """[0006-CA-03] Not in the public header of the reader, the tests of the core or any other module (INV-10)."""
+        reason = "must not use yyjson: only Engine/Core/Private/ may (INV-10)"
+        for path in (f"{CORE}/Public/Nexum/Core/Json.hpp", f"{CORE}/Public/Nexum/Core/Math.hpp",
+                     f"{CORE}/Tests/JsonTest.cpp", f"{CORE}/Tests/Fuzz/JsonFuzzTest.cpp", f"{PLATFORM}/Private/A.cpp",
+                     f"{AUTHORING}/Private/A.cpp", f"{KIT}/Private/A.cpp", f"{GAME}/Private/Characters/A.cpp",
+                     f"{APP}/Private/Main.cpp", f"{IMPORTER}/Private/A.cpp", f"{OTHER_GAME}/A.cpp",
+                     "tests/support/A.cpp"):
+            for header in ("yyjson.h", "YYJSON.H", "yyjson/yyjson.h"):
+                with self.subTest(path=path, header=header):
+                    self.assert_only(path, f"#include <{header}>\n",
+                                     [f"[architecture] {path}: includes <{header}>: this code {reason}"])
+        for path in (f"{CORE}/Tests/CMakeLists.txt", f"{PLATFORM}/CMakeLists.txt", f"{KIT}/CMakeLists.txt",
+                     f"{GAME}/Private/Extra.cmake", f"{IMPORTER}/CMakeLists.txt"):
+            for content in ("nexum_add_library(probe PRIVATE_DEPS yyjson::yyjson)\n",
+                            "find_package(yyjson CONFIG REQUIRED)\n",
+                            'find_path(YYJSON_INCLUDE_DIR "yyjson.h")\n'):
+                with self.subTest(path=path, content=content):
+                    self.assert_only(path, content,
+                                     [f"[architecture] {path}: links a forbidden target: this code {reason}"])
+
+    def test_the_neutral_reader_and_names_that_only_contain_yyjson_are_accepted(self) -> None:
+        """[0006-CA-03] The game reads JSON through Nexum/Core/Json.hpp; only the library itself is refused."""
+        self.write(f"{GAME}/Private/Characters/CharactersData.cpp",
+                   '#include "Nexum/Core/Json.hpp"\n#include "Mu/Characters/YyjsonFree.hpp"\n')
+        self.write(f"{GAME}/Private/Extra.cmake",
+                   "nexum_add_tests(muonline_json_tests DEPS Nexum::Core nexum_core_json my_yyjson_probe)\n")
+        self.write(f"{CORE}/Tests/CMakeLists.txt", "nexum_add_fuzz_target(nexum_core_json SOURCES JsonFuzzTest.cpp)\n")
+        self.assertEqual(architecture_check.run(self.root), [])
+
     def test_libjpeg_turbo_stays_in_the_texture_reader_of_the_importer(self) -> None:
         """[0003-CA-01] The JPEG decoder is hidden in Private/Formats/Texture of the MuImport."""
         self.write(f"{IMPORTER}/Private/Formats/Texture/JpegImage.cpp", "#include <jpeglib.h>\n#include <jerror.h>\n")
