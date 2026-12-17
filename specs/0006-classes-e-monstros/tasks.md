@@ -72,6 +72,6 @@ Contexto que a próxima sessão precisa saber e que não está em outro lugar. Q
 
 Os desvios do plano e as travas alteradas não ficam aqui: vão direto para o report.
 
-- **Onde parou (2026-12-17):** a lista de tarefas foi criada, e o PR em rascunho ainda vai ser aberto. A próxima tarefa é a T01, que muda a trava `scripts/checks/`: antes da edição, explique ao dono por que ela é necessária (o hook pede a confirmação dele).
+- **Onde parou (2026-12-17):** a lista de tarefas foi criada, e o PR em rascunho da fatia é o [PR #21](https://github.com/ecologycrw/nexum/pull/21); não abra outro para esta branch. A próxima tarefa é a T01, que muda a trava `scripts/checks/`: antes da edição, explique ao dono por que ela é necessária (o hook pede a confirmação dele).
 - **Os arquivos reais:** o visualizador lê só o cache convertido (INV-08). O cache, as capturas dos modelos reais e o caminho da pasta do dono nunca entram num arquivo do projeto, num commit ou no report (INV-17).
 - **Rodar um programa do Nexum à mão:** com `NEXUM_FAILURES_AS_TEXT=1` ([guia de desenvolvimento](../../docs/setup/DEV.md#testes-sem-as-janelas-de-falha-do-windows)).
