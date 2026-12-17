@@ -1,7 +1,7 @@
 ---
 id: 0006
 titulo: As classes e os 20 monstros
-status: aprovada
+status: em-andamento
 aprovada-em: 2026-12-17
 marco: M1
 ---
