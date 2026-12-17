@@ -26,7 +26,7 @@
 
 ## Agora
 
-Nenhuma fatia em andamento. A próxima é a fatia 6, as classes e os 20 monstros com os dados próprios das animações, que começa pelo `/planejar`.
+- **Fatia 6, as classes e os 20 monstros** (M1): [spec](../specs/0006-classes-e-monstros/spec.md), aprovada em 2026-12-17. O visualizador abre um personagem de cada classe, nas 18 formas, montado pelas 5 peças do corpo sobre o esqueleto do jogador, e os 20 monstros do M1, cada estado no ritmo do jogo, com a velocidade e o modo de fim de cada ação no arquivo de dados próprio `characters.json` ([ADR 0037](adr/0037-dados-do-jogo-e-animacoes.md)). Por baixo, entra a biblioteca que lê JSON (`yyjson`), no `Engine/Core`, e os ADRs 0050 e 0051, a escrever. Ela começa pelas checagens da [P-0042](PROPOSALS.md) e da [P-0046](PROPOSALS.md).
 
 ## Próximas
 
