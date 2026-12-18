@@ -123,6 +123,7 @@ O `Games/MuOnline/Data/characters.json` tem a estrutura abaixo (um trecho; os no
 - **As recusas do leitor do MU,** cada uma com o caminho do campo (por exemplo, `monsters[3].glowMesh`) e o motivo: um campo que falta ou de outro tipo; um campo que o formato não conhece; o `format` diferente de 1; uma velocidade que não é finita ou fica fora de 0 a 10; um modo de fim ou um bônus que não existem; uma ação repetida em `playerActions`; um estado com uma ação que não está em `playerActions`; uma classe sem forma ou com mais de 3; uma forma sem uma das 5 peças; um nome de modelo ou de pasta que não forma um caminho do cache (as funções de `CacheNames.hpp`); um modelo de monstro sem exatamente 7 ações; um número de monstro repetido; um monstro com um modelo que não está em `monsterModels`, ou sem modelo e sem corpo, ou com os dois; um nível visual sem luz conhecida (hoje, só 0, 1 e 3); uma malha de brilho igual à escondida; e uma fonte vazia. Os estados do corpo e das classes também são conferidos: o `idle`, o `walk`, o `run` e os outros, todos presentes.
 - **A carga:** o visualizador lê o arquivo uma vez, ao abrir, antes do primeiro quadro, pelo VFS, onde a pasta `data` ao lado do programa fica montada junto com o cache. Nenhum quadro espera o disco (INV-06). Um arquivo que falta ou é recusado deixa os painéis Personagens e Monstros com o motivo, e os modelos soltos continuam abrindo.
 - **As pastas das texturas** de cada figura vêm do arquivo: `player` nos corpos, `monster` nos monstros e `skill` no corpo do Skeleton (TD-0046). Para esses modelos, é a mesma pasta do modelo, como a central mediu.
+- **O mapa e o nível de cada monstro** (decisão do dono de 2026-12-18, na T11; entram na T23): cada monstro ganha o `map`, o nome do mapa (por exemplo, "Lorencia"), e o `level`, com a fonte (animações 8.1 e 8.2, valores do servidor OpenMU). O leitor os recusa como os outros campos, com o caminho e o motivo, e o THIRD_PARTY ganha a linha desses valores, com a licença MIT (ADR 0037).
 
 ### As regras dos personagens e dos monstros
 
@@ -172,7 +173,7 @@ A base do cliente é o MuMain `c405ae907`, e a do servidor, o OpenMU `b53c704c6`
 | As pastas das texturas dos corpos, dos monstros e do Skeleton | spec das texturas (`docs/specs/formatos/texturas-ozj-ozt.md`), "Pastas por família de modelo" (atualizada em 2026-12-17); achado `knowledge/formatos/2026-12-01-pastas-das-texturas-por-familia.md` (`valido`) | `c405ae907`; o laboratório de 2026-12-17 |
 | O avanço, a pose mostrada e as três regras da P-0039 (já implementados) | as fontes do [plano da fatia 4](../0004-visualizador/plan.md#fontes-da-central-usadas) | `c405ae907` |
 
-Nenhum achado usado está com o status `revisar` ou `obsoleto`. Nenhum documento do OpenMU é copiado: os números do servidor (os níveis e os mapas dos 20) só aparecem no painel Monstros, com a fonte.
+Nenhum achado usado está com o status `revisar` ou `obsoleto`. Nenhum documento do OpenMU é copiado: os números do servidor (os níveis e os mapas dos 20) ficam no `characters.json`, com a fonte, e aparecem no painel Monstros; o THIRD_PARTY registra a origem deles, com a licença MIT (decisão do dono de 2026-12-18, na T11).
 
 ## Suficiência das descrições
 
