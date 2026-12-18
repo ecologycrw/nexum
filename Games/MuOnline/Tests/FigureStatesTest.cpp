@@ -7,12 +7,8 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <fstream>
-#include <iterator>
 #include <span>
-#include <string>
 #include <string_view>
-#include <utility>
 #include <variant>
 
 #include <doctest/doctest.h>
@@ -20,54 +16,19 @@
 #include "Mu/Characters/CharactersData.hpp"
 #include "Mu/Characters/FigureStates.hpp"
 #include "Nexum/Animation/FrameAdvance.hpp"
+#include "RepositoryCharacters.hpp"
 
 using mu::characters::CharactersData;
 using mu::characters::ClassStates;
 using mu::characters::FigureState;
 using mu::characters::MonsterStates;
-using mu::characters::ReadCharactersData;
 using mu::characters::SpeedBonus;
 using nexum::animation::ClipEnd;
+using repository_characters::ClassIndex;
+using repository_characters::MonsterIndex;
+using repository_characters::RepositoryData;
 
 namespace {
-
-// The text of a file, as it is on the disk.
-[[nodiscard]] std::string FileText(const char* path) {
-    std::ifstream input(path, std::ios::binary);
-    REQUIRE_MESSAGE(input.good(), "could not open ", path);
-    return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
-}
-
-// The data of the file of the repository, which the reader accepts.
-[[nodiscard]] CharactersData RepositoryData() {
-    const std::string text = FileText(NEXUM_CHARACTERS_FILE);
-    auto data = ReadCharactersData(text);
-    INFO("the reason: ", data ? std::string() : data.error().message);
-    REQUIRE(data.has_value());
-    return std::move(*data);
-}
-
-// The place of a class in the data, by its id.
-[[nodiscard]] std::size_t ClassIndex(const CharactersData& data, std::string_view id) {
-    for (std::size_t index = 0; index < data.classes.size(); ++index) {
-        if (data.classes[index].id == id) {
-            return index;
-        }
-    }
-    FAIL("no class ", id);
-    return 0;
-}
-
-// The place of a monster in the data, by its number on the server.
-[[nodiscard]] std::size_t MonsterIndex(const CharactersData& data, std::uint16_t number) {
-    for (std::size_t index = 0; index < data.monsters.size(); ++index) {
-        if (data.monsters[index].number == number) {
-            return index;
-        }
-    }
-    FAIL("no monster ", number);
-    return 0;
-}
 
 // The names of the states of a character, in the order of ClassState.
 constexpr std::array<std::string_view, mu::characters::kClassStateCount> kClassStateNames{

@@ -7,13 +7,10 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <fstream>
-#include <iterator>
 #include <optional>
 #include <set>
 #include <string>
 #include <string_view>
-#include <utility>
 #include <variant>
 #include <vector>
 
@@ -21,31 +18,16 @@
 
 #include "Mu/Characters/CharactersData.hpp"
 #include "Nexum/Animation/FrameAdvance.hpp"
+#include "RepositoryCharacters.hpp"
 
 using mu::characters::CharactersData;
 using mu::characters::MonsterBody;
 using mu::characters::MonsterModelIndex;
-using mu::characters::ReadCharactersData;
 using mu::characters::SpeedBonus;
 using nexum::animation::ClipEnd;
+using repository_characters::RepositoryData;
 
 namespace {
-
-// The text of a file, as it is on the disk.
-[[nodiscard]] std::string FileText(const char* path) {
-    std::ifstream input(path, std::ios::binary);
-    REQUIRE_MESSAGE(input.good(), "could not open ", path);
-    return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
-}
-
-// The data of the file of the repository, which the reader accepts.
-[[nodiscard]] CharactersData RepositoryData() {
-    const std::string text = FileText(NEXUM_CHARACTERS_FILE);
-    auto data = ReadCharactersData(text);
-    INFO("the reason: ", data ? std::string() : data.error().message);
-    REQUIRE(data.has_value());
-    return std::move(*data);
-}
 
 // The forms of the classes, in the order of the file: the class, the name of the form and the end of the
 // names of its 5 parts in the cache (the spec of the animations, section 9: the first form, then the second

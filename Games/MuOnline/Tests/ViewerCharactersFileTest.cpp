@@ -7,8 +7,6 @@
 
 #include <chrono>
 #include <cstddef>
-#include <fstream>
-#include <iterator>
 #include <memory>
 #include <string>
 #include <string_view>
@@ -19,21 +17,16 @@
 #include "Mu/Viewer/CharactersFile.hpp"
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Core/Json.hpp"
+#include "RepositoryCharacters.hpp"
 #include "ViewerSetup.hpp"
 
 using mu::viewer::kCharactersFileName;
 using mu::viewer::ReadCharactersFile;
+using repository_characters::FileText;
 using viewer_setup::Bytes;
 using viewer_setup::MemorySource;
 
 namespace {
-
-// The text of a file, as it is on the disk.
-[[nodiscard]] std::string FileText(const char* path) {
-    std::ifstream input(path, std::ios::binary);
-    REQUIRE_MESSAGE(input.good(), "could not open ", path);
-    return {std::istreambuf_iterator<char>(input), std::istreambuf_iterator<char>()};
-}
 
 [[nodiscard]] Bytes TextBytes(std::string_view text) {
     Bytes bytes(text.size());
