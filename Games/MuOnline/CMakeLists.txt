@@ -7,6 +7,7 @@ nexum_add_library(MuOnline
         Private/App/ClientOptions.cpp
         Private/Assets/CacheNames.cpp
         Private/Assets/MeshDrawing.cpp
+        Private/Characters/CharactersData.cpp
         Private/Foundation/FoundationScene.cpp
         Private/Foundation/FoundationScreen.cpp
         Private/Foundation/ProofScene.cpp

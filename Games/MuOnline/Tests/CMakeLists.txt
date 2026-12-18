@@ -3,6 +3,7 @@
 nexum_add_tests(muonline_tests
     SOURCES
         CacheNamesTest.cpp
+        CharactersDataTest.cpp
         CipherTest.cpp
         ClientCodecTest.cpp
         ClientOptionsTest.cpp
