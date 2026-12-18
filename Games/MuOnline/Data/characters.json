@@ -1,0 +1,141 @@
+{
+  "format": 1,
+  "player": { "model": "player/player", "textures": "player" },
+  "playerActions": [
+    { "action": 1, "speed": 0.28, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seção 3 (parado de homem)" },
+    { "action": 2, "speed": 0.28, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seção 3 (parado de mulher)" },
+    { "action": 3, "speed": 0.24, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seção 3 (parado da Summoner)" },
+    { "action": 4, "speed": 0.26, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seções 3 e 8.5 (parado do Skeleton)" },
+    { "action": 15, "speed": 0.30, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seção 3 (andar de homem); a classe troca a velocidade pela da seção 3.2" },
+    { "action": 16, "speed": 0.30, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seção 3 (andar de mulher); a classe troca a velocidade pela da seção 3.2" },
+    { "action": 17, "speed": 0.30, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seções 3 e 8.5 (andar do Skeleton); a classe troca a velocidade pela da seção 3.2" },
+    { "action": 25, "speed": 0.30, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seção 3 (correr); a classe troca a velocidade pela da seção 3.2" },
+    { "action": 26, "speed": 0.30, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seções 3 e 8.5 (correr do Skeleton); a classe troca a velocidade pela da seção 3.2" },
+    { "action": 38, "speed": 0.60, "end": "repeat", "bonus": "attack",
+      "source": "spec das animações, seções 3 e 3.1 (soco, com o bônus de ataque)" },
+    { "action": 39, "speed": 0.25, "end": "repeat", "bonus": "attack",
+      "source": "spec das animações, seções 3, 3.1 e 8.5 (ataque 1 do Skeleton, com o bônus de ataque)" },
+    { "action": 40, "speed": 0.25, "end": "repeat", "bonus": "attack",
+      "source": "spec das animações, seções 3, 3.1 e 8.5 (ataque 2 do Skeleton, com o bônus de ataque)" },
+    { "action": 229, "speed": 0.32, "end": "stop", "bonus": "none",
+      "source": "spec das animações, seções 3 e 8.5 (aparecer, do Skeleton; para no fim)" },
+    { "action": 230, "speed": 0.40, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seção 3 (dano)" },
+    { "action": 231, "speed": 0.45, "end": "stop", "bonus": "none",
+      "source": "spec das animações, seção 3 (morte; para no fim)" },
+    { "action": 283, "speed": 0.16, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seção 3 (parado do Rage Fighter)" }
+  ],
+  "classes": [
+    {
+      "id": "dark-wizard",
+      "states": { "idle": 1, "walk": 15, "run": 25, "punch": 38, "shock": 230, "death": 231 },
+      "walkSpeed": 0.33, "runSpeed": 0.34,
+      "hairPulse": false,
+      "forms": [
+        { "name": "Dark Wizard", "parts": { "head": "player/helmclass01", "armor": "player/armorclass01",
+          "pants": "player/pantclass01", "gloves": "player/gloveclass01", "boots": "player/bootclass01" } },
+        { "name": "Soul Master", "parts": { "head": "player/helmclass201", "armor": "player/armorclass201",
+          "pants": "player/pantclass201", "gloves": "player/gloveclass201", "boots": "player/bootclass201" } },
+        { "name": "Grand Master", "parts": { "head": "player/helmclass301", "armor": "player/armorclass301",
+          "pants": "player/pantclass301", "gloves": "player/gloveclass301", "boots": "player/bootclass301" } }
+      ],
+      "source": "spec das animações, seções 3.2 (andar e correr), 3.3 (a ação de cada estado) e 9 (as formas e as peças)"
+    },
+    {
+      "id": "dark-knight",
+      "states": { "idle": 1, "walk": 15, "run": 25, "punch": 38, "shock": 230, "death": 231 },
+      "walkSpeed": 0.33, "runSpeed": 0.34,
+      "hairPulse": false,
+      "forms": [
+        { "name": "Dark Knight", "parts": { "head": "player/helmclass02", "armor": "player/armorclass02",
+          "pants": "player/pantclass02", "gloves": "player/gloveclass02", "boots": "player/bootclass02" } },
+        { "name": "Blade Knight", "parts": { "head": "player/helmclass202", "armor": "player/armorclass202",
+          "pants": "player/pantclass202", "gloves": "player/gloveclass202", "boots": "player/bootclass202" } },
+        { "name": "Blade Master", "parts": { "head": "player/helmclass302", "armor": "player/armorclass302",
+          "pants": "player/pantclass302", "gloves": "player/gloveclass302", "boots": "player/bootclass302" } }
+      ],
+      "source": "spec das animações, seções 3.2 (andar e correr), 3.3 (a ação de cada estado) e 9 (as formas e as peças)"
+    },
+    {
+      "id": "fairy-elf",
+      "states": { "idle": 2, "walk": 16, "run": 25, "punch": 38, "shock": 230, "death": 231 },
+      "walkSpeed": 0.33, "runSpeed": 0.34,
+      "hairPulse": false,
+      "forms": [
+        { "name": "Fairy Elf", "parts": { "head": "player/helmclass03", "armor": "player/armorclass03",
+          "pants": "player/pantclass03", "gloves": "player/gloveclass03", "boots": "player/bootclass03" } },
+        { "name": "Muse Elf", "parts": { "head": "player/helmclass203", "armor": "player/armorclass203",
+          "pants": "player/pantclass203", "gloves": "player/gloveclass203", "boots": "player/bootclass203" } },
+        { "name": "High Elf", "parts": { "head": "player/helmclass303", "armor": "player/armorclass303",
+          "pants": "player/pantclass303", "gloves": "player/gloveclass303", "boots": "player/bootclass303" } }
+      ],
+      "source": "spec das animações, seções 3.2 (andar e correr), 3.3 (a ação de cada estado) e 9 (as formas e as peças)"
+    },
+    {
+      "id": "magic-gladiator",
+      "states": { "idle": 1, "walk": 15, "run": 25, "punch": 38, "shock": 230, "death": 231 },
+      "walkSpeed": 0.33, "runSpeed": 0.34,
+      "hairPulse": false,
+      "forms": [
+        { "name": "Magic Gladiator", "parts": { "head": "player/helmclass04", "armor": "player/armorclass04",
+          "pants": "player/pantclass04", "gloves": "player/gloveclass04", "boots": "player/bootclass04" } },
+        { "name": "Duel Master", "parts": { "head": "player/helmclass304", "armor": "player/armorclass304",
+          "pants": "player/pantclass304", "gloves": "player/gloveclass304", "boots": "player/bootclass304" } }
+      ],
+      "source": "spec das animações, seções 3.2 (andar e correr), 3.3 (a ação de cada estado) e 9 (as formas e as peças; sem a 2ª forma)"
+    },
+    {
+      "id": "dark-lord",
+      "states": { "idle": 1, "walk": 15, "run": 25, "punch": 38, "shock": 230, "death": 231 },
+      "walkSpeed": 0.33, "runSpeed": 0.34,
+      "hairPulse": true,
+      "forms": [
+        { "name": "Dark Lord", "parts": { "head": "player/helmclass05", "armor": "player/armorclass05",
+          "pants": "player/pantclass05", "gloves": "player/gloveclass05", "boots": "player/bootclass05" } },
+        { "name": "Lord Emperor", "parts": { "head": "player/helmclass305", "armor": "player/armorclass305",
+          "pants": "player/pantclass305", "gloves": "player/gloveclass305", "boots": "player/bootclass305" } }
+      ],
+      "source": "spec das animações, seções 3.2 (andar e correr), 3.3 (a ação de cada estado) e 9 (as formas e as peças, sem a 2ª forma, e o cabelo que pulsa); spec de luz e materiais, seção 8.5 (o pulso do cabelo)"
+    },
+    {
+      "id": "summoner",
+      "states": { "idle": 3, "walk": 16, "run": 25, "punch": 38, "shock": 230, "death": 231 },
+      "walkSpeed": 0.33, "runSpeed": 0.34,
+      "hairPulse": false,
+      "forms": [
+        { "name": "Summoner", "parts": { "head": "player/helmclass06", "armor": "player/armorclass06",
+          "pants": "player/pantclass06", "gloves": "player/gloveclass06", "boots": "player/bootclass06" } },
+        { "name": "Bloody Summoner", "parts": { "head": "player/helmclass206", "armor": "player/armorclass206",
+          "pants": "player/pantclass206", "gloves": "player/gloveclass206", "boots": "player/bootclass206" } },
+        { "name": "Dimension Master", "parts": { "head": "player/helmclass306", "armor": "player/armorclass306",
+          "pants": "player/pantclass306", "gloves": "player/gloveclass306", "boots": "player/bootclass306" } }
+      ],
+      "source": "spec das animações, seções 3.2 (andar e correr), 3.3 (a ação de cada estado, fora do Chaos Castle) e 9 (as formas e as peças)"
+    },
+    {
+      "id": "rage-fighter",
+      "states": { "idle": 283, "walk": 15, "run": 25, "punch": 38, "shock": 230, "death": 231 },
+      "walkSpeed": 0.32, "runSpeed": 0.28,
+      "hairPulse": false,
+      "forms": [
+        { "name": "Rage Fighter", "parts": { "head": "player/helmclass07", "armor": "player/armorclass07",
+          "pants": "player/pantclass07", "gloves": "player/gloveclass07", "boots": "player/bootclass07" } },
+        { "name": "Fist Master", "parts": { "head": "player/helmclass307", "armor": "player/armorclass307",
+          "pants": "player/pantclass307", "gloves": "player/gloveclass307", "boots": "player/bootclass307" } }
+      ],
+      "source": "spec das animações, seções 3.2 (andar e correr do Rage Fighter), 3.3 (a ação de cada estado) e 9 (as formas e as peças, sem a 2ª forma)"
+    }
+  ],
+  "monsterModels": [],
+  "monsters": []
+}
