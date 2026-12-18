@@ -136,6 +136,187 @@
       "source": "spec das animações, seções 3.2 (andar e correr do Rage Fighter), 3.3 (a ação de cada estado) e 9 (as formas e as peças, sem a 2ª forma)"
     }
   ],
-  "monsterModels": [],
-  "monsters": []
+  "monsterModels": [
+    {
+      "id": "bull-fighter", "model": "monster/monster01", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.34, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo, também do Elite Bull Fighter, e a pasta das texturas) e 8.3 (as velocidades padrão; só a morte para no fim)"
+    },
+    {
+      "id": "hound", "model": "monster/monster02", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.34, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão; só a morte para no fim)"
+    },
+    {
+      "id": "budge-dragon", "model": "monster/monster03", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.7, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão, com o andar trocado por 0,7; só a morte para no fim)"
+    },
+    {
+      "id": "spider", "model": "monster/monster10", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 1.2, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão, com o andar trocado por 1,2; só a morte para no fim)"
+    },
+    {
+      "id": "lich", "model": "monster/monster05", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.34, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão; só a morte para no fim)"
+    },
+    {
+      "id": "giant", "model": "monster/monster06", "textures": "monster",
+      "actions": [ { "speed": 0.175, "end": "repeat" }, { "speed": 0.14, "end": "repeat" },
+                   { "speed": 0.238, "end": "repeat" }, { "speed": 0.231, "end": "repeat" },
+                   { "speed": 0.231, "end": "repeat" }, { "speed": 0.35, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades trocadas, menos a da morte; só a morte para no fim)"
+    },
+    {
+      "id": "goblin", "model": "monster/monster20", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.6, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo, também do Elite Goblin, e a pasta das texturas) e 8.3 (as velocidades padrão, com o andar trocado por 0,6; só a morte para no fim)"
+    },
+    {
+      "id": "chain-scorpion", "model": "monster/monster21", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.4, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão, com o andar trocado por 0,4; só a morte para no fim)"
+    },
+    {
+      "id": "beetle-monster", "model": "monster/monster22", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.5, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão, com o andar trocado por 0,5; só a morte para no fim)"
+    },
+    {
+      "id": "hunter", "model": "monster/monster23", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.34, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão; só a morte para no fim)"
+    },
+    {
+      "id": "forest-monster", "model": "monster/monster24", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.34, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão; só a morte para no fim)"
+    },
+    {
+      "id": "agon", "model": "monster/monster25", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.34, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão; só a morte para no fim)"
+    },
+    {
+      "id": "stone-golem", "model": "monster/monster26", "textures": "monster",
+      "actions": [ { "speed": 0.175, "end": "repeat" }, { "speed": 0.14, "end": "repeat" },
+                   { "speed": 0.238, "end": "repeat" }, { "speed": 0.231, "end": "repeat" },
+                   { "speed": 0.231, "end": "repeat" }, { "speed": 0.35, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades trocadas, menos a da morte; só a morte para no fim)"
+    },
+    {
+      "id": "worm", "model": "monster/monster18", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.5, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão, com o andar trocado por 0,5; só a morte para no fim)"
+    },
+    {
+      "id": "ice-monster", "model": "monster/monster16", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.34, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão; só a morte para no fim)"
+    },
+    {
+      "id": "assassin", "model": "monster/monster15", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.35, "end": "stop" },
+                   { "speed": 0.34, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas), 8.3 (as velocidades padrão, com o parado 2 trocado por 0,35) e 8.5 (o parado 2 e a morte param no fim, e só eles)"
+    },
+    {
+      "id": "ice-queen", "model": "monster/monster19", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.34, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão; só a morte para no fim)"
+    }
+  ],
+  "monsters": [
+    { "number": 3, "name": "Spider", "model": "spider", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão)" },
+    { "number": 2, "name": "Budge Dragon", "model": "budge-dragon", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão)" },
+    { "number": 0, "name": "Bull Fighter", "model": "bull-fighter", "hiddenMesh": 0, "lookLevel": 0,
+      "source": "spec das animações, seções 8.2 (o modelo) e 8.4 (a malha 0, o capacete, fica fora do desenho); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão)" },
+    { "number": 1, "name": "Hound", "model": "hound", "hiddenMesh": 0, "lookLevel": 0,
+      "source": "spec das animações, seções 8.2 (o modelo) e 8.4 (a malha 0 fica fora do desenho); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão)" },
+    { "number": 4, "name": "Elite Bull Fighter", "model": "bull-fighter", "lookLevel": 1,
+      "source": "spec das animações, seções 8.2 (o modelo do Bull Fighter) e 8.4 (sem malha escondida, com o capacete, e o nível visual 1); spec de luz e materiais, seção 3 (a luz do nível 1)" },
+    { "number": 6, "name": "Lich", "model": "lich", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão)" },
+    { "number": 7, "name": "Giant", "model": "giant", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão)" },
+    { "number": 14, "name": "Skeleton", "lookLevel": 0,
+      "body": { "class": "dark-wizard", "parts": ["skill/skeleton01"], "textures": "skill",
+                "states": { "idle": 4, "safeIdle": 1, "walk": 17, "run": 26, "attack1": 39, "attack2": 40,
+                            "shock": 230, "appear": 229 } },
+      "source": "spec das animações, seções 8.2 (um modelo só sobre a pose do jogador, com as texturas da pasta das skills) e 8.5 (as ações do jogador em cada estado e a classe do mago); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão)" },
+    { "number": 26, "name": "Goblin", "model": "goblin", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão)" },
+    { "number": 27, "name": "Chain Scorpion", "model": "chain-scorpion", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão)" },
+    { "number": 33, "name": "Elite Goblin", "model": "goblin", "lookLevel": 1,
+      "source": "spec das animações, seções 8.2 (o modelo do Goblin) e 8.4 (o nível visual 1); spec de luz e materiais, seção 3 (a luz do nível 1)" },
+    { "number": 28, "name": "Beetle Monster", "model": "beetle-monster", "glowMesh": 1, "glowStrength": 1, "lookLevel": 0,
+      "source": "spec das animações, seções 8.2 (o modelo) e 8.4 (o brilho na malha 1); spec de luz e materiais, seções 3 (o nível visual, 0 por padrão) e 6.1 (a força 1, a de quem não aparece com o fade-in)" },
+    { "number": 29, "name": "Hunter", "model": "hunter", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão)" },
+    { "number": 30, "name": "Forest Monster", "model": "forest-monster", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão)" },
+    { "number": 31, "name": "Agon", "model": "agon", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão)" },
+    { "number": 32, "name": "Stone Golem", "model": "stone-golem", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão)" },
+    { "number": 24, "name": "Worm", "model": "worm", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão)" },
+    { "number": 22, "name": "Ice Monster", "model": "ice-monster", "glowMesh": 0, "glowStrength": 1, "lookLevel": 0,
+      "source": "spec das animações, seções 8.2 (o modelo) e 8.4 (o brilho na malha 0, a única); spec de luz e materiais, seções 3 (o nível visual, 0 por padrão) e 6.1 (a força 1)" },
+    { "number": 21, "name": "Assassin", "model": "assassin", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão)" },
+    { "number": 25, "name": "Ice Queen", "model": "ice-queen", "glowMesh": 2, "glowStrength": 1, "lookLevel": 3,
+      "source": "spec das animações, seções 8.2 (o modelo) e 8.4 (o brilho na malha 2 e o nível visual 3); spec de luz e materiais, seções 3 (a luz do nível 3) e 6.1 (a força 1, a de quem não aparece com o fade-in)" }
+  ]
 }

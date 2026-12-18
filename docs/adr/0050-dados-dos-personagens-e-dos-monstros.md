@@ -13,11 +13,13 @@ substituida-por:
 
 A fatia 6 ([spec](../../specs/0006-classes-e-monstros/spec.md)) traz o primeiro arquivo de dados próprio do jogo, o `Games/MuOnline/Data/characters.json`, na pasta que o [ADR 0040](0040-pasta-de-dados-do-modulo-mu.md) criou. Ele guarda a velocidade e o modo de fim de cada ação, como o [ADR 0037](0037-dados-do-jogo-e-animacoes.md) pede, e o Nexum ainda não tem quem leia JSON.
 
+O ADR 0037 só fala dos dados de animação. Para abrir as 7 classes e os 20 monstros do M1, o visualizador precisa de outros dados que também não estão nos arquivos dos modelos: as 5 peças do corpo de cada forma, a ação de cada classe em cada estado e, nos monstros, o modelo, a pasta das texturas, a malha escondida, a malha de brilho com a força e o nível visual. A central os descreve nas specs das animações e de luz e materiais. As tabelas de texto que o cliente original usa para isso não podem ser lidas: elas podem ser do MuMain ([ADR 0027](0027-central-de-conhecimento-e-sala-limpa.md)).
+
 O [ADR 0033](0033-dono-de-cada-biblioteca-externa.md) já reservou o lugar da biblioteca JSON: a pasta `Private/` do `Engine/Core`, por trás de um leitor neutro, que os dados, a configuração (M7) e o socket de automação usam. O [Apêndice D da spec](../referencia/especificacao-engine-propria-caminho-b.md#apêndice-d--dependências-e-licenças) prevê "nlohmann/json ou simdjson". Três candidatas estão na linha de base do vcpkg do projeto: o `yyjson` 0.13.0, o `simdjson` 5.1.1 e o nlohmann/json 3.12.0.
 
 Um arquivo de dados é dado de fora (INV-12): quem o edita à mão pode errar, e ele pode chegar cortado ou estragado. O jogo não pode usar exceções (INV-14), e quem edita o arquivo precisa saber onde está o erro.
 
-O dono aprovou esta decisão junto com a spec da fatia 6 (decisão 1), em 2026-12-17. A parte do arquivo de dados (decisão 2) entra neste ADR junto com o próprio arquivo, ainda nesta fatia.
+O dono aprovou as duas partes desta decisão junto com a spec da fatia 6, em 2026-12-17: a biblioteca (decisão 1) e o arquivo de dados (decisão 2).
 
 ## Decisão
 
@@ -32,6 +34,14 @@ O dono aprovou esta decisão junto com a spec da fatia 6 (decisão 1), em 2026-1
 
    O detalhe está no [plano da fatia 6](../../specs/0006-classes-e-monstros/plan.md#o-leitor-de-json) e, a partir do fim dela, na página do módulo [`core`](../modules/core.md).
 4. **Um desvio do Apêndice D:** a spec de referência cita duas bibliotecas JSON, e o Nexum usa uma terceira. O desvio está em "Ajustes feitos na adoção" da [cópia da spec](../referencia/README.md#ajustes-feitos-na-adoção). O dono no ADR 0033 não muda.
+5. **O arquivo de dados `Games/MuOnline/Data/characters.json`** (decisão 2), na pasta do ADR 0040, em JSON com estrutura e nomes próprios. Ele guarda, além dos dados de animação do ADR 0037, os dados de desenho dos monstros e as peças de cada forma:
+   - **as ações do jogador** que algum estado usa: a velocidade base, o modo de fim e o tipo de bônus;
+   - **as classes:** a ação de cada estado (parado, andar, correr, soco, dano e morte), as velocidades de andar e de correr, o pulso do cabelo e as formas, de 1 a 3, cada uma com as 5 peças do corpo (cabeça, armadura, calça, luvas e botas);
+   - **os modelos de monstro:** o modelo, a pasta das texturas e a velocidade e o modo de fim das 7 ações do ciclo;
+   - **os monstros, pelo número do servidor:** o nome; o modelo de monstro ou o corpo de um personagem (os modelos desenhados sobre a pose do jogador, a pasta das texturas, a classe de que ele toma as velocidades e a ação de cada estado); a malha escondida; a malha de brilho com a força; e o nível visual.
+6. **A regra do ADR 0037 vale para tudo o que o arquivo guarda:** só o que é usado, cada entrada com a fonte (a spec da central e a seção, sem nomes de formatos do original) e nomes próprios. Um modelo de monstro ou uma ação que nenhum estado usa não entra. As regras continuam em código, no módulo MU: a escolha da velocidade de cada estado, no `Mu/Characters`; a luz de cada nível visual e o pulso do cabelo, no `Mu/Assets`.
+7. **O leitor do módulo MU** (`Mu/Characters/CharactersData.hpp`) lê o texto pelo leitor neutro do Core e confere cada campo (INV-12): o tipo, a faixa, as repetições e as referências entre as partes. A recusa diz o caminho do campo e o motivo, como em `monsters[3].glowMesh`. O arquivo tem o número do formato, 1, e o leitor recusa outro. Um alvo de fuzzing, o `muonline_characters_data`, roda as sementes como teste nos três sistemas.
+8. **O programa lê o arquivo pelo VFS,** numa pasta `data` ao lado dele, que o build copia de `Games/MuOnline/Data/`, uma vez, antes do primeiro quadro (INV-06). O detalhe está no [plano da fatia 6](../../specs/0006-classes-e-monstros/plan.md#o-arquivo-de-dados).
 
 ## Consequências
 
@@ -40,9 +50,16 @@ O dono aprovou esta decisão junto com a spec da fatia 6 (decisão 1), em 2026-1
 - **Melhor:** os módulos de cima só veem o leitor neutro. Trocar de biblioteca mexe só na pasta `Private/` do Core.
 - **Pior:** a biblioteca não é uma das duas que a spec de referência cita, e o Nexum registra o desvio.
 - **Pior:** o leitor neutro é código nosso a mais: a conferência do texto, a vista dos valores e a tradução dos erros, cada recusa com o seu teste.
+- **Melhor:** os números das figuras ficam num lugar só, fora do código, cada um com a fonte ao lado. Quem edita o arquivo à mão vê de onde cada número veio, e um erro aparece com o caminho do campo.
+- **Pior:** o arquivo é mais um formato próprio do módulo MU para manter. Um campo novo pede o leitor, os testes de recusa, o escritor do alvo de fuzzing e uma semente aceita.
+- **Pior:** o arquivo cresce a cada marco, com os monstros de cada mapa no M4 e depois os NPCs. Se ficar grande, ele se divide por família, sem mudar o leitor neutro.
+- **Exigido:** cada número do arquivo é conferido contra a seção da central que ele cita, por um teste que lê o arquivo do repositório com tabelas escritas à parte, a partir das seções. A revisão compara o arquivo com as tabelas da central, entrada por entrada (ADR 0037).
 - **Exigido:** o INV-10 da [ARCHITECTURE](../ARCHITECTURE.md#invariantes) cita o `yyjson` e este ADR. A checagem `architecture` aceita o `yyjson` só na pasta `Private/` e no `CMakeLists.txt` do `Engine/Core` e o recusa no resto. A linha do `yyjson` no [THIRD_PARTY](../THIRD_PARTY.md) cita este ADR.
 
 ## Alternativas consideradas
 
 - **O `simdjson` 5.1.1,** citado pela spec de referência: também devolve os erros por valor, mas é bem maior, só lê (a gravação da configuração pediria outro código), não diz a posição do erro e traz partes com outras licenças (BSL-1.0 e BSD-3-Clause, além da Apache-2.0 ou MIT).
 - **O nlohmann/json 3.12.0,** também citado: é o mais conhecido, mas avisa os erros por exceções, e o jogo teria de cercá-las em cada leitura (INV-14).
+- **Os dados das figuras em C++, no módulo MU:** cada ajuste pediria recompilar, e a fonte de cada número ficaria num comentário, longe de quem edita os dados. O ADR 0037 já recusou essa opção para os dados de animação.
+- **Um arquivo para os personagens e outro para os monstros:** o corpo do Skeleton usa uma classe e as ações do jogador, então um arquivo citaria o outro, e a ordem da carga entre os dois viraria regra. Fica para quando o arquivo crescer.
+- **Os dados de desenho dos monstros no cache, pelo `muimport`:** a malha escondida, o brilho e o nível visual não estão nos modelos, e as tabelas de texto do original que os guardam podem ser do MuMain, que o Nexum não lê.
