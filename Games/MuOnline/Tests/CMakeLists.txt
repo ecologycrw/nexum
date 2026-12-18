@@ -11,6 +11,7 @@ nexum_add_tests(muonline_tests
         DialectTest.cpp
         ExtendedAppearanceTest.cpp
         ExtendedItemTest.cpp
+        FigureStatesTest.cpp
         FoundationSceneTest.cpp
         FrameReaderTest.cpp
         FoundationScreenTest.cpp
@@ -46,8 +47,9 @@ if(NEXUM_AUTHORING)
         SOURCES ViewerCacheWriterTest.cpp
         DEPS MuOnline Nexum::Assets Nexum::Platform)
 endif()
-# CA-07 of slice 2: the reference recording of the local OpenMU 0.10.1, which the replay tests read. CA-04 of slice
-# 6: the data file of the characters and of the monsters in the repository, which its test reads.
+# CA-07 of slice 2: the reference recording of the local OpenMU 0.10.1, which the replay tests read. CA-04 and
+# CA-06 of slice 6: the data file of the characters and of the monsters in the repository, which the tests of the
+# file and of the states of the figures read.
 target_compile_definitions(muonline_tests PRIVATE
     NEXUM_REFERENCE_RECORDING="${CMAKE_CURRENT_SOURCE_DIR}/Recordings/openmu-two-players.mucap"
     NEXUM_CHARACTERS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../Data/characters.json")
