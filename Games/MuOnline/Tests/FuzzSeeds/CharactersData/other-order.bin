@@ -1,0 +1,8 @@
+{
+	"monsters": [ {"source": "own notes, ghost", "lookLevel": 3, "body": {"states": {"appear": 3, "shock": 2, "attack2": 1, "attack1": 1, "run": 2, "walk": 2, "safeIdle": 1, "idle": 1}, "textures": "ghost", "parts": ["ghost/sheet"], "class": "runner"}, "name": "Ghost", "number": 9} ],
+	"monsterModels": [],
+	"classes": [ {"source": "own notes, runners", "forms": [{"parts": {"boots": "runner/b", "gloves": "runner/g", "pants": "runner/p", "armor": "runner/a", "head": "runner/h"}, "name": "Runner"}], "hairPulse": false, "runSpeed": 1, "walkSpeed": 0.5, "states": {"death": 3, "shock": 2, "punch": 1, "run": 2, "walk": 2, "idle": 1}, "id": "runner"} ],
+	"playerActions": [ {"source": "own notes, three", "bonus": "none", "end": "stop", "speed": 0.75, "action": 3}, {"source": "own notes, two", "bonus": "none", "end": "repeat", "speed": 0.5, "action": 2}, {"source": "own notes, one", "bonus": "attack", "end": "repeat", "speed": 0.25, "action": 1} ],
+	"player": {"textures": "runner", "model": "runner/frame"},
+	"format": 1
+}

@@ -1,0 +1,67 @@
+{
+  "format": 1,
+  "player": { "model": "body/frame", "textures": "body" },
+  "playerActions": [
+    { "action": 5, "speed": 0.25, "end": "repeat", "bonus": "none", "source": "own notes, idle" },
+    { "action": 6, "speed": 0.5, "end": "repeat", "bonus": "none", "source": "own notes, walk" },
+    { "action": 7, "speed": 0.75, "end": "repeat", "bonus": "none", "source": "own notes, run" },
+    { "action": 8, "speed": 1.5, "end": "repeat", "bonus": "attack", "source": "own notes, punch" },
+    { "action": 9, "speed": 0.125, "end": "repeat", "bonus": "none", "source": "own notes, shock" },
+    { "action": 10, "speed": 2, "end": "stop", "bonus": "none", "source": "own notes, fall" },
+    { "action": 11, "speed": 0.375, "end": "repeat", "bonus": "none", "source": "own notes, wait" },
+    { "action": 12, "speed": 0.625, "end": "repeat", "bonus": "attack", "source": "own notes, swing" }
+  ],
+  "classes": [
+    {
+      "id": "archer",
+      "states": { "idle": 4, "walk": 6, "run": 7, "punch": 8, "shock": 9, "death": 10 },
+      "walkSpeed": 0.5, "runSpeed": 0.625,
+      "hairPulse": false,
+      "forms": [
+        { "name": "Archer", "parts": { "head": "body/head01", "armor": "body/armor01", "pants": "body/pants01", "gloves": "body/gloves01", "boots": "body/boots01" } }
+      ],
+      "source": "own notes, archers"
+    },
+    {
+      "id": "brawler",
+      "states": { "death": 10, "shock": 9, "punch": 8, "run": 7, "walk": 6, "idle": 11 },
+      "walkSpeed": 0.375, "runSpeed": 0.25,
+      "hairPulse": true,
+      "forms": [
+        { "name": "Brawler", "parts": { "head": "body/head02", "armor": "body/armor02", "pants": "body/pants02", "gloves": "body/gloves02", "boots": "body/boots02" } },
+        { "name": "Iron Brawler", "parts": { "boots": "body/boots12", "gloves": "body/gloves12", "pants": "body/pants12", "armor": "body/armor12", "head": "Body/Head12" } }
+      ],
+      "source": "own notes, brawlers"
+    }
+  ],
+  "monsterModels": [
+    {
+      "id": "crab", "model": "beast/crab", "textures": "beast",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 1, "end": "repeat" }, { "speed": 0.75, "end": "repeat" },
+                   { "speed": 0.375, "end": "repeat" }, { "speed": 0.625, "end": "repeat" },
+                   { "speed": 1.25, "end": "stop" } ],
+      "source": "own notes, crabs"
+    },
+    {
+      "id": "moth", "model": "beast/moth", "textures": "wings",
+      "actions": [ { "speed": 0.125, "end": "repeat" }, { "speed": 0.0625, "end": "stop" },
+                   { "speed": 3, "end": "repeat" }, { "speed": 0.875, "end": "repeat" },
+                   { "speed": 4, "end": "repeat" }, { "speed": 0.1875, "end": "repeat" },
+                   { "speed": 2.5, "end": "stop" } ],
+      "source": "own notes, moths"
+    }
+  ],
+  "monsters": [
+    { "number": 40, "name": "Sand Crab", "model": "crab", "hiddenMesh": 0, "lookLevel": 0,
+      "source": "own notes, sand crab" },
+    { "number": 41, "name": "Elder Crab", "model": "crab", "lookLevel": 1, "source": "own notes, elder crab" },
+    { "number": 7, "name": "Glow Moth", "model": "moth", "hiddenMesh": 1, "glowMesh": 2, "glowStrength": 0.5,
+      "lookLevel": 3, "source": "own notes, glow moth" },
+    { "number": 300, "name": "Bone Walker", "lookLevel": 0,
+      "body": { "class": "brawler", "parts": ["bones/walker", "bones/skull"], "textures": "bones",
+                "states": { "idle": 11, "safeIdle": 5, "walk": 6, "run": 7, "attack1": 8, "attack2": 12,
+                            "shock": 9, "appear": 10 } },
+      "source": "own notes, bone walker" }
+  ]
+}

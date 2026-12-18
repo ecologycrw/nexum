@@ -70,11 +70,12 @@ if(NEXUM_AUTHORING)
 endif()
 
 # A fuzz target for each reader of outside data: the frames, the encryption, the item, the appearance and the
-# packets the client receives (CA-10 of slice 1), and the recording, whose valid cases are also replayed (CA-09
-# of slice 2). The seeds of each run here as a test on every system.
+# packets the client receives (CA-10 of slice 1), the recording, whose valid cases are also replayed (CA-09
+# of slice 2), and the data of the characters and of the monsters (CA-04 of slice 6). The seeds of each run
+# here as a test on every system.
 foreach(fuzzed IN ITEMS "FrameReader;frame_reader" "Cipher;cipher" "ExtendedItem;extended_item"
                         "ExtendedAppearance;extended_appearance" "DialectPackets;dialect_packets"
-                        "Recording;recording")
+                        "Recording;recording" "CharactersData;characters_data")
     list(GET fuzzed 0 reader)
     list(GET fuzzed 1 target)
     nexum_add_fuzz_target(muonline_${target}
