@@ -5,7 +5,9 @@
 // only the converted cache (INV-08), mounted in the VFS before the window opens. Without --model, it opens
 // without a model (CA-13 of slice 5). Since slice 5, the window shows the tools of the viewer over its scene
 // (Mu/Viewer/ViewerTools.hpp), which take the input first, with the arrangement of their windows kept in the
-// user folder of the program (CA-08 and CA-10 of slice 5).
+// user folder of the program (CA-08 and CA-10 of slice 5). Since slice 6, the folder data next to the
+// program, which the build copies from Games/MuOnline/Data, is mounted under the cache, and the viewer reads
+// the data file of the characters from it before the first frame (Mu/Viewer/CharactersFile.hpp).
 
 #include <cstdint>
 #include <filesystem>
@@ -13,6 +15,7 @@
 #include <optional>
 
 #include "Mu/App/ClientOptions.hpp"
+#include "Mu/Characters/CharactersData.hpp"
 #include "Mu/Viewer/ModelViewer.hpp"
 #include "Mu/Viewer/ViewerTools.hpp"
 #include "Nexum/Assets/ModelLoader.hpp"
@@ -84,9 +87,10 @@ public:
     [[nodiscard]] nexum::platform::AppStatus OnEvent(const nexum::platform::Event& event) override;
 
 private:
-    // Starts the workers, the loader, the viewer and its tools, which point to the parts of the client, so
-    // they start once the parts are in their place; the tools read their arrangement before the first frame
-    // (INV-06). Then opens the model of --model.
+    // Mounts the folder data next to the program and reads the data of the characters, then starts the
+    // workers, the loader, the viewer and its tools, which point to the parts of the client, so they start
+    // once the parts are in their place; the tools read their arrangement before the first frame (INV-06).
+    // Then opens the model of --model.
     [[nodiscard]] nexum::core::Result<void> Start(const ClientOptions& options);
     // The first step of the frame: a frame of the tools, whose panels may run the commands of the viewer, and
     // the window takes text only while a field of text of the tools is active (CA-10 of slice 5).
@@ -100,8 +104,12 @@ private:
 
     nexum::debug::Logger* m_log;
     ViewerParts m_parts;
-    // What the workers read; they stop before it goes.
+    // What the workers read; they stop before it goes. The cache over the folder data next to the program.
     std::unique_ptr<nexum::assets::Vfs> m_vfs;
+    // The data of the characters and of the monsters, read once in Start, before the first frame, or why
+    // there is none, kept for the panels of the characters and of the monsters.
+    nexum::core::Result<characters::CharactersData> m_characters =
+        nexum::core::MakeError("the data of the characters was not read yet");
     std::unique_ptr<nexum::jobs::JobSystem> m_workers;
     // The loader gives the model back to the stores, and the viewer gives it back to the loader: the viewer
     // goes first.

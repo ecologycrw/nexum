@@ -11,9 +11,12 @@
 
 #include "ClientStart.hpp"
 #include "Mu/Assets/CacheNames.hpp"
+#include "Mu/Characters/CharactersData.hpp"
+#include "Mu/Viewer/CharactersFile.hpp"
 #include "Nexum/Assets/FolderSource.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Debug/Profiler.hpp"
+#include "Nexum/Platform/ProgramFolder.hpp"
 #include "Nexum/Platform/UserFolder.hpp"
 #include "Nexum/Platform/Wait.hpp"
 #include "Nexum/Render/FrameStats.hpp"
@@ -33,8 +36,14 @@ constexpr nexum::debug::LogCategory kPlatform{"platform"};
 constexpr nexum::debug::LogCategory kRender{"render"};
 constexpr nexum::debug::LogCategory kViewer{"viewer"};
 
-// The viewer mounts only the cache, so its priority could be any.
-constexpr std::int32_t kCachePriority = 0;
+// The viewer mounts the cache over the folder data next to the program, as the VFS puts the converted content
+// over the game's own (Nexum/Assets/Vfs.hpp): a file of the cache with the name of a data file takes its
+// place.
+constexpr std::int32_t kCachePriority = 1;
+constexpr std::int32_t kDataPriority = 0;
+
+// The folder next to MuClient where the build copies Games/MuOnline/Data (App/CMakeLists.txt).
+constexpr std::string_view kDataFolder = "data";
 
 // The meshes of one model that a scene draws, and a texture for each of their materials, with the
 // checkerboard of the loader, and the room of the textures of ImGui. The viewer opens one model at a time,
@@ -62,6 +71,34 @@ constexpr std::string_view kUserProgram = "MuClient";
         return std::nullopt;
     }
     return std::move(*folder);
+}
+
+// Mounts the folder data next to the program in the VFS, under the cache, and reads the data of the
+// characters from the VFS (Mu/Viewer/CharactersFile.hpp). Refuses, with the reason: a folder of the program
+// that the system cannot give, a folder data that cannot be opened or mounted, and the refusals of
+// ReadCharactersFile.
+[[nodiscard]] core::Result<characters::CharactersData> ReadProgramData(nexum::assets::Vfs& vfs) {
+    auto program = platform::ProgramFolder();
+    if (!program) {
+        return tl::unexpected(program.error());
+    }
+    auto source = nexum::assets::FolderSource::Open(*program / kDataFolder);
+    if (!source) {
+        return core::MakeError("could not open the folder data next to the program: " +
+                               source.error().message);
+    }
+    if (auto mounted = vfs.Mount(std::move(*source), kDataPriority); !mounted) {
+        return core::MakeError("could not mount the folder data next to the program: " +
+                               mounted.error().message);
+    }
+    return viewer::ReadCharactersFile(vfs);
+}
+
+// What the log says of the data of the characters read.
+[[nodiscard]] std::string CountsOf(const characters::CharactersData& data) {
+    return std::to_string(data.playerActions.size()) + " actions of the player, " +
+           std::to_string(data.classes.size()) + " classes, " + std::to_string(data.monsterModels.size()) +
+           " monster models and " + std::to_string(data.monsters.size()) + " monsters";
 }
 
 } // namespace
@@ -150,6 +187,16 @@ ViewerApp::~ViewerApp() {
 }
 
 core::Result<void> ViewerApp::Start(const ClientOptions& options) {
+    // Before the workers, which read the VFS, and before the first frame (INV-06). A file that is missing or
+    // refused leaves the viewer open, with the reason kept and in the log, and the loose models still open.
+    m_characters = ReadProgramData(*m_vfs);
+    if (m_characters) {
+        m_log->Info(kViewer, "read the data of the characters from " +
+                                 std::string(viewer::kCharactersFileName) + ": " + CountsOf(*m_characters));
+    } else {
+        m_log->Warning(kViewer, "the viewer has no data of the characters and of the monsters: " +
+                                    m_characters.error().message);
+    }
     auto workers = nexum::jobs::JobSystem::Start(nexum::jobs::JobSystemOptions{});
     if (!workers) {
         return core::MakeError("could not start the workers: " + workers.error().message);

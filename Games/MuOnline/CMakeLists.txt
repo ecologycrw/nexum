@@ -53,6 +53,7 @@ if(NEXUM_AUTHORING)
     target_sources(MuOnline PRIVATE
         Private/Viewer/AnimationInspector.cpp
         Private/Viewer/AnimationsPanel.cpp
+        Private/Viewer/CharactersFile.cpp
         Private/Viewer/ControlsPanel.cpp
         Private/Viewer/ModelInspector.cpp
         Private/Viewer/ModelList.cpp

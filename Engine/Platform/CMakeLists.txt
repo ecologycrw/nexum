@@ -11,6 +11,7 @@ nexum_add_library(nexum_platform
         Private/PathStatus.cpp
         Private/PlatformInfo.cpp
         Private/Png.cpp
+        Private/ProgramFolder.cpp
         Private/SdlLogRoute.cpp
         Private/SdlMemory.cpp
         Private/Terminal.cpp
