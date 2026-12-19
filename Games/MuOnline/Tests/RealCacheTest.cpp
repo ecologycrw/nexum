@@ -13,11 +13,10 @@
 //   and a single action of a single key, without the lock of the root;
 // - the bones that the parts use, against player/player: the bones 0 to 50 have the same names and the same
 //   parents; each part fits its skeleton, as the viewer checks it (Engine/Animation, CheckPartFits); and the
-//   largest bone that a vertex or a normal uses is 49 in the pants of seven forms, and below 49 in the
+//   largest bone that a vertex or a normal uses is 49 in the pants of eight forms, and at most 48 in the
 //   others;
 // - player/player itself: 60 bones, with the empty ones where section 9 says, 284 actions and no mesh, and
-// the
-//   keys and the lock of the actions of the player of the data file (sections 3.3 and 8.5);
+//   the keys and the lock of the actions of the player of the data file (sections 3.3 and 8.5);
 // - the body of the Skeleton, skill/skeleton01: 56 bones, 10 of them empty, a single action of a single key,
 //   one mesh with its vertices and triangles (sections 8.2 and 9), the bones 0 to 50 of player/player, which
 //   it fits, and 39 as the largest bone that it uses;
@@ -258,8 +257,12 @@ constexpr std::array<FormRow, 18> kFormRows{{
        Two({170, 300}, {72, 130}), Two({64, 114}, {152, 256})}}},
 }};
 
-// The forms whose pants use the bone 49, the largest that a part uses (section 9.1).
-constexpr std::array<std::string_view, 7> kPantsWithBone49{"01", "03", "201", "203", "206", "303", "306"};
+// The forms whose pants use the bone 49, the largest that a part uses; no other part goes above the 48
+// (section 9.1, corrected by the knowledge center on 2026-12-19, in its commits 6837988 and 39c1b9f, after
+// this test found the bone 49 in the pants of the Blade Knight, 202: the list had 7 and left out the 202; the
+// finding knowledge/render/2026-12-19-osso-49-na-calca-do-blade-knight.md).
+constexpr std::array<std::string_view, 8> kPantsWithBone49{"01",  "03",  "201", "202",
+                                                           "203", "206", "303", "306"};
 constexpr std::uint16_t kLargestPartBone = 49;
 
 // The name of a part in the cache: <part>class<suffix>, in the folder of the player, with the parts Helm (the

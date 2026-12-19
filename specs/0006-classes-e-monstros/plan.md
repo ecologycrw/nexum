@@ -158,7 +158,7 @@ O `Games/MuOnline/Data/characters.json` tem a estrutura abaixo (um trecho; os no
 
 ## Fontes da central usadas
 
-A base do cliente é o MuMain `c405ae907`, e a do servidor, o OpenMU `b53c704c6`, as mesmas das specs. As specs foram lidas em 2026-12-17, depois das respostas às três perguntas desta fatia.
+A base do cliente é o MuMain `c405ae907`, e a do servidor, o OpenMU `b53c704c6`, as mesmas das specs. As specs foram lidas em 2026-12-17, depois das respostas às três perguntas desta fatia; a seção 9.1 da spec das animações foi lida de novo em 2026-12-19, depois da correção da lista do osso 49 (T28).
 
 | Comportamento | Fonte na central | Base |
 |---|---|---|
@@ -166,6 +166,7 @@ A base do cliente é o MuMain `c405ae907`, e a do servidor, o OpenMU `b53c704c6`
 | As velocidades de andar e correr de cada classe | spec das animações, seção 3.2 | `c405ae907` |
 | A ação de cada classe em cada estado | spec das animações, seção 3.3; achado `knowledge/render/2026-12-16-acoes-do-jogador-por-classe.md` (`consolidado`) | `c405ae907`; o laboratório de 2026-12-16 |
 | O corpo de cada forma: as 5 peças, a pose pelo índice do osso, a pele, o cabelo e o pulso | spec das animações, seções 9 e 9.1; spec de luz e materiais (`docs/specs/render/luz-e-materiais-dos-modelos.md`), seção 8.5; achado `knowledge/render/2026-12-16-corpo-do-jogador-sem-equipamento.md` (`consolidado`) | `c405ae907` |
+| As peças que usam o osso 49 (o teste do cache real, CA-14): as 8 calças 01, 03, 201, 202, 203, 206, 303 e 306, e nenhuma outra peça acima do 48 | spec das animações, seção 9.1, corrigida em 2026-12-19 (commits `6837988` e `39c1b9f` da central), depois que a T28 achou o osso 49 na calça do Blade Knight; achado `knowledge/render/2026-12-19-osso-49-na-calca-do-blade-knight.md` (`consolidado`): o mesmo arquivo na base e na instalação do dono | `c405ae907` |
 | Os 20 monstros: a escolha, o mapa e o nível no servidor (seções 8.1 e 8.2, valores do OpenMU), os modelos, as pastas, as malhas, as velocidades, os modos de fim e as exceções | spec das animações, seções 8, 8.1 a 8.5; achado `knowledge/render/2026-12-05-animacoes-dos-20-monstros-do-m1.md` (`consolidado`, atualizado em 2026-12-16); spec dos JSONs (`docs/specs/formatos/modelos-glb-e-json.md`), "Monstros e NPCs" | `c405ae907`; servidor `b53c704c6` |
 | A força do brilho dos 3 monstros com brilho | spec de luz e materiais, seções 6 e 6.1; achado `knowledge/render/2026-12-16-respostas-da-fatia-6-laboratorio-e-original.md` (`consolidado`) | `c405ae907`; o laboratório de 2026-12-16 |
 | A luz do corpo, a do nível visual e a do próprio jogador | spec de luz e materiais, seção 3 | `c405ae907` |
