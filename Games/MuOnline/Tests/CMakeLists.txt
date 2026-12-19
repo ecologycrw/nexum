@@ -3,12 +3,16 @@
 nexum_add_tests(muonline_tests
     SOURCES
         CacheNamesTest.cpp
+        CharactersDataTest.cpp
+        CharactersFileTest.cpp
         CipherTest.cpp
         ClientCodecTest.cpp
         ClientOptionsTest.cpp
         DialectTest.cpp
         ExtendedAppearanceTest.cpp
         ExtendedItemTest.cpp
+        FigureLoopsTest.cpp
+        FigureStatesTest.cpp
         FoundationSceneTest.cpp
         FrameReaderTest.cpp
         FoundationScreenTest.cpp
@@ -34,17 +38,26 @@ nexum_add_tests(muonline_tests
 # models, its panels (Models, Animations and Controls), its inspectors and its tools, which take the input first, only
 # in the development build, with the models of the test on a worker and the GPU. The tests of MuClient --authoring
 # (App/CMakeLists.txt) read a cache that muonline_viewer_test_cache writes, with the files of ViewerTestCache.hpp,
-# which the tests of the list and of the tools mount in memory.
+# which the tests of the list and of the tools mount in memory. CA-04 and CA-08 of slice 6: the data file of the
+# characters, which the viewer reads through the VFS, and the opening of the figures, with the queue of their loads;
+# and CA-07, CA-08 and CA-10: the character, the model of the player and the 5 parts of a form, with the character of
+# the cache of the tests, and the monsters, a monster model or the body of the Skeleton, with the monsters of the
+# cache of the tests; and the panels Characters and Monsters, clicked as the platform would click them.
 if(NEXUM_AUTHORING)
-    target_sources(muonline_tests PRIVATE ModelListTest.cpp ModelViewerTest.cpp ViewerCameraTest.cpp
-        ViewerCaptureTest.cpp ViewerInspectorsTest.cpp ViewerPanelsTest.cpp ViewerToolsTest.cpp)
+    target_sources(muonline_tests PRIVATE FigureOpeningTest.cpp ModelListTest.cpp ModelViewerTest.cpp
+        ViewerCameraTest.cpp ViewerCaptureTest.cpp ViewerCharacterTest.cpp ViewerCharactersFileTest.cpp
+        ViewerFigurePanelsTest.cpp ViewerInspectorsTest.cpp ViewerMonsterTest.cpp ViewerPanelsTest.cpp
+        ViewerToolsTest.cpp)
     nexum_add_program(muonline_viewer_test_cache
         SOURCES ViewerCacheWriterTest.cpp
         DEPS MuOnline Nexum::Assets Nexum::Platform)
 endif()
-# CA-07 of slice 2: the reference recording of the local OpenMU 0.10.1, which the replay tests read.
+# CA-07 of slice 2: the reference recording of the local OpenMU 0.10.1, which the replay tests read. CA-04 to
+# CA-06 of slice 6: the data file of the characters and of the monsters in the repository, which the tests of the
+# file, of the loops of the actions and of the states of the figures read (RepositoryCharacters.hpp).
 target_compile_definitions(muonline_tests PRIVATE
-    NEXUM_REFERENCE_RECORDING="${CMAKE_CURRENT_SOURCE_DIR}/Recordings/openmu-two-players.mucap")
+    NEXUM_REFERENCE_RECORDING="${CMAKE_CURRENT_SOURCE_DIR}/Recordings/openmu-two-players.mucap"
+    NEXUM_CHARACTERS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../Data/characters.json")
 
 # CA-03: for each packet of the OpenMU XML files, a test generated with the code of the packet (Tools/PacketGen):
 # the fixed bytes, the length and the refusal of a shorter packet. The tests come in files of a few dozen packets,
@@ -69,11 +82,12 @@ if(NEXUM_AUTHORING)
 endif()
 
 # A fuzz target for each reader of outside data: the frames, the encryption, the item, the appearance and the
-# packets the client receives (CA-10 of slice 1), and the recording, whose valid cases are also replayed (CA-09
-# of slice 2). The seeds of each run here as a test on every system.
+# packets the client receives (CA-10 of slice 1), the recording, whose valid cases are also replayed (CA-09
+# of slice 2), and the data of the characters and of the monsters (CA-04 of slice 6). The seeds of each run
+# here as a test on every system.
 foreach(fuzzed IN ITEMS "FrameReader;frame_reader" "Cipher;cipher" "ExtendedItem;extended_item"
                         "ExtendedAppearance;extended_appearance" "DialectPackets;dialect_packets"
-                        "Recording;recording")
+                        "Recording;recording" "CharactersData;characters_data")
     list(GET fuzzed 0 reader)
     list(GET fuzzed 1 target)
     nexum_add_fuzz_target(muonline_${target}

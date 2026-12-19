@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include <SDL3/SDL.h>
 
@@ -18,6 +19,16 @@ namespace nexum::platform {
         converted.push_back(static_cast<char>(unit));
     }
     return converted;
+}
+
+// SDL gives paths in UTF-8, on every system.
+[[nodiscard]] inline std::filesystem::path PathFromUtf8(std::string_view text) {
+    std::u8string units;
+    units.reserve(text.size());
+    for (const char unit : text) {
+        units.push_back(static_cast<char8_t>(unit));
+    }
+    return std::filesystem::path(units);
 }
 
 struct CloseStream {

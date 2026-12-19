@@ -65,7 +65,9 @@ void ModelsPanel::Draw() {
 }
 
 void ModelsPanel::DrawFailure() const {
-    if (const std::optional<OpenFailure>& failure = m_viewer->Failure()) {
+    // A character or a monster says its failure in its own panel.
+    if (const std::optional<OpenFailure>& failure = m_viewer->Failure();
+        failure && failure->kind == FigureKind::Model) {
         ImGui::TextWrapped("O modelo %s não abriu: %s", failure->name.c_str(), failure->reason.c_str());
     }
 }
@@ -96,7 +98,7 @@ void ModelsPanel::DrawLines() {
             // The name is drawn as a text over the line that takes the click, so a name with "##", which
             // ImGui would hide in a label, shows whole.
             const float left = ImGui::GetCursorPosX();
-            if (ImGui::Selectable("##model", SameName(name, m_viewer->ModelName()))) {
+            if (ImGui::Selectable("##model", IsOpened(name))) {
                 Choose(place);
             }
             ImGui::SameLine(left);
@@ -149,8 +151,7 @@ void ModelsPanel::Choose(std::size_t place) {
         return;
     }
     const std::string& name = names[place];
-    const bool open =
-        SameName(name, m_viewer->ModelName()) && (m_viewer->ModelShown() || m_viewer->Loading());
+    const bool open = IsOpened(name) && (m_viewer->ModelShown() || m_viewer->Loading());
     if (!open) {
         // The list holds only names that the viewer takes (mu::assets::ModelNameOfPath).
         const auto asked = m_viewer->Open(name);
@@ -159,11 +160,14 @@ void ModelsPanel::Choose(std::size_t place) {
     m_choice->Choose(m_modelKind, place);
 }
 
+bool ModelsPanel::IsOpened(std::string_view name) const noexcept {
+    return m_viewer->Kind() == FigureKind::Model && SameName(name, m_viewer->ModelName());
+}
+
 std::optional<std::size_t> ModelsPanel::Marked() const noexcept {
     const std::span<const std::string> names = m_list->Names();
-    const std::string_view opened = m_viewer->ModelName();
     const auto found =
-        std::ranges::find_if(names, [opened](const std::string& name) { return SameName(name, opened); });
+        std::ranges::find_if(names, [this](const std::string& name) { return IsOpened(name); });
     if (found == names.end()) {
         return std::nullopt;
     }

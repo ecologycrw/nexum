@@ -1,0 +1,322 @@
+{
+  "format": 1,
+  "player": { "model": "player/player", "textures": "player" },
+  "playerActions": [
+    { "action": 1, "speed": 0.28, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seção 3 (parado de homem)" },
+    { "action": 2, "speed": 0.28, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seção 3 (parado de mulher)" },
+    { "action": 3, "speed": 0.24, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seção 3 (parado da Summoner)" },
+    { "action": 4, "speed": 0.26, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seções 3 e 8.5 (parado do Skeleton)" },
+    { "action": 15, "speed": 0.30, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seção 3 (andar de homem); a classe troca a velocidade pela da seção 3.2" },
+    { "action": 16, "speed": 0.30, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seção 3 (andar de mulher); a classe troca a velocidade pela da seção 3.2" },
+    { "action": 17, "speed": 0.30, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seções 3 e 8.5 (andar do Skeleton); a classe troca a velocidade pela da seção 3.2" },
+    { "action": 25, "speed": 0.30, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seção 3 (correr); a classe troca a velocidade pela da seção 3.2" },
+    { "action": 26, "speed": 0.30, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seções 3 e 8.5 (correr do Skeleton); a classe troca a velocidade pela da seção 3.2" },
+    { "action": 38, "speed": 0.60, "end": "repeat", "bonus": "attack",
+      "source": "spec das animações, seções 3 e 3.1 (soco, com o bônus de ataque)" },
+    { "action": 39, "speed": 0.25, "end": "repeat", "bonus": "attack",
+      "source": "spec das animações, seções 3, 3.1 e 8.5 (ataque 1 do Skeleton, com o bônus de ataque)" },
+    { "action": 40, "speed": 0.25, "end": "repeat", "bonus": "attack",
+      "source": "spec das animações, seções 3, 3.1 e 8.5 (ataque 2 do Skeleton, com o bônus de ataque)" },
+    { "action": 229, "speed": 0.32, "end": "stop", "bonus": "none",
+      "source": "spec das animações, seções 3 e 8.5 (aparecer, do Skeleton; para no fim)" },
+    { "action": 230, "speed": 0.40, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seção 3 (dano)" },
+    { "action": 231, "speed": 0.45, "end": "stop", "bonus": "none",
+      "source": "spec das animações, seção 3 (morte; para no fim)" },
+    { "action": 283, "speed": 0.16, "end": "repeat", "bonus": "none",
+      "source": "spec das animações, seção 3 (parado do Rage Fighter)" }
+  ],
+  "classes": [
+    {
+      "id": "dark-wizard",
+      "states": { "idle": 1, "walk": 15, "run": 25, "punch": 38, "shock": 230, "death": 231 },
+      "walkSpeed": 0.33, "runSpeed": 0.34,
+      "hairPulse": false,
+      "forms": [
+        { "name": "Dark Wizard", "parts": { "head": "player/helmclass01", "armor": "player/armorclass01",
+          "pants": "player/pantclass01", "gloves": "player/gloveclass01", "boots": "player/bootclass01" } },
+        { "name": "Soul Master", "parts": { "head": "player/helmclass201", "armor": "player/armorclass201",
+          "pants": "player/pantclass201", "gloves": "player/gloveclass201", "boots": "player/bootclass201" } },
+        { "name": "Grand Master", "parts": { "head": "player/helmclass301", "armor": "player/armorclass301",
+          "pants": "player/pantclass301", "gloves": "player/gloveclass301", "boots": "player/bootclass301" } }
+      ],
+      "source": "spec das animações, seções 3.2 (andar e correr), 3.3 (a ação de cada estado) e 9 (as formas e as peças)"
+    },
+    {
+      "id": "dark-knight",
+      "states": { "idle": 1, "walk": 15, "run": 25, "punch": 38, "shock": 230, "death": 231 },
+      "walkSpeed": 0.33, "runSpeed": 0.34,
+      "hairPulse": false,
+      "forms": [
+        { "name": "Dark Knight", "parts": { "head": "player/helmclass02", "armor": "player/armorclass02",
+          "pants": "player/pantclass02", "gloves": "player/gloveclass02", "boots": "player/bootclass02" } },
+        { "name": "Blade Knight", "parts": { "head": "player/helmclass202", "armor": "player/armorclass202",
+          "pants": "player/pantclass202", "gloves": "player/gloveclass202", "boots": "player/bootclass202" } },
+        { "name": "Blade Master", "parts": { "head": "player/helmclass302", "armor": "player/armorclass302",
+          "pants": "player/pantclass302", "gloves": "player/gloveclass302", "boots": "player/bootclass302" } }
+      ],
+      "source": "spec das animações, seções 3.2 (andar e correr), 3.3 (a ação de cada estado) e 9 (as formas e as peças)"
+    },
+    {
+      "id": "fairy-elf",
+      "states": { "idle": 2, "walk": 16, "run": 25, "punch": 38, "shock": 230, "death": 231 },
+      "walkSpeed": 0.33, "runSpeed": 0.34,
+      "hairPulse": false,
+      "forms": [
+        { "name": "Fairy Elf", "parts": { "head": "player/helmclass03", "armor": "player/armorclass03",
+          "pants": "player/pantclass03", "gloves": "player/gloveclass03", "boots": "player/bootclass03" } },
+        { "name": "Muse Elf", "parts": { "head": "player/helmclass203", "armor": "player/armorclass203",
+          "pants": "player/pantclass203", "gloves": "player/gloveclass203", "boots": "player/bootclass203" } },
+        { "name": "High Elf", "parts": { "head": "player/helmclass303", "armor": "player/armorclass303",
+          "pants": "player/pantclass303", "gloves": "player/gloveclass303", "boots": "player/bootclass303" } }
+      ],
+      "source": "spec das animações, seções 3.2 (andar e correr), 3.3 (a ação de cada estado) e 9 (as formas e as peças)"
+    },
+    {
+      "id": "magic-gladiator",
+      "states": { "idle": 1, "walk": 15, "run": 25, "punch": 38, "shock": 230, "death": 231 },
+      "walkSpeed": 0.33, "runSpeed": 0.34,
+      "hairPulse": false,
+      "forms": [
+        { "name": "Magic Gladiator", "parts": { "head": "player/helmclass04", "armor": "player/armorclass04",
+          "pants": "player/pantclass04", "gloves": "player/gloveclass04", "boots": "player/bootclass04" } },
+        { "name": "Duel Master", "parts": { "head": "player/helmclass304", "armor": "player/armorclass304",
+          "pants": "player/pantclass304", "gloves": "player/gloveclass304", "boots": "player/bootclass304" } }
+      ],
+      "source": "spec das animações, seções 3.2 (andar e correr), 3.3 (a ação de cada estado) e 9 (as formas e as peças; sem a 2ª forma)"
+    },
+    {
+      "id": "dark-lord",
+      "states": { "idle": 1, "walk": 15, "run": 25, "punch": 38, "shock": 230, "death": 231 },
+      "walkSpeed": 0.33, "runSpeed": 0.34,
+      "hairPulse": true,
+      "forms": [
+        { "name": "Dark Lord", "parts": { "head": "player/helmclass05", "armor": "player/armorclass05",
+          "pants": "player/pantclass05", "gloves": "player/gloveclass05", "boots": "player/bootclass05" } },
+        { "name": "Lord Emperor", "parts": { "head": "player/helmclass305", "armor": "player/armorclass305",
+          "pants": "player/pantclass305", "gloves": "player/gloveclass305", "boots": "player/bootclass305" } }
+      ],
+      "source": "spec das animações, seções 3.2 (andar e correr), 3.3 (a ação de cada estado) e 9 (as formas e as peças, sem a 2ª forma, e o cabelo que pulsa); spec de luz e materiais, seção 8.5 (o pulso do cabelo)"
+    },
+    {
+      "id": "summoner",
+      "states": { "idle": 3, "walk": 16, "run": 25, "punch": 38, "shock": 230, "death": 231 },
+      "walkSpeed": 0.33, "runSpeed": 0.34,
+      "hairPulse": false,
+      "forms": [
+        { "name": "Summoner", "parts": { "head": "player/helmclass06", "armor": "player/armorclass06",
+          "pants": "player/pantclass06", "gloves": "player/gloveclass06", "boots": "player/bootclass06" } },
+        { "name": "Bloody Summoner", "parts": { "head": "player/helmclass206", "armor": "player/armorclass206",
+          "pants": "player/pantclass206", "gloves": "player/gloveclass206", "boots": "player/bootclass206" } },
+        { "name": "Dimension Master", "parts": { "head": "player/helmclass306", "armor": "player/armorclass306",
+          "pants": "player/pantclass306", "gloves": "player/gloveclass306", "boots": "player/bootclass306" } }
+      ],
+      "source": "spec das animações, seções 3.2 (andar e correr), 3.3 (a ação de cada estado, fora do Chaos Castle) e 9 (as formas e as peças)"
+    },
+    {
+      "id": "rage-fighter",
+      "states": { "idle": 283, "walk": 15, "run": 25, "punch": 38, "shock": 230, "death": 231 },
+      "walkSpeed": 0.32, "runSpeed": 0.28,
+      "hairPulse": false,
+      "forms": [
+        { "name": "Rage Fighter", "parts": { "head": "player/helmclass07", "armor": "player/armorclass07",
+          "pants": "player/pantclass07", "gloves": "player/gloveclass07", "boots": "player/bootclass07" } },
+        { "name": "Fist Master", "parts": { "head": "player/helmclass307", "armor": "player/armorclass307",
+          "pants": "player/pantclass307", "gloves": "player/gloveclass307", "boots": "player/bootclass307" } }
+      ],
+      "source": "spec das animações, seções 3.2 (andar e correr do Rage Fighter), 3.3 (a ação de cada estado) e 9 (as formas e as peças, sem a 2ª forma)"
+    }
+  ],
+  "monsterModels": [
+    {
+      "id": "bull-fighter", "model": "monster/monster01", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.34, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo, também do Elite Bull Fighter, e a pasta das texturas) e 8.3 (as velocidades padrão; só a morte para no fim)"
+    },
+    {
+      "id": "hound", "model": "monster/monster02", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.34, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão; só a morte para no fim)"
+    },
+    {
+      "id": "budge-dragon", "model": "monster/monster03", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.7, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão, com o andar trocado por 0,7; só a morte para no fim)"
+    },
+    {
+      "id": "spider", "model": "monster/monster10", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 1.2, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão, com o andar trocado por 1,2; só a morte para no fim)"
+    },
+    {
+      "id": "lich", "model": "monster/monster05", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.34, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão; só a morte para no fim)"
+    },
+    {
+      "id": "giant", "model": "monster/monster06", "textures": "monster",
+      "actions": [ { "speed": 0.175, "end": "repeat" }, { "speed": 0.14, "end": "repeat" },
+                   { "speed": 0.238, "end": "repeat" }, { "speed": 0.231, "end": "repeat" },
+                   { "speed": 0.231, "end": "repeat" }, { "speed": 0.35, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades trocadas, menos a da morte; só a morte para no fim)"
+    },
+    {
+      "id": "goblin", "model": "monster/monster20", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.6, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo, também do Elite Goblin, e a pasta das texturas) e 8.3 (as velocidades padrão, com o andar trocado por 0,6; só a morte para no fim)"
+    },
+    {
+      "id": "chain-scorpion", "model": "monster/monster21", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.4, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão, com o andar trocado por 0,4; só a morte para no fim)"
+    },
+    {
+      "id": "beetle-monster", "model": "monster/monster22", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.5, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão, com o andar trocado por 0,5; só a morte para no fim)"
+    },
+    {
+      "id": "hunter", "model": "monster/monster23", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.34, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão; só a morte para no fim)"
+    },
+    {
+      "id": "forest-monster", "model": "monster/monster24", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.34, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão; só a morte para no fim)"
+    },
+    {
+      "id": "agon", "model": "monster/monster25", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.34, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão; só a morte para no fim)"
+    },
+    {
+      "id": "stone-golem", "model": "monster/monster26", "textures": "monster",
+      "actions": [ { "speed": 0.175, "end": "repeat" }, { "speed": 0.14, "end": "repeat" },
+                   { "speed": 0.238, "end": "repeat" }, { "speed": 0.231, "end": "repeat" },
+                   { "speed": 0.231, "end": "repeat" }, { "speed": 0.35, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades trocadas, menos a da morte; só a morte para no fim)"
+    },
+    {
+      "id": "worm", "model": "monster/monster18", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.5, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão, com o andar trocado por 0,5; só a morte para no fim)"
+    },
+    {
+      "id": "ice-monster", "model": "monster/monster16", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.34, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão; só a morte para no fim)"
+    },
+    {
+      "id": "assassin", "model": "monster/monster15", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.35, "end": "stop" },
+                   { "speed": 0.34, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas), 8.3 (as velocidades padrão, com o parado 2 trocado por 0,35) e 8.5 (o parado 2 e a morte param no fim, e só eles)"
+    },
+    {
+      "id": "ice-queen", "model": "monster/monster19", "textures": "monster",
+      "actions": [ { "speed": 0.25, "end": "repeat" }, { "speed": 0.2, "end": "repeat" },
+                   { "speed": 0.34, "end": "repeat" }, { "speed": 0.33, "end": "repeat" },
+                   { "speed": 0.33, "end": "repeat" }, { "speed": 0.5, "end": "repeat" },
+                   { "speed": 0.55, "end": "stop" } ],
+      "source": "spec das animações, seções 8.2 (o modelo e a pasta das texturas) e 8.3 (as velocidades padrão; só a morte para no fim)"
+    }
+  ],
+  "monsters": [
+    { "number": 3, "name": "Spider", "map": "Lorencia", "level": 2, "model": "spider", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" },
+    { "number": 2, "name": "Budge Dragon", "map": "Lorencia", "level": 4, "model": "budge-dragon", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" },
+    { "number": 0, "name": "Bull Fighter", "map": "Lorencia", "level": 6, "model": "bull-fighter", "hiddenMesh": 0, "lookLevel": 0,
+      "source": "spec das animações, seções 8.2 (o modelo) e 8.4 (a malha 0, o capacete, fica fora do desenho); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" },
+    { "number": 1, "name": "Hound", "map": "Lorencia", "level": 9, "model": "hound", "hiddenMesh": 0, "lookLevel": 0,
+      "source": "spec das animações, seções 8.2 (o modelo) e 8.4 (a malha 0 fica fora do desenho); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" },
+    { "number": 4, "name": "Elite Bull Fighter", "map": "Lorencia", "level": 12, "model": "bull-fighter", "lookLevel": 1,
+      "source": "spec das animações, seções 8.2 (o modelo do Bull Fighter) e 8.4 (sem malha escondida, com o capacete, e o nível visual 1); spec de luz e materiais, seção 3 (a luz do nível 1); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" },
+    { "number": 6, "name": "Lich", "map": "Lorencia", "level": 14, "model": "lich", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" },
+    { "number": 7, "name": "Giant", "map": "Lorencia", "level": 17, "model": "giant", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" },
+    { "number": 14, "name": "Skeleton", "map": "Lorencia", "level": 19, "lookLevel": 0,
+      "body": { "class": "dark-wizard", "parts": ["skill/skeleton01"], "textures": "skill",
+                "states": { "idle": 4, "safeIdle": 1, "walk": 17, "run": 26, "attack1": 39, "attack2": 40,
+                            "shock": 230, "appear": 229 } },
+      "source": "spec das animações, seções 8.2 (um modelo só sobre a pose do jogador, com as texturas da pasta das skills) e 8.5 (as ações do jogador em cada estado e a classe do mago); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" },
+    { "number": 26, "name": "Goblin", "map": "Noria", "level": 3, "model": "goblin", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" },
+    { "number": 27, "name": "Chain Scorpion", "map": "Noria", "level": 5, "model": "chain-scorpion", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" },
+    { "number": 33, "name": "Elite Goblin", "map": "Noria", "level": 8, "model": "goblin", "lookLevel": 1,
+      "source": "spec das animações, seções 8.2 (o modelo do Goblin) e 8.4 (o nível visual 1); spec de luz e materiais, seção 3 (a luz do nível 1); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" },
+    { "number": 28, "name": "Beetle Monster", "map": "Noria", "level": 10, "model": "beetle-monster", "glowMesh": 1, "glowStrength": 1, "lookLevel": 0,
+      "source": "spec das animações, seções 8.2 (o modelo) e 8.4 (o brilho na malha 1); spec de luz e materiais, seções 3 (o nível visual, 0 por padrão) e 6.1 (a força 1, a de quem não aparece com o fade-in); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" },
+    { "number": 29, "name": "Hunter", "map": "Noria", "level": 13, "model": "hunter", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" },
+    { "number": 30, "name": "Forest Monster", "map": "Noria", "level": 15, "model": "forest-monster", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" },
+    { "number": 31, "name": "Agon", "map": "Noria", "level": 16, "model": "agon", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" },
+    { "number": 32, "name": "Stone Golem", "map": "Noria", "level": 18, "model": "stone-golem", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" },
+    { "number": 24, "name": "Worm", "map": "Devias", "level": 20, "model": "worm", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" },
+    { "number": 22, "name": "Ice Monster", "map": "Devias", "level": 22, "model": "ice-monster", "glowMesh": 0, "glowStrength": 1, "lookLevel": 0,
+      "source": "spec das animações, seções 8.2 (o modelo) e 8.4 (o brilho na malha 0, a única); spec de luz e materiais, seções 3 (o nível visual, 0 por padrão) e 6.1 (a força 1); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" },
+    { "number": 21, "name": "Assassin", "map": "Devias", "level": 26, "model": "assassin", "lookLevel": 0,
+      "source": "spec das animações, seção 8.2 (o modelo); spec de luz e materiais, seção 3 (o nível visual, 0 por padrão); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" },
+    { "number": 25, "name": "Ice Queen", "map": "Devias", "level": 52, "model": "ice-queen", "glowMesh": 2, "glowStrength": 1, "lookLevel": 3,
+      "source": "spec das animações, seções 8.2 (o modelo) e 8.4 (o brilho na malha 2 e o nível visual 3); spec de luz e materiais, seções 3 (a luz do nível 3) e 6.1 (a força 1, a de quem não aparece com o fade-in); spec das animações, seções 8.1 e 8.2 (o mapa e o nível, valores do servidor OpenMU, licença MIT)" }
+  ]
+}

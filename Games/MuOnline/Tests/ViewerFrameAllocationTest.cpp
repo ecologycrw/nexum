@@ -158,7 +158,7 @@ public:
                 ++m_framesThatMoved;
             }
             m_clipsShown[m_viewer->Clip() % m_clipsShown.size()] = true;
-            m_mostPipelines = std::max(m_mostPipelines, m_target->LastFrameStats().pipelineChanges);
+            m_mostPipelines = std::max(m_mostPipelines, m_target->LastFrameStats().Total().pipelineChanges);
             ++m_frames;
         }
         return failed;
@@ -447,7 +447,7 @@ public:
                 ++m_framesThatMoved;
             }
             m_clipsShown[viewer.Clip() % m_clipsShown.size()] = true;
-            m_mostPipelines = std::max(m_mostPipelines, m_target->LastFrameStats().pipelineChanges);
+            m_mostPipelines = std::max(m_mostPipelines, m_target->LastFrameStats().Total().pipelineChanges);
             CountWhatWasDrawn();
             ++m_frames;
         }
@@ -562,8 +562,8 @@ TEST_CASE(
     auto target = nexum::render::OffscreenTarget::Create(setup->device, kWindowTarget);
     REQUIRE_MESSAGE(target.has_value(), (target ? "" : target.error().message));
     // The tools point to the viewer and give their textures back to its store, so they go before the setup.
-    auto tools = std::make_unique<ViewerTools>(*setup->viewer, *setup->workers, &setup->vfs, setup->textures,
-                                               setup->log);
+    auto tools = std::make_unique<ViewerTools>(*setup->viewer, *setup->workers, &setup->vfs, nullptr,
+                                               setup->textures, setup->log);
     const auto opened = setup->viewer->Open(viewer_setup::kModelName);
     REQUIRE_MESSAGE(opened.has_value(), (opened ? "" : opened.error().message));
     ToolsFrames loop(*setup, *tools, *target);

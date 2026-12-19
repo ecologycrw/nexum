@@ -1,3 +1,7 @@
+# The JSON library is found here, and not in the top-level CMakeLists.txt: only this file and the Private folder
+# of the module may name it (ADR 0050, INV-10). It is private, so no other module sees it.
+find_package(yyjson CONFIG REQUIRED)
+
 nexum_add_library(nexum_core
     ALIAS Nexum::Core
     SOURCES
@@ -6,11 +10,13 @@ nexum_add_library(nexum_core
         Private/ByteWriter.cpp
         Private/FrameArena.cpp
         Private/Image.cpp
+        Private/Json.cpp
         Private/Rgba8.cpp
         Private/Sha256.cpp
         Private/Utf8.cpp
         Private/Version.cpp
-    PUBLIC_DEPS tl::expected glm::glm-header-only)
+    PUBLIC_DEPS tl::expected glm::glm-header-only
+    PRIVATE_DEPS yyjson::yyjson)
 
 # The options of GLM, the same for every file that sees Nexum/Core/Math.hpp (the header explains each one). They
 # are public, because two files compiled with different options would see two definitions of the same type.

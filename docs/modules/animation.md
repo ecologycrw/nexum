@@ -44,7 +44,7 @@ Todas com a base do cliente `c405ae907`, como no [plano da fatia 4](../../specs/
 | A trava de X e Y do osso 0 | `docs/specs/formatos/modelos-bmd.md` (`LockPositions`, "Durante a animação") |
 | Os clipes de 0 ou 1 chave | `docs/specs/render/animacoes.md` (seção 2 e "7.1 Ações com 0 ou 1 chave") e `knowledge/render/2026-12-10-acoes-com-zero-ou-uma-chave.md` |
 
-O cursor entre dois ticks com o α é do próprio Nexum (IV.10 da spec de referência), e não do original. Os números do MU (a parada em N − 0,01, o salto do quadro 0 e os dois limites do pulo da mistura) vêm das mesmas fontes, mas ficam no módulo MU ([MU: Assets](mu-assets.md)).
+O cursor entre dois ticks com o α é do próprio Nexum (IV.10 da spec de referência), e não do original. Os números do MU (a parada em N − 0,01, o salto do quadro 0 e os dois limites do pulo da mistura) vêm das mesmas fontes, mas ficam no módulo MU ([MU: Assets](mu-assets.md)). As três regras de escolha das chaves (o atraso de uma chave, a amostra depois de um salto e o período N − 1 com a trava) também vêm do original, mas ficam aqui, sem número nem nome do MU: são o modelo de pose do Classic, e outra pose pede uma escolha nova ([ADR 0051](../adr/0051-regras-de-escolha-das-chaves-no-engine-animation.md)).
 
 ## Invariantes relevantes
 

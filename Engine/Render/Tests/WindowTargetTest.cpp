@@ -39,6 +39,7 @@ using nexum::render::OverlayIndex;
 using nexum::render::OverlayList;
 using nexum::render::OverlayVertex;
 using nexum::render::PaletteBone;
+using nexum::render::PassStats;
 using nexum::render::SceneList;
 using nexum::render::TextureSize;
 using nexum::render::TextureStore;
@@ -175,10 +176,12 @@ TEST_CASE("[0004-CA-15] a window shows scenes of 3D at the size it has, and refu
     draw.firstBone = *firstBone;
     REQUIRE(list.Add(draw).has_value());
 
-    // In the development build, each frame counts its one mesh; the player build counts nothing.
+    // In the development build, each frame counts its one mesh in the scene part; the player build counts
+    // nothing.
     const FrameStats expected =
         nexum::render::kFrameStatsEnabled
-            ? FrameStats{.samplers = 1, .draws = 1, .triangles = 2, .pipelineChanges = 1}
+            ? FrameStats{.scene = PassStats{.samplers = 1, .draws = 1, .triangles = 2, .pipelineChanges = 1},
+                         .overlay = PassStats{}}
             : FrameStats{};
     constexpr int kFrames = 3;
     const auto presentFrames = [&] {
@@ -259,11 +262,13 @@ TEST_CASE("[0005-CA-05] a window shows a scene with an overlay, and refuses an o
                 .has_value());
     const SceneList list(Rgba8{.r = 0, .g = 0, .b = 64, .a = 255});
 
-    // In the development build, each frame counts the one command of the overlay; the player build counts
-    // nothing.
+    // In the development build, each frame counts the one command of the overlay in the overlay part, and the
+    // scene without meshes counts nothing; the player build counts nothing.
     const FrameStats expected =
         nexum::render::kFrameStatsEnabled
-            ? FrameStats{.samplers = 1, .draws = 1, .triangles = 2, .pipelineChanges = 1}
+            ? FrameStats{.scene = PassStats{},
+                         .overlay =
+                             PassStats{.samplers = 1, .draws = 1, .triangles = 2, .pipelineChanges = 1}}
             : FrameStats{};
     constexpr int kFrames = 3;
     for (int frame = 0; frame < kFrames; ++frame) {
@@ -280,4 +285,90 @@ TEST_CASE("[0005-CA-05] a window shows a scene with an overlay, and refuses an o
     REQUIRE_FALSE(refused.has_value());
     CHECK(refused.error().message == "the overlay draws a texture that is not in the store");
     CHECK(target->LastFrameStats() == expected);
+}
+
+TEST_CASE("[0006-CA-11] a window counts the scene of a frame apart from the overlay over it") {
+    auto video = VideoSystem::Start();
+    REQUIRE_MESSAGE(video.has_value(), (video ? "" : video.error().message));
+    auto device = GpuDevice::Create(*video, GpuDeviceOptions{});
+    REQUIRE_MESSAGE(device.has_value(), (device ? "" : device.error().message));
+    auto window = Window::Open(
+        *video, WindowOptions{.title = "Nexum GPU frame parts test", .width = 320, .height = 240});
+    REQUIRE_MESSAGE(window.has_value(), (window ? "" : window.error().message));
+    auto meshes = MeshStore::Create(*device, 1);
+    REQUIRE(meshes.has_value());
+    auto textures = TextureStore::Create(*device, 2);
+    REQUIRE(textures.has_value());
+    auto target = WindowTarget::Claim(*device, *window);
+    REQUIRE_MESSAGE(target.has_value(), (target ? "" : target.error().message));
+
+    // The scene: the square across the middle of the view, one mesh of two triangles.
+    const std::array<MeshVertex, 4> squareCorners = SquareCorners();
+    const std::array<std::uint32_t, 6> squareIndices{0, 1, 2, 0, 2, 3};
+    const auto mesh = meshes->Upload(squareCorners, squareIndices);
+    REQUIRE_MESSAGE(mesh.has_value(), (mesh ? "" : mesh.error().message));
+    const auto red = textures->Upload(Image(1, 1, Rgba8{.r = 200, .g = 50, .b = 50, .a = 255}));
+    REQUIRE_MESSAGE(red.has_value(), (red ? "" : red.error().message));
+    const auto white = textures->Upload(Image(1, 1, Rgba8{.r = 255, .g = 255, .b = 255, .a = 255}));
+    REQUIRE_MESSAGE(white.has_value(), (white ? "" : white.error().message));
+    SceneList list(Rgba8{.r = 0, .g = 0, .b = 64, .a = 255});
+    list.SetViewProjection(
+        nexum::core::Orthographic(-1.0F, 1.0F, -1.0F, 1.0F, 1.0F, 3.0F) *
+        nexum::core::LookAt(Vec3{0.0F, 0.0F, 2.0F}, Vec3{0.0F, 0.0F, 0.0F}, Vec3{0.0F, 1.0F, 0.0F}));
+    const std::array<PaletteBone, 1> bones{IdentityBone()};
+    const auto firstBone = list.AddBones(bones);
+    REQUIRE(firstBone.has_value());
+    // Field by field: GCC warns about a designated initializer that leaves members out.
+    MeshDraw draw;
+    draw.mesh = *mesh;
+    draw.texture = *red;
+    draw.firstBone = *firstBone;
+    REQUIRE(list.Add(draw).has_value());
+
+    // The overlay: two squares in the top-left corner of the window, each with its own texture, so the
+    // overlay binds two textures.
+    constexpr Rgba8 kColor{.r = 200, .g = 120, .b = 40, .a = 160};
+    const std::array<OverlayVertex, 4> corners{
+        OverlayVertex{.position = Vec2{10.0F, 10.0F}, .uv = Vec2{0.0F, 0.0F}, .color = kColor},
+        OverlayVertex{.position = Vec2{60.0F, 10.0F}, .uv = Vec2{1.0F, 0.0F}, .color = kColor},
+        OverlayVertex{.position = Vec2{60.0F, 60.0F}, .uv = Vec2{1.0F, 1.0F}, .color = kColor},
+        OverlayVertex{.position = Vec2{10.0F, 60.0F}, .uv = Vec2{0.0F, 1.0F}, .color = kColor}};
+    const std::array<OverlayIndex, 6> indices{0, 1, 2, 0, 2, 3};
+    OverlayList overlay;
+    REQUIRE(overlay.AddVertices(corners).has_value());
+    REQUIRE(overlay.AddIndices(indices).has_value());
+    for (const auto texture : {*white, *red}) {
+        REQUIRE(overlay
+                    .AddCommand(OverlayCommand{.texture = texture,
+                                               .clip = {.x = 0, .y = 0, .width = 320, .height = 240},
+                                               .firstIndex = 0,
+                                               .indexCount = 6,
+                                               .vertexOffset = 0})
+                    .has_value());
+    }
+
+    // In the development build, the mesh is counted only in the scene part, and the two commands only in the
+    // overlay part; the player build counts nothing.
+    const FrameStats expected =
+        nexum::render::kFrameStatsEnabled
+            ? FrameStats{.scene = PassStats{.samplers = 1, .draws = 1, .triangles = 2, .pipelineChanges = 1},
+                         .overlay =
+                             PassStats{.samplers = 2, .draws = 2, .triangles = 4, .pipelineChanges = 1}}
+            : FrameStats{};
+    constexpr int kFrames = 3;
+    for (int frame = 0; frame < kFrames; ++frame) {
+        CAPTURE(frame);
+        const auto outcome = target->PresentScene(list, *meshes, *textures, overlay);
+        REQUIRE_MESSAGE(outcome.has_value(), (outcome ? "" : outcome.error().message));
+        CHECK(*outcome == FrameOutcome::Shown);
+        const FrameStats stats = target->LastFrameStats();
+        CHECK(stats.scene == expected.scene);
+        CHECK(stats.overlay == expected.overlay);
+    }
+
+    // The same scene without the overlay keeps its part, and the overlay part is empty.
+    const auto alone = target->PresentScene(list, *meshes, *textures);
+    REQUIRE_MESSAGE(alone.has_value(), (alone ? "" : alone.error().message));
+    CHECK(*alone == FrameOutcome::Shown);
+    CHECK(target->LastFrameStats() == FrameStats{.scene = expected.scene, .overlay = PassStats{}});
 }

@@ -3,8 +3,9 @@
 // The model of the test and everything a model viewer needs, for the tests of its screen
 // (ModelViewerTest.cpp, CA-15 of slice 4 and CA-12 and CA-13 of slice 5), of its list of models and its
 // panels and inspectors (ModelListTest.cpp, ViewerPanelsTest.cpp and ViewerInspectorsTest.cpp, CA-11 and
-// CA-12 of slice 5) and of its frames (ViewerFrameAllocationTest.cpp, CA-17), only in the development build.
-// The setup takes the output of its log, because the frame test needs one that asks for no memory.
+// CA-12 of slice 5) and of its frames (ViewerFrameAllocationTest.cpp, CA-17), and, without the viewer, for
+// the tests of the opening of its figures (FigureOpeningTest.cpp, CA-08 of slice 6), only in the development
+// build. The setup takes the output of its log, because the frame test needs one that asks for no memory.
 
 #include <doctest/doctest.h>
 
@@ -161,8 +162,9 @@ private:
     return std::move(*bytes);
 }
 
-// Everything a viewer needs, destroyed in the right order: the viewer, the loader, the workers, the VFS that
-// they read, the stores, the device and, last, the log, which `Sink` writes to.
+// Everything a viewer needs, destroyed in the right order: the viewer (none from MakeLoaderSetup), the
+// loader, the workers, the VFS that they read, the stores, the device and, last, the log, which `Sink` writes
+// to.
 template <typename Sink>
 struct Setup {
     Sink sink;
@@ -182,12 +184,10 @@ struct Setup {
           textures(std::move(textureStore)) {}
 };
 
-// A viewer without a model, with a cache in memory that has `files`. The models opened look for their
-// textures in `textureFolders`, or in their own folder.
+// Everything a viewer needs but the viewer, with the cache that `source` has: for the tests of the opening of
+// the figures (FigureOpeningTest.cpp), which use the loader without a viewer.
 template <typename Sink>
-[[nodiscard]] std::unique_ptr<Setup<Sink>> MakeSetupOf(std::vector<MemorySource::File> files,
-                                                       std::chrono::milliseconds delay,
-                                                       std::vector<std::string> textureFolders) {
+[[nodiscard]] std::unique_ptr<Setup<Sink>> MakeLoaderSetup(std::unique_ptr<nexum::assets::VfsSource> source) {
     auto video = nexum::platform::VideoSystem::Start();
     REQUIRE_MESSAGE(video.has_value(), (video ? "" : video.error().message));
     auto device = nexum::render::GpuDevice::Create(*video, nexum::render::GpuDeviceOptions{});
@@ -198,13 +198,23 @@ template <typename Sink>
     REQUIRE(textures.has_value());
     auto setup = std::make_unique<Setup<Sink>>(std::move(*video), std::move(*device), std::move(*meshes),
                                                std::move(*textures));
-    const auto mounted = setup->vfs.Mount(std::make_unique<MemorySource>(std::move(files), delay), 0);
+    const auto mounted = setup->vfs.Mount(std::move(source), 0);
     REQUIRE_MESSAGE(mounted.has_value(), (mounted ? "" : mounted.error().message));
     auto workers = nexum::jobs::JobSystem::Start(nexum::jobs::JobSystemOptions{});
     REQUIRE_MESSAGE(workers.has_value(), (workers ? "" : workers.error().message));
     setup->workers = std::move(*workers);
     setup->loader = std::make_unique<nexum::assets::ModelLoader>(*setup->workers, setup->vfs, setup->meshes,
                                                                  setup->textures);
+    return setup;
+}
+
+// A viewer without a model, with a cache in memory that has `files`. The models opened look for their
+// textures in `textureFolders`, or in their own folder.
+template <typename Sink>
+[[nodiscard]] std::unique_ptr<Setup<Sink>> MakeSetupOf(std::vector<MemorySource::File> files,
+                                                       std::chrono::milliseconds delay,
+                                                       std::vector<std::string> textureFolders) {
+    auto setup = MakeLoaderSetup<Sink>(std::make_unique<MemorySource>(std::move(files), delay));
     setup->viewer = mu::viewer::ModelViewer::Start(*setup->workers, *setup->loader, std::move(textureFolders),
                                                    setup->log, nexum::time::Seconds{0.0});
     return setup;

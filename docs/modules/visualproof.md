@@ -28,7 +28,7 @@ Pasta `Tools/VisualProof/` ([ADR 0023](../adr/0023-arquivos-e-includes-em-pascal
 
 ## Como usar
 
-Os testes do CTest `visual_proof_0000_test_card`, `visual_proof_0004_model_viewer` e `visual_proof_0005_authoring_shell` (`tests/visual/CMakeLists.txt`) rodam a captura e depois o `visualproof`, cada um com a tolerância da sua cena. Ele apaga a captura anterior antes de começar. As imagens aprovadas ficam em `tests/visual/approved/`, uma trava em que só o dono põe imagens. Como rodar e onde fica a captura está no [DEV.md](../setup/DEV.md).
+Os testes do CTest `visual_proof_0000_test_card`, `visual_proof_0004_model_viewer`, `visual_proof_0005_authoring_shell` e `visual_proof_0006_puppet_parts` (`tests/visual/CMakeLists.txt`) rodam a captura e depois o `visualproof`, cada um com a tolerância da sua cena. Uma cena pode ser comparada com a imagem aprovada de outra, como a das peças da fatia 6 com a da fatia 4: então a captura dela tem um nome próprio (`CAPTURE`), para uma captura não tomar o lugar da outra. Ele apaga a captura anterior antes de começar. As imagens aprovadas ficam em `tests/visual/approved/`, uma trava em que só o dono põe imagens. Como rodar e onde fica a captura está no [DEV.md](../setup/DEV.md).
 
 ## Fontes da central
 

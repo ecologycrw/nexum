@@ -15,7 +15,7 @@ from pathlib import Path
 from urllib.parse import unquote
 
 from . import markdown
-from .cmake_language import line_comments
+from .cmake_language import commands, line_comments
 from .findings import Finding
 from .repository import iter_files, read_text, relative
 
@@ -33,6 +33,12 @@ _CMAKE_TAG_COMMENT = re.compile(r"^\s*(?P<tag>\[\d{4}-CA-\d{2}\])\s*$")
 _CHECK_TESTS = ("scripts", "checks", "tests")
 _ADR_FILE = re.compile(r"^(?P<number>\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 _DEBT_DESTINATION = re.compile(r"^(fatia (\d+|de [\w ]+|da [\w ]+|do [\w ]+)|M\d+)$", re.IGNORECASE)
+# A destination that already passed is refused too (P-0042): a slice whose spec is finished, and the milestones already
+# closed (docs/ROADMAP.md). The destinations of the proposals are free text, often of something done, and stay out.
+_DEBT_SLICE = re.compile(r"^fatia (?P<number>\d+)$", re.IGNORECASE)
+_DEBT_MILESTONE = re.compile(r"^M(?P<number>\d+)$", re.IGNORECASE)
+_CLOSED_MILESTONES = frozenset({0})
+_STILL_TO_COME = "move it to a slice or a milestone still to come"
 _PROPOSAL_HEADING = re.compile(r"^###\s+(?P<id>P-\d{4})\b")
 _PROPOSAL_STATUS = re.compile(r"^\s*[-*]\s+Status:\s*(?P<value>[\w-]+)")
 _VISUAL_PROOF = "Prova visual"
@@ -49,6 +55,15 @@ _SUFFICIENCY_MISSING = (
 )
 _OPEN_QUESTIONS = re.compile(r"^\s*Perguntas abertas para a central:\s*(?P<answer>.*?)\s*$")
 _NO_OPEN_QUESTIONS = re.compile(r"^nenhuma\.?$", re.IGNORECASE)
+# Each fuzz target that the plan of a finished slice cites for its outside data exists in the build (P-0046). Before the
+# code the targets do not exist yet, so only the finished slices are checked. A name is code, as the template writes it.
+_OUTSIDE_DATA = re.compile(r"^##\s+Dados de fora \(INV-12\)\s*$")
+_FUZZ_TARGET_COLUMN = "alvo de fuzzing"
+_FUZZ_TARGET_NAME = re.compile(r"`(?P<name>[^`]+)`")
+_FUZZ_TARGET_COMMAND = "nexum_add_fuzz_target"
+_CMAKE_VARIABLE = re.compile(r"\$\{[^}]*\}")
+_LOOP_WORD = re.compile(r"[A-Za-z0-9_]+")
+_LOOP_KEYWORDS = frozenset({"IN", "ITEMS", "LISTS", "RANGE", "ZIP_LISTS"})
 _CLEAN_ROOM = "Sala limpa"
 _SECTION_END = re.compile(r"^\s{0,3}#{1,2}\s")
 _ANY_HEADING = re.compile(r"^\s{0,3}#{1,6}\s")
@@ -203,11 +218,13 @@ def _check_specs(root: Path, findings: list[Finding]) -> None:
     if not specs.is_dir():
         return
     tags = _test_tags(root, findings)
+    fuzz_targets = _declared_fuzz_targets(root)
     for folder in sorted(entry for entry in specs.iterdir() if entry.is_dir()):
-        _check_spec_folder(folder, tags, findings)
+        _check_spec_folder(folder, tags, fuzz_targets, findings)
 
 
-def _check_spec_folder(folder: Path, tags: set[str], findings: list[Finding]) -> None:
+def _check_spec_folder(folder: Path, tags: set[str], fuzz_targets: list[re.Pattern[str]],
+                       findings: list[Finding]) -> None:
     where = f"specs/{folder.name}"
     if not _SPEC_FOLDER.match(folder.name):
         findings.append(Finding(NAME, where, "spec folders must be named NNNN-name-in-kebab-case"))
@@ -244,7 +261,10 @@ def _check_spec_folder(folder: Path, tags: set[str], findings: list[Finding]) ->
 
     plan = folder / "plan.md"
     if status != "rascunho" and plan.is_file():
-        _check_plan(f"{where}/plan.md", read_text(plan), findings)
+        plan_text = read_text(plan)
+        _check_plan(f"{where}/plan.md", plan_text, findings)
+        if status == "concluida":
+            _check_fuzz_targets(f"{where}/plan.md", plan_text, fuzz_targets, findings)
 
     report = folder / "report.md"
     if status == "concluida" and report.is_file():
@@ -272,6 +292,67 @@ def _check_plan(where: str, text: str, findings: list[Finding]) -> None:
                 f"line {number}: an approved plan still has open questions for the knowledge center: ask them "
                 "before the approval, or write 'Perguntas abertas para a central: nenhuma'",
             ))
+
+
+def _check_fuzz_targets(where: str, text: str, declared: list[re.Pattern[str]], findings: list[Finding]) -> None:
+    """Each name of the column 'Alvo de fuzzing' of the tables of the section 'Dados de fora (INV-12)' is in the build.
+
+    The section takes its subsections in, as in has_section. A name is the code of a cell of that column; a cell
+    without code ('nenhum') names no target, and code in the other columns, sections or code blocks is not read.
+    """
+    inside = False
+    column: int | None = None
+    row = 0
+    for number, (prose, line) in enumerate(zip(markdown.prose_lines(text), markdown.split_lines(text)), start=1):
+        if _SECTION_END.match(prose):
+            inside = bool(_OUTSIDE_DATA.match(prose))
+            column, row = None, 0
+            continue
+        if not inside or not prose.strip().startswith("|"):
+            column, row = None, 0
+            continue
+        row += 1
+        # The prose has no inline code, so the cells, names included, come from the line itself.
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        if row == 1:
+            lowered = [cell.lower() for cell in cells]
+            column = lowered.index(_FUZZ_TARGET_COLUMN) if _FUZZ_TARGET_COLUMN in lowered else None
+        elif row > 2 and column is not None and column < len(cells):
+            for match in _FUZZ_TARGET_NAME.finditer(cells[column]):
+                name = match.group("name").strip()
+                if not any(pattern.fullmatch(name) for pattern in declared):
+                    findings.append(Finding(
+                        NAME, where,
+                        f"line {number}: the fuzz target '{name}' of the table 'Dados de fora (INV-12)' is not "
+                        f"declared by any {_FUZZ_TARGET_COMMAND}( of a CMakeLists.txt: add the target to the build, "
+                        "or fix its name in the plan",
+                    ))
+
+
+def _declared_fuzz_targets(root: Path) -> list[re.Pattern[str]]:
+    """The name of each nexum_add_fuzz_target( of the CMakeLists.txt files, outside their comments and strings.
+
+    A name built from a variable, as 'muonline_${target}' in the loop over the readers of the MU module, stands for
+    each word that a foreach of the same file lists ('frame_reader' in "FrameReader;frame_reader") and nothing else:
+    not the loop variable, a keyword of foreach, a comment or the list of another file.
+    """
+    declared: list[re.Pattern[str]] = []
+    for file in iter_files(root, "CMakeLists.txt"):
+        found = list(commands(read_text(file)))
+        words = sorted({
+            word
+            for command in found if command.name == "foreach"
+            for argument in command.arguments[1:]
+            for word in argument.text.split(";")
+            if _LOOP_WORD.fullmatch(word) and word not in _LOOP_KEYWORDS
+        })
+        # A variable with no word to stand for matches nothing: '(?!)' never matches.
+        value = f"(?:{'|'.join(map(re.escape, words))})" if words else "(?!)"
+        for command in found:
+            if command.name == _FUZZ_TARGET_COMMAND and command.arguments:
+                parts = _CMAKE_VARIABLE.split(command.arguments[0].text)
+                declared.append(re.compile(value.join(map(re.escape, parts))))
+    return declared
 
 
 def has_section(text: str, title: str) -> bool:
@@ -378,7 +459,9 @@ def _check_tech_debt(root: Path, findings: list[Finding]) -> None:
     file = root / "docs" / "TECH_DEBT.md"
     if not file.is_file():
         return
+    finished = _finished_slices(root)
     column: int | None = None
+    id_column = 0
     row = 0
     for number, line in enumerate(markdown.prose_lines(read_text(file)), start=1):
         trimmed = line.strip()
@@ -391,6 +474,7 @@ def _check_tech_debt(root: Path, findings: list[Finding]) -> None:
         if row == 1:
             lowered = [cell.lower() for cell in cells]
             column = lowered.index("destino") if "destino" in lowered else None
+            id_column = lowered.index("id") if "id" in lowered else 0
         elif row > 2 and column is not None:
             destination = cells[column] if column < len(cells) else ""
             if not _DEBT_DESTINATION.match(destination):
@@ -400,6 +484,37 @@ def _check_tech_debt(root: Path, findings: list[Finding]) -> None:
                         f"line {number}: every item needs a destination like 'fatia 3' or 'M2' (found '{destination}')",
                     )
                 )
+                continue
+            reason = _passed_destination(destination, finished)
+            if reason:
+                item = cells[id_column] if id_column < len(cells) else ""
+                findings.append(
+                    Finding(NAME, where, f"line {number}: {item} points to '{destination}', but {reason}: {_STILL_TO_COME}")
+                )
+
+
+def _finished_slices(root: Path) -> dict[int, str]:
+    """The number of each slice whose spec has the status 'concluida', with the path of that spec."""
+    specs = root / "specs"
+    if not specs.is_dir():
+        return {}
+    finished: dict[int, str] = {}
+    for folder in sorted(entry for entry in specs.iterdir() if entry.is_dir() and _SPEC_FOLDER.match(entry.name)):
+        spec_file = folder / "spec.md"
+        if spec_file.is_file() and markdown.read_front_matter(read_text(spec_file)).get("status") == "concluida":
+            finished.setdefault(int(folder.name[:4]), f"specs/{folder.name}/spec.md")
+    return finished
+
+
+def _passed_destination(destination: str, finished: dict[int, str]) -> str:
+    """Why a destination already passed, or an empty text when it is still to come."""
+    slice_match = _DEBT_SLICE.match(destination)
+    if slice_match and int(slice_match.group("number")) in finished:
+        return f"that slice is already finished ({finished[int(slice_match.group('number'))]} has status 'concluida')"
+    milestone = _DEBT_MILESTONE.match(destination)
+    if milestone and int(milestone.group("number")) in _CLOSED_MILESTONES:
+        return f"milestone M{int(milestone.group('number'))} is already closed"
+    return ""
 
 
 def _check_proposals(root: Path, findings: list[Finding]) -> None:

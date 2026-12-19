@@ -6,9 +6,12 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
+#include "Mu/Viewer/FigureOpening.hpp"
 #include "Mu/Viewer/ViewerTools.hpp"
 #include "Nexum/Assets/ModelLoader.hpp"
+#include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Jobs/JobSystem.hpp"
 #include "Nexum/Platform/Wait.hpp"
@@ -63,12 +66,13 @@ struct CaptureParts {
     render::TargetSize size;
 };
 
-// Starts the stores, the workers, the loader and the viewer of a capture of `source`, and, `withTools`, the
-// tools of the viewer, without a cache, with room in the store for the textures of ImGui.
-[[nodiscard]] core::Result<std::unique_ptr<CaptureParts>> StartParts(render::GpuDevice& device,
-                                                                     const CaptureSource& source,
-                                                                     bool withTools,
-                                                                     nexum::debug::Logger& log) {
+// Starts the stores, the workers, the loader and the viewer of a capture of the models of `vfs`, whose
+// textures the viewer looks for in `textureFolders`, as ModelViewer::Start takes them, and, `withTools`, the
+// tools of the viewer, without a cache and without the data of the characters, as in slice 5, so without the
+// panels Characters and Monsters, with room in the store for the textures of ImGui.
+[[nodiscard]] core::Result<std::unique_ptr<CaptureParts>>
+StartParts(render::GpuDevice& device, nexum::assets::Vfs& vfs, const std::vector<std::string>& textureFolders,
+           bool withTools, nexum::debug::Logger& log) {
     auto meshes = render::MeshStore::Create(device, kMeshCapacity);
     if (!meshes) {
         return tl::unexpected(meshes.error());
@@ -92,12 +96,12 @@ struct CaptureParts {
         .tools = nullptr,
         .size = withTools ? kToolsCaptureSize : kCaptureSize,
     });
-    parts->loader = std::make_unique<nexum::assets::ModelLoader>(*parts->workers, *source.vfs, parts->meshes,
-                                                                 parts->textures);
-    parts->viewer = ModelViewer::Start(*parts->workers, *parts->loader, source.textureFolders, log, kNoTime);
+    parts->loader =
+        std::make_unique<nexum::assets::ModelLoader>(*parts->workers, vfs, parts->meshes, parts->textures);
+    parts->viewer = ModelViewer::Start(*parts->workers, *parts->loader, textureFolders, log, kNoTime);
     if (withTools) {
-        parts->tools =
-            std::make_unique<ViewerTools>(*parts->viewer, *parts->workers, nullptr, parts->textures, log);
+        parts->tools = std::make_unique<ViewerTools>(*parts->viewer, *parts->workers, nullptr, nullptr,
+                                                     parts->textures, log);
     }
     return parts;
 }
@@ -126,8 +130,9 @@ struct CaptureParts {
     return CaptureFrame(viewer, tools, size, kHalfTick);
 }
 
-// Frames of the viewer without ticks, and without the tools, until the model is shown.
-[[nodiscard]] core::Result<void> WaitForTheModel(CaptureParts& parts, const std::string& name) {
+// Frames of the viewer without ticks, and without the tools, until the figure is shown. `figure` names it for
+// the reason of a refusal: "the model proof/puppet".
+[[nodiscard]] core::Result<void> WaitForTheFigure(CaptureParts& parts, const std::string& figure) {
     ModelViewer& viewer = *parts.viewer;
     const nexum::time::MonotonicClock clock;
     while (true) {
@@ -139,12 +144,12 @@ struct CaptureParts {
             // the proof fails too (the decision of the owner in slice 5, T19).
             if (!viewer.ModelShown()) {
                 return core::MakeError(viewer.Failure() ? viewer.Failure()->reason
-                                                        : "the model " + name + " was not shown");
+                                                        : figure + " was not shown");
             }
             return {};
         }
         if (clock.Elapsed() >= kCaptureLoadingPatience) {
-            return core::MakeError("the model " + name + " did not load within " +
+            return core::MakeError(figure + " did not load within " +
                                    std::to_string(static_cast<int>(kCaptureLoadingPatience.count())) + " s");
         }
         nexum::platform::WaitFor(kLoadingPause);
@@ -163,12 +168,10 @@ struct CaptureParts {
     return {};
 }
 
-// Opens the model of the source and runs the frames until what a capture draws.
-[[nodiscard]] core::Result<void> RunToTheModelCaptured(CaptureParts& parts, const std::string& name) {
-    if (auto opened = parts.viewer->Open(name); !opened) {
-        return opened;
-    }
-    if (auto shown = WaitForTheModel(parts, name); !shown) {
+// Runs the frames from the figure that the viewer was asked to open, named `figure`, until what a capture
+// draws.
+[[nodiscard]] core::Result<void> RunToTheFigureCaptured(CaptureParts& parts, const std::string& figure) {
+    if (auto shown = WaitForTheFigure(parts, figure); !shown) {
         return shown;
     }
     if (parts.tools) {
@@ -186,9 +189,9 @@ struct CaptureParts {
 }
 
 // Draws the scene of the viewer, with the tools over it when there are, without a window, writes to the log
-// what was drawn, and reads the image back.
+// what was drawn of `figure`, and reads the image back.
 [[nodiscard]] core::Result<core::Image> DrawTheCapture(render::GpuDevice& device, const CaptureParts& parts,
-                                                       const std::string& name, nexum::debug::Logger& log) {
+                                                       const std::string& figure, nexum::debug::Logger& log) {
     auto target = render::OffscreenTarget::Create(device, parts.size);
     if (!target) {
         return tl::unexpected(target.error());
@@ -199,14 +202,14 @@ struct CaptureParts {
     if (!drawn) {
         return tl::unexpected(drawn.error());
     }
+    // The model is the scene, and the tools are the overlay over it (P-0047).
     const render::FrameStats stats = target->LastFrameStats();
-    const render::FrameStats model = parts.tools ? WithoutTools(stats, parts.tools->Overlay()) : stats;
-    std::string line = "the capture of the model " + name + " " +
-                       DrawnCounts(model.draws, "meshes", model.triangles) + ", at tick " +
+    std::string line = "the capture of " + figure + " " +
+                       DrawnCounts(stats.scene.draws, "meshes", stats.scene.triangles) + ", at tick " +
                        std::to_string(parts.viewer->Ticks().ElapsedTicks()) + " with alpha 0.5";
     if (parts.tools) {
         line += ", and the tools over it " +
-                DrawnCounts(stats.draws - model.draws, "commands", stats.triangles - model.triangles);
+                DrawnCounts(stats.overlay.draws, "commands", stats.overlay.triangles);
     }
     log.Info(kViewerCategory, line);
     return target->ReadImage();
@@ -216,14 +219,18 @@ struct CaptureParts {
 [[nodiscard]] core::Result<core::Image> Capture(render::GpuDevice& device, const CaptureSource& source,
                                                 bool withTools, nexum::debug::Logger& log) {
     NEXUM_ASSERT(source.vfs != nullptr);
-    auto parts = StartParts(device, source, withTools, log);
+    auto parts = StartParts(device, *source.vfs, source.textureFolders, withTools, log);
     if (!parts) {
         return tl::unexpected(parts.error());
     }
-    if (auto ran = RunToTheModelCaptured(**parts, source.name); !ran) {
+    if (auto opened = (*parts)->viewer->Open(source.name); !opened) {
+        return tl::unexpected(opened.error());
+    }
+    const std::string figure = NamedFigure(FigureKind::Model, source.name);
+    if (auto ran = RunToTheFigureCaptured(**parts, figure); !ran) {
         return tl::unexpected(ran.error());
     }
-    return DrawTheCapture(device, **parts, source.name, log);
+    return DrawTheCapture(device, **parts, figure, log);
 }
 
 } // namespace
@@ -243,6 +250,27 @@ core::Result<core::Image> CaptureProofSceneWithTools(render::GpuDevice& device, 
         return tl::unexpected(source.error());
     }
     return Capture(device, *source, true, log);
+}
+
+core::Result<core::Image> CaptureProofSceneInParts(render::GpuDevice& device, nexum::debug::Logger& log) {
+    auto source = ProofScenePartsSource();
+    if (!source) {
+        return tl::unexpected(source.error());
+    }
+    // The textures of each model are looked for in the folders that the data give, and not in those of the
+    // viewer.
+    auto parts = StartParts(device, *source->vfs, {}, false, log);
+    if (!parts) {
+        return tl::unexpected(parts.error());
+    }
+    if (auto opened = (*parts)->viewer->OpenMonster(source->data, source->monster); !opened) {
+        return tl::unexpected(opened.error());
+    }
+    const std::string figure = NamedFigure(FigureKind::Monster, source->data.monsters[source->monster].name);
+    if (auto ran = RunToTheFigureCaptured(**parts, figure); !ran) {
+        return tl::unexpected(ran.error());
+    }
+    return DrawTheCapture(device, **parts, figure, log);
 }
 
 } // namespace mu::viewer

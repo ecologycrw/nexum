@@ -7,6 +7,7 @@ nexum_add_tests(nexum_core_tests
         FrameArenaTest.cpp
         HandlePoolTest.cpp
         ImageTest.cpp
+        JsonTest.cpp
         MathTest.cpp
         ResultTest.cpp
         Sha256Test.cpp
@@ -30,4 +31,9 @@ add_test(NAME nexum_core_assert_failure_tests
 nexum_add_fuzz_target(nexum_core_parse_version
     SOURCES ParseVersionFuzzTest.cpp
     SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/ParseVersion"
+    DEPS Nexum::Core)
+# CA-03 of slice 6: the JSON reader, which reads texts from outside, such as the data files of a game (INV-12).
+nexum_add_fuzz_target(nexum_core_json
+    SOURCES JsonFuzzTest.cpp
+    SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/Json"
     DEPS Nexum::Core)

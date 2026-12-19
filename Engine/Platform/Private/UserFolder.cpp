@@ -7,6 +7,8 @@
 
 #include <SDL3/SDL.h>
 
+#include "SdlFile.hpp"
+
 namespace nexum::platform {
 
 namespace {
@@ -39,16 +41,6 @@ using SdlText = std::unique_ptr<char, FreeSdlText>;
 [[nodiscard]] std::string NameRule(std::string_view which) {
     return "the name of the " + std::string(which) +
            " must be ASCII letters, digits and spaces, not empty and without a space at either end";
-}
-
-// SDL gives the path in UTF-8, on every system.
-[[nodiscard]] std::filesystem::path PathFromUtf8(std::string_view text) {
-    std::u8string units;
-    units.reserve(text.size());
-    for (const char unit : text) {
-        units.push_back(static_cast<char8_t>(unit));
-    }
-    return std::filesystem::path(units);
 }
 
 } // namespace

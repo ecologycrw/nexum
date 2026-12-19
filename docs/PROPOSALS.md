@@ -144,41 +144,23 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 
-### P-0039: as três regras do original que ficaram no `Engine/Animation`
-- Origem: feedback do dono, em 2026-12-11, na revisão da fatia 4, depois do achado I-1
-- Tipo: decisão
-- Evidência: no achado I-1, o dono escolheu "Tirar da engine agora" para os quatro números do MU que a pergunta citava (a parada em N − 0,01, o salto do quadro 0 para N − 1 e os dois limites do pulo da mistura das rotações). Eles foram para o `kModelClipRules`, em `Mu/Assets` (`951cb6b`). A IA avisou que três regras do original continuaram na engine, porque não estavam na pergunta e a spec de referência as põe lá, e o dono pediu: "Faça a proposta para isso aqui que você falou".
-  - **As três regras,** todas da spec das animações da central ("7. A mistura das poses") e da spec dos modelos (`LockPositions`, "Na contagem do tempo"):
-    1. **O atraso de uma chave:** a pose mistura a chave que o quadro deixou com a chave do quadro, então mostra o quadro menos uma chave. É por causa dela que o `ClipCursor` guarda a `previousKey` (`DisplayedPose.cpp`, `BlendOfCursor`).
-    2. **A amostra depois de um salto:** quando o quadro pulou 2 chaves ou mais, a pose é uma amostra no quadro menos um (`SampleBeforeFrame`).
-    3. **O período mais curto com a trava:** um clipe com a raiz travada volta em N − 1, e não em N, e a pose mostrada usa o mesmo período, mesmo num clipe que para no fim (`RepeatPeriod`, em `FrameAdvance.cpp`).
-  - **Por que ficaram:** a IV.10 da spec de referência põe no `Engine/Animation` a avaliação da pose, o NLERP "que é o que o original usa", os modos de fim e a trava da raiz "seguindo a regra do `LockPositions`". As três são o jeito de o original escolher as chaves, e não números soltos.
-  - **O que muda se saírem:** o modo Enhanced ([ADR 0030](adr/0030-render-forward-classic-e-enhanced.md)) ou outro jogo poderia querer a pose sem o atraso de uma chave (a mistura da chave do quadro com a seguinte) e o período N com a trava, e hoje só conseguiria mudando a engine.
-  - **As opções para a decisão:**
-    1. **Escolhas no `ClipRules`:** a engine ganha um modo neutro (a chave do quadro misturada com a seguinte, e o período sempre N), e o módulo MU liga as três regras do Classic no `kModelClipRules`. Os exemplos do plano da fatia 4 que provam o CA-11 iriam para o teste do módulo MU, como a tabela da central foi no I-1. É a mudança maior: mexe no cursor, na pose mostrada e nos testes delas.
-    2. **Um ADR que registra as três como regras da engine:** o `Engine/Animation` tem o modelo de pose do Classic, e o Enhanced, quando chegar, pede uma escolha nova. Não muda código agora.
-    3. **Esperar o modo Enhanced** pedir a pose diferente, sem registrar nada além desta proposta.
-- Prioridade sugerida: média (analisar antes do M4, quando os personagens e os monstros passarem a usar a pose mostrada no jogo, e mudar o cursor custar mais)
-- Status: aberta
-- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta. O `/planejar` da fatia que animar as classes e os monstros decide.
-- Na consolidação de 2026-12-11: a "Prioridade sugerida" fala em "antes do M4", mas o momento de decidir é o da linha acima, o `/planejar` da fatia das classes e dos monstros, que ainda é do M1.
-- Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta. A próxima é a fatia 6, a das classes e dos monstros, escolhida pelo dono, e o `/planejar` dela decide.
-
-### P-0047: as contagens do quadro com a cena separada da lista 2D
-- Origem: revisão da fatia 5 (achado M-4 do revisor), em 2026-12-15, levada à retrospectiva da fatia 5
-- Tipo: decisão
-- Evidência: desde a T11 da fatia 5 (`6fe41ee`), o `FrameStats` do Render soma os desenhos e os triângulos da cena e os da lista 2D, que é desenhada por cima. Para contar só o modelo, o visualizador refaz a conta da lista no `WithoutTools` (`Mu/Viewer/ViewerTools.hpp`), que o log do primeiro quadro do modelo e a captura usam. É uma conta do Render repetida no jogo: se a lista mudar o jeito de desenhar, o número do visualizador fica errado sem aviso. A sugestão do revisor é o `FrameStats` trazer a cena e a lista separadas, e o visualizador ler só a cena. Ficou fora do escopo da revisão.
-- Prioridade sugerida: baixa (decidir no `/planejar` da próxima fatia que mexer no visualizador ou nas contagens do quadro)
-- Status: aberta
+## Processadas
 
 ### P-0048: a troca de modelos do visualizador numa classe própria
 - Origem: revisão da fatia 5 (achado M-6 do revisor), em 2026-12-15, levada à retrospectiva da fatia 5
 - Tipo: decisão
 - Evidência: o `ModelViewer` (`Mu/Viewer/ModelViewer.hpp`) junta a fila de abertura dos modelos, os comandos, a câmera e o desenho. A fatia 5 acrescentou a troca de modelo pela lista e o modelo que não abre, e a classe cresceu. O revisor sugeriu separar a troca de modelos numa classe própria, uma refatoração que ficou fora do escopo da revisão. A fatia 6, que vai animar as classes e os monstros, deve mexer no visualizador, e é a hora de decidir antes de a classe crescer mais.
 - Prioridade sugerida: média (decidir no `/planejar` da próxima fatia que mexer no visualizador)
-- Status: aberta
+- Status: aceita na aprovação da spec da fatia 6 (2026-12-17), com o dono respondendo "Aprovo" às 10 decisões recomendadas, entre elas a decisão 5, e aplicada na fatia 6 (T19).
+- Destino: a fatia 6 ([spec](../specs/0006-classes-e-monstros/spec.md), decisão 5, CA-08): a abertura das figuras saiu do `ModelViewer` para a classe `FigureOpening` (`Mu/Viewer/FigureOpening.hpp`), que guarda o que está aberto, a fila de cargas e os modelos carregados, e os devolve ao carregador ao trocar; uma carga que falha devolve o que já foi carregado e deixa a figura sem abrir, com o motivo. O `ModelViewer` ficou com os comandos, a câmera, os ticks e o desenho. Por enquanto, cada figura é um modelo solto; o personagem e o monstro chegam na T20 e na T21. A página do [visualizador](modules/mu-viewer.md) descreve a classe.
 
-## Processadas
+### P-0047: as contagens do quadro com a cena separada da lista 2D
+- Origem: revisão da fatia 5 (achado M-4 do revisor), em 2026-12-15, levada à retrospectiva da fatia 5
+- Tipo: decisão
+- Evidência: desde a T11 da fatia 5 (`6fe41ee`), o `FrameStats` do Render soma os desenhos e os triângulos da cena e os da lista 2D, que é desenhada por cima. Para contar só o modelo, o visualizador refaz a conta da lista no `WithoutTools` (`Mu/Viewer/ViewerTools.hpp`), que o log do primeiro quadro do modelo e a captura usam. É uma conta do Render repetida no jogo: se a lista mudar o jeito de desenhar, o número do visualizador fica errado sem aviso. A sugestão do revisor é o `FrameStats` trazer a cena e a lista separadas, e o visualizador ler só a cena. Ficou fora do escopo da revisão.
+- Prioridade sugerida: baixa (decidir no `/planejar` da próxima fatia que mexer no visualizador ou nas contagens do quadro)
+- Status: aceita na aprovação da spec da fatia 6 (2026-12-17), com o dono respondendo "Aprovo" às 10 decisões recomendadas, entre elas a decisão 6, e aplicada na fatia 6 (T17).
+- Destino: a fatia 6 ([spec](../specs/0006-classes-e-monstros/spec.md), decisão 6, CA-11): o `FrameStats` do Render ganhou a parte da cena e a da lista 2D (`PassStats`), o log do primeiro quadro e a captura do visualizador leem só a da cena, e o `WithoutTools` saiu. As páginas do [Render](modules/render.md) e do [visualizador](modules/mu-viewer.md) descrevem as duas partes.
 
 ### P-0046: o dado de fora conferido antes de ir para uma biblioteca, e o plano com o alvo de fuzzing de cada dado de fora
 - Origem: escada de erros, na retrospectiva da fatia 5 (segunda ocorrência)
@@ -280,6 +262,27 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: alta (o erro de compilação voltou em quatro fatias seguidas)
 - Status: aceita na retrospectiva da fatia 4 (2026-12-11), com o dono escolhendo "Aceito todas (Recomendado)", e aplicada na fatia 5 (T01, `f9240b2`, o `tidy` com os avisos do Linux, e T02, `3280529`, a checagem `cmake-scripts`).
 - Destino: a primeira tarefa da fatia 5, com a mudança nas travas (`scripts/dev.py` e, se preciso, `.clang-tidy` e `scripts/checks/`) pedida na spec, para o "sim" do dono. O plano mede o tempo a mais do `verify` e conta os avisos do código de hoje.
+
+### P-0039: as três regras do original que ficaram no `Engine/Animation`
+- Origem: feedback do dono, em 2026-12-11, na revisão da fatia 4, depois do achado I-1
+- Tipo: decisão
+- Evidência: no achado I-1, o dono escolheu "Tirar da engine agora" para os quatro números do MU que a pergunta citava (a parada em N − 0,01, o salto do quadro 0 para N − 1 e os dois limites do pulo da mistura das rotações). Eles foram para o `kModelClipRules`, em `Mu/Assets` (`951cb6b`). A IA avisou que três regras do original continuaram na engine, porque não estavam na pergunta e a spec de referência as põe lá, e o dono pediu: "Faça a proposta para isso aqui que você falou".
+  - **As três regras,** todas da spec das animações da central ("7. A mistura das poses") e da spec dos modelos (`LockPositions`, "Na contagem do tempo"):
+    1. **O atraso de uma chave:** a pose mistura a chave que o quadro deixou com a chave do quadro, então mostra o quadro menos uma chave. É por causa dela que o `ClipCursor` guarda a `previousKey` (`DisplayedPose.cpp`, `BlendOfCursor`).
+    2. **A amostra depois de um salto:** quando o quadro pulou 2 chaves ou mais, a pose é uma amostra no quadro menos um (`SampleBeforeFrame`).
+    3. **O período mais curto com a trava:** um clipe com a raiz travada volta em N − 1, e não em N, e a pose mostrada usa o mesmo período, mesmo num clipe que para no fim (`RepeatPeriod`, em `FrameAdvance.cpp`).
+  - **Por que ficaram:** a IV.10 da spec de referência põe no `Engine/Animation` a avaliação da pose, o NLERP "que é o que o original usa", os modos de fim e a trava da raiz "seguindo a regra do `LockPositions`". As três são o jeito de o original escolher as chaves, e não números soltos.
+  - **O que muda se saírem:** o modo Enhanced ([ADR 0030](adr/0030-render-forward-classic-e-enhanced.md)) ou outro jogo poderia querer a pose sem o atraso de uma chave (a mistura da chave do quadro com a seguinte) e o período N com a trava, e hoje só conseguiria mudando a engine.
+  - **As opções para a decisão:**
+    1. **Escolhas no `ClipRules`:** a engine ganha um modo neutro (a chave do quadro misturada com a seguinte, e o período sempre N), e o módulo MU liga as três regras do Classic no `kModelClipRules`. Os exemplos do plano da fatia 4 que provam o CA-11 iriam para o teste do módulo MU, como a tabela da central foi no I-1. É a mudança maior: mexe no cursor, na pose mostrada e nos testes delas.
+    2. **Um ADR que registra as três como regras da engine:** o `Engine/Animation` tem o modelo de pose do Classic, e o Enhanced, quando chegar, pede uma escolha nova. Não muda código agora.
+    3. **Esperar o modo Enhanced** pedir a pose diferente, sem registrar nada além desta proposta.
+- Prioridade sugerida: média (analisar antes do M4, quando os personagens e os monstros passarem a usar a pose mostrada no jogo, e mudar o cursor custar mais)
+- Status: aceita na aprovação da spec da fatia 6 (2026-12-17), com o dono respondendo "Aprovo" às 10 decisões recomendadas, entre elas a decisão 4 na opção A (a opção 2 acima), e aplicada na fatia 6 (T16): o [ADR 0051](adr/0051-regras-de-escolha-das-chaves-no-engine-animation.md), sem mudar código.
+- Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta. O `/planejar` da fatia que animar as classes e os monstros decide.
+- Na consolidação de 2026-12-11: a "Prioridade sugerida" fala em "antes do M4", mas o momento de decidir é o da linha acima, o `/planejar` da fatia das classes e dos monstros, que ainda é do M1.
+- Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta. A próxima é a fatia 6, a das classes e dos monstros, escolhida pelo dono, e o `/planejar` dela decide.
+- Destino: a fatia 6 ([spec](../specs/0006-classes-e-monstros/spec.md), decisão 4): o ADR 0051 registra as três regras como o modelo de pose do Classic no `Engine/Animation`, e a página do [Animation](modules/animation.md) o cita. O Enhanced ou outro jogo que quiser outra pose pede uma escolha nova, num ADR novo.
 
 ### P-0036: trocar a cópia da spec de referência pela versão da central de 2026-12-05
 - Origem: o hook do início da sessão, em 2026-12-06, na fatia 4 depois da T01 ("a spec de referencia mudou na central"), e o resumo da central que o dono colou na conversa

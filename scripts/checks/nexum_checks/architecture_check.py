@@ -54,6 +54,7 @@ _HEADER_GROUPS = {
     "tracy": re.compile(r"^tracy/", re.IGNORECASE),
     "miniaudio": re.compile(r"^miniaudio\.h$", re.IGNORECASE),
     "glm": re.compile(r"^glm/", re.IGNORECASE),
+    "yyjson": re.compile(r"^yyjson(\.h$|/)", re.IGNORECASE),
     "libjpeg-turbo": re.compile(r"^(jpeglib|jerror|jconfig|jmorecfg|turbojpeg)\.h$", re.IGNORECASE),
     "cgltf": re.compile(r"^cgltf(_write)?\.h$", re.IGNORECASE),
 }
@@ -67,6 +68,9 @@ _TARGET_GROUPS = {
     "imgui": re.compile(r"\bimgui::"),
     "tracy": re.compile(r"\bTracy::"),
     "glm": re.compile(r"\bglm::"),
+    # Any word that starts with yyjson: the target yyjson::yyjson, but also find_package(yyjson) and the variables of
+    # the package, because only the core may even look for it (ADR 0050). my_yyjson or nexum_core_json are other words.
+    "yyjson": re.compile(r"\byyjson", re.IGNORECASE),
     "libjpeg-turbo": re.compile(r"\b(JPEG::|libjpeg-turbo::)"),
     # cgltf has no target: its folder is found with find_path and named CGLTF_INCLUDE_DIRS.
     "cgltf": re.compile(r"\bcgltf", re.IGNORECASE),
@@ -89,6 +93,8 @@ _OWNERS = {
     "tracy": ("Engine/Debug/Private/", "Engine/Debug/CMakeLists.txt"),
     "miniaudio": ("Engine/Audio/Private/", "Engine/Audio/CMakeLists.txt"),
     "glm": ("Engine/Core/Private/", "Engine/Core/Public/Nexum/Core/Math.hpp", "Engine/Core/CMakeLists.txt"),
+    # Behind the neutral reader Nexum/Core/Json.hpp, which does not show it (ADR 0050).
+    "yyjson": ("Engine/Core/Private/", "Engine/Core/CMakeLists.txt"),
     "libjpeg-turbo": (f"{_IMPORTER}/Private/Formats/Texture/", f"{_IMPORTER}/CMakeLists.txt"),
     "cgltf": (f"{_IMPORTER}/Tests/",),
 }

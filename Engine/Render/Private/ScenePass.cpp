@@ -233,7 +233,7 @@ void RecordMesh(SDL_GPURenderPass* pass, const Mesh& mesh, const Texture& textur
 }
 
 // Counts a mesh drawn, in the development build.
-void CountMesh(FrameStats& stats, const Mesh& mesh) noexcept {
+void CountMesh(PassStats& stats, const Mesh& mesh) noexcept {
     if constexpr (kFrameStatsEnabled) {
         stats.samplers += kSamplersPerMesh;
         ++stats.draws;
@@ -242,7 +242,7 @@ void CountMesh(FrameStats& stats, const Mesh& mesh) noexcept {
 }
 
 // Counts a pipeline bound, in the development build.
-void CountPipelineChange(FrameStats& stats) noexcept {
+void CountPipelineChange(PassStats& stats) noexcept {
     if constexpr (kFrameStatsEnabled) {
         ++stats.pipelineChanges;
     }
@@ -318,9 +318,9 @@ core::Result<void> ScenePass::FitDepth(TextureSize size) {
     return {};
 }
 
-core::Result<FrameStats> ScenePass::Record(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
-                                           const SceneList& list, const MeshStore& meshes,
-                                           const TextureStore& textures) const {
+core::Result<PassStats> ScenePass::Record(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
+                                          const SceneList& list, const MeshStore& meshes,
+                                          const TextureStore& textures) const {
     if (auto sent = UploadBones(m_device, commands, m_paletteUpload.get(), m_palette.get(), list.Bones());
         !sent) {
         return tl::unexpected(sent.error());
@@ -335,10 +335,10 @@ core::Result<FrameStats> ScenePass::Record(SDL_GPUCommandBuffer* commands, SDL_G
     return drawn;
 }
 
-core::Result<FrameStats> ScenePass::RecordDraws(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* commands,
-                                                const SceneList& list, const MeshStore& meshes,
-                                                const TextureStore& textures) const {
-    FrameStats stats;
+core::Result<PassStats> ScenePass::RecordDraws(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* commands,
+                                               const SceneList& list, const MeshStore& meshes,
+                                               const TextureStore& textures) const {
+    PassStats stats;
     SceneList::DrawOrder order{};
     const std::span<const MeshDraw> draws = list.Draws();
     SDL_GPUGraphicsPipeline* bound = nullptr;

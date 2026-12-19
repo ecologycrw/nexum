@@ -70,7 +70,7 @@ Perguntas abertas para a central: nenhuma
 
 ## Dados de fora (INV-12)
 
-Cada dado que a fatia lê de fora: pacote, arquivo do cache ou do computador do dev, texto digitado. Um dado que vai para uma biblioteca de terceiros é conferido pelo Nexum antes ([P-0046](../docs/PROPOSALS.md)). Se a fatia não lê nada de fora: "nenhum".
+Cada dado que a fatia lê de fora: pacote, arquivo do cache ou do computador do dev, texto digitado. Um dado que vai para uma biblioteca de terceiros é conferido pelo Nexum antes ([P-0046](../docs/PROPOSALS.md)). Se a fatia não lê nada de fora: "nenhum". O nome de cada alvo vai entre crases: quando a spec fica `concluida`, a checagem `docs` confere que ele está num `nexum_add_fuzz_target(` de um `CMakeLists.txt`, e uma célula sem crases não cita alvo.
 
 | Dado | Conferência do Nexum | Alvo de fuzzing |
 |---|---|---|
