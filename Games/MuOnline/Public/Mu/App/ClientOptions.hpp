@@ -89,6 +89,10 @@ struct ClientOptions {
     // over it, as the window shows them (CA-15 of slice 5). It comes with --authoring and --capture, and
     // without --cache, --model and --textures; the window always shows the tools.
     bool tools = false;
+    // --parts, without a value: the capture draws the puppet of the proof scene of the viewer in parts, a
+    // skeleton without meshes and the parts over its pose (CA-07 of slice 6). It comes with --authoring and
+    // --capture, and without --cache, --model, --textures and --tools.
+    bool parts = false;
 
     // True when the client goes to the world.
     [[nodiscard]] bool Online() const noexcept { return connectServer.has_value(); }
@@ -104,11 +108,11 @@ struct ClientOptions {
 // among them, come with --connect. --server-version comes with --record, and --replay without the way to the
 // world, --record and --capture. --authoring comes with --cache, but with --capture, where all three of
 // --cache, --model and --textures may be missing, or none, and without --connect, --replay and --record;
-// --cache, --model, --textures, --user-folder and --tools come with --authoring, and the names of the model
-// and of the folders of textures must make paths of the cache; --user-folder comes without --capture, and
-// --tools with --capture, without --cache, --model and --textures. The player build refuses --capture,
-// --record, --server-version, --replay, --authoring, --cache, --model, --textures, --user-folder and --tools
-// (INV-19).
+// --cache, --model, --textures, --user-folder, --tools and --parts come with --authoring, and the names of
+// the model and of the folders of textures must make paths of the cache; --user-folder comes without
+// --capture, and --tools and --parts with --capture, without --cache, --model and --textures, and not
+// together. The player build refuses --capture, --record, --server-version, --replay, --authoring, --cache,
+// --model, --textures, --user-folder, --tools and --parts (INV-19).
 [[nodiscard]] nexum::core::Result<ClientOptions>
 ParseClientOptions(std::span<const std::string_view> arguments, BuildKind build);
 

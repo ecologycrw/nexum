@@ -74,8 +74,8 @@ constexpr int kFailure = 1;
         .vfs = std::move(*cache), .name = *options.model, .textureFolders = options.textureFolders};
 }
 
-// Captures the model of `source`, or, without a source, the proof scene of the viewer with its tools
-// (--tools), which makes its own source.
+// Captures the model of `source`, or, without a source, the proof scene of the viewer in parts (--parts) or
+// with its tools (--tools), which make their own sources.
 [[nodiscard]] core::Result<void> CaptureViewerToFile(const ClientOptions& options,
                                                      const viewer::CaptureSource* source,
                                                      nexum::debug::Logger& log) {
@@ -90,6 +90,7 @@ constexpr int kFailure = 1;
         return tl::unexpected(device.error());
     }
     auto image = source != nullptr ? viewer::CaptureModel(*device, *source, log)
+                 : options.parts   ? viewer::CaptureProofSceneInParts(*device, log)
                                    : viewer::CaptureProofSceneWithTools(*device, log);
     if (!image) {
         return tl::unexpected(image.error());
@@ -101,6 +102,9 @@ constexpr int kFailure = 1;
 [[nodiscard]] std::string WhatIsCaptured(const ClientOptions& options) {
     if (options.model) {
         return "the model " + *options.model;
+    }
+    if (options.parts) {
+        return "the proof scene of the model viewer in parts";
     }
     return options.tools ? "the proof scene of the model viewer with its tools"
                          : "the proof scene of the model viewer";
@@ -121,9 +125,9 @@ int RunViewerCapture(const ClientOptions& options, nexum::debug::Logger& log) {
     NEXUM_ASSERT(options.authoring && options.capturePath.has_value());
     const std::string what = WhatIsCaptured(options);
     // The cache is opened, and the model found, before the video starts: a model that is not there ends the
-    // client without starting the GPU. The capture with the tools makes its own proof scene.
+    // client without starting the GPU. The captures in parts and with the tools make their own proof scenes.
     std::optional<viewer::CaptureSource> source;
-    if (!options.tools) {
+    if (!options.tools && !options.parts) {
         auto found = SourceOfCapture(options, log);
         if (!found) {
             log.Error(kClient, found.error().message);

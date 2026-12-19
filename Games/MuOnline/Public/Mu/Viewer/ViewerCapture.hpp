@@ -17,13 +17,23 @@
 // Since slice 5, MuClient --capture FILE --authoring --tools draws the proof scene with the tools of the
 // viewer over it (Mu/Viewer/ViewerTools.hpp), as the window shows them, in 1024 × 768 pixels (CA-15 of slice
 // 5).
+//
+// Since slice 6, MuClient --capture FILE --authoring --parts draws the same puppet in parts (CA-07 of slice
+// 6, its spec, "Prova visual"): a skeleton without meshes, with the bones and the clip of the puppet, and
+// three parts, each one mesh of the puppet with the same bones and a clip of 1 key of another pose, which the
+// viewer never uses. The viewer opens it as the body of a monster over the skeleton, as the Skeleton is
+// (ModelViewer::OpenMonster), of the look level 0 and without a glow mesh, whose light is the one of a loose
+// model (mu::assets::kViewerBodyLight), so its capture draws the pixels of the whole puppet.
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <string>
 #include <string_view>
 #include <vector>
 
+#include "Mu/Characters/CharactersData.hpp"
 #include "Mu/Viewer/ModelViewer.hpp"
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Core/Image.hpp"
@@ -51,6 +61,14 @@ inline constexpr nexum::time::Seconds kCaptureLoadingPatience{60.0};
 // The name of the puppet of the proof scene, as the log and the title give it.
 inline constexpr std::string_view kProofPuppetName = "proof/puppet";
 
+// The puppet in parts (CA-07 of slice 6): the skeleton without meshes, the model of the player of its data;
+// the parts, in the order the meshes of the whole puppet come and the viewer draws them, the body, the arm
+// and the glow; and the name of the monster whose body they are, as the log gives it.
+inline constexpr std::string_view kProofBonesName = "proof/puppet_bones";
+inline constexpr std::array<std::string_view, 3> kProofPartNames{"proof/puppet_body", "proof/puppet_arm",
+                                                                 "proof/puppet_glow"};
+inline constexpr std::string_view kProofPartsName = "Proof Puppet in Parts";
+
 // A model to capture: the VFS that has it, its name, which gives its path in the VFS as --model does
 // (mu::assets::ModelPathOf), and the folders of textures where the textures of its materials are looked for,
 // in their order, as ModelViewer::Start takes them: empty, the folder of the model.
@@ -64,6 +82,24 @@ struct CaptureSource {
 // importer would write them to the cache. Refuses only when a file of the puppet cannot be written or
 // mounted, which would be an error of the code.
 [[nodiscard]] nexum::core::Result<CaptureSource> ProofSceneSource();
+
+// The puppet in parts, to open as a monster: the VFS that holds it, and the data of the characters that make
+// it the body of a monster.
+struct PartsSource {
+    std::unique_ptr<nexum::assets::Vfs> vfs;
+    // The skeleton (kProofBonesName) is the model of the player, with its textures in the folder of the
+    // puppet, and the only monster is kProofPartsName, of the look level 0, without a glow mesh, whose body
+    // is the parts of kProofPartNames, in their order, with their textures in the folder of the puppet. Only
+    // what opens the figure is filled.
+    characters::CharactersData data;
+    // The place of the monster in data.monsters.
+    std::size_t monster = 0;
+};
+
+// The proof scene of the viewer in parts: a VFS that holds, in memory, the skeleton, the three parts and the
+// three textures of the puppet, as the importer would write them to the cache, and the data that open them.
+// Refuses only when a file cannot be written or mounted, which would be an error of the code.
+[[nodiscard]] nexum::core::Result<PartsSource> ProofScenePartsSource();
 
 // Brings a viewer whose model is already shown, and that has run no tick, to what a capture draws: 2 frames
 // of 200 ms run 5 ticks each, and 20 ms more is half a tick. Refuses what Frame refuses.
@@ -86,5 +122,14 @@ CaptureModel(nexum::render::GpuDevice& device, const CaptureSource& source, nexu
 // what CaptureModel refuses, and a frame of the tools that cannot fill its overlay.
 [[nodiscard]] nexum::core::Result<nexum::core::Image>
 CaptureProofSceneWithTools(nexum::render::GpuDevice& device, nexum::debug::Logger& log);
+
+// Draws the proof scene of the viewer in parts (ProofScenePartsSource) as CaptureModel does, in kCaptureSize:
+// the viewer opens the monster of the source (ModelViewer::OpenMonster), which loads the skeleton and then
+// the parts, one after the other, checks that each part fits the skeleton, and draws the meshes of the parts
+// with the pose of the skeleton, at tick 10 with α 0.5, with the camera it starts with (CA-07 of slice 6).
+// Writes to the log what the viewer writes, and then the meshes and the triangles drawn. Refuses what
+// CaptureModel refuses, and a part that does not fit the skeleton.
+[[nodiscard]] nexum::core::Result<nexum::core::Image>
+CaptureProofSceneInParts(nexum::render::GpuDevice& device, nexum::debug::Logger& log);
 
 } // namespace mu::viewer

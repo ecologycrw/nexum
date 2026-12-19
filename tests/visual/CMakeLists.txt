@@ -1,12 +1,17 @@
 # The visual proof of the slices (docs/VISUAL.md). The approved images live in approved/, a "trava": only an image
 # the owner approved goes there. MuClient --capture and visualproof exist only in the development build.
 #
-# visual_proof_add_scene(name approved_file tolerance [PIXELS_BEYOND count] [ARGUMENTS arguments...]) captures the
-# proof scene with MuClient --capture and the arguments, and compares it with the approved image: no channel of a
-# pixel farther than the tolerance, but in at most PIXELS_BEYOND pixels (0 without it). The capture stays in the
-# build folder, for the AI and the reviewer to open.
+# visual_proof_add_scene(name approved_file tolerance [CAPTURE file] [PIXELS_BEYOND count] [ARGUMENTS arguments...])
+# captures the proof scene with MuClient --capture and the arguments, and compares it with the approved image: no
+# channel of a pixel farther than the tolerance, but in at most PIXELS_BEYOND pixels (0 without it). The capture
+# stays in the build folder, for the AI and the reviewer to open, named CAPTURE, or as the approved image without
+# it: a scene compared with the approved image of another one needs a name of its own, so neither capture takes the
+# place of the other.
 function(visual_proof_add_scene name approved tolerance)
-    cmake_parse_arguments(PARSE_ARGV 3 scene "" "PIXELS_BEYOND" "ARGUMENTS")
+    cmake_parse_arguments(PARSE_ARGV 3 scene "" "CAPTURE;PIXELS_BEYOND" "ARGUMENTS")
+    if(NOT DEFINED scene_CAPTURE)
+        set(scene_CAPTURE "${approved}")
+    endif()
     if(NOT DEFINED scene_PIXELS_BEYOND)
         set(scene_PIXELS_BEYOND 0)
     endif()
@@ -17,7 +22,7 @@ function(visual_proof_add_scene name approved tolerance)
             -DCLIENT=$<TARGET_FILE:MuClient>
             "-DCLIENT_ARGUMENTS=${joined_arguments}"
             -DVISUALPROOF=$<TARGET_FILE:visualproof>
-            "-DCAPTURE=${CMAKE_CURRENT_BINARY_DIR}/${approved}"
+            "-DCAPTURE=${CMAKE_CURRENT_BINARY_DIR}/${scene_CAPTURE}"
             "-DAPPROVED=${CMAKE_CURRENT_SOURCE_DIR}/approved/${approved}"
             -DTOLERANCE=${tolerance}
             -DPIXELS_BEYOND=${scene_PIXELS_BEYOND}
@@ -41,4 +46,10 @@ if(NEXUM_AUTHORING)
     # llvmpipe gave 1 pixel at the edge of the glow of the hand another color.
     visual_proof_add_scene(visual_proof_0005_authoring_shell 0005-authoring-shell.png 1 PIXELS_BEYOND 5
         ARGUMENTS --authoring --tools)
+    # [0006-CA-07]
+    # CA-07 of specs/0006-classes-e-monstros/spec.md: the puppet of slice 4 in parts, a skeleton without meshes and
+    # the parts over its pose, opened as the body of a monster of the look level 0, draws the pixels of the approved
+    # image of slice 4, with its tolerance; no new image.
+    visual_proof_add_scene(visual_proof_0006_puppet_parts 0004-model-viewer.png 1 CAPTURE 0006-puppet-parts.png
+        PIXELS_BEYOND 5 ARGUMENTS --authoring --parts)
 endif()

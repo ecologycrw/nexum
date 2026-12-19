@@ -391,6 +391,22 @@ if(NEXUM_AUTHORING)
     muclient_add_run_test(muclient_capture_with_the_tools_comes_without_a_model
         "--capture;${capture_viewer_dir}/tools-model.png;--authoring;--tools;--cache;${viewer_cache};--model;test/model" 2
         "--tools draws the proof scene of the viewer, a model of its own, so it comes without --cache;Usage: MuClient")
+    # [0006-CA-07]
+    # With --parts, the capture draws the puppet of the proof scene in parts, without a cache: the skeleton without
+    # meshes and then the three parts, opened as the body of a monster, with their textures in the folder of the
+    # data. The visual proof of tests/visual compares it with the approved image of slice 4.
+    set(capture_parts_patterns
+        "viewer: loaded the monster Proof Puppet in Parts in [0-9]+ ms: 3 of 3 meshes of its 3 parts drawn, 3 textures, 1 clips of the model proof/puppet_bones"
+        "viewer: the capture of the monster Proof Puppet in Parts drew 3 meshes with 26 triangles, at tick 10 with alpha 0\\.5"
+        "client: wrote the proof scene of the model viewer in parts to .*viewer-parts\\.png")
+    muclient_add_run_test(muclient_captures_the_proof_scene_in_parts
+        "--capture;${capture_viewer_dir}/viewer-parts.png;--authoring;--parts" 0 "${capture_parts_patterns}"
+        ABSENT "[error];checkerboard")
+    muclient_add_run_test(muclient_parts_come_with_a_capture "--authoring;--cache;${viewer_cache};--parts" 2
+        "--parts draws the proof scene of the viewer in parts in a capture, so it comes with --capture;Usage: MuClient")
+    muclient_add_run_test(muclient_capture_in_parts_comes_without_the_tools
+        "--capture;${capture_viewer_dir}/parts-tools.png;--authoring;--parts;--tools" 2
+        "--parts draws the proof scene of the viewer in parts, a model of its own without the tools, so it comes without --tools;Usage: MuClient")
     # The folder "missing" never exists.
     muclient_add_run_test(muclient_reports_a_capture_of_the_viewer_it_cannot_write
         "--capture;${capture_viewer_dir}/missing/viewer-proof.png;--authoring" 1
@@ -423,7 +439,7 @@ if(NEXUM_AUTHORING)
             ABSENT "Password of the account")
     endforeach()
 else()
-    foreach(option IN ITEMS authoring cache model textures user-folder tools)
+    foreach(option IN ITEMS authoring cache model textures user-folder tools parts)
         muclient_add_run_test(muclient_player_build_refuses_${option} "--${option};test/model" 2
             "--${option} exists only in the development build;Usage: MuClient")
     endforeach()
