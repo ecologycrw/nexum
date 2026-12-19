@@ -44,6 +44,16 @@ namespace mu::app {
 [[nodiscard]] nexum::core::Result<std::unique_ptr<nexum::assets::Vfs>>
 OpenViewerCache(const ClientOptions& options, nexum::debug::Logger& log);
 
+// Mounts the folder data next to the program in `vfs`, under the cache that `vfs` may have, and reads the
+// data of the characters from it (Mu/Viewer/CharactersFile.hpp), before the first frame (INV-06): the window
+// reads them into the VFS of its cache, and the capture with the tools into a VFS of its own (CA-13 of slice
+// 6). Writes to the log how many actions, classes, monster models and monsters the data have, or, as a
+// warning, why there are none. Returns the data, or why there are none, for the panels Characters and
+// Monsters: a folder of the program that the system cannot give, a folder data that cannot be opened or
+// mounted, and the refusals of ReadCharactersFile.
+[[nodiscard]] nexum::core::Result<characters::CharactersData> ReadDataOfCharacters(nexum::assets::Vfs& vfs,
+                                                                                   nexum::debug::Logger& log);
+
 // What the viewer needs to draw into its window, in the order it starts: the GPU before the window, as in the
 // foundation screen (FoundationApp.hpp). It stops in the reverse order: the window target and the stores
 // before the window, the device before the video system, and the route of the SDL messages last.

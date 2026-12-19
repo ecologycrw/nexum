@@ -33,9 +33,11 @@ inline constexpr std::string_view kAnimationKindTitle = "Animação";
 class AnimationsPanel final : public nexum::authoring::Panel {
 public:
     // The panel in the shell: its fixed name, which keeps it in the arrangement, its line in the Tools menu,
-    // and the left side of the default arrangement, in a tab beside the panel Models.
+    // and the lower left side of the default arrangement, under the tabs of the panels Models, Characters and
+    // Monsters, so the states of a figure show with the list it came from and with the panel Controls (CA-13
+    // of slice 6).
     static constexpr nexum::authoring::PanelEntry kEntry{
-        .name = "Animations", .title = "Animações", .side = nexum::authoring::PanelSide::Left};
+        .name = "Animations", .title = "Animações", .side = nexum::authoring::PanelSide::LowerLeft};
 
     // `viewer` and `choice` must outlive the panel. `animationKind` is the kind of a clip in the shell whose
     // choice is `choice`, and the value of a clip chosen is its number in the model, counted from 0.

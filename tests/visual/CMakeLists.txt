@@ -40,11 +40,13 @@ if(NEXUM_AUTHORING)
     # camera the viewer starts with. llvmpipe gave 5 pixels another texel where two texels meet.
     visual_proof_add_scene(visual_proof_0004_model_viewer 0004-model-viewer.png 1 PIXELS_BEYOND 5
         ARGUMENTS --authoring)
-    # [0005-CA-15]
+    # [0005-CA-15] [0006-CA-13]
     # CA-15 of specs/0005-imgui/spec.md: the same puppet with the tools of the viewer over it, in 1024 x 768, in the
     # default arrangement and framed in the center that the panels leave free (the decision of the owner in T24).
-    # llvmpipe gave 1 pixel at the edge of the glow of the hand another color.
-    visual_proof_add_scene(visual_proof_0005_authoring_shell 0005-authoring-shell.png 1 PIXELS_BEYOND 5
+    # llvmpipe gave 1 pixel at the edge of the glow of the hand another color. CA-13 of
+    # specs/0006-classes-e-monstros/spec.md: since slice 6, with the panels Characters and Monsters in tabs beside
+    # Models, so this scene takes the place of the one of slice 5, with the image the owner approves.
+    visual_proof_add_scene(visual_proof_0006_authoring_shell 0006-authoring-shell.png 1 PIXELS_BEYOND 5
         ARGUMENTS --authoring --tools)
     # [0006-CA-07]
     # CA-07 of specs/0006-classes-e-monstros/spec.md: the puppet of slice 4 in parts, a skeleton without meshes and

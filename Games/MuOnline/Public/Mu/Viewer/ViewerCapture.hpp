@@ -16,7 +16,8 @@
 //
 // Since slice 5, MuClient --capture FILE --authoring --tools draws the proof scene with the tools of the
 // viewer over it (Mu/Viewer/ViewerTools.hpp), as the window shows them, in 1024 × 768 pixels (CA-15 of slice
-// 5).
+// 5); since slice 6, in 1280 × 768, with the panels Characters and Monsters, and the data file of the
+// characters read as the window reads it (CA-13 of slice 6).
 //
 // Since slice 6, MuClient --capture FILE --authoring --parts draws the same puppet in parts (CA-07 of slice
 // 6, its spec, "Prova visual"): a skeleton without meshes, with the bones and the clip of the puppet, and
@@ -49,8 +50,9 @@ namespace mu::viewer {
 // The size of a capture of the viewer without its tools.
 inline constexpr nexum::render::TargetSize kCaptureSize{.width = 640, .height = 480};
 // The size of the capture of the proof scene with the tools, where every control of the panel Controls fits
-// under the scene in the default arrangement.
-inline constexpr nexum::render::TargetSize kToolsCaptureSize{.width = 1024, .height = 768};
+// under the scene in the default arrangement, and, since slice 6, the titles of the three tabs of the left
+// side fit beside a center wide enough for the arm of the puppet (CA-13 of slice 6).
+inline constexpr nexum::render::TargetSize kToolsCaptureSize{.width = 1280, .height = 768};
 
 // The tick a capture draws, and how far it is from it to the next one.
 inline constexpr std::uint64_t kCaptureTick = 10;
@@ -116,15 +118,19 @@ struct PartsSource {
 CaptureModel(nexum::render::GpuDevice& device, const CaptureSource& source, nexum::debug::Logger& log);
 
 // Draws the proof scene of the viewer (ProofSceneSource) as CaptureModel does, in kToolsCaptureSize, with the
-// tools of the viewer over the scene, as the window shows them in the default arrangement (CA-15 of slice 5):
-// the tools have no cache, so the panel Models says that none is open, and the puppet is chosen for the
-// Inspector, though it is in no list (ViewerTools::ChooseModelOfViewer). Each frame runs the tools and then
-// the viewer, as the window does; before the frames of RunToTheCapture, the tools draw a few frames without
-// ticks, which lay their panels out. The frames of the tools have no wall time either, and no pointer, so the
-// image is always the same. Writes to the log what CaptureModel writes, with the draws of the tools. Refuses
-// what CaptureModel refuses, and a frame of the tools that cannot fill its overlay.
+// tools of the viewer over the scene, as the window shows them in the default arrangement (CA-15 of slice 5),
+// with the data of the characters `characters`, or why there are none, as the window reads them: the tools
+// have no cache, so the panels Models, Characters and Monsters say that none is open, whatever the data
+// (CA-13 of slice 6), and the puppet is chosen for the Inspector, though it is in no list
+// (ViewerTools::ChooseModelOfViewer). Each frame runs the tools and then the viewer, as the window does;
+// before the frames of RunToTheCapture, the tools draw a few frames without ticks, which lay their panels
+// out. The frames of the tools have no wall time either, and no pointer, so the image is always the same.
+// Writes to the log what CaptureModel writes, with the draws of the tools. Refuses what CaptureModel refuses,
+// and a frame of the tools that cannot fill its overlay.
 [[nodiscard]] nexum::core::Result<nexum::core::Image>
-CaptureProofSceneWithTools(nexum::render::GpuDevice& device, nexum::debug::Logger& log);
+CaptureProofSceneWithTools(nexum::render::GpuDevice& device,
+                           const nexum::core::Result<characters::CharactersData>& characters,
+                           nexum::debug::Logger& log);
 
 // Draws the proof scene of the viewer in parts (ProofScenePartsSource) as CaptureModel does, in kCaptureSize:
 // the viewer opens the monster of the source (ModelViewer::OpenMonster), which loads the skeleton and then

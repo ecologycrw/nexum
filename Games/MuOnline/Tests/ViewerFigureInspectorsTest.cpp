@@ -67,7 +67,8 @@ constexpr nexum::platform::PixelSize kShellTarget{.width = 1024, .height = 768};
 constexpr FormPlace kPlain{.characterClass = 0, .form = 0};
 constexpr FormPlace kStray{.characterClass = 0, .form = 1};
 
-// The windows of the panels on the left, by their fixed names, as ImGui finds them (ToolShell.hpp).
+// The windows of the panels on the left, by their fixed names, as ImGui finds them (ToolShell.hpp). Since
+// T27, the panel Animations is under the tabs of the others, so showing it only gives it the focus.
 constexpr const char* kCharactersWindow = "###Characters";
 constexpr const char* kMonstersWindow = "###Monsters";
 constexpr const char* kAnimationsWindow = "###Animations";

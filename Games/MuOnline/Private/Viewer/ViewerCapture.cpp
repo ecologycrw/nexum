@@ -67,12 +67,13 @@ struct CaptureParts {
 };
 
 // Starts the stores, the workers, the loader and the viewer of a capture of the models of `vfs`, whose
-// textures the viewer looks for in `textureFolders`, as ModelViewer::Start takes them, and, `withTools`, the
-// tools of the viewer, without a cache and without the data of the characters, as in slice 5, so without the
-// panels Characters and Monsters, with room in the store for the textures of ImGui.
+// textures the viewer looks for in `textureFolders`, as ModelViewer::Start takes them, and, with `toolsData`,
+// the tools of the viewer, without a cache and with those data of the characters, with room in the store for
+// the textures of ImGui; null for a capture without the tools.
 [[nodiscard]] core::Result<std::unique_ptr<CaptureParts>>
 StartParts(render::GpuDevice& device, nexum::assets::Vfs& vfs, const std::vector<std::string>& textureFolders,
-           bool withTools, nexum::debug::Logger& log) {
+           const core::Result<characters::CharactersData>* toolsData, nexum::debug::Logger& log) {
+    const bool withTools = toolsData != nullptr;
     auto meshes = render::MeshStore::Create(device, kMeshCapacity);
     if (!meshes) {
         return tl::unexpected(meshes.error());
@@ -100,7 +101,7 @@ StartParts(render::GpuDevice& device, nexum::assets::Vfs& vfs, const std::vector
         std::make_unique<nexum::assets::ModelLoader>(*parts->workers, vfs, parts->meshes, parts->textures);
     parts->viewer = ModelViewer::Start(*parts->workers, *parts->loader, textureFolders, log, kNoTime);
     if (withTools) {
-        parts->tools = std::make_unique<ViewerTools>(*parts->viewer, *parts->workers, nullptr, nullptr,
+        parts->tools = std::make_unique<ViewerTools>(*parts->viewer, *parts->workers, nullptr, *toolsData,
                                                      parts->textures, log);
     }
     return parts;
@@ -215,11 +216,13 @@ StartParts(render::GpuDevice& device, nexum::assets::Vfs& vfs, const std::vector
     return target->ReadImage();
 }
 
-// The capture of the model of `source`, with the tools when `withTools`.
+// The capture of the model of `source`, with the tools and the data of the characters `toolsData`, or without
+// the tools when it is null.
 [[nodiscard]] core::Result<core::Image> Capture(render::GpuDevice& device, const CaptureSource& source,
-                                                bool withTools, nexum::debug::Logger& log) {
+                                                const core::Result<characters::CharactersData>* toolsData,
+                                                nexum::debug::Logger& log) {
     NEXUM_ASSERT(source.vfs != nullptr);
-    auto parts = StartParts(device, *source.vfs, source.textureFolders, withTools, log);
+    auto parts = StartParts(device, *source.vfs, source.textureFolders, toolsData, log);
     if (!parts) {
         return tl::unexpected(parts.error());
     }
@@ -241,15 +244,18 @@ core::Result<void> RunToTheCapture(ModelViewer& viewer) {
 
 core::Result<core::Image> CaptureModel(render::GpuDevice& device, const CaptureSource& source,
                                        nexum::debug::Logger& log) {
-    return Capture(device, source, false, log);
+    return Capture(device, source, nullptr, log);
 }
 
-core::Result<core::Image> CaptureProofSceneWithTools(render::GpuDevice& device, nexum::debug::Logger& log) {
+core::Result<core::Image>
+CaptureProofSceneWithTools(render::GpuDevice& device,
+                           const core::Result<characters::CharactersData>& characters,
+                           nexum::debug::Logger& log) {
     auto source = ProofSceneSource();
     if (!source) {
         return tl::unexpected(source.error());
     }
-    return Capture(device, *source, true, log);
+    return Capture(device, *source, &characters, log);
 }
 
 core::Result<core::Image> CaptureProofSceneInParts(render::GpuDevice& device, nexum::debug::Logger& log) {
@@ -259,7 +265,7 @@ core::Result<core::Image> CaptureProofSceneInParts(render::GpuDevice& device, ne
     }
     // The textures of each model are looked for in the folders that the data give, and not in those of the
     // viewer.
-    auto parts = StartParts(device, *source->vfs, {}, false, log);
+    auto parts = StartParts(device, *source->vfs, {}, nullptr, log);
     if (!parts) {
         return tl::unexpected(parts.error());
     }

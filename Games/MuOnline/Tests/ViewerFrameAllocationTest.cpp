@@ -3,8 +3,9 @@
 // the frames are drawn without a window. Since slice 5, the window of MuClient gets its title once, before
 // the first frame, so the frames do not give SDL a title to copy (CA-13 of slice 5).
 // CA-14 of slice 5: the frames of MuClient in the authoring mode, with the tools of the viewer over its scene
-// (ViewerTools.hpp), their four panels open and the model playing, ask for no memory either, counting also
-// what ImGui asks for, which goes through new (Engine/Authoring).
+// (ViewerTools.hpp), their panels open and the model playing, ask for no memory either, counting also what
+// ImGui asks for, which goes through new (Engine/Authoring); since slice 6, the tools always have the panels
+// Characters and Monsters, with the data of the characters (CA-13 of slice 6).
 // CA-12 of slice 6: nor do they with the data of the characters, the six panels of the tools open, and a
 // character of 5 parts, or a monster with a glowing mesh, opened by its panel and playing its states, which
 // the panels Animations and Controls show and the Inspector shows with the figure and with a state.
@@ -258,16 +259,15 @@ using platform::EventKind;
 using Control = ControlsPanel::Control;
 
 // The size of the window of the scene of proof of slice 5. In the default arrangement of the tools, Models,
-// Characters, Monsters and Animations are in tabs on the left, the Inspector is on the right and Controls at
-// the bottom, and the middle of the scene stays free: the pointer there reaches the viewer
+// Characters and Monsters are in tabs on the left, Animations under them, the Inspector is on the right and
+// Controls at the bottom, and the middle of the scene stays free: the pointer there reaches the viewer
 // (ViewerToolsTest.cpp).
 constexpr platform::PixelSize kWindow{.width = 1024, .height = 768};
 constexpr nexum::render::TargetSize kWindowTarget{.width = kWindow.width, .height = kWindow.height};
 constexpr core::Vec2 kOverScene{512.0F, 260.0F};
 
 // The panels of the tools, by the end of the names of their windows: the shell names the window of a panel
-// with its text and, after ###, its fixed name (ToolShell.hpp). The tools have the panels Characters and
-// Monsters only when they are made with the data of the characters.
+// with its text and, after ###, its fixed name (ToolShell.hpp).
 constexpr std::size_t kPanelCount = 6;
 constexpr std::array<const char*, kPanelCount> kPanelWindows{"###Inspector", "###Models",     "###Characters",
                                                              "###Monsters",  "###Animations", "###Controls"};
@@ -277,9 +277,6 @@ constexpr std::size_t kCharactersPanel = 2;
 constexpr std::size_t kMonstersPanel = 3;
 constexpr std::size_t kAnimationsPanel = 4;
 constexpr std::size_t kControlsPanel = 5;
-// The four panels of the tools without the data of the characters, as in slice 5.
-constexpr std::array<std::size_t, 4> kPanelsWithoutData{kInspectorPanel, kModelsPanel, kAnimationsPanel,
-                                                        kControlsPanel};
 
 // The frames between two acts of the person. ImGui takes the events at the start of its next frame, and a
 // change of the pointer and one of a button in frames of their own (the notes of T12 of slice 5).
@@ -384,18 +381,19 @@ void AddControlClick(std::vector<Act>& acts, Control control) {
 
 // What the person does with the panels: the pointer on the line of the texture of the model in the Inspector,
 // which shows its small image, and away from it; the light switched off and on, and the end of the clip
-// switched to the stop and back, with clicks on the panel Controls; the tab Animations, where the second clip
-// is chosen, which the Inspector shows, and then the first; and the tab Models, where the model is chosen,
-// which the Inspector shows again.
+// switched to the stop and back, with clicks on the panel Controls; in the panel Animations, the second clip
+// chosen, which the Inspector shows, and then the first; the tabs Characters and Monsters, only seen; and the
+// tab Models, where the model is chosen, which the Inspector shows again.
 void AddPanels(std::vector<Act>& acts, core::Vec2 textureLine) {
     acts.push_back(EventAct(viewer_shell::PointerAt(textureLine)));
     acts.push_back(EventAct(viewer_shell::PointerAt(kOverScene)));
     for (const Control control : {Control::Light, Control::Light, Control::StopAtEnd, Control::Repeat}) {
         AddControlClick(acts, control);
     }
-    acts.push_back(TabAct(kPanelWindows[kAnimationsPanel]));
     acts.push_back(ChoiceAct(ActKind::ChooseClip, 1));
     acts.push_back(ChoiceAct(ActKind::ChooseClip, 0));
+    acts.push_back(TabAct(kPanelWindows[kCharactersPanel]));
+    acts.push_back(TabAct(kPanelWindows[kMonstersPanel]));
     acts.push_back(TabAct(kPanelWindows[kModelsPanel]));
     acts.push_back(ChoiceAct(ActKind::ChooseModel, 0));
 }
@@ -416,7 +414,7 @@ struct FigureOfFrames {
 // What the person does with the panels and a figure: the pointer on the line of the first texture of the
 // figure in the Inspector, which shows its small image, and away from it; the light switched off and on, the
 // end switched to the stop and back, by hand, and the speed and the end back to those of the game, with
-// clicks on the panel Controls; the tab Animations, where the death is chosen, which the Inspector shows, and
+// clicks on the panel Controls; in the panel Animations, the death chosen, which the Inspector shows, and
 // then the idle, the first state, which the figure started with; the tabs Models and of the other panel of
 // the figures, only seen; and the tab of the panel of the figure, where it is chosen again, which the
 // Inspector shows again.
@@ -427,7 +425,6 @@ void AddFigurePanels(std::vector<Act>& acts, core::Vec2 textureLine, const Figur
          {Control::Light, Control::Light, Control::StopAtEnd, Control::Repeat, Control::BackToGame}) {
         AddControlClick(acts, control);
     }
-    acts.push_back(TabAct(kPanelWindows[kAnimationsPanel]));
     acts.push_back(ChoiceAct(ActKind::ChooseState, figure.death));
     acts.push_back(ChoiceAct(ActKind::ChooseState, 0));
     acts.push_back(TabAct(kPanelWindows[kModelsPanel]));
@@ -519,7 +516,7 @@ public:
     [[nodiscard]] int RoundFrames() const noexcept { return static_cast<int>(m_acts.size()) * kActPeriod; }
 
     // Does `act` now, and returns whether it went as the person expects: an event that does not close the
-    // viewer, at a control that the panel Controls drew, or a choice in a panel that the tools have.
+    // viewer, at a control that the panel Controls drew, or a choice in a panel.
     [[nodiscard]] bool Do(const Act& act) {
         switch (act.kind) {
         case ActKind::Event:
@@ -531,16 +528,10 @@ public:
             m_tools->Models().Choose(act.number);
             return true;
         case ActKind::ChooseCharacter:
-            if (m_tools->Characters() == nullptr) {
-                return false;
-            }
-            m_tools->Characters()->Choose(act.form);
+            m_tools->Characters().Choose(act.form);
             return true;
         case ActKind::ChooseMonster:
-            if (m_tools->Monsters() == nullptr) {
-                return false;
-            }
-            m_tools->Monsters()->Choose(act.number);
+            m_tools->Monsters().Choose(act.number);
             return true;
         case ActKind::ChooseClip:
             m_tools->Animations().Choose(act.number);
@@ -767,8 +758,8 @@ void CheckFigureFrames(const Measured& measured, const ToolsFrames& loop, Viewer
     CHECK(loop.FramesByHand() > 0);
     CHECK(loop.FramesByHand() < kMeasuredFrames);
     CHECK(loop.MostPipelines() == 3);
-    // Of the tools: the six panels open, the Inspector and Controls drawn in each frame, Models, Characters,
-    // Monsters and Animations, in tabs, each in some of them, the Inspector with the figure and with a state,
+    // Of the tools: the six panels open, the Inspector, Animations and Controls drawn in each frame, Models,
+    // Characters and Monsters, in tabs, each in some of them, the Inspector with the figure and with a state,
     // and the small image of a texture of the figure.
     for (std::size_t panel = 0; panel < kPanelCount; ++panel) {
         const std::string_view window = kPanelWindows.at(panel);
@@ -777,9 +768,10 @@ void CheckFigureFrames(const Measured& measured, const ToolsFrames& loop, Viewer
         CHECK(loop.FramesWithPanel(panel) > 0);
     }
     CHECK(loop.FramesWithPanel(kInspectorPanel) == kMeasuredFrames);
+    CHECK(loop.FramesWithPanel(kAnimationsPanel) == kMeasuredFrames);
     CHECK(loop.FramesWithPanel(kControlsPanel) == kMeasuredFrames);
     CHECK(loop.FramesWithPanel(kModelsPanel) + loop.FramesWithPanel(kCharactersPanel) +
-              loop.FramesWithPanel(kMonstersPanel) + loop.FramesWithPanel(kAnimationsPanel) ==
+              loop.FramesWithPanel(kMonstersPanel) ==
           kMeasuredFrames);
     CHECK(loop.FramesInspectingClip() > 0);
     CHECK(loop.FramesInspectingClip() < kMeasuredFrames);
@@ -797,10 +789,8 @@ void MeasureFigure(const FigureOfFrames& figure) {
     REQUIRE_MESSAGE(target.has_value(), (target ? "" : target.error().message));
     // The data of the panels outlive the tools, which go before the setup.
     const core::Result<CharactersData> data = viewer_test_cache::TestCharactersData();
-    auto tools = std::make_unique<ViewerTools>(*setup->viewer, *setup->workers, &setup->vfs, &data,
+    auto tools = std::make_unique<ViewerTools>(*setup->viewer, *setup->workers, &setup->vfs, data,
                                                setup->textures, setup->log);
-    REQUIRE(tools->Characters() != nullptr);
-    REQUIRE(tools->Monsters() != nullptr);
     ToolsFrames loop(*setup, *tools, *target, figure.drawnMeshes);
     REQUIRE(loop.Do(figure.choice));
     loop.WaitForTheModelAndTheList();
@@ -820,15 +810,17 @@ void MeasureFigure(const FigureOfFrames& figure) {
 } // namespace
 
 TEST_CASE("[0005-CA-14] after two rounds of the person as warm-up, 1000 frames of the viewer with the "
-          "tools, their four panels open and a model playing, ask for no memory") {
+          "tools, their six panels open and a model playing, ask for no memory") {
     REQUIRE(frame_allocations::CountsSdlRequests());
     auto setup =
         viewer_setup::MakeSetupOf<CountingLogSink>(ToolsCacheFiles(), std::chrono::milliseconds{0}, {});
     auto target = nexum::render::OffscreenTarget::Create(setup->device, kWindowTarget);
     REQUIRE_MESSAGE(target.has_value(), (target ? "" : target.error().message));
-    // The tools point to the viewer and give their textures back to its store, so they go before the setup.
-    // Without the data of the characters, they have the four panels of slice 5.
-    auto tools = std::make_unique<ViewerTools>(*setup->viewer, *setup->workers, &setup->vfs, nullptr,
+    // The tools point to the viewer and give their textures back to its store, so they go before the setup,
+    // and the data of their panels outlive them. The cache of these frames has none of the figures of the
+    // data, which the panels Characters and Monsters only list.
+    const core::Result<CharactersData> data = viewer_test_cache::TestCharactersData();
+    auto tools = std::make_unique<ViewerTools>(*setup->viewer, *setup->workers, &setup->vfs, data,
                                                setup->textures, setup->log);
     const auto opened = setup->viewer->Open(viewer_setup::kModelName);
     REQUIRE_MESSAGE(opened.has_value(), (opened ? "" : opened.error().message));
@@ -863,21 +855,21 @@ TEST_CASE("[0005-CA-14] after two rounds of the person as warm-up, 1000 frames o
     CHECK(loop.FramesThatMoved() > kMeasuredFrames / 4);
     CHECK(loop.ShowedClips(3));
     CHECK(loop.MostPipelines() == 3);
-    // And through every part of the tools: the four panels open, the Inspector and Controls drawn in each
-    // frame, Models and Animations, in tabs, each in some of them, the Inspector with the model and with a
-    // clip, and the small image of the texture. The tools without the data have no panels Characters and
-    // Monsters.
-    for (const std::size_t panel : kPanelsWithoutData) {
+    // And through every part of the tools: the six panels open, the Inspector, Animations and Controls drawn
+    // in each frame, Models, Characters and Monsters, in tabs, each in some of them, the Inspector with the
+    // model and with a clip, and the small image of the texture.
+    for (std::size_t panel = 0; panel < kPanelCount; ++panel) {
         const std::string_view window = kPanelWindows.at(panel);
         CAPTURE(window);
         CHECK(tools->Shell().IsPanelOpen(window.substr(3)));
         CHECK(loop.FramesWithPanel(panel) > 0);
     }
-    CHECK(loop.FramesWithPanel(kCharactersPanel) == 0);
-    CHECK(loop.FramesWithPanel(kMonstersPanel) == 0);
     CHECK(loop.FramesWithPanel(kInspectorPanel) == kMeasuredFrames);
+    CHECK(loop.FramesWithPanel(kAnimationsPanel) == kMeasuredFrames);
     CHECK(loop.FramesWithPanel(kControlsPanel) == kMeasuredFrames);
-    CHECK(loop.FramesWithPanel(kModelsPanel) + loop.FramesWithPanel(kAnimationsPanel) == kMeasuredFrames);
+    CHECK(loop.FramesWithPanel(kModelsPanel) + loop.FramesWithPanel(kCharactersPanel) +
+              loop.FramesWithPanel(kMonstersPanel) ==
+          kMeasuredFrames);
     CHECK(loop.FramesInspectingClip() > 0);
     CHECK(loop.FramesInspectingClip() < kMeasuredFrames);
     CHECK(loop.FramesWithImage() > 0);

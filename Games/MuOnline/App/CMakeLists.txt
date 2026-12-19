@@ -376,16 +376,22 @@ if(NEXUM_AUTHORING)
     set_tests_properties(muclient_captures_a_model_of_the_cache
         muclient_capture_ends_without_the_gpu_for_a_model_not_in_the_cache PROPERTIES
         FIXTURES_REQUIRED muclient_viewer_cache)
-    # [0005-CA-15]
+    # [0005-CA-15] [0006-CA-13]
     # With --tools, the capture draws the proof scene of the viewer with the tools of the viewer over it, without a
-    # cache, and the visual proof of tests/visual compares it with the approved image.
+    # cache, and the visual proof of tests/visual compares it with the approved image. Since slice 6, the tools
+    # have the panels Characters and Monsters, with the data file of the characters, which the capture reads before
+    # the video starts, as the window does: from the folder data next to MuClient, so the test runs from another
+    # folder.
     set(capture_tools_patterns
+        "viewer: read the data of the characters from characters\\.json: 16 actions of the player, 7 classes, 17 monster models and 20 monsters.*platform: video driver"
         "viewer: the list of models is empty: no cache is open"
         "viewer: the capture of the model proof/puppet drew 3 meshes with 26 triangles, at tick 10 with alpha 0\\.5, and the tools over it drew [0-9]+ commands"
         "client: wrote the proof scene of the model viewer with its tools to .*viewer-tools\\.png")
     muclient_add_run_test(muclient_captures_the_proof_scene_with_the_tools
         "--capture;${capture_viewer_dir}/viewer-tools.png;--authoring;--tools" 0 "${capture_tools_patterns}"
-        ABSENT "[error];checkerboard")
+        ABSENT "[error];[warning];checkerboard")
+    set_tests_properties(muclient_captures_the_proof_scene_with_the_tools PROPERTIES
+        WORKING_DIRECTORY "${viewer_test_dir}")
     muclient_add_run_test(muclient_tools_come_with_a_capture "--authoring;--cache;${viewer_cache};--tools" 2
         "--tools draws the tools over the proof scene of the viewer in a capture, so it comes with --capture;Usage: MuClient")
     muclient_add_run_test(muclient_capture_with_the_tools_comes_without_a_model

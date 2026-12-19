@@ -4,10 +4,11 @@
 // comparison with the approved image is the visual proof, in tests/visual. A model that cannot be opened
 // ends the capture with the reason (CA-11 of slice 5, the decision of the owner in T19). The capture with the
 // tools of the viewer over the proof scene is 1024 x 768, with the puppet in the center that the panels leave
-// free (CA-15 of slice 5). The log of each capture counts the model from the scene alone, and the tools from
-// the overlay alone (CA-11 of slice 6). The puppet in parts, a skeleton without meshes and one part for each
-// mesh of the puppet, draws the pixels of the whole puppet (CA-07 of slice 6); its comparison with the
-// approved image of slice 4 is the visual proof visual_proof_0006_puppet_parts.
+// free (CA-15 of slice 5), and, since slice 6, 1280 x 768, with the three tabs of the left side (CA-13). The
+// log of each capture counts the model from the scene alone, and the tools from the overlay alone (CA-11 of
+// slice 6). The puppet in parts, a skeleton without meshes and one part for each mesh of the puppet, draws
+// the pixels of the whole puppet (CA-07 of slice 6); its comparison with the approved image of slice 4 is the
+// visual proof visual_proof_0006_puppet_parts.
 #include <doctest/doctest.h>
 
 #include <charconv>
@@ -47,6 +48,7 @@
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "Nexum/Time/MonotonicClock.hpp"
 #include "Nexum/Time/Seconds.hpp"
+#include "RepositoryCharacters.hpp"
 #include "ViewerSetup.hpp"
 #include "ViewerTestCache.hpp"
 
@@ -261,26 +263,29 @@ TEST_CASE("[0005-CA-11] the capture of a model that cannot be opened ends with t
           "the model models/test/broken.nxmodel is not valid: " + parsed.error().message);
 }
 
-TEST_CASE("[0005-CA-15] the capture with the tools is 1024 x 768, with the panels around the puppet") {
+TEST_CASE("[0005-CA-15] [0006-CA-13] the capture with the tools is 1280 x 768, with the panels around the "
+          "puppet") {
     const auto gpu = StartGpu();
-    auto image = mu::viewer::CaptureProofSceneWithTools(gpu->device, gpu->log);
+    const core::Result<mu::characters::CharactersData> data = repository_characters::RepositoryData();
+    auto image = mu::viewer::CaptureProofSceneWithTools(gpu->device, data, gpu->log);
     REQUIRE_MESSAGE(image.has_value(), (image ? "" : image.error().message));
     CHECK(image->Width() == mu::viewer::kToolsCaptureSize.width);
     CHECK(image->Height() == mu::viewer::kToolsCaptureSize.height);
-    CHECK(image->Width() == 1024);
+    CHECK(image->Width() == 1280);
     CHECK(image->Height() == 768);
 
-    // The menu and the panels cover the corners, and the scene shows only in the free center: near its top
-    // left corner, the background, and in its middle, the body of the puppet.
+    // The menu and the panels cover the corners, and the scene shows only in the free center, as wide as in
+    // slice 5 and 204 pixels further right: near its top left corner, the background, and in its middle, the
+    // body of the puppet.
     for (const auto& [x, y] :
-         {std::pair<std::uint32_t, std::uint32_t>{0, 0}, {1023, 0}, {0, 767}, {1023, 767}, {512, 700}}) {
+         {std::pair<std::uint32_t, std::uint32_t>{0, 0}, {1279, 0}, {0, 767}, {1279, 767}, {716, 700}}) {
         CAPTURE(x);
         CAPTURE(y);
         CHECK(image->At(x, y) != mu::viewer::kBackground);
     }
-    CHECK(image->At(230, 60) == mu::viewer::kBackground);
-    CHECK(image->At(800, 490) == mu::viewer::kBackground);
-    CHECK(image->At(512, 265) != mu::viewer::kBackground);
+    CHECK(image->At(434, 60) == mu::viewer::kBackground);
+    CHECK(image->At(1004, 490) == mu::viewer::kBackground);
+    CHECK(image->At(716, 265) != mu::viewer::kBackground);
 
     // The puppet drawn as in slice 4, and the tools over it.
     const std::string drawn =
@@ -303,7 +308,8 @@ TEST_CASE("[0006-CA-11] the log of a capture counts the model apart from the com
     const CaptureSource source = ProofSource();
     const auto alone = mu::viewer::CaptureModel(gpu->device, source, gpu->log);
     REQUIRE_MESSAGE(alone.has_value(), (alone ? "" : alone.error().message));
-    const auto withTools = mu::viewer::CaptureProofSceneWithTools(gpu->device, gpu->log);
+    const core::Result<mu::characters::CharactersData> data = repository_characters::RepositoryData();
+    const auto withTools = mu::viewer::CaptureProofSceneWithTools(gpu->device, data, gpu->log);
     REQUIRE_MESSAGE(withTools.has_value(), (withTools ? "" : withTools.error().message));
 
     const std::string model =

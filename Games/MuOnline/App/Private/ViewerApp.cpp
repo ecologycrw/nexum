@@ -74,10 +74,7 @@ constexpr std::string_view kUserProgram = "MuClient";
     return std::move(*folder);
 }
 
-// Mounts the folder data next to the program in the VFS, under the cache, and reads the data of the
-// characters from the VFS (Mu/Viewer/CharactersFile.hpp). Refuses, with the reason: a folder of the program
-// that the system cannot give, a folder data that cannot be opened or mounted, and the refusals of
-// ReadCharactersFile.
+// What ReadDataOfCharacters reads, without the log.
 [[nodiscard]] core::Result<characters::CharactersData> ReadProgramData(nexum::assets::Vfs& vfs) {
     auto program = platform::ProgramFolder();
     if (!program) {
@@ -103,6 +100,19 @@ constexpr std::string_view kUserProgram = "MuClient";
 }
 
 } // namespace
+
+core::Result<characters::CharactersData> ReadDataOfCharacters(nexum::assets::Vfs& vfs,
+                                                              nexum::debug::Logger& log) {
+    core::Result<characters::CharactersData> data = ReadProgramData(vfs);
+    if (data) {
+        log.Info(kViewer, "read the data of the characters from " + std::string(viewer::kCharactersFileName) +
+                              ": " + CountsOf(*data));
+    } else {
+        log.Warning(kViewer,
+                    "the viewer has no data of the characters and of the monsters: " + data.error().message);
+    }
+    return data;
+}
 
 core::Result<std::unique_ptr<nexum::assets::Vfs>> OpenViewerCache(const ClientOptions& options,
                                                                   nexum::debug::Logger& log) {
@@ -190,14 +200,7 @@ ViewerApp::~ViewerApp() {
 core::Result<void> ViewerApp::Start(const ClientOptions& options) {
     // Before the workers, which read the VFS, and before the first frame (INV-06). A file that is missing or
     // refused leaves the viewer open, with the reason kept and in the log, and the loose models still open.
-    m_characters = ReadProgramData(*m_vfs);
-    if (m_characters) {
-        m_log->Info(kViewer, "read the data of the characters from " +
-                                 std::string(viewer::kCharactersFileName) + ": " + CountsOf(*m_characters));
-    } else {
-        m_log->Warning(kViewer, "the viewer has no data of the characters and of the monsters: " +
-                                    m_characters.error().message);
-    }
+    m_characters = ReadDataOfCharacters(*m_vfs, *m_log);
     auto workers = nexum::jobs::JobSystem::Start(nexum::jobs::JobSystemOptions{});
     if (!workers) {
         return core::MakeError("could not start the workers: " + workers.error().message);
@@ -207,7 +210,7 @@ core::Result<void> ViewerApp::Start(const ClientOptions& options) {
         std::make_unique<nexum::assets::ModelLoader>(*m_workers, *m_vfs, m_parts.meshes, m_parts.textures);
     m_viewer =
         viewer::ModelViewer::Start(*m_workers, *m_loader, options.textureFolders, *m_log, m_clock.Elapsed());
-    m_tools = std::make_unique<viewer::ViewerTools>(*m_viewer, *m_workers, m_vfs.get(), &m_characters,
+    m_tools = std::make_unique<viewer::ViewerTools>(*m_viewer, *m_workers, m_vfs.get(), m_characters,
                                                     m_parts.textures, *m_log);
     m_toolsFolder = ToolsFolder(options, *m_log);
     if (m_toolsFolder) {

@@ -1,8 +1,9 @@
 // The panels of the shell of slice 5 (CA-07): neutral panels of the tests, with nothing of a game, added to
 // the shell, closed and opened by fake clicks on the lines of the Tools menu, and docked by the default
-// arrangement on the side each one declares; and the area of the scene that they leave free (CA-15, the
-// decision of the owner in T24). The tests give the shell the events that the platform would send, and the
-// panels read their windows with ImGui, through the single header of the module (ADR 0049).
+// arrangement on the side each one declares, since slice 6 also the lower left side (CA-13 of slice 6); and
+// the area of the scene that they leave free (CA-15, the decision of the owner in T24). The tests give the
+// shell the events that the platform would send, and the panels read their windows with ImGui, through the
+// single header of the module (ADR 0049).
 #include <doctest/doctest.h>
 
 #include <cstdint>
@@ -337,6 +338,62 @@ TEST_CASE(
     CHECK(Click(fixture, center) == EventUse::Program);
     const Vec2 overBottom{bottom.corner.x + (bottom.size.x / 2.0F), bottom.corner.y + (bottom.size.y / 2.0F)};
     CHECK(Click(fixture, overBottom) == EventUse::Shell);
+}
+
+TEST_CASE("[0006-CA-13] the panels of the lower left side go under those of the left side, as wide as them, "
+          "and take the whole left side when it has no other panels") {
+    {
+        ShellFixture fixture;
+        WindowSight upper;
+        WindowSight lower;
+        WindowSight right;
+        // Added before the panel of the left side: the side, not the order, decides where each one goes.
+        fixture.Add("Lower Panel", PanelSide::LowerLeft, lower);
+        fixture.Add("Left Panel", PanelSide::Left, upper);
+        fixture.Add("Right Panel", PanelSide::Right, right);
+        const MenuPlaces places = MeasureMenu(fixture);
+        fixture.Frames(2);
+        REQUIRE(fixture.DrewLast(upper));
+        REQUIRE(fixture.DrewLast(lower));
+        REQUIRE(fixture.DrewLast(right));
+        CHECK(upper.docked);
+        CHECK(lower.docked);
+
+        // Both at the left edge and as wide as each other; the left panel from the menu down, and the lower
+        // one, the smaller part, under it, past the line that separates them, down to the bottom of the
+        // target.
+        const float line = ImGui::GetStyle().DockingSeparatorSize;
+        CHECK(Near(upper.corner.x, 0.0F));
+        CHECK(Near(lower.corner.x, 0.0F));
+        CHECK(Near(lower.size.x, upper.size.x));
+        CHECK(Near(upper.corner.y, places.barHeight));
+        CHECK(Near(lower.corner.y, upper.corner.y + upper.size.y + line));
+        CHECK(Near(lower.corner.y + lower.size.y, kTargetHeight));
+        CHECK(lower.size.y < upper.size.y);
+        CHECK(lower.size.y > (kTargetHeight - places.barHeight) / 4.0F);
+        CHECK(upper.size.x < kTargetWidth / 3.0F);
+        CHECK(Near(right.corner.x + right.size.x, kTargetWidth));
+
+        // The scene area starts past the left side, whose two parts are as wide as each other.
+        const auto area = fixture.shell.SceneArea();
+        REQUIRE(area.has_value());
+        CHECK(Near(static_cast<float>(area->x), upper.size.x + line));
+    }
+
+    // Alone, the panel of the lower left side takes the whole left side, from the menu to the bottom.
+    ShellFixture fixture;
+    WindowSight lower;
+    WindowSight right;
+    fixture.Add("Lower Panel", PanelSide::LowerLeft, lower);
+    fixture.Add("Right Panel", PanelSide::Right, right);
+    const MenuPlaces places = MeasureMenu(fixture);
+    fixture.Frames(2);
+    REQUIRE(fixture.DrewLast(lower));
+    CHECK(lower.docked);
+    CHECK(Near(lower.corner.x, 0.0F));
+    CHECK(Near(lower.corner.y, places.barHeight));
+    CHECK(Near(lower.corner.y + lower.size.y, kTargetHeight));
+    CHECK(lower.size.x < kTargetWidth / 3.0F);
 }
 
 TEST_CASE("[0005-CA-15] the scene area is the center that no panel covers, and grows when a panel closes") {

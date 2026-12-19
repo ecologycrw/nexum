@@ -22,7 +22,7 @@ constexpr const char* kToolsMenu = "Ferramentas";
 // so a kept arrangement finds it.
 constexpr std::string_view kBackgroundName = "Nexum tools background";
 
-constexpr std::size_t kSideCount = 3;
+constexpr std::size_t kSideCount = 4;
 
 // The section of the panels in the settings of ImGui, and its lines. ImGui leaves out a line it does not know
 // in its own sections, and the section of the panels does the same.
@@ -30,20 +30,29 @@ constexpr const char* kPanelSection = "Nexum Panel";
 constexpr std::string_view kOpenLine = "Open=1";
 constexpr std::string_view kClosedLine = "Open=0";
 
-// How the default arrangement cuts the background, in this order: the left side takes a fifth of the width,
-// the right side a quarter of what is left (another fifth of the width), and the bottom a third of the height
-// of the center. A side without panels is not cut.
+// How the default arrangement cuts the background, in this order: the left side takes 0.32 of the width,
+// where the titles of three tabs fit from a width of 960 pixels on (CA-13 of slice 6), the right side a fifth
+// of the width, and the bottom a third of the height of the center. A side without panels is not cut, and the
+// left side is cut when it or the lower left side has panels.
 struct SideCut {
     PanelSide side;
     ImGuiDir direction;
     float share;
 };
 
-constexpr std::array<SideCut, kSideCount> kSideCuts{{
-    {.side = PanelSide::Left, .direction = ImGuiDir_Left, .share = 0.2F},
-    {.side = PanelSide::Right, .direction = ImGuiDir_Right, .share = 0.25F},
+constexpr float kLeftShare = 0.32F;
+constexpr float kRightShareOfWidth = 0.2F;
+
+constexpr std::array<SideCut, 3> kSideCuts{{
+    {.side = PanelSide::Left, .direction = ImGuiDir_Left, .share = kLeftShare},
+    {.side = PanelSide::Right,
+     .direction = ImGuiDir_Right,
+     .share = kRightShareOfWidth / (1.0F - kLeftShare)},
     {.side = PanelSide::Bottom, .direction = ImGuiDir_Down, .share = 1.0F / 3.0F},
 }};
+
+// The lower left side takes the lower two fifths of the left side, when the left side has panels too.
+constexpr float kLowerLeftShare = 0.4F;
 
 [[nodiscard]] constexpr std::size_t SideIndex(PanelSide side) noexcept {
     return static_cast<std::size_t>(side);
@@ -222,11 +231,21 @@ void ToolPanels::BuildDefaultArrangement(ImGuiID background) const {
     ImGui::DockBuilderSetNodeSize(background, viewport->WorkSize);
     std::array<ImGuiID, kSideCount> sides{};
     ImGuiID center = background;
+    const bool hasLower = HasPanelOn(PanelSide::LowerLeft);
     for (const SideCut& cut : kSideCuts) {
-        if (HasPanelOn(cut.side)) {
+        if (HasPanelOn(cut.side) || (cut.side == PanelSide::Left && hasLower)) {
             sides.at(SideIndex(cut.side)) =
                 ImGui::DockBuilderSplitNode(center, cut.direction, cut.share, nullptr, &center);
         }
+    }
+    // The lower left side is cut from the bottom of the left side, or is the whole left side when it has the
+    // only panels there.
+    ImGuiID& left = sides.at(SideIndex(PanelSide::Left));
+    if (hasLower) {
+        sides.at(SideIndex(PanelSide::LowerLeft)) =
+            HasPanelOn(PanelSide::Left)
+                ? ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, kLowerLeftShare, nullptr, &left)
+                : left;
     }
     for (const Slot& slot : Filled()) {
         ImGui::DockBuilderDockWindow(slot.windowTitle.c_str(), sides.at(SideIndex(slot.side)));

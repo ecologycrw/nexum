@@ -6,8 +6,10 @@
 #include <utility>
 
 #include "ClientStart.hpp"
+#include "Mu/Characters/CharactersData.hpp"
 #include "Mu/Foundation/ProofScene.hpp"
 #include "Mu/Viewer/ViewerCapture.hpp"
+#include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Core/Image.hpp"
 #include "Nexum/Core/Result.hpp"
@@ -75,10 +77,11 @@ constexpr int kFailure = 1;
 }
 
 // Captures the model of `source`, or, without a source, the proof scene of the viewer in parts (--parts) or
-// with its tools (--tools), which make their own sources.
-[[nodiscard]] core::Result<void> CaptureViewerToFile(const ClientOptions& options,
-                                                     const viewer::CaptureSource* source,
-                                                     nexum::debug::Logger& log) {
+// with its tools (--tools), which make their own sources, and show `toolsData`, the data of the characters.
+[[nodiscard]] core::Result<void>
+CaptureViewerToFile(const ClientOptions& options, const viewer::CaptureSource* source,
+                    const core::Result<characters::CharactersData>* toolsData, nexum::debug::Logger& log) {
+    NEXUM_ASSERT(source != nullptr || options.parts || toolsData != nullptr);
     // Declared in this order so they end in the reverse one, as in CaptureToFile.
     const nexum::platform::SdlLogRoute sdlLog(log);
     auto video = StartVideo(log);
@@ -91,7 +94,7 @@ constexpr int kFailure = 1;
     }
     auto image = source != nullptr ? viewer::CaptureModel(*device, *source, log)
                  : options.parts   ? viewer::CaptureProofSceneInParts(*device, log)
-                                   : viewer::CaptureProofSceneWithTools(*device, log);
+                                   : viewer::CaptureProofSceneWithTools(*device, *toolsData, log);
     if (!image) {
         return tl::unexpected(image.error());
     }
@@ -135,7 +138,17 @@ int RunViewerCapture(const ClientOptions& options, nexum::debug::Logger& log) {
         }
         source = std::move(*found);
     }
-    if (auto captured = CaptureViewerToFile(options, source ? &*source : nullptr, log); !captured) {
+    // The tools read the data of the characters from the folder data next to the program, as the window reads
+    // them, before the video starts too (CA-13 of slice 6). Without a cache, their panels say only that none
+    // is open, so a file that is missing or refused leaves its reason in the log and the same image.
+    std::optional<core::Result<characters::CharactersData>> toolsData;
+    if (options.tools) {
+        nexum::assets::Vfs data;
+        toolsData = ReadDataOfCharacters(data, log);
+    }
+    if (auto captured =
+            CaptureViewerToFile(options, source ? &*source : nullptr, toolsData ? &*toolsData : nullptr, log);
+        !captured) {
         log.Error(kClient, "could not capture " + what + ": " + captured.error().message);
         return kFailure;
     }

@@ -47,20 +47,19 @@ public:
     static constexpr std::uint32_t kGuiTextureRoom = 32;
 
     // Makes the shell, with the kind of a model and its inspector, which brings the Inspector panel, the kind
-    // of a clip and its inspector, and the panels Models, Characters and Monsters, with `characters`, and
-    // Animations and Controls, in that order in the Tools menu; and the list of the models of `cache`, which
-    // a worker of `jobs` reads, or, without a cache (null), as in the capture of the proof scene with the
-    // tools, a list that says no cache is open (CA-15 of slice 5), as the panels Characters and Monsters say
-    // too. `characters` is the data of the characters and of the monsters that the viewer read, or why there
-    // are none (Mu/Viewer/CharactersFile.hpp); without it (null), as in the capture of the proof scene with
-    // the tools of slice 5, the tools have no panels Characters and Monsters. The shell writes its mark in
-    // `log` (CA-03 of slice 5). The panels open in the default arrangement: Models, Characters, Monsters and
-    // Animations in tabs on the left, the Inspector on the right and Controls at the bottom. `viewer`,
-    // `jobs`, the cache, `characters`, `textures`, the store where the loader of the viewer sends the
-    // textures and where ImGui sends its own, and `log` must outlive the tools, and the job system must stop
-    // before the cache goes (ModelList).
+    // of a clip and its inspector, and the panels Models, Characters, Monsters, Animations and Controls, in
+    // that order in the Tools menu; and the list of the models of `cache`, which a worker of `jobs` reads,
+    // or, without a cache (null), as in the capture of the proof scene with the tools, a list that says no
+    // cache is open (CA-15 of slice 5), as the panels Characters and Monsters say too (CA-13 of slice 6).
+    // `characters` is the data of the characters and of the monsters that the viewer read, or why there are
+    // none (Mu/Viewer/CharactersFile.hpp), which the panels Characters and Monsters show. The shell writes
+    // its mark in `log` (CA-03 of slice 5). The panels open in the default arrangement: Models, Characters
+    // and Monsters in tabs on the left, Animations under them, the Inspector on the right and Controls at the
+    // bottom (CA-13 of slice 6). `viewer`, `jobs`, the cache, `characters`, `textures`, the store where the
+    // loader of the viewer sends the textures and where ImGui sends its own, and `log` must outlive the
+    // tools, and the job system must stop before the cache goes (ModelList).
     ViewerTools(ModelViewer& viewer, nexum::jobs::JobSystem& jobs, const nexum::assets::Vfs* cache,
-                const nexum::core::Result<characters::CharactersData>* characters,
+                const nexum::core::Result<characters::CharactersData>& characters,
                 nexum::render::TextureStore& textures, nexum::debug::Logger& log);
 
     ViewerTools(const ViewerTools&) = delete;
@@ -114,9 +113,8 @@ public:
     // The list of the models and the panels, for the tests.
     [[nodiscard]] const ModelList& List() const noexcept { return m_list; }
     [[nodiscard]] ModelsPanel& Models() const noexcept { return *m_models; }
-    // The panels Characters and Monsters; null for tools made without the data of the characters.
-    [[nodiscard]] CharactersPanel* Characters() const noexcept { return m_characters; }
-    [[nodiscard]] MonstersPanel* Monsters() const noexcept { return m_monsters; }
+    [[nodiscard]] CharactersPanel& Characters() const noexcept { return *m_characters; }
+    [[nodiscard]] MonstersPanel& Monsters() const noexcept { return *m_monsters; }
     [[nodiscard]] AnimationsPanel& Animations() const noexcept { return *m_animations; }
     [[nodiscard]] ControlsPanel& Controls() const noexcept { return *m_controls; }
     // The inspector of a model, for the tests, which put the pointer on the line of a texture
