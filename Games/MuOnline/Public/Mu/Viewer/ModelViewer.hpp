@@ -9,26 +9,34 @@
 // and the pose, and the meshes of the 5 parts of a form are drawn with it (Mu/Viewer/CharacterFigure.hpp, the
 // plan of slice 6, "A peça sobre o esqueleto"); and a monster, its monster model with the meshes and the
 // light of its data, or the parts of its body over the pose of the model of the player
-// (Mu/Viewer/MonsterFigure.hpp, the plan of slice 6, "O desenho com os dados"). What the viewer does is in
-// its commands, in one place (the plan of slice 5, "O visualizador com os painéis"): the keyboard calls them,
-// and the panels of the authoring shell call the same ones. The mouse moves the camera in the scene:
+// (Mu/Viewer/MonsterFigure.hpp, the plan of slice 6, "O desenho com os dados"). A character and a monster
+// play their states (Mu/Characters/FigureStates.hpp, the plan of slice 6, "As regras dos personagens e dos
+// monstros"): each state plays its action at the speed and with the end of the game, from the data, which
+// can still be changed by hand; the figure starts in its first state, the idle, and a state is chosen by hand
+// too, without the cycle of actions that the server commands (TD-0069). A loose model has no data, so its
+// clips play at the speed and with the end chosen by hand. What the viewer does is in its commands, in one
+// place (the plan of slice 5, "O visualizador com os painéis"): the keyboard calls them, and the panels of
+// the authoring shell call the same ones. The mouse moves the camera in the scene:
 //
 //   left button and drag   turns the camera around the model
 //   wheel                  nearer and farther
-//   → and ←                next and previous clip (ChooseClip); the new one starts at key 0, without blending
+//   → and ←                next and previous clip (ChooseClip), or, in a figure with states, next and
+//   previous
+//                          state that the model can play (ChooseState); the new one starts at key 0, without
+//                          blending
 //   Space                  pause and go on (SetPaused)
 //   .                      while paused, one tick (StepOneTick)
-//   + and -                the speed 0.05 key per tick higher or lower, from 0 to 5 (SetSpeedSteps)
+//   + and -                the speed 0.05 key per tick higher or lower, from 0 to 5 (SpeedUp and SlowDown)
 //   E                      the end of the clip: Repeat or Stop at the end (SetEnd)
 //   L                      the factor of the direction of the light on and off (SetLightOn)
 //   Home                   the camera back to where it started (ResetCamera)
 //   Esc                    closes the viewer
 //
-// The rules of MU come from Mu/Assets (the state and the light of each mesh) and from the knowledge center
-// (the clips of 0 or 1 key, its spec of the animations, section 7.1). The rest is the viewer's own and
-// provisional: the speed it chooses (TD-0055), the change of clip without blending (TD-0054) and the keys
-// fixed in the code (TD-0053). The title of the window is fixed: what the viewer shows is in the getters, for
-// the panels.
+// The rules of MU come from Mu/Assets (the state and the light of each mesh), from Mu/Characters (the states
+// of a figure) and from the knowledge center (the clips of 0 or 1 key, its spec of the animations, section
+// 7.1). The rest is the viewer's own and provisional: the state chosen by hand (TD-0069), the change of clip
+// without blending (TD-0054) and the keys fixed in the code (TD-0053). The title of the window is fixed: what
+// the viewer shows is in the getters, for the panels.
 
 #include <cstddef>
 #include <cstdint>
@@ -41,6 +49,7 @@
 
 #include "Mu/Assets/MeshDrawing.hpp"
 #include "Mu/Characters/CharactersData.hpp"
+#include "Mu/Characters/FigureStates.hpp"
 #include "Mu/Foundation/TickReportText.hpp"
 #include "Mu/Viewer/FigureOpening.hpp"
 #include "Mu/Viewer/ViewerCamera.hpp"
@@ -68,11 +77,28 @@ namespace mu::viewer {
 // The color behind the model, and the whole screen while it loads.
 inline constexpr nexum::core::Rgba8 kBackground{.r = 40, .g = 44, .b = 52, .a = 255};
 
-// The speed of a clip, in keys per tick: it starts at 0.25 and moves by steps of 0.05, from 0 to 5. The game
-// takes the speed of each action from its data (ADR 0037), which the viewer does not have yet (TD-0055).
+// The speed chosen by hand, in keys per tick: it starts at 0.25 and moves by steps of 0.05, from 0 to 5. A
+// loose model plays at it; a state of a character or of a monster plays at the speed of the game, from its
+// data (ADR 0037), until it is changed by hand.
 inline constexpr std::uint32_t kStartSpeedSteps = 5;
 inline constexpr std::uint32_t kMostSpeedSteps = 100;
 inline constexpr float kSpeedStep = 0.05F;
+
+// A state of the figure shown, as Mu/Characters/FigureStates.hpp gives it, with its texts kept by the viewer,
+// so the data need not outlive the call that opened the figure.
+struct StateOfFigure {
+    // In Portuguese, as the panel Animations shows it: "Parado", "Andar".
+    std::string name;
+    // The clip of the model whose skeleton gives the pose that the state plays.
+    std::uint16_t action = 0;
+    // The speed and the end of the game.
+    characters::ActionTiming timing;
+    // How the game adds a bonus to the speed, which the viewer does not (TD-0063).
+    characters::SpeedBonus bonus = characters::SpeedBonus::None;
+    // Where the action and its end come from, and where the speed comes from.
+    std::string actionSource;
+    std::string speedSource;
+};
 
 // What the viewer answers after an event.
 enum class ViewerAnswer : std::uint8_t { Continue, Close };
@@ -160,19 +186,42 @@ public:
     // (mu::assets::ViewerMonsterLighting); the light of the object stays as SetLightOn left it. Refuses, with
     // the reason, a monster that the data do not have and a name that does not make a path of the cache,
     // which change nothing. The data need not outlive the call.
+    //
+    // OpenCharacter and OpenMonster keep the states of the figure (characters::ClassStates and
+    // characters::MonsterStates): once the figure is shown, it plays its first state, the idle, at the speed
+    // and with the end of the game, or, when the model has no clip for its action, its first clip, as a loose
+    // model does, at the speed and with the end chosen by hand. The log says each state whose action the
+    // model does not have.
     [[nodiscard]] nexum::core::Result<void> OpenMonster(const characters::CharactersData& data,
                                                         std::size_t monster);
     // Plays the clip of the model numbered `clip`, counted from 0, from its key 0 and without blending with
-    // the one before (TD-0054), as the arrows do; a tick asked by StepOneTick is forgotten. A clip the model
-    // does not have changes nothing.
+    // the one before (TD-0054), as the arrows do with a loose model; a tick asked by StepOneTick is
+    // forgotten. In a figure with states, no state plays then, and the clip plays at the speed and with the
+    // end chosen by hand. A clip the model does not have changes nothing.
     void ChooseClip(std::size_t clip) noexcept;
+    // Plays the state at `state` in States(): its action, from key 0 and without blending with the one
+    // before (TD-0054), at the speed and with the end of the game, which take the place of those chosen by
+    // hand, as the arrows do in a figure with states; a tick asked by StepOneTick is forgotten. A state that
+    // the figure shown does not have, or whose action the model cannot play (CanPlay), changes nothing.
+    void ChooseState(std::size_t state) noexcept;
+    // The speed and the end of the state that plays back to those of the game, while its clip goes on where
+    // it is (the button "Voltar à do jogo"); without a state playing, nothing changes.
+    void BackToGame() noexcept;
     // Holds the clip where it is, or lets it go on. Either way, a tick asked by StepOneTick is forgotten.
     void SetPaused(bool paused) noexcept;
     // While paused, the next tick moves the clip, and only that one; without the pause, it does nothing.
     void StepOneTick() noexcept;
-    // The speed, in steps of kSpeedStep keys per tick; more than kMostSpeedSteps counts as kMostSpeedSteps.
+    // The speed chosen by hand, in steps of kSpeedStep keys per tick; more than kMostSpeedSteps counts as
+    // kMostSpeedSteps. While a state plays, its speed is then the one chosen by hand.
     void SetSpeedSteps(std::uint32_t steps) noexcept;
-    // How the clip ends: Repeat or StopAtEnd.
+    // + and -: the first step of kSpeedStep above the speed that plays, or below it, chosen by hand
+    // (SetSpeedSteps), from 0 to kMostSpeedSteps steps. A speed of the game between two steps goes to the
+    // nearer step on that side: 0.33 goes to 0.35 or to 0.30. At 5 or faster, + changes nothing, and so does
+    // - at 0.
+    void SpeedUp() noexcept;
+    void SlowDown() noexcept;
+    // How the clip ends, chosen by hand: Repeat or StopAtEnd. While a state plays, its end is then the one
+    // chosen by hand.
     void SetEnd(nexum::animation::ClipEnd end) noexcept;
     // The factor of the direction of the light, on or off; off, the color is flat.
     void SetLightOn(bool on) noexcept;
@@ -226,6 +275,18 @@ public:
     [[nodiscard]] std::span<const nexum::assets::LoadedModel> FigureModels() const noexcept {
         return m_opening.Models();
     }
+    // The states of the figure shown, in the order of characters::ClassStates or characters::MonsterStates;
+    // none for a loose model, or without a figure shown.
+    [[nodiscard]] std::span<const StateOfFigure> States() const noexcept;
+    // The place in States() of the state that plays: the one that the figure started with, or that
+    // ChooseState chose last, until another clip is chosen; nothing for a loose model.
+    [[nodiscard]] std::optional<std::size_t> State() const noexcept { return m_state; }
+    // Whether the state at `state` is in States() and the model has a clip for its action.
+    [[nodiscard]] bool CanPlay(std::size_t state) const noexcept;
+    // While a state plays, whether its speed, or its end, is the one chosen by hand, and not the one of the
+    // game; false without a state playing.
+    [[nodiscard]] bool SpeedByHand() const noexcept { return m_state.has_value() && m_speedByHand; }
+    [[nodiscard]] bool EndByHand() const noexcept { return m_state.has_value() && m_endByHand; }
     // The state of each mesh that the figure shown draws, as the viewer draws it (mu::assets::StateOfMesh):
     // the meshes of the model, in its order, or those of the parts of a character or of a body, in the order
     // the parts are drawn. A mesh LeftOut is not drawn, and neither is a mesh with nothing to draw, whose
@@ -233,9 +294,12 @@ public:
     [[nodiscard]] std::span<const assets::MeshState> MeshStates() const noexcept;
     [[nodiscard]] std::size_t Clip() const noexcept { return m_clip; }
     [[nodiscard]] nexum::animation::ClipCursor Cursor() const noexcept { return m_cursor; }
+    // The speed chosen by hand, in steps of kSpeedStep.
     [[nodiscard]] std::uint32_t SpeedSteps() const noexcept { return m_speedSteps; }
+    // The speed and the end that the clip plays with: those of the game while a state plays and they were not
+    // changed by hand, and those chosen by hand otherwise.
     [[nodiscard]] float Speed() const noexcept;
-    [[nodiscard]] nexum::animation::ClipEnd End() const noexcept { return m_end; }
+    [[nodiscard]] nexum::animation::ClipEnd End() const noexcept;
     [[nodiscard]] bool Paused() const noexcept { return m_paused; }
     [[nodiscard]] bool LightOn() const noexcept { return m_lighting.lightOn; }
     // The camera, once the model is shown.
@@ -273,11 +337,13 @@ private:
         bool hairPulses = false;
         // Monster: the light of the body and the strength of the glow, from its data.
         assets::ModelLighting monsterLighting;
+        // The states that the figure plays: none for a loose model.
+        std::vector<StateOfFigure> states;
     };
 
     // Asks FigureOpening for the figure, and forgets the drawing of the one shown; `look` says how the figure
     // is drawn once it is open.
-    [[nodiscard]] nexum::core::Result<void> OpenFigure(FigureRequest figure, const FigureLook& look);
+    [[nodiscard]] nexum::core::Result<void> OpenFigure(FigureRequest figure, FigureLook look);
     // Forgets the drawing of the model shown, whose meshes and textures FigureOpening gave back to the
     // loader, and leaves the screen with only its background, which Show expects.
     void ForgetShown() noexcept;
@@ -304,6 +370,11 @@ private:
                      std::span<const nexum::assets::LoadedModel> drawn);
     // Plays `clip` from key 0, with nothing of the tick before.
     void StartClip(std::size_t clip) noexcept;
+    // Plays the state at `state`, which the model can play, from key 0, at the speed and with the end of the
+    // game.
+    void PlayState(std::size_t state) noexcept;
+    // The state that plays, or none.
+    [[nodiscard]] const StateOfFigure* PlayingState() const noexcept;
     void ReportTicks(nexum::time::Seconds now) noexcept;
     void RunTicks(nexum::time::Seconds frameTime) noexcept;
     [[nodiscard]] nexum::core::Result<void> Draw(nexum::render::TargetSize target);
@@ -317,8 +388,13 @@ private:
     // How the clip that plays moves, with the end the viewer chose.
     [[nodiscard]] nexum::animation::ClipTiming Timing(const nexum::assets::ModelClip& clip) const noexcept;
     [[nodiscard]] ViewerAnswer OnKey(nexum::platform::Key key, bool repeated) noexcept;
-    // The clip after the one that plays, or the one before it, going around: what the arrows choose.
+    // The clip after the one that plays, or the one before it, going around: what the arrows choose with a
+    // loose model.
     void ChooseNextClip(bool forward) noexcept;
+    // The state after the one that plays, or the one before it, going around and skipping those that the
+    // model cannot play: what the arrows choose in a figure with states. Without a state playing, the first
+    // forward and the last backward.
+    void ChooseNextState(bool forward) noexcept;
 
     nexum::jobs::JobSystem* m_jobs;
     // The folders of textures of every model, or none, for the folder of each model.
@@ -346,8 +422,13 @@ private:
     nexum::animation::ClipCursor m_cursorBefore;
     // The speed of the last tick: 0 when the clip did not move.
     float m_lastTickSpeed = 0.0F;
+    // The speed and the end chosen by hand.
     std::uint32_t m_speedSteps = kStartSpeedSteps;
     nexum::animation::ClipEnd m_end = nexum::animation::ClipEnd::Repeat;
+    // The state that plays, and whether its speed and its end were changed by hand since it started.
+    std::optional<std::size_t> m_state;
+    bool m_speedByHand = false;
+    bool m_endByHand = false;
     bool m_paused = false;
     // A tick asked by "." while paused, which the next tick runs.
     bool m_stepAsked = false;

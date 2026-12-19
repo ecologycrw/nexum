@@ -23,7 +23,8 @@
 // three parts, each one mesh of the puppet with the same bones and a clip of 1 key of another pose, which the
 // viewer never uses. The viewer opens it as the body of a monster over the skeleton, as the Skeleton is
 // (ModelViewer::OpenMonster), of the look level 0 and without a glow mesh, whose light is the one of a loose
-// model (mu::assets::kViewerBodyLight), so its capture draws the pixels of the whole puppet.
+// model (mu::assets::kViewerBodyLight), and each state of its body plays the clip of the puppet at the speed
+// and with the end that a loose model starts with, so its capture draws the pixels of the whole puppet.
 
 #include <array>
 #include <cstddef>
@@ -89,8 +90,10 @@ struct PartsSource {
     std::unique_ptr<nexum::assets::Vfs> vfs;
     // The skeleton (kProofBonesName) is the model of the player, with its textures in the folder of the
     // puppet, and the only monster is kProofPartsName, of the look level 0, without a glow mesh, whose body
-    // is the parts of kProofPartNames, in their order, with their textures in the folder of the puppet. Only
-    // what opens the figure is filled.
+    // is the parts of kProofPartNames, in their order, with their textures in the folder of the puppet. Every
+    // state of the body plays the clip of the puppet, its action 0, at 0.25 key per tick and repeating, and
+    // the body takes the speeds of the walk and of the run of the only class. Only what opens the figure and
+    // its states is filled.
     characters::CharactersData data;
     // The place of the monster in data.monsters.
     std::size_t monster = 0;

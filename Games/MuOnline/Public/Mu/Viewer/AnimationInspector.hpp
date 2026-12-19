@@ -4,9 +4,10 @@
 // o Inspetor"), only in the development build: what the Inspector shows when a clip of the model shown is
 // chosen (the panel Animations chooses it, with its number counted from 0 as the value). It shows, from what
 // the converted cache and the model viewer already have: the clip, counted from 1 as the panel Animations
-// counts it, and its model; its keys; the end of the clip, which the viewer chooses for every clip (the keys
-// E and the panel Controls), because the game takes it from its data (ADR 0037), which the viewer does not
-// have yet; and whether the root keeps its X and Y while the clip plays (the lock of the root). The inspector
+// counts it, and its model; its keys; the end that the clip plays with (ModelViewer::End): since slice 6, the
+// one of the game in a state of a character or of a monster, from its data (ADR 0037), until it is changed by
+// hand, and otherwise the one chosen in the viewer (the keys E and the panel Controls); and whether the root
+// keeps its X and Y while the clip plays (the lock of the root). The inspector
 // draws with ImGui through the single header of the shell (Nexum/Authoring/Gui.hpp, ADR 0049), and its texts
 // are in Portuguese, as the menu of the shell.
 

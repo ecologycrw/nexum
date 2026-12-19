@@ -18,7 +18,9 @@
 #include "Mu/Assets/CacheNames.hpp"
 #include "Mu/Assets/MaterialTags.hpp"
 #include "Mu/Characters/CharactersData.hpp"
+#include "Mu/Viewer/ModelViewer.hpp"
 #include "Mu/Viewer/ViewerCapture.hpp"
+#include "Nexum/Animation/FrameAdvance.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Texture.hpp"
 #include "Nexum/Core/Assert.hpp"
@@ -423,11 +425,25 @@ MountFiles(std::vector<MemorySource::File> files) {
 }
 
 // The data of the characters that make the parts of the puppet the body of a monster over its skeleton
-// (PartsSource::data).
+// (PartsSource::data). Every state of the body plays the clip of the puppet, its action 0, at the speed and
+// with the end that the viewer chooses by hand when it starts (kStartSpeedSteps, and Repeat), so the puppet
+// in parts moves as the whole puppet does.
 [[nodiscard]] characters::CharactersData PartsData() {
     characters::CharactersData data;
     data.player = characters::ModelInFolder{.model = std::string(kProofBonesName),
                                             .textures = std::string(kTextureFolderName)};
+    const characters::ActionTiming timing{.speed = static_cast<float>(kStartSpeedSteps) * kSpeedStep,
+                                          .end = nexum::animation::ClipEnd::Repeat};
+    const std::string source = "the proof scene of the parts, CA-07 of slice 6";
+    data.playerActions.push_back(characters::PlayerAction{
+        .action = 0, .timing = timing, .bonus = characters::SpeedBonus::None, .source = source});
+    // The class of the body, whose speeds of the walk and of the run it takes.
+    characters::CharacterClass bodyClass;
+    bodyClass.id = "proof-puppet";
+    bodyClass.walkSpeed = timing.speed;
+    bodyClass.runSpeed = timing.speed;
+    bodyClass.source = source;
+    data.classes.push_back(std::move(bodyClass));
     characters::MonsterBody body;
     for (const std::string_view part : kProofPartNames) {
         body.parts.emplace_back(part);
@@ -440,7 +456,7 @@ MountFiles(std::vector<MemorySource::File> files) {
     // The light of a loose model: the floor of the viewer plus the light of the look level 0, and, without a
     // glow mesh, the strength of the glow 1.
     monster.lookLevel = 0;
-    monster.source = "the proof scene of the parts, CA-07 of slice 6";
+    monster.source = source;
     data.monsters.push_back(std::move(monster));
     return data;
 }

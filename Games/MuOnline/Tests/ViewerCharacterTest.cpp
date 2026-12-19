@@ -243,7 +243,7 @@ TEST_CASE("[0006-CA-08] a character loads in a queue, the model of the player fi
     CHECK_FALSE(Mentions(*setup, "is not in the cache"));
     CHECK(HasLineAround(
         *setup, "loaded the character Test Plain in ",
-        " ms: 6 of 6 meshes of its 5 parts drawn, 6 textures, 1 clips of the model test/skeleton"));
+        " ms: 6 of 6 meshes of its 5 parts drawn, 6 textures, 6 clips of the model test/skeleton"));
     CHECK_FALSE(setup->viewer->Failure().has_value());
 
     const std::span<const assets::LoadedModel> models = setup->viewer->FigureModels();
@@ -256,7 +256,7 @@ TEST_CASE("[0006-CA-08] a character loads in a queue, the model of the player fi
     REQUIRE(models.back().materials.size() == 2);
     CHECK(models.back().materials[1].found == viewer_test_cache::kHairPath);
     // The clips are those of the model of the player.
-    CHECK(setup->viewer->Clips().size() == 1);
+    CHECK(setup->viewer->Clips().size() == viewer_test_cache::kSkeletonClips);
     CHECK(setup->viewer->Clips().front().keyCount == 2);
     // The 6 meshes of the parts, and a texture of each part: the body in each, and the hair in the head.
     CHECK(setup->meshes.Count() == 6);

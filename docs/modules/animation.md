@@ -69,4 +69,3 @@ A tabela da central do avanço a 25 FPS e os vetores do pulo do NLERP, que depen
 
 - [TD-0048](../TECH_DEBT.md): as poses são calculadas só na thread principal, sem o `parallel_for` dos workers.
 - [TD-0054](../TECH_DEBT.md): sem a mistura entre dois clipes, o `PoseFade`, a altura do corpo e o giro da cabeça.
-- [TD-0055](../TECH_DEBT.md): a velocidade de cada clipe ainda não vem dos dados do jogo.

@@ -435,13 +435,13 @@ TEST_CASE("[0006-CA-08] the Skeleton is the model of the player and the parts of
     CHECK_FALSE(Mentions(*setup, "is not in the cache"));
     CHECK(HasLineAround(
         *setup, "loaded the monster Test Bones in ",
-        " ms: 1 of 1 meshes of its 1 part drawn, 1 textures, 1 clips of the model test/skeleton"));
+        " ms: 1 of 1 meshes of its 1 part drawn, 1 textures, 6 clips of the model test/skeleton"));
     const std::span<const assets::LoadedModel> models = setup->viewer->FigureModels();
     REQUIRE(models.size() == 2);
     REQUIRE(models[1].materials.size() == 1);
     CHECK(models[1].materials[0].found == viewer_test_cache::kBonesPath);
     // The clips are those of the model of the player.
-    CHECK(setup->viewer->Clips().size() == 1);
+    CHECK(setup->viewer->Clips().size() == viewer_test_cache::kSkeletonClips);
     CHECK(setup->viewer->Clips().front().keyCount == 2);
 
     RunFrame(*setup, kNoTime);

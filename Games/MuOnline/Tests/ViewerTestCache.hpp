@@ -16,7 +16,8 @@
 // Since slice 6, the cache also has a character of the tests (CA-07 and CA-08 of slice 6), which opens by the
 // data of the characters (TestCharactersData), not by the list, so its files are not in the index:
 // - models/test/skeleton.nxmodel: a skeleton without meshes, as the model of the player is (the spec of the
-//   animations of the knowledge center, section 9): 4 bones, the last one empty, and one clip of 2 keys;
+//   animations of the knowledge center, section 9): 4 bones, the last one empty, and 6 clips of 2 keys, all
+//   of the same pose, the actions 0 to 5 that the data of the tests give the states (TestCharactersData);
 // - models/test/head, armor, pants, gloves and boots.nxmodel: the 5 parts, each with the first 3 bones of the
 //   skeleton, a clip of 1 key of another pose, which the viewer never uses, and one square with the texture
 //   body.jpg on one of the bones; the head also has the hair, a mesh that glows (the mark R) with the texture
@@ -48,6 +49,7 @@
 
 #include "Mu/Assets/MaterialTags.hpp"
 #include "Mu/Characters/CharactersData.hpp"
+#include "Nexum/Animation/FrameAdvance.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Texture.hpp"
@@ -80,6 +82,8 @@ inline constexpr std::string_view kBodyPath = "textures/player/body.jpg.ktx2";
 inline constexpr std::string_view kHairPath = "textures/player/hair_r.jpg.ktx2";
 // The bones of the skeleton: the root, the spine, the head and an empty one, which no part uses.
 inline constexpr std::size_t kSkeletonBones = 4;
+// The clips of the skeleton, the actions 0 to 5 of the player in the data of the tests, each of 2 keys.
+inline constexpr std::size_t kSkeletonClips = 6;
 // Where the clip of the skeleton puts each bone that is not empty, from its parent, in every key: the spine 1
 // above the root, and the head 0.8 above the spine. The clip of each part puts them elsewhere (kPartPose).
 inline constexpr std::array<nexum::core::Vec3, 3> kSkeletonPose{nexum::core::Vec3{0.0F, 0.0F, 0.0F},
@@ -209,14 +213,15 @@ struct CacheFile {
             nexum::assets::ModelBone{.name = "head", .parent = 1, .empty = false}};
 }
 
-// The skeleton of the character: the shared bones and an empty one, a clip of 2 keys, and no mesh.
+// The skeleton of the character: the shared bones and an empty one, kSkeletonClips clips of 2 keys, all of
+// the same pose, so the character is drawn the same in each of its states, and no mesh.
 [[nodiscard]] inline nexum::assets::Model SkeletonModel() {
     nexum::assets::Model model;
     model.conversionVersion = 1;
     model.source = SourceOf("muclient viewer test skeleton");
     model.bones = SharedBones();
     model.bones.push_back(nexum::assets::ModelBone{.name = "spare", .parent = -1, .empty = true});
-    model.clips = {PoseClip(kSkeletonPose, 2)};
+    model.clips.assign(kSkeletonClips, PoseClip(kSkeletonPose, 2));
     return model;
 }
 
@@ -332,6 +337,65 @@ inline constexpr std::size_t kTestMonsters = 6;
 // comes from the data.
 inline constexpr float kQueenGlowStrength = 0.25F;
 
+// An action of the player in the data of the tests (mu::characters::PlayerAction).
+struct TestAction {
+    std::uint16_t action = 0;
+    mu::characters::ActionTiming timing;
+    mu::characters::SpeedBonus bonus = mu::characters::SpeedBonus::None;
+    std::string_view source;
+};
+
+// The states of the data of the tests (TestCharactersData), as the viewer plays them (FigureStates.hpp). The
+// actions of the player, each a clip of the skeleton, with its speed: the punch 0 (0.5, with the bonus of the
+// attack speed), the idle 1 (0.3), the walk 2 (0.4), the run 3 (0.45), the shock 4 (0.6) and the death 5
+// (0.2, stopping at the end). The classes walk at 0.33 and run at 0.34, which take the place of the speeds of
+// the walk and of the run (the spec of the animations of the knowledge center, section 3.2). Of these speeds,
+// only 0.2 and 0.45 are steps of the speed that the viewer chooses by hand (0.05).
+inline constexpr std::array<TestAction, kSkeletonClips> kTestPlayerActions{{
+    {.action = 0,
+     .timing = {.speed = 0.5F, .end = nexum::animation::ClipEnd::Repeat},
+     .bonus = mu::characters::SpeedBonus::Attack,
+     .source = "the tests, the punch"},
+    {.action = 1,
+     .timing = {.speed = 0.3F, .end = nexum::animation::ClipEnd::Repeat},
+     .source = "the tests, the idle"},
+    {.action = 2,
+     .timing = {.speed = 0.4F, .end = nexum::animation::ClipEnd::Repeat},
+     .source = "the tests, the walk"},
+    {.action = 3,
+     .timing = {.speed = 0.45F, .end = nexum::animation::ClipEnd::Repeat},
+     .source = "the tests, the run"},
+    {.action = 4,
+     .timing = {.speed = 0.6F, .end = nexum::animation::ClipEnd::Repeat},
+     .source = "the tests, the shock"},
+    {.action = 5,
+     .timing = {.speed = 0.2F, .end = nexum::animation::ClipEnd::StopAtEnd},
+     .source = "the tests, the death"},
+}};
+inline constexpr std::string_view kTestClassSource = "the tests, the speeds of the class";
+inline constexpr float kTestWalkSpeed = 0.33F;
+inline constexpr float kTestRunSpeed = 0.34F;
+// The action of each state of a class, in the order of mu::characters::ClassState: the idle, the walk, the
+// run, the punch, the shock and the death.
+inline constexpr std::array<std::uint16_t, mu::characters::kClassStateCount> kTestClassStates{1, 2, 3,
+                                                                                              0, 4, 5};
+// The action of each state of a body, in the order of mu::characters::BodyState: the idle and the idle in the
+// safe zone, the walk, the run, the two attacks, the shock and the appearing.
+inline constexpr std::array<std::uint16_t, mu::characters::kBodyStateCount> kTestBodyStates{1, 1, 2, 3,
+                                                                                            0, 0, 4, 5};
+// The speed and the end of each action of the cycle of the monster models of the tests, in the order of
+// mu::characters::MonsterState: the idle 0.3, the second idle 0.2, the walk 0.34, the attacks 0.33 and 0.4,
+// the shock 0.5, and the death 0.25, stopping at the end.
+inline constexpr std::array<mu::characters::ActionTiming, mu::characters::kMonsterActionCount>
+    kTestMonsterActions{{{.speed = 0.3F, .end = nexum::animation::ClipEnd::Repeat},
+                         {.speed = 0.2F, .end = nexum::animation::ClipEnd::Repeat},
+                         {.speed = 0.34F, .end = nexum::animation::ClipEnd::Repeat},
+                         {.speed = 0.33F, .end = nexum::animation::ClipEnd::Repeat},
+                         {.speed = 0.4F, .end = nexum::animation::ClipEnd::Repeat},
+                         {.speed = 0.5F, .end = nexum::animation::ClipEnd::Repeat},
+                         {.speed = 0.25F, .end = nexum::animation::ClipEnd::StopAtEnd}}};
+inline constexpr std::string_view kTestModelSource = "the tests, the actions of the beast";
+
 // A monster of the tests with the monster model at `model` in the data.
 [[nodiscard]] inline mu::characters::Monster ModelMonster(std::uint16_t number, std::string name,
                                                           std::size_t model, std::uint8_t lookLevel) {
@@ -354,6 +418,7 @@ inline constexpr float kQueenGlowStrength = 0.25F;
     mu::characters::MonsterBody body;
     body.parts = {std::string(part)};
     body.textures = std::string(kBonesTextures);
+    body.states = kTestBodyStates;
     monster.figure = std::move(body);
     monster.source = "the tests";
     return monster;
@@ -369,8 +434,10 @@ inline constexpr float kQueenGlowStrength = 0.25F;
 // look level 1; the queen beast, which adds its body (mesh 2), with the strength kQueenGlowStrength, at the
 // look level 3; the bones, with the body over the skeleton of the character; the lost beast, with the monster
 // model that the cache does not have; and the stray bones, whose body is the head that does not fit the
-// skeleton. Only what opens a figure is filled, and the map and the level of each monster, which the panel
-// Monsters shows: made up, each level apart from the number of its monster.
+// skeleton. Only what opens a figure is filled, with the states that the viewer plays (kTestPlayerActions and
+// the constants after it: the bodies take the speeds of the walk and of the run of the first class), and the
+// map and the level of each monster, which the panel Monsters shows: made up, each level apart from the
+// number of its monster.
 [[nodiscard]] inline mu::characters::CharactersData TestCharactersData() {
     using mu::characters::BodyPart;
     std::array<std::string, mu::characters::kBodyPartCount> parts;
@@ -385,24 +452,37 @@ inline constexpr float kQueenGlowStrength = 0.25F;
     mu::characters::CharactersData data;
     data.player = mu::characters::ModelInFolder{.model = std::string(kSkeletonName),
                                                 .textures = std::string(kPartTextures)};
+    for (const TestAction& action : kTestPlayerActions) {
+        data.playerActions.push_back(mu::characters::PlayerAction{.action = action.action,
+                                                                  .timing = action.timing,
+                                                                  .bonus = action.bonus,
+                                                                  .source = std::string(action.source)});
+    }
     mu::characters::CharacterClass plain;
     plain.id = "test-plain";
+    plain.states = kTestClassStates;
+    plain.walkSpeed = kTestWalkSpeed;
+    plain.runSpeed = kTestRunSpeed;
     plain.forms = {mu::characters::ClassForm{.name = "Test Plain", .parts = parts},
                    mu::characters::ClassForm{.name = "Test Stray", .parts = stray},
                    mu::characters::ClassForm{.name = "Test Bare", .parts = bare}};
-    plain.source = "the tests";
+    plain.source = std::string(kTestClassSource);
     mu::characters::CharacterClass pulsing;
     pulsing.id = "test-pulse";
+    pulsing.states = kTestClassStates;
+    pulsing.walkSpeed = kTestWalkSpeed;
+    pulsing.runSpeed = kTestRunSpeed;
     pulsing.hairPulse = true;
     pulsing.forms = {mu::characters::ClassForm{.name = "Test Pulse", .parts = parts}};
-    pulsing.source = "the tests";
+    pulsing.source = std::string(kTestClassSource);
     data.classes = {std::move(plain), std::move(pulsing)};
 
     mu::characters::MonsterModel beast;
     beast.id = "test-beast";
     beast.look = mu::characters::ModelInFolder{.model = std::string(kBeastName),
                                                .textures = std::string(kBeastTextures)};
-    beast.source = "the tests";
+    beast.actions = kTestMonsterActions;
+    beast.source = std::string(kTestModelSource);
     mu::characters::MonsterModel lost = beast;
     lost.id = "test-nobeast";
     lost.look.model = std::string(kMissingBeastName);

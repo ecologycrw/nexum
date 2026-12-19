@@ -80,6 +80,42 @@ void WarnAboutMaterial(nexum::debug::Logger& log, const std::string& model,
     return std::to_string(count) + (count == 1 ? " part" : " parts");
 }
 
+// The states of a figure, with their texts kept by the viewer.
+[[nodiscard]] std::vector<StateOfFigure> KeepStates(const characters::FigureStates& figure) {
+    std::vector<StateOfFigure> states;
+    states.reserve(figure.States().size());
+    for (const characters::FigureState& state : figure.States()) {
+        states.push_back(StateOfFigure{.name = std::string(state.name),
+                                       .action = state.action,
+                                       .timing = state.timing,
+                                       .bonus = state.bonus,
+                                       .actionSource = std::string(state.actionSource),
+                                       .speedSource = std::string(state.speedSource)});
+    }
+    return states;
+}
+
+// The fastest speed chosen by hand.
+constexpr float kMostSpeed = static_cast<float>(kMostSpeedSteps) * kSpeedStep;
+// How far, in steps, a speed may miss a step of kSpeedStep and still be on it: a speed made of steps, as
+// SetSpeedSteps gives it, may miss its step by the rounding of a float.
+constexpr float kOnStep = 0.001F;
+
+// The steps of the first speed of kSpeedStep above `speed`, at most kMostSpeedSteps.
+[[nodiscard]] std::uint32_t StepsAbove(float speed) noexcept {
+    const float steps = std::floor((speed / kSpeedStep) + kOnStep) + 1.0F;
+    return steps >= static_cast<float>(kMostSpeedSteps) ? kMostSpeedSteps : static_cast<std::uint32_t>(steps);
+}
+
+// The steps of the first speed of kSpeedStep below `speed`, from 0 to kMostSpeedSteps.
+[[nodiscard]] std::uint32_t StepsBelow(float speed) noexcept {
+    const float steps = std::ceil((speed / kSpeedStep) - kOnStep) - 1.0F;
+    if (steps <= 0.0F) {
+        return 0;
+    }
+    return steps >= static_cast<float>(kMostSpeedSteps) ? kMostSpeedSteps : static_cast<std::uint32_t>(steps);
+}
+
 // Widens the box to hold the point.
 void Hold(ModelBounds& bounds, bool& first, const core::Vec3& point) noexcept {
     if (first) {
@@ -154,11 +190,14 @@ core::Result<void> ModelViewer::OpenCharacter(const characters::CharactersData& 
     if (!figure) {
         return tl::unexpected(figure.error());
     }
+    // The class and the form are in the data, which CharacterFigure checked.
+    const characters::FigureStates states = characters::ClassStates(data, characterClass);
     return OpenFigure(std::move(*figure), FigureLook{.partsOverPose = true,
                                                      .meshes = {},
                                                      .light = FigureLight::OwnPlayer,
                                                      .hairPulses = data.classes[characterClass].hairPulse,
-                                                     .monsterLighting = {}});
+                                                     .monsterLighting = {},
+                                                     .states = KeepStates(states)});
 }
 
 core::Result<void> ModelViewer::OpenMonster(const characters::CharactersData& data, std::size_t monster) {
@@ -166,18 +205,21 @@ core::Result<void> ModelViewer::OpenMonster(const characters::CharactersData& da
     if (!figure) {
         return tl::unexpected(figure.error());
     }
+    // The monster is in the data, which MonsterFigure checked.
+    const characters::FigureStates states = characters::MonsterStates(data, monster);
     return OpenFigure(std::move(figure->figure), FigureLook{.partsOverPose = figure->body,
                                                             .meshes = figure->meshes,
                                                             .light = FigureLight::Monster,
                                                             .hairPulses = false,
-                                                            .monsterLighting = figure->lighting});
+                                                            .monsterLighting = figure->lighting,
+                                                            .states = KeepStates(states)});
 }
 
-core::Result<void> ModelViewer::OpenFigure(FigureRequest figure, const FigureLook& look) {
+core::Result<void> ModelViewer::OpenFigure(FigureRequest figure, FigureLook look) {
     if (auto opened = m_opening.Open(std::move(figure)); !opened) {
         return opened;
     }
-    m_look = look;
+    m_look = std::move(look);
     ForgetShown();
     return {};
 }
@@ -188,6 +230,7 @@ void ModelViewer::ForgetShown() noexcept {
     m_skeleton.reset();
     m_camera.reset();
     m_drawable = false;
+    m_state.reset();
     // The scene of the last frame may still name the meshes given back.
     m_scene.Reset(kBackground);
 }
@@ -207,8 +250,35 @@ std::span<const assets::MeshState> ModelViewer::MeshStates() const noexcept {
     return m_meshStates;
 }
 
+std::span<const StateOfFigure> ModelViewer::States() const noexcept {
+    if (Shown() == nullptr) {
+        return {};
+    }
+    return m_look.states;
+}
+
+bool ModelViewer::CanPlay(std::size_t state) const noexcept {
+    const std::span<const StateOfFigure> states = States();
+    return state < states.size() && states[state].action < Clips().size();
+}
+
+const StateOfFigure* ModelViewer::PlayingState() const noexcept {
+    // The state that plays is one of the figure shown: Show chooses it, and ForgetShown forgets it.
+    return m_state ? &m_look.states[*m_state] : nullptr;
+}
+
 float ModelViewer::Speed() const noexcept {
+    if (const StateOfFigure* playing = PlayingState(); playing != nullptr && !m_speedByHand) {
+        return playing->timing.speed;
+    }
     return static_cast<float>(m_speedSteps) * kSpeedStep;
+}
+
+animation::ClipEnd ModelViewer::End() const noexcept {
+    if (const StateOfFigure* playing = PlayingState(); playing != nullptr && !m_endByHand) {
+        return playing->timing.end;
+    }
+    return m_end;
 }
 
 std::string_view ModelViewer::Title() const noexcept {
@@ -280,7 +350,14 @@ core::Result<void> ModelViewer::Show(std::span<const nexum::assets::LoadedModel>
     }
     m_camera.emplace(bounds);
     ReportShown(posed, drawn);
-    StartClip(0);
+    // A figure with states starts in its first, the idle; a loose model, and a figure whose model has no clip
+    // for its idle, at the first clip.
+    if (CanPlay(0)) {
+        PlayState(0);
+    } else {
+        StartClip(0);
+        m_state.reset();
+    }
     return {};
 }
 
@@ -363,6 +440,13 @@ void ModelViewer::ReportShown(const nexum::assets::LoadedModel& posed,
         (loose ? "" : " of the model " + name);
     m_log->Info(kViewerCategory,
                 "loaded " + figure + " in " + std::to_string(std::lround(milliseconds)) + " ms: " + counts);
+    for (const StateOfFigure& state : m_look.states) {
+        if (state.action >= model.clips.size()) {
+            m_log->Warning(kViewerCategory, "the model " + name + " has no clip for the state " + state.name +
+                                                " (action " + std::to_string(state.action) +
+                                                "), so the viewer cannot play it");
+        }
+    }
     if (!m_drawable) {
         m_log->Warning(kViewerCategory, "no clip of the model " + name + " has keys, so " +
                                             (loose ? std::string("it") : figure) + " is not drawn");
@@ -394,6 +478,13 @@ void ModelViewer::StartClip(std::size_t clip) noexcept {
     m_lastTickSpeed = 0.0F;
 }
 
+void ModelViewer::PlayState(std::size_t state) noexcept {
+    StartClip(m_look.states[state].action);
+    m_state = state;
+    m_speedByHand = false;
+    m_endByHand = false;
+}
+
 void ModelViewer::ReportTicks(Seconds now) noexcept {
     if (!m_reportTimer.Fire(now)) {
         return;
@@ -423,7 +514,7 @@ void ModelViewer::RunTicks(Seconds frameTime) noexcept {
 animation::ClipTiming ModelViewer::Timing(const nexum::assets::ModelClip& clip) const noexcept {
     return animation::ClipTiming{.keyCount = clip.keyCount,
                                  .lockRootXY = clip.lockRootXY,
-                                 .end = m_end,
+                                 .end = End(),
                                  .endNotice = 0.0F,
                                  .rules = assets::kModelClipRules};
 }
@@ -543,18 +634,20 @@ ViewerAnswer ModelViewer::OnKey(platform::Key key, bool repeated) noexcept {
     case Key::Escape:
         return ViewerAnswer::Close;
     case Key::Right:
-        ChooseNextClip(true);
-        return ViewerAnswer::Continue;
     case Key::Left:
-        ChooseNextClip(false);
+        if (States().empty()) {
+            ChooseNextClip(key == Key::Right);
+        } else {
+            ChooseNextState(key == Key::Right);
+        }
         return ViewerAnswer::Continue;
     case Key::Equals:
     case Key::KeypadPlus:
-        SetSpeedSteps(m_speedSteps + 1);
+        SpeedUp();
         return ViewerAnswer::Continue;
     case Key::Minus:
     case Key::KeypadMinus:
-        SetSpeedSteps(m_speedSteps == 0 ? 0 : m_speedSteps - 1);
+        SlowDown();
         return ViewerAnswer::Continue;
     case Key::Period:
         StepOneTick();
@@ -571,7 +664,7 @@ ViewerAnswer ModelViewer::OnKey(platform::Key key, bool repeated) noexcept {
         SetPaused(!m_paused);
         break;
     case Key::E:
-        SetEnd(m_end == animation::ClipEnd::Repeat ? animation::ClipEnd::StopAtEnd
+        SetEnd(End() == animation::ClipEnd::Repeat ? animation::ClipEnd::StopAtEnd
                                                    : animation::ClipEnd::Repeat);
         break;
     case Key::L:
@@ -594,13 +687,40 @@ void ModelViewer::ChooseNextClip(bool forward) noexcept {
     ChooseClip(forward ? (m_clip + 1) % count : (m_clip + count - 1) % count);
 }
 
+void ModelViewer::ChooseNextState(bool forward) noexcept {
+    const std::size_t count = States().size();
+    const std::size_t from = m_state.value_or(forward ? count - 1 : 0);
+    for (std::size_t step = 1; step <= count; ++step) {
+        const std::size_t state = forward ? (from + step) % count : (from + count - step) % count;
+        if (CanPlay(state)) {
+            ChooseState(state);
+            return;
+        }
+    }
+}
+
 void ModelViewer::ChooseClip(std::size_t clip) noexcept {
     if (clip >= Clips().size()) {
         return;
     }
     // The new clip starts at key 0, without blending with the one before (TD-0054).
     StartClip(clip);
+    m_state.reset();
     m_stepAsked = false;
+}
+
+void ModelViewer::ChooseState(std::size_t state) noexcept {
+    if (!CanPlay(state)) {
+        return;
+    }
+    // The new clip starts at key 0, without blending with the one before (TD-0054).
+    PlayState(state);
+    m_stepAsked = false;
+}
+
+void ModelViewer::BackToGame() noexcept {
+    m_speedByHand = false;
+    m_endByHand = false;
 }
 
 void ModelViewer::SetPaused(bool paused) noexcept {
@@ -614,10 +734,24 @@ void ModelViewer::StepOneTick() noexcept {
 
 void ModelViewer::SetSpeedSteps(std::uint32_t steps) noexcept {
     m_speedSteps = std::min(steps, kMostSpeedSteps);
+    m_speedByHand = true;
+}
+
+void ModelViewer::SpeedUp() noexcept {
+    if (const float speed = Speed(); speed < kMostSpeed) {
+        SetSpeedSteps(StepsAbove(speed));
+    }
+}
+
+void ModelViewer::SlowDown() noexcept {
+    if (const float speed = Speed(); speed > 0.0F) {
+        SetSpeedSteps(StepsBelow(speed));
+    }
 }
 
 void ModelViewer::SetEnd(animation::ClipEnd end) noexcept {
     m_end = end;
+    m_endByHand = true;
 }
 
 void ModelViewer::SetLightOn(bool on) noexcept {
