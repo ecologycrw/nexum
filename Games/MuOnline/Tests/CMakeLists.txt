@@ -60,6 +60,20 @@ target_compile_definitions(muonline_tests PRIVATE
     NEXUM_REFERENCE_RECORDING="${CMAKE_CURRENT_SOURCE_DIR}/Recordings/openmu-two-players.mucap"
     NEXUM_CHARACTERS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../Data/characters.json")
 
+# CA-14 of slice 6: the real cache of MU, which muimport made from the files of the game, against the numbers that
+# the knowledge center measured: the 90 parts of the 18 forms of the data file and their bones against player/player,
+# the body of the Skeleton, and the keys of the actions of player/player and of the monster models. It runs only on
+# the computer of the developer, with the folder of the cache in NEXUM_REAL_CACHE (docs/setup/DEV.md); without it, as
+# in the verify and in the CI, the program writes that it is skipped, and CTest reports it as skipped, never as
+# passed.
+nexum_add_tests(muonline_real_cache_tests
+    SOURCES RealCacheTest.cpp
+    DEPS MuOnline Nexum::Assets Nexum::Platform
+    LABELS real-cache)
+target_compile_definitions(muonline_real_cache_tests PRIVATE
+    NEXUM_CHARACTERS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../Data/characters.json")
+set_tests_properties(muonline_real_cache_tests PROPERTIES SKIP_REGULAR_EXPRESSION "skipped: NEXUM_REAL_CACHE")
+
 # CA-03: for each packet of the OpenMU XML files, a test generated with the code of the packet (Tools/PacketGen):
 # the fixed bytes, the length and the refusal of a shorter packet. The tests come in files of a few dozen packets,
 # each including only the headers of its packets.

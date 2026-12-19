@@ -4,6 +4,7 @@ nexum_add_library(nexum_platform
     ALIAS Nexum::Platform
     SOURCES
         Private/Application.cpp
+        Private/EnvironmentPath.cpp
         Private/FailureReports.cpp
         Private/FileBytes.cpp
         Private/FolderListing.cpp

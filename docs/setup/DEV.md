@@ -183,6 +183,17 @@ O `check` confere tudo sem gravar e mostra o tamanho que o cache teria. O `impor
 
 Rodado à mão, o `muimport` mostra a janela de falha do Windows num assert. Para ver a falha como texto, ligue a variável antes, no mesmo terminal: `$env:NEXUM_FAILURES_AS_TEXT = "1"`. Os testes que gravam arquivos criam as instalações e os caches em `muimport_test_output/`, dentro da pasta de build dos testes, de qualquer pasta de onde o programa de testes rode.
 
+### O teste do cache real
+
+O teste `muonline_real_cache_tests` (etiqueta `real-cache`) confere o cache feito pelo `muimport` contra os números que a central mediu nos arquivos do jogo: as 90 peças das 18 formas do `characters.json`, com os vértices e os triângulos de cada malha e os ossos delas contra o `player/player`, o corpo do Skeleton e as chaves das ações do `player/player` e dos 17 modelos de monstro (CA-14 da [fatia 6](../../specs/0006-classes-e-monstros/spec.md)). Ele lê só o cache, pelo VFS, como o visualizador. Só roda quando a variável `NEXUM_REAL_CACHE` diz a pasta do cache, com o caminho completo. Sem ela, como no `verify` e na CI, o CTest o marca como pulado, e pulado nunca conta como aprovado. Uma pasta que não é um cache do `muimport` (sem o `cache.nxindex`) faz o teste falhar, com o motivo. Com o build de desenvolvimento compilado e o cache em `cache\mu`, ele leva poucos segundos:
+
+```powershell
+$env:NEXUM_REAL_CACHE = (Resolve-Path cache\mu).Path
+ctest --preset windows-dev -L real-cache --output-on-failure
+```
+
+O caminho do cache fica só no terminal, nunca num arquivo do projeto.
+
 ### Fuzzing
 
 Cada leitor de dados de fora tem um alvo de fuzzing (`cmake/NexumFuzzing.cmake`): um arquivo `*FuzzTest.cpp` e uma pasta de sementes em `Tests/FuzzSeeds/`. Em todo build, as sementes rodam como um teste comum (`*_seeds`). O fuzzing de verdade, com o libFuzzer, só existe no Linux com Clang, pelo preset `linux-fuzz`. A CI roda cada alvo por 60 segundos. A rodada de 1 hora por alvo acontece antes de fechar o marco: o M1 para os alvos do importador e dos formatos do cache ([TD-0044](../TECH_DEBT.md)), e o M2 para os da rede ([TD-0026](../TECH_DEBT.md)). As sementes são sempre de conteúdo próprio, nunca um arquivo do jogo. Para rodar no Linux, como a CI:

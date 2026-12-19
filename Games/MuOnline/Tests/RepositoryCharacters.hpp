@@ -1,10 +1,10 @@
 #pragma once
 
 // The data file of the characters and of the monsters in the repository, Games/MuOnline/Data/characters.json,
-// for the tests that read it (CharactersFileTest.cpp, FigureStatesTest.cpp, FigureLoopsTest.cpp and
-// ViewerCharactersFileTest.cpp): the text of a file, the data that the reader gives for the file, and the
-// place of a class and of a monster in the data. The tests find the file by NEXUM_CHARACTERS_FILE
-// (CMakeLists.txt).
+// for the tests that read it (CharactersFileTest.cpp, FigureStatesTest.cpp, FigureLoopsTest.cpp,
+// ViewerCharactersFileTest.cpp and RealCacheTest.cpp): the text of a file, the data that the reader gives for
+// the file, and the place of a class and of a monster in the data. The tests find the file by
+// NEXUM_CHARACTERS_FILE (CMakeLists.txt).
 
 #include <doctest/doctest.h>
 
