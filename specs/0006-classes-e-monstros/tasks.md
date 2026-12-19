@@ -62,7 +62,8 @@ Cada tarefa tem a primeira linha no formato abaixo, que o hook do início da ses
   - A captura com `--tools` lê os dados como a janela e mostra as abas Modelos, Personagens e Monstros, com as Animações embaixo (o lado novo da casca, "embaixo à esquerda"), em 1280 × 768, a escolha do dono, com o boneco e os Controles iguais aos da fatia 5; a imagem aprovada tomou o lugar da 0005; 1 caso novo, 3 sabotagens, e o `verify` passou. Commit: este.
 - [x] T28: O teste do cache real, `muonline_real_cache_tests`, com o `NEXUM_REAL_CACHE`: as 90 peças das 18 formas com os vértices e os triângulos da central, os ossos delas contra o `player/player` e as ações dos 17 modelos de monstro e do `skill/skeleton01` (CA-14). Verificação: o teste rodado no computador do dono, com a saída copiada, e pulado na CI.
   - No cache real, as 11.199 conferências batem com a central (4 casos e 11.199 asserções), depois que a central corrigiu a seção 9.1 com a pergunta da T28: são 8 calças com o osso 49, com a do Blade Knight, e o arquivo dela é o mesmo da base; sem a variável, o teste é pulado; 5 sabotagens, e o `verify` passou. Commits: 6d12ebb e este.
-- [ ] T29: A verificação manual do dono, com o cache real: as 7 classes, algumas evoluções e os 20 monstros, em cada estado, com os triângulos do primeiro quadro (o corpo do Dark Lord, o Bull Fighter e o Elite Bull Fighter) e o tempo de quadro copiados da saída (CA-15). Verificação: registrada aqui e no report.
+- [!] T29: A verificação manual do dono, com o cache real: as 7 classes, algumas evoluções e os 20 monstros, em cada estado, com os triângulos do primeiro quadro (o corpo do Dark Lord, o Bull Fighter e o Elite Bull Fighter) e o tempo de quadro copiados da saída (CA-15). Verificação: registrada aqui e no report.
+  - Espera a verificação do dono: o roteiro, testado pela IA, está em "Bloqueios".
 - [ ] T30: A documentação viva: as páginas do Core, do Platform, do Animation, do Render, do MU e do visualizador, o ARCHITECTURE, o VISUAL, o THIRD_PARTY, o TECH_DEBT, as propostas da fatia e o STATUS. Verificação: a checagem `docs` e o `verify`.
 
 ## Etapas
@@ -94,7 +95,65 @@ As 10 decisões da aprovação da spec, em 2026-12-17, estão na [spec](spec.md#
 
 ## Bloqueios
 
-*(nenhum)*
+- **A T29 espera a verificação do dono (CA-15).** A IA testou o roteiro abaixo em 2026-12-19, com os comandos como estão escritos (e o `NEXUM_FAILURES_AS_TEXT=1`): o programa abriu com o cache real, e as três aberturas deram os triângulos esperados (913, 654 e 680) e a linha do tempo de quadro.
+  - **Antes de começar:** abra o PowerShell na pasta do projeto Nexum, a mesma dos comandos do [guia de desenvolvimento](../../docs/setup/DEV.md#o-visualizador-de-modelos). Rode um comando de cada vez.
+  - **1. Prepare (uma vez).** O primeiro comando confere que o programa está em dia com o último commit: sem nada a compilar, leva uns 20 segundos e termina com `OK  build`. O segundo cria uma pasta vazia para a arrumação das janelas. O seu computador tem gravada a arrumação da fatia 5, em que os painéis novos aparecem soltos (nota da T27); com essa pasta, você vê a arrumação nova sem mexer na sua.
+
+    ```powershell
+    py scripts/dev.py build
+    ```
+
+    ```powershell
+    New-Item -ItemType Directory -Force -Path build\t29-usuario | Out-Null
+    ```
+
+  - **2. O comando que abre o visualizador** (o mesmo em todas as aberturas):
+
+    ```powershell
+    .\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --cache cache\mu --user-folder build\t29-usuario
+    ```
+
+    - A janela "Nexum: model viewer" abre com as abas Modelos, Personagens e Monstros no alto, à esquerda, as Animações embaixo delas, o Inspetor à direita e os Controles embaixo (a arrumação da T27). O terminal diz `read the data of the characters from characters.json: 16 actions of the player, 7 classes, 17 monster models and 20 monsters` e `the list of models has 5179 models`.
+    - **Para fechar:** a tecla `Esc`, com o ponteiro sobre a figura. O terminal volta a aceitar comandos.
+    - **A linha dos triângulos sai uma vez só em cada abertura:** a da primeira figura que você abre. Por isso, as aberturas A, B e C abrem uma figura cada.
+    - **Depois do primeiro clique numa lista,** a fonte da figura aparece em cima da lista, e a lista desce: confira o nome antes do próximo clique.
+  - **3. Os números (três aberturas).** Em cada uma, copie a linha do terminal que começa com `[info] viewer: the first frame of the model drew`.
+    - **A, o Dark Lord:** na aba Personagens, a linha "Dark Lord", dentro de "Dark Lord (2 formas)". O esperado é `6 meshes with 913 triangles`: o corpo nu, com as 5 peças (spec das animações da central, seção 9.1: 113 + 64 na cabeça, 266, 114, 184 e 172).
+      - **O tempo de quadro:** deixe o Dark Lord na tela, sem mexer, por uns 15 segundos, e copie a última linha que começa com `[info] time:` (sai uma a cada 5 segundos). Nela, `mean frame` é o tempo médio do quadro, e `worst 1%`, o do pior 1% (o critério de fluidez da spec).
+      - No teste da IA, a média foi de 16,7 ms, presa à tela de 60 Hz, e o pior 1% ficou entre 17,6 e 18,8 ms. As metas de fluidez valem a partir do M3. Feche.
+    - **B, o Bull Fighter:** abra de novo e, na aba Monstros, clique na linha "Nº 0, Bull Fighter". O esperado é `13 meshes with 654 triangles`: sem o capacete, que é a malha 0 escondida (seções 8.2 e 8.4). Feche.
+    - **C, o Elite Bull Fighter:** abra de novo e, na aba Monstros, clique na linha "Nº 4, Elite Bull Fighter". O esperado é `14 meshes with 680 triangles`: com o capacete, e mais escuro que o Bull Fighter, pelo nível visual 1 (seções 8.2 e 8.4; spec de luz e materiais, seção 3). Não feche: continue no passo 4.
+  - **4. A conferência com calma, na mesma abertura.** Escolha cada figura no painel dela e cada estado no painel Animações: clique na linha, ou use as setas `→` e `←` com o ponteiro sobre a figura. Arrastar com o botão esquerdo gira a câmera, e a roda do mouse aproxima e afasta.
+    - **As 7 classes,** na primeira forma de cada uma: Dark Wizard, Dark Knight, Fairy Elf, Magic Gladiator, Dark Lord, Summoner e Rage Fighter.
+    - **Algumas evoluções,** pelo menos: Soul Master e Grand Master (as outras duas do Dark Wizard), Blade Knight, Muse Elf, Lord Emperor e Fist Master.
+    - **Os 20 monstros,** da aba Monstros, cada um em cada estado.
+    - **O que olhar em cada painel:**
+      - **Personagens e Monstros:** a linha escolhida fica marcada, e a fonte dos dados aparece em cima da lista.
+      - **A figura, no centro:** todas as peças no lugar e com as texturas, animando. Não deve aparecer nenhum xadrez rosa e preto, nem uma parte faltando ou fora do corpo.
+      - **Animações:** num personagem, são 6 estados (Parado, Andar, Correr, Soco, Dano e Morte); num monstro, 7 (Parado, Parado 2, Andar, Ataque 1, Ataque 2, Dano e Morte); no Skeleton, 8 (Parado, Parado na zona segura, Andar, Correr, Ataque 1, Ataque 2, Dano e Aparecer). Cada um traz o número da ação, e nenhum diz "o modelo não tem essa animação".
+      - **Controles:** o estado e a ação que tocam, a velocidade "a do jogo", o fim "(o do jogo)" e a fonte deles. A Morte e o Aparecer param na última pose, e o Parado 2 do Assassin também; o resto repete. "Voltar à do jogo" desfaz uma mudança feita à mão.
+      - **Inspetor:** "Personagem ..." ou "Monstro ...", com a fonte, o esqueleto `player/player` ou o modelo do monstro, os ossos e, num personagem, as peças na ordem do desenho, com as malhas e as texturas.
+    - **O ritmo do jogo:** é a velocidade que o Controles mostra, em chaves por tick; o jogo tem 25 ticks por segundo (seções 3 e 8.3 da spec das animações).
+      - **Nos personagens:** o parado 0,28 (0,24 na Summoner e 0,16 no Rage Fighter), o andar 0,33 e o correr 0,34 (0,32 e 0,28 no Rage Fighter), o soco 0,6, o dano 0,4 e a morte 0,45.
+      - **Nos monstros:** o parado 0,25, o parado 2 0,2, os ataques 0,33, o dano 0,5 e a morte 0,55. O andar muda de um monstro para outro: 0,34 na maioria, 1,2 no Spider e 0,7 no Budge Dragon. O Giant e o Stone Golem são mais lentos em tudo, menos na morte.
+    - **O que se espera em alguns** (seção 8.4 da spec das animações e a seção 3 da de luz e materiais, salvo onde diz outra):
+      - **Bull Fighter e Hound:** a malha 0 fica fora do desenho.
+      - **Elite Bull Fighter e Elite Goblin:** mais escuros (nível visual 1). **Ice Queen:** mais clara (nível 3).
+      - **Beetle Monster, Ice Monster e Ice Queen:** uma parte brilha, somada à cor (as malhas 1, 0 e 2; no Ice Monster, a malha 0 é o corpo todo). O brilho do Ice Monster fica parado ([TD-0066](../../docs/TECH_DEBT.md)).
+      - **Skeleton:** o corpo de esqueleto, com as texturas da pasta das skills, sobre a pose do jogador (seções 8.2 e 8.5).
+      - **Dark Lord e Lord Emperor:** o cabelo brilha e pulsa devagar, uma volta a cada 6,3 segundos (seção 9 da spec das animações; luz e materiais, seção 8.5).
+      - **Blade Knight:** as abas da calça, na frente e atrás da cintura, ficam mais coladas às pernas e mais baixas que as do Dark Knight e as do Blade Master, e balançam. É o que o original mostra (seção 9.1 e o achado da central da T28).
+    - **O que ainda não aparece e não é erro** (com o marco em que chega):
+      - as armas, as asas, a capa do Magic Gladiator, as tiras de cabelo e a saia do Dark Lord e do Lord Emperor e a sombra ([TD-0065](../../docs/TECH_DEBT.md), M4);
+      - a escala de cada classe e de cada monstro ([TD-0064](../../docs/TECH_DEBT.md), M4);
+      - o bônus da velocidade de ataque no soco e nos ataques do Skeleton ([TD-0063](../../docs/TECH_DEBT.md), M4);
+      - o ciclo que o servidor comanda: cada estado é escolhido à mão, sem o desvanecer depois da morte nem o surgir aos poucos ([TD-0069](../../docs/TECH_DEBT.md), M4);
+      - o brilho que diminui depois de o monstro aparecer ([TD-0067](../../docs/TECH_DEBT.md), M4);
+      - a fumaça, o fogo, a luz nos olhos e as flechas dos monstros ([TD-0068](../../docs/TECH_DEBT.md), M5).
+  - **5. O que trazer de volta** (copie e cole para a IA):
+    1. as três linhas dos triângulos (A, B e C);
+    2. a linha `[info] time:` com o Dark Lord aberto;
+    3. com as suas palavras: as classes e as evoluções que abriu; se cada estado animou com as texturas certas e no ritmo do jogo; os monstros que conferiu; e qualquer coisa estranha, com o nome da figura e o estado. Se o terminal mostrar uma linha com `[warning]` ou `[error]`, copie-a também.
 
 ## Prova visual
 
@@ -118,7 +177,8 @@ Contexto que a próxima sessão precisa saber e que não está em outro lugar. Q
 
 Os desvios do plano e as travas alteradas não ficam aqui: vão direto para o report.
 
-- **Onde parou (2026-12-19):** da T01 à T28 estão feitas. O PR em rascunho da fatia é o [PR #21](https://github.com/ecologycrw/nexum/pull/21); não abra outro para esta branch. A próxima tarefa é a T29, a verificação manual do dono.
+- **Onde parou (2026-12-19):** da T01 à T28 estão feitas. O PR em rascunho da fatia é o [PR #21](https://github.com/ecologycrw/nexum/pull/21); não abra outro para esta branch. A T29 espera a verificação do dono, com o roteiro em "Bloqueios"; a T30 vem depois dela.
+- **Para fechar a T29, quando o dono responder:** grave na linha da T29 o resultado em uma frase e, em "Prova visual", as palavras do dono e as linhas que ele copiou, com os triângulos comparados aos esperados (913, 654 e 680) e o tempo de quadro (a média e o pior 1%). Se o dono achar um problema, ele vai primeiro para "Bloqueios", com o que ele viu, as opções e a recomendação, antes de qualquer correção. Depois, o `verify`, o `[x]`, o commit `docs(0006): T29 ...` só do `tasks.md` e o push. No teste da IA, o mesmo computador deu 16,7 ms de média e de 17,6 a 18,8 ms no pior 1%, com o Vulkan numa NVIDIA GeForce GTX 1060 6GB; a linha dos triângulos sai só da primeira figura de cada abertura (o `m_modelDrawn` do `ViewerApp`), como a nota da T20 diz.
 - **O teste do cache real (T28, para a T29, a T30 e o report):**
   - **como rodar:** o [guia de desenvolvimento](../../docs/setup/DEV.md#o-teste-do-cache-real) tem os dois comandos (o `NEXUM_REAL_CACHE` com o caminho completo do `cache\mu` e o `ctest -L real-cache`). Sem a variável, o programa escreve "skipped: NEXUM_REAL_CACHE ..." e o CTest o conta como pulado; uma pasta sem o `cache.nxindex` falha, com o motivo, e nunca é pulada;
   - **o que confere e de onde vêm os números:** os comentários do começo de `Games/MuOnline/Tests/RealCacheTest.cpp`; a tabela da seção 9.1 (`kFormRows`) e a das ações do jogador das seções 3.3 e 8.5 (`kPlayerActionKeys`) estão nele, e a da seção 8.3 passou para `Games/MuOnline/Tests/MonsterActionsTable.hpp`, que o `FigureLoopsTest.cpp` também usa. Das ações 4, 39 e 40 do jogador, a central dá só as chaves, então a trava delas não é comparada;
