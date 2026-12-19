@@ -24,9 +24,18 @@
 // - models/test/strayhead.nxmodel: a head whose vertices are on a fifth bone, which the skeleton does not
 //   have, so a part that does not fit it;
 // - textures/player/body.jpg.ktx2 and textures/player/hair_r.jpg.ktx2: the textures of the parts, in the
-// folder
-//   of the player that the data give, and not in the folder of the parts, test.
-// It has no models/test/nopants.nxmodel.
+//   folder of the player that the data give, and not in the folder of the parts, test.
+// It has no models/test/nopants.nxmodel. Since T21 of slice 6, it also has monsters of the tests (CA-08 and
+// CA-10 of slice 6), which open by the same data:
+// - models/test/beast.nxmodel: a monster model of one bone and 7 clips of 2 keys, with three meshes of three
+//   materials, none with a mark: the head (mesh 0), a patch in front of the body (mesh 1) and the body (mesh
+//   2), so the data decide which is hidden and which glows;
+// - textures/monster/beasthead.jpg.ktx2, beastglow.jpg.ktx2 and beastbody.jpg.ktx2: its textures, in the
+//   folder of the monsters that the data give;
+// - models/test/bones.nxmodel: the body of a monster over the skeleton of the character, as the Skeleton is:
+//   the bones of the parts, a clip of 1 key of another pose, and one square on the spine, with the texture
+//   bones.jpg, in textures/skill/bones.jpg.ktx2, the folder of the body that the data give.
+// It has no models/test/nobeast.nxmodel.
 
 #include <array>
 #include <cstddef>
@@ -79,6 +88,20 @@ inline constexpr std::array<nexum::core::Vec3, 3> kSkeletonPose{nexum::core::Vec
 inline constexpr std::array<nexum::core::Vec3, 3> kPartPose{nexum::core::Vec3{0.0F, 0.0F, -7.0F},
                                                             nexum::core::Vec3{0.0F, 0.0F, 3.0F},
                                                             nexum::core::Vec3{0.0F, 0.0F, 3.0F}};
+
+// The monsters of the tests: the monster model, its folder of textures and its textures, one for each mesh,
+// in the order of the meshes; a monster model that the cache does not have; and the body over the skeleton of
+// the character, with its folder of textures and its texture.
+inline constexpr std::string_view kBeastName = "test/beast";
+inline constexpr std::string_view kMissingBeastName = "test/nobeast";
+inline constexpr std::string_view kBeastTextures = "monster";
+inline constexpr std::array<std::string_view, 3> kBeastPaths{"textures/monster/beasthead.jpg.ktx2",
+                                                             "textures/monster/beastglow.jpg.ktx2",
+                                                             "textures/monster/beastbody.jpg.ktx2"};
+inline constexpr std::size_t kBeastClips = 7;
+inline constexpr std::string_view kBonesName = "test/bones";
+inline constexpr std::string_view kBonesTextures = "skill";
+inline constexpr std::string_view kBonesPath = "textures/skill/bones.jpg.ktx2";
 
 // A file of the cache, by its path in it.
 struct CacheFile {
@@ -254,6 +277,37 @@ PartModel(std::string_view source, std::vector<nexum::assets::ModelMesh> meshes,
     return model;
 }
 
+// The monster model of the tests: one bone, 7 clips of 2 keys, as the 7 actions of a monster model, and three
+// meshes, each with a material of its own and none with a mark: the head on top (mesh 0), a patch a little in
+// front of the body (mesh 1), and the body (mesh 2).
+[[nodiscard]] inline nexum::assets::Model BeastModel() {
+    nexum::assets::Model model;
+    model.conversionVersion = 1;
+    model.source = SourceOf("muclient viewer test beast");
+    model.bones = {nexum::assets::ModelBone{.name = "root", .parent = -1, .empty = false}};
+    const std::array<nexum::core::Vec3, 1> pose{nexum::core::Vec3{0.0F, 0.0F, 0.0F}};
+    model.clips.assign(kBeastClips, PoseClip(pose, 2));
+    model.materials = {nexum::assets::ModelMaterial{.texture = "beasthead.jpg", .tags = 0},
+                       nexum::assets::ModelMaterial{.texture = "beastglow.jpg", .tags = 0},
+                       nexum::assets::ModelMaterial{.texture = "beastbody.jpg", .tags = 0}};
+    nexum::assets::ModelMesh patch = BoneSquare(1, 0, -0.2F, 0.2F, 0.4F, 0.8F);
+    for (nexum::assets::ModelVertex& vertex : patch.vertices) {
+        vertex.position.y = -0.01F;
+    }
+    model.meshes = {BoneSquare(0, 0, -0.3F, 0.3F, 1.0F, 1.5F), patch,
+                    BoneSquare(2, 0, -0.5F, 0.5F, 0.0F, 1.0F)};
+    return model;
+}
+
+// The body of a monster over the skeleton of the character: a part with one square on the spine, with the
+// texture bones.jpg.
+[[nodiscard]] inline nexum::assets::Model BonesModel() {
+    nexum::assets::Model model =
+        PartModel("muclient viewer test bones", {BoneSquare(0, 1, -0.3F, 0.3F, 0.0F, 0.8F)});
+    model.materials = {nexum::assets::ModelMaterial{.texture = "bones.jpg", .tags = 0}};
+    return model;
+}
+
 // A texture of 4 × 4 pixels of one color.
 [[nodiscard]] inline nexum::assets::Texture SolidTexture(nexum::core::Rgba8 color, std::string_view source) {
     constexpr std::uint32_t kSide = 4;
@@ -266,10 +320,56 @@ PartModel(std::string_view source, std::vector<nexum::assets::ModelMesh> meshes,
                                   .source = SourceOf(source)};
 }
 
-// The data of the characters of the tests, over the character of the cache: the skeleton, with its textures
-// in the folder of the player, and two classes. The first has three forms: the 5 parts; the same with the
-// head that does not fit; and the same with the pants that the cache does not have. The second has one form,
-// with the 5 parts, and the glow of its hair pulses. Only what opens a character is filled.
+// The places of the monsters in the data of the tests (TestCharactersData).
+inline constexpr std::size_t kBeast = 0;
+inline constexpr std::size_t kEliteBeast = 1;
+inline constexpr std::size_t kQueenBeast = 2;
+inline constexpr std::size_t kBones = 3;
+inline constexpr std::size_t kLostBeast = 4;
+inline constexpr std::size_t kStrayBones = 5;
+inline constexpr std::size_t kTestMonsters = 6;
+// The strength of the glow of the Test Queen Beast, which is not 1, so its drawing shows that the strength
+// comes from the data.
+inline constexpr float kQueenGlowStrength = 0.25F;
+
+// A monster of the tests with the monster model at `model` in the data.
+[[nodiscard]] inline mu::characters::Monster ModelMonster(std::uint16_t number, std::string name,
+                                                          std::size_t model, std::uint8_t lookLevel) {
+    mu::characters::Monster monster;
+    monster.number = number;
+    monster.name = std::move(name);
+    monster.figure = mu::characters::MonsterModelIndex{.index = model};
+    monster.lookLevel = lookLevel;
+    monster.source = "the tests";
+    return monster;
+}
+
+// A monster of the tests with a body of one part over the skeleton of the character, its textures in the
+// folder of the body.
+[[nodiscard]] inline mu::characters::Monster BodyMonster(std::uint16_t number, std::string name,
+                                                         std::string_view part) {
+    mu::characters::Monster monster;
+    monster.number = number;
+    monster.name = std::move(name);
+    mu::characters::MonsterBody body;
+    body.parts = {std::string(part)};
+    body.textures = std::string(kBonesTextures);
+    monster.figure = std::move(body);
+    monster.source = "the tests";
+    return monster;
+}
+
+// The data of the characters of the tests, over the character and the monsters of the cache: the skeleton,
+// with its textures in the folder of the player, and two classes. The first has three forms: the 5 parts; the
+// same with the head that does not fit; and the same with the pants that the cache does not have. The second
+// has one form, with the 5 parts, and the glow of its hair pulses. Two monster models, the one of the cache
+// and one that the cache does not have, both with their textures in the folder of the monsters, and the
+// monsters at the places kBeast to kStrayBones: the beast, which hides its head (mesh 0) and adds its patch
+// (mesh 1), with the strength 1, at the look level 0; the elite beast, which hides and adds nothing, at the
+// look level 1; the queen beast, which adds its body (mesh 2), with the strength kQueenGlowStrength, at the
+// look level 3; the bones, with the body over the skeleton of the character; the lost beast, with the monster
+// model that the cache does not have; and the stray bones, whose body is the head that does not fit the
+// skeleton. Only what opens a figure is filled.
 [[nodiscard]] inline mu::characters::CharactersData TestCharactersData() {
     using mu::characters::BodyPart;
     std::array<std::string, mu::characters::kBodyPartCount> parts;
@@ -296,6 +396,28 @@ PartModel(std::string_view source, std::vector<nexum::assets::ModelMesh> meshes,
     pulsing.forms = {mu::characters::ClassForm{.name = "Test Pulse", .parts = parts}};
     pulsing.source = "the tests";
     data.classes = {std::move(plain), std::move(pulsing)};
+
+    mu::characters::MonsterModel beast;
+    beast.id = "test-beast";
+    beast.look = mu::characters::ModelInFolder{.model = std::string(kBeastName),
+                                               .textures = std::string(kBeastTextures)};
+    beast.source = "the tests";
+    mu::characters::MonsterModel lost = beast;
+    lost.id = "test-nobeast";
+    lost.look.model = std::string(kMissingBeastName);
+    data.monsterModels = {std::move(beast), std::move(lost)};
+
+    mu::characters::Monster plainBeast = ModelMonster(1, "Test Beast", 0, 0);
+    plainBeast.hiddenMesh = 0;
+    plainBeast.glow = mu::characters::MonsterGlow{.mesh = 1, .strength = 1.0F};
+    mu::characters::Monster queenBeast = ModelMonster(3, "Test Queen Beast", 0, 3);
+    queenBeast.glow = mu::characters::MonsterGlow{.mesh = 2, .strength = kQueenGlowStrength};
+    data.monsters = {std::move(plainBeast),
+                     ModelMonster(2, "Test Elite Beast", 0, 1),
+                     std::move(queenBeast),
+                     BodyMonster(4, "Test Bones", kBonesName),
+                     ModelMonster(5, "Test Lost Beast", 1, 0),
+                     BodyMonster(6, "Test Stray Bones", kStrayHeadName)};
     return data;
 }
 
@@ -332,14 +454,16 @@ PartModel(std::string_view source, std::vector<nexum::assets::ModelMesh> meshes,
     return CacheFile{.name = "models/" + std::string(name) + ".nxmodel", .bytes = std::move(*bytes)};
 }
 
-// The files of the character of the tests, or why one could not be made.
-[[nodiscard]] inline nexum::core::Result<std::vector<CacheFile>> CharacterFiles() {
+// The files of the character and of the monsters of the tests, or why one could not be made.
+[[nodiscard]] inline nexum::core::Result<std::vector<CacheFile>> FigureFiles() {
     std::vector<std::pair<std::string_view, nexum::assets::Model>> models;
     models.emplace_back(kSkeletonName, SkeletonModel());
     for (std::size_t part = 0; part < kPartNames.size(); ++part) {
         models.emplace_back(kPartNames[part], BodyPartModel(static_cast<mu::characters::BodyPart>(part)));
     }
     models.emplace_back(kStrayHeadName, StrayHeadModel());
+    models.emplace_back(kBeastName, BeastModel());
+    models.emplace_back(kBonesName, BonesModel());
     std::vector<CacheFile> files;
     for (const auto& [name, model] : models) {
         auto file = ModelFile(name, model);
@@ -348,11 +472,19 @@ PartModel(std::string_view source, std::vector<nexum::assets::ModelMesh> meshes,
         }
         files.push_back(std::move(*file));
     }
-    const std::array<std::pair<std::string_view, nexum::assets::Texture>, 2> textures{
+    const std::array<std::pair<std::string_view, nexum::assets::Texture>, 6> textures{
         {{kBodyPath, SolidTexture(nexum::core::Rgba8{.r = 90, .g = 160, .b = 220, .a = 255},
                                   "muclient viewer test body")},
          {kHairPath, SolidTexture(nexum::core::Rgba8{.r = 240, .g = 200, .b = 40, .a = 255},
-                                  "muclient viewer test hair")}}};
+                                  "muclient viewer test hair")},
+         {kBeastPaths[0], SolidTexture(nexum::core::Rgba8{.r = 120, .g = 70, .b = 40, .a = 255},
+                                       "muclient viewer test beast head")},
+         {kBeastPaths[1], SolidTexture(nexum::core::Rgba8{.r = 60, .g = 200, .b = 240, .a = 255},
+                                       "muclient viewer test beast glow")},
+         {kBeastPaths[2], SolidTexture(nexum::core::Rgba8{.r = 150, .g = 110, .b = 80, .a = 255},
+                                       "muclient viewer test beast body")},
+         {kBonesPath, SolidTexture(nexum::core::Rgba8{.r = 230, .g = 225, .b = 210, .a = 255},
+                                   "muclient viewer test bones")}}};
     for (const auto& [path, texture] : textures) {
         auto bytes = nexum::assets::WriteTexture(texture);
         if (!bytes) {
@@ -399,11 +531,11 @@ PartModel(std::string_view source, std::vector<nexum::assets::ModelMesh> meshes,
     files.push_back(CacheFile{.name = std::string(kSkinPath), .bytes = std::move(*skin)});
     files.push_back(
         CacheFile{.name = std::string(nexum::assets::kCacheIndexName), .bytes = std::move(*indexBytes)});
-    auto character = CharacterFiles();
-    if (!character) {
-        return tl::unexpected(character.error());
+    auto figures = FigureFiles();
+    if (!figures) {
+        return tl::unexpected(figures.error());
     }
-    for (CacheFile& file : *character) {
+    for (CacheFile& file : *figures) {
         files.push_back(std::move(file));
     }
     return files;

@@ -41,11 +41,12 @@ nexum_add_tests(muonline_tests
 # which the tests of the list and of the tools mount in memory. CA-04 and CA-08 of slice 6: the data file of the
 # characters, which the viewer reads through the VFS, and the opening of the figures, with the queue of their loads;
 # and CA-07, CA-08 and CA-10: the character, the model of the player and the 5 parts of a form, with the character of
-# the cache of the tests.
+# the cache of the tests, and the monsters, a monster model or the body of the Skeleton, with the monsters of the
+# cache of the tests.
 if(NEXUM_AUTHORING)
     target_sources(muonline_tests PRIVATE FigureOpeningTest.cpp ModelListTest.cpp ModelViewerTest.cpp
         ViewerCameraTest.cpp ViewerCaptureTest.cpp ViewerCharacterTest.cpp ViewerCharactersFileTest.cpp
-        ViewerInspectorsTest.cpp ViewerPanelsTest.cpp ViewerToolsTest.cpp)
+        ViewerInspectorsTest.cpp ViewerMonsterTest.cpp ViewerPanelsTest.cpp ViewerToolsTest.cpp)
     nexum_add_program(muonline_viewer_test_cache
         SOURCES ViewerCacheWriterTest.cpp
         DEPS MuOnline Nexum::Assets Nexum::Platform)

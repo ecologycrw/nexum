@@ -190,7 +190,7 @@ if(NEXUM_AUTHORING)
     set(viewer_cache "${viewer_test_dir}/cache")
     set(viewer_user_folder "${viewer_test_dir}/user")
     file(MAKE_DIRECTORY "${viewer_cache}/models/test" "${viewer_cache}/textures/test" "${viewer_cache}/textures/player"
-        "${viewer_user_folder}")
+        "${viewer_cache}/textures/monster" "${viewer_cache}/textures/skill" "${viewer_user_folder}")
     add_test(NAME muclient_viewer_test_cache_is_written
         COMMAND muonline_viewer_test_cache "${viewer_cache}")
     set_tests_properties(muclient_viewer_test_cache_is_written PROPERTIES FIXTURES_SETUP muclient_viewer_cache)

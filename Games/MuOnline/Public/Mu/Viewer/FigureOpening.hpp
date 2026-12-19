@@ -3,12 +3,13 @@
 // The opening of the figures of the model viewer, only in the development build (the plan of slice 6, "A
 // abertura de figuras (P-0048)"): what is open, the queue of the loads of its models and the models loaded,
 // which go back to the loader when another figure opens. A figure is the models that the viewer draws
-// together: a loose model of the cache, a figure of one model, or a character (the model of the player, whose
-// skeleton gives the pose, and the 5 parts of its form, Mu/Viewer/CharacterFigure.hpp); from T21 of slice 6
-// on, also a monster. The loader loads one model at a time (nexum::assets::ModelLoader), so the models of a
-// figure load one after the other, in their order, and the figure opens when the last one is on the GPU. A
-// load that fails gives back what was already loaded, and the figure does not open, with the reason (CA-08 of
-// slice 6). The viewer (ModelViewer) asks for a figure, and draws it once it is open.
+// together: a loose model of the cache, a figure of one model; a character (the model of the player, whose
+// skeleton gives the pose, and the 5 parts of its form, Mu/Viewer/CharacterFigure.hpp); or a monster (its
+// monster model, or the model of the player and the parts of its body, Mu/Viewer/MonsterFigure.hpp). The
+// loader loads one model at a time (nexum::assets::ModelLoader), so the models of a figure load one after the
+// other, in their order, and the figure opens when the last one is on the GPU. A load that fails gives back
+// what was already loaded, and the figure does not open, with the reason (CA-08 of slice 6). The viewer
+// (ModelViewer) asks for a figure, and draws it once it is open.
 
 #include <cstddef>
 #include <cstdint>
@@ -43,6 +44,9 @@ enum class FigureKind : std::uint8_t {
     Model,
     // The model of the player and the 5 parts of a form: "the character".
     Character,
+    // A monster of the data: its monster model, or the model of the player and the parts of its body, as the
+    // Skeleton: "the monster".
+    Monster,
 };
 
 // A figure to open: its name, which the log and the failure give, what it is, and its models, in the order
@@ -55,8 +59,8 @@ struct FigureRequest {
 
 // A figure that the viewer could not open, and why.
 struct OpenFailure {
-    // The name of the figure, as Open took it: the name of the model, for a loose model, and the name of the
-    // form, for a character.
+    // The name of the figure, as Open took it: the name of the model, for a loose model, the name of the
+    // form, for a character, and the name of the monster, for a monster.
     std::string name;
     // The reason, which names the file: a model or a texture that is not valid, a file that cannot be read,
     // the GPU refusing a mesh or a texture, the workers refusing a loading, or why the viewer could not show
@@ -64,7 +68,7 @@ struct OpenFailure {
     std::string reason;
 };
 
-// The figure, as the log names it: "the model test/model", "the character Dark Knight".
+// The figure, as the log names it: "the model test/model", "the character Dark Knight", "the monster Hound".
 [[nodiscard]] std::string NamedFigure(FigureKind kind, std::string_view name);
 
 class FigureOpening {

@@ -7,9 +7,11 @@
 // FigureOpening, and the viewer draws the figure once it is open (the plan of slice 6, "A abertura de figuras
 // (P-0048)"). Since slice 6, it also opens a character: the model of the player gives the skeleton, the clips
 // and the pose, and the meshes of the 5 parts of a form are drawn with it (Mu/Viewer/CharacterFigure.hpp, the
-// plan of slice 6, "A peça sobre o esqueleto"). What the viewer does is in its commands, in one place
-// (the plan of slice 5, "O visualizador com os painéis"): the keyboard calls them, and the panels of the
-// authoring shell call the same ones. The mouse moves the camera in the scene:
+// plan of slice 6, "A peça sobre o esqueleto"); and a monster, its monster model with the meshes and the
+// light of its data, or the parts of its body over the pose of the model of the player
+// (Mu/Viewer/MonsterFigure.hpp, the plan of slice 6, "O desenho com os dados"). What the viewer does is in
+// its commands, in one place (the plan of slice 5, "O visualizador com os painéis"): the keyboard calls them,
+// and the panels of the authoring shell call the same ones. The mouse moves the camera in the scene:
 //
 //   left button and drag   turns the camera around the model
 //   wheel                  nearer and farther
@@ -146,6 +148,20 @@ public:
     // which change nothing. The data need not outlive the call.
     [[nodiscard]] nexum::core::Result<void> OpenCharacter(const characters::CharactersData& data,
                                                           std::size_t characterClass, std::size_t form);
+    // Opens the monster `monster` of `data`, by its place in the data, in place of the figure shown, as Open
+    // does with a model (MonsterFigure). A monster with a monster model loads it with its textures in the
+    // folder that the data give, and not in the folders of the viewer; it is drawn as a loose model is, with
+    // its own skeleton and clips, but the mesh that its data hide is left out and the one that they make glow
+    // is added to the image (mu::assets::StateOfMesh). A monster with the body of a character, as the
+    // Skeleton, loads the model of the player and then the parts of its body, one after the other, with their
+    // textures in the folder of the body, and is drawn as a character is: each part must fit the skeleton of
+    // the model of the player, whose pose is the bones of the scene. Either way, the light of its body is the
+    // floor of the viewer plus the light of its look level, and its glow has the strength of its data
+    // (mu::assets::ViewerMonsterLighting); the light of the object stays as SetLightOn left it. Refuses, with
+    // the reason, a monster that the data do not have and a name that does not make a path of the cache,
+    // which change nothing. The data need not outlive the call.
+    [[nodiscard]] nexum::core::Result<void> OpenMonster(const characters::CharactersData& data,
+                                                        std::size_t monster);
     // Plays the clip of the model numbered `clip`, counted from 0, from its key 0 and without blending with
     // the one before (TD-0054), as the arrows do; a tick asked by StepOneTick is forgotten. A clip the model
     // does not have changes nothing.
@@ -179,38 +195,38 @@ public:
     // of slice 5): what the viewer shows is in the getters below, for the panels, and never in the title.
     [[nodiscard]] std::string_view Title() const noexcept;
 
-    // Whether a model or a character was asked and is not shown yet: one that loads, or one that waits for
-    // another to load.
+    // Whether a model, a character or a monster was asked and is not shown yet: one that loads, or one that
+    // waits for another to load.
     [[nodiscard]] bool Loading() const noexcept { return m_opening.Loading(); }
-    // Whether a model or a character is shown.
+    // Whether a model, a character or a monster is shown.
     [[nodiscard]] bool ModelShown() const noexcept { return m_opening.Opened(); }
     // The name of the model the viewer opened last, shown, loading, waiting or that could not be opened, as
-    // Open took it, or the name of the form of the character that OpenCharacter opened last; empty before the
-    // first.
+    // Open took it, the name of the form of the character that OpenCharacter opened last, or the name of the
+    // monster that OpenMonster opened last; empty before the first.
     [[nodiscard]] std::string_view ModelName() const noexcept { return m_opening.Name(); }
     // The last model that could not be opened since the last Open that took a name, and why; nothing when
     // none failed. A model that failed while another waited for it stays here while the other one loads.
     [[nodiscard]] const std::optional<OpenFailure>& Failure() const noexcept { return m_opening.Failure(); }
     [[nodiscard]] const nexum::time::TickClock& Ticks() const noexcept { return m_ticks; }
-    // The clips of the model shown, in their order, or those of the model of the player of the character
-    // shown; none without a model.
+    // The clips of the model shown, in their order, or those of the model of the player of the character or
+    // of the body shown; none without a model.
     [[nodiscard]] std::span<const nexum::assets::ModelClip> Clips() const noexcept;
     // The model shown, as the loader gave it, with its meshes and its textures on the GPU, for the inspector
-    // of the model: for a character, the model of the player, whose skeleton gives the pose; nothing without
-    // a model shown.
+    // of the model: for a character or a monster with a body, the model of the player, whose skeleton gives
+    // the pose; nothing without a model shown.
     [[nodiscard]] const nexum::assets::LoadedModel* Shown() const noexcept {
         return m_opening.Opened() ? &m_opening.Models().front() : nullptr;
     }
     // The models of the figure shown, as the loader gave them, in the order of the figure: the model alone,
-    // or the model of the player of a character and then its parts in the order they are drawn; none without
-    // a figure shown.
+    // or the model of the player and then the parts of a character, in the order they are drawn, or of the
+    // body of a monster; none without a figure shown.
     [[nodiscard]] std::span<const nexum::assets::LoadedModel> FigureModels() const noexcept {
         return m_opening.Models();
     }
     // The state of each mesh that the figure shown draws, as the viewer draws it (mu::assets::StateOfMesh):
-    // the meshes of the model, in its order, or those of the parts of a character, in the order the parts are
-    // drawn. A mesh LeftOut is not drawn, and neither is a mesh with nothing to draw, whose handle is empty
-    // (LoadedModel::meshes), whatever its state; none without a model.
+    // the meshes of the model, in its order, or those of the parts of a character or of a body, in the order
+    // the parts are drawn. A mesh LeftOut is not drawn, and neither is a mesh with nothing to draw, whose
+    // handle is empty (LoadedModel::meshes), whatever its state; none without a model.
     [[nodiscard]] std::span<const assets::MeshState> MeshStates() const noexcept;
     [[nodiscard]] std::size_t Clip() const noexcept { return m_clip; }
     [[nodiscard]] nexum::animation::ClipCursor Cursor() const noexcept { return m_cursor; }
@@ -230,9 +246,35 @@ private:
         assets::MeshState state = assets::MeshState::Opaque;
     };
 
-    // Asks FigureOpening for the figure, and forgets the drawing of the one shown. `hairPulses` says whether
-    // the glow of the hair of a character pulses.
-    [[nodiscard]] nexum::core::Result<void> OpenFigure(FigureRequest figure, bool hairPulses);
+    // How a figure is lit (Mu/Assets/MeshDrawing.hpp).
+    enum class FigureLight : std::uint8_t {
+        // A loose model: m_lighting, as a monster of the look level 0 on the floor of the viewer.
+        LooseModel,
+        // A character, as the own player, with the glow of the hair pulsing when its class says so.
+        OwnPlayer,
+        // A monster, with the light of its data.
+        Monster,
+    };
+
+    // How the viewer draws the figure asked last, from the data that gave it.
+    struct FigureLook {
+        // Whether the first model only gives the skeleton, the clips and the pose, and the meshes of the
+        // others are drawn with it: a character, or a monster with the body of a character. Otherwise, the
+        // figure is one model, which draws its own meshes with its own pose.
+        bool partsOverPose = false;
+        // The meshes that the data leave out of the drawing and make glow: those of a monster model, and none
+        // in the other figures.
+        assets::MeshesOfData meshes;
+        FigureLight light = FigureLight::LooseModel;
+        // OwnPlayer: whether the glow of the hair pulses.
+        bool hairPulses = false;
+        // Monster: the light of the body and the strength of the glow, from its data.
+        assets::ModelLighting monsterLighting;
+    };
+
+    // Asks FigureOpening for the figure, and forgets the drawing of the one shown; `look` says how the figure
+    // is drawn once it is open.
+    [[nodiscard]] nexum::core::Result<void> OpenFigure(FigureRequest figure, const FigureLook& look);
     // Forgets the drawing of the model shown, whose meshes and textures FigureOpening gave back to the
     // loader, and leaves the screen with only its background, which Show expects.
     void ForgetShown() noexcept;
@@ -241,12 +283,13 @@ private:
     void MoveOpeningOn();
     // Gets the figure, whose models FigureOpening keeps, ready to be drawn: the meshes of the models drawn,
     // the skeleton of the first model and the room of its pose, and the camera; then writes to the log what
-    // was loaded, and plays its first clip. Refuses a part of a character that does not fit the skeleton, and
-    // a figure with more meshes to draw than a scene holds.
+    // was loaded, and plays its first clip. Refuses a part of a character or of a body that does not fit the
+    // skeleton, and a figure with more meshes to draw than a scene holds.
     [[nodiscard]] nexum::core::Result<void> Show(std::span<const nexum::assets::LoadedModel> models);
-    // Keeps, after those of the models before, the state of each mesh of the model, and the meshes that the
-    // viewer draws, each with its state, and writes to the log what it cannot draw of their materials, naming
-    // the model `name`. Gives the numbers of those meshes in the model.
+    // Keeps, after those of the models before, the state of each mesh of the model, with the meshes of the
+    // data of the figure, and the meshes that the viewer draws, each with its state, and writes to the log
+    // what it cannot draw of their materials, naming the model `name`. Gives the numbers of those meshes in
+    // the model.
     [[nodiscard]] std::vector<std::size_t> KeepDrawnMeshes(const nexum::assets::LoadedModel& loaded,
                                                            const std::string& name);
     // Makes the skeleton, the room of the pose and the pose of the reference key, and finds whether some clip
@@ -261,9 +304,9 @@ private:
     void ReportTicks(nexum::time::Seconds now) noexcept;
     void RunTicks(nexum::time::Seconds frameTime) noexcept;
     [[nodiscard]] nexum::core::Result<void> Draw(nexum::render::TargetSize target);
-    // The light of the meshes in the frame drawn: that of a loose model, or that of the own player for a
-    // character, with the pulse of its hair at the ticks and the part of the frame drawn; the light of the
-    // object, on or off, is the one SetLightOn chose.
+    // The light of the meshes in the frame drawn: that of a loose model; that of the own player for a
+    // character, with the pulse of its hair at the ticks and the part of the frame drawn; or that of the data
+    // of a monster. The light of the object, on or off, is the one SetLightOn chose.
     [[nodiscard]] assets::ModelLighting LightingOfFrame() const noexcept;
     // Fills the bones of the scene with the pose of the clip that plays, at the frame drawn.
     [[nodiscard]] nexum::core::Result<std::uint32_t> AddPose(const nexum::animation::Skeleton& skeleton,
@@ -308,8 +351,8 @@ private:
     bool m_dragging = false;
     // The light of a loose model, and the light of the object of every figure.
     assets::ModelLighting m_lighting;
-    // Whether the glow of the hair of the character asked last pulses.
-    bool m_hairPulses = false;
+    // How the figure asked last is drawn.
+    FigureLook m_look;
 
     nexum::time::TickClock m_ticks;
     nexum::time::TickDiagnostics m_diagnostics;

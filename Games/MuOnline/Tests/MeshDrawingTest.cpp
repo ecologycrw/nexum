@@ -8,9 +8,10 @@
 // The drawing with the data (CA-10 of slice 6): the hidden mesh and the glow mesh of the monsters of the data
 // file of the repository, the light of their look levels, the light of the own player on the characters and
 // the pulse of the hair, with the examples of the plan of slice 6 ("O desenho dos 20 monstros" and "A luz do
-// personagem e o pulso do cabelo"). The expected numbers are written from the specs of the knowledge center
-// (the light and materials, sections 3, 5, 6, 6.1 and 8.5 and its vectors, and the animations, sections 8.4
-// and 9), apart from the data file and from the code.
+// personagem e o pulso do cabelo"). The data of a monster reach the drawing as the game passes them
+// (Mu/Characters/MonsterDrawing.hpp). The expected numbers are written from the specs of the knowledge center
+// (the light and materials, sections 3, 5, 6, 6.1 and 8.5 and its vectors, and the animations, sections 8.4,
+// 8.5 and 9), apart from the data file and from the code.
 #include <algorithm>
 #include <cmath>
 #include <cstddef>
@@ -23,6 +24,7 @@
 #include "Mu/Assets/MaterialTags.hpp"
 #include "Mu/Assets/MeshDrawing.hpp"
 #include "Mu/Characters/CharactersData.hpp"
+#include "Mu/Characters/MonsterDrawing.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Render/SceneList.hpp"
 #include "RepositoryCharacters.hpp"
@@ -48,6 +50,7 @@ using mu::assets::StateOfMesh;
 using mu::assets::ViewerCharacterLighting;
 using mu::assets::ViewerMonsterLighting;
 using mu::characters::CharactersData;
+using mu::characters::GlowStrengthOfMonster;
 using mu::characters::Monster;
 using nexum::core::Vec3;
 using nexum::render::Blending;
@@ -318,6 +321,7 @@ TEST_CASE("the alpha of the vertex is the alpha of the object in the meshes that
 constexpr std::uint16_t kBullFighter = 0;
 constexpr std::uint16_t kHound = 1;
 constexpr std::uint16_t kEliteBullFighter = 4;
+constexpr std::uint16_t kSkeleton = 14;
 constexpr std::uint16_t kIceMonster = 22;
 constexpr std::uint16_t kIceQueen = 25;
 constexpr std::uint16_t kGoblin = 26;
@@ -333,18 +337,15 @@ const Monster& MonsterNumbered(const CharactersData& data, std::uint16_t number)
     return data.monsters[repository_characters::MonsterIndex(data, number)];
 }
 
-// What the data of a monster decide of its meshes.
+// What the data of a monster decide of its meshes, as the game passes them to the drawing.
 MeshesOfData MeshesOf(const Monster& monster) {
-    return MeshesOfData{.hidden = monster.hiddenMesh,
-                        .glow =
-                            monster.glow ? std::optional<std::uint16_t>{monster.glow->mesh} : std::nullopt};
+    return mu::characters::MeshesOfMonster(monster);
 }
 
-// The lighting of a monster in the viewer, from its data. A monster without a glow mesh keeps the strength 1
-// (the spec of the light, section 6.1).
+// The lighting of a monster in the viewer, from its data, as the viewer makes it.
 ModelLighting LightingOf(const Monster& monster) {
     const std::optional<ModelLighting> lighting =
-        ViewerMonsterLighting(monster.lookLevel, monster.glow ? monster.glow->strength : 1.0F);
+        ViewerMonsterLighting(monster.lookLevel, GlowStrengthOfMonster(monster));
     REQUIRE(lighting.has_value());
     return *lighting;
 }
@@ -411,6 +412,15 @@ TEST_CASE("[0006-CA-10] the glow mesh of the data is added to the image, with th
     const std::optional<ModelLighting> faded = ViewerMonsterLighting(beetle.lookLevel, 0.05F);
     REQUIRE(faded.has_value());
     CheckGray(VertexColor(DrawingOfMesh(MeshState::Glow, *faded).light, kSide), 0.035F);
+
+    // A monster without a glow mesh keeps the strength 1 (section 6.1), and the Skeleton, whose body is drawn
+    // over the pose of the player, has neither a hidden nor a glowing mesh (the spec of the animations,
+    // section 8.5).
+    CHECK(GlowStrengthOfMonster(MonsterNumbered(data, kGoblin)) == 1.0F);
+    const Monster& skeleton = MonsterNumbered(data, kSkeleton);
+    CHECK(GlowStrengthOfMonster(skeleton) == 1.0F);
+    CHECK_FALSE(MeshesOf(skeleton).hidden.has_value());
+    CHECK_FALSE(MeshesOf(skeleton).glow.has_value());
 
     // The glow mesh is the mesh whose texture has that index (section 6).
     const MeshesOfData glowing{.hidden = std::nullopt, .glow = 2};

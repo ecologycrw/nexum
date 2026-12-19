@@ -31,7 +31,18 @@ constexpr nexum::debug::LogCategory kViewerCategory{"viewer"};
 } // namespace
 
 std::string NamedFigure(FigureKind kind, std::string_view name) {
-    return std::string(kind == FigureKind::Character ? "the character " : "the model ") + std::string(name);
+    std::string_view what = "the model ";
+    switch (kind) {
+    case FigureKind::Model:
+        break;
+    case FigureKind::Character:
+        what = "the character ";
+        break;
+    case FigureKind::Monster:
+        what = "the monster ";
+        break;
+    }
+    return std::string(what) + std::string(name);
 }
 
 FigureOpening::FigureOpening(nexum::assets::ModelLoader& loader, nexum::debug::Logger& log) noexcept

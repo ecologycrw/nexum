@@ -9,6 +9,7 @@ nexum_add_library(MuOnline
         Private/Assets/MeshDrawing.cpp
         Private/Characters/CharactersData.cpp
         Private/Characters/FigureStates.cpp
+        Private/Characters/MonsterDrawing.cpp
         Private/Foundation/FoundationScene.cpp
         Private/Foundation/FoundationScreen.cpp
         Private/Foundation/ProofScene.cpp
@@ -62,6 +63,7 @@ if(NEXUM_AUTHORING)
         Private/Viewer/ModelList.cpp
         Private/Viewer/ModelsPanel.cpp
         Private/Viewer/ModelViewer.cpp
+        Private/Viewer/MonsterFigure.cpp
         Private/Viewer/ProofPuppet.cpp
         Private/Viewer/ViewerCamera.cpp
         Private/Viewer/ViewerCapture.cpp
