@@ -711,14 +711,20 @@ struct Measured {
     std::uint64_t messages = 0;
 };
 
-// The warm-up of the frames with the tools is longer than the one of the viewer alone: a round of the acts of
-// the person, in which ImGui makes each window and list that the acts need, and then the 3 frames after the
-// GPU has run everything, which bring the lists of SDL to their final size (GpuDevice::WaitForIdle). The
-// kMeasuredFrames frames measured after it go through the acts again, about twice.
+// The warm-up of the frames with the tools is longer than the one of the viewer alone. First a round of the
+// acts of the person, in which ImGui makes each window and list that the acts need. Then, after the GPU has
+// run everything, a second round, which brings the lists of SDL to their final size (GpuDevice::WaitForIdle):
+// from its third frame on, its frames take turns with the two command buffers that the measured frames take,
+// so each of them does every kind of frame of a round. Three frames are not enough here, because not every
+// frame of a round binds the same textures: a command buffer keeps the textures it bound in a list that grows
+// the first time it binds more of them, and the frames in which the Inspector shows the small image of a
+// texture that the scene does not draw, as the head that the data of the monster hide, bind one more (seen
+// on Direct3D 12 and Metal, not on Vulkan). The kMeasuredFrames frames measured after it go through the acts
+// again, about twice.
 [[nodiscard]] Measured MeasureFrames(Setup& setup, ToolsFrames& loop) {
     REQUIRE(loop.Run(loop.RoundFrames()) == 0);
     REQUIRE(setup.device.WaitForIdle().has_value());
-    REQUIRE(loop.Run(kWarmUpFrames) == 0);
+    REQUIRE(loop.Run(loop.RoundFrames()) == 0);
     loop.ForgetCounts();
 
     const std::uint64_t ticksBefore = setup.viewer->Ticks().ElapsedTicks();
@@ -813,9 +819,8 @@ void MeasureFigure(const FigureOfFrames& figure) {
 
 } // namespace
 
-TEST_CASE(
-    "[0005-CA-14] after a round of the person and 3 frames of warm-up, 1000 frames of the viewer with the "
-    "tools, their four panels open and a model playing, ask for no memory") {
+TEST_CASE("[0005-CA-14] after two rounds of the person as warm-up, 1000 frames of the viewer with the "
+          "tools, their four panels open and a model playing, ask for no memory") {
     REQUIRE(frame_allocations::CountsSdlRequests());
     auto setup =
         viewer_setup::MakeSetupOf<CountingLogSink>(ToolsCacheFiles(), std::chrono::milliseconds{0}, {});
@@ -882,7 +887,7 @@ TEST_CASE(
 // lights it again: the skeleton and the 5 parts, whose 6 meshes are drawn, the hair glowing
 // (ViewerTestCache.hpp).
 TEST_CASE(
-    "[0006-CA-12] after a round of the person and 3 frames of warm-up, 1000 frames of the viewer with "
+    "[0006-CA-12] after two rounds of the person as warm-up, 1000 frames of the viewer with "
     "the tools, their six panels open and a character of 5 parts playing its states, ask for no memory") {
     MeasureFigure(FigureOfFrames{
         .panel = kCharactersPanel,
@@ -895,7 +900,7 @@ TEST_CASE(
 
 // The beast of the tests, whose data hide its head and make its patch glow, so 2 of its 3 meshes are drawn,
 // one of them glowing.
-TEST_CASE("[0006-CA-12] after a round of the person and 3 frames of warm-up, 1000 frames of the viewer with "
+TEST_CASE("[0006-CA-12] after two rounds of the person as warm-up, 1000 frames of the viewer with "
           "the tools, their six panels open and a monster with a glowing mesh playing its states, ask for no "
           "memory") {
     MeasureFigure(FigureOfFrames{
