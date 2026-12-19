@@ -22,8 +22,9 @@ namespace {
 } // namespace
 
 CharactersPanel::CharactersPanel(const nexum::core::Result<characters::CharactersData>& data, bool cacheOpen,
-                                 ModelViewer& viewer)
-    : m_data(&data), m_cacheOpen(cacheOpen), m_viewer(&viewer) {
+                                 ModelViewer& viewer, nexum::authoring::Selection& choice,
+                                 nexum::authoring::SelectionKind modelKind)
+    : m_data(&data), m_cacheOpen(cacheOpen), m_viewer(&viewer), m_choice(&choice), m_modelKind(modelKind) {
     if (!data) {
         return;
     }
@@ -99,7 +100,8 @@ void CharactersPanel::DrawForms(const characters::CharactersData& data,
 }
 
 void CharactersPanel::Choose(FormPlace place) {
-    if (!m_cacheOpen || !*m_data || !LineOf(place)) {
+    const std::optional<std::size_t> line = LineOf(place);
+    if (!m_cacheOpen || !*m_data || !line) {
         return;
     }
     const bool open = Marked() == place && (m_viewer->ModelShown() || m_viewer->Loading());
@@ -110,6 +112,7 @@ void CharactersPanel::Choose(FormPlace place) {
         NEXUM_ASSERT(asked.has_value());
     }
     m_chosen = place;
+    m_choice->Choose(m_modelKind, *line);
 }
 
 std::optional<FormPlace> CharactersPanel::Marked() const noexcept {

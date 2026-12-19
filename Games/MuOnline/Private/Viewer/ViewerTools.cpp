@@ -55,10 +55,14 @@ ViewerTools::ViewerTools(ModelViewer& viewer, nexum::jobs::JobSystem& jobs, cons
                         std::make_unique<ModelsPanel>(m_list, viewer, m_shell.Choice(), modelKind));
     if (characters != nullptr) {
         const bool cacheOpen = cache != nullptr;
-        m_characters = AddPanel(m_shell, CharactersPanel::kEntry,
-                                std::make_unique<CharactersPanel>(*characters, cacheOpen, viewer));
-        m_monsters = AddPanel(m_shell, MonstersPanel::kEntry,
-                              std::make_unique<MonstersPanel>(*characters, cacheOpen, viewer));
+        // A figure that they open is chosen as a model is: the inspector of a model shows the figure of the
+        // viewer.
+        m_characters = AddPanel(
+            m_shell, CharactersPanel::kEntry,
+            std::make_unique<CharactersPanel>(*characters, cacheOpen, viewer, m_shell.Choice(), modelKind));
+        m_monsters = AddPanel(
+            m_shell, MonstersPanel::kEntry,
+            std::make_unique<MonstersPanel>(*characters, cacheOpen, viewer, m_shell.Choice(), modelKind));
     }
     m_animations = AddPanel(m_shell, AnimationsPanel::kEntry,
                             std::make_unique<AnimationsPanel>(viewer, m_shell.Choice(), animationKind));

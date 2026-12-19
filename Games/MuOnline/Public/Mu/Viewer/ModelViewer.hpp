@@ -275,6 +275,15 @@ public:
     [[nodiscard]] std::span<const nexum::assets::LoadedModel> FigureModels() const noexcept {
         return m_opening.Models();
     }
+    // The models of the figure shown whose meshes are drawn, in the order of the figure: the model alone, for
+    // a loose model or a monster model, or the parts of a character or of a body, after the model of the
+    // player, which only gives the pose (Shown); none without a figure shown. MeshStates has their meshes,
+    // in this order.
+    [[nodiscard]] std::span<const nexum::assets::LoadedModel> DrawnModels() const noexcept;
+    // Where the data of the figure shown come from: the source of the class of a character, or of the
+    // monster, as the data give it (ADR 0037); empty for a loose model, which has no data, and without a
+    // figure shown.
+    [[nodiscard]] std::string_view FigureSource() const noexcept;
     // The states of the figure shown, in the order of characters::ClassStates or characters::MonsterStates;
     // none for a loose model, or without a figure shown.
     [[nodiscard]] std::span<const StateOfFigure> States() const noexcept;
@@ -339,6 +348,9 @@ private:
         assets::ModelLighting monsterLighting;
         // The states that the figure plays: none for a loose model.
         std::vector<StateOfFigure> states;
+        // Where the data of the figure come from: the source of the class or of the monster, and none for a
+        // loose model.
+        std::string source;
     };
 
     // Asks FigureOpening for the figure, and forgets the drawing of the one shown; `look` says how the figure

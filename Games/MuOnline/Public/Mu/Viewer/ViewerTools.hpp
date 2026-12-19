@@ -3,7 +3,9 @@
 // The tools of the model viewer (the plan of slice 5, "O MuClient com a casca"), only in the development
 // build: the shell of the authoring tools (Engine/Authoring) over the screen of the viewer, with the panels
 // Models, Animations and Controls and the inspectors of a model and of a clip, since slice 6 the panels
-// Characters and Monsters (CA-08 of slice 6), and the way of the input: each event goes to the shell first,
+// Characters and Monsters (CA-08 of slice 6), which choose the figure they open as the panel Models chooses a
+// model, for the inspector of a model, which shows the figure of the viewer, and the way of the input: each
+// event goes to the shell first,
 // and to the viewer only when the shell lets it through (CA-10 of slice 5).
 // MuClient draws what the tools draw over the scene of the viewer, in its window, and gives them its events;
 // the tests run the same tools without a window.

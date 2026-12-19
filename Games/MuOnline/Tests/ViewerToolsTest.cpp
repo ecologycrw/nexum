@@ -28,6 +28,7 @@
 #include "Mu/Viewer/MonstersPanel.hpp"
 #include "Mu/Viewer/ViewerTools.hpp"
 #include "Nexum/Animation/FrameAdvance.hpp"
+#include "Nexum/Authoring/Selection.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Platform/Application.hpp"
@@ -231,12 +232,26 @@ TEST_CASE("[0006-CA-08] with the data of the characters, the tools have the pane
     REQUIRE(fixture.tools->Characters() != nullptr);
     REQUIRE(fixture.tools->Monsters() != nullptr);
 
-    // The panels open the figures of the data in the viewer of the tools, in place of the model.
+    // The panels open the figures of the data in the viewer of the tools, in place of the model, and choose
+    // them for the Inspector (since T25 of slice 6), as the panel Models chooses a model: with the kind of a
+    // model, whose inspector shows the figure of the viewer, and their places as the values.
     fixture.tools->Monsters()->Choose(viewer_test_cache::kBeast);
     CHECK(fixture.Viewer().ModelName() == "Test Beast");
+    const std::optional<nexum::authoring::Selected> monster = fixture.tools->Shell().Choice().Current();
+    REQUIRE(monster.has_value());
+    CHECK(monster->value == viewer_test_cache::kBeast);
     fixture.tools->Characters()->Choose(mu::viewer::FormPlace{.characterClass = 1, .form = 0});
     CHECK(fixture.Viewer().ModelName() == "Test Pulse");
     CHECK(fixture.Viewer().Kind() == mu::viewer::FigureKind::Character);
+    const std::optional<nexum::authoring::Selected> character = fixture.tools->Shell().Choice().Current();
+    REQUIRE(character.has_value());
+    // The line of the form, after the 3 forms of the first class.
+    CHECK(character->value == 3);
+    fixture.tools->ChooseModelOfViewer();
+    const std::optional<nexum::authoring::Selected> model = fixture.tools->Shell().Choice().Current();
+    REQUIRE(model.has_value());
+    CHECK(monster->kind == model->kind);
+    CHECK(character->kind == model->kind);
     const nexum::time::MonotonicClock clock;
     while (fixture.Viewer().Loading() && clock.Elapsed() < viewer_setup::kPatience) {
         fixture.Frame();

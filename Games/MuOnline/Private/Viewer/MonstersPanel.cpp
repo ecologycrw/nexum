@@ -13,8 +13,9 @@
 namespace mu::viewer {
 
 MonstersPanel::MonstersPanel(const nexum::core::Result<characters::CharactersData>& data, bool cacheOpen,
-                             ModelViewer& viewer)
-    : m_data(&data), m_cacheOpen(cacheOpen), m_viewer(&viewer) {
+                             ModelViewer& viewer, nexum::authoring::Selection& choice,
+                             nexum::authoring::SelectionKind modelKind)
+    : m_data(&data), m_cacheOpen(cacheOpen), m_viewer(&viewer), m_choice(&choice), m_modelKind(modelKind) {
     if (data) {
         m_middles.resize(data->monsters.size());
     }
@@ -89,6 +90,7 @@ void MonstersPanel::Choose(std::size_t monster) {
         NEXUM_ASSERT(asked.has_value());
     }
     m_chosen = monster;
+    m_choice->Choose(m_modelKind, monster);
 }
 
 std::optional<std::size_t> MonstersPanel::Marked() const noexcept {

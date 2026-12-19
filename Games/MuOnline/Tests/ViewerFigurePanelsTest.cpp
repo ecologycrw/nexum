@@ -24,10 +24,13 @@
 #include "Mu/Viewer/CharactersPanel.hpp"
 #include "Mu/Viewer/FigureOpening.hpp"
 #include "Mu/Viewer/ModelViewer.hpp"
+#include "Mu/Viewer/ModelsPanel.hpp"
 #include "Mu/Viewer/MonstersPanel.hpp"
 #include "Nexum/Assets/ModelLoader.hpp"
 #include "Nexum/Assets/Vfs.hpp"
+#include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Authoring/Panel.hpp"
+#include "Nexum/Authoring/Selection.hpp"
 #include "Nexum/Authoring/ToolShell.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Platform/Window.hpp"
@@ -102,25 +105,35 @@ struct PanelsData {
 // Whether the panels of a fixture have a cache, where the figures come from.
 enum class FiguresCache : std::uint8_t { Open, None };
 
-// A viewer of the tests with the cache of the tests of the viewer, and a shell with the panels Characters, on
-// the left, and Monsters, on the right, so both are drawn in each frame: on the same side, as the tools put
-// them, they would be tabs, and only the chosen tab is drawn.
+// A viewer of the tests with the cache of the tests of the viewer, and a shell with the kind of a model, for
+// which the panels choose their figures, without its inspector, and the panels Characters, on the left, and
+// Monsters, on the right, so both are drawn in each frame: on the same side, as the tools put them, they
+// would be tabs, and only the chosen tab is drawn. The kind brings the Inspector to the right, before the
+// panel Monsters, so the tab of the panel Monsters is brought to the front, as a click on it does.
 struct FiguresFixture : PanelsData, viewer_shell::ViewerShell {
+    std::optional<nexum::authoring::SelectionKind> modelKind;
     CharactersPanel* characters = nullptr;
     MonstersPanel* monsters = nullptr;
 
     explicit FiguresFixture(core::Result<CharactersData> figures, FiguresCache cache = FiguresCache::Open)
         : PanelsData{std::move(figures)}, ViewerShell(TestCacheFiles(), kShellTarget) {
         const bool cacheOpen = cache == FiguresCache::Open;
-        auto madeCharacters = std::make_unique<CharactersPanel>(data, cacheOpen, *setup->viewer);
+        auto kind = shell.AddSelectionKind(mu::viewer::kModelKindTitle, nullptr);
+        REQUIRE_MESSAGE(kind.has_value(), (kind ? "" : kind.error().message));
+        modelKind = *kind;
+        auto madeCharacters =
+            std::make_unique<CharactersPanel>(data, cacheOpen, *setup->viewer, shell.Choice(), *kind);
         characters = madeCharacters.get();
         AddPanel(CharactersPanel::kEntry, std::move(madeCharacters));
-        auto madeMonsters = std::make_unique<MonstersPanel>(data, cacheOpen, *setup->viewer);
+        auto madeMonsters =
+            std::make_unique<MonstersPanel>(data, cacheOpen, *setup->viewer, shell.Choice(), *kind);
         monsters = madeMonsters.get();
         AddPanel(nexum::authoring::PanelEntry{.name = MonstersPanel::kEntry.name,
                                               .title = MonstersPanel::kEntry.title,
                                               .side = nexum::authoring::PanelSide::Right},
                  std::move(madeMonsters));
+        Frame();
+        ImGui::SetWindowFocus("###Monsters");
         Frames(viewer_shell::kSettledFrames);
     }
 

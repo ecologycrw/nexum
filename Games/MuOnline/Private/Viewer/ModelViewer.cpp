@@ -95,6 +95,13 @@ void WarnAboutMaterial(nexum::debug::Logger& log, const std::string& model,
     return states;
 }
 
+// The models of the figure `models` whose meshes are drawn: those after the first, which only gives the pose,
+// when `partsOverPose`, and the first alone otherwise. `models` has at least one model.
+[[nodiscard]] std::span<const nexum::assets::LoadedModel>
+DrawnOf(std::span<const nexum::assets::LoadedModel> models, bool partsOverPose) noexcept {
+    return partsOverPose ? models.subspan(1) : models.first(1);
+}
+
 // The fastest speed chosen by hand.
 constexpr float kMostSpeed = static_cast<float>(kMostSpeedSteps) * kSpeedStep;
 // How far, in steps, a speed may miss a step of kSpeedStep and still be on it: a speed made of steps, as
@@ -197,7 +204,8 @@ core::Result<void> ModelViewer::OpenCharacter(const characters::CharactersData& 
                                                      .light = FigureLight::OwnPlayer,
                                                      .hairPulses = data.classes[characterClass].hairPulse,
                                                      .monsterLighting = {},
-                                                     .states = KeepStates(states)});
+                                                     .states = KeepStates(states),
+                                                     .source = data.classes[characterClass].source});
 }
 
 core::Result<void> ModelViewer::OpenMonster(const characters::CharactersData& data, std::size_t monster) {
@@ -212,7 +220,8 @@ core::Result<void> ModelViewer::OpenMonster(const characters::CharactersData& da
                                                             .light = FigureLight::Monster,
                                                             .hairPulses = false,
                                                             .monsterLighting = figure->lighting,
-                                                            .states = KeepStates(states)});
+                                                            .states = KeepStates(states),
+                                                            .source = data.monsters[monster].source});
 }
 
 core::Result<void> ModelViewer::OpenFigure(FigureRequest figure, FigureLook look) {
@@ -248,6 +257,21 @@ std::span<const assets::MeshState> ModelViewer::MeshStates() const noexcept {
         return {};
     }
     return m_meshStates;
+}
+
+std::span<const nexum::assets::LoadedModel> ModelViewer::DrawnModels() const noexcept {
+    if (Shown() == nullptr) {
+        return {};
+    }
+    // The figure shown is the one asked last, which m_look describes.
+    return DrawnOf(m_opening.Models(), m_look.partsOverPose);
+}
+
+std::string_view ModelViewer::FigureSource() const noexcept {
+    if (Shown() == nullptr) {
+        return {};
+    }
+    return m_look.source;
 }
 
 std::span<const StateOfFigure> ModelViewer::States() const noexcept {
@@ -315,8 +339,7 @@ core::Result<void> ModelViewer::Show(std::span<const nexum::assets::LoadedModel>
     // A loose model and a monster model draw their own meshes with their own pose; a character and a body,
     // the meshes of their parts with the pose of the model of the player, so each part must fit that
     // skeleton.
-    const std::span<const nexum::assets::LoadedModel> drawn =
-        partsOverPose ? models.subspan(1) : models.first(1);
+    const std::span<const nexum::assets::LoadedModel> drawn = DrawnOf(models, partsOverPose);
     if (partsOverPose) {
         for (const nexum::assets::LoadedModel& part : drawn) {
             if (auto fits =

@@ -2,12 +2,13 @@
 
 // The panel Characters of the shell of the authoring tools (CA-08 of slice 6; the plan, "Os painéis"), only
 // in the development build: the classes of the data of the characters, each with its forms, and a click on a
-// form opens its character in the model viewer, in place of the figure before (ModelViewer::OpenCharacter).
-// The data come from the data file that the viewer read before the first frame
-// (Mu/Viewer/CharactersFile.hpp), or the reason why there are none. The panel draws with ImGui through the
-// single header of the shell (Nexum/Authoring/Gui.hpp, ADR 0049), and its command, which the clicks call, has
-// nothing of ImGui. The texts of the panel are in Portuguese, as the menu of the shell; the names and the
-// sources come from the data, and the reasons, in English, from the reader and the viewer.
+// form opens its character in the model viewer, in place of the figure before (ModelViewer::OpenCharacter),
+// and chooses it, for the Inspector, as the panel Models chooses a model. The data come from the data file
+// that the viewer read before the first frame (Mu/Viewer/CharactersFile.hpp), or the reason why there are
+// none. The panel draws with ImGui through the single header of the shell (Nexum/Authoring/Gui.hpp, ADR
+// 0049), and its command, which the clicks call, has nothing of ImGui. The texts of the panel are in
+// Portuguese, as the menu of the shell; the names and the sources come from the data, and the reasons, in
+// English, from the reader and the viewer.
 
 #include <cstddef>
 #include <optional>
@@ -16,6 +17,7 @@
 #include "Mu/Characters/CharactersData.hpp"
 #include "Mu/Viewer/ModelViewer.hpp"
 #include "Nexum/Authoring/Panel.hpp"
+#include "Nexum/Authoring/Selection.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Result.hpp"
 
@@ -37,9 +39,13 @@ public:
         .name = "Characters", .title = "Personagens", .side = nexum::authoring::PanelSide::Left};
 
     // `data` is the data of the characters, or why there are none, and `cacheOpen` whether the viewer has a
-    // cache, where the models of the figures come from. `data` and `viewer` must outlive the panel.
+    // cache, where the models of the figures come from. `modelKind` is the kind of a model in the shell whose
+    // choice is `choice`, whose inspector shows the figure of the viewer (ModelInspector); the value of a
+    // character chosen is the place of the line of its form among the lines of the forms, counted over the
+    // classes, which that inspector does not need. `data`, `viewer` and `choice` must outlive the panel.
     CharactersPanel(const nexum::core::Result<characters::CharactersData>& data, bool cacheOpen,
-                    ModelViewer& viewer);
+                    ModelViewer& viewer, nexum::authoring::Selection& choice,
+                    nexum::authoring::SelectionKind modelKind);
 
     // Draws, from the top: the character that could not be opened, and why (ModelViewer::Failure, of a
     // character); then, without a cache, that none is open; without data, why; and with them, how many
@@ -49,9 +55,10 @@ public:
     // memory (INV-13).
     void Draw() override;
 
-    // Opens the character of the form at `place` in the viewer, in place of the figure before. The character
-    // that the viewer shows or loads is not opened again, and one that could not be opened is opened again. A
-    // form that the data do not have, and a panel without a cache or without data, change nothing.
+    // Opens the character of the form at `place` in the viewer, in place of the figure before, and chooses
+    // it. The character that the viewer shows or loads is chosen without being opened again, and one that
+    // could not be opened is opened again. A form that the data do not have, and a panel without a cache or
+    // without data, change nothing.
     void Choose(FormPlace place);
 
     // The form of the character marked: the one that the panel opened last, while the viewer has it as the
@@ -72,6 +79,8 @@ private:
     const nexum::core::Result<characters::CharactersData>* m_data;
     bool m_cacheOpen;
     ModelViewer* m_viewer;
+    nexum::authoring::Selection* m_choice;
+    nexum::authoring::SelectionKind m_modelKind;
     // The place of the line of the first form of each class.
     std::vector<std::size_t> m_firstLines;
     // The middle of the line of each form in the last frame.
