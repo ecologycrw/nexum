@@ -203,6 +203,8 @@ if(NEXUM_AUTHORING)
         "viewer: loaded the model test/model in [0-9]+ ms: 3 of 4 meshes drawn, 1 textures, 1 clips"
         "viewer: the texture missing\\.jpg of the model test/model is not in the cache, so its meshes show the checkerboard: looked for textures/test/missing\\.jpg\\.ktx2"
         "viewer: the texture sub/outside\\.jpg of the model test/model is not in the cache, so its meshes show the checkerboard: there was no name to look for"
+        # [0006-CA-11] The first frame has the tools over the model: the line counts only the scene, without the
+        # commands of the overlay (P-0047).
         "viewer: the first frame of the model drew 3 meshes with 4 triangles"
         # [0005-CA-13] The title is given once, before the first frame, and the ticks of the clip that plays do not
         # change it: the window still has it at the end.

@@ -293,9 +293,9 @@ core::Result<render::FrameOutcome> ViewerApp::Present() {
     render::WarnAboutSamplers(stats, *m_log);
     if (*shown == render::FrameOutcome::Shown && !m_modelDrawn && m_viewer->ModelShown()) {
         m_modelDrawn = true;
-        const render::FrameStats model = viewer::WithoutTools(stats, m_tools->Overlay());
-        m_log->Info(kViewer, "the first frame of the model drew " + std::to_string(model.draws) +
-                                 " meshes with " + std::to_string(model.triangles) + " triangles");
+        // Only the scene: the tools are drawn over it, in the overlay (P-0047).
+        m_log->Info(kViewer, "the first frame of the model drew " + std::to_string(stats.scene.draws) +
+                                 " meshes with " + std::to_string(stats.scene.triangles) + " triangles");
     }
     return shown;
 }

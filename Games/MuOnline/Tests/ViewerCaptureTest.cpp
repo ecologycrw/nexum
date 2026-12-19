@@ -4,15 +4,20 @@
 // comparison with the approved image is the visual proof, in tests/visual. A model that cannot be opened
 // ends the capture with the reason (CA-11 of slice 5, the decision of the owner in T19). The capture with the
 // tools of the viewer over the proof scene is 1024 x 768, with the puppet in the center that the panels leave
-// free (CA-15 of slice 5).
+// free (CA-15 of slice 5). The log of each capture counts the model from the scene alone, and the tools from
+// the overlay alone (CA-11 of slice 6).
 #include <doctest/doctest.h>
 
+#include <charconv>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
+#include <string_view>
+#include <system_error>
 #include <thread>
 #include <tuple>
 #include <utility>
@@ -82,6 +87,16 @@ struct Gpu {
     Gpu(nexum::platform::VideoSystem startedVideo, nexum::render::GpuDevice createdDevice)
         : video(std::move(startedVideo)), device(std::move(createdDevice)) {}
 };
+
+// The number at the start of `text`, and the text after it; nothing when `text` does not start with a digit.
+[[nodiscard]] std::optional<std::pair<std::uint64_t, std::string_view>> LeadingNumber(std::string_view text) {
+    std::uint64_t number = 0;
+    const auto read = std::from_chars(text.data(), text.data() + text.size(), number);
+    if (read.ec != std::errc{} || read.ptr == text.data()) {
+        return std::nullopt;
+    }
+    return std::pair{number, text.substr(static_cast<std::size_t>(read.ptr - text.data()))};
+}
 
 [[nodiscard]] std::unique_ptr<Gpu> StartGpu() {
     auto video = nexum::platform::VideoSystem::Start();
@@ -260,4 +275,40 @@ TEST_CASE("[0005-CA-15] the capture with the tools is 1024 x 768, with the panel
     }
     CHECK(found);
     CHECK(noCache);
+}
+
+TEST_CASE("[0006-CA-11] the log of a capture counts the model apart from the commands of the tools over it") {
+    // The same puppet, without the tools and with them: the meshes and the triangles of the model come from
+    // the scene alone, and those of the tools from the overlay alone (P-0047).
+    const auto gpu = StartGpu();
+    const CaptureSource source = ProofSource();
+    const auto alone = mu::viewer::CaptureModel(gpu->device, source, gpu->log);
+    REQUIRE_MESSAGE(alone.has_value(), (alone ? "" : alone.error().message));
+    const auto withTools = mu::viewer::CaptureProofSceneWithTools(gpu->device, gpu->log);
+    REQUIRE_MESSAGE(withTools.has_value(), (withTools ? "" : withTools.error().message));
+
+    const std::string model =
+        "the capture of the model proof/puppet drew 3 meshes with 26 triangles, at tick 10 with alpha 0.5";
+    const std::string tools = model + ", and the tools over it drew ";
+    std::vector<std::string> lines;
+    for (const auto& entry : gpu->sink.Entries()) {
+        if (entry.message.starts_with("the capture of the model ")) {
+            lines.push_back(entry.message);
+        }
+    }
+    REQUIRE(lines.size() == 2);
+    CHECK(lines[0] == model);
+    CAPTURE(lines[1]);
+    REQUIRE(lines[1].starts_with(tools));
+
+    // "<commands> commands with <triangles> triangles": the tools draw at least one command, of at least one
+    // triangle each.
+    const auto commands = LeadingNumber(std::string_view(lines[1]).substr(tools.size()));
+    REQUIRE(commands.has_value());
+    REQUIRE(commands->second.starts_with(" commands with "));
+    const auto triangles = LeadingNumber(commands->second.substr(std::string_view(" commands with ").size()));
+    REQUIRE(triangles.has_value());
+    CHECK(triangles->second == " triangles");
+    CHECK(commands->first >= 1);
+    CHECK(triangles->first >= commands->first);
 }

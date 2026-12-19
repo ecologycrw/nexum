@@ -21,6 +21,7 @@
 #include "Nexum/Render/GpuDevice.hpp"
 #include "Nexum/Render/MeshStore.hpp"
 #include "Nexum/Render/OffscreenTarget.hpp"
+#include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/SceneList.hpp"
 #include "Nexum/Render/TextureStore.hpp"
 
@@ -40,6 +41,7 @@ using nexum::platform::CurrentOperatingSystem;
 using nexum::platform::VideoSystem;
 using nexum::render::Blending;
 using nexum::render::Blit;
+using nexum::render::ClipRect;
 using nexum::render::DrawList;
 using nexum::render::FrameStats;
 using nexum::render::GpuBackend;
@@ -53,7 +55,12 @@ using nexum::render::MeshMaterial;
 using nexum::render::MeshStore;
 using nexum::render::MeshVertex;
 using nexum::render::OffscreenTarget;
+using nexum::render::OverlayCommand;
+using nexum::render::OverlayIndex;
+using nexum::render::OverlayList;
+using nexum::render::OverlayVertex;
 using nexum::render::PaletteBone;
+using nexum::render::PassStats;
 using nexum::render::PreferredBackends;
 using nexum::render::SceneLight;
 using nexum::render::SceneList;
@@ -1145,16 +1152,26 @@ TEST_CASE("a scene with the meshes or the textures of another device is refused"
 
 namespace {
 
-// What a frame counts: the numbers in the development build, and 0 in the player build.
-FrameStats Counted(const FrameStats& stats) {
-    return kFrameStatsEnabled ? stats : FrameStats{};
+// What a pass counts: the numbers in the development build, and 0 in the player build.
+PassStats Counted(const PassStats& stats) {
+    return kFrameStatsEnabled ? stats : PassStats{};
 }
 
-void CheckStats(const FrameStats& actual, const FrameStats& expected) {
+void CheckPass(const PassStats& actual, const PassStats& expected) {
     CHECK(actual.samplers == expected.samplers);
     CHECK(actual.draws == expected.draws);
     CHECK(actual.triangles == expected.triangles);
     CHECK(actual.pipelineChanges == expected.pipelineChanges);
+}
+
+// The scene part of the frame, and the overlay part, which is empty for a frame without an overlay.
+void CheckStats(const FrameStats& actual, const PassStats& scene, const PassStats& overlay = PassStats{}) {
+    {
+        INFO("the scene part");
+        CheckPass(actual.scene, scene);
+    }
+    INFO("the overlay part");
+    CheckPass(actual.overlay, overlay);
 }
 
 // Added: the cut and blended A, the opaque B, the glow C, the opaque D, of two squares, and the cut and
@@ -1181,13 +1198,46 @@ SceneList CountedScene(SceneSetup& setup) {
     return list;
 }
 
-constexpr FrameStats kCountedScene{.samplers = 5, .draws = 5, .triangles = 12, .pipelineChanges = 4};
+constexpr PassStats kCountedScene{.samplers = 5, .draws = 5, .triangles = 12, .pipelineChanges = 4};
 
 // One square, with one pipeline.
-constexpr FrameStats kOneSquare{.samplers = 1, .draws = 1, .triangles = 2, .pipelineChanges = 1};
+constexpr PassStats kOneSquare{.samplers = 1, .draws = 1, .triangles = 2, .pipelineChanges = 1};
+
+// Three squares of two triangles each over the bottom-left corner of the target: the first two share
+// `first`, which the overlay binds once, and the third has `second`. So 3 commands, 2 samplers, 6 triangles
+// and the pipeline of the overlay.
+void AddCountedOverlay(OverlayList& overlay, TextureHandle first, TextureHandle second) {
+    constexpr Rgba8 kWhite{.r = 255, .g = 255, .b = 255, .a = 255};
+    constexpr std::array<OverlayIndex, 6> kCorners{0, 1, 2, 0, 2, 3};
+    const std::array vertices{
+        OverlayVertex{.position = Vec2{0.0F, 40.0F}, .uv = Vec2{0.0F, 0.0F}, .color = kWhite},
+        OverlayVertex{.position = Vec2{8.0F, 40.0F}, .uv = Vec2{1.0F, 0.0F}, .color = kWhite},
+        OverlayVertex{.position = Vec2{8.0F, 48.0F}, .uv = Vec2{1.0F, 1.0F}, .color = kWhite},
+        OverlayVertex{.position = Vec2{0.0F, 48.0F}, .uv = Vec2{0.0F, 1.0F}, .color = kWhite}};
+    for (const TextureHandle texture : {first, first, second}) {
+        const auto firstVertex = overlay.AddVertices(vertices);
+        REQUIRE_MESSAGE(firstVertex.has_value(), (firstVertex ? "" : firstVertex.error().message));
+        const auto firstIndex = overlay.AddIndices(kCorners);
+        REQUIRE_MESSAGE(firstIndex.has_value(), (firstIndex ? "" : firstIndex.error().message));
+        const auto added =
+            overlay.AddCommand(OverlayCommand{.texture = texture,
+                                              .clip = ClipRect{.x = 0, .y = 0, .width = 64, .height = 48},
+                                              .firstIndex = *firstIndex,
+                                              .indexCount = static_cast<std::uint32_t>(kCorners.size()),
+                                              .vertexOffset = *firstVertex});
+        REQUIRE_MESSAGE(added.has_value(), (added ? "" : added.error().message));
+    }
+}
+
+constexpr PassStats kCountedOverlay{.samplers = 2, .draws = 3, .triangles = 6, .pipelineChanges = 1};
 
 void DrawScene(SceneSetup& setup, const SceneList& list) {
     const auto drawn = setup.target.DrawScene(list, setup.meshes, setup.textures);
+    REQUIRE_MESSAGE(drawn.has_value(), (drawn ? "" : drawn.error().message));
+}
+
+void DrawScene(SceneSetup& setup, const SceneList& list, const OverlayList& overlay) {
+    const auto drawn = setup.target.DrawScene(list, setup.meshes, setup.textures, overlay);
     REQUIRE_MESSAGE(drawn.has_value(), (drawn ? "" : drawn.error().message));
 }
 
@@ -1203,7 +1253,7 @@ TEST_CASE("[0004-CA-14] the frame of a scene counts its samplers, draws, triangl
 TEST_CASE("[0004-CA-14] each frame of a target counts only its own work") {
     GpuFixture gpu = StartGpu();
     SceneSetup setup = MakeSetup(gpu.device);
-    CheckStats(setup.target.LastFrameStats(), FrameStats{});
+    CheckStats(setup.target.LastFrameStats(), PassStats{});
 
     DrawScene(setup, CountedScene(setup));
     CheckStats(setup.target.LastFrameStats(), Counted(kCountedScene));
@@ -1225,15 +1275,42 @@ TEST_CASE("[0004-CA-14] each frame of a target counts only its own work") {
 
     // A scene without meshes, a frame of copies and a clear count nothing.
     DrawScene(setup, SceneList(kBackground));
-    CheckStats(setup.target.LastFrameStats(), FrameStats{});
+    CheckStats(setup.target.LastFrameStats(), PassStats{});
 
     DrawScene(setup, oneSquare);
     DrawList copies(kBackground);
     REQUIRE(copies.Add(Blit{.texture = UploadColor(setup.textures, kBlue), .x = 3, .y = 3}).has_value());
     REQUIRE(setup.target.Draw(copies, setup.textures).has_value());
-    CheckStats(setup.target.LastFrameStats(), FrameStats{});
+    CheckStats(setup.target.LastFrameStats(), PassStats{});
 
     DrawScene(setup, oneSquare);
     REQUIRE(setup.target.Clear(kGreen).has_value());
-    CheckStats(setup.target.LastFrameStats(), FrameStats{});
+    CheckStats(setup.target.LastFrameStats(), PassStats{});
+}
+
+TEST_CASE("[0006-CA-11] the frame of a scene with an overlay counts the scene and the overlay apart") {
+    GpuFixture gpu = StartGpu();
+    SceneSetup setup = MakeSetup(gpu.device);
+    const SceneList scene = CountedScene(setup);
+    OverlayList overlay;
+    AddCountedOverlay(overlay, UploadColor(setup.textures, kGreen), UploadColor(setup.textures, kBlue));
+
+    // The meshes of the scene are counted only in its part, and the commands of the overlay only in theirs.
+    DrawScene(setup, scene, overlay);
+    CheckStats(setup.target.LastFrameStats(), Counted(kCountedScene), Counted(kCountedOverlay));
+    CHECK(setup.target.LastFrameStats().Total() ==
+          Counted(PassStats{.samplers = 7, .draws = 8, .triangles = 18, .pipelineChanges = 5}));
+
+    // The same scene without the overlay keeps its part, and the overlay part is empty.
+    DrawScene(setup, scene);
+    CheckStats(setup.target.LastFrameStats(), Counted(kCountedScene));
+
+    // An empty overlay draws nothing over the scene.
+    const OverlayList empty;
+    DrawScene(setup, scene, empty);
+    CheckStats(setup.target.LastFrameStats(), Counted(kCountedScene));
+
+    // A scene without meshes, with the overlay over it.
+    DrawScene(setup, SceneList(kBackground), overlay);
+    CheckStats(setup.target.LastFrameStats(), PassStats{}, Counted(kCountedOverlay));
 }

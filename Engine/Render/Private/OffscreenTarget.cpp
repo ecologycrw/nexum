@@ -178,14 +178,18 @@ struct OffscreenTarget::State {
         if (commands == nullptr) {
             return tl::unexpected(SdlFailure("could not start the GPU commands"));
         }
+        FrameStats stats;
         auto drawn = (*scenePass)->Record(commands, texture.get(), list, meshes, textures);
+        if (drawn) {
+            stats.scene = *drawn;
+        }
         if (drawn && *overlayPass != nullptr) {
             const auto over =
                 (*overlayPass)
                     ->Record(commands, texture.get(), TextureSize{.width = size.width, .height = size.height},
                              *overlayList, textures);
             if (over) {
-                *drawn += *over;
+                stats.overlay = *over;
             } else {
                 drawn = tl::unexpected(over.error());
             }
@@ -194,7 +198,7 @@ struct OffscreenTarget::State {
             SDL_CancelGPUCommandBuffer(commands);
             return tl::unexpected(drawn.error());
         }
-        return SubmitFrame(commands, "could not submit the scene", *drawn);
+        return SubmitFrame(commands, "could not submit the scene", stats);
     }
 
     // Sends the commands of a frame to the GPU, keeps their fence for the frame that comes kFramesInFlight

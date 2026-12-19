@@ -39,9 +39,9 @@ public:
     // skipped. `target` has the format of the pass and `size` pixels. CheckOverlay must have accepted the
     // list. Gives what the pass asked of the GPU, counted only in the development build (kFrameStatsEnabled):
     // each texture bound, each command drawn, its triangles and the pipeline.
-    [[nodiscard]] core::Result<FrameStats> Record(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
-                                                  TextureSize size, const OverlayList& list,
-                                                  const TextureStore& textures) const;
+    [[nodiscard]] core::Result<PassStats> Record(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
+                                                 TextureSize size, const OverlayList& list,
+                                                 const TextureStore& textures) const;
 
 private:
     // The buffers of the GPU that the vertices and the indices of each list go to.
@@ -56,9 +56,9 @@ private:
 
     // Draws the commands of the list in their order, in a render pass already started with the pipeline and
     // the buffers of the overlay, and counts them.
-    [[nodiscard]] core::Result<FrameStats> RecordCommands(SDL_GPURenderPass* pass, TextureSize size,
-                                                          const OverlayList& list,
-                                                          const TextureStore& textures) const;
+    [[nodiscard]] core::Result<PassStats> RecordCommands(SDL_GPURenderPass* pass, TextureSize size,
+                                                         const OverlayList& list,
+                                                         const TextureStore& textures) const;
 
     SDL_GPUDevice* m_device = nullptr; // Not owned: the device outlives the pass.
     GpuGraphicsPipelinePointer m_pipeline;

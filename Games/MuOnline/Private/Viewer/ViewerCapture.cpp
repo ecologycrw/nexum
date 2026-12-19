@@ -199,14 +199,14 @@ struct CaptureParts {
     if (!drawn) {
         return tl::unexpected(drawn.error());
     }
+    // The model is the scene, and the tools are the overlay over it (P-0047).
     const render::FrameStats stats = target->LastFrameStats();
-    const render::FrameStats model = parts.tools ? WithoutTools(stats, parts.tools->Overlay()) : stats;
     std::string line = "the capture of the model " + name + " " +
-                       DrawnCounts(model.draws, "meshes", model.triangles) + ", at tick " +
+                       DrawnCounts(stats.scene.draws, "meshes", stats.scene.triangles) + ", at tick " +
                        std::to_string(parts.viewer->Ticks().ElapsedTicks()) + " with alpha 0.5";
     if (parts.tools) {
         line += ", and the tools over it " +
-                DrawnCounts(stats.draws - model.draws, "commands", stats.triangles - model.triangles);
+                DrawnCounts(stats.overlay.draws, "commands", stats.overlay.triangles);
     }
     log.Info(kViewerCategory, line);
     return target->ReadImage();

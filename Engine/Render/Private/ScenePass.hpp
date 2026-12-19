@@ -46,9 +46,9 @@ public:
     // has the format and the size of the pass. CheckScene must have accepted the list and the stores, and
     // Prepare must have made its pipelines. Gives what the pass asked of the GPU, counted only in the
     // development build (kFrameStatsEnabled).
-    [[nodiscard]] core::Result<FrameStats> Record(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
-                                                  const SceneList& list, const MeshStore& meshes,
-                                                  const TextureStore& textures) const;
+    [[nodiscard]] core::Result<PassStats> Record(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
+                                                 const SceneList& list, const MeshStore& meshes,
+                                                 const TextureStore& textures) const;
 
 private:
     // The depth of each pixel, in a texture of the size of the targets.
@@ -62,10 +62,9 @@ private:
               GpuBufferPointer palette, GpuTransferBufferPointer paletteUpload) noexcept;
 
     // Draws the meshes of the list in their order, in a render pass already started, and counts them.
-    [[nodiscard]] core::Result<FrameStats> RecordDraws(SDL_GPURenderPass* pass,
-                                                       SDL_GPUCommandBuffer* commands, const SceneList& list,
-                                                       const MeshStore& meshes,
-                                                       const TextureStore& textures) const;
+    [[nodiscard]] core::Result<PassStats> RecordDraws(SDL_GPURenderPass* pass, SDL_GPUCommandBuffer* commands,
+                                                      const SceneList& list, const MeshStore& meshes,
+                                                      const TextureStore& textures) const;
 
     SDL_GPUDevice* m_device = nullptr; // Not owned: the device outlives the pass.
     PipelineCache m_pipelines;

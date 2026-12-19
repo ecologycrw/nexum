@@ -168,7 +168,7 @@ struct WindowTarget::State {
                              if (!drawn) {
                                  return tl::unexpected(drawn.error());
                              }
-                             stats = *drawn;
+                             stats.scene = *drawn;
                              if (overlayPass == nullptr) {
                                  return {};
                              }
@@ -177,7 +177,7 @@ struct WindowTarget::State {
                              if (!over) {
                                  return tl::unexpected(over.error());
                              }
-                             stats += *over;
+                             stats.overlay = *over;
                              return {};
                          });
         return Keep(std::move(outcome), stats);

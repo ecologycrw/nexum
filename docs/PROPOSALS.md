@@ -144,13 +144,6 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 
-### P-0047: as contagens do quadro com a cena separada da lista 2D
-- Origem: revisão da fatia 5 (achado M-4 do revisor), em 2026-12-15, levada à retrospectiva da fatia 5
-- Tipo: decisão
-- Evidência: desde a T11 da fatia 5 (`6fe41ee`), o `FrameStats` do Render soma os desenhos e os triângulos da cena e os da lista 2D, que é desenhada por cima. Para contar só o modelo, o visualizador refaz a conta da lista no `WithoutTools` (`Mu/Viewer/ViewerTools.hpp`), que o log do primeiro quadro do modelo e a captura usam. É uma conta do Render repetida no jogo: se a lista mudar o jeito de desenhar, o número do visualizador fica errado sem aviso. A sugestão do revisor é o `FrameStats` trazer a cena e a lista separadas, e o visualizador ler só a cena. Ficou fora do escopo da revisão.
-- Prioridade sugerida: baixa (decidir no `/planejar` da próxima fatia que mexer no visualizador ou nas contagens do quadro)
-- Status: aberta
-
 ### P-0048: a troca de modelos do visualizador numa classe própria
 - Origem: revisão da fatia 5 (achado M-6 do revisor), em 2026-12-15, levada à retrospectiva da fatia 5
 - Tipo: decisão
@@ -159,6 +152,14 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aberta
 
 ## Processadas
+
+### P-0047: as contagens do quadro com a cena separada da lista 2D
+- Origem: revisão da fatia 5 (achado M-4 do revisor), em 2026-12-15, levada à retrospectiva da fatia 5
+- Tipo: decisão
+- Evidência: desde a T11 da fatia 5 (`6fe41ee`), o `FrameStats` do Render soma os desenhos e os triângulos da cena e os da lista 2D, que é desenhada por cima. Para contar só o modelo, o visualizador refaz a conta da lista no `WithoutTools` (`Mu/Viewer/ViewerTools.hpp`), que o log do primeiro quadro do modelo e a captura usam. É uma conta do Render repetida no jogo: se a lista mudar o jeito de desenhar, o número do visualizador fica errado sem aviso. A sugestão do revisor é o `FrameStats` trazer a cena e a lista separadas, e o visualizador ler só a cena. Ficou fora do escopo da revisão.
+- Prioridade sugerida: baixa (decidir no `/planejar` da próxima fatia que mexer no visualizador ou nas contagens do quadro)
+- Status: aceita na aprovação da spec da fatia 6 (2026-12-17), com o dono respondendo "Aprovo" às 10 decisões recomendadas, entre elas a decisão 6, e aplicada na fatia 6 (T17).
+- Destino: a fatia 6 ([spec](../specs/0006-classes-e-monstros/spec.md), decisão 6, CA-11): o `FrameStats` do Render ganhou a parte da cena e a da lista 2D (`PassStats`), o log do primeiro quadro e a captura do visualizador leem só a da cena, e o `WithoutTools` saiu. As páginas do [Render](modules/render.md) e do [visualizador](modules/mu-viewer.md) descrevem as duas partes.
 
 ### P-0046: o dado de fora conferido antes de ir para uma biblioteca, e o plano com o alvo de fuzzing de cada dado de fora
 - Origem: escada de erros, na retrospectiva da fatia 5 (segunda ocorrência)

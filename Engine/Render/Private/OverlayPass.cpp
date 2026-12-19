@@ -244,14 +244,14 @@ constexpr std::array<SDL_GPUVertexAttribute, 3> kVertexAttributes{{
 }
 
 // Counts a texture bound, in the development build.
-void CountTexture(FrameStats& stats) noexcept {
+void CountTexture(PassStats& stats) noexcept {
     if constexpr (kFrameStatsEnabled) {
         stats.samplers += kSamplersPerTexture;
     }
 }
 
 // Counts a command drawn, in the development build.
-void CountCommand(FrameStats& stats, const OverlayCommand& command) noexcept {
+void CountCommand(PassStats& stats, const OverlayCommand& command) noexcept {
     if constexpr (kFrameStatsEnabled) {
         ++stats.draws;
         stats.triangles += command.indexCount / kCornersPerTriangle;
@@ -259,7 +259,7 @@ void CountCommand(FrameStats& stats, const OverlayCommand& command) noexcept {
 }
 
 // Counts the pipeline bound, in the development build.
-void CountPipeline(FrameStats& stats) noexcept {
+void CountPipeline(PassStats& stats) noexcept {
     if constexpr (kFrameStatsEnabled) {
         ++stats.pipelineChanges;
     }
@@ -312,9 +312,9 @@ OverlayPass::OverlayPass(SDL_GPUDevice* device, GpuGraphicsPipelinePointer pipel
     : m_device(device), m_pipeline(std::move(pipeline)), m_sampler(std::move(sampler)),
       m_buffers(std::move(buffers)) {}
 
-core::Result<FrameStats> OverlayPass::Record(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
-                                             TextureSize size, const OverlayList& list,
-                                             const TextureStore& textures) const {
+core::Result<PassStats> OverlayPass::Record(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
+                                            TextureSize size, const OverlayList& list,
+                                            const TextureStore& textures) const {
     if (auto sent = UploadList(m_device, commands, m_buffers.upload.get(), m_buffers.vertices.get(),
                                m_buffers.indices.get(), list);
         !sent) {
@@ -341,10 +341,10 @@ core::Result<FrameStats> OverlayPass::Record(SDL_GPUCommandBuffer* commands, SDL
     return drawn;
 }
 
-core::Result<FrameStats> OverlayPass::RecordCommands(SDL_GPURenderPass* pass, TextureSize size,
-                                                     const OverlayList& list,
-                                                     const TextureStore& textures) const {
-    FrameStats stats;
+core::Result<PassStats> OverlayPass::RecordCommands(SDL_GPURenderPass* pass, TextureSize size,
+                                                    const OverlayList& list,
+                                                    const TextureStore& textures) const {
+    PassStats stats;
     // The texture is bound again only when it changes: the commands of a list often share one.
     const Texture* bound = nullptr;
     for (const OverlayCommand& command : list.Commands()) {

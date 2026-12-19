@@ -158,7 +158,7 @@ public:
                 ++m_framesThatMoved;
             }
             m_clipsShown[m_viewer->Clip() % m_clipsShown.size()] = true;
-            m_mostPipelines = std::max(m_mostPipelines, m_target->LastFrameStats().pipelineChanges);
+            m_mostPipelines = std::max(m_mostPipelines, m_target->LastFrameStats().Total().pipelineChanges);
             ++m_frames;
         }
         return failed;
@@ -447,7 +447,7 @@ public:
                 ++m_framesThatMoved;
             }
             m_clipsShown[viewer.Clip() % m_clipsShown.size()] = true;
-            m_mostPipelines = std::max(m_mostPipelines, m_target->LastFrameStats().pipelineChanges);
+            m_mostPipelines = std::max(m_mostPipelines, m_target->LastFrameStats().Total().pipelineChanges);
             CountWhatWasDrawn();
             ++m_frames;
         }

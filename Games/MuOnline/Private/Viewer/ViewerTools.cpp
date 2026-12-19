@@ -1,7 +1,5 @@
 #include "Mu/Viewer/ViewerTools.hpp"
 
-#include <algorithm>
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -91,19 +89,6 @@ core::Result<void> ViewerTools::FollowTextInput(nexum::platform::Window& window)
 
 void ViewerTools::ChooseModelOfViewer() noexcept {
     m_shell.Choice().Choose(*m_modelKind, kNotListed);
-}
-
-render::FrameStats WithoutTools(render::FrameStats frame, const render::OverlayList& overlay) noexcept {
-    constexpr std::uint32_t kCornersPerTriangle = 3;
-    for (const render::OverlayCommand& command : overlay.Commands()) {
-        if (command.indexCount == 0) {
-            continue;
-        }
-        const std::uint64_t triangles = command.indexCount / kCornersPerTriangle;
-        frame.draws -= std::min<std::uint32_t>(frame.draws, 1);
-        frame.triangles -= std::min(frame.triangles, triangles);
-    }
-    return frame;
 }
 
 } // namespace mu::viewer

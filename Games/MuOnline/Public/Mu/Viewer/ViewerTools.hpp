@@ -26,7 +26,6 @@
 #include "Nexum/Jobs/JobSystem.hpp"
 #include "Nexum/Platform/Application.hpp"
 #include "Nexum/Platform/Window.hpp"
-#include "Nexum/Render/FrameStats.hpp"
 #include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/TextureStore.hpp"
 #include "Nexum/Time/Seconds.hpp"
@@ -127,13 +126,5 @@ private:
     // Whether the last change asked of the window was to take text.
     bool m_textAsked = false;
 };
-
-// The counts of a frame of the viewer without those of the overlay of its tools, as the overlay pass counts
-// each command (nexum::render::FrameStats): one draw, and a triangle for each three of its indices, for a
-// command with indices. The tools cut every command to the target, so the pass draws them all, unless the
-// target changed its size between the frame of the tools and the drawing, when the counts of the model may
-// come out a little low.
-[[nodiscard]] nexum::render::FrameStats WithoutTools(nexum::render::FrameStats frame,
-                                                     const nexum::render::OverlayList& overlay) noexcept;
 
 } // namespace mu::viewer
