@@ -54,6 +54,7 @@ if(NEXUM_AUTHORING)
     target_sources(MuOnline PRIVATE
         Private/Viewer/AnimationInspector.cpp
         Private/Viewer/AnimationsPanel.cpp
+        Private/Viewer/CharacterFigure.cpp
         Private/Viewer/CharactersFile.cpp
         Private/Viewer/ControlsPanel.cpp
         Private/Viewer/FigureOpening.cpp

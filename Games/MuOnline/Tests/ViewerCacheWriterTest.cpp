@@ -1,6 +1,6 @@
 // Writes the cache of the tests of the model viewer of MuClient (CA-15 of slice 4 and CA-11 of slice 5),
-// whose files are in ViewerTestCache.hpp, into the folder given, whose folders models/test and textures/test
-// exist.
+// whose files are in ViewerTestCache.hpp, into the folder given, whose folders models/test, textures/test and
+// textures/player exist.
 //
 // muonline_viewer_test_cache FOLDER
 

@@ -3,14 +3,15 @@
 // The opening of the figures of the model viewer, only in the development build (the plan of slice 6, "A
 // abertura de figuras (P-0048)"): what is open, the queue of the loads of its models and the models loaded,
 // which go back to the loader when another figure opens. A figure is the models that the viewer draws
-// together: today a loose model of the cache, a figure of one model; from slice 6 on, also a character (the
-// skeleton of the player and the 5 parts of its form) and a monster. The loader loads one model at a time
-// (nexum::assets::ModelLoader), so the models of a figure load one after the other, in their order, and the
-// figure opens when the last one is on the GPU. A load that fails gives back what was already loaded, and the
-// figure does not open, with the reason (CA-08 of slice 6). The viewer (ModelViewer) asks for a figure, and
-// draws it once it is open.
+// together: a loose model of the cache, a figure of one model, or a character (the model of the player, whose
+// skeleton gives the pose, and the 5 parts of its form, Mu/Viewer/CharacterFigure.hpp); from T21 of slice 6
+// on, also a monster. The loader loads one model at a time (nexum::assets::ModelLoader), so the models of a
+// figure load one after the other, in their order, and the figure opens when the last one is on the GPU. A
+// load that fails gives back what was already loaded, and the figure does not open, with the reason (CA-08 of
+// slice 6). The viewer (ModelViewer) asks for a figure, and draws it once it is open.
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -36,21 +37,35 @@ struct FigureModel {
     std::vector<std::string> textureFolders;
 };
 
-// A figure to open: its name, which the log and the failure give, and its models, in the order they load.
+// What a figure is, which the log says before its name ("could not open the character Dark Knight").
+enum class FigureKind : std::uint8_t {
+    // A loose model of the cache, the only model of its figure: "the model".
+    Model,
+    // The model of the player and the 5 parts of a form: "the character".
+    Character,
+};
+
+// A figure to open: its name, which the log and the failure give, what it is, and its models, in the order
+// they load.
 struct FigureRequest {
     std::string name;
     std::vector<FigureModel> models;
+    FigureKind kind = FigureKind::Model;
 };
 
 // A figure that the viewer could not open, and why.
 struct OpenFailure {
-    // The name of the figure, as Open took it: the name of the model, for a loose model.
+    // The name of the figure, as Open took it: the name of the model, for a loose model, and the name of the
+    // form, for a character.
     std::string name;
     // The reason, which names the file: a model or a texture that is not valid, a file that cannot be read,
     // the GPU refusing a mesh or a texture, the workers refusing a loading, or why the viewer could not show
     // the figure, such as a model with more meshes than a scene draws.
     std::string reason;
 };
+
+// The figure, as the log names it: "the model test/model", "the character Dark Knight".
+[[nodiscard]] std::string NamedFigure(FigureKind kind, std::string_view name);
 
 class FigureOpening {
 public:
@@ -91,6 +106,8 @@ public:
     [[nodiscard]] bool Loading() const noexcept;
     // Whether the figure asked is open: every model of it is on the GPU.
     [[nodiscard]] bool Opened() const noexcept { return m_open; }
+    // What the figure asked last is, as Name gives it; a model before the first.
+    [[nodiscard]] FigureKind Kind() const noexcept;
     // The name of the figure asked last, open, loading, waiting or that could not be opened, as Open took it;
     // empty before the first.
     [[nodiscard]] std::string_view Name() const noexcept;
@@ -115,6 +132,7 @@ private:
     // A figure that Open took, with its models in their order.
     struct AskedFigure {
         std::string name;
+        FigureKind kind = FigureKind::Model;
         std::vector<AskedModel> models;
     };
 
@@ -144,6 +162,7 @@ private:
     nexum::debug::Logger* m_log;
     // The figure asked last that does not wait: open, loading its models, or that could not be opened.
     std::string m_name;
+    FigureKind m_kind = FigureKind::Model;
     // Its models, in their order: those from m_next on did not start loading yet.
     std::vector<AskedModel> m_queue;
     std::size_t m_next = 0;

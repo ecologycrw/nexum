@@ -45,9 +45,10 @@ constexpr std::int32_t kDataPriority = 0;
 // The folder next to MuClient where the build copies Games/MuOnline/Data (App/CMakeLists.txt).
 constexpr std::string_view kDataFolder = "data";
 
-// The meshes of one model that a scene draws, and a texture for each of their materials, with the
-// checkerboard of the loader, and the room of the textures of ImGui. The viewer opens one model at a time,
-// and gives the one before back to the stores before the next one loads.
+// The meshes of one figure that a scene draws, and a texture for each of their materials, with the
+// checkerboard of the loader, and the room of the textures of ImGui. The viewer opens one figure at a time, a
+// loose model or a character (the model of the player and the 5 parts of a form), and gives the one before
+// back to the stores before the next one loads.
 constexpr auto kMeshCapacity = static_cast<std::uint32_t>(render::SceneList::kMaxDraws);
 constexpr std::uint32_t kTextureCapacity = kMeshCapacity + 1 + viewer::ViewerTools::kGuiTextureRoom;
 

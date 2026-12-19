@@ -12,9 +12,12 @@
 #include <utility>
 #include <vector>
 
+#include "Mu/Assets/CacheNames.hpp"
 #include "Mu/Assets/ModelAnimation.hpp"
+#include "Mu/Viewer/CharacterFigure.hpp"
 #include "Nexum/Animation/DisplayedPose.hpp"
 #include "Nexum/Animation/KeyPose.hpp"
+#include "Nexum/Animation/PartFit.hpp"
 #include "Nexum/Debug/Profiler.hpp"
 
 namespace mu::viewer {
@@ -84,18 +87,15 @@ void Hold(ModelBounds& bounds, bool& first, const core::Vec3& point) noexcept {
                              std::max(bounds.high.z, point.z)};
 }
 
-// The box around the meshes drawn, placed in the reference pose, which the camera frames.
-[[nodiscard]] ModelBounds BoundsOf(const nexum::assets::Model& model,
-                                   std::span<const std::size_t> drawnMeshes,
-                                   std::span<const core::DMat4> reference) {
-    ModelBounds bounds;
-    bool first = true;
+// Widens the box to hold the meshes drawn of the model, placed in the reference pose, which the camera
+// frames.
+void HoldMeshes(ModelBounds& bounds, bool& first, const nexum::assets::Model& model,
+                std::span<const std::size_t> drawnMeshes, std::span<const core::DMat4> reference) {
     for (const std::size_t index : drawnMeshes) {
         for (const nexum::assets::ModelVertex& vertex : model.meshes[index].vertices) {
             Hold(bounds, first, core::Vec3(animation::PlacedPosition(reference, vertex)));
         }
     }
-    return bounds;
 }
 
 // The part of `area` inside the target; nothing without an area, or when none of it is inside.
@@ -137,11 +137,25 @@ ModelViewer::~ModelViewer() = default;
 core::Result<void> ModelViewer::Open(std::string_view name) {
     // A loose model is a figure of one model, its textures looked for in the folders of the viewer, or in its
     // own folder.
-    FigureRequest figure{.name = std::string(name), .models = {}};
+    FigureRequest figure{.name = std::string(name), .models = {}, .kind = FigureKind::Model};
     figure.models.push_back(FigureModel{.name = std::string(name), .textureFolders = m_textureFolders});
+    return OpenFigure(std::move(figure), false);
+}
+
+core::Result<void> ModelViewer::OpenCharacter(const characters::CharactersData& data,
+                                              std::size_t characterClass, std::size_t form) {
+    auto figure = CharacterFigure(data, characterClass, form);
+    if (!figure) {
+        return tl::unexpected(figure.error());
+    }
+    return OpenFigure(std::move(*figure), data.classes[characterClass].hairPulse);
+}
+
+core::Result<void> ModelViewer::OpenFigure(FigureRequest figure, bool hairPulses) {
     if (auto opened = m_opening.Open(std::move(figure)); !opened) {
         return opened;
     }
+    m_hairPulses = hairPulses;
     ForgetShown();
     return {};
 }
@@ -197,41 +211,65 @@ void ModelViewer::MoveOpeningOn() {
     if (!m_opening.MoveOn()) {
         return;
     }
-    // A loose model is the only model of its figure.
-    if (auto shown = Show(m_opening.Models().front()); !shown) {
+    if (auto shown = Show(m_opening.Models()); !shown) {
+        ForgetShown();
         m_opening.Refuse(std::move(shown.error().message));
     }
 }
 
-core::Result<void> ModelViewer::Show(const nexum::assets::LoadedModel& loaded) {
-    const std::vector<std::size_t> drawnMeshes = KeepDrawnMeshes(loaded);
-    if (m_meshes.size() > render::SceneList::kMaxDraws) {
-        const std::size_t count = m_meshes.size();
-        m_meshes.clear();
-        m_meshStates.clear();
-        return core::MakeError("the model " + std::string(m_opening.Name()) + " has " +
-                               std::to_string(count) + " meshes to draw, but a scene holds at most " +
-                               std::to_string(render::SceneList::kMaxDraws));
+core::Result<void> ModelViewer::Show(std::span<const nexum::assets::LoadedModel> models) {
+    const bool character = m_opening.Kind() == FigureKind::Character;
+    const nexum::assets::LoadedModel& posed = models.front();
+    // A loose model draws its own meshes with its own pose; a character, the meshes of its parts with the
+    // pose of the model of the player, so each part must fit that skeleton.
+    const std::span<const nexum::assets::LoadedModel> drawn = character ? models.subspan(1) : models.first(1);
+    if (character) {
+        for (const nexum::assets::LoadedModel& part : drawn) {
+            if (auto fits =
+                    animation::CheckPartFits(assets::ModelNameOf(part.name), part.model, posed.model.bones);
+                !fits) {
+                return fits;
+            }
+        }
     }
-    const std::vector<core::DMat4> reference = PreparePose(loaded.model);
-    m_camera.emplace(BoundsOf(loaded.model, drawnMeshes, reference));
-    ReportShown(loaded);
+    m_meshes.clear();
+    m_meshStates.clear();
+    std::vector<std::vector<std::size_t>> drawnMeshes;
+    drawnMeshes.reserve(drawn.size());
+    for (const nexum::assets::LoadedModel& model : drawn) {
+        // The textures of a loose model are named by the name Open took, as in slice 5.
+        const std::string name(character ? assets::ModelNameOf(model.name) : m_opening.Name());
+        drawnMeshes.push_back(KeepDrawnMeshes(model, name));
+    }
+    if (m_meshes.size() > render::SceneList::kMaxDraws) {
+        return core::MakeError(
+            NamedFigure(m_opening.Kind(), m_opening.Name()) + " has " + std::to_string(m_meshes.size()) +
+            " meshes to draw, but a scene holds at most " + std::to_string(render::SceneList::kMaxDraws));
+    }
+    const std::vector<core::DMat4> reference = PreparePose(posed.model);
+    ModelBounds bounds;
+    bool first = true;
+    for (std::size_t model = 0; model < drawn.size(); ++model) {
+        HoldMeshes(bounds, first, drawn[model].model, drawnMeshes[model], reference);
+    }
+    m_camera.emplace(bounds);
+    ReportShown(posed, drawn);
     StartClip(0);
     return {};
 }
 
-std::vector<std::size_t> ModelViewer::KeepDrawnMeshes(const nexum::assets::LoadedModel& loaded) {
-    const std::string name(m_opening.Name());
+std::vector<std::size_t> ModelViewer::KeepDrawnMeshes(const nexum::assets::LoadedModel& loaded,
+                                                      const std::string& name) {
     const nexum::assets::Model& model = loaded.model;
     std::vector<bool> warned(model.materials.size(), false);
     std::vector<std::size_t> drawnMeshes;
-    m_meshStates.clear();
-    m_meshStates.reserve(model.meshes.size());
+    m_meshStates.reserve(m_meshStates.size() + model.meshes.size());
     for (std::size_t index = 0; index < model.meshes.size(); ++index) {
         const std::uint16_t materialIndex = model.meshes[index].material;
         const nexum::assets::ModelMaterial& material = model.materials[materialIndex];
         const nexum::assets::MaterialTexture& texture = loaded.materials[materialIndex];
-        // A loose model has no data, so no mesh is hidden or glows by the data.
+        // A loose model has no data, and no part of the body of a character has a hidden mesh (the knowledge
+        // center, its spec of the animations, section 9), so no mesh is hidden or glows by the data.
         const assets::MeshState state = assets::StateOfMesh(
             assets::MeshOfModel{
                 .index = index,
@@ -273,17 +311,33 @@ std::vector<core::DMat4> ModelViewer::PreparePose(const nexum::assets::Model& mo
     return reference;
 }
 
-void ModelViewer::ReportShown(const nexum::assets::LoadedModel& loaded) {
-    const nexum::assets::Model& model = loaded.model;
-    const std::string name(m_opening.Name());
+void ModelViewer::ReportShown(const nexum::assets::LoadedModel& posed,
+                              std::span<const nexum::assets::LoadedModel> drawn) {
+    const nexum::assets::Model& model = posed.model;
+    const bool character = m_opening.Kind() == FigureKind::Character;
+    const std::string figure = NamedFigure(m_opening.Kind(), m_opening.Name());
+    // The model whose clips play: the loose model, by the name Open took, or the model of the player.
+    const std::string name(character ? assets::ModelNameOf(posed.name) : m_opening.Name());
+    std::size_t meshes = 0;
+    for (const nexum::assets::LoadedModel& loaded : drawn) {
+        meshes += loaded.model.meshes.size();
+    }
+    std::size_t textures = 0;
+    for (const nexum::assets::LoadedModel& loaded : m_opening.Models()) {
+        textures += loaded.textures.size();
+    }
     const double milliseconds = m_opening.LoadingTime().count() * kMillisecondsPerSecond;
+    const std::string counts =
+        std::to_string(m_meshes.size()) + " of " + std::to_string(meshes) +
+        (character ? " meshes of its " + std::to_string(drawn.size()) + " parts drawn, "
+                   : " meshes drawn, ") +
+        std::to_string(textures) + " textures, " + std::to_string(model.clips.size()) + " clips" +
+        (character ? " of the model " + name : "");
     m_log->Info(kViewerCategory,
-                "loaded the model " + name + " in " + std::to_string(std::lround(milliseconds)) +
-                    " ms: " + std::to_string(m_meshes.size()) + " of " + std::to_string(model.meshes.size()) +
-                    " meshes drawn, " + std::to_string(loaded.textures.size()) + " textures, " +
-                    std::to_string(model.clips.size()) + " clips");
+                "loaded " + figure + " in " + std::to_string(std::lround(milliseconds)) + " ms: " + counts);
     if (!m_drawable) {
-        m_log->Warning(kViewerCategory, "no clip of the model " + name + " has keys, so it is not drawn");
+        m_log->Warning(kViewerCategory, "no clip of the model " + name + " has keys, so " +
+                                            (character ? figure : std::string("it")) + " is not drawn");
         return;
     }
     // The knowledge center: no real file has a clip without keys, and the original would close when drawing
@@ -362,12 +416,15 @@ core::Result<void> ModelViewer::Draw(render::TargetSize target) {
         m_scene.SetViewProjection(m_camera->ViewProjection(aspect));
     }
     m_scene.SetLight(assets::kModelLight);
+    // The pose of the first model of the figure is the bones of the scene, and every mesh drawn starts at
+    // them.
     const auto firstBone = AddPose(*m_skeleton, shown->model.clips[m_clip]);
     if (!firstBone) {
         return tl::unexpected(firstBone.error());
     }
+    const assets::ModelLighting lighting = LightingOfFrame();
     for (const DrawnMesh& drawn : m_meshes) {
-        const assets::MeshDrawing drawing = assets::DrawingOfMesh(drawn.state, m_lighting);
+        const assets::MeshDrawing drawing = assets::DrawingOfMesh(drawn.state, lighting);
         if (auto added = m_scene.Add(render::MeshDraw{.mesh = drawn.mesh,
                                                       .texture = drawn.texture,
                                                       .firstBone = *firstBone,
@@ -378,6 +435,17 @@ core::Result<void> ModelViewer::Draw(render::TargetSize target) {
         }
     }
     return {};
+}
+
+assets::ModelLighting ModelViewer::LightingOfFrame() const noexcept {
+    if (m_opening.Kind() != FigureKind::Character) {
+        return m_lighting;
+    }
+    // The pulse moves between two ticks, so it is worked out for the frame drawn.
+    assets::ModelLighting lighting =
+        assets::ViewerCharacterLighting(m_hairPulses, m_ticks.ElapsedTicks(), m_ticks.Alpha());
+    lighting.lightOn = m_lighting.lightOn;
+    return lighting;
 }
 
 core::Result<std::uint32_t> ModelViewer::AddPose(const animation::Skeleton& skeleton,

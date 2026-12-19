@@ -30,6 +30,10 @@ constexpr nexum::debug::LogCategory kViewerCategory{"viewer"};
 
 } // namespace
 
+std::string NamedFigure(FigureKind kind, std::string_view name) {
+    return std::string(kind == FigureKind::Character ? "the character " : "the model ") + std::string(name);
+}
+
 FigureOpening::FigureOpening(nexum::assets::ModelLoader& loader, nexum::debug::Logger& log) noexcept
     : m_loader(&loader), m_log(&log) {}
 
@@ -46,8 +50,8 @@ core::Result<void> FigureOpening::Open(FigureRequest figure) {
     m_failure.reset();
     // The loader loads one model at a time: the new figure waits for its turn, in place of one that waited.
     if (m_loader->State() != nexum::assets::LoadState::Idle) {
-        m_log->Info(kViewerCategory, "the model " + asked->name + " waits for the loading of the model " +
-                                         m_loadingModel + " to end");
+        m_log->Info(kViewerCategory, NamedFigure(asked->kind, asked->name) +
+                                         " waits for the loading of the model " + m_loadingModel + " to end");
         m_waiting.emplace(std::move(*asked));
         return {};
     }
@@ -59,7 +63,7 @@ core::Result<FigureOpening::AskedFigure> FigureOpening::Ask(FigureRequest figure
     if (figure.models.empty()) {
         return core::MakeError("the figure " + figure.name + " has no model to open");
     }
-    AskedFigure asked{.name = std::move(figure.name), .models = {}};
+    AskedFigure asked{.name = std::move(figure.name), .kind = figure.kind, .models = {}};
     asked.models.reserve(figure.models.size());
     for (FigureModel& model : figure.models) {
         auto askedModel = AskModel(std::move(model));
@@ -90,6 +94,7 @@ core::Result<FigureOpening::AskedModel> FigureOpening::AskModel(FigureModel mode
 
 void FigureOpening::Start(AskedFigure figure) {
     m_name = std::move(figure.name);
+    m_kind = figure.kind;
     m_queue = std::move(figure.models);
     m_next = 0;
     m_loaded.reserve(m_queue.size());
@@ -127,9 +132,9 @@ bool FigureOpening::TakeLoaded() {
             Fail(std::move(loaded.error().message));
         } else {
             m_loader->Release(*loaded);
-            m_log->Info(kViewerCategory, "gave the model " + m_loadingModel +
-                                             " back without showing it, for the model " + m_waiting->name +
-                                             " asked while it loaded");
+            m_log->Info(kViewerCategory,
+                        "gave the model " + m_loadingModel + " back without showing it, for " +
+                            NamedFigure(m_waiting->kind, m_waiting->name) + " asked while it loaded");
         }
         AskedFigure waiting = std::move(*m_waiting);
         m_waiting.reset();
@@ -162,7 +167,7 @@ void FigureOpening::FailFigure(std::string reason) {
 }
 
 void FigureOpening::Fail(std::string reason) {
-    m_log->Warning(kViewerCategory, "could not open the model " + m_name + ": " + reason);
+    m_log->Warning(kViewerCategory, "could not open " + NamedFigure(m_kind, m_name) + ": " + reason);
     m_failure = OpenFailure{.name = m_name, .reason = std::move(reason)};
 }
 
@@ -178,6 +183,10 @@ void FigureOpening::GiveFigureBack() noexcept {
 
 bool FigureOpening::Loading() const noexcept {
     return m_loader->State() != nexum::assets::LoadState::Idle || m_waiting.has_value();
+}
+
+FigureKind FigureOpening::Kind() const noexcept {
+    return m_waiting ? m_waiting->kind : m_kind;
 }
 
 std::string_view FigureOpening::Name() const noexcept {

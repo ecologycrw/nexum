@@ -13,7 +13,22 @@
 //   broken model, a source that failed, a model whose path gives no name that --model takes
 //   (models/test/.nxmodel, which the cache does not have), the model and the skin. So the list of models is
 //   test/broken and test/model.
+// Since slice 6, the cache also has a character of the tests (CA-07 and CA-08 of slice 6), which opens by the
+// data of the characters (TestCharactersData), not by the list, so its files are not in the index:
+// - models/test/skeleton.nxmodel: a skeleton without meshes, as the model of the player is (the spec of the
+//   animations of the knowledge center, section 9): 4 bones, the last one empty, and one clip of 2 keys;
+// - models/test/head, armor, pants, gloves and boots.nxmodel: the 5 parts, each with the first 3 bones of the
+//   skeleton, a clip of 1 key of another pose, which the viewer never uses, and one square with the texture
+//   body.jpg on one of the bones; the head also has the hair, a mesh that glows (the mark R) with the texture
+//   hair_r.jpg;
+// - models/test/strayhead.nxmodel: a head whose vertices are on a fifth bone, which the skeleton does not
+//   have, so a part that does not fit it;
+// - textures/player/body.jpg.ktx2 and textures/player/hair_r.jpg.ktx2: the textures of the parts, in the
+// folder
+//   of the player that the data give, and not in the folder of the parts, test.
+// It has no models/test/nopants.nxmodel.
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
@@ -23,6 +38,7 @@
 #include <vector>
 
 #include "Mu/Assets/MaterialTags.hpp"
+#include "Mu/Characters/CharactersData.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Texture.hpp"
@@ -41,6 +57,28 @@ inline constexpr std::string_view kBrokenPath = "models/test/broken.nxmodel";
 inline constexpr std::string_view kSkinPath = "textures/test/skin.jpg.ktx2";
 // The path in the index that gives no name that --model takes: the name would be "test/", a folder.
 inline constexpr std::string_view kFolderPath = "models/test/.nxmodel";
+
+// The character of the tests: the skeleton, the 5 parts in the order of mu::characters::BodyPart (head,
+// armor, pants, gloves and boots), the head that does not fit the skeleton, a part that the cache does not
+// have, the folder of the textures of the parts and their textures.
+inline constexpr std::string_view kSkeletonName = "test/skeleton";
+inline constexpr std::array<std::string_view, mu::characters::kBodyPartCount> kPartNames{
+    "test/head", "test/armor", "test/pants", "test/gloves", "test/boots"};
+inline constexpr std::string_view kStrayHeadName = "test/strayhead";
+inline constexpr std::string_view kMissingPartName = "test/nopants";
+inline constexpr std::string_view kPartTextures = "player";
+inline constexpr std::string_view kBodyPath = "textures/player/body.jpg.ktx2";
+inline constexpr std::string_view kHairPath = "textures/player/hair_r.jpg.ktx2";
+// The bones of the skeleton: the root, the spine, the head and an empty one, which no part uses.
+inline constexpr std::size_t kSkeletonBones = 4;
+// Where the clip of the skeleton puts each bone that is not empty, from its parent, in every key: the spine 1
+// above the root, and the head 0.8 above the spine. The clip of each part puts them elsewhere (kPartPose).
+inline constexpr std::array<nexum::core::Vec3, 3> kSkeletonPose{nexum::core::Vec3{0.0F, 0.0F, 0.0F},
+                                                                nexum::core::Vec3{0.0F, 0.0F, 1.0F},
+                                                                nexum::core::Vec3{0.0F, 0.0F, 0.8F}};
+inline constexpr std::array<nexum::core::Vec3, 3> kPartPose{nexum::core::Vec3{0.0F, 0.0F, -7.0F},
+                                                            nexum::core::Vec3{0.0F, 0.0F, 3.0F},
+                                                            nexum::core::Vec3{0.0F, 0.0F, 3.0F}};
 
 // A file of the cache, by its path in it.
 struct CacheFile {
@@ -110,6 +148,157 @@ struct CacheFile {
         .source = SourceOf("muclient viewer test skin")};
 }
 
+// A square that faces −Y, from `left` to `right` and from `bottom` to `top`, in the space of `bone`, which
+// its positions and its normals use.
+[[nodiscard]] inline nexum::assets::ModelMesh BoneSquare(std::uint16_t material, std::uint16_t bone,
+                                                         float left, float right, float bottom, float top) {
+    nexum::assets::ModelMesh mesh;
+    mesh.material = material;
+    mesh.vertices = {Corner(left, bottom), Corner(right, bottom), Corner(right, top), Corner(left, top)};
+    for (nexum::assets::ModelVertex& vertex : mesh.vertices) {
+        vertex.positionBone = bone;
+        vertex.normalBone = bone;
+    }
+    mesh.indices = {0, 1, 2, 0, 2, 3};
+    return mesh;
+}
+
+// A clip of `keys` keys, each with the bones that are not empty where `pose` puts them, without turning.
+[[nodiscard]] inline nexum::assets::ModelClip PoseClip(std::span<const nexum::core::Vec3> pose,
+                                                       std::uint16_t keys) {
+    nexum::assets::ModelClip clip;
+    clip.keyCount = keys;
+    for (const nexum::core::Vec3& position : pose) {
+        for (std::uint16_t key = 0; key < keys; ++key) {
+            clip.positions.push_back(position);
+            clip.rotations.push_back(nexum::core::Quat{});
+            clip.eulerAngles.push_back(nexum::core::Vec3{0.0F, 0.0F, 0.0F});
+        }
+    }
+    return clip;
+}
+
+// The bones that the skeleton and the parts share: the root, the spine and the head, each above the one
+// before.
+[[nodiscard]] inline std::vector<nexum::assets::ModelBone> SharedBones() {
+    return {nexum::assets::ModelBone{.name = "root", .parent = -1, .empty = false},
+            nexum::assets::ModelBone{.name = "spine", .parent = 0, .empty = false},
+            nexum::assets::ModelBone{.name = "head", .parent = 1, .empty = false}};
+}
+
+// The skeleton of the character: the shared bones and an empty one, a clip of 2 keys, and no mesh.
+[[nodiscard]] inline nexum::assets::Model SkeletonModel() {
+    nexum::assets::Model model;
+    model.conversionVersion = 1;
+    model.source = SourceOf("muclient viewer test skeleton");
+    model.bones = SharedBones();
+    model.bones.push_back(nexum::assets::ModelBone{.name = "spare", .parent = -1, .empty = true});
+    model.clips = {PoseClip(kSkeletonPose, 2)};
+    return model;
+}
+
+// A part with the shared bones and a clip of 1 key of another pose: its meshes, with the texture body.jpg
+// and, with `hair`, in a second material, hair_r.jpg, which glows. The loader sends a texture for each
+// material.
+[[nodiscard]] inline nexum::assets::Model
+PartModel(std::string_view source, std::vector<nexum::assets::ModelMesh> meshes, bool hair = false) {
+    nexum::assets::Model model;
+    model.conversionVersion = 1;
+    model.source = SourceOf(source);
+    model.bones = SharedBones();
+    model.clips = {PoseClip(kPartPose, 1)};
+    model.materials = {nexum::assets::ModelMaterial{.texture = "body.jpg", .tags = 0}};
+    if (hair) {
+        model.materials.push_back(
+            nexum::assets::ModelMaterial{.texture = "hair_r.jpg", .tags = mu::assets::kMaterialMayGlow});
+    }
+    model.meshes = std::move(meshes);
+    return model;
+}
+
+// The part of the character in `part`, in the order of mu::characters::BodyPart: the head on the bone of the
+// head, with the face and the hair in front of it; the armor and the gloves on the spine; and the pants and
+// the boots on the root.
+[[nodiscard]] inline nexum::assets::Model BodyPartModel(mu::characters::BodyPart part) {
+    using mu::characters::BodyPart;
+    switch (part) {
+    case BodyPart::Head: {
+        nexum::assets::ModelMesh hair = BoneSquare(1, 2, -0.4F, 0.4F, 0.3F, 0.6F);
+        for (nexum::assets::ModelVertex& vertex : hair.vertices) {
+            vertex.position.y = -0.01F;
+        }
+        return PartModel("muclient viewer test head", {BoneSquare(0, 2, -0.4F, 0.4F, 0.0F, 0.5F), hair},
+                         true);
+    }
+    case BodyPart::Armor:
+        return PartModel("muclient viewer test armor", {BoneSquare(0, 1, -0.6F, 0.6F, 0.0F, 0.8F)});
+    case BodyPart::Pants:
+        return PartModel("muclient viewer test pants", {BoneSquare(0, 0, -0.5F, 0.5F, 0.5F, 1.0F)});
+    case BodyPart::Gloves:
+        return PartModel("muclient viewer test gloves", {BoneSquare(0, 1, 0.6F, 0.9F, 0.1F, 0.5F)});
+    case BodyPart::Boots:
+        break;
+    }
+    return PartModel("muclient viewer test boots", {BoneSquare(0, 0, -0.5F, 0.5F, 0.0F, 0.5F)});
+}
+
+// A head whose square is on a fifth bone, the tail, which the skeleton does not have.
+[[nodiscard]] inline nexum::assets::Model StrayHeadModel() {
+    nexum::assets::Model model =
+        PartModel("muclient viewer test stray head", {BoneSquare(0, 4, -0.4F, 0.4F, 0.0F, 0.5F)});
+    model.bones.push_back(nexum::assets::ModelBone{.name = "spare", .parent = -1, .empty = true});
+    model.bones.push_back(nexum::assets::ModelBone{.name = "tail", .parent = 2, .empty = false});
+    const std::array<nexum::core::Vec3, 4> pose{kPartPose[0], kPartPose[1], kPartPose[2],
+                                                nexum::core::Vec3{0.0F, 0.0F, 0.5F}};
+    model.clips = {PoseClip(pose, 1)};
+    return model;
+}
+
+// A texture of 4 × 4 pixels of one color.
+[[nodiscard]] inline nexum::assets::Texture SolidTexture(nexum::core::Rgba8 color, std::string_view source) {
+    constexpr std::uint32_t kSide = 4;
+    return nexum::assets::Texture{.image = nexum::core::Image(kSide, kSide, color),
+                                  .original = nexum::assets::TextureSize{.width = kSide, .height = kSide},
+                                  .logical = nexum::assets::TextureSize{.width = kSide, .height = kSide},
+                                  .hasAlpha = false,
+                                  .hasHoles = false,
+                                  .conversionVersion = 1,
+                                  .source = SourceOf(source)};
+}
+
+// The data of the characters of the tests, over the character of the cache: the skeleton, with its textures
+// in the folder of the player, and two classes. The first has three forms: the 5 parts; the same with the
+// head that does not fit; and the same with the pants that the cache does not have. The second has one form,
+// with the 5 parts, and the glow of its hair pulses. Only what opens a character is filled.
+[[nodiscard]] inline mu::characters::CharactersData TestCharactersData() {
+    using mu::characters::BodyPart;
+    std::array<std::string, mu::characters::kBodyPartCount> parts;
+    for (std::size_t part = 0; part < parts.size(); ++part) {
+        parts[part] = std::string(kPartNames[part]);
+    }
+    std::array<std::string, mu::characters::kBodyPartCount> stray = parts;
+    stray[static_cast<std::size_t>(BodyPart::Head)] = std::string(kStrayHeadName);
+    std::array<std::string, mu::characters::kBodyPartCount> bare = parts;
+    bare[static_cast<std::size_t>(BodyPart::Pants)] = std::string(kMissingPartName);
+
+    mu::characters::CharactersData data;
+    data.player = mu::characters::ModelInFolder{.model = std::string(kSkeletonName),
+                                                .textures = std::string(kPartTextures)};
+    mu::characters::CharacterClass plain;
+    plain.id = "test-plain";
+    plain.forms = {mu::characters::ClassForm{.name = "Test Plain", .parts = parts},
+                   mu::characters::ClassForm{.name = "Test Stray", .parts = stray},
+                   mu::characters::ClassForm{.name = "Test Bare", .parts = bare}};
+    plain.source = "the tests";
+    mu::characters::CharacterClass pulsing;
+    pulsing.id = "test-pulse";
+    pulsing.hairPulse = true;
+    pulsing.forms = {mu::characters::ClassForm{.name = "Test Pulse", .parts = parts}};
+    pulsing.source = "the tests";
+    data.classes = {std::move(plain), std::move(pulsing)};
+    return data;
+}
+
 // An entry of the index for the source `source`, of `outcome`.
 [[nodiscard]] inline nexum::assets::CacheEntry IndexEntry(std::string source,
                                                           nexum::assets::CacheOutcome outcome) {
@@ -130,6 +319,49 @@ struct CacheFile {
     entry.result = std::string(result);
     entry.resultSize = size;
     return entry;
+}
+
+// The file of `model` at the path of the model `name` in the cache, or why it could not be made.
+[[nodiscard]] inline nexum::core::Result<CacheFile> ModelFile(std::string_view name,
+                                                              const nexum::assets::Model& model) {
+    auto bytes = nexum::assets::WriteModel(model);
+    if (!bytes) {
+        return nexum::core::MakeError("could not make the model " + std::string(name) + ": " +
+                                      bytes.error().message);
+    }
+    return CacheFile{.name = "models/" + std::string(name) + ".nxmodel", .bytes = std::move(*bytes)};
+}
+
+// The files of the character of the tests, or why one could not be made.
+[[nodiscard]] inline nexum::core::Result<std::vector<CacheFile>> CharacterFiles() {
+    std::vector<std::pair<std::string_view, nexum::assets::Model>> models;
+    models.emplace_back(kSkeletonName, SkeletonModel());
+    for (std::size_t part = 0; part < kPartNames.size(); ++part) {
+        models.emplace_back(kPartNames[part], BodyPartModel(static_cast<mu::characters::BodyPart>(part)));
+    }
+    models.emplace_back(kStrayHeadName, StrayHeadModel());
+    std::vector<CacheFile> files;
+    for (const auto& [name, model] : models) {
+        auto file = ModelFile(name, model);
+        if (!file) {
+            return tl::unexpected(file.error());
+        }
+        files.push_back(std::move(*file));
+    }
+    const std::array<std::pair<std::string_view, nexum::assets::Texture>, 2> textures{
+        {{kBodyPath, SolidTexture(nexum::core::Rgba8{.r = 90, .g = 160, .b = 220, .a = 255},
+                                  "muclient viewer test body")},
+         {kHairPath, SolidTexture(nexum::core::Rgba8{.r = 240, .g = 200, .b = 40, .a = 255},
+                                  "muclient viewer test hair")}}};
+    for (const auto& [path, texture] : textures) {
+        auto bytes = nexum::assets::WriteTexture(texture);
+        if (!bytes) {
+            return nexum::core::MakeError("could not make the texture " + std::string(path) + ": " +
+                                          bytes.error().message);
+        }
+        files.push_back(CacheFile{.name = std::string(path), .bytes = std::move(*bytes)});
+    }
+    return files;
 }
 
 // The files of the cache, or why one could not be made.
@@ -167,6 +399,13 @@ struct CacheFile {
     files.push_back(CacheFile{.name = std::string(kSkinPath), .bytes = std::move(*skin)});
     files.push_back(
         CacheFile{.name = std::string(nexum::assets::kCacheIndexName), .bytes = std::move(*indexBytes)});
+    auto character = CharacterFiles();
+    if (!character) {
+        return tl::unexpected(character.error());
+    }
+    for (CacheFile& file : *character) {
+        files.push_back(std::move(file));
+    }
     return files;
 }
 
