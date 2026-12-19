@@ -8,7 +8,7 @@ O que os assets do MU significam para o jogo, e onde eles ficam no cache:
 
 - **As marcas dos materiais:** o que o nome da textura de uma malha pede ao desenho. O [muimport](muimport.md) lê as marcas do nome uma vez e as grava no modelo do cache, onde a engine as guarda como 32 bits, sem saber o que querem dizer ([Assets](assets.md)).
 - **Os nomes do cache:** onde ficam um modelo e uma textura no cache, e onde o importador e o jogo os procuram. A regra saiu do `muimport` na fatia 4 (decisão 6 da spec), porque o jogo não pode depender de uma ferramenta (INV-02). Ela só conhece o cache: qual arquivo original dá cada nome continua no `muimport`, e os formatos originais nem aparecem aqui (INV-08, checagem `terms`).
-- **O desenho das malhas no Classic:** o estado de cada malha, a partir das marcas e do canal alfa da textura, e a luz dos modelos, com as regras da central. A engine recebe só um material neutro e os números da luz, sem saber que são do MU (INV-03). O brilho e a força decididos pelos dados de cada item, monstro e objeto ficam de fora ([TD-0051](../TECH_DEBT.md)).
+- **O desenho das malhas no Classic:** o estado de cada malha, a partir das marcas, do canal alfa da textura e dos dados da figura (a malha escondida e a malha de brilho de um monstro), e a luz dos modelos, dos monstros (o chão mais a luz do nível visual) e dos personagens (a luz do próprio jogador, com o pulso do cabelo), com as regras da central. A engine recebe só um material neutro e os números da luz, sem saber que são do MU (INV-03). Os números de cada figura vêm do arquivo de dados, pelo leitor do `Mu/Characters` (`Games/MuOnline/Public/Mu/Characters/CharactersData.hpp`), e esta área só os recebe. O brilho e a força decididos pelos dados de cada item e de cada objeto dos mapas ficam de fora ([TD-0058](../TECH_DEBT.md) e [TD-0059](../TECH_DEBT.md)).
 - **As regras das animações no Classic:** os números com que os clipes de todo modelo do MU tocam, que a engine recebe pelo `ClipRules` do [Animation](animation.md) sem saber que são do MU (INV-03). Saíram da engine na revisão da fatia 4.
 
 A área não lê nenhum arquivo e não converte nada.
@@ -17,7 +17,7 @@ A área não lê nenhum arquivo e não converte nada.
 
 | Alvo do build | Camada | Papel |
 |---|---|---|
-| `MuOnline` | Games | biblioteca do módulo MU; esta área fica em `Mu/Assets`; usa o `Nexum::Render`, pelo material e pela luz neutros, o `Nexum::Animation`, pelas regras dos clipes, e, por dentro, o `Nexum::Assets`, que confere os caminhos do cache |
+| `MuOnline` | Games | biblioteca do módulo MU; esta área fica em `Mu/Assets`; usa o `Nexum::Render`, pelo material e pela luz neutros, o `Nexum::Animation`, pelas regras dos clipes, o `Nexum::Time`, pela duração do tick no pulso do cabelo, e, por dentro, o `Nexum::Assets`, que confere os caminhos do cache |
 
 Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Assets/`: `MaterialTags.hpp`, `CacheNames.hpp`, `MeshDrawing.hpp` e `ModelAnimation.hpp`. O código fica em `Games/MuOnline/Private/Assets/`.
 
@@ -52,12 +52,12 @@ As letras são as que vêm depois do primeiro `_` do nome, até 4 caracteres e a
 
 O `ModelPathOf` e o `TextureFolderPathOf` recusam, com o motivo, um nome que não forma um caminho do cache (`CheckCachePath` do [Assets](assets.md)). A regra do nome de um modelo fica num lugar só, o `ModelPathOfName`, usado pela linha de comando, pelo `Open` do visualizador e pela lista dos modelos ([MU: Viewer](mu-viewer.md)).
 
-**O estado de cada malha** (`MeshDrawing.hpp`). O `StateOfMesh(marcas, textura, alfa do objeto)` decide, nesta ordem:
+**O estado de cada malha** (`MeshDrawing.hpp`). O `StateOfMesh(malha, alfa do objeto, dados)` recebe a malha (`MeshOfModel`: o lugar dela no modelo, o índice da textura, que o importador guarda como o material, as marcas e o que o arquivo da textura diz) e o que os dados da figura decidem (`MeshesOfData`: a malha escondida, pelo lugar, e a de brilho, pelo índice da textura; vazio num modelo solto), e decide, nesta ordem, a da central (seções 5, 6 e 8.2 da spec de luz e materiais):
 
 | Estado | Quando | Como é desenhada |
 |---|---|---|
-| `LeftOut` | o prefixo `hid` (a malha não tem textura) ou a letra `H` | fora do desenho do corpo |
-| `Glow` | a letra `R`, ou o nome `mu_rgb_lights.jpg`, qualquer que seja a textura e o alfa do objeto | somada à imagem, os dois lados, testa e não grava a profundidade, sem o fator de direção; o alfa do vértice é 1 |
+| `LeftOut` | o prefixo `hid` (a malha não tem textura), a letra `H` ou a malha escondida dos dados (o lugar da malha no modelo) | fora do desenho do corpo |
+| `Glow` | a letra `R`, o nome `mu_rgb_lights.jpg` ou a malha de brilho dos dados (a malha cuja textura tem esse índice; nos modelos reais, o índice da própria malha), qualquer que seja a textura e o alfa do objeto | somada à imagem, os dois lados, testa e não grava a profundidade, sem o fator de direção; o alfa do vértice é 1 |
 | `CutAndBlend` | a textura tem canal alfa, ou o objeto está abaixo de 0,99 de alfa (`kOpaqueObjectAlpha`) | misturada pelo alfa; o pixel com alfa (o do texel vezes o do vértice) até 0,25 some (`kCutAlpha`: o byte 63 some, e o 64 fica); os dois lados; grava e testa a profundidade, mesmo nas bordas semitransparentes |
 | `Opaque` | o resto | sem mistura e sem recorte, só a frente, grava e testa a profundidade |
 
@@ -73,8 +73,18 @@ pixel           = textura × cor_do_vértice             // também no alfa
 ```
 
 - A `kModelLight` tem a direção e os três números do fator, para a luz da cena. A conta é feita em espaço gama, como no Classic, e a luz não segue a câmera.
-- O `ModelLighting` traz o que vem do mapa, do objeto e dos dados dele: a luz do corpo em cada cor (0,7 no visualizador, `kViewerBodyLight`: um monstro de nível 0 num chão de luz 0,5, como a central recomenda para um visualizador sem mapa, [TD-0050](../TECH_DEBT.md)), a força do brilho (`BlendMeshLight`, 1 no desenho comum), o alfa do objeto (1 quando ele não está sumindo) e se a luz do objeto está ligada. Desligada, o fator de direção fica de fora e a cor fica chapada.
+- O `ModelLighting` traz o que vem do mapa, do objeto e dos dados dele: a luz do corpo em cada cor (num modelo solto, 0,7, `kViewerBodyLight`: um monstro de nível 0 no chão do visualizador), a força do brilho (`BlendMeshLight`, 1 no desenho comum), o alfa do objeto (1 quando ele não está sumindo) e se a luz do objeto está ligada. Desligada, o fator de direção fica de fora e a cor fica chapada.
 - No brilho, a cor é a luz do corpo vezes a força do brilho, sem o fator de direção, e o alfa é 1. Nas outras malhas, o alfa do vértice é o alfa do objeto. O corte da luz em [0, 1] fica na engine.
+
+**A luz das figuras no visualizador** (seção 3 da spec de luz e materiais). O visualizador não tem mapa: a luz do chão é fixa em 0,5 nas três cores (`kViewerFloorLight`), como a central recomenda para o visualizador do M1 ([TD-0050](../TECH_DEBT.md)).
+
+| Figura | Função | Luz do corpo | Força do brilho |
+|---|---|---|---|
+| monstro | `ViewerMonsterLighting(nível visual, força)` | o chão mais a luz do nível (`kLookLevelLights`, pelo `LightOfLookLevel`): nível 0, 0,2 (0,7 no total); nível 1, −0,4 (0,1); nível 3, 1,5 (2,0, cortada em 1 na engine) | a dos dados |
+| personagem | `ViewerCharacterLighting(pulsa, ticks, α)` | a do próprio jogador, (1; 1; 1) (`kOwnPlayerLight`) | 1, ou o pulso do cabelo |
+
+- Só os níveis 0, 1 e 3 têm luz na tabela, que é a única lista: o leitor do arquivo de dados recusa os outros por ela. Para um nível fora dela, o `ViewerMonsterLighting` não dá luz nenhuma.
+- **O pulso do cabelo** (`HairGlowStrength(ticks, α)`, seção 9 da spec das animações): 0,7 + 0,1 × sen(0,001 × t), com t em milissegundos contado pelos ticks, 40 ms cada, mais a fração α do quadro. Os mesmos ticks e o mesmo α dão a mesma força: o desenho continua só lendo (INV-04), e a pausa para o pulso. A conta é em `double`, para os milissegundos guardarem a fração depois de horas de ticks.
 
 **As regras dos clipes** (`ModelAnimation.hpp`). O `kModelClipRules` dá ao `ClipRules` da engine os números da central para todo modelo do MU:
 
@@ -91,7 +101,7 @@ O `ReadMaterialTags` do `muimport` (`MuImport/Convert/MaterialTagReading.hpp`) d
 
 O `muimport` usa os nomes para gravar o cache e para o `export`; ele diz qual arquivo original dá cada nome e recusa os nomes repetidos (`MuImport/App/CacheNames.hpp`). O visualizador ([MU: Viewer](mu-viewer.md)) usa os mesmos nomes no `--model` e no `--textures`, e o `TexturePathsIn` dá os nomes que a carga do [Assets](assets.md) tenta para cada textura.
 
-O visualizador chama o `StateOfMesh` para cada malha, com o `hasAlpha` e o `hasHoles` da textura que a carga achou, deixa as malhas `LeftOut` fora da lista, põe a `kModelLight` na luz da cena e o `DrawingOfMesh` em cada `MeshDraw`. A tecla `L` desliga o `ModelLighting::lightOn`. Ele passa o `kModelClipRules` no `ClipTiming` de cada tick e no `DisplayedPose`.
+O visualizador chama o `StateOfMesh` para cada malha, com o lugar dela, o material e o `hasAlpha` e o `hasHoles` da textura que a carga achou, sem dados de figura num modelo solto, deixa as malhas `LeftOut` fora da lista, põe a `kModelLight` na luz da cena e o `DrawingOfMesh` em cada `MeshDraw`. A tecla `L` desliga o `ModelLighting::lightOn`. Ele passa o `kModelClipRules` no `ClipTiming` de cada tick e no `DisplayedPose`. O leitor do arquivo de dados (`Games/MuOnline/Public/Mu/Characters/CharactersData.hpp`) aceita só os níveis visuais do `kLookLevelLights`, e o alvo `muonline_characters_data` confere essa promessa.
 
 ## Fontes da central
 
@@ -105,7 +115,11 @@ Todas com a base do cliente `c405ae907`:
 | Os três estados das malhas, o limite 0,25 com "maior que", a profundidade de cada um, o alfa do objeto abaixo de 0,99 e a força do brilho | `docs/specs/render/luz-e-materiais-dos-modelos.md` (seções 5 a 7 e "Valores comuns de `BlendMesh` e `BlendMeshLight`") |
 | As regras dos clipes: a parada em N − 0,01, o salto do quadro 0 para N − 1 e os dois limites do pulo da mistura das rotações | `docs/specs/render/animacoes.md` ("2. O avanço e o modo de fim", "7. A mistura das poses" e os vetores do avanço a 25 FPS e do NLERP, atualizada em 2026-12-05 no commit `37a1ceb` da central) |
 | A marca "tem buracos" (alfa até 63) não liga o recorte | `docs/specs/formatos/texturas-ozj-ozt.md` (a correção de 2026-12-05 em "Marca 'tem buracos'") |
-| O que fica de fora: o brilho decidido pelos dados de cada item, monstro e objeto, os outros modos de mistura e os passes por situação | `docs/specs/render/luz-e-materiais-dos-modelos.md` (seção 8) e `knowledge/render/2026-12-06-modos-de-mistura-fora-dos-tres-estados.md` |
+| A malha escondida e a malha de brilho dos dados, na ordem do estado | `docs/specs/formatos/modelos-glb-e-json.md` ("Monstros por número") e `docs/specs/render/luz-e-materiais-dos-modelos.md` (seções 5, 6 e 8.2) |
+| A luz do nível visual, a do próprio jogador e o chão de 0,5 do visualizador | `docs/specs/render/luz-e-materiais-dos-modelos.md` (seção 3, os vetores e "Para uma engine moderna") |
+| A força do brilho dos 3 monstros com brilho | `docs/specs/render/luz-e-materiais-dos-modelos.md` (seção 6.1) e `knowledge/render/2026-12-16-respostas-da-fatia-6-laboratorio-e-original.md` |
+| O pulso do cabelo do Dark Lord e do Lord Emperor | `docs/specs/render/animacoes.md` (seção 9 e os exemplos) e `docs/specs/render/luz-e-materiais-dos-modelos.md` (seção 8.5) |
+| O que fica de fora: o brilho decidido pelos dados de cada item e objeto, os outros modos de mistura e os passes por situação | `docs/specs/render/luz-e-materiais-dos-modelos.md` (seção 8) e `knowledge/render/2026-12-06-modos-de-mistura-fora-dos-tres-estados.md` |
 
 Os nomes do cache não reproduzem nada do original: são uma regra própria do Nexum. A central avisa que nada da luz e dos materiais foi testado no jogo: a comparação de imagem com o original fica para o M3.
 
@@ -119,11 +133,11 @@ Os nomes do cache não reproduzem nada do original: são uma regra própria do N
 
 - **Os nomes do cache:** `Games/MuOnline/Tests/CacheNamesTest.cpp` (`muonline_tests`): as letras minúsculas, os caminhos de um modelo e de uma textura, o teste dos nomes dados ao `export`, que veio do `muimport` (etiqueta `[0003-CA-13]`), as recusas com o motivo exato, o nome do `--model` nos dois sentidos (`[0005-CA-11]`), a pasta do próprio modelo e a busca da textura de um material. Que o nome da textura de um material acha o resultado da fonte dela é testado com o `muimport`, que conhece os formatos originais (`Games/MuOnline/Tools/MuImport/Tests/CacheNamesTest.cpp`).
 - **As marcas:** a área só tem as constantes. A leitura das marcas, com os vetores da central e os exemplos do plano da fatia 3, fica em `Games/MuOnline/Tools/MuImport/Tests/MaterialTagReadingTest.cpp` (`muimport_tests`).
-- **O estado e a luz:** `Games/MuOnline/Tests/MeshDrawingTest.cpp` (`muonline_tests`): o `hid` e o `H` fora do desenho, o estado pelo canal alfa e nunca pela marca "tem buracos", o brilho do `R`, o objeto abaixo de 0,99, as marcas que não mudam o estado, a tabela da central de cada estado e o recorte em 63, 64 e 127 (CA-13 da fatia 4); os fatores da luz da central, a luz do monstro de nível 0, o corte da luz antes do fator, o brilho e a luz desligada (CA-21).
+- **O estado e a luz:** `Games/MuOnline/Tests/MeshDrawingTest.cpp` (`muonline_tests`): o `hid` e o `H` fora do desenho, o estado pelo canal alfa e nunca pela marca "tem buracos", o brilho do `R`, o objeto abaixo de 0,99, as marcas que não mudam o estado, a tabela da central de cada estado e o recorte em 63, 64 e 127 (CA-13 da fatia 4); os fatores da luz da central, a luz do monstro de nível 0, o corte da luz antes do fator, o brilho e a luz desligada (CA-21); e, com os monstros e as classes do arquivo de dados do repositório (CA-10 da fatia 6), a malha escondida antes do brilho, a malha de brilho pelo índice da textura, a luz do nível visual (a Ice Queen e o Elite Goblin), a luz do próprio jogador e o pulso do cabelo pelos ticks e pela fração do quadro.
 
 - **As regras dos clipes:** `Games/MuOnline/Tests/ModelAnimationTest.cpp` (`muonline_tests`): a tabela da central do avanço a 25 FPS (CA-10), a parada em N − 0,01, o salto do quadro 0, também com a trava, e os vetores do NLERP com o pulo em 0,001 (CA-11), pela engine com o `kModelClipRules`.
 
 ## Itens provisórios
 
-- [TD-0050](../TECH_DEBT.md): a luz do corpo fixa em 0,7, sem mapa, com o brilho de força 1 e o objeto sem sumir.
-- [TD-0051](../TECH_DEBT.md), [TD-0058](../TECH_DEBT.md) e [TD-0059](../TECH_DEBT.md): o brilho só pela letra `R` e pelo `mu_rgb_lights.jpg`, sem os dados de cada monstro (M1), objeto (M3) e item (M8).
+- [TD-0050](../TECH_DEBT.md): a luz do chão fixa em 0,5, sem mapa, o personagem sem as tintas dos efeitos e o objeto sem sumir.
+- [TD-0058](../TECH_DEBT.md) e [TD-0059](../TECH_DEBT.md): o brilho dos objetos (M3) e dos itens (M8) só pela letra `R` e pelo `mu_rgb_lights.jpg`, sem os dados de cada um. O dos monstros já vem dos dados aqui, e o visualizador passa a usá-lo na fatia 6 ([TD-0051](../TECH_DEBT.md)).

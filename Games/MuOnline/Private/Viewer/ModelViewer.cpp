@@ -310,9 +310,14 @@ std::vector<std::size_t> ModelViewer::KeepDrawnMeshes(const nexum::assets::Loade
         const std::uint16_t materialIndex = model.meshes[index].material;
         const nexum::assets::ModelMaterial& material = model.materials[materialIndex];
         const nexum::assets::MaterialTexture& texture = loaded.materials[materialIndex];
+        // A loose model has no data, so no mesh is hidden or glows by the data.
         const assets::MeshState state = assets::StateOfMesh(
-            material.tags, assets::MeshTexture{.hasAlpha = texture.hasAlpha, .hasHoles = texture.hasHoles},
-            m_lighting.alpha);
+            assets::MeshOfModel{
+                .index = index,
+                .texture = materialIndex,
+                .tags = material.tags,
+                .file = assets::MeshTexture{.hasAlpha = texture.hasAlpha, .hasHoles = texture.hasHoles}},
+            m_lighting.alpha, assets::MeshesOfData{});
         m_meshStates.push_back(state);
         // A mesh without vertices or triangles has nothing to draw, and was not sent.
         if (loaded.meshes[index] == render::MeshHandle{} || state == assets::MeshState::LeftOut) {

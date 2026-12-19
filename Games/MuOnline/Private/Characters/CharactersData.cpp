@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "Mu/Assets/CacheNames.hpp"
+#include "Mu/Assets/MeshDrawing.hpp"
 #include "Nexum/Core/Json.hpp"
 
 namespace mu::characters {
@@ -35,11 +36,6 @@ using nexum::core::Result;
 constexpr std::int64_t kMostOfTwoBytes = std::numeric_limits<std::uint16_t>::max();
 // The largest number of a byte, where the look level is kept.
 constexpr std::int64_t kMostOfOneByte = std::numeric_limits<std::uint8_t>::max();
-
-// The look levels that have a light of their own (the spec of the light and the materials of the models,
-// section 3).
-constexpr std::array<std::int64_t, 3> kLitLookLevels{0, 1, 3};
-constexpr std::string_view kLitLookLevelsText = "0, 1 and 3";
 
 // The strongest glow: the strength follows the alpha of the object, which goes up to 1 (the spec of the light
 // and the materials of the models, section 7).
@@ -713,17 +709,32 @@ ReadStates(const Field& field, const std::array<std::string_view, Count>& states
     return ReadGlow(field, monster);
 }
 
-// A look level with a known light.
+// The look levels that have a light of their own, in words, as "0, 1 and 3": those of the table of the
+// drawing (Mu/Assets/MeshDrawing.hpp), so the list stays in one place.
+[[nodiscard]] std::string LitLookLevelsText() {
+    const auto& lights = mu::assets::kLookLevelLights;
+    std::string text;
+    for (std::size_t index = 0; index < lights.size(); ++index) {
+        if (index > 0) {
+            text += index + 1 == lights.size() ? " and " : ", ";
+        }
+        text += std::to_string(lights[index].level);
+    }
+    return text;
+}
+
+// A look level with a known light, in the table of the drawing.
 [[nodiscard]] Result<std::uint8_t> ReadLookLevel(const Field& field) {
     auto level = ReadWholeNumber(field, kMostOfOneByte);
     if (!level) {
         return tl::unexpected(level.error());
     }
-    if (std::ranges::find(kLitLookLevels, *level) == kLitLookLevels.end()) {
-        return Refuse(field.path, "has no known light: only the look levels " +
-                                      std::string(kLitLookLevelsText) + " have one");
+    const auto lookLevel = static_cast<std::uint8_t>(*level);
+    if (!mu::assets::LightOfLookLevel(lookLevel)) {
+        return Refuse(field.path,
+                      "has no known light: only the look levels " + LitLookLevelsText() + " have one");
     }
-    return static_cast<std::uint8_t>(*level);
+    return lookLevel;
 }
 
 [[nodiscard]] Result<Monster> ReadMonster(const Field& field, const Names& names) {

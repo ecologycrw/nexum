@@ -134,8 +134,12 @@ TEST_CASE(
         const nexum::assets::ModelMaterial& material = puppet.materials.at(mesh.material);
         const nexum::assets::Texture texture = ReadTexture(source, material.texture);
         const mu::assets::MeshState state = mu::assets::StateOfMesh(
-            material.tags,
-            mu::assets::MeshTexture{.hasAlpha = texture.hasAlpha, .hasHoles = texture.hasHoles}, 1.0F);
+            mu::assets::MeshOfModel{
+                .index = index,
+                .texture = mesh.material,
+                .tags = material.tags,
+                .file = mu::assets::MeshTexture{.hasAlpha = texture.hasAlpha, .hasHoles = texture.hasHoles}},
+            1.0F, mu::assets::MeshesOfData{});
         CHECK(state == expected[index]);
         CHECK(mesh.indices.size() == triangles[index] * 3);
         CHECK(texture.image.Width() == widths[index]);

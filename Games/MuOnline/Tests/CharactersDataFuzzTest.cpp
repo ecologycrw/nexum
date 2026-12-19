@@ -22,6 +22,7 @@
 #include <vector>
 
 #include "Mu/Assets/CacheNames.hpp"
+#include "Mu/Assets/MeshDrawing.hpp"
 #include "Mu/Characters/CharactersData.hpp"
 #include "Nexum/Animation/FrameAdvance.hpp"
 #include "Nexum/Core/Json.hpp"
@@ -48,8 +49,6 @@ constexpr std::string_view kNameLetters = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJK
 constexpr std::size_t kLongestPath = 6;
 // The characters that leave a source, an id or a name empty.
 constexpr std::string_view kBlanks = " \t\n\r";
-// The look levels with a light of their own, as CharactersData.hpp says.
-constexpr std::array<std::uint8_t, 3> kLitLookLevels{0, 1, 3};
 // The names of the states and of the parts in the text, in the order of their enums.
 constexpr std::array<std::string_view, characters::kClassStateCount> kClassStates{"idle",  "walk",  "run",
                                                                                   "punch", "shock", "death"};
@@ -264,7 +263,8 @@ void CheckMonsters(const CharactersData& data, const std::vector<std::uint16_t>&
     std::vector<std::uint16_t> numbers;
     for (const characters::Monster& monster : data.monsters) {
         Require(IsFilled(monster.name) && IsFilled(monster.source));
-        Require(std::ranges::find(kLitLookLevels, monster.lookLevel) != kLitLookLevels.end());
+        // A look level with a light in the table of the drawing, as CharactersData.hpp promises.
+        Require(mu::assets::LightOfLookLevel(monster.lookLevel).has_value());
         CheckFigure(data, monster, actions);
         numbers.push_back(monster.number);
     }

@@ -149,7 +149,8 @@ struct Monster {
     std::optional<std::uint16_t> hiddenMesh;
     // The mesh that glows, if any, never the hidden one. Only with a monster model.
     std::optional<MonsterGlow> glow;
-    // The look level, which gives the monster a light of its own: 0, 1 or 3.
+    // The look level, which gives the monster a light of its own: one of the table of the drawing
+    // (Mu/Assets/MeshDrawing.hpp, kLookLevelLights), today 0, 1 or 3.
     std::uint8_t lookLevel = 0;
     std::string source;
 };
