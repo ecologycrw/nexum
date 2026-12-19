@@ -54,12 +54,12 @@
     }
   ],
   "monsters": [
-    { "number": 0, "name": "Sand Crab", "model": "crab", "hiddenMesh": 0, "lookLevel": 0,
+    { "number": 0, "name": "Sand Crab", "map": "Dunes", "level": 0, "model": "crab", "hiddenMesh": 0, "lookLevel": 0,
       "source": "own notes, sand crab" },
-    { "number": 41, "name": "Elder Crab", "model": "crab", "lookLevel": 1, "source": "own notes, elder crab" },
-    { "number": 7, "name": "Glow Moth", "model": "moth", "hiddenMesh": 65535, "glowMesh": 0, "glowStrength": 1,
+    { "number": 41, "name": "Elder Crab", "map": "Dunes", "level": 9, "model": "crab", "lookLevel": 1, "source": "own notes, elder crab" },
+    { "number": 7, "name": "Glow Moth", "map": "Old Grotto", "level": 21, "model": "moth", "hiddenMesh": 65535, "glowMesh": 0, "glowStrength": 1,
       "lookLevel": 3, "source": "own notes, glow moth" },
-    { "number": 65535, "name": "Bone Walker", "lookLevel": 0,
+    { "number": 65535, "name": "Bone Walker", "map": "Crypt", "level": 65535, "lookLevel": 0,
       "body": { "class": "brawler", "parts": ["bones/walker", "bones/skull"], "textures": "bones",
                 "states": { "idle": 11, "safeIdle": 5, "walk": 6, "run": 7, "attack1": 0, "attack2": 65535,
                             "shock": 9, "appear": 10 } },

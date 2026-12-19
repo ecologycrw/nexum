@@ -179,7 +179,7 @@ void FigureOpening::FailFigure(std::string reason) {
 
 void FigureOpening::Fail(std::string reason) {
     m_log->Warning(kViewerCategory, "could not open " + NamedFigure(m_kind, m_name) + ": " + reason);
-    m_failure = OpenFailure{.name = m_name, .reason = std::move(reason)};
+    m_failure = OpenFailure{.name = m_name, .reason = std::move(reason), .kind = m_kind};
 }
 
 void FigureOpening::GiveFigureBack() noexcept {

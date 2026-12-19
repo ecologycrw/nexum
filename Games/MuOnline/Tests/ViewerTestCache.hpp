@@ -369,7 +369,8 @@ inline constexpr float kQueenGlowStrength = 0.25F;
 // look level 1; the queen beast, which adds its body (mesh 2), with the strength kQueenGlowStrength, at the
 // look level 3; the bones, with the body over the skeleton of the character; the lost beast, with the monster
 // model that the cache does not have; and the stray bones, whose body is the head that does not fit the
-// skeleton. Only what opens a figure is filled.
+// skeleton. Only what opens a figure is filled, and the map and the level of each monster, which the panel
+// Monsters shows: made up, each level apart from the number of its monster.
 [[nodiscard]] inline mu::characters::CharactersData TestCharactersData() {
     using mu::characters::BodyPart;
     std::array<std::string, mu::characters::kBodyPartCount> parts;
@@ -418,6 +419,16 @@ inline constexpr float kQueenGlowStrength = 0.25F;
                      BodyMonster(4, "Test Bones", kBonesName),
                      ModelMonster(5, "Test Lost Beast", 1, 0),
                      BodyMonster(6, "Test Stray Bones", kStrayHeadName)};
+    const std::array<std::pair<std::string_view, std::uint16_t>, kTestMonsters> places{{{"Test Field", 12},
+                                                                                        {"Test Field", 34},
+                                                                                        {"Test Cave", 56},
+                                                                                        {"Test Crypt", 78},
+                                                                                        {"Test Cave", 90},
+                                                                                        {"Test Crypt", 21}}};
+    for (std::size_t monster = 0; monster < places.size(); ++monster) {
+        data.monsters[monster].map = std::string(places[monster].first);
+        data.monsters[monster].level = places[monster].second;
+    }
     return data;
 }
 

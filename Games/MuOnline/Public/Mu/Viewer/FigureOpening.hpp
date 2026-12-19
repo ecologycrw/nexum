@@ -66,6 +66,8 @@ struct OpenFailure {
     // the GPU refusing a mesh or a texture, the workers refusing a loading, or why the viewer could not show
     // the figure, such as a model with more meshes than a scene draws.
     std::string reason;
+    // What the figure is, so each panel says only the failures of its own figures.
+    FigureKind kind = FigureKind::Model;
 };
 
 // The figure, as the log names it: "the model test/model", "the character Dark Knight", "the monster Hound".

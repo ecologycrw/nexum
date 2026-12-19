@@ -41,6 +41,7 @@ template <typename Made>
 } // namespace
 
 ViewerTools::ViewerTools(ModelViewer& viewer, nexum::jobs::JobSystem& jobs, const nexum::assets::Vfs* cache,
+                         const nexum::core::Result<characters::CharactersData>* characters,
                          nexum::render::TextureStore& textures, nexum::debug::Logger& log)
     : m_viewer(&viewer), m_textures(&textures), m_list(jobs, cache, log), m_shell(log) {
     // The first kind brings the Inspector, which the panels need for their choices.
@@ -52,6 +53,13 @@ ViewerTools::ViewerTools(ModelViewer& viewer, nexum::jobs::JobSystem& jobs, cons
         AddKind(m_shell, kAnimationKindTitle, std::make_unique<AnimationInspector>(viewer));
     m_models = AddPanel(m_shell, ModelsPanel::kEntry,
                         std::make_unique<ModelsPanel>(m_list, viewer, m_shell.Choice(), modelKind));
+    if (characters != nullptr) {
+        const bool cacheOpen = cache != nullptr;
+        m_characters = AddPanel(m_shell, CharactersPanel::kEntry,
+                                std::make_unique<CharactersPanel>(*characters, cacheOpen, viewer));
+        m_monsters = AddPanel(m_shell, MonstersPanel::kEntry,
+                              std::make_unique<MonstersPanel>(*characters, cacheOpen, viewer));
+    }
     m_animations = AddPanel(m_shell, AnimationsPanel::kEntry,
                             std::make_unique<AnimationsPanel>(viewer, m_shell.Choice(), animationKind));
     m_controls = AddPanel(m_shell, ControlsPanel::kEntry, std::make_unique<ControlsPanel>(viewer));

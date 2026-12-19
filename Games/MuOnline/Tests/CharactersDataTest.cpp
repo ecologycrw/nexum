@@ -27,8 +27,8 @@ using nexum::animation::ClipEnd;
 namespace {
 
 // Every part of the format: 8 actions of the player, two classes (the second with its states in another order
-// and two forms), two monster models, and four monsters, one of them with the body of a character. Each speed
-// is a sum of powers of 2, which a float keeps exactly.
+// and two forms), two monster models, and four monsters, each with its map and its level, one of them with
+// the body of a character. Each speed is a sum of powers of 2, which a float keeps exactly.
 constexpr std::string_view kText = R"({
   "format": 1,
   "player": { "model": "body/frame", "textures": "body" },
@@ -84,12 +84,13 @@ constexpr std::string_view kText = R"({
     }
   ],
   "monsters": [
-    { "number": 40, "name": "Sand Crab", "model": "crab", "hiddenMesh": 0, "lookLevel": 0,
-      "source": "own notes, sand crab" },
-    { "number": 41, "name": "Elder Crab", "model": "crab", "lookLevel": 1, "source": "own notes, elder crab" },
-    { "number": 7, "name": "Glow Moth", "model": "moth", "hiddenMesh": 1, "glowMesh": 2, "glowStrength": 0.5,
-      "lookLevel": 3, "source": "own notes, glow moth" },
-    { "number": 300, "name": "Bone Walker", "lookLevel": 0,
+    { "number": 40, "name": "Sand Crab", "map": "Dunes", "level": 3, "model": "crab",
+      "hiddenMesh": 0, "lookLevel": 0, "source": "own notes, sand crab" },
+    { "number": 41, "name": "Elder Crab", "map": "Dunes", "level": 9,
+      "model": "crab", "lookLevel": 1, "source": "own notes, elder crab" },
+    { "number": 7, "name": "Glow Moth", "map": "Old Grotto", "level": 21, "model": "moth",
+      "hiddenMesh": 1, "glowMesh": 2, "glowStrength": 0.5, "lookLevel": 3, "source": "own notes, glow moth" },
+    { "number": 300, "name": "Bone Walker", "map": "Crypt", "level": 40, "lookLevel": 0,
       "body": { "class": "brawler", "parts": ["bones/walker", "bones/skull"], "textures": "bones",
                 "states": { "idle": 11, "safeIdle": 5, "walk": 6, "run": 7, "attack1": 8, "attack2": 12,
                             "shock": 9, "appear": 10 } },
@@ -265,6 +266,8 @@ TEST_CASE("[0006-CA-04] the characters data reads each monster, with a monster m
     const auto& sandCrab = data.monsters[0];
     CHECK(sandCrab.number == 40);
     CHECK(sandCrab.name == "Sand Crab");
+    CHECK(sandCrab.map == "Dunes");
+    CHECK(sandCrab.level == 3);
     REQUIRE(std::holds_alternative<MonsterModelIndex>(sandCrab.figure));
     CHECK(std::get<MonsterModelIndex>(sandCrab.figure).index == 0);
     CHECK(sandCrab.hiddenMesh == 0);
@@ -274,6 +277,8 @@ TEST_CASE("[0006-CA-04] the characters data reads each monster, with a monster m
 
     const auto& elderCrab = data.monsters[1];
     CHECK(elderCrab.number == 41);
+    CHECK(elderCrab.map == "Dunes");
+    CHECK(elderCrab.level == 9);
     REQUIRE(std::holds_alternative<MonsterModelIndex>(elderCrab.figure));
     CHECK(std::get<MonsterModelIndex>(elderCrab.figure).index == 0);
     CHECK_FALSE(elderCrab.hiddenMesh.has_value());
@@ -283,6 +288,8 @@ TEST_CASE("[0006-CA-04] the characters data reads each monster, with a monster m
     const auto& glowMoth = data.monsters[2];
     CHECK(glowMoth.number == 7);
     CHECK(glowMoth.name == "Glow Moth");
+    CHECK(glowMoth.map == "Old Grotto");
+    CHECK(glowMoth.level == 21);
     REQUIRE(std::holds_alternative<MonsterModelIndex>(glowMoth.figure));
     CHECK(std::get<MonsterModelIndex>(glowMoth.figure).index == 1);
     CHECK(glowMoth.hiddenMesh == 1);
@@ -294,6 +301,8 @@ TEST_CASE("[0006-CA-04] the characters data reads each monster, with a monster m
     const auto& boneWalker = data.monsters[3];
     CHECK(boneWalker.number == 300);
     CHECK(boneWalker.name == "Bone Walker");
+    CHECK(boneWalker.map == "Crypt");
+    CHECK(boneWalker.level == 40);
     REQUIRE(std::holds_alternative<MonsterBody>(boneWalker.figure));
     const auto& body = std::get<MonsterBody>(boneWalker.figure);
     CHECK(body.characterClass == 1);
@@ -320,6 +329,8 @@ TEST_CASE("[0006-CA-04] the characters data takes the edges of each range") {
         {R"("number": 300,)", R"("number": 65535,)"},
         {R"("hiddenMesh": 1, "glowMesh": 2, "glowStrength": 0.5)",
          R"("hiddenMesh": 65535, "glowMesh": 0, "glowStrength": 1)"},
+        {R"("level": 3,)", R"("level": 0,)"},
+        {R"("level": 40,)", R"("level": 65535,)"},
     }));
     CHECK(data.playerActions[3].action == 0);
     CHECK(data.playerActions[3].timing.speed == 10.0F);
@@ -333,6 +344,8 @@ TEST_CASE("[0006-CA-04] the characters data takes the edges of each range") {
     CHECK(data.monsters[2].glow->mesh == 0);
     CHECK(data.monsters[2].glow->strength == 1.0F);
     CHECK(std::get<MonsterBody>(data.monsters[3].figure).states[4] == 0);
+    CHECK(data.monsters[0].level == 0);
+    CHECK(data.monsters[3].level == 65535);
 
     // A strength of 0 is also a strength, and a class may have 3 forms.
     const CharactersData more = Read(Changed({
@@ -663,6 +676,39 @@ TEST_CASE("[0006-CA-04] the characters data refuses a monster without a model an
         {.from = R"("name": "Bone Walker",)",
          .to = R"("name": "Bone Walker", "model": "crab",)",
          .reason = "monsters[3]: has both a model and a body"},
+    });
+}
+
+TEST_CASE(
+    "[0006-CA-04] the characters data refuses a monster without its map or its level, an empty map and a "
+    "level that is not a whole number of 0 to 65535") {
+    CheckRefusals({
+        {.from = R"("map": "Dunes", "level": 9,)",
+         .to = R"("level": 9,)",
+         .reason = "monsters[1].map: is missing"},
+        {.from = R"("map": "Crypt", "level": 40, )",
+         .to = R"("map": "Crypt", )",
+         .reason = "monsters[3].level: is missing"},
+        {.from = R"("map": "Old Grotto")",
+         .to = R"("map": 3)",
+         .reason = "monsters[2].map: is a number, not a text"},
+        {.from = R"("map": "Crypt")", .to = R"("map": " ")", .reason = "monsters[3].map: is empty"},
+        {.from = R"("map": "Old Grotto")", .to = R"("map": "")", .reason = "monsters[2].map: is empty"},
+        {.from = R"("level": 3,)",
+         .to = R"("level": "3",)",
+         .reason = "monsters[0].level: is a text, not a number"},
+        {.from = R"("level": 21,)",
+         .to = R"("level": -1,)",
+         .reason = "monsters[2].level: is outside 0 to 65535"},
+        {.from = R"("level": 21,)",
+         .to = R"("level": 65536,)",
+         .reason = "monsters[2].level: is outside 0 to 65535"},
+        {.from = R"("level": 9,)",
+         .to = R"("level": 9.5,)",
+         .reason = "monsters[1].level: is not written as a whole number"},
+        {.from = R"("level": 9,)",
+         .to = R"("level": 9.0,)",
+         .reason = "monsters[1].level: is not written as a whole number"},
     });
 }
 

@@ -32,7 +32,8 @@ using nexum::core::Result;
 
 // The largest number of 2 bytes. The clips and the meshes of a model are counted in 2 bytes (the format of
 // the models, Nexum/Assets/Model.hpp), and the number of a monster comes in 2 bytes in the packets of the
-// server (mu::world::WorldEvent).
+// server (mu::world::WorldEvent). The level of a monster is kept in 2 bytes too: a limit of the Nexum, far
+// above the levels of the knowledge center.
 constexpr std::int64_t kMostOfTwoBytes = std::numeric_limits<std::uint16_t>::max();
 // The largest number of a byte, where the look level is kept.
 constexpr std::int64_t kMostOfOneByte = std::numeric_limits<std::uint8_t>::max();
@@ -57,8 +58,9 @@ constexpr std::array<std::string_view, kBodyPartCount> kBodyParts{"head", "armor
                                                                   "boots"};
 constexpr std::array<std::string_view, 5> kMonsterModelFields{"id", "model", "textures", "actions", "source"};
 constexpr std::array<std::string_view, 2> kActionFields{"speed", "end"};
-constexpr std::array<std::string_view, 9> kMonsterFields{
-    "number", "name", "model", "body", "hiddenMesh", "glowMesh", "glowStrength", "lookLevel", "source"};
+constexpr std::array<std::string_view, 11> kMonsterFields{
+    "number",     "name",     "map",          "level",     "model", "body",
+    "hiddenMesh", "glowMesh", "glowStrength", "lookLevel", "source"};
 constexpr std::array<std::string_view, 4> kBodyFields{"class", "parts", "textures", "states"};
 // In the order of BodyState.
 constexpr std::array<std::string_view, kBodyStateCount> kBodyStates{"idle",    "safeIdle", "walk",  "run",
@@ -737,6 +739,21 @@ ReadStates(const Field& field, const std::array<std::string_view, Count>& states
     return lookLevel;
 }
 
+// The map where a monster appears on the server, and its level there.
+[[nodiscard]] Result<void> ReadPlace(const Field& field, Monster& monster) {
+    auto map = ReadMember(field, "map", ReadFilledText);
+    if (!map) {
+        return tl::unexpected(map.error());
+    }
+    auto level = ReadMember(field, "level", ReadTwoByteNumber);
+    if (!level) {
+        return tl::unexpected(level.error());
+    }
+    monster.map = std::move(*map);
+    monster.level = *level;
+    return {};
+}
+
 [[nodiscard]] Result<Monster> ReadMonster(const Field& field, const Names& names) {
     if (auto object = CheckObject(field, kMonsterFields); !object) {
         return tl::unexpected(object.error());
@@ -749,6 +766,9 @@ ReadStates(const Field& field, const std::array<std::string_view, Count>& states
     auto name = ReadMember(field, "name", ReadFilledText);
     if (!name) {
         return tl::unexpected(name.error());
+    }
+    if (auto place = ReadPlace(field, read); !place) {
+        return tl::unexpected(place.error());
     }
     auto figure = ReadFigure(field, names);
     if (!figure) {

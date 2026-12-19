@@ -40,12 +40,13 @@ public:
     ModelsPanel(const ModelList& list, ModelViewer& viewer, nexum::authoring::Selection& choice,
                 nexum::authoring::SelectionKind modelKind);
 
-    // Draws, from the top: the model that could not be opened, and why (ModelViewer::Failure); then, while
-    // the list is read, that it is read; without a list, why, or that no cache is open (CA-15 of slice 5);
-    // and with it, the search, how many models it shows, and the line of each model it shows, marked for the
-    // model that the viewer opened last (ModelViewer::ModelName). Only the lines in sight are drawn. Typing
-    // in the search does what Search does, and a click on a line does what Choose does. After the first frame
-    // with the list, which makes room for its lines, a frame asks for no memory (INV-13).
+    // Draws, from the top: the loose model that could not be opened, and why (ModelViewer::Failure); then,
+    // while the list is read, that it is read; without a list, why, or that no cache is open (CA-15 of slice
+    // 5); and with it, the search, how many models it shows, and the line of each model it shows, marked for
+    // the loose model that the viewer opened last (ModelViewer::ModelName). A character or a monster, which
+    // have their panels, is neither marked nor said here. Only the lines in sight are drawn. Typing in the
+    // search does what Search does, and a click on a line does what Choose does. After the first frame with
+    // the list, which makes room for its lines, a frame asks for no memory (INV-13).
     void Draw() override;
 
     // The commands of the panel, which the search and the clicks call.
@@ -54,9 +55,10 @@ public:
     // one; an empty part shows them all. A part longer than kSearchRoom − 1 bytes is cut there, between two
     // characters of UTF-8.
     void Search(std::string_view part);
-    // Opens the model at `place` of the list in the viewer, in place of the one before, and chooses it. The
-    // model that the viewer shows or loads is chosen without being opened again, and one that could not be
-    // opened is opened again. A place that the list does not have changes nothing.
+    // Opens the model at `place` of the list in the viewer, in place of the figure before, and chooses it.
+    // The model that the viewer shows or loads is chosen without being opened again, and one that could not
+    // be opened is opened again; a character or a monster with the name of the model is not that model. A
+    // place that the list does not have changes nothing.
     void Choose(std::size_t place);
 
     // The places in the list of the models that the search shows, in their order; none before the list is
@@ -64,9 +66,9 @@ public:
     [[nodiscard]] std::span<const std::size_t> Shown() const noexcept { return m_shown; }
     // The text of the search.
     [[nodiscard]] std::string_view SearchText() const noexcept;
-    // The place in the list of the model that the viewer opened last, whose line is marked; nothing when the
-    // list does not have it. The names are compared without telling an ASCII capital letter from its small
-    // one, as the VFS finds them.
+    // The place in the list of the loose model that the viewer opened last, whose line is marked; nothing
+    // when the list does not have it, or when the viewer opened a character or a monster last. The names are
+    // compared without telling an ASCII capital letter from its small one, as the VFS finds them.
     [[nodiscard]] std::optional<std::size_t> Marked() const noexcept;
     // How many lines of models the last Draw drew: those in sight, and every line in a frame in which ImGui
     // writes what it shows to a log (ImGui::LogToClipboard).
@@ -79,6 +81,8 @@ public:
 private:
     // Once the list is there: makes room for its lines, and applies the search.
     void TakeList();
+    // Whether the viewer opened the loose model `name` last, shown, loading, waiting or that failed.
+    [[nodiscard]] bool IsOpened(std::string_view name) const noexcept;
     void ApplySearch() noexcept;
     void DrawFailure() const;
     void DrawList();

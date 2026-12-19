@@ -4,6 +4,7 @@
 // 3, 3.1, 3.2, 3.3, 8.1 to 8.5 and 9, and the spec of the light and the materials of the models, sections 3,
 // 6 and 6.1; the plan of slice 6, "Fontes da central usadas"). The tables below are written from those
 // sections apart from the file, so a number typed wrong in either of them fails here.
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -111,40 +112,56 @@ constexpr std::array<ExpectedModel, 17> kMonsterModels{{
 
 // The monsters, in the order of the file, which is the one of the table of section 8.2 of the spec of the
 // animations (the 8 of the first map, the 8 of the second and the 4 of the third, by their levels; section
-// 8.1): the number on the server, the name, the id of the monster model (none for the body of the Skeleton),
-// the mesh left out (section 8.4), the mesh that glows (section 8.4; the strength is 1, the spec of the light
-// and the materials, section 6.1) and the look level (section 8.4; the spec of the light and the materials,
-// section 3, where 0 is the default).
+// 8.1): the number on the server, the name, the map and the level on the server (the column "Mapa, nível" of
+// section 8.2, values of the server, as section 8.1 says), the id of the monster model (none for the body of
+// the Skeleton), the mesh left out (section 8.4), the mesh that glows (section 8.4; the strength is 1, the
+// spec of the light and the materials, section 6.1) and the look level (section 8.4; the spec of the light
+// and the materials, section 3, where 0 is the default).
 struct ExpectedMonster {
     std::uint16_t number;
     std::string_view name;
+    std::string_view map;
+    std::uint16_t level;
     std::string_view model;
     std::optional<std::uint16_t> hiddenMesh;
     std::optional<std::uint16_t> glowMesh;
     std::uint8_t lookLevel;
 };
 constexpr std::array<ExpectedMonster, 20> kMonsters{{
-    {3, "Spider", "spider", std::nullopt, std::nullopt, 0},
-    {2, "Budge Dragon", "budge-dragon", std::nullopt, std::nullopt, 0},
-    {0, "Bull Fighter", "bull-fighter", 0, std::nullopt, 0},
-    {1, "Hound", "hound", 0, std::nullopt, 0},
-    {4, "Elite Bull Fighter", "bull-fighter", std::nullopt, std::nullopt, 1},
-    {6, "Lich", "lich", std::nullopt, std::nullopt, 0},
-    {7, "Giant", "giant", std::nullopt, std::nullopt, 0},
-    {14, "Skeleton", "", std::nullopt, std::nullopt, 0},
-    {26, "Goblin", "goblin", std::nullopt, std::nullopt, 0},
-    {27, "Chain Scorpion", "chain-scorpion", std::nullopt, std::nullopt, 0},
-    {33, "Elite Goblin", "goblin", std::nullopt, std::nullopt, 1},
-    {28, "Beetle Monster", "beetle-monster", std::nullopt, 1, 0},
-    {29, "Hunter", "hunter", std::nullopt, std::nullopt, 0},
-    {30, "Forest Monster", "forest-monster", std::nullopt, std::nullopt, 0},
-    {31, "Agon", "agon", std::nullopt, std::nullopt, 0},
-    {32, "Stone Golem", "stone-golem", std::nullopt, std::nullopt, 0},
-    {24, "Worm", "worm", std::nullopt, std::nullopt, 0},
-    {22, "Ice Monster", "ice-monster", std::nullopt, 0, 0},
-    {21, "Assassin", "assassin", std::nullopt, std::nullopt, 0},
-    {25, "Ice Queen", "ice-queen", std::nullopt, 2, 3},
+    {3, "Spider", "Lorencia", 2, "spider", std::nullopt, std::nullopt, 0},
+    {2, "Budge Dragon", "Lorencia", 4, "budge-dragon", std::nullopt, std::nullopt, 0},
+    {0, "Bull Fighter", "Lorencia", 6, "bull-fighter", 0, std::nullopt, 0},
+    {1, "Hound", "Lorencia", 9, "hound", 0, std::nullopt, 0},
+    {4, "Elite Bull Fighter", "Lorencia", 12, "bull-fighter", std::nullopt, std::nullopt, 1},
+    {6, "Lich", "Lorencia", 14, "lich", std::nullopt, std::nullopt, 0},
+    {7, "Giant", "Lorencia", 17, "giant", std::nullopt, std::nullopt, 0},
+    {14, "Skeleton", "Lorencia", 19, "", std::nullopt, std::nullopt, 0},
+    {26, "Goblin", "Noria", 3, "goblin", std::nullopt, std::nullopt, 0},
+    {27, "Chain Scorpion", "Noria", 5, "chain-scorpion", std::nullopt, std::nullopt, 0},
+    {33, "Elite Goblin", "Noria", 8, "goblin", std::nullopt, std::nullopt, 1},
+    {28, "Beetle Monster", "Noria", 10, "beetle-monster", std::nullopt, 1, 0},
+    {29, "Hunter", "Noria", 13, "hunter", std::nullopt, std::nullopt, 0},
+    {30, "Forest Monster", "Noria", 15, "forest-monster", std::nullopt, std::nullopt, 0},
+    {31, "Agon", "Noria", 16, "agon", std::nullopt, std::nullopt, 0},
+    {32, "Stone Golem", "Noria", 18, "stone-golem", std::nullopt, std::nullopt, 0},
+    {24, "Worm", "Devias", 20, "worm", std::nullopt, std::nullopt, 0},
+    {22, "Ice Monster", "Devias", 22, "ice-monster", std::nullopt, 0, 0},
+    {21, "Assassin", "Devias", 26, "assassin", std::nullopt, std::nullopt, 0},
+    {25, "Ice Queen", "Devias", 52, "ice-queen", std::nullopt, 2, 3},
 }};
+
+// The maps of the 20 monsters (the spec of the animations, section 8.1): the monsters that appear in each, by
+// their numbers on the server, how many of them the slice takes (all 8 of the first two maps, and 4 of the
+// third), and the lowest and the highest level of those it takes, which the table of section 8.1 gives for
+// the first two maps and the list of the levels of the third, whose lowest is the Worm and highest the Ice
+// Queen.
+struct ExpectedMap {
+    std::string_view name;
+    std::set<std::uint16_t> numbers;
+    std::size_t taken;
+    std::uint16_t lowestLevel;
+    std::uint16_t highestLevel;
+};
 
 } // namespace
 
@@ -285,9 +302,9 @@ TEST_CASE("[0006-CA-04] the characters file of the repository has each monster m
     }
 }
 
-TEST_CASE(
-    "[0006-CA-04] the characters file of the repository has each of the 20 monsters, with its model, its "
-    "hidden mesh, its glow and its look level") {
+TEST_CASE("[0006-CA-04] the characters file of the repository has each of the 20 monsters, with its map, its "
+          "level, "
+          "its model, its hidden mesh, its glow and its look level") {
     const CharactersData data = RepositoryData();
     REQUIRE(data.monsters.size() == kMonsters.size());
     for (std::size_t index = 0; index < kMonsters.size(); ++index) {
@@ -296,6 +313,8 @@ TEST_CASE(
         CAPTURE(monster.name);
         CHECK(monster.number == expected.number);
         CHECK(monster.name == expected.name);
+        CHECK(monster.map == expected.map);
+        CHECK(monster.level == expected.level);
         if (expected.model.empty()) {
             CHECK(std::holds_alternative<MonsterBody>(monster.figure));
         } else {
@@ -310,6 +329,43 @@ TEST_CASE(
             CHECK(monster.glow->strength == 1.0F);
         }
         CHECK(monster.lookLevel == expected.lookLevel);
+    }
+}
+
+TEST_CASE(
+    "[0006-CA-04] the characters file of the repository puts each monster in a map of section 8.1 of the "
+    "spec of the animations, among the monsters that appear there, within the levels of that map") {
+    const std::array<ExpectedMap, 3> maps{{
+        {"Lorencia", {0, 1, 2, 3, 4, 6, 7, 14}, 8, 2, 19},
+        {"Noria", {26, 27, 28, 29, 30, 31, 32, 33}, 8, 3, 18},
+        {"Devias", {19, 20, 21, 22, 23, 24, 25}, 4, 20, 52},
+    }};
+    const CharactersData data = RepositoryData();
+    REQUIRE(data.monsters.size() == kMonsters.size());
+    for (const ExpectedMap& map : maps) {
+        CAPTURE(map.name);
+        std::size_t taken = 0;
+        std::optional<std::uint16_t> lowest;
+        std::optional<std::uint16_t> highest;
+        for (const auto& monster : data.monsters) {
+            if (monster.map != map.name) {
+                continue;
+            }
+            CAPTURE(monster.name);
+            CHECK(map.numbers.contains(monster.number));
+            ++taken;
+            lowest = lowest ? std::min(*lowest, monster.level) : monster.level;
+            highest = highest ? std::max(*highest, monster.level) : monster.level;
+        }
+        CHECK(taken == map.taken);
+        CHECK(lowest == map.lowestLevel);
+        CHECK(highest == map.highestLevel);
+    }
+    // No monster is in a map outside section 8.1.
+    for (const auto& monster : data.monsters) {
+        CAPTURE(monster.name);
+        CHECK(std::ranges::any_of(maps,
+                                  [&monster](const ExpectedMap& map) { return monster.map == map.name; }));
     }
 }
 

@@ -68,7 +68,8 @@ struct CaptureParts {
 
 // Starts the stores, the workers, the loader and the viewer of a capture of the models of `vfs`, whose
 // textures the viewer looks for in `textureFolders`, as ModelViewer::Start takes them, and, `withTools`, the
-// tools of the viewer, without a cache, with room in the store for the textures of ImGui.
+// tools of the viewer, without a cache and without the data of the characters, as in slice 5, so without the
+// panels Characters and Monsters, with room in the store for the textures of ImGui.
 [[nodiscard]] core::Result<std::unique_ptr<CaptureParts>>
 StartParts(render::GpuDevice& device, nexum::assets::Vfs& vfs, const std::vector<std::string>& textureFolders,
            bool withTools, nexum::debug::Logger& log) {
@@ -99,8 +100,8 @@ StartParts(render::GpuDevice& device, nexum::assets::Vfs& vfs, const std::vector
         std::make_unique<nexum::assets::ModelLoader>(*parts->workers, vfs, parts->meshes, parts->textures);
     parts->viewer = ModelViewer::Start(*parts->workers, *parts->loader, textureFolders, log, kNoTime);
     if (withTools) {
-        parts->tools =
-            std::make_unique<ViewerTools>(*parts->viewer, *parts->workers, nullptr, parts->textures, log);
+        parts->tools = std::make_unique<ViewerTools>(*parts->viewer, *parts->workers, nullptr, nullptr,
+                                                     parts->textures, log);
     }
     return parts;
 }

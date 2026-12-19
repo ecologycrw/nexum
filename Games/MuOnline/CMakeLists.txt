@@ -57,6 +57,7 @@ if(NEXUM_AUTHORING)
         Private/Viewer/AnimationsPanel.cpp
         Private/Viewer/CharacterFigure.cpp
         Private/Viewer/CharactersFile.cpp
+        Private/Viewer/CharactersPanel.cpp
         Private/Viewer/ControlsPanel.cpp
         Private/Viewer/FigureOpening.cpp
         Private/Viewer/ModelInspector.cpp
@@ -64,6 +65,7 @@ if(NEXUM_AUTHORING)
         Private/Viewer/ModelsPanel.cpp
         Private/Viewer/ModelViewer.cpp
         Private/Viewer/MonsterFigure.cpp
+        Private/Viewer/MonstersPanel.cpp
         Private/Viewer/ProofPuppet.cpp
         Private/Viewer/ViewerCamera.cpp
         Private/Viewer/ViewerCapture.cpp

@@ -207,8 +207,8 @@ core::Result<void> ViewerApp::Start(const ClientOptions& options) {
         std::make_unique<nexum::assets::ModelLoader>(*m_workers, *m_vfs, m_parts.meshes, m_parts.textures);
     m_viewer =
         viewer::ModelViewer::Start(*m_workers, *m_loader, options.textureFolders, *m_log, m_clock.Elapsed());
-    m_tools =
-        std::make_unique<viewer::ViewerTools>(*m_viewer, *m_workers, m_vfs.get(), m_parts.textures, *m_log);
+    m_tools = std::make_unique<viewer::ViewerTools>(*m_viewer, *m_workers, m_vfs.get(), &m_characters,
+                                                    m_parts.textures, *m_log);
     m_toolsFolder = ToolsFolder(options, *m_log);
     if (m_toolsFolder) {
         m_tools->Shell().ReadLayout(*m_toolsFolder);

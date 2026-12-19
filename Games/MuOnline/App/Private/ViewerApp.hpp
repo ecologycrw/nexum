@@ -107,7 +107,7 @@ private:
     // What the workers read; they stop before it goes. The cache over the folder data next to the program.
     std::unique_ptr<nexum::assets::Vfs> m_vfs;
     // The data of the characters and of the monsters, read once in Start, before the first frame, or why
-    // there is none, kept for the panels of the characters and of the monsters.
+    // there is none, kept for the panels Characters and Monsters of the tools, which point to it.
     nexum::core::Result<characters::CharactersData> m_characters =
         nexum::core::MakeError("the data of the characters was not read yet");
     std::unique_ptr<nexum::jobs::JobSystem> m_workers;

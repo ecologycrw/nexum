@@ -3,9 +3,9 @@
 // The data of the characters and of the monsters, read from the text of Games/MuOnline/Data/characters.json
 // (docs/adr/0050-dados-dos-personagens-e-dos-monstros.md, and the plan of slice 6, "O arquivo de dados"): the
 // speed and the end of each action of the player that a state uses, the action of each class in each state
-// and the 5 parts of each of its forms, the monster models with their 7 actions, and the monsters with what
-// is drawn of each. The numbers come from the specs of the knowledge center, each with its source in the text
-// (ADR 0037); this reader only takes them.
+// and the 5 parts of each of its forms, the monster models with their 7 actions, and the monsters with their
+// maps and levels on the server and what is drawn of each. The numbers come from the specs of the knowledge
+// center, each with its source in the text (ADR 0037); this reader only takes them.
 //
 // The text comes from outside (INV-12). The JSON reader of the core checks it first (Nexum/Core/Json.hpp),
 // and then each field is checked here: its kind, its range, the repetitions and the references between the
@@ -143,6 +143,10 @@ struct Monster {
     // The number of the monster on the server.
     std::uint16_t number = 0;
     std::string name;
+    // Where the monster appears on the server, by the name of the map, as "Lorencia", and its level there:
+    // values of the server, which the panel Monsters of the viewer shows.
+    std::string map;
+    std::uint16_t level = 0;
     // What is drawn: a monster model, or the body of a character.
     std::variant<MonsterModelIndex, MonsterBody> figure;
     // The mesh of the monster model left out of the drawing, if any. Only with a monster model.
@@ -174,8 +178,8 @@ struct CharactersData {
 // repeated action, class, monster model or monster number; a state whose action is not in playerActions; a
 // class without a form or with more than kMostClassForms; a name that does not make a path of the cache; a
 // monster model without exactly 7 actions; a monster whose model or class does not exist, or that has neither
-// a model nor a body, or both; a look level without a known light; a glow mesh that is the hidden mesh; and
-// an empty source or name.
+// a model nor a body, or both; a level of a monster that is not a whole number of 0 to 65535; a look level
+// without a known light; a glow mesh that is the hidden mesh; and an empty source, name or map.
 [[nodiscard]] nexum::core::Result<CharactersData> ReadCharactersData(std::string_view text);
 
 } // namespace mu::characters

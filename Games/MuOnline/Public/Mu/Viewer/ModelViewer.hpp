@@ -204,6 +204,9 @@ public:
     // Open took it, the name of the form of the character that OpenCharacter opened last, or the name of the
     // monster that OpenMonster opened last; empty before the first.
     [[nodiscard]] std::string_view ModelName() const noexcept { return m_opening.Name(); }
+    // What the figure that the viewer opened last is, as ModelName names it: a loose model, a character or a
+    // monster; a model before the first.
+    [[nodiscard]] FigureKind Kind() const noexcept { return m_opening.Kind(); }
     // The last model that could not be opened since the last Open that took a name, and why; nothing when
     // none failed. A model that failed while another waited for it stays here while the other one loads.
     [[nodiscard]] const std::optional<OpenFailure>& Failure() const noexcept { return m_opening.Failure(); }

@@ -262,7 +262,7 @@ void CheckFigure(const CharactersData& data, const characters::Monster& monster,
 void CheckMonsters(const CharactersData& data, const std::vector<std::uint16_t>& actions) {
     std::vector<std::uint16_t> numbers;
     for (const characters::Monster& monster : data.monsters) {
-        Require(IsFilled(monster.name) && IsFilled(monster.source));
+        Require(IsFilled(monster.name) && IsFilled(monster.map) && IsFilled(monster.source));
         // A look level with a light in the table of the drawing, as CharactersData.hpp promises.
         Require(mu::assets::LightOfLookLevel(monster.lookLevel).has_value());
         CheckFigure(data, monster, actions);
@@ -505,6 +505,10 @@ void WriteMonster(FormWriter& writer, const CharactersData& data, const characte
     writer.Whole(monster.number);
     writer.Name("name");
     writer.Text(monster.name);
+    writer.Name("map");
+    writer.Text(monster.map);
+    writer.Name("level");
+    writer.Whole(monster.level);
     if (const auto* model = std::get_if<MonsterModelIndex>(&monster.figure)) {
         writer.Name("model");
         writer.Text(data.monsterModels[model->index].id);
