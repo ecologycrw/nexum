@@ -56,6 +56,7 @@ if(NEXUM_AUTHORING)
         Private/Viewer/AnimationsPanel.cpp
         Private/Viewer/CharactersFile.cpp
         Private/Viewer/ControlsPanel.cpp
+        Private/Viewer/FigureOpening.cpp
         Private/Viewer/ModelInspector.cpp
         Private/Viewer/ModelList.cpp
         Private/Viewer/ModelsPanel.cpp

@@ -3,7 +3,9 @@
 // The screen of the model viewer, only in the development build (the plan of slice 4, "O visualizador"): a
 // model of the cache, loaded by a worker while the screen shows only its background, then drawn with its
 // textures and playing its clips. It starts without a model, and opens one model at a time, in place of the
-// one before (the plan of slice 5, "Trocar de modelo"). What the viewer does is in its commands, in one place
+// one before (the plan of slice 5, "Trocar de modelo"); what it opens, and the queue of the loads, is kept by
+// FigureOpening, and the viewer draws the figure once it is open (the plan of slice 6, "A abertura de figuras
+// (P-0048)"). What the viewer does is in its commands, in one place
 // (the plan of slice 5, "O visualizador com os painéis"): the keyboard calls them, and the panels of the
 // authoring shell call the same ones. The mouse moves the camera in the scene:
 //
@@ -35,6 +37,7 @@
 
 #include "Mu/Assets/MeshDrawing.hpp"
 #include "Mu/Foundation/TickReportText.hpp"
+#include "Mu/Viewer/FigureOpening.hpp"
 #include "Mu/Viewer/ViewerCamera.hpp"
 #include "Nexum/Animation/BonePalette.hpp"
 #include "Nexum/Animation/FrameAdvance.hpp"
@@ -69,16 +72,6 @@ inline constexpr float kSpeedStep = 0.05F;
 // What the viewer answers after an event.
 enum class ViewerAnswer : std::uint8_t { Continue, Close };
 
-// A model that the viewer could not open, and why.
-struct OpenFailure {
-    // The name of the model, as Open took it.
-    std::string name;
-    // The reason, which names the file: a model or a texture that is not valid, a file that cannot be read,
-    // the GPU refusing a mesh or a texture, a model with more meshes than a scene draws, or the workers
-    // refusing its loading.
-    std::string reason;
-};
-
 class ModelViewer {
 public:
     // The wall time between two reports of the tick loop in the log, with the times of the frames.
@@ -99,7 +92,7 @@ public:
     ModelViewer& operator=(const ModelViewer&) = delete;
     ModelViewer(ModelViewer&&) = delete;
     ModelViewer& operator=(ModelViewer&&) = delete;
-    // Gives the meshes and the textures of the model shown back to the loader.
+    // Gives the meshes and the textures of the model shown back to the loader, through FigureOpening.
     ~ModelViewer();
 
     // One frame, in the order of III.4 of the reference spec: the loads that ended (every job of the job
@@ -132,7 +125,8 @@ public:
     // the light stay as they were. A model that cannot be opened, because the workers refuse its loading now
     // or because it does not load later, leaves the viewer without a model and goes to Failure and to the
     // log, and a model that waited for it loads after it. Refuses, with the reason, a name that does not make
-    // a path of the cache (mu::assets::ModelPathOfName), which changes nothing.
+    // a path of the cache (mu::assets::ModelPathOfName), which changes nothing. The model is a figure of one
+    // model, which FigureOpening opens.
     [[nodiscard]] nexum::core::Result<void> Open(std::string_view name);
     // Plays the clip of the model numbered `clip`, counted from 0, from its key 0 and without blending with
     // the one before (TD-0054), as the arrows do; a tick asked by StepOneTick is forgotten. A clip the model
@@ -168,22 +162,22 @@ public:
     [[nodiscard]] std::string_view Title() const noexcept;
 
     // Whether a model was asked and is not shown yet: one that loads, or one that waits for another to load.
-    [[nodiscard]] bool Loading() const noexcept;
+    [[nodiscard]] bool Loading() const noexcept { return m_opening.Loading(); }
     // Whether a model is shown.
-    [[nodiscard]] bool ModelShown() const noexcept { return m_model.has_value(); }
+    [[nodiscard]] bool ModelShown() const noexcept { return m_opening.Opened(); }
     // The name of the model the viewer opened last, shown, loading, waiting or that could not be opened, as
     // Open took it; empty before the first.
-    [[nodiscard]] std::string_view ModelName() const noexcept;
+    [[nodiscard]] std::string_view ModelName() const noexcept { return m_opening.Name(); }
     // The last model that could not be opened since the last Open that took a name, and why; nothing when
     // none failed. A model that failed while another waited for it stays here while the other one loads.
-    [[nodiscard]] const std::optional<OpenFailure>& Failure() const noexcept { return m_failure; }
+    [[nodiscard]] const std::optional<OpenFailure>& Failure() const noexcept { return m_opening.Failure(); }
     [[nodiscard]] const nexum::time::TickClock& Ticks() const noexcept { return m_ticks; }
     // The clips of the model shown, in their order; none without a model.
     [[nodiscard]] std::span<const nexum::assets::ModelClip> Clips() const noexcept;
     // The model shown, as the loader gave it, with its meshes and its textures on the GPU, for the inspector
     // of the model; nothing without a model shown.
     [[nodiscard]] const nexum::assets::LoadedModel* Shown() const noexcept {
-        return m_model ? &*m_model : nullptr;
+        return m_opening.Opened() ? &m_opening.Models().front() : nullptr;
     }
     // The state of each mesh of the model shown, in its order, as the viewer draws it
     // (mu::assets::StateOfMesh): a mesh LeftOut is not drawn, and neither is a mesh with nothing to draw,
@@ -207,32 +201,16 @@ private:
         assets::MeshState state = assets::MeshState::Opaque;
     };
 
-    // A model that Open took: its name, the request of its loading, and the folders where its textures are
-    // looked for, in their order.
-    struct AskedModel {
-        std::string name;
-        nexum::assets::ModelRequest request;
-        std::vector<std::string> textureFolders;
-    };
-
-    // The model of `name`, with its textures looked for in the folders of the viewer, or in its own folder.
-    // Refuses a name that does not make a path of the cache.
-    [[nodiscard]] nexum::core::Result<AskedModel> Ask(std::string_view name) const;
-    // Gives the model to the loader, which is Idle, and writes to the log where its textures are looked for.
-    // A loader that refuses it fails the model.
-    void StartLoading(AskedModel model);
-    // The model of m_name could not be opened: writes to the log why, and keeps it for Failure.
-    void Fail(std::string reason);
-    // Gives the meshes and the textures of the model shown back to the loader, and leaves the screen with
-    // only its background, which Show expects.
-    void GiveModelBack() noexcept;
-    // Moves the loading on, and takes the model once it is on the GPU: to show it, or to give it back when
-    // another model waits for its turn. A model that did not load, or that cannot be shown, fails, and the
-    // model that waited starts loading.
-    void MoveLoadingOn();
-    // Gets the model ready to be drawn: its meshes, its skeleton and the room of its pose, and the camera;
-    // then writes to the log what was loaded, and plays its first clip.
-    [[nodiscard]] nexum::core::Result<void> Show(nexum::assets::LoadedModel loaded);
+    // Forgets the drawing of the model shown, whose meshes and textures FigureOpening gave back to the
+    // loader, and leaves the screen with only its background, which Show expects.
+    void ForgetShown() noexcept;
+    // Moves the opening on, and shows the model once it is open. A model that cannot be shown goes back to
+    // the loader, and fails.
+    void MoveOpeningOn();
+    // Gets the model, which FigureOpening keeps, ready to be drawn: its meshes, its skeleton and the room of
+    // its pose, and the camera; then writes to the log what was loaded, and plays its first clip. Refuses a
+    // model with more meshes to draw than a scene holds.
+    [[nodiscard]] nexum::core::Result<void> Show(const nexum::assets::LoadedModel& loaded);
     // Keeps the state of each mesh of the model, and the meshes that the viewer draws, each with its state,
     // and writes to the log what it cannot draw of their materials. Gives the numbers of those meshes in the
     // model.
@@ -257,19 +235,12 @@ private:
     void ChooseNextClip(bool forward) noexcept;
 
     nexum::jobs::JobSystem* m_jobs;
-    nexum::assets::ModelLoader* m_loader;
     // The folders of textures of every model, or none, for the folder of each model.
     std::vector<std::string> m_textureFolders;
     nexum::debug::Logger* m_log;
-    // The model shown, or the one that loads.
-    std::string m_name;
-    // The model asked while another one loads, which starts loading when that one ends.
-    std::optional<AskedModel> m_waiting;
-    std::optional<OpenFailure> m_failure;
-    // From the start of the loading to the model shown, for the log.
-    nexum::time::MonotonicClock m_loadingClock;
+    // The model asked, shown or loading, with the queue of its loading.
+    FigureOpening m_opening;
 
-    std::optional<nexum::assets::LoadedModel> m_model;
     std::optional<nexum::animation::Skeleton> m_skeleton;
     std::vector<DrawnMesh> m_meshes;
     // The state of each mesh of the model, drawn or not.

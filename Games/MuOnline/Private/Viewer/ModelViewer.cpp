@@ -12,7 +12,6 @@
 #include <utility>
 #include <vector>
 
-#include "Mu/Assets/CacheNames.hpp"
 #include "Mu/Assets/ModelAnimation.hpp"
 #include "Nexum/Animation/DisplayedPose.hpp"
 #include "Nexum/Animation/KeyPose.hpp"
@@ -40,16 +39,6 @@ constexpr std::string_view kAuthoringMark = NEXUM_AUTHORING_MARK;
 // The title of the window of the viewer (the plan of slice 5, "O título fixo"), in English as the other texts
 // of the program.
 constexpr std::string_view kTitle = "Nexum: model viewer";
-
-// "textures/a", "textures/a, then textures/b": the folders of textures, in the order they are looked at.
-[[nodiscard]] std::string InOrder(const std::vector<std::string>& folders) {
-    std::string text;
-    for (std::size_t index = 0; index < folders.size(); ++index) {
-        text += index == 0 ? "" : ", then ";
-        text += folders[index];
-    }
-    return text;
-}
 
 // "a, b and c", for the names a texture was looked for at, and the numbers of the clips without keys.
 [[nodiscard]] std::string JoinNames(const std::vector<std::string>& names) {
@@ -140,68 +129,24 @@ std::unique_ptr<ModelViewer> ModelViewer::Start(nexum::jobs::JobSystem& jobs,
 
 ModelViewer::ModelViewer(nexum::jobs::JobSystem& jobs, nexum::assets::ModelLoader& loader,
                          std::vector<std::string> textureFolders, nexum::debug::Logger& log, Seconds now)
-    : m_jobs(&jobs), m_loader(&loader), m_textureFolders(std::move(textureFolders)), m_log(&log),
+    : m_jobs(&jobs), m_textureFolders(std::move(textureFolders)), m_log(&log), m_opening(loader, log),
       m_reportTimer(now, kReportPeriod), m_scene(kBackground) {}
 
-ModelViewer::~ModelViewer() {
-    GiveModelBack();
-}
+ModelViewer::~ModelViewer() = default;
 
 core::Result<void> ModelViewer::Open(std::string_view name) {
-    auto asked = Ask(name);
-    if (!asked) {
-        return tl::unexpected(asked.error());
+    // A loose model is a figure of one model, its textures looked for in the folders of the viewer, or in its
+    // own folder.
+    FigureRequest figure{.name = std::string(name), .models = {}};
+    figure.models.push_back(FigureModel{.name = std::string(name), .textureFolders = m_textureFolders});
+    if (auto opened = m_opening.Open(std::move(figure)); !opened) {
+        return opened;
     }
-    GiveModelBack();
-    m_failure.reset();
-    // The loader loads one model at a time: the new one waits for its turn, in place of one that waited.
-    if (m_loader->State() != nexum::assets::LoadState::Idle) {
-        m_log->Info(kViewerCategory,
-                    "the model " + asked->name + " waits for the loading of the model " + m_name + " to end");
-        m_waiting.emplace(std::move(*asked));
-        return {};
-    }
-    StartLoading(std::move(*asked));
+    ForgetShown();
     return {};
 }
 
-core::Result<ModelViewer::AskedModel> ModelViewer::Ask(std::string_view name) const {
-    auto path = assets::ModelPathOfName(name, "the viewer");
-    if (!path) {
-        return tl::unexpected(path.error());
-    }
-    std::vector<std::string> folders = m_textureFolders.empty()
-                                           ? std::vector<std::string>{assets::TextureFolderOfModel(name)}
-                                           : m_textureFolders;
-    // The search runs on a worker, so it keeps its own copy of the folders.
-    nexum::assets::ModelRequest request{.model = std::move(*path),
-                                        .textureNames = [folders](std::string_view texture) {
-                                            return assets::TexturePathsIn(folders, texture);
-                                        }};
-    return AskedModel{
-        .name = std::string(name), .request = std::move(request), .textureFolders = std::move(folders)};
-}
-
-void ModelViewer::StartLoading(AskedModel model) {
-    m_name = std::move(model.name);
-    m_log->Info(kViewerCategory, "loading the model " + m_name + ", with its textures looked for in " +
-                                     InOrder(model.textureFolders));
-    m_loadingClock = nexum::time::MonotonicClock{};
-    if (auto started = m_loader->Start(std::move(model.request)); !started) {
-        Fail(std::move(started.error().message));
-    }
-}
-
-void ModelViewer::Fail(std::string reason) {
-    m_log->Warning(kViewerCategory, "could not open the model " + m_name + ": " + reason);
-    m_failure = OpenFailure{.name = m_name, .reason = std::move(reason)};
-}
-
-void ModelViewer::GiveModelBack() noexcept {
-    if (m_model) {
-        m_loader->Release(*m_model);
-        m_model.reset();
-    }
+void ModelViewer::ForgetShown() noexcept {
     m_meshes.clear();
     m_meshStates.clear();
     m_skeleton.reset();
@@ -211,23 +156,16 @@ void ModelViewer::GiveModelBack() noexcept {
     m_scene.Reset(kBackground);
 }
 
-bool ModelViewer::Loading() const noexcept {
-    return m_loader->State() != nexum::assets::LoadState::Idle || m_waiting.has_value();
-}
-
-std::string_view ModelViewer::ModelName() const noexcept {
-    return m_waiting ? std::string_view(m_waiting->name) : std::string_view(m_name);
-}
-
 std::span<const nexum::assets::ModelClip> ModelViewer::Clips() const noexcept {
-    if (!m_model) {
+    const nexum::assets::LoadedModel* shown = Shown();
+    if (shown == nullptr) {
         return {};
     }
-    return m_model->model.clips;
+    return shown->model.clips;
 }
 
 std::span<const assets::MeshState> ModelViewer::MeshStates() const noexcept {
-    if (!m_model) {
+    if (Shown() == nullptr) {
         return {};
     }
     return m_meshStates;
@@ -248,59 +186,42 @@ core::Result<void> ModelViewer::Frame(Seconds now, Seconds frameTime, render::Ta
     // 4. Finished loads: every job of the program that ended, such as the reading of the list of models, and
     // what was read sent to the GPU within its budget.
     m_jobs->Poll();
-    if (Loading()) {
-        MoveLoadingOn();
-    }
+    MoveOpeningOn();
     // 5. Fixed ticks.
     RunTicks(frameTime);
     // 6. Drawing, which only reads.
     return Draw(target);
 }
 
-void ModelViewer::MoveLoadingOn() {
-    if (m_loader->Step() != nexum::assets::LoadState::Done) {
+void ModelViewer::MoveOpeningOn() {
+    if (!m_opening.MoveOn()) {
         return;
     }
-    auto loaded = m_loader->Take();
-    if (!loaded) {
-        Fail(std::move(loaded.error().message));
-    } else if (m_waiting) {
-        // The model that waited takes the loader, and the one that loaded goes back to it without being
-        // shown.
-        m_loader->Release(*loaded);
-        m_log->Info(kViewerCategory, "gave the model " + m_name + " back without showing it, for the model " +
-                                         m_waiting->name + " asked while it loaded");
-    } else if (auto shown = Show(std::move(*loaded)); !shown) {
-        Fail(std::move(shown.error().message));
-    }
-    // A model that waited loads after the one before, whether that one loaded or not.
-    if (m_waiting) {
-        AskedModel waiting = std::move(*m_waiting);
-        m_waiting.reset();
-        StartLoading(std::move(waiting));
+    // A loose model is the only model of its figure.
+    if (auto shown = Show(m_opening.Models().front()); !shown) {
+        m_opening.Refuse(std::move(shown.error().message));
     }
 }
 
-core::Result<void> ModelViewer::Show(nexum::assets::LoadedModel loaded) {
+core::Result<void> ModelViewer::Show(const nexum::assets::LoadedModel& loaded) {
     const std::vector<std::size_t> drawnMeshes = KeepDrawnMeshes(loaded);
     if (m_meshes.size() > render::SceneList::kMaxDraws) {
         const std::size_t count = m_meshes.size();
         m_meshes.clear();
         m_meshStates.clear();
-        m_loader->Release(loaded);
-        return core::MakeError("the model " + m_name + " has " + std::to_string(count) +
-                               " meshes to draw, but a scene holds at most " +
+        return core::MakeError("the model " + std::string(m_opening.Name()) + " has " +
+                               std::to_string(count) + " meshes to draw, but a scene holds at most " +
                                std::to_string(render::SceneList::kMaxDraws));
     }
     const std::vector<core::DMat4> reference = PreparePose(loaded.model);
     m_camera.emplace(BoundsOf(loaded.model, drawnMeshes, reference));
     ReportShown(loaded);
-    m_model.emplace(std::move(loaded));
     StartClip(0);
     return {};
 }
 
 std::vector<std::size_t> ModelViewer::KeepDrawnMeshes(const nexum::assets::LoadedModel& loaded) {
+    const std::string name(m_opening.Name());
     const nexum::assets::Model& model = loaded.model;
     std::vector<bool> warned(model.materials.size(), false);
     std::vector<std::size_t> drawnMeshes;
@@ -324,7 +245,7 @@ std::vector<std::size_t> ModelViewer::KeepDrawnMeshes(const nexum::assets::Loade
             continue;
         }
         if (!warned[materialIndex]) {
-            WarnAboutMaterial(*m_log, m_name, material, texture);
+            WarnAboutMaterial(*m_log, name, material, texture);
             warned[materialIndex] = true;
         }
         m_meshes.push_back(
@@ -354,14 +275,15 @@ std::vector<core::DMat4> ModelViewer::PreparePose(const nexum::assets::Model& mo
 
 void ModelViewer::ReportShown(const nexum::assets::LoadedModel& loaded) {
     const nexum::assets::Model& model = loaded.model;
-    const double milliseconds = m_loadingClock.Elapsed().count() * kMillisecondsPerSecond;
+    const std::string name(m_opening.Name());
+    const double milliseconds = m_opening.LoadingTime().count() * kMillisecondsPerSecond;
     m_log->Info(kViewerCategory,
-                "loaded the model " + m_name + " in " + std::to_string(std::lround(milliseconds)) +
+                "loaded the model " + name + " in " + std::to_string(std::lround(milliseconds)) +
                     " ms: " + std::to_string(m_meshes.size()) + " of " + std::to_string(model.meshes.size()) +
                     " meshes drawn, " + std::to_string(loaded.textures.size()) + " textures, " +
                     std::to_string(model.clips.size()) + " clips");
     if (!m_drawable) {
-        m_log->Warning(kViewerCategory, "no clip of the model " + m_name + " has keys, so it is not drawn");
+        m_log->Warning(kViewerCategory, "no clip of the model " + name + " has keys, so it is not drawn");
         return;
     }
     // The knowledge center: no real file has a clip without keys, and the original would close when drawing
@@ -375,7 +297,7 @@ void ModelViewer::ReportShown(const nexum::assets::LoadedModel& loaded) {
     if (!keyless.empty()) {
         const bool one = keyless.size() == 1;
         m_log->Warning(kViewerCategory,
-                       "of the " + std::to_string(model.clips.size()) + " clips of the model " + m_name +
+                       "of the " + std::to_string(model.clips.size()) + " clips of the model " + name +
                            (one ? ", the clip " : ", the clips ") + JoinNames(keyless) +
                            (one ? " has no keys: the original would close when drawing it"
                                 : " have no keys: the original would close when drawing them") +
@@ -404,10 +326,11 @@ void ModelViewer::RunTicks(Seconds frameTime) noexcept {
         const Seconds started = m_tickStopwatch.Elapsed();
         m_cursorBefore = m_cursor;
         m_lastTickSpeed = 0.0F;
-        if (m_model && m_drawable && (!m_paused || m_stepAsked)) {
+        const nexum::assets::LoadedModel* shown = Shown();
+        if (shown != nullptr && m_drawable && (!m_paused || m_stepAsked)) {
             m_stepAsked = false;
             const float speed = Speed();
-            animation::AdvanceCursor(m_cursor, speed, Timing(m_model->model.clips[m_clip]));
+            animation::AdvanceCursor(m_cursor, speed, Timing(shown->model.clips[m_clip]));
             m_lastTickSpeed = speed;
         }
         m_diagnostics.RecordTickTime(m_tickStopwatch.Elapsed() - started);
@@ -426,7 +349,8 @@ animation::ClipTiming ModelViewer::Timing(const nexum::assets::ModelClip& clip) 
 core::Result<void> ModelViewer::Draw(render::TargetSize target) {
     NEXUM_PROFILE_SCOPE("draw");
     m_scene.Reset(kBackground);
-    if (!m_model || !m_skeleton || !m_camera || !m_drawable) {
+    const nexum::assets::LoadedModel* shown = Shown();
+    if (shown == nullptr || !m_skeleton || !m_camera || !m_drawable) {
         return {};
     }
     if (const std::optional<render::ClipRect> area = CutToTarget(m_sceneArea, target)) {
@@ -438,7 +362,7 @@ core::Result<void> ModelViewer::Draw(render::TargetSize target) {
         m_scene.SetViewProjection(m_camera->ViewProjection(aspect));
     }
     m_scene.SetLight(assets::kModelLight);
-    const auto firstBone = AddPose(*m_skeleton, m_model->model.clips[m_clip]);
+    const auto firstBone = AddPose(*m_skeleton, shown->model.clips[m_clip]);
     if (!firstBone) {
         return tl::unexpected(firstBone.error());
     }
@@ -560,15 +484,15 @@ ViewerAnswer ModelViewer::OnKey(platform::Key key, bool repeated) noexcept {
 }
 
 void ModelViewer::ChooseNextClip(bool forward) noexcept {
-    if (!m_model || m_model->model.clips.empty()) {
+    const std::size_t count = Clips().size();
+    if (count == 0) {
         return;
     }
-    const std::size_t count = m_model->model.clips.size();
     ChooseClip(forward ? (m_clip + 1) % count : (m_clip + count - 1) % count);
 }
 
 void ModelViewer::ChooseClip(std::size_t clip) noexcept {
-    if (!m_model || clip >= m_model->model.clips.size()) {
+    if (clip >= Clips().size()) {
         return;
     }
     // The new clip starts at key 0, without blending with the one before (TD-0054).

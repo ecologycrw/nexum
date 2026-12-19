@@ -144,14 +144,15 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 
+## Processadas
+
 ### P-0048: a troca de modelos do visualizador numa classe própria
 - Origem: revisão da fatia 5 (achado M-6 do revisor), em 2026-12-15, levada à retrospectiva da fatia 5
 - Tipo: decisão
 - Evidência: o `ModelViewer` (`Mu/Viewer/ModelViewer.hpp`) junta a fila de abertura dos modelos, os comandos, a câmera e o desenho. A fatia 5 acrescentou a troca de modelo pela lista e o modelo que não abre, e a classe cresceu. O revisor sugeriu separar a troca de modelos numa classe própria, uma refatoração que ficou fora do escopo da revisão. A fatia 6, que vai animar as classes e os monstros, deve mexer no visualizador, e é a hora de decidir antes de a classe crescer mais.
 - Prioridade sugerida: média (decidir no `/planejar` da próxima fatia que mexer no visualizador)
-- Status: aberta
-
-## Processadas
+- Status: aceita na aprovação da spec da fatia 6 (2026-12-17), com o dono respondendo "Aprovo" às 10 decisões recomendadas, entre elas a decisão 5, e aplicada na fatia 6 (T19).
+- Destino: a fatia 6 ([spec](../specs/0006-classes-e-monstros/spec.md), decisão 5, CA-08): a abertura das figuras saiu do `ModelViewer` para a classe `FigureOpening` (`Mu/Viewer/FigureOpening.hpp`), que guarda o que está aberto, a fila de cargas e os modelos carregados, e os devolve ao carregador ao trocar; uma carga que falha devolve o que já foi carregado e deixa a figura sem abrir, com o motivo. O `ModelViewer` ficou com os comandos, a câmera, os ticks e o desenho. Por enquanto, cada figura é um modelo solto; o personagem e o monstro chegam na T20 e na T21. A página do [visualizador](modules/mu-viewer.md) descreve a classe.
 
 ### P-0047: as contagens do quadro com a cena separada da lista 2D
 - Origem: revisão da fatia 5 (achado M-4 do revisor), em 2026-12-15, levada à retrospectiva da fatia 5
