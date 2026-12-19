@@ -76,7 +76,8 @@ nexum_add_tests(muonline_frame_allocation_tests
     DEPS MuOnline nexum_test_allocation_counter)
 # CA-17 of slice 4: the frames of the model viewer, playing a model, ask for no memory either; and CA-14 of slice
 # 5: nor do those of MuClient with the tools of the viewer, which click the panels as the tests of the panels do
-# (ViewerShell.hpp). The viewer is only in the development build.
+# (ViewerShell.hpp); and CA-12 of slice 6: nor with the data of the characters, the six panels and a character or a
+# monster of the cache of the tests of the viewer (ViewerTestCache.hpp). The viewer is only in the development build.
 if(NEXUM_AUTHORING)
     target_sources(muonline_frame_allocation_tests PRIVATE ViewerFrameAllocationTest.cpp)
     target_link_libraries(muonline_frame_allocation_tests PRIVATE nexum_test_log)
