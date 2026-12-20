@@ -73,8 +73,8 @@ Depois das tarefas, cada etapa do ciclo marca a sua linha quando termina, com a 
 
 - [x] Revisão (`/revisar`): 2026-12-20, commit `70cfd47`
 - [x] Fechamento (`/fechar`): 2026-12-20
-- [ ] Teste do dono
-- [ ] Retrospectiva (`/retrospectiva`)
+- [x] Teste do dono: 2026-12-20, pelo teste da T29, por escolha do dono ("Não testei; vale a T29 (Recomendado)"), com o programa igual ao da T29 e a CI da `main` verde depois do merge do PR #21
+- [x] Retrospectiva (`/retrospectiva`): 2026-12-20, na branch `fatia/0006-retrospectiva`, depois do merge
 
 ## Decisões do dono
 
@@ -100,42 +100,18 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
   - **O que muda:** o `hiddenMesh`, o `glowMesh` e o `lookLevel` continuam no arquivo, no leitor e nos testes, sem mudança no formato. A frase "nomes próprios" ganha a ressalva dos campos do formato do jogo que a central descreve, que ficam com o nome do original, como o `docs/CONVENTIONS.md` pede: nos itens 5 e 6 do [ADR 0050](../../docs/adr/0050-dados-dos-personagens-e-dos-monstros.md), na decisão 2 da spec e no plano (a linha do ADR 0050 e o trecho do arquivo). O ADR 0037 não muda: ele está na `main`, e um ADR aceito não é editado.
   - **Por quê:** os nomes são campos de formato do jogo, que o `docs/WORKFLOW.md` permite, vieram da spec da central e não do código do MuMain, e o plano aprovado já mostrava dois deles. Manter evita uma mudança no formato em cerca de 50 arquivos, outro `verify` e outra CI antes do teste do dono, e deixa os nomes iguais aos da central. A escolha B, trocar os três nomes, ficou de fora.
 
+- **2026-12-20, o merge antes da retrospectiva:** o dono fez o squash merge do PR #21 na `main` (`e7fc9ca`) antes de contar o teste e antes da retrospectiva, por engano na ordem, e pediu que a retrospectiva rodasse numa branch nova a partir da `main` (`fatia/0006-retrospectiva`), com um PR novo só de documentos.
+- **2026-12-20, a retrospectiva:** a coordenadora levou as quatro perguntas ao dono num cartão e trouxe as opções que ele escolheu, com estas palavras:
+  - **"Não testei; vale a T29 (Recomendado)"** para o teste do PR: a etapa Teste do dono fica marcada pelo teste da T29, com o mesmo programa;
+  - **"Fatia 7, o fim do M1 (Recomendado)"** para a próxima fatia: as alturas e o relatório das tabelas e dos áudios no `muimport` e a rodada de 1 hora de fuzzing de cada alvo do M1 ([TD-0044](../../docs/TECH_DEBT.md)), que fecha o M1. A escolha também aprovou a mudança do ROADMAP: a fatia 6 em "Concluídas" e a fatia 7 como a próxima;
+  - **"Aceitar as quatro (Recomendado)"** para as lições da escada de erros e do merge: a [P-0049](../../docs/PROPOSALS.md) (o PR em rascunho até a retrospectiva), aplicada nesta retrospectiva; a P-0050 (a etiqueta de um critério só nos testes que o plano lista como prova dele), com a regra aplicada e a checagem para a fatia 7; a P-0051 (os testes de memória com a placa também com o Direct3D 12 no Windows), uma tarefa da fatia 7; e a P-0052 (o comentário diz só o que o código faz), aplicada;
+  - **"Aceito (Recomendado)"** para as outras propostas: a P-0053 e a P-0054, dos achados 4, 7 e 8 da revisão, e as oito que já estavam abertas continuam abertas, cada uma com o momento de decidir.
+
 As 10 decisões da aprovação da spec, em 2026-12-17, estão na [spec](spec.md#decisões-desta-fatia).
 
 ## Bloqueios
 
-**A retrospectiva espera as respostas do dono a quatro perguntas (2026-12-20).** O PR #21 foi mesclado na `main` (`e7fc9ca`) antes da retrospectiva, então ela roda na branch `fatia/0006-retrospectiva`, criada a partir da `main`, e vai num PR só de documentos. Os passos 2 a 4 da `/retrospectiva` estão feitos: a escada de erros, as seis propostas novas em `docs/PROPOSALS.md` (P-0049 a P-0054, abertas) e as opções da próxima fatia. Com as respostas, a sessão faz o passo 6, roda o `verify`, faz o commit e abre o PR.
-
-1. **O teste do PR.** Você fez o "O que você deve testar" do [report](report.md#o-que-você-deve-testar)? Ele pede os 10 checks verdes e o resumo de segurança do PR #21, o build, o visualizador (o Dark Lord, a Ice Queen, o Skeleton e o "Voltar à do jogo") e o build de jogador recusando o `--authoring`. O que você achou? O programa da `main` é o mesmo do PR, então os comandos do report servem na `main`, sem trocar de branch.
-   - **A: "Testei, tudo certo".** A etapa Teste do dono é marcada com as suas palavras.
-   - **B: "Testei e achei um problema"** (conte qual). Cada problema vira uma proposta, com as suas palavras. Um defeito que impede um critério da fatia é corrigido num PR próprio, porque o código já está na `main`.
-   - **C: "Não testei; vou testar agora na `main`".** A retrospectiva espera o resultado.
-   - **D: "Não testei; vale o teste da T29" (Recomendado, se você não testou).** Você já testou o mesmo programa na T29, com o cache real, e escreveu que tudo passou. Depois dela, só mudaram documentos, comentários, nomes de testes e etiquetas, e a CI confere nos 3 sistemas que o build de jogador recusa o `--authoring`. A etapa Teste do dono fica marcada com a sua escolha e o teste da T29.
-2. **A próxima fatia.** A sua escolha também aprova a mudança do ROADMAP: a fatia 6 vai para "Concluídas", e a escolhida fica como a próxima. A spec dela passa pela sua aprovação no `/planejar`, como sempre.
-   - **A: a fatia 7, o fim do M1 (Recomendado).** O `muimport` passa a converter as alturas dos mapas (a forma do chão, que o M3 usa) e a gravar um relatório que confere as tabelas de dados do jogo e identifica os áudios, sem converter nem copiar nada deles ([ADR 0042](../../docs/adr/0042-conversao-offline-pelo-dev.md)). Cada alvo de fuzzing do M1 roda 1 hora sem falha ([TD-0044](../../docs/TECH_DEBT.md)), e o marco M1 fecha. O que você vê no fim: o relatório do `muimport` sobre a sua instalação e a rodada de fuzzing sem falha; nada muda no visualizador. **Por quê:** é a ordem do ROADMAP, que já diz que "o resto do importador" é a fatia seguinte do M1; a central já descreveu esses formatos (a linha do M1 diz "feito"), e o `/planejar` só confere se a descrição basta; o risco é baixo, perto do da fatia 3, e a rodada de 1 hora pode achar defeitos reais, como o fuzzing já achou antes. O `/planejar` também decide o [TD-0021](../../docs/TECH_DEBT.md), que tem o M1 como destino.
-   - **B: a parte 2 do M2, a grade e o andar.** O `muimport` ganha o leitor dos atributos do mapa (`.att`), com fuzzing; uma visão 2D de depuração no modo de autoria mostra o mundo; e você clica para andar, com o A\* do Kit, conectado ao OpenMU: 30 minutos andando sem queda e sem aviso de violação no log do servidor. **Por quê:** é o mais arriscado que falta na Fase 1, porque o servidor precisa aceitar cada passo, e traz o primeiro comando do jogador ([TD-0038](../../docs/TECH_DEBT.md)). O ImGui e o importador, de que ela depende, já existem. **O custo:** é um marco grande, provavelmente duas fatias; o M1 fica aberto até a fatia do fim dele; antes, é preciso conferir os avisos de posição que a imagem 0.10.1 do OpenMU dá sem culpa do cliente; e a [P-0037](../../docs/PROPOSALS.md) (os grupos das áreas dos módulos) entra na decisão, porque nascem áreas novas no Kit.
-3. **As quatro lições que viram regra ou trava** (P-0049 a P-0052, em `docs/PROPOSALS.md`):
-   - **P-0049, o merge antes da retrospectiva:** o PR da fatia fica em rascunho até a retrospectiva, e só ela o tira do rascunho. O GitHub não deixa fazer o merge de um PR em rascunho, então a ordem passa a ser garantida pela máquina. A recomendação é aplicar nesta retrospectiva, para já valer no próximo `/fechar`: mudam as travas do `/fechar`, da `/retrospectiva` e do `/implementar`, o hook do início da sessão e o teste dele, e duas frases do WORKFLOW. Cada edição numa trava pede a sua confirmação nesta sessão.
-   - **P-0050, a etiqueta de um critério só nos testes que o plano lista como prova dele** (fatia 5, achado M-7, e fatia 6, achado 1): a regra vai agora para a CONVENTIONS e o modelo do plano, sem trava; a checagem que a confere é uma tarefa pequena da próxima fatia (trava `scripts/checks/`, aprovada junto com a spec).
-   - **P-0051, os testes de memória com a placa também com o Direct3D 12 no Windows** (fatia 5, `ccd5159`, e fatia 6, T26): uma tarefa pequena da próxima fatia, provavelmente sem trava.
-   - **P-0052, o comentário que diz outra coisa que o código** (fatia 5, achado M-10, e fatia 6, achados 2, 4 e 6): a regra vai agora para a "Régua de qualidade" da CONVENTIONS, sem trava.
-
-   As opções:
-   - **"Aceitar as quatro (Recomendado)".**
-   - **"Aceitar as quatro, mas a P-0049 numa tarefa da próxima fatia".** Nada de trava muda nesta retrospectiva; o próximo `/fechar` talvez ainda tire o PR do rascunho, se a tarefa vier depois dele.
-   - **"Nenhuma: ficam anotadas no report e abertas".**
-4. **As outras propostas.** A recomendação é deixar todas abertas, cada uma com o momento de decidir:
-   - **P-0053, o visualizador mais leve** (achados 7 e 8 da revisão: o estado que toca fora do `ModelViewer` e um ajudante para os textos repetidos): decidir no `/planejar` da próxima fatia que mexer no visualizador, e no máximo antes do M4;
-   - **P-0054, as proporções da arrumação escolhidas pela ferramenta** (achado 4 da revisão): decidir no `/planejar` da primeira fatia com uma ferramenta que peça outra arrumação, provavelmente a visão 2D da parte 2 do M2;
-   - **P-0001** (os jogos em repositórios próprios): até o ponto de decisão depois do M7;
-   - **P-0008 e P-0009** (a prova visual com as placas por software e uma placa de verdade na CI): até o planejamento do M3. Na fatia 6, as duas cenas novas passaram nos 3 sistemas com a tolerância de sempre, sem falha nova;
-   - **P-0028** (a queda do teste do replay no Windows da CI): a queda não voltou. O job `release (windows)` não falhou em nenhuma das 40 rodadas da CI da fatia 6; a única falha de um job do Windows foi o teste de memória da T26, outra causa, já corrigida;
-   - **P-0029** (os nomes em CP949): até o M7;
-   - **P-0030** (o pacote de assets): só o pacote, até o ponto de decisão depois do M7;
-   - **P-0037** (os grupos das áreas): o `/planejar` da próxima fatia que criar uma área nova no módulo MU ou no Kit decide. A fatia 6 não criou nenhuma;
-   - **P-0038** (a carga de modelos num alvo próprio): até o planejamento do M3.
-
-   As opções: **"Aceito (Recomendado)"** ou **"Quero mudar alguma"** (diga qual e o que fazer).
+*(nenhum)*
 
 ## Prova visual
 
@@ -166,7 +142,7 @@ Contexto que a próxima sessão precisa saber e que não está em outro lugar. Q
 
 Os desvios do plano e as travas alteradas não ficam aqui: vão direto para o report.
 
-- **Onde parou (2026-12-20):** o dono fez o merge do [PR #21](https://github.com/ecologycrw/nexum/pull/21) na `main` (`e7fc9ca`) antes da retrospectiva, e a branch `fatia/0006-classes-e-monstros` foi apagada no GitHub: não envie nada para ela. A `/retrospectiva` roda na branch `fatia/0006-retrospectiva`, criada a partir da `main`, e espera as respostas às quatro perguntas de "Bloqueios". Depois delas: o passo 6 da skill, o `verify`, o commit `docs(0006): retrospective of slice 6`, o push e um PR novo, só de documentos, para a `main`. O merge é decisão só do dono.
+- **Onde parou (2026-12-20):** o dono fez o merge do [PR #21](https://github.com/ecologycrw/nexum/pull/21) na `main` (`e7fc9ca`) antes da retrospectiva, e a branch `fatia/0006-classes-e-monstros` foi apagada no GitHub: não envie nada para ela. A `/retrospectiva` rodou na branch `fatia/0006-retrospectiva`, criada a partir da `main`, com as respostas do dono em "Decisões do dono", e foi para a `main` num PR novo, só de documentos. O merge é decisão só do dono. A próxima fatia é a 7, o fim do M1, pelo `/planejar`, a partir da `main`.
 - **O que a documentação viva cobre (T30 e o fechamento):** o leitor de JSON e o alvo `nexum_core_json` estão na página do [Core](../../docs/modules/core.md); a pasta do programa e o caminho de uma variável de ambiente, na do [Platform](../../docs/modules/platform.md); a peça sobre o esqueleto e o ADR 0051, na do [Animation](../../docs/modules/animation.md); as contagens da cena e da lista 2D, na do [Render](../../docs/modules/render.md); o arquivo de dados, o leitor, os estados, o desenho dos monstros, o alvo `muonline_characters_data` e o teste do cache real, na do [MU: Characters](../../docs/modules/mu-characters.md); a luz e o pulso do cabelo, na do [MU: Assets](../../docs/modules/mu-assets.md); as figuras, os painéis, o Inspetor, a captura em peças e o quadro sem memória, na do [MU: Viewer](../../docs/modules/mu-viewer.md); o lado "embaixo à esquerda" da casca, na do [Authoring](../../docs/modules/authoring.md); e a arrumação nova, a pasta do `--user-folder` e o teste do cache real, no [guia de desenvolvimento](../../docs/setup/DEV.md#o-teste-do-cache-real).
 - **Os iteradores do leitor de JSON (T06):** os `Items()` e os `Members()` do `Nexum/Core/Json.hpp` andam só num `for` sobre o intervalo. Os iteradores não têm `value_type`, que a regra de nomes do `.clang-tidy` recusa, e por isso os algoritmos de `std::ranges` não os aceitam.
 - **O teste de memória como na CI do Windows (T26):** o Vulkan deste computador não mostra tudo o que o Direct3D 12 mostra. Para rodar um teste da placa com o Direct3D 12, ponha `VK_DRIVER_FILES` e `VK_ICD_FILENAMES` apontando para um arquivo que não existe, como faz o teste do `MuClient` que cai no Direct3D 12.

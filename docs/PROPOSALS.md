@@ -12,6 +12,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: alta | média | baixa
 - Status: aberta
 ```
+- Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta até o ponto de decisão.
 
 ## Abertas
 
@@ -47,6 +48,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Na T24 da fatia 5 (2026-12-15), a cena da casca das ferramentas, o mesmo boneco com os painéis por cima, também bateu pixel a pixel no Windows e no macOS, e o llvmpipe desenhou 1 pixel com outra cor na borda do brilho da mão. O dono escolheu até 5 pixels nas duas cenas do boneco, com a volta das duas para 30 se uma delas falhar de novo por esse motivo.
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
+- Na fatia 6, as duas cenas novas do boneco, a da casca em 1280 × 768 (T27) e a das peças (T22), passaram nos 3 sistemas da CI com a mesma tolerância de até 5 pixels, sem falha nova da placa por software. Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 
 ### P-0009: as opções para a CI ter uma placa de vídeo de verdade
 - Origem: feedback do dono, na mesma conversa da P-0008
@@ -65,6 +67,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta, para rever junto com a P-0008.
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta, para rever junto com a P-0008.
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta, para rever junto com a P-0008.
+- Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta, para rever junto com a P-0008.
 
 ### P-0028: a queda intermitente do teste do replay sem memória no Windows da CI
 - Origem: checagem (a CI do PR #17, na fatia 3, execução 47188494824, commit `237ccf2`), durante o aviso automático da CI
@@ -92,6 +95,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: a queda não voltou. Nenhum job do Windows falhou nas rodadas da CI da fatia 4; as que ficaram vermelhas foram o Linux e o macOS. Continua aberta.
 - Na consolidação de 2026-12-11: a "Prioridade sugerida" ainda cita o `/fechar` da fatia 3, que já passou. Vale o que a retrospectiva da fatia 3 decidiu: se a queda voltar, ela é investigada antes da tarefa seguinte, a partir do passo 1 do plano.
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: a queda não voltou. Nenhum job do Windows falhou nas 39 rodadas da CI da fatia 5; as que ficaram vermelhas foram o Linux e o macOS. Continua aberta.
+- Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: a queda não voltou. O job `release (windows)` não falhou em nenhuma das 40 rodadas da CI da fatia 6; a única falha de um job do Windows foi o teste de memória do visualizador na T26 (`621226e`), outra causa, corrigida no `a2fe83f`. Continua aberta.
 
 ### P-0029: os nomes dos modelos em UTF-8, convertidos de CP949, no `muimport`
 - Origem: fatia 3, T27 (2026-12-04), decisão do dono depois da resposta da central
@@ -103,6 +107,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta. O `/planejar` da fatia que mostrar os nomes dos ossos decide se a conversão entra nela.
 - Decidida no `/planejar` da fatia 5 (2026-12-12), a primeira que mostra os nomes dos ossos (no Inspetor), com o dono aprovando a spec ("Sim, aprovo", decisão 6): a conversão não entra, e os nomes continuam com `%XX`. Converter pediria uma tabela do coreano, refazer o cache inteiro e uma fonte de letras com o alfabeto coreano no ImGui. Continua aberta, para rever no M7, junto com o [TD-0013](TECH_DEBT.md) e a P-0017, que também tratam de textos fora do ASCII.
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta, para rever no M7.
+- Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta, para rever no M7.
 
 ### P-0030: o pacote de assets que o dev entrega com o jogo, montado pelo VFS
 - Origem: feedback do dono, em 2026-12-05, depois da T29 da fatia 3
@@ -119,6 +124,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Na fatia 4 (T10, `2c5afbb`): o VFS do `Engine/Assets` nasceu com as montagens por prioridade, e cada montagem é uma fonte com a mesma interface (`VfsSource`). Hoje só existe a fonte de uma pasta; o pacote vira outra fonte, sem mudar quem lê ([Assets](modules/assets.md#o-vfs)). A parte de média prioridade desta proposta está feita, e o resto continua aberto.
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta só com o pacote, com o destino no ponto de decisão depois do M7.
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta só com o pacote, com o destino no ponto de decisão depois do M7.
+- Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta só com o pacote, com o destino no ponto de decisão depois do M7.
 
 ### P-0037: as áreas dentro dos módulos de um alvo só (o Kit e cada jogo), agrupadas e com as fronteiras vigiadas
 - Origem: feedback do dono, em 2026-12-11, na fatia 4, depois da T30, numa conversa sobre a organização das pastas
@@ -134,6 +140,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aberta
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta. O `/planejar` da próxima fatia que criar uma área nova no módulo MU decide.
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta. A fatia 5 não criou área nova (os painéis ficaram em `Mu/Viewer`), e o `/planejar` da próxima que criar uma decide.
+- Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta. A fatia 6 não criou área nova no módulo MU, e o `/planejar` da próxima fatia que criar uma, no módulo MU ou no Kit, decide.
 
 ### P-0038: a carga de modelos num alvo próprio, para os formatos não dependerem da placa de vídeo
 - Origem: revisão da fatia 4 (achado M-3 do revisor), em 2026-12-11
@@ -143,39 +150,25 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aberta
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
+- Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 
-### P-0049: o PR da fatia fica em rascunho até a retrospectiva
-- Origem: retrospectiva da fatia 6 (2026-12-20), depois do merge do PR #21 feito antes dela
-- Tipo: trava (`.claude/skills/`, o hook do início da sessão e o teste dele em `tests/hooks/`)
-- Evidência: o `/fechar` da fatia 6 tirou o [PR #21](https://github.com/ecologycrw/nexum/pull/21) do rascunho para o teste do dono, como a skill manda. A ordem "o teste do dono, a retrospectiva e só depois o merge" estava no STATUS, no aviso do `/fechar` e no [WORKFLOW](WORKFLOW.md), mas não na página do PR, onde fica o botão do merge, e o hook do início da sessão diz só que o dono testa o PR e conta o resultado. Em 2026-12-20, o dono fez o squash merge (`e7fc9ca`) antes de contar o teste, por engano na ordem. A branch da fatia foi apagada no GitHub, e a retrospectiva rodou numa branch nova a partir da `main`, com um PR só de documentos. É a primeira ocorrência, mas a defesa é barata, e quem a garante é o GitHub: ele não deixa fazer o merge de um PR em rascunho.
-  - **A proposta:** o `/fechar` atualiza a descrição do PR e o deixa em rascunho, com a primeira linha dizendo que o merge vem depois da retrospectiva. A CI roda no rascunho, como desde a P-0019, e o dono testa nele. A `/retrospectiva`, depois do commit e da CI verde, tira o PR do rascunho (`gh pr ready`) e avisa o dono que o merge está liberado. O hook do início da sessão passa a dizer, na etapa "fatia fechada", que o PR fica em rascunho até a retrospectiva.
-  - **O que muda:** o `/fechar`, a `/retrospectiva`, a frase do `/implementar` sobre quem tira o PR do rascunho, o hook do início da sessão e o teste dele, e duas frases do WORKFLOW. Cada edição numa trava pede a confirmação do dono.
-- Prioridade sugerida: média (vale já para o `/fechar` da próxima fatia)
+### P-0053: o visualizador mais leve antes do M4: o estado que toca numa classe própria e um ajudante para os textos
+- Origem: revisão da fatia 6 (achados 7 e 8 do revisor), em 2026-12-20, levada à retrospectiva da fatia 6
+- Tipo: decisão
+- Evidência: o cabeçalho do `ModelViewer` (`Games/MuOnline/Public/Mu/Viewer/ModelViewer.hpp`) tem 461 linhas, e a classe junta, além dos comandos, da câmera e do desenho, o estado que toca e a luz de cada tipo de figura. A [CONVENTIONS](CONVENTIONS.md) a usa como código de referência do quadro em 3D, e a "Régua de qualidade" recusa a classe com mais de uma responsabilidade. A P-0048 já tirou dela a abertura das figuras. O revisor sugeriu tirar o estado que toca para uma classe própria antes do M4, quando chegam os outros jogadores e os monstros do servidor. Nos textos do `Mu/Viewer`, o `CountOf` é igual no `CharacterFigure.cpp` e no `MonsterFigure.cpp`, o "um / vários" está em três lugares e a lista "a, b e c", em dois; a [regra de três](CONVENTIONS.md#regra-de-três) já pede uma função só para o "um / vários". O revisor sugeriu um ajudante de texto quando a área mudar de novo.
+- Prioridade sugerida: média (decidir no `/planejar` da próxima fatia que mexer no visualizador, e no máximo antes do M4)
 - Status: aberta
+- Registrada na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para o `/planejar` da próxima fatia que mexer no visualizador, e no máximo antes do M4.
 
-### P-0050: a etiqueta de um critério só nos testes que o plano lista como prova dele
-- Origem: escada de erros, na retrospectiva da fatia 6 (segunda ocorrência)
-- Tipo: regra e trava (`scripts/checks/`)
-- Evidência: duas vezes, a etiqueta de um critério foi posta em testes que não o provam:
-  - na fatia 5 (achado M-7), a `[0005-CA-15]` em dois testes da ponte do desenho, quando a prova do critério era a cena de prova. O achado foi julgado "não procede", porque o projeto usava a etiqueta também nos testes "ligados" a um critério;
-  - na fatia 6 (achado 1, importante), a `[0006-CA-14]` em dois testes do `EnvironmentPathTest.cpp` e a `[0006-CA-13]` num do `ToolPanelsTest.cpp`. Na CI, onde o teste do cache real é pulado, a etiqueta fazia o CA-14 parecer exercitado.
-
-  A [CONVENTIONS](CONVENTIONS.md) diz que leva a etiqueta "um teste que prova um critério", e o uso dela nos testes ligados deixou a dúvida. A correção da fatia 6 já seguiu o caminho certo: a etiqueta saiu, e um comentário diz a que critério cada caso serve.
-  - **A proposta:** a etiqueta `[NNNN-CA-xx]` vai só nos testes dos programas (ou dos arquivos, nos testes em Python) que o quadro "Testes" do plano lista para o critério, como o `muonline_real_cache_tests` no CA-14 da fatia 6; um teste que só ajuda o critério leva um comentário, sem a etiqueta. A regra vai para a seção "Testes" da CONVENTIONS e para o modelo do plano. Como a escada pede, a parte que uma máquina vê vira checagem: o CMake diz de que programa é cada arquivo de teste (`nexum_add_tests(... SOURCES ...)`), e a `docs` recusa, numa fatia concluída, a etiqueta de um critério num programa que o quadro do plano não cita para ele. A checagem vale a partir da fatia que a trouxer, porque os planos antigos não foram escritos com essa regra.
-- Prioridade sugerida: média
+### P-0054: as proporções da arrumação padrão escolhidas pela ferramenta, e não pela casca
+- Origem: revisão da fatia 6 (achado 4 do revisor, a outra metade), em 2026-12-20, levada à retrospectiva da fatia 6
+- Tipo: decisão
+- Evidência: a casca do `Engine/Authoring` decide as proporções da arrumação padrão: a esquerda com 0,32 da largura, que o dono aprovou na T27, e o Inspetor com um quinto da largura quando a esquerda está cortada. Hoje só o visualizador do MU usa a casca, e as proporções servem a ele. O revisor sugeriu que o módulo de cada ferramenta passe as proporções à casca quando outra ferramenta pedir outra arrumação. Mudar antes disso criaria uma escolha que ninguém usa ([regra de três](CONVENTIONS.md#regra-de-três)).
+- Prioridade sugerida: baixa (decidir no `/planejar` da primeira fatia com uma ferramenta que peça outra arrumação, provavelmente a visão 2D de depuração da parte 2 do M2)
 - Status: aberta
+- Registrada na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para o `/planejar` da primeira fatia com uma ferramenta que peça outra arrumação.
 
-### P-0051: os testes de memória com a placa rodam no Windows também com o Direct3D 12
-- Origem: escada de erros, na retrospectiva da fatia 6 (segunda ocorrência)
-- Tipo: teste
-- Evidência: duas vezes, a correção de um teste de memória com a placa só se provou na CI:
-  - na fatia 5 (`b0c8456` e `ccd5159`), o SDL pediu memória depois do aquecimento no macOS, e a primeira correção falhou de novo na CI;
-  - na fatia 6 (T26, `621226e`), o caso do monstro passou no Vulkan deste computador e pediu 48 bytes no Windows (Direct3D 12) e no macOS da CI. A sessão reproduziu a falha aqui com o Direct3D 12, escondendo o Vulkan com duas variáveis de ambiente, e a correção (`a2fe83f`) passou 5 vezes em 5 antes do envio.
-
-  O computador do dono desenha com o Vulkan, e o `verify` nunca roda esses testes com o Direct3D 12, que é o que a CI do Windows usa. O Metal do macOS não roda no Windows e continua só na CI.
-  - **A proposta:** os programas de teste de memória que usam a placa ganham, no Windows, uma segunda rodada no CTest com o Vulkan escondido, como faz o teste do `MuClient` que cai no Direct3D 12, para o `verify` pegar aqui o que hoje só a CI do Windows pega. É uma tarefa pequena da próxima fatia, provavelmente sem trava: muda o CMake das pastas de testes.
-- Prioridade sugerida: média
-- Status: aberta
+## Processadas
 
 ### P-0052: um comentário diz só o que o código faz, e quem muda um número procura o valor antigo
 - Origem: escada de erros, na retrospectiva da fatia 6 (segunda ocorrência)
@@ -187,23 +180,44 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   Uma máquina não sabe se um comentário diz a verdade, e a revisão pegou os quatro.
   - **A proposta:** na "Régua de qualidade" da [CONVENTIONS](CONVENTIONS.md), um comentário diz só o que o código faz hoje, e quem muda um número, um tamanho ou um comportamento procura o valor antigo no repositório inteiro (código, comentários, testes e páginas) antes do commit.
 - Prioridade sugerida: baixa
-- Status: aberta
+- Status: aceita na retrospectiva da fatia 6 (2026-12-20), com o dono escolhendo "Aceitar as quatro (Recomendado)", e aplicada nela.
+- Destino: a "Régua de qualidade" da [CONVENTIONS](CONVENTIONS.md).
 
-### P-0053: o visualizador mais leve antes do M4: o estado que toca numa classe própria e um ajudante para os textos
-- Origem: revisão da fatia 6 (achados 7 e 8 do revisor), em 2026-12-20, levada à retrospectiva da fatia 6
-- Tipo: decisão
-- Evidência: o cabeçalho do `ModelViewer` (`Games/MuOnline/Public/Mu/Viewer/ModelViewer.hpp`) tem 461 linhas, e a classe junta, além dos comandos, da câmera e do desenho, o estado que toca e a luz de cada tipo de figura. A [CONVENTIONS](CONVENTIONS.md) a usa como código de referência do quadro em 3D, e a "Régua de qualidade" recusa a classe com mais de uma responsabilidade. A P-0048 já tirou dela a abertura das figuras. O revisor sugeriu tirar o estado que toca para uma classe própria antes do M4, quando chegam os outros jogadores e os monstros do servidor. Nos textos do `Mu/Viewer`, o `CountOf` é igual no `CharacterFigure.cpp` e no `MonsterFigure.cpp`, o "um / vários" está em três lugares e a lista "a, b e c", em dois; a [regra de três](CONVENTIONS.md#regra-de-três) já pede uma função só para o "um / vários". O revisor sugeriu um ajudante de texto quando a área mudar de novo.
-- Prioridade sugerida: média (decidir no `/planejar` da próxima fatia que mexer no visualizador, e no máximo antes do M4)
-- Status: aberta
+### P-0051: os testes de memória com a placa rodam no Windows também com o Direct3D 12
+- Origem: escada de erros, na retrospectiva da fatia 6 (segunda ocorrência)
+- Tipo: teste
+- Evidência: duas vezes, a correção de um teste de memória com a placa só se provou na CI:
+  - na fatia 5 (`b0c8456` e `ccd5159`), o SDL pediu memória depois do aquecimento no macOS, e a primeira correção falhou de novo na CI;
+  - na fatia 6 (T26, `621226e`), o caso do monstro passou no Vulkan deste computador e pediu 48 bytes no Windows (Direct3D 12) e no macOS da CI. A sessão reproduziu a falha aqui com o Direct3D 12, escondendo o Vulkan com duas variáveis de ambiente, e a correção (`a2fe83f`) passou 5 vezes em 5 antes do envio.
 
-### P-0054: as proporções da arrumação padrão escolhidas pela ferramenta, e não pela casca
-- Origem: revisão da fatia 6 (achado 4 do revisor, a outra metade), em 2026-12-20, levada à retrospectiva da fatia 6
-- Tipo: decisão
-- Evidência: a casca do `Engine/Authoring` decide as proporções da arrumação padrão: a esquerda com 0,32 da largura, que o dono aprovou na T27, e o Inspetor com um quinto da largura quando a esquerda está cortada. Hoje só o visualizador do MU usa a casca, e as proporções servem a ele. O revisor sugeriu que o módulo de cada ferramenta passe as proporções à casca quando outra ferramenta pedir outra arrumação. Mudar antes disso criaria uma escolha que ninguém usa ([regra de três](CONVENTIONS.md#regra-de-três)).
-- Prioridade sugerida: baixa (decidir no `/planejar` da primeira fatia com uma ferramenta que peça outra arrumação, provavelmente a visão 2D de depuração da parte 2 do M2)
-- Status: aberta
+  O computador do dono desenha com o Vulkan, e o `verify` nunca roda esses testes com o Direct3D 12, que é o que a CI do Windows usa. O Metal do macOS não roda no Windows e continua só na CI.
+  - **A proposta:** os programas de teste de memória que usam a placa ganham, no Windows, uma segunda rodada no CTest com o Vulkan escondido, como faz o teste do `MuClient` que cai no Direct3D 12, para o `verify` pegar aqui o que hoje só a CI do Windows pega. É uma tarefa pequena da próxima fatia, provavelmente sem trava: muda o CMake das pastas de testes.
+- Prioridade sugerida: média
+- Status: aceita na retrospectiva da fatia 6 (2026-12-20), com o dono escolhendo "Aceitar as quatro (Recomendado)", para a fatia 7.
+- Destino: uma tarefa pequena da fatia 7. O plano dela diz quais programas de teste de memória usam a placa e como o Vulkan é escondido na segunda rodada.
 
-## Processadas
+### P-0050: a etiqueta de um critério só nos testes que o plano lista como prova dele
+- Origem: escada de erros, na retrospectiva da fatia 6 (segunda ocorrência)
+- Tipo: regra e trava (`scripts/checks/`)
+- Evidência: duas vezes, a etiqueta de um critério foi posta em testes que não o provam:
+  - na fatia 5 (achado M-7), a `[0005-CA-15]` em dois testes da ponte do desenho, quando a prova do critério era a cena de prova. O achado foi julgado "não procede", porque o projeto usava a etiqueta também nos testes "ligados" a um critério;
+  - na fatia 6 (achado 1, importante), a `[0006-CA-14]` em dois testes do `EnvironmentPathTest.cpp` e a `[0006-CA-13]` num do `ToolPanelsTest.cpp`. Na CI, onde o teste do cache real é pulado, a etiqueta fazia o CA-14 parecer exercitado.
+
+  A [CONVENTIONS](CONVENTIONS.md) diz que leva a etiqueta "um teste que prova um critério", e o uso dela nos testes ligados deixou a dúvida. A correção da fatia 6 já seguiu o caminho certo: a etiqueta saiu, e um comentário diz a que critério cada caso serve.
+  - **A proposta:** a etiqueta `[NNNN-CA-xx]` vai só nos testes dos programas (ou dos arquivos, nos testes em Python) que o quadro "Testes" do plano lista para o critério, como o `muonline_real_cache_tests` no CA-14 da fatia 6; um teste que só ajuda o critério leva um comentário, sem a etiqueta. A regra vai para a seção "Testes" da CONVENTIONS e para o modelo do plano. Como a escada pede, a parte que uma máquina vê vira checagem: o CMake diz de que programa é cada arquivo de teste (`nexum_add_tests(... SOURCES ...)`), e a `docs` recusa, numa fatia concluída, a etiqueta de um critério num programa que o quadro do plano não cita para ele. A checagem vale a partir da fatia que a trouxer, porque os planos antigos não foram escritos com essa regra.
+- Prioridade sugerida: média
+- Status: aceita na retrospectiva da fatia 6 (2026-12-20), com o dono escolhendo "Aceitar as quatro (Recomendado)". A regra foi aplicada na retrospectiva, e a checagem fica para a fatia 7.
+- Destino: a regra na seção "Testes" da [CONVENTIONS](CONVENTIONS.md) e no quadro "Testes" do modelo do plano (`templates/plan.md`), aplicada na retrospectiva; e a checagem, uma tarefa pequena da fatia 7, com a trava `scripts/checks/` aprovada junto com a spec dela.
+
+### P-0049: o PR da fatia fica em rascunho até a retrospectiva
+- Origem: retrospectiva da fatia 6 (2026-12-20), depois do merge do PR #21 feito antes dela
+- Tipo: trava (`.claude/skills/`, o hook do início da sessão e o teste dele em `tests/hooks/`)
+- Evidência: o `/fechar` da fatia 6 tirou o [PR #21](https://github.com/ecologycrw/nexum/pull/21) do rascunho para o teste do dono, como a skill manda. A ordem "o teste do dono, a retrospectiva e só depois o merge" estava no STATUS, no aviso do `/fechar` e no [WORKFLOW](WORKFLOW.md), mas não na página do PR, onde fica o botão do merge, e o hook do início da sessão diz só que o dono testa o PR e conta o resultado. Em 2026-12-20, o dono fez o squash merge (`e7fc9ca`) antes de contar o teste, por engano na ordem. A branch da fatia foi apagada no GitHub, e a retrospectiva rodou numa branch nova a partir da `main`, com um PR só de documentos. É a primeira ocorrência, mas a defesa é barata, e quem a garante é o GitHub: ele não deixa fazer o merge de um PR em rascunho.
+  - **A proposta:** o `/fechar` atualiza a descrição do PR e o deixa em rascunho, com a primeira linha dizendo que o merge vem depois da retrospectiva. A CI roda no rascunho, como desde a P-0019, e o dono testa nele. A `/retrospectiva`, depois do commit e do push, tira o PR do rascunho (`gh pr ready`) e avisa o dono que o merge está liberado, com os checks verdes. O hook do início da sessão passa a dizer, na etapa "fatia fechada", que o PR fica em rascunho até a retrospectiva.
+  - **O que muda:** o `/fechar`, a `/retrospectiva`, a frase do `/implementar` sobre quem tira o PR do rascunho, o hook do início da sessão e o teste dele, e duas frases do WORKFLOW. Cada edição numa trava pede a confirmação do dono.
+- Prioridade sugerida: média (vale já para o `/fechar` da próxima fatia)
+- Status: aceita na retrospectiva da fatia 6 (2026-12-20), com o dono escolhendo "Aceitar as quatro (Recomendado)", e aplicada nela.
+- Destino: o `/fechar` deixa o PR em rascunho, com a primeira linha da descrição dizendo que o merge vem depois da retrospectiva (`gh pr ready --undo`, se ele tiver saído do rascunho), e nunca o tira do rascunho; a `/retrospectiva`, depois do commit e do push, o tira (`gh pr ready`); o `/implementar` diz que o PR fica em rascunho até a retrospectiva; o hook do início da sessão diz, na etapa "fatia fechada", que o PR fica em rascunho até a retrospectiva, com o teste dele em `tests/hooks/`; e o [WORKFLOW](WORKFLOW.md) diz a ordem nova. Vale a partir do `/fechar` da fatia 7. O PR desta retrospectiva, que já é o último passo da fatia 6, foi aberto pronto para o dono.
 
 ### P-0048: a troca de modelos do visualizador numa classe própria
 - Origem: revisão da fatia 5 (achado M-6 do revisor), em 2026-12-15, levada à retrospectiva da fatia 5
