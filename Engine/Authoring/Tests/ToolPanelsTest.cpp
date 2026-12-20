@@ -340,7 +340,8 @@ TEST_CASE(
     CHECK(Click(fixture, overBottom) == EventUse::Shell);
 }
 
-TEST_CASE("[0006-CA-13] the panels of the lower left side go under those of the left side, as wide as them, "
+// The lower left side of slice 6 (T27), used by the arrangement of the scene of the shell (CA-13).
+TEST_CASE("the panels of the lower left side go under those of the left side, as wide as them, "
           "and take the whole left side when it has no other panels") {
     {
         ShellFixture fixture;

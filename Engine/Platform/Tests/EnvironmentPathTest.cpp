@@ -1,7 +1,7 @@
-// The path that an environment variable names (the plan of slice 6, CA-14): a test that reads a folder of the
-// computer of the developer, such as the real cache of a game, finds it so. CTest gives this program a
-// variable with the folder of the program and one with an empty value (ENVIRONMENT in Tests/CMakeLists.txt),
-// so the test runs through CTest.
+// The path that an environment variable names (slice 6, for the test of the real cache of CA-14): a test that
+// reads a folder of the computer of the developer, such as the real cache of a game, finds it so. CTest gives
+// this program a variable with the folder of the program and one with an empty value (ENVIRONMENT in
+// Tests/CMakeLists.txt), so the test runs through CTest. These cases prove the function, not the criterion.
 #include <doctest/doctest.h>
 
 #include <filesystem>
@@ -30,7 +30,7 @@ constexpr const char* kFolderVariable = "NEXUM_TEST_ENVIRONMENT_PATH";
 
 } // namespace
 
-TEST_CASE("[0006-CA-14] the path of an environment variable is its value, in UTF-8 on every system") {
+TEST_CASE("the path of an environment variable is its value, in UTF-8 on every system") {
     const std::optional<std::filesystem::path> path = EnvironmentPath(kFolderVariable);
     REQUIRE_MESSAGE(path.has_value(), kFolderVariable,
                     " comes from CTest (Tests/CMakeLists.txt): run the tests through CTest");
@@ -40,7 +40,7 @@ TEST_CASE("[0006-CA-14] the path of an environment variable is its value, in UTF
     CHECK(EnvironmentPath(kFolderVariable) == path);
 }
 
-TEST_CASE("[0006-CA-14] a variable that the program does not have, or whose value is empty, names no path") {
+TEST_CASE("a variable that the program does not have, or whose value is empty, names no path") {
     CHECK_FALSE(EnvironmentPath("NEXUM_TEST_ENVIRONMENT_NOT_GIVEN").has_value());
     // An empty path would name the current folder.
     CHECK_FALSE(EnvironmentPath("NEXUM_TEST_ENVIRONMENT_EMPTY").has_value());
