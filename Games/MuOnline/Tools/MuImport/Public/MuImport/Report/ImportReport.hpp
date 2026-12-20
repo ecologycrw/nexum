@@ -4,13 +4,14 @@
 // and of the import, and the whole report that the import writes in the cache (CacheFolder.hpp,
 // kImportReportName).
 //
-// Both show how many files were converted, were another content, were refused as the original game refuses
-// them, or failed, by extension and in all, and, for the import, how many were converted in it and how many
-// kept from the previous import; the counts of the models that the knowledge center measured, added up, each
-// with the number of files that have it (ModelCounts.hpp); and each refusal and failure, with its file and
-// its reason. The whole report also shows each warning with its file, the files that were not opened, by
-// extension, the entries of the installation that were not followed and the results of the previous import
-// that were removed. A kept file counts with what the index kept of it, its counts and messages included.
+// Both show how many files were converted, were checked, were another content, were refused as the original
+// game refuses them, or failed, by extension and in all, and, for the import, how many were converted in it
+// and how many kept from the previous import; the counts of the models that the knowledge center measured,
+// added up, each with the number of files that have it (ModelCounts.hpp); and each refusal and failure, with
+// its file and its reason. The whole report also shows each warning with its file, the files that were not
+// opened, by extension, the entries of the installation that were not followed and the results of the
+// previous import that were removed. A kept file counts with what the index kept of it, its counts and
+// messages included.
 //
 // The same import gives the same report, byte by byte: it has no time and no fingerprint of the installation,
 // never shows the folder of the installation, and ends each line with "\n" on every system.

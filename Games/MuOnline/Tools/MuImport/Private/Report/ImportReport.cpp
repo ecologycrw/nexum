@@ -78,6 +78,7 @@ void AddLine(std::string& text, std::string_view line) {
 // The files of each outcome.
 struct Outcomes {
     std::uint64_t converted = 0;
+    std::uint64_t checked = 0;
     std::uint64_t otherContent = 0;
     std::uint64_t refused = 0;
     std::uint64_t failed = 0;
@@ -86,6 +87,9 @@ struct Outcomes {
         switch (outcome) {
         case CacheOutcome::Converted:
             ++converted;
+            break;
+        case CacheOutcome::Checked:
+            ++checked;
             break;
         case CacheOutcome::OtherContent:
             ++otherContent;
@@ -100,8 +104,9 @@ struct Outcomes {
     }
 
     [[nodiscard]] std::string Text() const {
-        return Number(converted) + " converted, " + Number(otherContent) + " another content, " +
-               Number(refused) + " refused as the original game refuses them, " + Number(failed) + " failed";
+        return Number(converted) + " converted, " + Number(checked) + " checked, " + Number(otherContent) +
+               " another content, " + Number(refused) + " refused as the original game refuses them, " +
+               Number(failed) + " failed";
     }
 };
 

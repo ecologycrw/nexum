@@ -759,9 +759,9 @@ TEST_CASE("[0003-CA-11] the reading refuses a path that would leave its folder, 
 }
 
 TEST_CASE("[0003-CA-11] the reading refuses an outcome or a result outside the rules, with the reason") {
-    CHECK(Refusal(Patched(kOutcome0At, {0x05})) == "entry 0 has the outcome 5, which is unknown");
+    CHECK(Refusal(Patched(kOutcome0At, {0x06})) == "entry 0 has the outcome 6, which is unknown");
     CHECK(Refusal(Patched(kOutcome0At, {0x00})) == "entry 0 has the outcome 0, which is unknown");
-    CHECK(Refusal(Patched(kKind0At, {0x03})) == "entry 0 has the result kind 3, which is unknown");
+    CHECK(Refusal(Patched(kKind0At, {0x04})) == "entry 0 has the result kind 4, which is unknown");
     CHECK(Refusal(Patched(kKind0At, {0x00})) == "entry 0 is converted, but has no result");
     CHECK(Refusal(Patched(kOutcome0At, {0x04})) == "entry 0 is not converted, but has a result");
     CHECK(Refusal(Patched(kKind1At, {0x01})) == "entry 1 is not converted, but has a result");
@@ -906,4 +906,112 @@ TEST_CASE("[0003-CA-11] the writing refuses an index larger than 64 MiB before i
     index.entries[0].counts.assign(65'535, CacheCount{.name = std::string(255, 'c'), .value = 0});
     index.entries[0].messages.assign(12'288, std::string(4096, 'm'));
     CHECK(WriteRefusal(index) == "the index has 67657546 bytes, more than 67108864");
+}
+
+// Since slice 7 (CA-04), the outcome "checked" and the result "height field" of its plan ("Os valores novos
+// do índice do cache"), in the same format version: the bytes of each, the values above them refused, and the
+// small index of slice 3 read the same. The terms check frees the binary byte of SmallIndexBytes by its line
+// (scripts/checks/terms_exceptions.txt), so the names that only these tests use are here, after it.
+
+namespace {
+
+// Where the outcome of entry 1 of SmallIndexBytes is, just before its kind.
+constexpr std::size_t kOutcome1At = 174;
+
+} // namespace
+
+TEST_CASE(
+    "[0007-CA-04] the small index of slice 3 still reads the same, byte by byte, in the format version 1") {
+    CHECK(nexum::assets::kCacheIndexFormatVersion == 1);
+    const auto read = ParseCacheIndex(SmallIndexBytes());
+    REQUIRE(read.has_value());
+    CHECK(*read == SmallIndex());
+    const auto again = WriteCacheIndex(*read);
+    REQUIRE(again.has_value());
+    CHECK(again->size() == kSmallIndexSize);
+    CHECK(*again == SmallIndexBytes());
+}
+
+TEST_CASE("[0007-CA-04] the outcome 5 is checked, an entry without a result, in the byte of the outcome") {
+    // Entry 1, another content, becomes checked: only the byte of its outcome changes.
+    CacheIndex checked = SmallIndex();
+    checked.entries[1].outcome = CacheOutcome::Checked;
+    const Bytes bytes = Patched(kOutcome1At, {0x05});
+    const auto written = WriteCacheIndex(checked);
+    REQUIRE(written.has_value());
+    CHECK(*written == bytes);
+    const auto read = ParseCacheIndex(bytes);
+    REQUIRE(read.has_value());
+    CHECK(*read == checked);
+}
+
+TEST_CASE("[0007-CA-04] the result kind 3 is a height field, in the byte of the kind") {
+    // Entry 0, converted into a model, becomes converted into a height field: only the byte of its kind
+    // changes.
+    CacheIndex height = SmallIndex();
+    height.entries[0].resultKind = CacheResultKind::HeightField;
+    const Bytes bytes = Patched(kKind0At, {0x03});
+    const auto written = WriteCacheIndex(height);
+    REQUIRE(written.has_value());
+    CHECK(*written == bytes);
+    const auto read = ParseCacheIndex(bytes);
+    REQUIRE(read.has_value());
+    CHECK(*read == height);
+}
+
+TEST_CASE("[0007-CA-04] a checked entry and a height field keep their counts and messages on the way back") {
+    CacheIndex index;
+    index.conversionVersion = 2;
+    CacheEntry table = Entry("data/gate", 7'168, CacheOutcome::Checked);
+    table.sourceHash = Sha256Of("abc");
+    table.counts = {CacheCount{.name = "checksum", .value = 0xFFFF'FFFFU},
+                    CacheCount{.name = "records", .value = 512}};
+    table.messages = {"the size differs from the profile"};
+    CacheEntry height = WithResult(Entry("maps/1/heights", 66'620, CacheOutcome::Converted),
+                                   CacheResultKind::HeightField, "heights/maps/1/heights.nxheight", 262'196);
+    height.counts = {CacheCount{.name = "bits", .value = 8}};
+    index.entries = {table, height};
+    CheckWayBack(index);
+}
+
+TEST_CASE(
+    "[0007-CA-04] the reading refuses the values above the new ones, and a checked entry with a result, "
+    "with the reason") {
+    CHECK(Refusal(Patched(kOutcome0At, {0x06})) == "entry 0 has the outcome 6, which is unknown");
+    CHECK(Refusal(Patched(kOutcome1At, {0x06})) == "entry 1 has the outcome 6, which is unknown");
+    CHECK(Refusal(Patched(kOutcome0At, {0xFF})) == "entry 0 has the outcome 255, which is unknown");
+    CHECK(Refusal(Patched(kKind0At, {0x04})) == "entry 0 has the result kind 4, which is unknown");
+    CHECK(Refusal(Patched(kKind0At, {0xFF})) == "entry 0 has the result kind 255, which is unknown");
+    // Entry 0, converted into a model, becomes checked with its model.
+    CHECK(Refusal(Patched(kOutcome0At, {0x05})) == "entry 0 is not converted, but has a result");
+    // Entry 1, another content, becomes checked with a height field.
+    CHECK(Refusal(Patched(kOutcome1At, {0x05, 0x03})) == "entry 1 is not converted, but has a result");
+    // Entry 1 becomes checked, with a result size or a result path.
+    CHECK(Refusal(Patched(kOutcome1At, {0x05, 0x00, 0x00, 0x00, 0x01})) ==
+          "entry 1 has no result, but has a result size of 1");
+    CHECK(Refusal(Replaced(kOutcome1At, 4, {0x05, 0x00, 0x01, 0x00, 'x'})) ==
+          "entry 1 has no result, but has a result path");
+}
+
+TEST_CASE(
+    "[0007-CA-04] the writing refuses the values above the new ones, and a checked entry with a result, "
+    "with the reason") {
+    CacheIndex index = SmallIndex();
+    index.entries[1].outcome = static_cast<CacheOutcome>(6);
+    CHECK(WriteRefusal(index) == "entry 1 has the outcome 6, which is unknown");
+    index = SmallIndex();
+    index.entries[2].resultKind = static_cast<CacheResultKind>(4);
+    CHECK(WriteRefusal(index) == "entry 2 has the result kind 4, which is unknown");
+    index = SmallIndex();
+    index.entries[0].outcome = CacheOutcome::Checked;
+    CHECK(WriteRefusal(index) == "entry 0 is not converted, but has a result");
+    index = SmallIndex();
+    index.entries[1].outcome = CacheOutcome::Checked;
+    index.entries[1].resultKind = CacheResultKind::HeightField;
+    index.entries[1].result = "heights/b/old.nxheight";
+    CHECK(WriteRefusal(index) == "entry 1 is not converted, but has a result");
+    index = SmallIndex();
+    index.entries[1].outcome = CacheOutcome::Checked;
+    index.entries[1].resultSize = 5;
+    CHECK(WriteRefusal(index) == "entry 1 has no result, but has a result size of 5");
 }

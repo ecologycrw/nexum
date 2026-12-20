@@ -83,7 +83,7 @@ Tudo em little-endian. Os `float` têm 32 bits e são números finitos. Um **tex
 | contagens | a quantidade (2) e, para cada uma, o nome (texto curto) e o valor (8) |
 | mensagens | a quantidade (2) e cada mensagem (texto longo), na ordem em que apareceram |
 
-- **As situações** (`CacheOutcome`): `1` convertido, `2` outro conteúdo (o arquivo não tem o que o nome diz), `3` recusado por uma regra (o jogo a usa para o que o original também recusa) e `4` falhou. **Os tipos do resultado:** `0` nenhum, `1` modelo e `2` textura. Só uma entrada convertida tem resultado, e sempre tem.
+- **As situações** (`CacheOutcome`): `1` convertido, `2` outro conteúdo (o arquivo não tem o que o nome diz), `3` recusado por uma regra (o jogo a usa para o que o original também recusa), `4` falhou e `5` conferido (o arquivo foi lido e conferido, e só a entrada fica no cache). **Os tipos do resultado:** `0` nenhum, `1` modelo, `2` textura e `3` altura. Só uma entrada convertida tem resultado, e sempre tem. A situação `5` e o tipo `3` chegaram na fatia 7 sem mudar a disposição dos bytes, então a versão do formato continua `1`; um valor acima deles é recusado.
 - **A ordem:** as entradas seguem os bytes do caminho da fonte, cada fonte uma vez, e dois resultados nunca têm o mesmo caminho. As contagens seguem os bytes do nome, cada nome uma vez.
 - **Os caminhos** (`CheckCachePath`) são relativos, com `/`. São recusados o caminho vazio e os que têm `\`, `:` ou uma parte vazia, `.` ou `..`: um caminho do índice nunca sai da pasta a que se refere. As ferramentas conferem os nomes do cache com essa mesma função antes de gravar.
 - **O limite:** um índice tem no máximo 64 MiB (`kLargestCacheIndex`). A leitura confere isso primeiro, e a escrita também.

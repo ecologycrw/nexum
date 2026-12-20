@@ -85,7 +85,7 @@ A saída nunca mostra a pasta da instalação: os caminhos são sempre relativos
 
 ### O relatório
 
-O `check` e o `import` mostram um resumo no terminal, e o `import` grava o relatório completo em `import-report.txt`, no cache (`Report/ImportReport.hpp`). Ele mostra, por extensão e no total, quantos arquivos foram convertidos, reaproveitados, eram outro conteúdo, foram recusados como no original ou falharam; cada recusa, falha e aviso com o arquivo, inclusive os dos reaproveitados; os arquivos não abertos, por extensão; e as contagens que a central mediu nos arquivos reais, que cada modelo guarda no índice (`Convert/ModelCounts.hpp`). A mesma importação dá o mesmo relatório, byte a byte: ele não tem hora nem a impressão da instalação.
+O `check` e o `import` mostram um resumo no terminal, e o `import` grava o relatório completo em `import-report.txt`, no cache (`Report/ImportReport.hpp`). Ele mostra, por extensão e no total, quantos arquivos foram convertidos, reaproveitados, conferidos, eram outro conteúdo, foram recusados como no original ou falharam; cada recusa, falha e aviso com o arquivo, inclusive os dos reaproveitados; os arquivos não abertos, por extensão; e as contagens que a central mediu nos arquivos reais, que cada modelo guarda no índice (`Convert/ModelCounts.hpp`). A mesma importação dá o mesmo relatório, byte a byte: ele não tem hora nem a impressão da instalação.
 
 **Recusado como no original** são só os casos que, segundo a central, o jogo original também recusa: o `.OZJ` sem um JPEG depois dos 24 bytes, a imagem acima do limite dos lados e o `.OZT` que não tem 32 bits por pixel. Qualquer outra recusa é uma falha.
 

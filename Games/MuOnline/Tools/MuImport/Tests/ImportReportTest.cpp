@@ -47,8 +47,8 @@ using nexum::assets::CacheResultKind;
 
 // An installation with a file of each outcome, in the order of the listing: a texture refused as the original
 // game refuses it, kept from the previous import; a texture; a model that failed, with a warning before its
-// reason; a model with a warning; another content; and a model kept from the previous import, with a warning
-// and a count that this Nexum does not give.
+// reason; a model with a warning; another content; a model kept from the previous import, with a warning and
+// a count that this Nexum does not give; and a sound that was checked.
 [[nodiscard]] InstallationCheck CheckOfEveryOutcome() {
     InstallationCheck check;
     check.entries = {
@@ -70,6 +70,7 @@ using nexum::assets::CacheResultKind;
                    {"models of version 0x0A", 1},
                    {"triangles, the discarded ones included", 5}},
                   {"a warning kept in the index"}),
+        Entry("Sound/Step.wav", CacheOutcome::Checked, {}, {}),
     };
     check.notOpened = {{"", 1}, {"mp3", 2}, {"txt", 1}};
     check.notFollowed = {"Linked"};
@@ -84,10 +85,16 @@ using nexum::assets::CacheResultKind;
 
 constexpr std::string_view kOutcomes =
     "Outcomes, by extension:\n"
-    "  bmd: 2 converted, 1 another content, 0 refused as the original game refuses them, 1 failed\n"
-    "  ozj: 0 converted, 0 another content, 1 refused as the original game refuses them, 0 failed\n"
-    "  ozt: 1 converted, 0 another content, 0 refused as the original game refuses them, 0 failed\n"
-    "  in all: 3 converted, 1 another content, 1 refused as the original game refuses them, 1 failed\n";
+    "  bmd: 2 converted, 0 checked, 1 another content, 0 refused as the original game refuses them, 1 "
+    "failed\n"
+    "  ozj: 0 converted, 0 checked, 0 another content, 1 refused as the original game refuses them, 0 "
+    "failed\n"
+    "  ozt: 1 converted, 0 checked, 0 another content, 0 refused as the original game refuses them, 0 "
+    "failed\n"
+    "  wav: 0 converted, 1 checked, 0 another content, 0 refused as the original game refuses them, 0 "
+    "failed\n"
+    "  in all: 3 converted, 1 checked, 1 another content, 1 refused as the original game refuses them, 1 "
+    "failed\n";
 
 constexpr std::string_view kKept = "  converted in this import: 2\n"
                                    "  kept from the previous import, without converting them again: 2\n"
@@ -134,7 +141,7 @@ TEST_CASE(
     "files included") {
     const std::string expected = Joined({
         "The report of muimport import, with the conversion version 1\n"
-        "6 files opened, 4 not opened, 1 links and other entries not followed\n",
+        "7 files opened, 4 not opened, 1 links and other entries not followed\n",
         kOutcomes,
         kKept,
         kCounts,
@@ -162,7 +169,7 @@ TEST_CASE(
 TEST_CASE("[0003-CA-12] the summary of an import shows the outcomes, the kept files, the counts and each "
           "refusal and failure") {
     const std::string expected = Joined({
-        "muimport import: 6 files opened, 4 not opened, 1 links and other entries not followed\n",
+        "muimport import: 7 files opened, 4 not opened, 1 links and other entries not followed\n",
         kOutcomes,
         kKept,
         kCounts,
@@ -176,7 +183,7 @@ TEST_CASE("[0003-CA-12] the summary of an import shows the outcomes, the kept fi
 TEST_CASE("[0003-CA-12] the summary of a check shows the same, without kept files, and the size the cache "
           "would have") {
     const std::string expected = Joined({
-        "muimport check: 6 files opened, 4 not opened, 1 links and other entries not followed\n",
+        "muimport check: 7 files opened, 4 not opened, 1 links and other entries not followed\n",
         kOutcomes,
         kCounts,
         kEnded,
@@ -191,8 +198,8 @@ TEST_CASE("[0003-CA-12] the report of an import without files says none in each 
     CHECK(report.starts_with("The report of muimport import, with the conversion version 1\n"
                              "0 files opened, 0 not opened, 0 links and other entries not followed\n"
                              "Outcomes, by extension:\n"
-                             "  in all: 0 converted, 0 another content, 0 refused as the original game "
-                             "refuses them, 0 failed\n"
+                             "  in all: 0 converted, 0 checked, 0 another content, 0 refused as the original "
+                             "game refuses them, 0 failed\n"
                              "  converted in this import: 0\n"
                              "  kept from the previous import, without converting them again: 0\n"
                              "  results of the previous import removed: 0\n"
