@@ -1,6 +1,7 @@
 // The puppet of the proof scene of the model viewer (ViewerCapture.hpp): a model and three textures of the
 // Nexum's own, made in the code and kept in memory in the files of the cache, so the capture loads them
-// through the VFS, the workers and the loader, as it loads a model of the cache.
+// through the VFS, the workers and the loader, as it loads a model of the cache. Since slice 6, the same
+// puppet also comes in parts: a skeleton without meshes and three parts, each one mesh of the puppet.
 
 #include <array>
 #include <cmath>
@@ -16,7 +17,10 @@
 
 #include "Mu/Assets/CacheNames.hpp"
 #include "Mu/Assets/MaterialTags.hpp"
+#include "Mu/Characters/CharactersData.hpp"
+#include "Mu/Viewer/ModelViewer.hpp"
 #include "Mu/Viewer/ViewerCapture.hpp"
+#include "Nexum/Animation/FrameAdvance.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Texture.hpp"
 #include "Nexum/Core/Assert.hpp"
@@ -32,6 +36,9 @@ using Bytes = std::vector<std::byte>;
 
 namespace {
 
+// The folder of the textures of the puppet, by its name, as the data of the characters take it, and by its
+// path in the cache, as mu::assets::TextureFolderPathOf gives it.
+constexpr std::string_view kTextureFolderName = "proof";
 constexpr std::string_view kTextureFolder = "textures/proof";
 
 // The names of the textures, as a model of the cache keeps them.
@@ -176,26 +183,32 @@ void AddFace(nexum::assets::ModelMesh& mesh, const BoxFace& face, const core::Ve
     return mesh;
 }
 
-// The clip that raises the arm: the body and the hand keep their place, and the arm turns at the shoulder.
-[[nodiscard]] nexum::assets::ModelClip RaiseTheArm() {
+// The first `keys` keys of the clip that raises the arm: the body and the hand keep their place, and the arm
+// turns at the shoulder. Its first key alone holds the arm hanging down.
+[[nodiscard]] nexum::assets::ModelClip ArmClip(std::uint16_t keys) {
     nexum::assets::ModelClip clip;
-    clip.keyCount = kKeyCount;
+    clip.keyCount = keys;
     const auto addKey = [&clip](const core::Vec3& position, const core::Vec3& euler) {
         clip.positions.push_back(position);
         clip.rotations.push_back(core::RotationFromEuler(euler));
         clip.eulerAngles.push_back(euler);
     };
     // The keys of each bone, one bone after the other (nexum::assets::ModelClip).
-    for (std::uint16_t key = 0; key < kKeyCount; ++key) {
+    for (std::uint16_t key = 0; key < keys; ++key) {
         addKey(core::Vec3{0.0F, 0.0F, 0.0F}, core::Vec3{0.0F, 0.0F, 0.0F});
     }
-    for (std::uint16_t key = 0; key < kKeyCount; ++key) {
+    for (std::uint16_t key = 0; key < keys; ++key) {
         addKey(kShoulder, core::Vec3{0.0F, kArmTurnPerKey * static_cast<float>(key), 0.0F});
     }
-    for (std::uint16_t key = 0; key < kKeyCount; ++key) {
+    for (std::uint16_t key = 0; key < keys; ++key) {
         addKey(core::Vec3{0.0F, 0.0F, -kArmLength}, core::Vec3{0.0F, 0.0F, 0.0F});
     }
     return clip;
+}
+
+// The clip of the puppet, of 4 keys, that raises the arm.
+[[nodiscard]] nexum::assets::ModelClip RaiseTheArm() {
+    return ArmClip(kKeyCount);
 }
 
 [[nodiscard]] core::Sha256Digest SourceOf(std::string_view name) {
@@ -222,6 +235,38 @@ void AddFace(nexum::assets::ModelMesh& mesh, const BoxFace& face, const core::Ve
     model.meshes = {Box(kBodyMaterial, kBodyCenter, kBodyHalf, kBodyBone, TextureSquare{}, TextureSquare{}),
                     Box(kArmMaterial, kArmCenter, kArmHalf, kArmBone, armBack, armFront), std::move(glow)};
     return model;
+}
+
+// The skeleton of the puppet in parts: the bones and the clip of the puppet, without materials and meshes.
+[[nodiscard]] nexum::assets::Model PuppetBones() {
+    nexum::assets::Model model = Puppet();
+    model.source = SourceOf(kProofBonesName);
+    model.materials.clear();
+    model.meshes.clear();
+    return model;
+}
+
+// The parts of the puppet, in the order of kProofPartNames: each is one mesh of the puppet, in its order,
+// with the material it uses, the bones of the puppet, and a clip of 1 key with the arm hanging down, a pose
+// that no frame of the capture has, so a part drawn with its own pose would show.
+[[nodiscard]] std::vector<nexum::assets::Model> PuppetParts() {
+    const nexum::assets::Model whole = Puppet();
+    NEXUM_ASSERT(whole.meshes.size() == kProofPartNames.size());
+    std::vector<nexum::assets::Model> parts;
+    parts.reserve(whole.meshes.size());
+    for (std::size_t index = 0; index < whole.meshes.size(); ++index) {
+        nexum::assets::Model part;
+        part.conversionVersion = whole.conversionVersion;
+        part.source = SourceOf(kProofPartNames[index]);
+        part.bones = whole.bones;
+        part.clips = {ArmClip(1)};
+        nexum::assets::ModelMesh mesh = whole.meshes[index];
+        part.materials = {whole.materials[mesh.material]};
+        mesh.material = 0;
+        part.meshes = {std::move(mesh)};
+        parts.push_back(std::move(part));
+    }
+    return parts;
 }
 
 // Whether the texel is on the letter F, drawn from column 5 to 11 and from row 3 to 12: its stem, its top bar
@@ -332,17 +377,22 @@ private:
     std::vector<std::string> m_names;
 };
 
-} // namespace
-
-core::Result<CaptureSource> ProofSceneSource() {
-    std::vector<MemorySource::File> files;
-    auto model = nexum::assets::WriteModel(Puppet());
-    if (!model) {
-        return core::MakeError("could not write the puppet of the proof scene: " + model.error().message);
+// Adds the file of the model `model`, named `name` as --model takes it, where the viewer looks for it, by the
+// rule of the cache. `what` names the model for the reason of a refusal.
+[[nodiscard]] core::Result<void> AddModelFile(std::vector<MemorySource::File>& files, std::string_view name,
+                                              const nexum::assets::Model& model, std::string_view what) {
+    auto bytes = nexum::assets::WriteModel(model);
+    if (!bytes) {
+        return core::MakeError("could not write " + std::string(what) +
+                               " of the proof scene: " + bytes.error().message);
     }
-    // Where the viewer looks for it, by the rule of the cache.
-    files.push_back(
-        MemorySource::File{.name = assets::ModelCacheName(kProofPuppetName), .bytes = std::move(*model)});
+    files.push_back(MemorySource::File{.name = assets::ModelCacheName(name), .bytes = std::move(*bytes)});
+    return {};
+}
+
+// Adds the files of the three textures of the puppet, in its folder, where the viewer looks for them, by the
+// rule of the cache.
+[[nodiscard]] core::Result<void> AddTextureFiles(std::vector<MemorySource::File>& files) {
     struct TextureFile {
         std::string_view name;
         core::Image image;
@@ -358,17 +408,100 @@ core::Result<CaptureSource> ProofSceneSource() {
             return core::MakeError("could not write the texture " + std::string(texture.name) +
                                    " of the proof scene: " + bytes.error().message);
         }
-        // Where the viewer looks for it, by the rule of the cache.
         files.push_back(MemorySource::File{.name = assets::TexturePathIn(kTextureFolder, texture.name),
                                            .bytes = std::move(*bytes)});
     }
-    CaptureSource source{.vfs = std::make_unique<nexum::assets::Vfs>(),
-                         .name = std::string(kProofPuppetName),
-                         .textureFolders = {std::string(kTextureFolder)}};
-    if (auto mounted = source.vfs->Mount(std::make_unique<MemorySource>(std::move(files)), 0); !mounted) {
+    return {};
+}
+
+// A VFS with the files, in memory.
+[[nodiscard]] core::Result<std::unique_ptr<nexum::assets::Vfs>>
+MountFiles(std::vector<MemorySource::File> files) {
+    auto vfs = std::make_unique<nexum::assets::Vfs>();
+    if (auto mounted = vfs->Mount(std::make_unique<MemorySource>(std::move(files)), 0); !mounted) {
         return core::MakeError("could not mount the proof scene: " + mounted.error().message);
     }
-    return source;
+    return vfs;
+}
+
+// The data of the characters that make the parts of the puppet the body of a monster over its skeleton
+// (PartsSource::data). Every state of the body plays the clip of the puppet, its action 0, at the speed and
+// with the end that the viewer chooses by hand when it starts (kStartSpeedSteps, and Repeat), so the puppet
+// in parts moves as the whole puppet does.
+[[nodiscard]] characters::CharactersData PartsData() {
+    characters::CharactersData data;
+    data.player = characters::ModelInFolder{.model = std::string(kProofBonesName),
+                                            .textures = std::string(kTextureFolderName)};
+    const characters::ActionTiming timing{.speed = static_cast<float>(kStartSpeedSteps) * kSpeedStep,
+                                          .end = nexum::animation::ClipEnd::Repeat};
+    const std::string source = "the proof scene of the parts, CA-07 of slice 6";
+    data.playerActions.push_back(characters::PlayerAction{
+        .action = 0, .timing = timing, .bonus = characters::SpeedBonus::None, .source = source});
+    // The class of the body, whose speeds of the walk and of the run it takes.
+    characters::CharacterClass bodyClass;
+    bodyClass.id = "proof-puppet";
+    bodyClass.walkSpeed = timing.speed;
+    bodyClass.runSpeed = timing.speed;
+    bodyClass.source = source;
+    data.classes.push_back(std::move(bodyClass));
+    characters::MonsterBody body;
+    for (const std::string_view part : kProofPartNames) {
+        body.parts.emplace_back(part);
+    }
+    body.textures = std::string(kTextureFolderName);
+    characters::Monster monster;
+    monster.number = 1;
+    monster.name = std::string(kProofPartsName);
+    monster.figure = std::move(body);
+    // The light of a loose model: the floor of the viewer plus the light of the look level 0, and, without a
+    // glow mesh, the strength of the glow 1.
+    monster.lookLevel = 0;
+    monster.source = source;
+    data.monsters.push_back(std::move(monster));
+    return data;
+}
+
+} // namespace
+
+core::Result<CaptureSource> ProofSceneSource() {
+    std::vector<MemorySource::File> files;
+    if (auto added = AddModelFile(files, kProofPuppetName, Puppet(), "the puppet"); !added) {
+        return tl::unexpected(added.error());
+    }
+    if (auto added = AddTextureFiles(files); !added) {
+        return tl::unexpected(added.error());
+    }
+    auto vfs = MountFiles(std::move(files));
+    if (!vfs) {
+        return tl::unexpected(vfs.error());
+    }
+    return CaptureSource{.vfs = std::move(*vfs),
+                         .name = std::string(kProofPuppetName),
+                         .textureFolders = {std::string(kTextureFolder)}};
+}
+
+core::Result<PartsSource> ProofScenePartsSource() {
+    std::vector<MemorySource::File> files;
+    if (auto added = AddModelFile(files, kProofBonesName, PuppetBones(), "the skeleton of the puppet");
+        !added) {
+        return tl::unexpected(added.error());
+    }
+    const std::vector<nexum::assets::Model> parts = PuppetParts();
+    for (std::size_t part = 0; part < parts.size(); ++part) {
+        if (auto added = AddModelFile(files, kProofPartNames[part], parts[part],
+                                      "the part " + std::string(kProofPartNames[part]));
+            !added) {
+            return tl::unexpected(added.error());
+        }
+    }
+    if (auto added = AddTextureFiles(files); !added) {
+        return tl::unexpected(added.error());
+    }
+    auto vfs = MountFiles(std::move(files));
+    if (!vfs) {
+        return tl::unexpected(vfs.error());
+    }
+    return PartsSource{.vfs = std::move(*vfs), .data = PartsData(), .monster = 0};
 }
 
 } // namespace mu::viewer

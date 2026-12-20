@@ -37,6 +37,7 @@ using nexum::render::OverlayCommand;
 using nexum::render::OverlayIndex;
 using nexum::render::OverlayList;
 using nexum::render::OverlayVertex;
+using nexum::render::PassStats;
 using nexum::render::PreferredBackends;
 using nexum::render::SceneList;
 using nexum::render::TargetSize;
@@ -317,9 +318,12 @@ TEST_CASE(
     AddQuad(overlay, quad, second, kWholeTarget);
     REQUIRE(setup.target.DrawScene(SceneList(kBlack), setup.meshes, setup.textures, overlay).has_value());
 
-    // The scene has no meshes: everything counted is the overlay's.
+    // The scene has no meshes: everything counted is in the part of the overlay.
     const FrameStats expected =
-        kFrameStatsEnabled ? FrameStats{.samplers = 2, .draws = 3, .triangles = 6, .pipelineChanges = 1}
-                           : FrameStats{};
+        kFrameStatsEnabled
+            ? FrameStats{.scene = PassStats{},
+                         .overlay =
+                             PassStats{.samplers = 2, .draws = 3, .triangles = 6, .pipelineChanges = 1}}
+            : FrameStats{};
     CHECK(setup.target.LastFrameStats() == expected);
 }

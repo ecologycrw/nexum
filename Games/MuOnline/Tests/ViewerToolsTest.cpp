@@ -2,10 +2,13 @@
 // authoring tools over the screen of the viewer, with the Inspector and the panels Models, Animations and
 // Controls, and each event given to the shell first, and to the viewer only when the shell lets it through;
 // and the model framed in the center that the panels leave free (CA-15, the decision of the owner in T24).
-// The viewer of the tests (ViewerSetup.hpp) reads the cache of the tests of the viewer (ViewerTestCache.hpp)
-// from memory and shows its model test/model; the shell draws into a target of the size of the scene of proof
-// of the slice, in the default arrangement. Each event is followed by a frame, the tools first and then the
-// viewer, as MuClient runs them, because ImGui takes the events at the start of its next frame.
+// Since slice 6, also the panels Characters and Monsters, with the data of the characters or why there are
+// none (CA-08); the tests of slice 5 run with the data of the tests (ViewerTestCache.hpp), as the window
+// always has the panels (CA-13 of slice 6). The viewer of the tests (ViewerSetup.hpp) reads the cache of the
+// tests of the viewer (ViewerTestCache.hpp) from memory and shows its model test/model; the shell draws into
+// a target of the size of the scene of proof of the slice, in the default arrangement. Each event is followed
+// by a frame, the tools first and then the viewer, as MuClient runs them, because ImGui takes the events at
+// the start of its next frame.
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -19,10 +22,15 @@
 #include <utility>
 #include <vector>
 
+#include "Mu/Characters/CharactersData.hpp"
+#include "Mu/Viewer/CharactersPanel.hpp"
+#include "Mu/Viewer/FigureOpening.hpp"
 #include "Mu/Viewer/ModelList.hpp"
 #include "Mu/Viewer/ModelViewer.hpp"
+#include "Mu/Viewer/MonstersPanel.hpp"
 #include "Mu/Viewer/ViewerTools.hpp"
 #include "Nexum/Animation/FrameAdvance.hpp"
+#include "Nexum/Authoring/Selection.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Platform/Application.hpp"
@@ -52,10 +60,10 @@ using viewer_shell::PointerAt;
 
 using Setup = viewer_setup::Setup<MemoryLogSink>;
 
-// The size of the scene of proof of the slice. In its default arrangement, the left side takes a fifth of the
-// width, with Models and Animations, the right side another fifth, with the Inspector, and the bottom a third
-// of the height under the menu, with Controls: the middle of the scene stays free, and the pointer there
-// reaches the viewer.
+// The size of the scene of proof of slice 5. In its default arrangement, the left side takes 0.32 of the
+// width, with Models, Characters and Monsters in tabs and Animations under them, the right side a fifth, with
+// the Inspector, and the bottom a third of the height under the menu, with Controls: the middle of the scene
+// stays free, and the pointer there reaches the viewer.
 constexpr platform::PixelSize kTarget{.width = 1024, .height = 768};
 constexpr core::Vec2 kOverScene{512.0F, 260.0F};
 constexpr core::Vec2 kOverInspector{920.0F, 400.0F};
@@ -98,16 +106,21 @@ constexpr core::Vec2 kDragMotion{30.0F, 0.0F};
     return event;
 }
 
-// The viewer of the tests with the cache of the tests of the viewer, and its tools.
+// The viewer of the tests with the cache of the tests of the viewer, and its tools, with the data of the
+// characters `data`, or why there are none: by default, the data of the tests.
 struct ToolsFixture {
+    // The panels point to the data, so they go last.
+    core::Result<mu::characters::CharactersData> characters;
     std::unique_ptr<Setup> setup;
     // The tools point to the viewer and give their textures back to its store, so they go first.
     std::unique_ptr<ViewerTools> tools;
 
-    ToolsFixture()
-        : setup(viewer_setup::MakeSetupOf<MemoryLogSink>(TestCacheFiles(), std::chrono::milliseconds{0}, {})),
-          tools(std::make_unique<ViewerTools>(*setup->viewer, *setup->workers, &setup->vfs, setup->textures,
-                                              setup->log)) {}
+    explicit ToolsFixture(
+        core::Result<mu::characters::CharactersData> data = viewer_test_cache::TestCharactersData())
+        : characters(std::move(data)),
+          setup(viewer_setup::MakeSetupOf<MemoryLogSink>(TestCacheFiles(), std::chrono::milliseconds{0}, {})),
+          tools(std::make_unique<ViewerTools>(*setup->viewer, *setup->workers, &setup->vfs, characters,
+                                              setup->textures, setup->log)) {}
 
     [[nodiscard]] mu::viewer::ModelViewer& Viewer() const { return *setup->viewer; }
 
@@ -177,11 +190,13 @@ struct ToolsFixture {
 
 } // namespace
 
-TEST_CASE("the tools of the viewer open the Inspector and the panels Models, Animations and Controls, draw "
-          "over the scene and give their textures back to the store") {
+TEST_CASE(
+    "the tools of the viewer open the Inspector and the panels Models, Characters, Monsters, Animations "
+    "and Controls, draw over the scene and give their textures back to the store") {
     ToolsFixture fixture;
     fixture.ShowTheModel();
-    for (const std::string_view panel : {"Inspector", "Models", "Animations", "Controls"}) {
+    for (const std::string_view panel :
+         {"Inspector", "Models", "Characters", "Monsters", "Animations", "Controls"}) {
         CAPTURE(panel);
         CHECK(fixture.tools->Shell().IsPanelOpen(panel));
     }
@@ -202,6 +217,56 @@ TEST_CASE("the tools of the viewer open the Inspector and the panels Models, Ani
     REQUIRE(shown != nullptr);
     REQUIRE_FALSE(shown->textures.empty());
     CHECK(fixture.setup->textures.SizeOf(shown->textures.front()).has_value());
+}
+
+TEST_CASE("[0006-CA-08] the tools have the panels Personagens and Monstros, with the data of the characters, "
+          "which they open, and with why there are none") {
+    // Without the data, the panels are there too, to say why (ViewerFigurePanelsTest.cpp).
+    {
+        ToolsFixture fixture(core::MakeError("could not read characters.json: the file is not there"));
+        fixture.ShowTheModel();
+        for (const std::string_view panel :
+             {"Inspector", "Models", "Characters", "Monsters", "Animations", "Controls"}) {
+            CAPTURE(panel);
+            CHECK(fixture.tools->Shell().IsPanelOpen(panel));
+        }
+    }
+    ToolsFixture fixture;
+    fixture.ShowTheModel();
+    for (const std::string_view panel :
+         {"Inspector", "Models", "Characters", "Monsters", "Animations", "Controls"}) {
+        CAPTURE(panel);
+        CHECK(fixture.tools->Shell().IsPanelOpen(panel));
+    }
+
+    // The panels open the figures of the data in the viewer of the tools, in place of the model, and choose
+    // them for the Inspector (since T25 of slice 6), as the panel Models chooses a model: with the kind of a
+    // model, whose inspector shows the figure of the viewer, and their places as the values.
+    fixture.tools->Monsters().Choose(viewer_test_cache::kBeast);
+    CHECK(fixture.Viewer().ModelName() == "Test Beast");
+    const std::optional<nexum::authoring::Selected> monster = fixture.tools->Shell().Choice().Current();
+    REQUIRE(monster.has_value());
+    CHECK(monster->value == viewer_test_cache::kBeast);
+    fixture.tools->Characters().Choose(mu::viewer::FormPlace{.characterClass = 1, .form = 0});
+    CHECK(fixture.Viewer().ModelName() == "Test Pulse");
+    CHECK(fixture.Viewer().Kind() == mu::viewer::FigureKind::Character);
+    const std::optional<nexum::authoring::Selected> character = fixture.tools->Shell().Choice().Current();
+    REQUIRE(character.has_value());
+    // The line of the form, after the 3 forms of the first class.
+    CHECK(character->value == 3);
+    fixture.tools->ChooseModelOfViewer();
+    const std::optional<nexum::authoring::Selected> model = fixture.tools->Shell().Choice().Current();
+    REQUIRE(model.has_value());
+    CHECK(monster->kind == model->kind);
+    CHECK(character->kind == model->kind);
+    const nexum::time::MonotonicClock clock;
+    while (fixture.Viewer().Loading() && clock.Elapsed() < viewer_setup::kPatience) {
+        fixture.Frame();
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK(fixture.Viewer().ModelShown());
+    CHECK(fixture.tools->Characters().Marked() ==
+          std::optional<mu::viewer::FormPlace>{mu::viewer::FormPlace{.characterClass = 1, .form = 0}});
 }
 
 TEST_CASE(

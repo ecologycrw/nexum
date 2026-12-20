@@ -40,10 +40,12 @@ constexpr std::string_view kModel = "--model";
 constexpr std::string_view kTextures = "--textures";
 constexpr std::string_view kUserFolder = "--user-folder";
 constexpr std::string_view kTools = "--tools";
+constexpr std::string_view kParts = "--parts";
 
 // The options the player build refuses (INV-19).
-constexpr std::array<std::string_view, 10> kDevelopmentOnly{
-    kCapture, kRecord, kServerVersion, kReplay, kAuthoring, kCache, kModel, kTextures, kUserFolder, kTools};
+constexpr std::array<std::string_view, 11> kDevelopmentOnly{kCapture,    kRecord, kServerVersion, kReplay,
+                                                            kAuthoring,  kCache,  kModel,         kTextures,
+                                                            kUserFolder, kTools,  kParts};
 
 constexpr std::string_view kDevelopmentUsage =
     "Usage: MuClient [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
@@ -54,6 +56,7 @@ constexpr std::string_view kDevelopmentUsage =
     "                [--user-folder FOLDER] [--gpu-driver vulkan|direct3d12|metal]\n"
     "       MuClient --capture FILE.png [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--authoring [--cache FOLDER --model NAME [--textures NAME]... | --tools]]\n"
+    "       MuClient --capture FILE.png --authoring --parts [--gpu-driver vulkan|direct3d12|metal]\n"
     "       MuClient --version\n"
     "With --connect, the password of the account is typed in the terminal, and it does not show.\n"
     "With --authoring, NAME is a path in the cache without its first folder, such as monster/monster01 for\n"
@@ -63,7 +66,8 @@ constexpr std::string_view kDevelopmentUsage =
     "With --capture, one scene is drawn without a window into FILE.png: the test card, or with --authoring\n"
     "the proof scene of the model viewer, with --tools under the tools of the viewer, or the model of "
     "--model\n"
-    "as the viewer starts showing it.\n";
+    "as the viewer starts showing it; with --parts, the puppet of the proof scene in parts over a "
+    "skeleton.\n";
 constexpr std::string_view kPlayerUsage =
     "Usage: MuClient [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--connect HOST:PORT --account NAME [--server ID] [--character NAME]\n"
@@ -297,9 +301,10 @@ struct FlagOption {
     bool ClientOptions::* field;
 };
 
-constexpr std::array<FlagOption, 2> kFlagOptions{{
+constexpr std::array<FlagOption, 3> kFlagOptions{{
     {.name = kAuthoring, .field = &ClientOptions::authoring},
     {.name = kTools, .field = &ClientOptions::tools},
+    {.name = kParts, .field = &ClientOptions::parts},
 }};
 
 // The option of this build with this name, before its value is read: null for an option that takes no value
@@ -369,16 +374,42 @@ constexpr std::array<FlagOption, 2> kFlagOptions{{
     return {};
 }
 
+// The proof scene of the viewer in parts (CA-07 of slice 6): a capture of the puppet of its own, which needs
+// no cache, and without the tools, so the image is the one of slice 4.
+[[nodiscard]] core::Result<void> CheckParts(const ClientOptions& options) {
+    if (!options.capturePath) {
+        return core::MakeError(
+            "--parts draws the proof scene of the viewer in parts in a capture, so it comes "
+            "with --capture");
+    }
+    const std::array<std::pair<bool, std::string_view>, 4> otherScenes{{
+        {options.cachePath.has_value(), kCache},
+        {options.model.has_value(), kModel},
+        {!options.textureFolders.empty(), kTextures},
+        {options.tools, kTools},
+    }};
+    for (const auto& [given, name] : otherScenes) {
+        if (given) {
+            return core::MakeError(
+                "--parts draws the proof scene of the viewer in parts, a model of its own without the tools, "
+                "so it comes without " +
+                std::string(name));
+        }
+    }
+    return {};
+}
+
 // The model viewer reads only the cache, without a server, and draws in a window, or into the file of
 // --capture. The network of the authoring mode arrives with the second part of M2.
 [[nodiscard]] core::Result<void> CheckAuthoring(const ClientOptions& options) {
     if (!options.authoring) {
-        const std::array<std::pair<bool, std::string_view>, 5> viewerOptions{{
+        const std::array<std::pair<bool, std::string_view>, 6> viewerOptions{{
             {options.cachePath.has_value(), kCache},
             {options.model.has_value(), kModel},
             {!options.textureFolders.empty(), kTextures},
             {options.userFolder.has_value(), kUserFolder},
             {options.tools, kTools},
+            {options.parts, kParts},
         }};
         for (const auto& [given, name] : viewerOptions) {
             if (given) {
@@ -403,6 +434,9 @@ constexpr std::array<FlagOption, 2> kFlagOptions{{
         return core::MakeError(
             "--capture draws one scene without a window, which keeps no arrangement, so it comes without " +
             std::string(kUserFolder));
+    }
+    if (options.parts) {
+        return CheckParts(options);
     }
     if (options.tools) {
         return CheckTools(options);

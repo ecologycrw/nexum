@@ -1,7 +1,5 @@
 #include "Mu/Viewer/ViewerTools.hpp"
 
-#include <algorithm>
-#include <cstdint>
 #include <memory>
 #include <optional>
 #include <string_view>
@@ -43,6 +41,7 @@ template <typename Made>
 } // namespace
 
 ViewerTools::ViewerTools(ModelViewer& viewer, nexum::jobs::JobSystem& jobs, const nexum::assets::Vfs* cache,
+                         const nexum::core::Result<characters::CharactersData>& characters,
                          nexum::render::TextureStore& textures, nexum::debug::Logger& log)
     : m_viewer(&viewer), m_textures(&textures), m_list(jobs, cache, log), m_shell(log) {
     // The first kind brings the Inspector, which the panels need for their choices.
@@ -54,6 +53,15 @@ ViewerTools::ViewerTools(ModelViewer& viewer, nexum::jobs::JobSystem& jobs, cons
         AddKind(m_shell, kAnimationKindTitle, std::make_unique<AnimationInspector>(viewer));
     m_models = AddPanel(m_shell, ModelsPanel::kEntry,
                         std::make_unique<ModelsPanel>(m_list, viewer, m_shell.Choice(), modelKind));
+    const bool cacheOpen = cache != nullptr;
+    // A figure that they open is chosen as a model is: the inspector of a model shows the figure of the
+    // viewer.
+    m_characters = AddPanel(
+        m_shell, CharactersPanel::kEntry,
+        std::make_unique<CharactersPanel>(characters, cacheOpen, viewer, m_shell.Choice(), modelKind));
+    m_monsters =
+        AddPanel(m_shell, MonstersPanel::kEntry,
+                 std::make_unique<MonstersPanel>(characters, cacheOpen, viewer, m_shell.Choice(), modelKind));
     m_animations = AddPanel(m_shell, AnimationsPanel::kEntry,
                             std::make_unique<AnimationsPanel>(viewer, m_shell.Choice(), animationKind));
     m_controls = AddPanel(m_shell, ControlsPanel::kEntry, std::make_unique<ControlsPanel>(viewer));
@@ -91,19 +99,6 @@ core::Result<void> ViewerTools::FollowTextInput(nexum::platform::Window& window)
 
 void ViewerTools::ChooseModelOfViewer() noexcept {
     m_shell.Choice().Choose(*m_modelKind, kNotListed);
-}
-
-render::FrameStats WithoutTools(render::FrameStats frame, const render::OverlayList& overlay) noexcept {
-    constexpr std::uint32_t kCornersPerTriangle = 3;
-    for (const render::OverlayCommand& command : overlay.Commands()) {
-        if (command.indexCount == 0) {
-            continue;
-        }
-        const std::uint64_t triangles = command.indexCount / kCornersPerTriangle;
-        frame.draws -= std::min<std::uint32_t>(frame.draws, 1);
-        frame.triangles -= std::min(frame.triangles, triangles);
-    }
-    return frame;
 }
 
 } // namespace mu::viewer

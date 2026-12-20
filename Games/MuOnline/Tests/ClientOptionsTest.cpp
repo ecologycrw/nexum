@@ -639,3 +639,53 @@ TEST_CASE(
     CHECK(ClientUsage(BuildKind::Player).find("--tools") == std::string_view::npos);
     CHECK(ClientUsage(BuildKind::Development).find("| --tools]") != std::string_view::npos);
 }
+
+TEST_CASE("[0006-CA-07] --parts captures the puppet of the proof scene of the viewer in parts") {
+    const auto parts = Parse({"--capture", "parts.png", "--authoring", "--parts"});
+    REQUIRE(parts.has_value());
+    CHECK(parts->parts);
+    CHECK_FALSE(parts->tools);
+    CHECK(parts->authoring);
+    CHECK(parts->capturePath == "parts.png");
+    CHECK_FALSE(parts->cachePath.has_value());
+    CHECK_FALSE(parts->model.has_value());
+    // In any order, and without it, the capture of the viewer as in slice 4.
+    CHECK(Parse({"--parts", "--authoring", "--capture", "parts.png"}).has_value());
+    const auto without = Parse({"--capture", "viewer.png", "--authoring"});
+    REQUIRE(without.has_value());
+    CHECK_FALSE(without->parts);
+    CHECK_FALSE(Parse({})->parts);
+}
+
+TEST_CASE("[0006-CA-07] --parts comes with --authoring and --capture, once, without a model of the cache and "
+          "without --tools") {
+    CHECK(ErrorOf(Parse({"--capture", "a.png", "--parts"})) ==
+          "--parts comes with --authoring, the model viewer");
+    CHECK(ErrorOf(Parse({"--parts"})) == "--parts comes with --authoring, the model viewer");
+    CHECK(ErrorOf(Parse({"--authoring", "--cache", "c", "--parts"})) ==
+          "--parts draws the proof scene of the viewer in parts in a capture, so it comes with --capture");
+    const std::vector<std::pair<std::vector<std::string_view>, std::string_view>> otherScenes{
+        {{"--cache", "c", "--model", "m"}, "--cache"},
+        {{"--model", "m"}, "--model"},
+        {{"--textures", "t"}, "--textures"},
+        {{"--tools"}, "--tools"},
+    };
+    for (const auto& [options, named] : otherScenes) {
+        CAPTURE(named);
+        std::vector<std::string_view> arguments{"MuClient", "--capture", "a.png", "--authoring", "--parts"};
+        arguments.insert(arguments.end(), options.begin(), options.end());
+        CHECK(ErrorOf(ParseClientOptions(arguments, BuildKind::Development)) ==
+              "--parts draws the proof scene of the viewer in parts, a model of its own without the tools, "
+              "so it comes without " +
+                  std::string(named));
+    }
+    CHECK(ErrorOf(Parse({"--capture", "a.png", "--authoring", "--parts", "--parts"})) ==
+          "--parts was given twice");
+
+    CHECK(ErrorOf(Parse({"--capture", "a.png", "--authoring", "--parts"}, BuildKind::Player)) ==
+          "--capture exists only in the development build");
+    CHECK(ErrorOf(Parse({"--parts"}, BuildKind::Player)) == "--parts exists only in the development build");
+    CHECK(ClientUsage(BuildKind::Player).find("--parts") == std::string_view::npos);
+    CHECK(ClientUsage(BuildKind::Development).find("MuClient --capture FILE.png --authoring --parts") !=
+          std::string_view::npos);
+}

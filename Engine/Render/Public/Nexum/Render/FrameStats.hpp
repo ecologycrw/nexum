@@ -20,28 +20,40 @@ inline constexpr bool kFrameStatsEnabled = NEXUM_FRAME_STATS_ENABLED != 0;
 // SDL 3.4.20, and break the frame or the GPU (TD-0005).
 inline constexpr std::uint32_t kMostSamplersPerFrame = 2048;
 
-// The work of one frame on its target. In the player build (kFrameStatsEnabled false), every number stays 0.
-// Only the scenes of 3D and the overlays over them are counted: the clears and the copies of textures are
-// drawn by SDL itself, with pipelines and samplers of its own.
-struct FrameStats {
+// The work of one pass of a frame. In the player build (kFrameStatsEnabled false), every number stays 0.
+struct PassStats {
     // Each texture bound with its sampler to a draw. The Direct3D 12 of SDL may take a descriptor of its
-    // sampler heap for each one, so this is the most the frame takes from that heap.
+    // sampler heap for each one, so this is the most the pass takes from that heap.
     std::uint32_t samplers = 0;
-    // The meshes drawn, and the commands of the overlay.
+    // The meshes drawn, or the commands of the overlay.
     std::uint32_t draws = 0;
-    // The triangles of the meshes and of the commands drawn.
+    // The triangles of the meshes or of the commands drawn.
     std::uint64_t triangles = 0;
-    // Each time a pipeline is bound, the first one of each scene and of each overlay included.
+    // Each time a pipeline is bound, the first one of the pass included.
     std::uint32_t pipelineChanges = 0;
 
-    // Adds the work of another pass of the same frame.
-    FrameStats& operator+=(const FrameStats& other) noexcept;
+    friend bool operator==(const PassStats&, const PassStats&) = default;
+};
+
+// The work of one frame on its target, with the scene of 3D and the overlay over it apart, so whoever reads
+// what the scene drew does not need to know how the overlay counts its commands. Only the scenes of 3D and
+// the overlays over them are counted: the clears and the copies of textures are drawn by SDL itself, with
+// pipelines and samplers of its own.
+struct FrameStats {
+    // The meshes of the scene.
+    PassStats scene;
+    // The commands of the overlay; nothing for a frame without one, or with an empty one.
+    PassStats overlay;
+
+    // The work of both passes together, what the frame asked of the GPU.
+    [[nodiscard]] PassStats Total() const noexcept;
 
     friend bool operator==(const FrameStats&, const FrameStats&) = default;
 };
 
 // Writes a warning to `log`, in the category "render", when the frame used more than kMostSamplersPerFrame
-// samplers. The frame that draws calls it once, after its last pass. It never asks for memory (INV-13).
+// samplers in its passes together. The frame that draws calls it once, after its last pass. It never asks for
+// memory (INV-13).
 void WarnAboutSamplers(const FrameStats& frame, debug::Logger& log) noexcept;
 
 } // namespace nexum::render

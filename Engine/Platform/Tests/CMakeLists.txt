@@ -1,6 +1,7 @@
 nexum_add_tests(nexum_platform_tests
     SOURCES
         ApplicationTest.cpp
+        EnvironmentPathTest.cpp
         FailureReportsTest.cpp
         FileBytesTest.cpp
         FolderListingTest.cpp
@@ -8,6 +9,7 @@ nexum_add_tests(nexum_platform_tests
         PathStatusTest.cpp
         PlatformInfoTest.cpp
         PngTest.cpp
+        ProgramFolderTest.cpp
         SdlLogRouteTest.cpp
         TextInputTest.cpp
         UserFolderTest.cpp
@@ -15,6 +17,13 @@ nexum_add_tests(nexum_platform_tests
         WaitTest.cpp
         WindowTest.cpp
     DEPS Nexum::Platform Nexum::Time nexum_test_log nexum_test_paths)
+# The folder of the program: the test compares it with the program file that the build wrote. The path of an
+# environment variable: CTest gives the program a variable with its folder, and one with an empty value, which names
+# no path.
+target_compile_definitions(nexum_platform_tests PRIVATE
+    NEXUM_TEST_PROGRAM_FILE="$<TARGET_FILE:nexum_platform_tests>")
+set_tests_properties(nexum_platform_tests PROPERTIES
+    ENVIRONMENT "NEXUM_TEST_ENVIRONMENT_PATH=$<TARGET_FILE_DIR:nexum_platform_tests>;NEXUM_TEST_ENVIRONMENT_EMPTY=")
 
 # CA-03 of slice 2: a file above the limit is refused before any memory is asked for its content. It is a test
 # program of its own, because the allocation counter replaces the global allocation functions of C++ for the

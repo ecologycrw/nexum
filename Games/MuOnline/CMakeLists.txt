@@ -7,6 +7,9 @@ nexum_add_library(MuOnline
         Private/App/ClientOptions.cpp
         Private/Assets/CacheNames.cpp
         Private/Assets/MeshDrawing.cpp
+        Private/Characters/CharactersData.cpp
+        Private/Characters/FigureStates.cpp
+        Private/Characters/MonsterDrawing.cpp
         Private/Foundation/FoundationScene.cpp
         Private/Foundation/FoundationScreen.cpp
         Private/Foundation/ProofScene.cpp
@@ -52,11 +55,17 @@ if(NEXUM_AUTHORING)
     target_sources(MuOnline PRIVATE
         Private/Viewer/AnimationInspector.cpp
         Private/Viewer/AnimationsPanel.cpp
+        Private/Viewer/CharacterFigure.cpp
+        Private/Viewer/CharactersFile.cpp
+        Private/Viewer/CharactersPanel.cpp
         Private/Viewer/ControlsPanel.cpp
+        Private/Viewer/FigureOpening.cpp
         Private/Viewer/ModelInspector.cpp
         Private/Viewer/ModelList.cpp
         Private/Viewer/ModelsPanel.cpp
         Private/Viewer/ModelViewer.cpp
+        Private/Viewer/MonsterFigure.cpp
+        Private/Viewer/MonstersPanel.cpp
         Private/Viewer/ProofPuppet.cpp
         Private/Viewer/ViewerCamera.cpp
         Private/Viewer/ViewerCapture.cpp

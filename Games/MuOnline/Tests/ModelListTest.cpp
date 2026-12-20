@@ -3,7 +3,9 @@
 // takes; the search, without telling the capital letters apart; a model chosen in the list, opened in the
 // viewer and chosen for the Inspector; a model that cannot be opened, in the panel (the decision of the owner
 // in T19); the index that is missing and the one that was cut, in the panel; and only the lines in sight
-// drawn. The viewer, its list and the shell are those of ViewerShell.hpp, which reads what the panel shows.
+// drawn. Since slice 6 (CA-08), the panel marks and says the failure only of a loose model, and not of a
+// character or a monster, which have their own panels. The viewer, its list and the shell are those of
+// ViewerShell.hpp, which reads what the panel shows.
 #include <doctest/doctest.h>
 
 #include <atomic>
@@ -20,6 +22,8 @@
 #include <vector>
 
 #include "Mu/Assets/CacheNames.hpp"
+#include "Mu/Characters/CharactersData.hpp"
+#include "Mu/Viewer/FigureOpening.hpp"
 #include "Mu/Viewer/ModelList.hpp"
 #include "Mu/Viewer/ModelViewer.hpp"
 #include "Mu/Viewer/ModelsPanel.hpp"
@@ -429,4 +433,37 @@ TEST_CASE("[0005-CA-15] without a cache, the list has no model, and the panel sa
     fixture.panel->Choose(0);
     CHECK(fixture.setup->viewer->ModelName().empty());
     CHECK_FALSE(fixture.shell.Choice().Current().has_value());
+}
+
+TEST_CASE("[0006-CA-08] the panel Models neither marks nor says the failure of a character or of a monster, "
+          "even one with the name of a model of the list") {
+    PanelFixture fixture(TestCacheFiles());
+    fixture.WaitForTheList();
+    mu::viewer::ModelViewer& viewer = *fixture.setup->viewer;
+    mu::characters::CharactersData data = viewer_test_cache::TestCharactersData();
+    // A monster with the name of the model test/model, and one whose monster model the cache does not have,
+    // with the name of the model test/broken.
+    data.monsters[viewer_test_cache::kBeast].name = "test/model";
+    data.monsters[viewer_test_cache::kLostBeast].name = "test/broken";
+
+    REQUIRE(viewer.OpenMonster(data, viewer_test_cache::kLostBeast).has_value());
+    fixture.WaitForTheLoading();
+    REQUIRE(viewer.Failure().has_value());
+    CHECK_FALSE(fixture.panel->Marked().has_value());
+    std::string shown = fixture.ShownText();
+    INFO("what ImGui shows with the monster that failed:\n", shown);
+    CHECK_FALSE(Shows(shown, "não abriu"));
+
+    REQUIRE(viewer.OpenMonster(data, viewer_test_cache::kBeast).has_value());
+    fixture.WaitForTheLoading();
+    REQUIRE(viewer.ModelShown());
+    CHECK_FALSE(fixture.panel->Marked().has_value());
+    // The model test/model of the list is opened in place of the monster, and not taken for it.
+    fixture.panel->Choose(1);
+    CHECK(viewer.Kind() == mu::viewer::FigureKind::Model);
+    CHECK(viewer.Loading());
+    fixture.WaitForTheLoading();
+    CHECK(fixture.panel->Marked() == std::optional<std::size_t>{1});
+    CHECK(viewer.FigureModels().size() == 1);
+    CHECK(viewer.FigureModels().front().name == viewer_test_cache::kModelPath);
 }

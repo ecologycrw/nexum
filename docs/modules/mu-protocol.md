@@ -12,7 +12,7 @@ O protocolo do cliente 106.3 com o OpenMU, em bytes: o enquadramento das mensage
 |---|---|---|
 | `MuOnline` | Games | biblioteca do módulo MU; esta área fica em `Mu/Protocol` |
 
-Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Protocol/`. O código gerado dos pacotes fica na pasta de build, em `Mu/Protocol/Packets/` ([PacketGen](packetgen.md)). Os componentes neutros que o item e a aparência viram ficam em `Mu/Items/Item.hpp` e `Mu/Characters/Appearance.hpp`.
+Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Protocol/`. O código gerado dos pacotes fica na pasta de build, em `Mu/Protocol/Packets/` ([PacketGen](packetgen.md)). Os componentes neutros que o item e a aparência viram ficam em `Mu/Items/Item.hpp` e `Mu/Characters/Appearance.hpp` ([MU: Characters](mu-characters.md)).
 
 ## Conceitos
 

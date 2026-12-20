@@ -7,6 +7,25 @@ nexum_add_program(MuClient
         Private/Main.cpp
     DEPS MuOnline Nexum::Platform)
 
+# The data files of the game (Games/MuOnline/Data, ADR 0040), copied by the build to the folder data next to MuClient,
+# which mounts that folder in the VFS (ADR 0050). Each data file goes in this list, as each source goes in the list of
+# its target. MuClient is written in this build folder, with one configuration in each build folder
+# (CMakePresets.json); the tests of the viewer below find the data file next to the program.
+set(muonline_data_source "${CMAKE_CURRENT_SOURCE_DIR}/../Data")
+set(muonline_data_folder "${CMAKE_CURRENT_BINARY_DIR}/data")
+set(muonline_data_copies "")
+foreach(data_file IN ITEMS characters.json)
+    add_custom_command(OUTPUT "${muonline_data_folder}/${data_file}"
+        COMMAND "${CMAKE_COMMAND}" -E make_directory "${muonline_data_folder}"
+        COMMAND "${CMAKE_COMMAND}" -E copy "${muonline_data_source}/${data_file}" "${muonline_data_folder}/${data_file}"
+        DEPENDS "${muonline_data_source}/${data_file}"
+        COMMENT "Copying the data file ${data_file} to the folder data next to MuClient"
+        VERBATIM)
+    list(APPEND muonline_data_copies "${muonline_data_folder}/${data_file}")
+endforeach()
+add_custom_target(muonline_data DEPENDS ${muonline_data_copies})
+add_dependencies(MuClient muonline_data)
+
 # The player build never carries the authoring mode (INV-19). NEXUM_AUTHORING comes from the preset. The capture
 # of the proof scene (--capture, CA-07), the recording and the replay of a session (--record and --replay, CA-08
 # of slice 2), and the model viewer (--authoring, CA-15 of slice 4) with its capture (--capture --authoring, CA-18)
@@ -170,7 +189,8 @@ if(NEXUM_AUTHORING)
     set(viewer_test_dir "${CMAKE_CURRENT_BINARY_DIR}/viewer_test")
     set(viewer_cache "${viewer_test_dir}/cache")
     set(viewer_user_folder "${viewer_test_dir}/user")
-    file(MAKE_DIRECTORY "${viewer_cache}/models/test" "${viewer_cache}/textures/test" "${viewer_user_folder}")
+    file(MAKE_DIRECTORY "${viewer_cache}/models/test" "${viewer_cache}/textures/test" "${viewer_cache}/textures/player"
+        "${viewer_cache}/textures/monster" "${viewer_cache}/textures/skill" "${viewer_user_folder}")
     add_test(NAME muclient_viewer_test_cache_is_written
         COMMAND muonline_viewer_test_cache "${viewer_cache}")
     set_tests_properties(muclient_viewer_test_cache_is_written PROPERTIES FIXTURES_SETUP muclient_viewer_cache)
@@ -184,6 +204,8 @@ if(NEXUM_AUTHORING)
         "viewer: loaded the model test/model in [0-9]+ ms: 3 of 4 meshes drawn, 1 textures, 1 clips"
         "viewer: the texture missing\\.jpg of the model test/model is not in the cache, so its meshes show the checkerboard: looked for textures/test/missing\\.jpg\\.ktx2"
         "viewer: the texture sub/outside\\.jpg of the model test/model is not in the cache, so its meshes show the checkerboard: there was no name to look for"
+        # [0006-CA-11] The first frame has the tools over the model: the line counts only the scene, without the
+        # commands of the overlay (P-0047).
         "viewer: the first frame of the model drew 3 meshes with 4 triangles"
         # [0005-CA-13] The title is given once, before the first frame, and the ticks of the clip that plays do not
         # change it: the window still has it at the end.
@@ -232,6 +254,31 @@ if(NEXUM_AUTHORING)
         "${viewer_empty_patterns}"
         ABSENT "[error];loading the model;the first frame of the model")
     set_tests_properties(muclient_viewer_opens_without_a_model PROPERTIES FIXTURES_REQUIRED muclient_viewer_cache)
+
+    # The data file of the characters and of the monsters (the plan of slice 6, "O arquivo de dados"): the viewer
+    # reads it once, before the first frame, through the VFS, from the folder data next to MuClient, where the build
+    # copied it. MuClient runs from another folder, so a folder of the program that came from the current folder
+    # would not have it. A file of the cache takes the place of a data file of the same name, as the VFS puts the
+    # converted content over the game's own: a cache with a cut characters.json leaves the viewer open, with the
+    # reason in the log. The tests of muonline_tests (Tests/ViewerCharactersFileTest.cpp) check the file that is
+    # missing and the one too large.
+    # [0006-CA-04]
+    muclient_add_run_test(muclient_viewer_reads_the_data_file_next_to_it
+        "--authoring;--cache;${viewer_cache};--frames;30;--user-folder;${viewer_user_folder}" 0
+        "viewer: read the data of the characters from characters\\.json: 16 actions of the player, 7 classes, 17 monster models and 20 monsters;client: drew 30 frames, as --frames asked"
+        ABSENT "[error];the viewer has no data")
+    set(cut_data_cache "${viewer_test_dir}/cut-data-cache")
+    file(MAKE_DIRECTORY "${cut_data_cache}")
+    file(WRITE "${cut_data_cache}/characters.json" "{\n  \"format\": 1,\n  \"player\": { \"model\": \"player/pla")
+    # [0006-CA-08]
+    muclient_add_run_test(muclient_viewer_stays_open_with_a_cut_data_file
+        "--authoring;--cache;${cut_data_cache};--frames;30;--user-folder;${viewer_user_folder}" 0
+        "\\[warning\\] viewer: the viewer has no data of the characters and of the monsters: the file characters\\.json is not valid: the text ends in the middle of the value, at line 3, column 35;viewer: the viewer opened without a model;client: drew 30 frames, as --frames asked"
+        ABSENT "[error];read the data of the characters")
+    set_tests_properties(muclient_viewer_reads_the_data_file_next_to_it muclient_viewer_stays_open_with_a_cut_data_file
+        PROPERTIES WORKING_DIRECTORY "${viewer_test_dir}")
+    set_tests_properties(muclient_viewer_reads_the_data_file_next_to_it PROPERTIES
+        FIXTURES_REQUIRED muclient_viewer_cache)
 
     # [0005-CA-08] The tools keep the arrangement of their windows in the folder of --user-folder: a run without
     # the file opens them in the default arrangement and writes the file after its last frame, and the next run
@@ -329,21 +376,43 @@ if(NEXUM_AUTHORING)
     set_tests_properties(muclient_captures_a_model_of_the_cache
         muclient_capture_ends_without_the_gpu_for_a_model_not_in_the_cache PROPERTIES
         FIXTURES_REQUIRED muclient_viewer_cache)
-    # [0005-CA-15]
+    # [0005-CA-15] [0006-CA-13]
     # With --tools, the capture draws the proof scene of the viewer with the tools of the viewer over it, without a
-    # cache, and the visual proof of tests/visual compares it with the approved image.
+    # cache, and the visual proof of tests/visual compares it with the approved image. Since slice 6, the tools
+    # have the panels Characters and Monsters, with the data file of the characters, which the capture reads before
+    # the video starts, as the window does: from the folder data next to MuClient, so the test runs from another
+    # folder.
     set(capture_tools_patterns
+        "viewer: read the data of the characters from characters\\.json: 16 actions of the player, 7 classes, 17 monster models and 20 monsters.*platform: video driver"
         "viewer: the list of models is empty: no cache is open"
         "viewer: the capture of the model proof/puppet drew 3 meshes with 26 triangles, at tick 10 with alpha 0\\.5, and the tools over it drew [0-9]+ commands"
         "client: wrote the proof scene of the model viewer with its tools to .*viewer-tools\\.png")
     muclient_add_run_test(muclient_captures_the_proof_scene_with_the_tools
         "--capture;${capture_viewer_dir}/viewer-tools.png;--authoring;--tools" 0 "${capture_tools_patterns}"
-        ABSENT "[error];checkerboard")
+        ABSENT "[error];[warning];checkerboard")
+    set_tests_properties(muclient_captures_the_proof_scene_with_the_tools PROPERTIES
+        WORKING_DIRECTORY "${viewer_test_dir}")
     muclient_add_run_test(muclient_tools_come_with_a_capture "--authoring;--cache;${viewer_cache};--tools" 2
         "--tools draws the tools over the proof scene of the viewer in a capture, so it comes with --capture;Usage: MuClient")
     muclient_add_run_test(muclient_capture_with_the_tools_comes_without_a_model
         "--capture;${capture_viewer_dir}/tools-model.png;--authoring;--tools;--cache;${viewer_cache};--model;test/model" 2
         "--tools draws the proof scene of the viewer, a model of its own, so it comes without --cache;Usage: MuClient")
+    # [0006-CA-07]
+    # With --parts, the capture draws the puppet of the proof scene in parts, without a cache: the skeleton without
+    # meshes and then the three parts, opened as the body of a monster, with their textures in the folder of the
+    # data. The visual proof of tests/visual compares it with the approved image of slice 4.
+    set(capture_parts_patterns
+        "viewer: loaded the monster Proof Puppet in Parts in [0-9]+ ms: 3 of 3 meshes of its 3 parts drawn, 3 textures, 1 clips of the model proof/puppet_bones"
+        "viewer: the capture of the monster Proof Puppet in Parts drew 3 meshes with 26 triangles, at tick 10 with alpha 0\\.5"
+        "client: wrote the proof scene of the model viewer in parts to .*viewer-parts\\.png")
+    muclient_add_run_test(muclient_captures_the_proof_scene_in_parts
+        "--capture;${capture_viewer_dir}/viewer-parts.png;--authoring;--parts" 0 "${capture_parts_patterns}"
+        ABSENT "[error];checkerboard")
+    muclient_add_run_test(muclient_parts_come_with_a_capture "--authoring;--cache;${viewer_cache};--parts" 2
+        "--parts draws the proof scene of the viewer in parts in a capture, so it comes with --capture;Usage: MuClient")
+    muclient_add_run_test(muclient_capture_in_parts_comes_without_the_tools
+        "--capture;${capture_viewer_dir}/parts-tools.png;--authoring;--parts;--tools" 2
+        "--parts draws the proof scene of the viewer in parts, a model of its own without the tools, so it comes without --tools;Usage: MuClient")
     # The folder "missing" never exists.
     muclient_add_run_test(muclient_reports_a_capture_of_the_viewer_it_cannot_write
         "--capture;${capture_viewer_dir}/missing/viewer-proof.png;--authoring" 1
@@ -376,7 +445,7 @@ if(NEXUM_AUTHORING)
             ABSENT "Password of the account")
     endforeach()
 else()
-    foreach(option IN ITEMS authoring cache model textures user-folder tools)
+    foreach(option IN ITEMS authoring cache model textures user-folder tools parts)
         muclient_add_run_test(muclient_player_build_refuses_${option} "--${option};test/model" 2
             "--${option} exists only in the development build;Usage: MuClient")
     endforeach()

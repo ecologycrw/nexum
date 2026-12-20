@@ -1,0 +1,10 @@
+{
+  "name": "Lantern",
+  "count": 14,
+  "ratio": -2.5e-3,
+  "shown": true,
+  "hidden": false,
+  "nothing": null,
+  "list": [1, [2, []], {}],
+  "empty": {}
+}
