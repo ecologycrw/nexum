@@ -25,10 +25,13 @@ target_compile_definitions(nexum_render_tests PRIVATE NEXUM_RENDER_TESTS_AUTHORI
 # CA-05 of slice 5: filling a full overlay list again for a new frame asks for no memory, and drawing it over a scene
 # does not either, after the first frame with it, on the graphics card. It is a test program of its own, because the
 # allocation counter replaces the global allocation functions of C++ for the whole program that links it
-# (tests/architecture/frame_allocations).
+# (tests/architecture/frame_allocations). CA-02 of slice 7: on Windows, it runs a second time, with Vulkan hidden,
+# and checks that its device opened on Direct3D 12 (P-0051).
 nexum_add_tests(nexum_render_allocation_tests
     SOURCES OverlayListAllocationTest.cpp
-    DEPS Nexum::Render nexum_test_allocation_counter)
+    DEPS Nexum::Render nexum_test_allocation_counter nexum_test_gpu_backend)
+include("${PROJECT_SOURCE_DIR}/tests/support/Direct3D12Run.cmake")
+nexum_add_direct3d12_run(nexum_render_allocation_tests)
 
 # CA-05 of slice 4 and CA-06 of slice 5 (the shaders of the overlay): each .inc file of Private/Shaders is the same,
 # byte for byte, as what shadercross writes from its shader now (CheckShaders.cmake, ADR 0048). The script compiles every shader again in the build folder, with the

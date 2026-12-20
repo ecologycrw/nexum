@@ -28,6 +28,7 @@
 #include "Nexum/Render/GpuDevice.hpp"
 #include "Nexum/Render/OffscreenTarget.hpp"
 #include "Nexum/Render/TextureStore.hpp"
+#include "Nexum/TestSupport/ExpectedGpuBackend.hpp"
 #include "Nexum/Time/Seconds.hpp"
 #include "SessionMessages.hpp"
 
@@ -256,6 +257,16 @@ private:
 }
 
 } // namespace
+
+// The second run of this program on Windows hides Vulkan and names direct3d12 in
+// NEXUM_EXPECTED_GPU_BACKEND (tests/support/Direct3D12Run.cmake); the first run names no backend, and any
+// backend passes.
+TEST_CASE(
+    "[0007-CA-02] the device opens on the GPU backend that the run names in NEXUM_EXPECTED_GPU_BACKEND") {
+    const Gpu gpu = StartGpu();
+    const auto checked = nexum::test_support::CheckExpectedGpuBackend(gpu.device.Description().backend);
+    CHECK_MESSAGE(checked.has_value(), (checked ? "" : checked.error().message));
+}
 
 // The counter sees the requests made through new and through the memory functions of SDL on the thread of the
 // frame (the last test case of this file is the control). What the video drivers ask straight from the C

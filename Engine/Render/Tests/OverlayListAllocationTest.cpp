@@ -15,6 +15,7 @@
 #include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/SceneList.hpp"
 #include "Nexum/Render/TextureStore.hpp"
+#include "Nexum/TestSupport/ExpectedGpuBackend.hpp"
 
 using frame_allocations::AllocationCounter;
 using frame_allocations::AllocationTally;
@@ -34,6 +35,7 @@ using nexum::render::TextureHandle;
 using nexum::render::TextureStore;
 using nexum::render_tests::GpuFixture;
 using nexum::render_tests::StartGpu;
+using nexum::test_support::CheckExpectedGpuBackend;
 
 namespace {
 
@@ -209,4 +211,14 @@ TEST_CASE("[0005-CA-05] after the first frame with a full overlay and the warm-u
     CHECK(failed == 0);
     CHECK(list.Commands().size() == OverlayList::kMaxCommands);
     CHECK_MESSAGE(measured.requests == 0, frame_allocations::DescribeCountedRequests());
+}
+
+// The second run of this program on Windows hides Vulkan and names direct3d12 in
+// NEXUM_EXPECTED_GPU_BACKEND (tests/support/Direct3D12Run.cmake); the first run names no backend, and any
+// backend passes.
+TEST_CASE(
+    "[0007-CA-02] the device opens on the GPU backend that the run names in NEXUM_EXPECTED_GPU_BACKEND") {
+    const GpuFixture gpu = StartGpu();
+    const auto checked = CheckExpectedGpuBackend(gpu.device.Description().backend);
+    CHECK_MESSAGE(checked.has_value(), (checked ? "" : checked.error().message));
 }
