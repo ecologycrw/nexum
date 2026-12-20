@@ -3,19 +3,23 @@
 #include <cstddef>
 #include <iterator>
 #include <numeric>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "MuImport/Convert/HeightConversion.hpp"
 #include "MuImport/Convert/ModelConversion.hpp"
 #include "MuImport/Convert/ModelCounts.hpp"
 #include "MuImport/Convert/TextureConversion.hpp"
+#include "MuImport/Formats/Height/HeightFile.hpp"
 #include "MuImport/Formats/Model/ModelFile.hpp"
 #include "MuImport/Formats/Model/SourceModel.hpp"
 #include "MuImport/Formats/Texture/TextureFile.hpp"
 #include "MuImport/Output/ApproximateNormals.hpp"
+#include "Nexum/Assets/HeightField.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Texture.hpp"
 #include "Nexum/Core/Assert.hpp"
@@ -102,9 +106,54 @@ void Append(std::vector<std::string>& messages, std::vector<std::string> more) {
                       "texture");
 }
 
+// Every refusal of the reading is a failure.
+[[nodiscard]] ConvertedFile ConvertHeightFile(std::span<const std::byte> bytes, formats::HeightMode mode,
+                                              const Sha256Digest& source) {
+    ConvertedFile file;
+    auto read = formats::ReadHeightFile(bytes, mode);
+    if (!read) {
+        return Ended(std::move(file), CacheOutcome::Failed, std::move(read.error().message));
+    }
+    file.messages = std::move(read->warnings);
+    const nexum::assets::HeightField grid = ConvertHeights(std::move(*read), source);
+    return WithResult(std::move(file), CacheResultKind::HeightField, nexum::assets::WriteHeightField(grid),
+                      "height grid");
+}
+
 } // namespace
 
+SourceKind HeightKindOf(formats::HeightMode mode) noexcept {
+    switch (mode) {
+    case formats::HeightMode::EightBitsTimesThree:
+        return SourceKind::EightBitHeightsTimesThree;
+    case formats::HeightMode::TwentyFourBits:
+        return SourceKind::TwentyFourBitHeights;
+    case formats::HeightMode::EightBits:
+        break;
+    }
+    return SourceKind::EightBitHeights;
+}
+
+std::optional<formats::HeightMode> HeightModeOf(SourceKind kind) noexcept {
+    switch (kind) {
+    case SourceKind::EightBitHeights:
+        return formats::HeightMode::EightBits;
+    case SourceKind::EightBitHeightsTimesThree:
+        return formats::HeightMode::EightBitsTimesThree;
+    case SourceKind::TwentyFourBitHeights:
+        return formats::HeightMode::TwentyFourBits;
+    case SourceKind::Model:
+    case SourceKind::JpegTexture:
+    case SourceKind::TgaTexture:
+        break;
+    }
+    return std::nullopt;
+}
+
 ConvertedFile ConvertFile(SourceKind kind, std::span<const std::byte> file, const Sha256Digest& source) {
+    if (const std::optional<formats::HeightMode> mode = HeightModeOf(kind)) {
+        return ConvertHeightFile(file, *mode, source);
+    }
     if (kind == SourceKind::Model) {
         return ConvertModelFile(file, source);
     }

@@ -9,7 +9,8 @@
 # the export (CA-13), whose glTF has its own program below.
 # The JPEG files of the tests are written by JpegWriter.hpp, without the decoder, which only Private/Formats/Texture/
 # may use. CA-05 of slice 7: the reading of the heights of the maps, with the two synthetic files of the knowledge
-# center, the mode of each folder, and each refusal and each warning.
+# center (KnowledgeCenterHeights.hpp), the mode of each folder, and each refusal and each warning. CA-06 of slice 7:
+# the conversion of the heights to the height grid of the engine, read again, and their name in the cache.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp
@@ -17,6 +18,7 @@ nexum_add_tests(muimport_tests
         CacheNamesTest.cpp
         CommandsTest.cpp
         FileConversionTest.cpp
+        HeightConversionTest.cpp
         HeightFileTest.cpp
         ImportReportTest.cpp
         InstallationCheckTest.cpp

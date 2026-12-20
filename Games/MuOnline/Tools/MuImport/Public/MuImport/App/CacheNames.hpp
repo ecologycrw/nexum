@@ -25,11 +25,12 @@ namespace muimport::app {
 [[nodiscard]] std::optional<convert::SourceKind> SourceKindOf(std::string_view path);
 
 // The path of the result of a source in the cache: models/<path>.nxmodel for a model
-// (mu::assets::ModelCacheName), and textures/<path>.jpg.ktx2 or textures/<path>.tga.ktx2 for a texture, with
-// the extensions that the models ask for (mu::assets::TextureCacheName). <path> is the path of the source
-// without its extension, with the ASCII letters in small letters, as in the VFS of destination; the other
-// bytes do not change. So two textures with the same name and different kinds stay apart. `source` has an
-// extension of `kind`.
+// (mu::assets::ModelCacheName); textures/<path>.jpg.ktx2 or textures/<path>.tga.ktx2 for a texture, with the
+// extensions that the models ask for (mu::assets::TextureCacheName); and heights/<path>.nxheight for the
+// heights of a map, in any mode (mu::assets::HeightFieldCacheName). <path> is the path of the source without
+// its extension, with the ASCII letters in small letters, as in the VFS of destination; the other bytes do
+// not change. So two textures with the same name and different kinds stay apart. `source` has an extension
+// of `kind`: .OZB, without case, for the heights.
 [[nodiscard]] std::string CacheNameOf(std::string_view source, convert::SourceKind kind);
 
 // For each name, the positions of the other names in the list that are the same, in order: empty for a name

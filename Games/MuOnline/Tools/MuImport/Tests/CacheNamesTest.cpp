@@ -1,6 +1,7 @@
 // The files that the importer opens and the names of their results in the cache (CA-11 of slice 3, the plan
 // of slice 3, "Os nomes no cache"): only the three extensions, without case; the ASCII letters in small
-// letters; and the names that two sources would give, which make both fail.
+// letters; and the names that two sources would give, which make both fail. Since slice 7, the heights of a
+// map have their name in the cache, in every mode of their folder (CA-06).
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -11,6 +12,7 @@
 #include "Mu/Assets/CacheNames.hpp"
 #include "MuImport/App/CacheNames.hpp"
 #include "MuImport/Convert/FileConversion.hpp"
+#include "MuImport/Formats/Height/HeightFile.hpp"
 
 namespace {
 
@@ -59,6 +61,29 @@ TEST_CASE("[0003-CA-11] the name in the cache keeps the folders, with the ASCII 
 
     // Only the ASCII letters change: the bytes of "Ç" and "é" in UTF-8 stay.
     CHECK(CacheNameOf("A\xC3\x87\xC3\xA9/B.bmd", SourceKind::Model) == "models/a\xC3\x87\xC3\xA9/b.nxmodel");
+}
+
+TEST_CASE("[0007-CA-06] the heights of a map are in the folder of the heights, in small letters, in every "
+          "mode") {
+    using muimport::convert::HeightKindOf;
+    using muimport::formats::HeightMode;
+    CHECK(CacheNameOf("World1/TerrainHeight.OZB", HeightKindOf(HeightMode::EightBits)) ==
+          "heights/world1/terrainheight.nxheight");
+    CHECK(CacheNameOf("World56/TerrainHeight.ozb", HeightKindOf(HeightMode::EightBitsTimesThree)) ==
+          "heights/world56/terrainheight.nxheight");
+    CHECK(CacheNameOf("world43/TERRAINHEIGHT.oZb", HeightKindOf(HeightMode::TwentyFourBits)) ==
+          "heights/world43/terrainheight.nxheight");
+
+    // The game asks for the same name (Mu/Assets), and a model with the same path stays apart.
+    CHECK(CacheNameOf("World1/TerrainHeight.OZB", SourceKind::EightBitHeights) ==
+          mu::assets::HeightFieldCacheName("World1/TerrainHeight"));
+    CHECK(CacheNameOf("World1/TerrainHeight.OZB", SourceKind::EightBitHeights) !=
+          CacheNameOf("World1/TerrainHeight.bmd", SourceKind::Model));
+    // Two paths that differ only in the case of their letters give the same name, which the importer refuses.
+    CHECK(SameNames(std::vector<std::string>{
+              CacheNameOf("World1/TerrainHeight.OZB", SourceKind::EightBitHeights),
+              CacheNameOf("world1/terrainheight.ozb", SourceKind::EightBitHeights)}) ==
+          std::vector<std::vector<std::size_t>>{{1}, {0}});
 }
 
 TEST_CASE("the name that a model keeps for its texture finds the result of the source of that texture") {

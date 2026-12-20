@@ -18,6 +18,8 @@ constexpr std::string_view kModelsFolder = "models/";
 constexpr std::string_view kModelEnding = ".nxmodel";
 constexpr std::string_view kTexturesFolder = "textures/";
 constexpr std::string_view kTextureEnding = ".ktx2";
+constexpr std::string_view kHeightsFolder = "heights/";
+constexpr std::string_view kHeightFieldEnding = ".nxheight";
 
 } // namespace
 
@@ -37,6 +39,10 @@ std::string ModelCacheName(std::string_view name) {
 
 std::string TextureCacheName(std::string_view name) {
     return std::string(kTexturesFolder) + SmallAsciiLetters(name) + std::string(kTextureEnding);
+}
+
+std::string HeightFieldCacheName(std::string_view name) {
+    return std::string(kHeightsFolder) + SmallAsciiLetters(name) + std::string(kHeightFieldEnding);
 }
 
 nexum::core::Result<std::string> ModelPathOf(std::string_view name) {

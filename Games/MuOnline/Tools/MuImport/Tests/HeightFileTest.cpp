@@ -2,8 +2,9 @@
 // center ("Visão geral", "Estrutura", "Ordem das células", "Leitura passo a passo" and "Vetores") and the
 // finding knowledge/formatos/2026-12-01-heightmap-ozb.md ("Pasta de cada mapa"): the two synthetic files of
 // the knowledge center, with their SHA-256 and the heights of its examples and of the plan; the mode of each
-// folder; each refusal by the size of the mode; and each warning, with its exact text. The files are written
-// here, by the rules of the knowledge center, with the offsets written out and not taken from the reader.
+// folder; each refusal by the size of the mode; and each warning, with its exact text. The two files of the
+// knowledge center come from KnowledgeCenterHeights.hpp, and the other files are written here, with the
+// offsets written out and not taken from the reader.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -17,6 +18,7 @@
 
 #include <doctest/doctest.h>
 
+#include "KnowledgeCenterHeights.hpp"
 #include "MuImport/Formats/Height/HeightFile.hpp"
 #include "Nexum/Core/Sha256.hpp"
 
@@ -28,63 +30,16 @@ using muimport::formats::HeightMode;
 using muimport::formats::HeightModeOfFolder;
 using muimport::formats::ReadHeightFile;
 using muimport::formats::SourceHeights;
-
-// The sizes of the two kinds of file, the first byte of their heights and their cells ("Visão geral" and
-// "Estrutura").
-constexpr std::size_t kEightBitSize = 66'620;
-constexpr std::size_t kEightBitStart = 1'084;
-constexpr std::size_t kTwentyFourBitSize = 196'666;
-constexpr std::size_t kTwentyFourBitStart = 58;
-constexpr std::size_t kSide = 256;
-constexpr std::size_t kCells = kSide * kSide;
-
-// The first 4 bytes of the two files of the knowledge center ("Vetores").
-constexpr std::array<std::uint8_t, 4> kVectorPrefix{0x42, 0x4D, 0x38, 0x04};
-
-// The value of the cell (x, y) of the file of 8 bits of the knowledge center: (x + 3 × y) mod 256.
-[[nodiscard]] std::uint8_t EightBitVectorValue(std::size_t cell) {
-    const std::size_t x = cell % kSide;
-    const std::size_t y = cell / kSide;
-    return static_cast<std::uint8_t>((x + (3 * y)) % 256);
-}
-
-// The value of the cell k of the file of 24 bits of the knowledge center: k mod 2,048.
-[[nodiscard]] std::uint32_t TwentyFourBitVectorValue(std::size_t cell) {
-    return static_cast<std::uint32_t>(cell % 2'048);
-}
-
-// A file of `size` bytes, all 0 but the prefix of the files of the knowledge center.
-[[nodiscard]] Bytes PrefixedFile(std::size_t size) {
-    Bytes file(size);
-    for (std::size_t at = 0; at < kVectorPrefix.size(); ++at) {
-        file[at] = std::byte{kVectorPrefix[at]};
-    }
-    return file;
-}
-
-// The file of 8 bits of the knowledge center ("Vetores"): 66,620 bytes, and from byte 1,084 one byte for each
-// cell. Every byte not given is 0.
-[[nodiscard]] Bytes EightBitVectorFile() {
-    Bytes file = PrefixedFile(kEightBitSize);
-    for (std::size_t cell = 0; cell < kCells; ++cell) {
-        file[kEightBitStart + cell] = std::byte{EightBitVectorValue(cell)};
-    }
-    return file;
-}
-
-// The file of 24 bits of the knowledge center ("Vetores"): 196,666 bytes, and from byte 58 three bytes for
-// each cell, the highest first. Every byte not given is 0.
-[[nodiscard]] Bytes TwentyFourBitVectorFile() {
-    Bytes file = PrefixedFile(kTwentyFourBitSize);
-    for (std::size_t cell = 0; cell < kCells; ++cell) {
-        const std::uint32_t value = TwentyFourBitVectorValue(cell);
-        const std::size_t at = kTwentyFourBitStart + (3 * cell);
-        file[at] = std::byte{static_cast<std::uint8_t>(value >> 16U)};
-        file[at + 1] = std::byte{static_cast<std::uint8_t>((value >> 8U) & 0xFFU)};
-        file[at + 2] = std::byte{static_cast<std::uint8_t>(value & 0xFFU)};
-    }
-    return file;
-}
+using muimport::tests::EightBitVectorFile;
+using muimport::tests::EightBitVectorValue;
+using muimport::tests::kCells;
+using muimport::tests::kEightBitSize;
+using muimport::tests::kEightBitStart;
+using muimport::tests::kTwentyFourBitSize;
+using muimport::tests::kTwentyFourBitStart;
+using muimport::tests::PrefixedFile;
+using muimport::tests::TwentyFourBitVectorFile;
+using muimport::tests::TwentyFourBitVectorValue;
 
 // The header of a BMP with `bits` per pixel, by the public format of the BMP, after the prefix of 4 bytes:
 // the signature "BM" at byte 4, and the bits per pixel, a 16-bit number in little-endian at byte 32.

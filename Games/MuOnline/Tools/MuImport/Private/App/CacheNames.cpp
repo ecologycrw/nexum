@@ -33,6 +33,9 @@ constexpr std::array<OpenedKind, 3> kOpenedKinds{{
     {.kind = SourceKind::TgaTexture, .extension = "ozt", .askedExtension = ".tga"},
 }};
 
+// The extension of the heights of a map, whose kind comes from their folder and not from the extension.
+constexpr std::string_view kHeightExtension = "ozb";
+
 [[nodiscard]] const OpenedKind& OpenedKindOf(SourceKind kind) noexcept {
     const auto found = std::ranges::find(kOpenedKinds, kind, &OpenedKind::kind);
     NEXUM_ASSERT(found != kOpenedKinds.end());
@@ -61,6 +64,13 @@ std::optional<SourceKind> SourceKindOf(std::string_view path) {
 }
 
 std::string CacheNameOf(std::string_view source, SourceKind kind) {
+    if (convert::HeightModeOf(kind)) {
+        NEXUM_ASSERT(ExtensionOf(source) == kHeightExtension);
+        // The extension and its dot.
+        const std::string_view withoutExtension =
+            source.substr(0, source.size() - kHeightExtension.size() - 1);
+        return mu::assets::HeightFieldCacheName(withoutExtension);
+    }
     const OpenedKind& opened = OpenedKindOf(kind);
     NEXUM_ASSERT(ExtensionOf(source) == opened.extension);
     // The extension and its dot.

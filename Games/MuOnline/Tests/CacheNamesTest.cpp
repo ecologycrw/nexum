@@ -3,7 +3,8 @@
 // 3, "Os nomes no cache"), and the names that the export and the game are given (CA-13 of slice 3). Which
 // original file gives each name is tested with the importer (Tools/MuImport/Tests/CacheNamesTest.cpp). Since
 // slice 5, the name that --model takes gives the path of the model, and the path of the index of the cache
-// gives the name back, for the list of models (CA-11).
+// gives the name back, for the list of models (CA-11). Since slice 7, the height grid of a map has its name
+// too (the plan of slice 7, "As alturas no muimport").
 #include <doctest/doctest.h>
 
 #include <optional>
@@ -16,6 +17,7 @@
 namespace {
 
 using mu::assets::CanLookForTexture;
+using mu::assets::HeightFieldCacheName;
 using mu::assets::ModelCacheName;
 using mu::assets::ModelNameOf;
 using mu::assets::ModelNameOfPath;
@@ -45,6 +47,16 @@ TEST_CASE(
     // The same name with the two extensions that the models ask for stays apart.
     CHECK(TextureCacheName("Monster/a.jpg") != TextureCacheName("Monster/a.tga"));
     CHECK(ModelCacheName("A\xC3\x87\xC3\xA9/B") == "models/a\xC3\x87\xC3\xA9/b.nxmodel");
+}
+
+// It serves CA-06 of slice 7, which muimport_tests proves with the names that the importer gives.
+TEST_CASE("the height grid of a map is in the folder of the heights, in small letters") {
+    // The plan of slice 7, "As alturas no muimport": the name of the heights of the first map.
+    CHECK(HeightFieldCacheName("World1/TerrainHeight") == "heights/world1/terrainheight.nxheight");
+    CHECK(HeightFieldCacheName("world43/terrainheight") == "heights/world43/terrainheight.nxheight");
+    CHECK(HeightFieldCacheName("A\xC3\x87\xC3\xA9/B") == "heights/a\xC3\x87\xC3\xA9/b.nxheight");
+    // A model with the same name stays apart.
+    CHECK(HeightFieldCacheName("World1/TerrainHeight") != ModelCacheName("World1/TerrainHeight"));
 }
 
 TEST_CASE("[0003-CA-13] the names of the cache come from the names given, with the ASCII letters in small "
