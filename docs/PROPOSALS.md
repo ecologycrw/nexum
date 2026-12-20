@@ -144,6 +144,65 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 
+### P-0049: o PR da fatia fica em rascunho até a retrospectiva
+- Origem: retrospectiva da fatia 6 (2026-12-20), depois do merge do PR #21 feito antes dela
+- Tipo: trava (`.claude/skills/`, o hook do início da sessão e o teste dele em `tests/hooks/`)
+- Evidência: o `/fechar` da fatia 6 tirou o [PR #21](https://github.com/ecologycrw/nexum/pull/21) do rascunho para o teste do dono, como a skill manda. A ordem "o teste do dono, a retrospectiva e só depois o merge" estava no STATUS, no aviso do `/fechar` e no [WORKFLOW](WORKFLOW.md), mas não na página do PR, onde fica o botão do merge, e o hook do início da sessão diz só que o dono testa o PR e conta o resultado. Em 2026-12-20, o dono fez o squash merge (`e7fc9ca`) antes de contar o teste, por engano na ordem. A branch da fatia foi apagada no GitHub, e a retrospectiva rodou numa branch nova a partir da `main`, com um PR só de documentos. É a primeira ocorrência, mas a defesa é barata, e quem a garante é o GitHub: ele não deixa fazer o merge de um PR em rascunho.
+  - **A proposta:** o `/fechar` atualiza a descrição do PR e o deixa em rascunho, com a primeira linha dizendo que o merge vem depois da retrospectiva. A CI roda no rascunho, como desde a P-0019, e o dono testa nele. A `/retrospectiva`, depois do commit e da CI verde, tira o PR do rascunho (`gh pr ready`) e avisa o dono que o merge está liberado. O hook do início da sessão passa a dizer, na etapa "fatia fechada", que o PR fica em rascunho até a retrospectiva.
+  - **O que muda:** o `/fechar`, a `/retrospectiva`, a frase do `/implementar` sobre quem tira o PR do rascunho, o hook do início da sessão e o teste dele, e duas frases do WORKFLOW. Cada edição numa trava pede a confirmação do dono.
+- Prioridade sugerida: média (vale já para o `/fechar` da próxima fatia)
+- Status: aberta
+
+### P-0050: a etiqueta de um critério só nos testes que o plano lista como prova dele
+- Origem: escada de erros, na retrospectiva da fatia 6 (segunda ocorrência)
+- Tipo: regra e trava (`scripts/checks/`)
+- Evidência: duas vezes, a etiqueta de um critério foi posta em testes que não o provam:
+  - na fatia 5 (achado M-7), a `[0005-CA-15]` em dois testes da ponte do desenho, quando a prova do critério era a cena de prova. O achado foi julgado "não procede", porque o projeto usava a etiqueta também nos testes "ligados" a um critério;
+  - na fatia 6 (achado 1, importante), a `[0006-CA-14]` em dois testes do `EnvironmentPathTest.cpp` e a `[0006-CA-13]` num do `ToolPanelsTest.cpp`. Na CI, onde o teste do cache real é pulado, a etiqueta fazia o CA-14 parecer exercitado.
+
+  A [CONVENTIONS](CONVENTIONS.md) diz que leva a etiqueta "um teste que prova um critério", e o uso dela nos testes ligados deixou a dúvida. A correção da fatia 6 já seguiu o caminho certo: a etiqueta saiu, e um comentário diz a que critério cada caso serve.
+  - **A proposta:** a etiqueta `[NNNN-CA-xx]` vai só nos testes dos programas (ou dos arquivos, nos testes em Python) que o quadro "Testes" do plano lista para o critério, como o `muonline_real_cache_tests` no CA-14 da fatia 6; um teste que só ajuda o critério leva um comentário, sem a etiqueta. A regra vai para a seção "Testes" da CONVENTIONS e para o modelo do plano. Como a escada pede, a parte que uma máquina vê vira checagem: o CMake diz de que programa é cada arquivo de teste (`nexum_add_tests(... SOURCES ...)`), e a `docs` recusa, numa fatia concluída, a etiqueta de um critério num programa que o quadro do plano não cita para ele. A checagem vale a partir da fatia que a trouxer, porque os planos antigos não foram escritos com essa regra.
+- Prioridade sugerida: média
+- Status: aberta
+
+### P-0051: os testes de memória com a placa rodam no Windows também com o Direct3D 12
+- Origem: escada de erros, na retrospectiva da fatia 6 (segunda ocorrência)
+- Tipo: teste
+- Evidência: duas vezes, a correção de um teste de memória com a placa só se provou na CI:
+  - na fatia 5 (`b0c8456` e `ccd5159`), o SDL pediu memória depois do aquecimento no macOS, e a primeira correção falhou de novo na CI;
+  - na fatia 6 (T26, `621226e`), o caso do monstro passou no Vulkan deste computador e pediu 48 bytes no Windows (Direct3D 12) e no macOS da CI. A sessão reproduziu a falha aqui com o Direct3D 12, escondendo o Vulkan com duas variáveis de ambiente, e a correção (`a2fe83f`) passou 5 vezes em 5 antes do envio.
+
+  O computador do dono desenha com o Vulkan, e o `verify` nunca roda esses testes com o Direct3D 12, que é o que a CI do Windows usa. O Metal do macOS não roda no Windows e continua só na CI.
+  - **A proposta:** os programas de teste de memória que usam a placa ganham, no Windows, uma segunda rodada no CTest com o Vulkan escondido, como faz o teste do `MuClient` que cai no Direct3D 12, para o `verify` pegar aqui o que hoje só a CI do Windows pega. É uma tarefa pequena da próxima fatia, provavelmente sem trava: muda o CMake das pastas de testes.
+- Prioridade sugerida: média
+- Status: aberta
+
+### P-0052: um comentário diz só o que o código faz, e quem muda um número procura o valor antigo
+- Origem: escada de erros, na retrospectiva da fatia 6 (segunda ocorrência)
+- Tipo: regra
+- Evidência: duas vezes, a revisão achou comentários que diziam outra coisa que o código:
+  - na fatia 5 (achado M-10), o comentário do `ReplaceFileBytes` prometia que uma interrupção nunca deixa parte dos bytes, mas os bytes não são forçados para o disco;
+  - na fatia 6 (achados 2, 4 e 6), o comentário do pulso do cabelo dizia que a pausa o para, mas só a animação espera; o da casca dizia que a direita tem um quinto da largura, o que só vale com a esquerda cortada; e o `tests/visual/CMakeLists.txt` ainda dizia 1024 × 768 para a cena da casca, que a T27 passou para 1280 × 768.
+
+  Uma máquina não sabe se um comentário diz a verdade, e a revisão pegou os quatro.
+  - **A proposta:** na "Régua de qualidade" da [CONVENTIONS](CONVENTIONS.md), um comentário diz só o que o código faz hoje, e quem muda um número, um tamanho ou um comportamento procura o valor antigo no repositório inteiro (código, comentários, testes e páginas) antes do commit.
+- Prioridade sugerida: baixa
+- Status: aberta
+
+### P-0053: o visualizador mais leve antes do M4: o estado que toca numa classe própria e um ajudante para os textos
+- Origem: revisão da fatia 6 (achados 7 e 8 do revisor), em 2026-12-20, levada à retrospectiva da fatia 6
+- Tipo: decisão
+- Evidência: o cabeçalho do `ModelViewer` (`Games/MuOnline/Public/Mu/Viewer/ModelViewer.hpp`) tem 461 linhas, e a classe junta, além dos comandos, da câmera e do desenho, o estado que toca e a luz de cada tipo de figura. A [CONVENTIONS](CONVENTIONS.md) a usa como código de referência do quadro em 3D, e a "Régua de qualidade" recusa a classe com mais de uma responsabilidade. A P-0048 já tirou dela a abertura das figuras. O revisor sugeriu tirar o estado que toca para uma classe própria antes do M4, quando chegam os outros jogadores e os monstros do servidor. Nos textos do `Mu/Viewer`, o `CountOf` é igual no `CharacterFigure.cpp` e no `MonsterFigure.cpp`, o "um / vários" está em três lugares e a lista "a, b e c", em dois; a [regra de três](CONVENTIONS.md#regra-de-três) já pede uma função só para o "um / vários". O revisor sugeriu um ajudante de texto quando a área mudar de novo.
+- Prioridade sugerida: média (decidir no `/planejar` da próxima fatia que mexer no visualizador, e no máximo antes do M4)
+- Status: aberta
+
+### P-0054: as proporções da arrumação padrão escolhidas pela ferramenta, e não pela casca
+- Origem: revisão da fatia 6 (achado 4 do revisor, a outra metade), em 2026-12-20, levada à retrospectiva da fatia 6
+- Tipo: decisão
+- Evidência: a casca do `Engine/Authoring` decide as proporções da arrumação padrão: a esquerda com 0,32 da largura, que o dono aprovou na T27, e o Inspetor com um quinto da largura quando a esquerda está cortada. Hoje só o visualizador do MU usa a casca, e as proporções servem a ele. O revisor sugeriu que o módulo de cada ferramenta passe as proporções à casca quando outra ferramenta pedir outra arrumação. Mudar antes disso criaria uma escolha que ninguém usa ([regra de três](CONVENTIONS.md#regra-de-três)).
+- Prioridade sugerida: baixa (decidir no `/planejar` da primeira fatia com uma ferramenta que peça outra arrumação, provavelmente a visão 2D de depuração da parte 2 do M2)
+- Status: aberta
+
 ## Processadas
 
 ### P-0048: a troca de modelos do visualizador numa classe própria
