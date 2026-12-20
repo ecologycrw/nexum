@@ -39,11 +39,12 @@ class Command:
     line: int
 
 
-def line_comments(text: str) -> Iterator[str]:
-    """The text after the '#' of each line comment."""
+def line_comments(text: str) -> Iterator[tuple[int, str]]:
+    """The line of each line comment, counted from 1 as in Command.line, and the text after its '#'."""
+    line_starts = _line_starts(text)
     for start, end, is_line_comment in _comments(text):
         if is_line_comment:
-            yield text[start + 1:end]
+            yield bisect.bisect_right(line_starts, start), text[start + 1:end]
 
 
 def without_comments(text: str) -> str:
@@ -61,7 +62,7 @@ def commands(text: str) -> Iterator[Command]:
     """Each command of the file, in order, with its arguments. The parentheses inside the arguments, as in
     if((A) AND B), are not arguments."""
     code = without_comments(text)
-    line_starts = [0, *(match.end() for match in re.finditer("\n", code))]
+    line_starts = _line_starts(code)
     pending: tuple[str, int] | None = None  # a word that is the name of a command if a "(" follows it
     current: tuple[str, int] | None = None  # the command being read
     arguments: list[Argument] = []
@@ -83,6 +84,11 @@ def commands(text: str) -> Iterator[Command]:
         else:
             text_of = next(group for group in token.group("quoted", "bracket", "unquoted") if group is not None)
             arguments.append(Argument(text_of, line))
+
+
+def _line_starts(text: str) -> list[int]:
+    """Where each line starts: the line of a position, counted from 1, is bisect_right(line_starts, position)."""
+    return [0, *(match.end() for match in re.finditer("\n", text))]
 
 
 def _comments(text: str) -> Iterator[tuple[int, int, bool]]:

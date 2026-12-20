@@ -624,5 +624,237 @@ class DocsCheckTests(TempRepositoryTest):
         self.assert_refused(self.run_check(), "used more than once")
 
 
+SEVENTH_SPEC = (
+    "---\nid: {number}\ntitulo: Seventh\nstatus: {status}\n---\n\n- CA-01: One thing works.\n- CA-02: Another works.\n"
+    + VISUAL_PROOF
+)
+TESTS_TABLE = (
+    "\n## Testes\n\n| Critério | Como é provado | Onde o efeito é observado |\n|---|---|---|\n{rows}"
+    "\n## Diagramas\n\nNenhum.\n"
+)
+TWO_MANUAL_PROOFS = "| CA-01 | verificação manual |\n| CA-02 | verificação manual |\n"
+CORE_TESTS = (
+    "nexum_add_tests(nexum_core_tests\n    SOURCES\n        JsonTest.cpp\n        VersionTest.cpp\n    DEPS Nexum::Core)\n"
+)
+JSON_FUZZ = "nexum_add_fuzz_target(nexum_core_json\n    SOURCES JsonFuzzTest.cpp\n    SEEDS x\n    DEPS Nexum::Core)\n"
+CPP_TEST = 'TEST_CASE("[{tag}] it works") {{}}\n'
+PYTHON_TEST = 'def test_it_works():\n    """[{tag}] It works."""\n'
+NOT_CITED = (
+    "[docs] specs/{number}-seventh/plan.md: {criterion}: the test '{test}' carries the tag [{number}-{criterion}], but "
+    "the row of {criterion} in the table 'Testes' does not cite its program '{program}' in the column 'Como é "
+    "provado': cite the program there, between backticks, or take the tag out of the test and write in a comment "
+    "which criterion it helps (P-0050)"
+)
+NOT_FOUND = (
+    "[docs] specs/0007-seventh/plan.md: CA-01: the test '{test}' carries the tag [0007-CA-01], but its program cannot "
+    "be found: {reason}"
+)
+NO_PROGRAM_CITES = (
+    "no nexum_add_tests(, nexum_add_fuzz_target( or target_sources( of the CMakeLists.txt of its folder cites '{name}' "
+    "for a program whose name is written: declare the program and the file with their names written, without variables"
+)
+TAG_BEFORE = "put the tag right before the command that declares the test, with its name written"
+
+
+class TaggedProgramsTests(TempRepositoryTest):
+    """The tag of a criterion goes only in the tests of the programs that the plan cites for it (P-0050)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("docs/STATUS.md", STATUS)
+
+    def tagged_slice(self, rows: str, status: str = "concluida", number: str = "0007", table: str = TESTS_TABLE) -> None:
+        """A slice whose spec has two criteria, proven by hand in its report, and whose plan has the table 'Testes'."""
+        folder = f"specs/{number}-seventh"
+        self.write(f"{folder}/spec.md", SEVENTH_SPEC.format(number=number, status=status))
+        self.write(f"{folder}/plan.md", PLAN + table.format(rows=rows))
+        self.write(f"{folder}/tasks.md", "# Tasks\n")
+        self.write(f"{folder}/report.md", TWO_MANUAL_PROOFS + VISUAL_PROOF + CLEAN_ROOM + LOCKS_AND_TESTS)
+
+    def assert_findings(self, files: dict[str, str], *expected: str) -> None:
+        """With these test files, the check finds exactly the expected texts. The files go away after it."""
+        written = [self.write(path, content) for path, content in files.items()]
+        try:
+            self.assertEqual(self.messages(docs_check.run(self.root)), "\n".join(expected))
+        finally:
+            for file in written:
+                file.unlink()
+
+    def test_a_tag_in_a_program_that_the_row_of_its_criterion_cites_is_accepted(self) -> None:
+        """[0007-CA-01] Every way a test has a program, cited between backticks in the column 'Como é provado'."""
+        json_test = {"Engine/Core/Tests/JsonTest.cpp": CPP_TEST.format(tag="0007-CA-01")}
+        json_fuzz = {"Engine/Core/Tests/CMakeLists.txt": JSON_FUZZ,
+                     "Engine/Core/Tests/JsonFuzzTest.cpp": "// [0007-CA-01] The seeds of the reader.\n"}
+        python_test = {"scripts/checks/tests/test_a.py": PYTHON_TEST.format(tag="0007-CA-01")}
+        cases = {
+            "nexum_add_tests(": (
+                "| CA-01 | `nexum_core_tests` (as leituras e as recusas) | o valor lido |\n",
+                {"Engine/Core/Tests/CMakeLists.txt": CORE_TESTS, **json_test}),
+            "nexum_add_fuzz_target(, by the name of the target": (
+                "| CA-01 | as sementes do `nexum_core_json` | o resultado |\n", json_fuzz),
+            "nexum_add_fuzz_target(, by its program of seeds": (
+                "| CA-01 | `nexum_core_json_seeds` | o resultado |\n", json_fuzz),
+            "target_sources(": (
+                "| CA-01 | `nexum_core_tests` | a janela |\n",
+                {"Engine/Core/Tests/CMakeLists.txt": CORE_TESTS + "if(NEXUM_AUTHORING)\n    target_sources(nexum_core_tests"
+                                                                  " PRIVATE\n        OtherTest.cpp ToolTest.cpp)\nendif()\n",
+                 "Engine/Core/Tests/ToolTest.cpp": CPP_TEST.format(tag="0007-CA-01")}),
+            "a Python test, by its path": (
+                "| CA-01 | `scripts/checks/tests/test_a.py`, com a sabotagem | a saída da checagem |\n", python_test),
+            "a CMake script, by the first argument of the command after the tag": (
+                "| CA-01 | `muclient_draws_frames` | o log |\n",
+                {"tests/support/CheckA.cmake":
+                     '# [0007-CA-01]\nmuclient_add_run_test(muclient_draws_frames "--frames;300" 0 "drew")\n'}),
+            "a CMake script, by the name after NAME in an add_test(": (
+                "| CA-01 | `nexum_output_stays` | a pasta |\n",
+                {"tests/support/CheckA.cmake": "# [0007-CA-01]\n\nadd_test(NAME nexum_output_stays\n    COMMAND x)\n"}),
+            "a row for two criteria": (
+                "| CA-01, CA-02 | `nexum_core_tests` | o valor |\n",
+                {"Engine/Core/Tests/CMakeLists.txt": CORE_TESTS, **json_test,
+                 "Engine/Core/Tests/VersionTest.cpp": CPP_TEST.format(tag="0007-CA-02")}),
+            "two rows and three programs of a criterion": (
+                "| CA-01 | `nexum_core_tests` e `scripts/checks/tests/test_a.py` | o valor |\n"
+                "| CA-01 | as sementes do `nexum_core_json` | o resultado |\n",
+                {**json_fuzz, "Engine/Core/Tests/CMakeLists.txt": CORE_TESTS + JSON_FUZZ, **json_test, **python_test}),
+        }
+        for case, (rows, files) in cases.items():
+            with self.subTest(case=case):
+                self.tagged_slice(rows)
+                self.assert_findings(files)
+
+    def test_a_tag_in_a_program_that_the_row_of_its_criterion_does_not_cite_is_refused(self) -> None:
+        """[0007-CA-01] The refusal says the plan, the criterion, the file of the test and its program."""
+        core = {"Engine/Core/Tests/CMakeLists.txt": CORE_TESTS,
+                "Engine/Core/Tests/JsonTest.cpp": CPP_TEST.format(tag="0007-CA-01")}
+        core_refused = NOT_CITED.format(number="0007", criterion="CA-01", test="Engine/Core/Tests/JsonTest.cpp",
+                                        program="nexum_core_tests")
+        cases = {
+            "another program": ("| CA-01 | `nexum_assets_tests` | o valor |\n", core, core_refused),
+            "the row of another criterion": ("| CA-02 | `nexum_core_tests` | o valor |\n", core, core_refused),
+            "no row for the criterion": ("", core, core_refused),
+            "another column": ("| CA-01 | verificação manual | `nexum_core_tests` |\n", core, core_refused),
+            "the name without backticks": ("| CA-01 | nexum_core_tests | o valor |\n", core, core_refused),
+            "names that only start the same": (
+                "| CA-01 | `nexum_core` e `nexum_core_tests_v2` | o valor |\n", core, core_refused),
+            "the fuzzer of a fuzz target": (
+                "| CA-01 | `nexum_core_json_fuzz` | o resultado |\n",
+                {"Engine/Core/Tests/CMakeLists.txt": JSON_FUZZ, "Engine/Core/Tests/JsonFuzzTest.cpp": "// [0007-CA-01]\n"},
+                NOT_CITED.format(number="0007", criterion="CA-01", test="Engine/Core/Tests/JsonFuzzTest.cpp",
+                                 program="nexum_core_json")),
+            "the other program of the same file": (
+                "| CA-01 | `nexum_core_tests` | o valor |\n",
+                {**core, "Engine/Core/Tests/CMakeLists.txt":
+                     CORE_TESTS + "target_sources(nexum_core_extra_tests PRIVATE JsonTest.cpp)\n"},
+                NOT_CITED.format(number="0007", criterion="CA-01", test="Engine/Core/Tests/JsonTest.cpp",
+                                 program="nexum_core_extra_tests")),
+            "a Python test by the name of its file alone": (
+                "| CA-01 | `test_a.py` | a saída |\n",
+                {"scripts/checks/tests/test_a.py": PYTHON_TEST.format(tag="0007-CA-01")},
+                NOT_CITED.format(number="0007", criterion="CA-01", test="scripts/checks/tests/test_a.py",
+                                 program="scripts/checks/tests/test_a.py")),
+            "a CMake script and another test": (
+                "| CA-01 | `nexum_output` | a pasta |\n",
+                {"tests/support/CheckA.cmake": "# [0007-CA-01]\nadd_test(NAME nexum_output_stays COMMAND x)\n"},
+                NOT_CITED.format(number="0007", criterion="CA-01", test="tests/support/CheckA.cmake",
+                                 program="nexum_output_stays")),
+        }
+        for case, (rows, files, refusal) in cases.items():
+            with self.subTest(case=case):
+                self.tagged_slice(rows)
+                self.assert_findings(files, refusal)
+
+    def test_only_the_table_of_the_section_testes_cites_a_program(self) -> None:
+        """[0007-CA-01] The same table in another section or in a code block cites nothing; one in a subsection does."""
+        table = (
+            "\n## Alvos e módulos afetados\n\n| Critério | Como é provado |\n|---|---|\n| CA-01 | `nexum_core_tests` |\n"
+            "\n## Testes\n\n```text\n| Critério | Como é provado |\n|---|---|\n| CA-01 | `nexum_core_tests` |\n```\n"
+            "\n### Os testes da engine\n\n| Critério | Como é provado | Onde |\n|---|---|---|\n"
+            "| CA-02 | `nexum_core_tests` | o valor |\n"
+        )
+        self.tagged_slice("", table=table)
+        self.assert_findings(
+            {"Engine/Core/Tests/CMakeLists.txt": CORE_TESTS,
+             "Engine/Core/Tests/JsonTest.cpp": CPP_TEST.format(tag="0007-CA-01"),
+             "Engine/Core/Tests/VersionTest.cpp": CPP_TEST.format(tag="0007-CA-02")},
+            NOT_CITED.format(number="0007", criterion="CA-01", test="Engine/Core/Tests/JsonTest.cpp",
+                             program="nexum_core_tests"),
+        )
+
+    def test_only_the_tags_of_the_slice_are_checked_once_for_each_test(self) -> None:
+        """[0007-CA-01] The tags of other slices are not a matter of this plan, and a tag written twice is one refusal."""
+        test = "".join(CPP_TEST.format(tag=tag) for tag in ("0007-CA-01", "0007-CA-01", "0006-CA-01", "0008-CA-02"))
+        self.tagged_slice("| CA-02 | `nexum_assets_tests` | o valor |\n")
+        self.assert_findings(
+            {"Engine/Core/Tests/CMakeLists.txt": CORE_TESTS, "Engine/Core/Tests/JsonTest.cpp": test},
+            NOT_CITED.format(number="0007", criterion="CA-01", test="Engine/Core/Tests/JsonTest.cpp",
+                             program="nexum_core_tests"),
+        )
+
+    def test_a_tagged_test_whose_program_cannot_be_found_is_refused(self) -> None:
+        """[0007-CA-01] With the reason, as for a name built from variables, like the loop of the readers of the MU."""
+        json_test = CPP_TEST.format(tag="0007-CA-01")
+        no_program = NOT_FOUND.format(test="Engine/Core/Tests/JsonTest.cpp",
+                                      reason=NO_PROGRAM_CITES.format(name="JsonTest.cpp"))
+        cases = {
+            "a folder without a CMakeLists.txt": (
+                {"Engine/Core/Tests/CMakeLists.txt": "nexum_add_tests(nexum_core_tests SOURCES Json/JsonTest.cpp)\n",
+                 "Engine/Core/Tests/Json/JsonTest.cpp": json_test},
+                NOT_FOUND.format(test="Engine/Core/Tests/Json/JsonTest.cpp",
+                                 reason=NO_PROGRAM_CITES.format(name="JsonTest.cpp"))),
+            "a file named in a loop": (
+                {"Games/MuOnline/Tests/CMakeLists.txt": READERS_LOOP,
+                 "Games/MuOnline/Tests/FrameReaderFuzzTest.cpp": "// [0007-CA-01]\n"},
+                NOT_FOUND.format(test="Games/MuOnline/Tests/FrameReaderFuzzTest.cpp",
+                                 reason=NO_PROGRAM_CITES.format(name="FrameReaderFuzzTest.cpp"))),
+            "a program named with a variable or a generator expression": (
+                {"Engine/Core/Tests/CMakeLists.txt": "nexum_add_tests(${module}_tests SOURCES JsonTest.cpp)\n"
+                                                    "target_sources($<TARGET_NAME:nexum_core> PRIVATE JsonTest.cpp)\n",
+                 "Engine/Core/Tests/JsonTest.cpp": json_test},
+                no_program),
+            "another command": (
+                {"Engine/Core/Tests/CMakeLists.txt": "nexum_add_program(nexum_core_tool SOURCES JsonTest.cpp)\n"
+                                                    "add_executable(nexum_core_tests JsonTest.cpp)\n",
+                 "Engine/Core/Tests/JsonTest.cpp": json_test},
+                no_program),
+            "a comment and a string": (
+                {"Engine/Core/Tests/CMakeLists.txt": "# nexum_add_tests(nexum_core_tests SOURCES JsonTest.cpp)\n"
+                                                    'message("nexum_add_tests(nexum_core_tests SOURCES JsonTest.cpp)")\n',
+                 "Engine/Core/Tests/JsonTest.cpp": json_test},
+                no_program),
+            "a CMake script with no command after the tag": (
+                {"tests/support/CheckA.cmake": "add_test(NAME nexum_output_stays COMMAND x) # [0007-CA-01]\n"},
+                NOT_FOUND.format(test="tests/support/CheckA.cmake",
+                                 reason=f"no command follows the comment with the tag: {TAG_BEFORE}")),
+            "a CMake script whose test is named with a variable": (
+                {"tests/support/CheckA.cmake": "# [0007-CA-01]\nadd_test(NAME ${name} COMMAND x)\n"},
+                NOT_FOUND.format(test="tests/support/CheckA.cmake",
+                                 reason="the first command after the comment with the tag, add_test(, does not write "
+                                        f"the name of a test: {TAG_BEFORE}")),
+        }
+        for case, (files, refusal) in cases.items():
+            with self.subTest(case=case):
+                self.tagged_slice("| CA-01 | `nexum_core_tests`, `muonline_frame_reader` e `nexum_output_stays` | x |\n")
+                self.assert_findings(files, refusal)
+
+    def test_only_a_finished_slice_from_the_seventh_on_is_checked(self) -> None:
+        """[0007-CA-01] Slices 0 to 6 came before the rule, and before the end of a slice its tests are not all there."""
+        rows = "| CA-01 | `nexum_assets_tests` | o valor |\n"
+        for number, status in (("0007", "rascunho"), ("0007", "aprovada"), ("0007", "em-andamento"),
+                               ("0006", "concluida"), ("0001", "concluida")):
+            with self.subTest(number=number, status=status):
+                self.tagged_slice(rows, status=status, number=number)
+                self.assert_findings({"Engine/Core/Tests/CMakeLists.txt": CORE_TESTS,
+                                      "Engine/Core/Tests/JsonTest.cpp": CPP_TEST.format(tag=f"{number}-CA-01")})
+        for number in ("0007", "0008", "0012"):
+            with self.subTest(number=number, status="concluida"):
+                self.tagged_slice(rows, number=number)
+                self.assert_findings(
+                    {"Engine/Core/Tests/CMakeLists.txt": CORE_TESTS,
+                     "Engine/Core/Tests/JsonTest.cpp": CPP_TEST.format(tag=f"{number}-CA-01")},
+                    NOT_CITED.format(number=number, criterion="CA-01", test="Engine/Core/Tests/JsonTest.cpp",
+                                     program="nexum_core_tests"),
+                )
+
+
 if __name__ == "__main__":
     unittest.main()
