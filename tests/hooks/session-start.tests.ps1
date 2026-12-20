@@ -152,17 +152,17 @@ Assert-Lines 'after the review comes /fechar' @(
                 '- [x] Revisão (`/revisar`): 2026-11-22, commit `abc1234`', '- [ ] Fechamento (`/fechar`)', '- [ ] Teste do dono', '- [ ] Retrospectiva (`/retrospectiva`)')) }))
 
 Assert-Lines 'after the closing, the owner tests' @(
-    'Etapa: fatia fechada. Proximo passo: o dono testa o PR (o "O que voce deve testar" do report) e conta o resultado. Quem age: o dono.'
+    'Etapa: fatia fechada, com o PR em rascunho ate a retrospectiva. Proximo passo: o dono testa o PR (o "O que voce deve testar" do report) e conta o resultado; o merge so vem depois da retrospectiva. Quem age: o dono.'
 ) (Format-NextStep (New-State @{ HasReport = $true; SpecStatus = 'concluida'; Tasks = (Get-FinishedTasks @(
                 '- [x] Revisão (`/revisar`): 2026-11-22, commit `abc1234`', '- [x] Fechamento (`/fechar`): 2026-11-22', '- [ ] Teste do dono', '- [ ] Retrospectiva (`/retrospectiva`)')) }))
 
 Assert-Lines 'after the test of the owner comes /retrospectiva' @(
-    'Etapa: teste do dono feito. Proximo passo: /retrospectiva. Quem age: a IA.'
+    'Etapa: teste do dono feito. Proximo passo: /retrospectiva, que no fim tira o PR do rascunho. Quem age: a IA.'
 ) (Format-NextStep (New-State @{ HasReport = $true; Tasks = (Get-FinishedTasks @(
                 '- [x] Revisão (`/revisar`): 2026-11-22, commit `abc1234`', '- [x] Fechamento (`/fechar`): 2026-11-22', '- [x] Teste do dono: 2026-11-23, tudo certo', '- [ ] Retrospectiva (`/retrospectiva`)')) }))
 
 Assert-Lines 'a closing without the report is reported' @(
-    'Etapa: fatia fechada. Proximo passo: o dono testa o PR (o "O que voce deve testar" do report) e conta o resultado. Quem age: o dono.',
+    'Etapa: fatia fechada, com o PR em rascunho ate a retrospectiva. Proximo passo: o dono testa o PR (o "O que voce deve testar" do report) e conta o resultado; o merge so vem depois da retrospectiva. Quem age: o dono.',
     'Atencao: a etapa Fechamento esta marcada, mas o report.md da fatia nao existe.'
 ) (Format-NextStep (New-State @{ Tasks = (Get-FinishedTasks @(
                 '- [x] Revisão (`/revisar`): 2026-11-22, commit `abc1234`', '- [x] Fechamento (`/fechar`): 2026-11-22', '- [ ] Teste do dono')) }))

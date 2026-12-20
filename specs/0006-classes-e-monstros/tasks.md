@@ -73,8 +73,8 @@ Depois das tarefas, cada etapa do ciclo marca a sua linha quando termina, com a 
 
 - [x] Revisão (`/revisar`): 2026-12-20, commit `70cfd47`
 - [x] Fechamento (`/fechar`): 2026-12-20
-- [ ] Teste do dono
-- [ ] Retrospectiva (`/retrospectiva`)
+- [x] Teste do dono: 2026-12-20, pelo teste da T29, por escolha do dono ("Não testei; vale a T29 (Recomendado)"), com o programa igual ao da T29 e a CI da `main` verde depois do merge do PR #21
+- [x] Retrospectiva (`/retrospectiva`): 2026-12-20, na branch `fatia/0006-retrospectiva`, depois do merge
 
 ## Decisões do dono
 
@@ -99,6 +99,13 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **Fechamento, 2026-12-20: os três campos do `characters.json` com o nome do formato do jogo ficam como estão.** A resposta do dono à pergunta do achado 3 da revisão, num cartão: "A: manter os nomes (Recomendado)".
   - **O que muda:** o `hiddenMesh`, o `glowMesh` e o `lookLevel` continuam no arquivo, no leitor e nos testes, sem mudança no formato. A frase "nomes próprios" ganha a ressalva dos campos do formato do jogo que a central descreve, que ficam com o nome do original, como o `docs/CONVENTIONS.md` pede: nos itens 5 e 6 do [ADR 0050](../../docs/adr/0050-dados-dos-personagens-e-dos-monstros.md), na decisão 2 da spec e no plano (a linha do ADR 0050 e o trecho do arquivo). O ADR 0037 não muda: ele está na `main`, e um ADR aceito não é editado.
   - **Por quê:** os nomes são campos de formato do jogo, que o `docs/WORKFLOW.md` permite, vieram da spec da central e não do código do MuMain, e o plano aprovado já mostrava dois deles. Manter evita uma mudança no formato em cerca de 50 arquivos, outro `verify` e outra CI antes do teste do dono, e deixa os nomes iguais aos da central. A escolha B, trocar os três nomes, ficou de fora.
+
+- **2026-12-20, o merge antes da retrospectiva:** o dono fez o squash merge do PR #21 na `main` (`e7fc9ca`) antes de contar o teste e antes da retrospectiva, por engano na ordem, e pediu que a retrospectiva rodasse numa branch nova a partir da `main` (`fatia/0006-retrospectiva`), com um PR novo só de documentos.
+- **2026-12-20, a retrospectiva:** a coordenadora levou as quatro perguntas ao dono num cartão e trouxe as opções que ele escolheu, com estas palavras:
+  - **"Não testei; vale a T29 (Recomendado)"** para o teste do PR: a etapa Teste do dono fica marcada pelo teste da T29, com o mesmo programa;
+  - **"Fatia 7, o fim do M1 (Recomendado)"** para a próxima fatia: as alturas e o relatório das tabelas e dos áudios no `muimport` e a rodada de 1 hora de fuzzing de cada alvo do M1 ([TD-0044](../../docs/TECH_DEBT.md)), que fecha o M1. A escolha também aprovou a mudança do ROADMAP: a fatia 6 em "Concluídas" e a fatia 7 como a próxima;
+  - **"Aceitar as quatro (Recomendado)"** para as lições da escada de erros e do merge: a [P-0049](../../docs/PROPOSALS.md) (o PR em rascunho até a retrospectiva), aplicada nesta retrospectiva; a P-0050 (a etiqueta de um critério só nos testes que o plano lista como prova dele), com a regra aplicada e a checagem para a fatia 7; a P-0051 (os testes de memória com a placa também com o Direct3D 12 no Windows), uma tarefa da fatia 7; e a P-0052 (o comentário diz só o que o código faz), aplicada;
+  - **"Aceito (Recomendado)"** para as outras propostas: a P-0053 e a P-0054, dos achados 4, 7 e 8 da revisão, e as oito que já estavam abertas continuam abertas, cada uma com o momento de decidir.
 
 As 10 decisões da aprovação da spec, em 2026-12-17, estão na [spec](spec.md#decisões-desta-fatia).
 
@@ -135,7 +142,7 @@ Contexto que a próxima sessão precisa saber e que não está em outro lugar. Q
 
 Os desvios do plano e as travas alteradas não ficam aqui: vão direto para o report.
 
-- **Onde parou (2026-12-20):** a fatia está fechada. O [report](report.md) tem a prova de cada critério, e o [PR #21](https://github.com/ecologycrw/nexum/pull/21) saiu do rascunho para o teste do dono; não abra outro para esta branch. Depois do teste, a `/retrospectiva` roda nesta branch, com os achados 4, 7 e 8 da revisão e os erros do report, e o merge é decisão só do dono.
+- **Onde parou (2026-12-20):** o dono fez o merge do [PR #21](https://github.com/ecologycrw/nexum/pull/21) na `main` (`e7fc9ca`) antes da retrospectiva, e a branch `fatia/0006-classes-e-monstros` foi apagada no GitHub: não envie nada para ela. A `/retrospectiva` rodou na branch `fatia/0006-retrospectiva`, criada a partir da `main`, com as respostas do dono em "Decisões do dono", e foi para a `main` num PR novo, só de documentos. O merge é decisão só do dono. A próxima fatia é a 7, o fim do M1, pelo `/planejar`, a partir da `main`.
 - **O que a documentação viva cobre (T30 e o fechamento):** o leitor de JSON e o alvo `nexum_core_json` estão na página do [Core](../../docs/modules/core.md); a pasta do programa e o caminho de uma variável de ambiente, na do [Platform](../../docs/modules/platform.md); a peça sobre o esqueleto e o ADR 0051, na do [Animation](../../docs/modules/animation.md); as contagens da cena e da lista 2D, na do [Render](../../docs/modules/render.md); o arquivo de dados, o leitor, os estados, o desenho dos monstros, o alvo `muonline_characters_data` e o teste do cache real, na do [MU: Characters](../../docs/modules/mu-characters.md); a luz e o pulso do cabelo, na do [MU: Assets](../../docs/modules/mu-assets.md); as figuras, os painéis, o Inspetor, a captura em peças e o quadro sem memória, na do [MU: Viewer](../../docs/modules/mu-viewer.md); o lado "embaixo à esquerda" da casca, na do [Authoring](../../docs/modules/authoring.md); e a arrumação nova, a pasta do `--user-folder` e o teste do cache real, no [guia de desenvolvimento](../../docs/setup/DEV.md#o-teste-do-cache-real).
 - **Os iteradores do leitor de JSON (T06):** os `Items()` e os `Members()` do `Nexum/Core/Json.hpp` andam só num `for` sobre o intervalo. Os iteradores não têm `value_type`, que a regra de nomes do `.clang-tidy` recusa, e por isso os algoritmos de `std::ranges` não os aceitam.
 - **O teste de memória como na CI do Windows (T26):** o Vulkan deste computador não mostra tudo o que o Direct3D 12 mostra. Para rodar um teste da placa com o Direct3D 12, ponha `VK_DRIVER_FILES` e `VK_ICD_FILENAMES` apontando para um arquivo que não existe, como faz o teste do `MuClient` que cai no Direct3D 12.

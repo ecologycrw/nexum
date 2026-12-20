@@ -97,6 +97,7 @@ O que um revisor sênior recusaria no Nexum, mesmo com o build e os testes verde
 - **Função longa:** uma função que faz várias etapas em sequência. Cada etapa vira uma função com nome.
 - **Classe com mais de uma responsabilidade:** se a descrição da classe precisa de "e também", ela se divide.
 - **Código repetido:** na terceira cópia, vira uma função só (ver a [regra de três](#regra-de-três)).
+- **Comentário que diz outra coisa que o código:** um comentário diz só o que o código faz hoje. Quem muda um número, um tamanho ou um comportamento procura o valor antigo no repositório inteiro (código, comentários, testes e páginas) e corrige cada lugar antes do commit ([P-0052](PROPOSALS.md)).
 - **Tratamento de erro que esconde o problema:** um erro ignorado, ou um `catch` que engole o que não sabe tratar.
 - **Nome vago:** `Manager`, `Helper`, `Data`, `Info`, `Util`, `Handler`, `temp`. O nome diz o que a coisa é ou faz.
 - **Teste que verifica a implementação e não o comportamento.** Para formatos binários e pacotes, os bytes são fixados no teste.
@@ -155,6 +156,7 @@ A IA imita o código que já existe. Por isso, os melhores exemplos de cada padr
   - em C++, no começo do nome: `TEST_CASE("[0000-CA-04] ...")`;
   - em Python, no começo da docstring de uma função de teste (`test...`): `"""[0003-CA-01] ..."""`. Uma etiqueta num texto de exemplo, num comentário ou no meio da docstring não conta;
   - em CMake, sozinha num comentário de linha: `# [0003-CA-02]`. Uma etiqueta dentro de um texto entre aspas ou entre colchetes (`[[ ]]`) não conta.
+- A etiqueta vai só nos testes dos programas (ou dos arquivos, nos testes em Python e nas cenas de prova) que o quadro "Testes" do plano lista como prova do critério. Um teste que só ajuda o critério leva um comentário que diz a que critério ele serve, sem a etiqueta: senão, o critério parece provado onde não é, como um teste que roda na CI no lugar de um que a CI pula ([P-0050](PROPOSALS.md)).
 - Tempo e sorteios nos testes vêm das fontes injetadas, nunca do sistema.
 - **Um teste que grava arquivos** grava numa pasta dentro da pasta de build do seu programa, pela `FreshFolder` de `tests/support/Public/Nexum/TestSupport/OutputFolder.hpp`, nunca a partir da pasta atual (`std::filesystem::current_path()`), que muda conforme o lugar de onde o programa roda ([P-0033](PROPOSALS.md)).
 - Todo leitor de dados externos tem testes com dados inválidos.

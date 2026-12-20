@@ -32,9 +32,9 @@ flowchart LR
 2. **`/implementar`** cria o `tasks.md`, abre o PR em rascunho e faz uma tarefa por vez: código, teste, verificação, checklist de sala limpa e commit. Com o PR aberto desde o começo, cada push roda a CI nos 3 sistemas, e um erro que só aparece no Linux ou no macOS aparece na própria tarefa (P-0019).
 3. **`/verificar`** roda formatação, build, testes, sanitizers e checagens, e mostra a saída real.
 4. **`/revisar`** chama o revisor e corrige os achados graves.
-5. **`/fechar`** escreve o `report.md`, atualiza a documentação viva e tira o PR do rascunho.
+5. **`/fechar`** escreve o `report.md`, atualiza a documentação viva e deixa o PR em rascunho para o teste do dono.
 6. O dono testa e conta o que achou.
-7. **`/retrospectiva`** registra o feedback, processa as propostas e sugere de 1 a 3 próximas fatias, com uma recomendação. Ela roda **no mesmo PR**, para o dono aprovar uma vez só.
+7. **`/retrospectiva`** registra o feedback, processa as propostas e sugere de 1 a 3 próximas fatias, com uma recomendação. Ela roda **no mesmo PR**, para o dono aprovar uma vez só, e no fim tira o PR do rascunho.
 8. O dono aprova o PR e faz o squash merge.
 
 **Onde fica a etapa.** Nenhum documento guarda uma cópia da etapa, porque cópia envelhece. O hook do início da sessão a calcula toda vez e escreve a etapa, o próximo passo e quem age, com um aviso quando algo não bate. Ele usa o `spec-atual` do STATUS, a branch, o status da spec, as tarefas do `tasks.md` e a lista "Etapas", que fica no `tasks.md` depois das tarefas. Cada etapa marca a sua linha ao terminar: a revisão, com a data e o commit; o fechamento; o teste do dono, quando ele conta o resultado; e a retrospectiva. Depois da retrospectiva, o `spec-atual` vazio na branch da fatia quer dizer que ela espera o merge. Fora dela, numa branch que não é de fatia, o hook avisa quando o STATUS ainda cita a branch de uma fatia: em geral, o merge foi feito e a linha dele falta no "Histórico". O `/situacao` usa a linha do hook (P-0006).
@@ -111,7 +111,7 @@ A lista oficial, com cada trava pelo nome, fica no [`AGENTS.md`](../AGENTS.md), 
 - A `main` é sempre a versão aprovada pelo dono. Ninguém envia nada direto para ela.
 - Cada fatia tem uma branch `fatia/NNNN-nome`.
 - A IA faz um commit ao terminar cada tarefa, **se o build e os testes passarem**, e envia a branch automaticamente.
-- O `/implementar` abre o PR em rascunho logo depois da lista de tarefas, e o `/fechar` o tira do rascunho. O dono aprova e faz o **squash merge** pelo navegador.
+- O `/implementar` abre o PR em rascunho logo depois da lista de tarefas, e ele fica em rascunho até a `/retrospectiva`, que o tira do rascunho depois do teste do dono. O GitHub não deixa fazer o merge de um PR em rascunho, e assim o merge não vem antes da retrospectiva ([P-0049](PROPOSALS.md)). O dono aprova e faz o **squash merge** pelo navegador.
 - Commits e PRs são feitos pela **conta de máquina** da IA ([`CLAUDE.md`](../CLAUDE.md#commits-e-prs)). Aprovações e merges são do dono.
 - O que nunca se faz no Git e no GitHub está na lista "Proibido" do [`AGENTS.md`](../AGENTS.md).
 - **A prova é o check verde no PR**, não a mensagem da IA.

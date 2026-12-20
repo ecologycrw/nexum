@@ -72,7 +72,7 @@ Rodado em 2026-12-20, no Windows, sobre o código final e os documentos do fecha
 
 Os testes pulados não contam como aprovados. São o `muonline_real_cache_tests`, que só roda com o `NEXUM_REAL_CACHE` (ele passou na rodada à parte, acima); o `nexum_platform_link_tests` e o `muimport_link_tests`, porque a conta deste Windows não cria links simbólicos (a CI do Linux e do macOS os roda); e os testes `openmu_*`, que precisam do OpenMU de teste ligado e não são desta fatia. O Linux (Clang e GCC) e o macOS só são conferidos pela CI do PR.
 
-**A CI:** a execução [50576524271](https://github.com/ecologycrw/nexum/actions/runs/50576524271), do commit `0d22aaf`, tem todo o código da fatia e as correções da revisão. Ela ficou verde nos 10 checks, com o fuzzing, nos 3 sistemas; nos 4 jobs de testes, as quatro cenas de prova passaram e o teste do cache real apareceu como pulado. Depois dela, só os documentos mudaram (o `dd80de7` e o fechamento), e a CI roda de novo com o envio do fechamento.
+**A CI:** a execução [50576524271](https://github.com/ecologycrw/nexum/actions/runs/50576524271), do commit `0d22aaf`, tem todo o código da fatia e as correções da revisão. Ela ficou verde nos 10 checks, com o fuzzing, nos 3 sistemas; nos 4 jobs de testes, as quatro cenas de prova passaram e o teste do cache real apareceu como pulado. Depois dela, só os documentos mudaram (o `dd80de7` e o fechamento), e a CI roda de novo com o envio do fechamento. Depois do merge, a CI da `main` no `e7fc9ca` (execução [50588210548](https://github.com/ecologycrw/nexum/actions/runs/50588210548)) passou em 9 jobs: os 4 de build e testes (`linux-clang`, `linux-gcc`, `macos-clang` e `windows-msvc`), os 3 do build de jogador (`linux`, `macos` e `windows`), a análise estática e o `mermaid`. O `pr-summary`, o resumo de segurança, foi pulado, como se espera num envio para a `main`, porque ele só roda num PR.
 
 ## Paridade
 
@@ -150,6 +150,8 @@ O teste com o cache real já foi feito na T29. Depois dela, só mudaram document
 
 Você não precisa enviar nenhum arquivo do jogo nem captura de tela. Basta contar o que viu, principalmente se algo ficou diferente do teste da T29.
 
+**Depois do merge (2026-12-20):** o PR foi mesclado antes do teste, e, na retrospectiva, você escolheu "Não testei; vale a T29 (Recomendado)". O teste do dono fica sendo o da T29, com o mesmo programa.
+
 ## Desvios do plano
 
 - **O mapa e o nível de cada monstro no arquivo de dados** (T11, pela sua decisão "A: no arquivo de dados (Recomendado)"). A decisão 2 da spec não os listava; a T23 os pôs no `characters.json`, no leitor, com as recusas, no alvo de fuzzing e no THIRD_PARTY, e o painel Monstros os mostra.
@@ -186,7 +188,7 @@ A revisão independente rodou em 2026-12-20, sobre o commit `41ac744`, com o sub
 
 - **5:** o `Mu/Characters` depende também do `Mu/Assets` e do `Engine/Animation`; a opção `--parts` (T22) e as crases do `templates/plan.md` (T02) também ficaram fora da tabela do plano. Os três estão em "Desvios do plano".
 
-**Para a retrospectiva decidir se viram propostas:**
+**Para a retrospectiva decidir se viram propostas** (na retrospectiva de 2026-12-20, os três viraram propostas abertas: o 7 e o 8, a [P-0053](../../docs/PROPOSALS.md), para a próxima fatia que mexer no visualizador e no máximo antes do M4; o 4, a [P-0054](../../docs/PROPOSALS.md), para a primeira fatia com uma ferramenta que peça outra arrumação):
 
 - **4 (a outra metade):** a casca do `Engine/Authoring` decide as proporções da arrumação padrão. A sugestão é o módulo de cada ferramenta passar as proporções à casca, quando outra ferramenta pedir outra arrumação.
 - **7, código repetido nos textos do `Mu/Viewer`:** o `CountOf` igual no `CharacterFigure.cpp` e no `MonsterFigure.cpp`, o "um / vários" em três lugares e a lista "a, b e c" em dois. A sugestão é um ajudante de texto, quando a área mudar de novo.
@@ -260,6 +262,9 @@ Ocorrências da escada do `docs/WORKFLOW.md`, para a `/retrospectiva` decidir o 
 3. **Um desvio do plano fora das notas** (achado 5): as dependências novas do `Mu/Characters` ficaram só na página do módulo, e não nas notas para o report. Primeira ocorrência.
 4. **Um comentário que dizia outra coisa que o código** (achados 2, 4 e 6): a pausa no pulso do cabelo, a largura da direita e o tamanho da cena. Primeira ocorrência nesta forma.
 5. **O `cmake` rodado fora do ambiente do dev** (T07): um `cmake --build` direto, sem o compilador no caminho, apagou a configuração de `build/windows-dev`, que voltou com um `--fresh`. Primeira ocorrência. A sessão seguinte passou a compilar um alvo só por um roteiro com o ambiente do `scripts/dev.py`, como as notas do `tasks.md` dizem.
+6. **O merge antes da retrospectiva** (depois do fechamento, em 2026-12-20). O PR #21 foi mesclado na `main` (`e7fc9ca`) antes de o dono contar o teste e antes da retrospectiva, por engano na ordem. A ordem estava no STATUS, no aviso do `/fechar` e no `docs/WORKFLOW.md`, mas não na página do PR, onde fica o botão do merge, e o PR já tinha saído do rascunho. A branch da fatia foi apagada no GitHub, e a retrospectiva rodou na branch `fatia/0006-retrospectiva`, criada a partir da `main`, com um PR só de documentos. Primeira ocorrência.
+
+**Decidido na retrospectiva (2026-12-20):** três erros repetem um anterior e viraram regras, aceitas pelo dono ("Aceitar as quatro (Recomendado)"). O item 1 repete o achado M-7 da fatia 5 (a etiqueta do CA-15 em dois testes da ponte do desenho): virou a [P-0050](../../docs/PROPOSALS.md), com a regra aplicada e a checagem para a fatia 7. O item 2 repete a correção de um teste de memória com a placa que só a CI provou, na fatia 5 (`b0c8456` e `ccd5159`): virou a [P-0051](../../docs/PROPOSALS.md), uma tarefa da fatia 7. O item 4 repete o achado M-10 da fatia 5 (o comentário do `ReplaceFileBytes` que prometia mais do que o código fazia): virou a [P-0052](../../docs/PROPOSALS.md), aplicada. O item 6 é a primeira ocorrência, mas a defesa é barata e o GitHub a garante: virou a [P-0049](../../docs/PROPOSALS.md), aplicada, e o PR fica em rascunho até a retrospectiva. Os itens 3 e 5 ficam como primeira ocorrência.
 
 **O que funcionou:** o `/orquestrar`, com uma sessão por tarefa da T10 à T30, levou as quatro decisões a você, cada uma com as opções e a recomendação. As voltas das 17 tabelas da central bateram de primeira (T14), e a pergunta da T28 corrigiu um erro da própria central, sem mudar o esperado sem a fonte. Nenhum commit corrigiu um aviso que só o Linux pegava.
 
@@ -274,6 +279,6 @@ Lições técnicas, sem erro da IA, que ficam para as próximas fatias:
 
 Nenhuma proposta nova durante a fatia. As cinco que a spec aceitou foram aplicadas: a [P-0042](../../docs/PROPOSALS.md) (T01) e a [P-0046](../../docs/PROPOSALS.md) (a checagem, T02), as duas checagens da `docs`; a [P-0039](../../docs/PROPOSALS.md), no ADR 0051 (T16); a [P-0047](../../docs/PROPOSALS.md), as contagens separadas do Render (T17); e a [P-0048](../../docs/PROPOSALS.md), a abertura das figuras numa classe própria (T19). As cinco estão nas processadas. A [P-0037](../../docs/PROPOSALS.md) não foi acionada, porque nenhuma área nova nasceu no módulo MU.
 
-Os achados 4, 7 e 8 da revisão esperam a `/retrospectiva`, que decide se viram propostas.
+**Da retrospectiva (2026-12-20):** da escada de erros e do merge antes dela, a [P-0049](../../docs/PROPOSALS.md) (o PR em rascunho até a retrospectiva), a P-0050 (a etiqueta de um critério só nos testes que o plano lista como prova dele), a P-0051 (os testes de memória com a placa também com o Direct3D 12) e a P-0052 (o comentário diz só o que o código faz), aceitas; e, dos achados 4, 7 e 8 da revisão, a P-0053 e a P-0054, abertas.
 
 **Para levar à central:** nada. As duas perguntas abertas da resposta da T28 (se as abas da calça atravessam as coxas e por que os ossos 48 e 49 se esticam em cerca de mil chaves) são do original, que o Nexum reproduz, e não mudam o que a fatia promete.

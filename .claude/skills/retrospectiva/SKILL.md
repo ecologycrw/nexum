@@ -1,13 +1,13 @@
 ---
 name: retrospectiva
-description: Processa o que a fatia do Nexum ensinou - aplica a escada de erros, organiza as propostas e recomenda a próxima fatia ou marco. Roda na mesma branch da fatia, depois que o dono testou e antes de aprovar o merge.
+description: Processa o que a fatia do Nexum ensinou - aplica a escada de erros, organiza as propostas e recomenda a próxima fatia ou marco. Roda na mesma branch da fatia, depois que o dono testou e antes de aprovar o merge, e no fim tira o PR do rascunho.
 ---
 
 # /retrospectiva
 
 ## Pré-condições
 
-- A fatia está fechada (PR aberto) e o dono já testou.
+- A fatia está fechada (o PR aberto, em rascunho) e o dono já testou.
 - A branch atual é a da fatia.
 
 ## Passos
@@ -29,6 +29,6 @@ description: Processa o que a fatia do Nexum ensinou - aplica a escada de erros,
    - `tasks.md`: marque a etapa Retrospectiva na lista "Etapas", com a data;
    - imagens novas da prova visual: em geral, o dono já as aprovou durante o `/implementar`, porque o teste da CI precisa delas antes do `/fechar`. Se o teste do dono pediu uma imagem nova, entregue a ele o comando pronto para copiá-la para `tests/visual/approved/`. A IA nunca copia nem altera essas imagens. Depois que o dono rodar o comando, inclua a imagem no commit;
    - mudanças em travas que o dono aprovou: aplique (cada edição pede a confirmação do dono).
-7. **Verifique e faça o commit.** Rode `/verificar`. Se passar, faça o commit `docs(NNNN): retrospective of slice N` e o `git push`.
-8. **Avise o dono** que a fatia está pronta para a aprovação e o squash merge pelo navegador.
+7. **Verifique, faça o commit e libere o PR.** Rode `/verificar`. Se passar, faça o commit `docs(NNNN): retrospective of slice N` e o `git push`. Depois, tire o PR do rascunho: `gh pr ready <número>`. Até aqui, o rascunho impedia o merge antes da retrospectiva (P-0049).
+8. **Avise o dono** que o PR saiu do rascunho e que a fatia está pronta para a aprovação e o squash merge pelo navegador, com os checks verdes.
 9. **A cada cerca de 5 fatias,** sugira um `/consolidar` depois do merge.

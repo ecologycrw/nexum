@@ -161,8 +161,8 @@ function Format-NextStep([hashtable] $State) {
             $next = @(
                 @{ Key = 'review'; Text = 'Etapa: tarefas concluidas. Proximo passo: /revisar. Quem age: a IA.' },
                 @{ Key = 'close'; Text = 'Etapa: revisao feita. Proximo passo: /fechar. Quem age: a IA.' },
-                @{ Key = 'ownerTest'; Text = 'Etapa: fatia fechada. Proximo passo: o dono testa o PR (o "O que voce deve testar" do report) e conta o resultado. Quem age: o dono.' },
-                @{ Key = 'retrospective'; Text = 'Etapa: teste do dono feito. Proximo passo: /retrospectiva. Quem age: a IA.' }
+                @{ Key = 'ownerTest'; Text = 'Etapa: fatia fechada, com o PR em rascunho ate a retrospectiva. Proximo passo: o dono testa o PR (o "O que voce deve testar" do report) e conta o resultado; o merge so vem depois da retrospectiva. Quem age: o dono.' },
+                @{ Key = 'retrospective'; Text = 'Etapa: teste do dono feito. Proximo passo: /retrospectiva, que no fim tira o PR do rascunho. Quem age: a IA.' }
             ) | Where-Object { $null -eq $stages[$_.Key] -or -not $stages[$_.Key].Done } | Select-Object -First 1
             if ($next) { $lines += $next.Text }
             else { $lines += 'Etapa: retrospectiva feita. Proximo passo: o dono aprova o PR e faz o squash merge. Quem age: o dono.' }
