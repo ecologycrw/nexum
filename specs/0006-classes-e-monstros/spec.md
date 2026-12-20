@@ -1,7 +1,7 @@
 ---
 id: 0006
 titulo: As classes e os 20 monstros
-status: em-andamento
+status: concluida
 aprovada-em: 2026-12-17
 marco: M1
 ---
@@ -24,7 +24,7 @@ Estes pontos pedem o seu "sim" junto com a spec. Cada um traz a opção recomend
    - **C: nlohmann/json 3.12.0,** também citada. É a mais conhecida, mas avisa os erros por exceções, e o jogo teria de cercá-las em cada leitura. Não recomendo.
 
    Em qualquer opção, o texto do arquivo é conferido pelo Nexum antes de ir para a biblioteca (o tamanho e o UTF-8, [P-0046](../../docs/PROPOSALS.md)), e o leitor ganha um alvo de fuzzing.
-2. **O arquivo de dados próprio: `Games/MuOnline/Data/characters.json`**, na pasta que o [ADR 0040](../../docs/adr/0040-pasta-de-dados-do-modulo-mu.md) criou para isso, com estrutura e nomes próprios e a fonte de cada número (a spec da central e a seção). Ele guarda só o que esta fatia usa:
+2. **O arquivo de dados próprio: `Games/MuOnline/Data/characters.json`**, na pasta que o [ADR 0040](../../docs/adr/0040-pasta-de-dados-do-modulo-mu.md) criou para isso, com estrutura e nomes próprios e a fonte de cada número (a spec da central e a seção). A exceção são três campos do formato do jogo que a central descreve, `hiddenMesh`, `glowMesh` e `lookLevel`, que ficam com o nome do original, como o dono decidiu no fechamento, em 2026-12-20 ([ADR 0050](../../docs/adr/0050-dados-dos-personagens-e-dos-monstros.md), item 6). Ele guarda só o que esta fatia usa:
    - **as 16 ações do jogador usadas** pelas classes e pelo Skeleton (1, 2, 3, 4, 15, 16, 17, 25, 26, 38, 39, 40, 229, 230, 231 e 283), cada uma com a velocidade base, o modo de fim e o tipo de bônus;
    - **as 7 classes:** a ação de cada estado (parado, andar, correr, soco, dano e morte), as velocidades de andar e correr de cada uma e as 5 peças do corpo de cada forma;
    - **os 17 modelos de monstro** com as 7 ações de cada um, e **os 20 monstros**, pelo número do servidor: o modelo, a pasta das texturas, a malha escondida, a malha de brilho e a força dela, e o nível visual. O Skeleton usa o corpo do jogador, com o esqueleto dele por cima e as ações do jogador.

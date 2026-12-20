@@ -61,7 +61,7 @@ A ordem vai do que tem mais dependentes para o que é só do visualizador. Cada 
 
 ## Decisões e dependências
 
-- **ADR 0050 (novo): os dados dos personagens e dos monstros.** O `characters.json` na pasta do ADR 0040, copiado pelo build para a pasta `data` ao lado do programa e lido pelo VFS; os dados de desenho dos monstros (a malha escondida, a de brilho e a força, o nível visual) e as peças de cada forma, além dos dados de animação do ADR 0037, com a mesma regra: só o usado, com a fonte e com nomes próprios; e a biblioteca `yyjson` no `Engine/Core`, atrás do leitor neutro, com o motivo de não ser uma das duas da spec de referência (a linha nova em "Ajustes feitos na adoção").
+- **ADR 0050 (novo): os dados dos personagens e dos monstros.** O `characters.json` na pasta do ADR 0040, copiado pelo build para a pasta `data` ao lado do programa e lido pelo VFS; os dados de desenho dos monstros (a malha escondida, a de brilho e a força, o nível visual) e as peças de cada forma, além dos dados de animação do ADR 0037, com a mesma regra: só o usado, com a fonte e com nomes próprios, menos os campos do formato do jogo que a central descreve (`hiddenMesh`, `glowMesh` e `lookLevel`), que ficam com o nome do original, como o CONVENTIONS pede (decisão do dono no fechamento, 2026-12-20); e a biblioteca `yyjson` no `Engine/Core`, atrás do leitor neutro, com o motivo de não ser uma das duas da spec de referência (a linha nova em "Ajustes feitos na adoção").
 - **ADR 0051 (novo): as três regras de escolha das chaves no `Engine/Animation`** (P-0039, opção A): o atraso de uma chave, a amostra depois de um salto e o período N − 1 com a trava são o modelo de pose do Classic, como a IV.10 da spec de referência pede; o Enhanced pede uma escolha nova.
 - **Biblioteca nova:** `yyjson` 0.13.0, MIT (decisão 1 da spec).
 - **Formatos da engine e contrato de rede:** nenhuma mudança. O `characters.json` é um formato do módulo MU (abaixo).
@@ -74,7 +74,7 @@ A ordem vai do que tem mais dependentes para o que é só do visualizador. Cada 
 
 ### O arquivo de dados
 
-O `Games/MuOnline/Data/characters.json` tem a estrutura abaixo (um trecho; os nomes dos campos são próprios). As ações são pelo número, e os textos de `source` citam a spec da central e a seção, como o ADR 0037 pede.
+O `Games/MuOnline/Data/characters.json` tem a estrutura abaixo (um trecho; os nomes dos campos são próprios, menos os do formato do jogo, como diz a linha do ADR 0050 acima). As ações são pelo número, e os textos de `source` citam a spec da central e a seção, como o ADR 0037 pede.
 
 ```json
 {
