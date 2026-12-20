@@ -214,9 +214,8 @@ TEST_CASE(
 }
 
 TEST_CASE("[0006-CA-08] a character loads in a queue, the model of the player first and then the parts in "
-          "the order "
-          "they are drawn, with the textures of the folder of the player, and opens in place of the figure "
-          "before") {
+          "the order they are drawn, with the textures of the folder of the player, and opens in place of "
+          "the figure before") {
     auto setup = MakeSetup(std::chrono::milliseconds{10});
     const CharactersData data = viewer_test_cache::TestCharactersData();
     OpenCharacter(*setup, data, kPlainClass, kPlainForm);
@@ -315,8 +314,7 @@ TEST_CASE(
 }
 
 TEST_CASE("[0006-CA-07] a part that does not fit the skeleton leaves the character closed, with the reason, "
-          "and the "
-          "loose models still open") {
+          "and the loose models still open") {
     auto setup = MakeSetup();
     const CharactersData data = viewer_test_cache::TestCharactersData();
     OpenCharacter(*setup, data, kPlainClass, kStrayForm);
@@ -389,8 +387,7 @@ TEST_CASE("[0006-CA-08] a class or a form that the data do not have is refused, 
 }
 
 TEST_CASE("[0006-CA-10] a character is lit as the own player, and the glow of the hair pulses with the ticks "
-          "and the "
-          "part of the frame") {
+          "and the part of the frame") {
     auto setup = MakeSetup();
     const CharactersData data = viewer_test_cache::TestCharactersData();
     OpenCharacter(*setup, data, kPulseClass, kPlainForm);

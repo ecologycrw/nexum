@@ -676,8 +676,7 @@ TEST_CASE("[0006-CA-07] --parts comes with --authoring and --capture, once, with
         arguments.insert(arguments.end(), options.begin(), options.end());
         CHECK(ErrorOf(ParseClientOptions(arguments, BuildKind::Development)) ==
               "--parts draws the proof scene of the viewer in parts, a model of its own without the tools, "
-              "so it "
-              "comes without " +
+              "so it comes without " +
                   std::string(named));
     }
     CHECK(ErrorOf(Parse({"--capture", "a.png", "--authoring", "--parts", "--parts"})) ==

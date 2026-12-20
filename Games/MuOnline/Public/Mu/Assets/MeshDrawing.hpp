@@ -95,7 +95,8 @@ struct ModelLighting {
 // The strength of the glow of the hair of a class whose hair pulses (the spec of the animations, section 9,
 // and the spec of the light, section 8.5): 0.7 + 0.1 × sin(0.001 × t), with t in milliseconds counted by the
 // ticks, 40 each, plus the part α of the frame between two ticks (Nexum/Time/TickClock.hpp). The same ticks
-// and α give the same strength, so the drawing only reads (INV-04), and a pause stops the pulse.
+// and α give the same strength, so the drawing only reads (INV-04). The pulse follows the ticks, not the
+// cursor of an animation: in the viewer, a pause holds the animation, and the hair goes on pulsing.
 [[nodiscard]] float HairGlowStrength(std::uint64_t ticks, float alpha) noexcept;
 
 // The lighting of a character in the viewer, lit as the own player (section 3): the light (1, 1, 1), the

@@ -370,8 +370,7 @@ TEST_CASE(
 }
 
 TEST_CASE("[0006-CA-04] the characters file of the repository draws the Skeleton with its body over the pose "
-          "of the "
-          "player, with the actions of the player in each state") {
+          "of the player, with the actions of the player in each state") {
     const CharactersData data = RepositoryData();
     REQUIRE(data.monsters.size() == kMonsters.size());
     const auto& skeleton = data.monsters[7];

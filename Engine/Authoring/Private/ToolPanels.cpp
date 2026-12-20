@@ -31,9 +31,10 @@ constexpr std::string_view kOpenLine = "Open=1";
 constexpr std::string_view kClosedLine = "Open=0";
 
 // How the default arrangement cuts the background, in this order: the left side takes 0.32 of the width,
-// where the titles of three tabs fit from a width of 960 pixels on (CA-13 of slice 6), the right side a fifth
-// of the width, and the bottom a third of the height of the center. A side without panels is not cut, and the
-// left side is cut when it or the lower left side has panels.
+// where the titles of three tabs fit from a width of 960 pixels on (CA-13 of slice 6), the right side
+// 0.2 / 0.68 of what is left, which is a fifth of the width when the left side is cut and about 0.29 of it
+// when it is not, and the bottom a third of the height of the center. A side without panels is not cut, and
+// the left side is cut when it or the lower left side has panels.
 struct SideCut {
     PanelSide side;
     ImGuiDir direction;

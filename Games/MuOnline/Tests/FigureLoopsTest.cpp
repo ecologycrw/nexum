@@ -221,8 +221,7 @@ TEST_CASE("[0006-CA-05] the examples of the monsters of the plan take the ticks 
 }
 
 TEST_CASE("[0006-CA-05] the examples of the classes of the knowledge center take their ticks with the speeds "
-          "of the "
-          "characters file of the repository") {
+          "of the characters file of the repository") {
     const CharactersData data = RepositoryData();
     constexpr ClipEnd kRepeat = ClipEnd::Repeat;
 
@@ -230,8 +229,7 @@ TEST_CASE("[0006-CA-05] the examples of the classes of the knowledge center take
     // - the Elf stands in the 2 (N = 6, with the lock, 0,28) a loop each 18 ticks;
     CheckLoop(ClassStateOf(data, "fairy-elf", ClassState::Idle), {2, 6, true, kRepeat, 18});
     // - the Elf dies in the 231 (N = 30, 0,45, stopping at the end): on the 67th tick of the action, the
-    // frame
-    //   stays at 29,99;
+    //   frame stays at 29,99;
     CheckLoop(ClassStateOf(data, "fairy-elf", ClassState::Death), {231, 30, false, ClipEnd::StopAtEnd, 67});
     // - the Rage Fighter walks in the 15 (N = 7, with the lock, 0,32) a stride each 19 ticks, and runs in the
     //   25 (N = 7, with the lock, 0,28) a stride each 22 ticks;
@@ -240,9 +238,8 @@ TEST_CASE("[0006-CA-05] the examples of the classes of the knowledge center take
     // - the Dark Knight walks in the 15 at 0,33 a stride each 19 ticks;
     CheckLoop(ClassStateOf(data, "dark-knight", ClassState::Walk), {15, 7, true, kRepeat, 19});
     // - the Summoner stands in the 3 (N = 8, 0,24) a loop each 34 ticks, after 22 ticks in the 1 (N = 6,
-    // 0,28)
-    //   when it comes into view, a first loop that the viewer does not play: the 1 is the idle of the Dark
-    //   Wizard, of the Dark Knight, of the Magic Gladiator and of the Dark Lord.
+    //   0,28) when it comes into view, a first loop that the viewer does not play: the 1 is the idle of the
+    //   Dark Wizard, of the Dark Knight, of the Magic Gladiator and of the Dark Lord.
     CheckLoop(ClassStateOf(data, "summoner", ClassState::Idle), {3, 8, false, kRepeat, 34});
     for (const std::string_view id : {"dark-wizard", "dark-knight", "magic-gladiator", "dark-lord"}) {
         CAPTURE(id);

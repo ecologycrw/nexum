@@ -84,7 +84,7 @@ pixel           = textura × cor_do_vértice             // também no alfa
 | personagem | `ViewerCharacterLighting(pulsa, ticks, α)` | a do próprio jogador, (1; 1; 1) (`kOwnPlayerLight`) | 1, ou o pulso do cabelo |
 
 - Só os níveis 0, 1 e 3 têm luz na tabela, que é a única lista: o leitor do arquivo de dados recusa os outros por ela. Para um nível fora dela, o `ViewerMonsterLighting` não dá luz nenhuma.
-- **O pulso do cabelo** (`HairGlowStrength(ticks, α)`, seção 9 da spec das animações): 0,7 + 0,1 × sen(0,001 × t), com t em milissegundos contado pelos ticks, 40 ms cada, mais a fração α do quadro. Os mesmos ticks e o mesmo α dão a mesma força: o desenho continua só lendo (INV-04), e a pausa para o pulso. A conta é em `double`, para os milissegundos guardarem a fração depois de horas de ticks.
+- **O pulso do cabelo** (`HairGlowStrength(ticks, α)`, seção 9 da spec das animações): 0,7 + 0,1 × sen(0,001 × t), com t em milissegundos contado pelos ticks, 40 ms cada, mais a fração α do quadro. Os mesmos ticks e o mesmo α dão a mesma força: o desenho continua só lendo (INV-04). O pulso segue os ticks, e não o cursor da animação: no visualizador, a pausa segura a animação, e o cabelo continua pulsando. A conta é em `double`, para os milissegundos guardarem a fração depois de horas de ticks.
 
 **As regras dos clipes** (`ModelAnimation.hpp`). O `kModelClipRules` dá ao `ClipRules` da engine os números da central para todo modelo do MU:
 
