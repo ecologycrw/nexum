@@ -69,7 +69,7 @@ Contexto que a próxima sessão precisa saber e que não está em outro lugar. Q
 
 Os desvios do plano e as travas alteradas não ficam aqui: vão direto para o report.
 
-- **Onde parou (2026-12-20):** a lista de tarefas foi criada, e o PR em rascunho é aberto logo depois deste commit. A próxima tarefa é a T01, que muda a trava `scripts/checks/`: antes da edição, explique ao dono por que ela é necessária (o hook pede a confirmação dele).
+- **Onde parou (2026-12-20):** a lista de tarefas foi criada, e o PR em rascunho é o [PR #23](https://github.com/ecologycrw/nexum/pull/23), que fica em rascunho até a `/retrospectiva` (P-0049). A próxima tarefa é a T01, que muda a trava `scripts/checks/`: antes da edição, explique ao dono por que ela é necessária (o hook pede a confirmação dele).
 - **As travas da fatia (decisão 5):** só `scripts/checks/` (T01) e `.github/` (T25). A T02 declara a segunda rodada nos `CMakeLists.txt` das pastas de teste dos três programas, que não são travas. Se ela precisar mudar `cmake/` ou o `CMakePresets.json`, é uma trava fora da decisão 5: pare e escreva a pergunta em "Bloqueios".
 - **As etiquetas (P-0050):** a `[0007-CA-xx]` vai só nos programas e nos arquivos que a coluna "Como é provado" do [quadro "Testes" do plano](plan.md#testes) cita para aquele critério. A checagem da T01 confere isso no `/fechar`.
 - **Os arquivos reais (decisão 2):** o `muimport` e os testes dele passam a abrir também `.OZB`, `.cws`, `.wav`, `.mp3` e `.ogg` da pasta liberada; os arquivos de texto dela continuam fechados. O caminho da pasta, o cache e qualquer saída com o caminho nunca entram num arquivo do projeto, num commit ou no report (INV-17).

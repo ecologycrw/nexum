@@ -23,7 +23,7 @@ As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo), 2 (a gravação e o
 
 ## Próxima ação
 
-1. `/implementar` da fatia 7, ou `/orquestrar`, a partir da T01, a checagem da [P-0050](PROPOSALS.md), que muda a trava `scripts/checks/`, com a explicação antes da edição. A [lista de tarefas](../specs/0007-fim-do-m1/tasks.md) tem 27 tarefas, e o PR fica em rascunho desde ela até a retrospectiva ([P-0049](PROPOSALS.md)). O fluxo da hora de fuzzing, que muda a trava `.github/`, é a T25, depois de todo o código dos leitores.
+1. `/implementar` da fatia 7, ou `/orquestrar`, a partir da T01, a checagem da [P-0050](PROPOSALS.md), que muda a trava `scripts/checks/`, com a explicação antes da edição. A [lista de tarefas](../specs/0007-fim-do-m1/tasks.md) tem 27 tarefas, e o [PR #23](https://github.com/ecologycrw/nexum/pull/23) fica em rascunho desde ela até a retrospectiva ([P-0049](PROPOSALS.md)). O fluxo da hora de fuzzing, que muda a trava `.github/`, é a T25, depois de todo o código dos leitores.
 2. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
 
 ## Bloqueios
