@@ -8,7 +8,8 @@
 # and the counts of the models, the report and the exit codes of the commands. The folder of the cache is also read by
 # the export (CA-13), whose glTF has its own program below.
 # The JPEG files of the tests are written by JpegWriter.hpp, without the decoder, which only Private/Formats/Texture/
-# may use.
+# may use. CA-05 of slice 7: the reading of the heights of the maps, with the two synthetic files of the knowledge
+# center, the mode of each folder, and each refusal and each warning.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp
@@ -16,6 +17,7 @@ nexum_add_tests(muimport_tests
         CacheNamesTest.cpp
         CommandsTest.cpp
         FileConversionTest.cpp
+        HeightFileTest.cpp
         ImportReportTest.cpp
         InstallationCheckTest.cpp
         InstallationFingerprintTest.cpp
