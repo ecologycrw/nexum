@@ -1,6 +1,7 @@
 nexum_add_tests(nexum_assets_tests
     SOURCES
         CacheIndexTest.cpp
+        HeightFieldTest.cpp
         ModelTest.cpp
         TextureTest.cpp
         VfsTest.cpp
@@ -13,12 +14,13 @@ nexum_add_tests(nexum_assets_loading_tests
     SOURCES ModelLoaderTest.cpp
     DEPS Nexum::Assets Nexum::Platform)
 
-# CA-08, CA-10 and CA-11 of slice 3: the reading never asks memory for more data than the bytes that are left can
-# hold. It is a test program of its own, because the allocation counter replaces the global allocation functions of
-# C++ for the whole program that links it (tests/architecture/frame_allocations).
+# CA-08, CA-10 and CA-11 of slice 3, and CA-03 of slice 7: the reading never asks memory for more data than the
+# bytes that are left can hold. It is a test program of its own, because the allocation counter replaces the global
+# allocation functions of C++ for the whole program that links it (tests/architecture/frame_allocations).
 nexum_add_tests(nexum_assets_allocation_tests
     SOURCES
         CacheIndexAllocationTest.cpp
+        HeightFieldAllocationTest.cpp
         ModelAllocationTest.cpp
         TextureAllocationTest.cpp
     DEPS Nexum::Assets nexum_test_allocation_counter)
