@@ -38,3 +38,7 @@ nexum_add_fuzz_target(nexum_assets_cache_index
     SOURCES CacheIndexFuzzTest.cpp
     SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/CacheIndex"
     DEPS Nexum::Assets)
+nexum_add_fuzz_target(nexum_assets_height_field
+    SOURCES HeightFieldFuzzTest.cpp
+    SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/HeightField"
+    DEPS Nexum::Assets)
