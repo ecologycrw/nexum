@@ -113,3 +113,12 @@ nexum_add_fuzz_target(muimport_ozb
     SOURCES HeightFuzzTest.cpp
     SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/Height"
     DEPS muimport_formats muimport_tool)
+
+# CA-07 and CA-10 of slice 7: the fuzz target of the data tables checks any bytes against each of the 31 profiles, and
+# the check keeps its promises: the quantities of the header, the records, the checksums and the warnings, and a file
+# the same as its profile is no longer the same with a byte more or a byte less. Its seeds, all of them content of the
+# Nexum's own, run here as a test on every system.
+nexum_add_fuzz_target(muimport_tables
+    SOURCES TableFuzzTest.cpp
+    SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/Table"
+    DEPS muimport_formats)
