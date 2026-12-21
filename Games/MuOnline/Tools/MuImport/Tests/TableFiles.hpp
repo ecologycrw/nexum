@@ -1,11 +1,13 @@
 #pragma once
 
-// Data tables of the tests of the check and of the import (CA-07 of slice 7), written as TableCheckTest.cpp
-// and TableQuantityTest.cpp write them, with the sizes of the table of the profiles of the plan of slice 7:
-// the records are the bytes 0, 1, 2... going around after 255, and each stored checksum was computed before
-// the tests by an implementation of the checksum of its own, in Python, from the description alone (the
-// commits of T13 and T14 of slice 7).
+// Data tables of the tests of the check, of the import and of the report (CA-07 and CA-08 of slice 7),
+// written as TableCheckTest.cpp and TableQuantityTest.cpp write them, with the sizes of the table of the
+// profiles of the plan of slice 7: the records are the bytes 0, 1, 2... going around after 255, and each
+// stored checksum and the encrypted header of the Mix were computed before the tests by an implementation of
+// the BUX and of the checksum of its own, in Python, from the description alone (the commits of T13 and T14
+// of slice 7).
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -75,6 +77,39 @@ inline constexpr std::uint32_t kBuffEffectChecksum = 0x47AA9693U;
 // A Gate of `size` counting bytes; the profile has 7,168, and no checksum.
 [[nodiscard]] inline std::vector<std::byte> GateFile(std::size_t size) {
     return CountingBytes(size);
+}
+
+// The Mix of the plan: the header with the 14 counts 80, 1, 1, 1, 2, 2, 1, 1, 4, 1, 1, 1, 2 and 1, encrypted
+// by the continuous BUX, and 99 records of 656 counting bytes, 56 + 99 × 656 = 65,000 bytes.
+[[nodiscard]] inline std::vector<std::byte> PlanMixFile() {
+    constexpr std::array<std::uint8_t, 56> kEncryptedHeader{
+        0xAC, 0xCF, 0xAB, 0xFC, 0xCE, 0xAB, 0xFC, 0xCF, 0xAA, 0xFC, 0xCF, 0xAB, 0xFD, 0xCF,
+        0xAB, 0xFC, 0xCD, 0xAB, 0xFC, 0xCF, 0xA9, 0xFC, 0xCF, 0xAB, 0xFD, 0xCF, 0xAB, 0xFC,
+        0xCE, 0xAB, 0xFC, 0xCF, 0xAF, 0xFC, 0xCF, 0xAB, 0xFD, 0xCF, 0xAB, 0xFC, 0xCE, 0xAB,
+        0xFC, 0xCF, 0xAA, 0xFC, 0xCF, 0xAB, 0xFE, 0xCF, 0xAB, 0xFC, 0xCE, 0xAB, 0xFC, 0xCF};
+    std::vector<std::byte> file;
+    for (const std::uint8_t value : kEncryptedHeader) {
+        file.push_back(static_cast<std::byte>(value));
+    }
+    const std::vector<std::byte> records = CountingBytes(std::size_t{99} * 656);
+    file.insert(file.end(), records.begin(), records.end());
+    return file;
+}
+
+// The checksum of the 6 records of 416 counting bytes of the pet of the plan, with the key 0x7F1D.
+inline constexpr std::uint32_t kPlanPetChecksum = 0x9219A107U;
+
+// The pet of the plan, all in clear: the version 100, A = 50 and N = 6, the 6 records of 16 + 8 × 50 = 416
+// counting bytes and the checksum, 12 + 6 × 416 + 4 = 2,512 bytes.
+[[nodiscard]] inline std::vector<std::byte> PlanPetFile() {
+    std::vector<std::byte> file;
+    AppendU32(file, 100);
+    AppendU32(file, 50);
+    AppendU32(file, 6);
+    const std::vector<std::byte> records = CountingBytes(std::size_t{6} * 416);
+    file.insert(file.end(), records.begin(), records.end());
+    AppendU32(file, kPlanPetChecksum);
+    return file;
 }
 
 } // namespace muimport::tests

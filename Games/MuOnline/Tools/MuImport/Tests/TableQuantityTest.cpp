@@ -6,10 +6,10 @@
 // quantity out of its limits and each difference as a warning with its exact reason.
 //
 // The records and the texts are the bytes 0, 1, 2... going around after 255: the check does not read them.
-// The encrypted header of the Mix of the plan, the stored checksums and the sizes in 64 bits were computed
-// before the tests by an implementation of the BUX and of the checksum of its own, in Python, from the
-// description alone; the other encrypted headers are written by the BUX of the test below, also from the
-// description, and not by the one of muimport.
+// The encrypted header of the Mix of the plan (TableFiles.hpp), the stored checksums and the sizes in 64 bits
+// were computed before the tests by an implementation of the BUX and of the checksum of its own, in Python,
+// from the description alone; the other encrypted headers are written by the BUX of the test below, also from
+// the description, and not by the one of muimport.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -24,6 +24,7 @@
 
 #include "MuImport/Formats/Table/TableCheck.hpp"
 #include "MuImport/Formats/Table/TableProfile.hpp"
+#include "TableFiles.hpp"
 
 namespace {
 
@@ -33,6 +34,9 @@ using muimport::formats::TableCheck;
 using muimport::formats::TableProfile;
 using muimport::formats::TableProfileName;
 using muimport::formats::TableQuantity;
+using muimport::tests::kPlanPetChecksum;
+using muimport::tests::PlanMixFile;
+using muimport::tests::PlanPetFile;
 using Quantities = std::vector<TableQuantity>;
 
 constexpr std::int32_t kLargestI32 = std::numeric_limits<std::int32_t>::max();
@@ -96,16 +100,6 @@ void AppendI32(Bytes& bytes, std::int32_t value) {
 // The 14 counts of the Mix of the plan, whose sum is 99.
 constexpr std::array<std::int32_t, 14> kPlanMixCounts{80, 1, 1, 1, 2, 2, 1, 1, 4, 1, 1, 1, 2, 1};
 
-// The header of the Mix of the plan, encrypted by the continuous BUX, from the script in Python.
-[[nodiscard]] Bytes PlanMixHeader() {
-    Bytes header;
-    AppendBytes(header, {0xAC, 0xCF, 0xAB, 0xFC, 0xCE, 0xAB, 0xFC, 0xCF, 0xAA, 0xFC, 0xCF, 0xAB, 0xFD, 0xCF,
-                         0xAB, 0xFC, 0xCD, 0xAB, 0xFC, 0xCF, 0xA9, 0xFC, 0xCF, 0xAB, 0xFD, 0xCF, 0xAB, 0xFC,
-                         0xCE, 0xAB, 0xFC, 0xCF, 0xAF, 0xFC, 0xCF, 0xAB, 0xFD, 0xCF, 0xAB, 0xFC, 0xCE, 0xAB,
-                         0xFC, 0xCF, 0xAA, 0xFC, 0xCF, 0xAB, 0xFE, 0xCF, 0xAB, 0xFC, 0xCE, 0xAB, 0xFC, 0xCF});
-    return header;
-}
-
 [[nodiscard]] Quantities MixQuantities(const std::array<std::int32_t, 14>& counts) {
     static constexpr std::array<std::string_view, 14> kNames{
         "count 1", "count 2", "count 3",  "count 4",  "count 5",  "count 6",  "count 7",
@@ -128,13 +122,6 @@ constexpr std::array<std::int32_t, 14> kPlanMixCounts{80, 1, 1, 1, 2, 2, 1, 1, 4
     return file;
 }
 
-// The Mix of the plan: 56 + 99 × 656 = 65,000 bytes.
-[[nodiscard]] Bytes PlanMix() {
-    Bytes file = PlanMixHeader();
-    Append(file, Counting(std::size_t{99} * 656));
-    return file;
-}
-
 // A pet with the version 100, A, N, `recordBytes` bytes and, when given, the stored checksum.
 [[nodiscard]] Bytes PetFile(std::int32_t places, std::int32_t count, std::size_t recordBytes,
                             std::optional<std::uint32_t> checksum) {
@@ -147,14 +134,6 @@ constexpr std::array<std::int32_t, 14> kPlanMixCounts{80, 1, 1, 1, 2, 2, 1, 1, 4
         AppendU32(file, *checksum);
     }
     return file;
-}
-
-// The checksum of the 6 records of 416 counting bytes of the pet of the plan, with the key 0x7F1D.
-constexpr std::uint32_t kPlanPetChecksum = 0x9219A107U;
-
-// The pet of the plan: A = 50 and N = 6, 12 + 6 × 416 + 4 = 2,512 bytes.
-[[nodiscard]] Bytes PlanPet() {
-    return PetFile(50, 6, std::size_t{6} * 416, kPlanPetChecksum);
 }
 
 // A file whose first bytes are `start`, then the 32 bits of `count` and `recordBytes` bytes.
@@ -276,9 +255,9 @@ struct SameFile {
 TEST_CASE(
     "[0007-CA-07] a file of each profile with quantities, written by the test, is the same as its profile") {
     const std::vector<SameFile> files{
-        {TableProfile::Mix, PlanMix(), 65'000, 99, MixQuantities(kPlanMixCounts), std::nullopt},
+        {TableProfile::Mix, PlanMixFile(), 65'000, 99, MixQuantities(kPlanMixCounts), std::nullopt},
         {TableProfile::Pet,
-         PlanPet(),
+         PlanPetFile(),
          2'512,
          6,
          {{.name = "A", .value = 50}, {.name = "N", .value = 6}},
@@ -377,12 +356,12 @@ TEST_CASE("[0007-CA-07] the largest counts of the Mix are added and multiplied i
 
 TEST_CASE(
     "[0007-CA-07] a file of a profile with quantities and of another size gives a warning with both sizes") {
-    Bytes mix = PlanMix();
+    Bytes mix = PlanMixFile();
     mix.push_back(std::byte{0});
     CHECK(WarningsOf(mix, TableProfile::Mix) ==
           "the file has 65001 bytes, and the profile Mix, with the counts of its header, has 65000\n");
 
-    Bytes pet = PlanPet();
+    Bytes pet = PlanPetFile();
     pet.push_back(std::byte{0});
     const TableCheck petCheck = CheckTable(pet, TableProfile::Pet);
     CHECK(Lines(petCheck.warnings) == "the file has 2513 bytes, and the profile pet, with the counts of its "
@@ -464,7 +443,7 @@ TEST_CASE("[0007-CA-07] the largest counts are compared with the size of the fil
 }
 
 TEST_CASE("[0007-CA-07] a file shorter than the header of its profile gives a warning with both sizes") {
-    Bytes cutMix = PlanMix();
+    Bytes cutMix = PlanMixFile();
     cutMix.resize(55);
     const TableCheck mix = CheckTable(cutMix, TableProfile::Mix);
     CHECK(Lines(mix.warnings) == "the file has 55 bytes, and the header of the profile Mix has 56\n");
@@ -491,11 +470,11 @@ TEST_CASE("[0007-CA-07] a file shorter than the header of its profile gives a wa
 
 TEST_CASE("[0007-CA-07] the checksum of the pet and of the BuffEffect covers the records, not the header") {
     // Another version: the header is out of the checksum.
-    Bytes version = PlanPet();
+    Bytes version = PlanPetFile();
     version[0] = std::byte{0};
     CHECK(WarningsOf(version, TableProfile::Pet) == "");
 
-    Bytes record = PlanPet();
+    Bytes record = PlanPetFile();
     record[12 + 100] = std::byte{0xFF};
     const TableCheck pet = CheckTable(record, TableProfile::Pet);
     CHECK(Lines(pet.warnings) ==

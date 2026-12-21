@@ -10,7 +10,9 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include "Nexum/Core/Assert.hpp"
 
@@ -154,6 +156,16 @@ constexpr std::array<ProfilePath, 31> kProfilePaths{{
      .languages = PathLanguages::Every},
 }};
 
+// The paths are in the order of TableProfile, which TableIdentities keeps.
+static_assert([] {
+    for (std::size_t index = 0; index < kProfilePaths.size(); ++index) {
+        if (static_cast<std::size_t>(kProfilePaths[index].profile) != index) {
+            return false;
+        }
+    }
+    return true;
+}());
+
 constexpr std::array<TableLanguage, 3> kLanguages{TableLanguage::Eng, TableLanguage::Por, TableLanguage::Spn};
 constexpr std::array<std::string_view, 3> kLanguageNames{"Eng", "Por", "Spn"};
 
@@ -243,6 +255,12 @@ constexpr std::string_view kNumberPlace = "<N>";
     return std::nullopt;
 }
 
+[[nodiscard]] const ProfilePath& ProfilePathOf(TableProfile profile) noexcept {
+    const auto found = std::ranges::find(kProfilePaths, profile, &ProfilePath::profile);
+    NEXUM_ASSERT(found != kProfilePaths.end());
+    return *found;
+}
+
 } // namespace
 
 std::optional<TableIdentity> TableIdentityOf(std::string_view path) {
@@ -254,10 +272,40 @@ std::optional<TableIdentity> TableIdentityOf(std::string_view path) {
     return std::nullopt;
 }
 
+std::vector<TableIdentity> TableIdentities() {
+    std::vector<TableIdentity> identities;
+    for (const ProfilePath& profile : kProfilePaths) {
+        if (profile.languages == PathLanguages::None) {
+            identities.push_back(TableIdentity{.profile = profile.profile, .language = std::nullopt});
+            continue;
+        }
+        for (const TableLanguage language : kLanguages) {
+            if (TakesLanguage(profile.languages, language)) {
+                identities.push_back(TableIdentity{.profile = profile.profile, .language = language});
+            }
+        }
+    }
+    return identities;
+}
+
+std::string TableIdentityPath(const TableIdentity& identity) {
+    const ProfilePath& profile = ProfilePathOf(identity.profile);
+    NEXUM_ASSERT(identity.language.has_value() == (profile.languages != PathLanguages::None));
+    std::string path(profile.path);
+    if (!identity.language) {
+        return path;
+    }
+    NEXUM_ASSERT(TakesLanguage(profile.languages, *identity.language));
+    const std::string_view language = TableLanguageName(*identity.language);
+    for (std::size_t at = path.find(kLanguagePlace); at != std::string::npos;
+         at = path.find(kLanguagePlace, at + language.size())) {
+        path.replace(at, kLanguagePlace.size(), language);
+    }
+    return path;
+}
+
 std::string_view TableProfileName(TableProfile profile) noexcept {
-    const auto found = std::ranges::find(kProfilePaths, profile, &ProfilePath::profile);
-    NEXUM_ASSERT(found != kProfilePaths.end());
-    return found->name;
+    return ProfilePathOf(profile).name;
 }
 
 std::string_view TableLanguageName(TableLanguage language) noexcept {

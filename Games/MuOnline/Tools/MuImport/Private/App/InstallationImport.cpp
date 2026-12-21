@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "MuImport/Convert/ConversionVersion.hpp"
+#include "MuImport/Formats/Table/TableCheck.hpp"
 #include "Nexum/Assets/HeightField.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Origin.hpp"
@@ -31,10 +32,12 @@ using nexum::assets::CacheOutcome;
 using nexum::assets::CacheResultKind;
 using output::CacheFolder;
 
-// The entry of one file after the import, and whether it was kept from the previous index.
+// The entry of one file after the import, whether it was kept from the previous index, and the check of a
+// data table that was read.
 struct ImportedFile {
     CacheEntry entry;
     bool kept = false;
+    std::optional<formats::TableCheck> table;
 };
 
 // The entry of the previous index for this source path, if it has one. The entries of an index are in the
@@ -100,26 +103,28 @@ struct OriginReading {
            ResultCameFrom(previous, cache);
 }
 
-// Reads one file and keeps its previous entry or converts it, writing its result in the cache.
+// Reads one file and keeps its previous entry or converts it, writing its result in the cache. A data table
+// is checked also when its entry is kept, because the index keeps only a part of its check.
 [[nodiscard]] core::Result<ImportedFile> ImportFile(const fs::path& folder, const OpenedFile& opened,
                                                     const CacheIndex* previous, const CacheFolder& cache) {
     SourceRead read = ReadOpenedFile(folder, opened);
     if (!read.bytes) {
-        return ImportedFile{.entry = std::move(read.entry), .kept = false};
+        return ImportedFile{.entry = std::move(read.entry), .kept = false, .table = std::nullopt};
     }
+    std::optional<formats::TableCheck> table = CheckSourceTable(opened, *read.bytes);
     if (previous != nullptr) {
         const CacheEntry* before = PreviousEntry(*previous, read.entry.source);
         if (before != nullptr && CanKeep(*before, read.entry, opened, cache)) {
-            return ImportedFile{.entry = *before, .kept = true};
+            return ImportedFile{.entry = *before, .kept = true, .table = std::move(table)};
         }
     }
-    const convert::ConvertedFile converted = ConvertSource(opened, *read.bytes, read.entry);
+    const convert::ConvertedFile converted = ConvertSource(opened, *read.bytes, table, read.entry);
     if (converted.outcome == CacheOutcome::Converted) {
         if (auto written = cache.WriteResult(read.entry.result, converted.result); !written) {
             return tl::unexpected(written.error());
         }
     }
-    return ImportedFile{.entry = std::move(read.entry), .kept = false};
+    return ImportedFile{.entry = std::move(read.entry), .kept = false, .table = std::move(table)};
 }
 
 // Removes the results of the previous index that the new entries do not have, and gives them.
@@ -174,6 +179,10 @@ ImportInstallation(const fs::path& folder, const InstallationListing& listing, c
         }
         if (file->kept) {
             imported.kept.push_back(check.entries.size());
+        }
+        if (file->table) {
+            check.tables.push_back(
+                CheckedTable{.entry = check.entries.size(), .check = std::move(*file->table)});
         }
         check.cacheSize += file->entry.resultSize;
         check.entries.push_back(std::move(file->entry));

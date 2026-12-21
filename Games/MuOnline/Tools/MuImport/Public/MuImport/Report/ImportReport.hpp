@@ -11,7 +11,7 @@
 // its file and its reason. The whole report also shows each warning with its file, the files that were not
 // opened, by extension, the entries of the installation that were not followed and the results of the
 // previous import that were removed. A kept file counts with what the index kept of it, its counts and
-// messages included.
+// messages included, but in the part of the tables, below.
 //
 // Both also show, before the size of the cache, the part of the heights of the maps (the plan of slice 7, "O
 // relatório"): for each mode of the folders (8 bits times 1.5, 8 bits times 3.0 and 24 bits) and in all, how
@@ -19,6 +19,22 @@
 // how many failed, the kept ones included; how many files have each number of bits per cell that the index
 // keeps, which are not among the counts of the models; and each warning of the heights, with its file. A
 // height that failed is a failure of the command, as every failed file is (Commands.hpp).
+//
+// After the heights comes the part of the data tables (the plan of slice 7, "O relatório", and CA-08): how
+// many tables were the same as their profiles, how many had differences and how many failed, so were not
+// checked; how many profiles and languages have no file, the minimap aside, which each map has or not; and
+// how many .bmd that are not models and .cws are at a path without a profile. The whole report lists them:
+// each table by profile and language, with its path, its size, the size of its records, the quantities of its
+// header, its records, the stored and the computed checksums, and "the same as its profile" or each
+// difference; each profile and language without a file, with the path of the profile; and each file without
+// a profile, by path. The counts that the index keeps of a table are not among the counts of the models. A
+// difference of a table is a warning, never a failure of the command.
+//
+// The part of the tables is the one exception to the rule of the kept files: it shows the check of the bytes
+// of each table read in this command (InstallationCheck::tables), a kept one included, because the index
+// keeps only its stored checksum and its records (the choice of the owner in T17 of slice 7). A kept table
+// has the same size and SHA-256, and the import keeps it only with the same conversion version, so its check
+// is the one that gave its entry.
 //
 // The same import gives the same report, byte by byte: it has no time and no fingerprint of the installation,
 // never shows the folder of the installation, and ends each line with "\n" on every system.

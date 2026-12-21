@@ -5,7 +5,8 @@
 // finish and when the installation changed while it ran; and 2 for a wrong command line. And the heights of
 // the maps (CA-06 of slice 7): a height that fails ends the check and the import with 1, a warning does not,
 // and the written report shows the part of the heights, byte by byte. And a data table different from its
-// profile is a warning, which does not change the exit code (CA-07 of slice 7).
+// profile is a warning, which does not change the exit code (CA-07 of slice 7), and the written report shows
+// the part of the tables, byte by byte, the same after a second import (CA-08 of slice 7).
 #include <cstddef>
 #include <filesystem>
 #include <functional>
@@ -19,6 +20,7 @@
 #include "InstallationFolder.hpp"
 #include "KnowledgeCenterHeights.hpp"
 #include "KnowledgeCenterTexture.hpp"
+#include "MissingTables.hpp"
 #include "MuImport/App/Commands.hpp"
 #include "MuImport/App/Installation.hpp"
 #include "MuImport/App/InstallationCheck.hpp"
@@ -357,6 +359,9 @@ constexpr std::string_view kNotBmpWarning =
     return scene;
 }
 
+// The start of the part of the tables, which comes after the part of the heights.
+constexpr std::string_view kTablesStart = "The data tables, by profile and language: ";
+
 constexpr std::string_view kCutFailure = "  World2/TerrainHeight.OZB: failed: the file has 1 byte, and a "
                                          "height file of 8 bits needs at least 66620: "
                                          "1084 before the heights and 1 for each of the 65536 cells\n";
@@ -387,7 +392,7 @@ TEST_CASE("[0007-CA-06] a height that fails ends the check and the import with 1
                               "  8 bits, times 3.0: 1 converted, 0 failed\n"
                               "  24 bits: 1 converted, 0 failed\n"
                               "  in all: 4 converted, 1 failed\n" +
-                              HeightBitsAndWarnings() + "The cache would have ") != std::string::npos);
+                              HeightBitsAndWarnings() + std::string(kTablesStart)) != std::string::npos);
 
     const Ran imported = Import(scene, scene.cache);
     CHECK(imported.exitCode == kExitFailed);
@@ -398,7 +403,7 @@ TEST_CASE("[0007-CA-06] a height that fails ends the check and the import with 1
         "  8 bits, times 3.0: 1 converted in this import, 0 kept from the previous import, 0 failed\n"
         "  24 bits: 1 converted in this import, 0 kept from the previous import, 0 failed\n"
         "  in all: 4 converted in this import, 0 kept from the previous import, 1 failed\n" +
-        HeightBitsAndWarnings() + "The cache has ";
+        HeightBitsAndWarnings() + std::string(kTablesStart);
     // The import finished, with its index and its report, which has the same bytes as the report of the same
     // import into a cache made from nothing.
     CHECK(fs::exists(scene.cache / muimport::output::kCacheIndexName));
@@ -420,7 +425,7 @@ TEST_CASE("[0007-CA-06] a height that fails ends the check and the import with 1
         "  8 bits, times 3.0: 0 converted in this import, 1 kept from the previous import, 0 failed\n"
         "  24 bits: 0 converted in this import, 1 kept from the previous import, 0 failed\n"
         "  in all: 0 converted in this import, 4 kept from the previous import, 1 failed\n" +
-        HeightBitsAndWarnings() + "The cache has ";
+        HeightBitsAndWarnings() + std::string(kTablesStart);
     CHECK(ReportIn(scene.cache).find(kept) != std::string::npos);
 }
 
@@ -463,6 +468,93 @@ TEST_CASE("[0007-CA-07] a table different from its profile is a warning, and the
     const std::string report = ReportIn(scene.cache);
     CHECK(report.find(kGateWarning) != std::string::npos);
     CHECK(report.find(kChecksumWarning) != std::string::npos);
+}
+
+// The scene with the tables of each case: a Gate with a difference in the size, an ItemSetOption with a
+// difference in the checksum, and a BuffEffect, the Mix and the pet of the plan and the path of the camera,
+// the same as their profiles; and a .cws without a profile, with the .bmd of another content of the scene.
+[[nodiscard]] Scene MakeTableScene(std::string_view name) {
+    Scene scene = MakeScene(name);
+    WriteInstallationFile(scene.data, "Gate.bmd", muimport::tests::GateFile(7'167));
+    WriteInstallationFile(scene.data, "Local/Eng/BuffEffect_Eng.bmd", muimport::tests::BuffEffectFile());
+    WriteInstallationFile(scene.data, "Local/Mix.bmd", muimport::tests::PlanMixFile());
+    WriteInstallationFile(scene.data, "Local/Por/ItemSetOption_Por.bmd",
+                          muimport::tests::ItemSetOptionFile(0));
+    WriteInstallationFile(scene.data, "Local/pet.bmd", muimport::tests::PlanPetFile());
+    WriteInstallationFile(scene.data, "World74/CWScript74.cws", muimport::tests::CameraPathFile());
+    WriteInstallationFile(scene.data, "World78/CWScript78.cws", muimport::tests::CameraPathFile());
+    return scene;
+}
+
+// The profiles and languages of the scene of the tables, which are not without a file.
+[[nodiscard]] std::string MissingOfTableScene(bool withLines) {
+    return muimport::tests::MissingTables(
+        {"Gate", "ItemSetOption, Por", "Mix", "pet", "CWScript", "BuffEffect, Eng"}, withLines);
+}
+
+constexpr std::string_view kTablesOfSceneTitle =
+    "The data tables, by profile and language: 4 the same as their profiles, 2 with differences, 0 failed\n";
+constexpr std::string_view kWithoutProfileOfSceneTitle =
+    "The .bmd and .cws without a profile, the models aside: 2\n";
+
+TEST_CASE("[0007-CA-08] the written report shows each table by profile and language, the profiles without a "
+          "file and the files without a profile, byte by byte, and the same after a second import") {
+    const Scene scene = MakeTableScene("commands_table_report");
+    const std::string titles = std::string(kTablesOfSceneTitle) + MissingOfTableScene(false) +
+                               std::string(kWithoutProfileOfSceneTitle);
+    const std::string tables =
+        std::string(kTablesOfSceneTitle) +
+        "  Gate: Gate.bmd, 7167 bytes, 1 difference:\n"
+        "    the file has 7167 bytes, and the profile Gate has 7168\n"
+        "  ItemSetOption, Por: Local/Por/ItemSetOption_Por.bmd, 7044 bytes, the stored checksum 0x00000000, "
+        "the "
+        "computed checksum 0x659DDA96, 1 difference:\n"
+        "    the checksum stored in the 4 last bytes is 0x00000000, and the one computed with the key 0xA2F1 "
+        "is "
+        "0x659DDA96\n"
+        "  Mix: Local/Mix.bmd, 65000 bytes, count 1 = 80, count 2 = 1, count 3 = 1, count 4 = 1, count 5 = "
+        "2, "
+        "count 6 = 2, count 7 = 1, count 8 = 1, count 9 = 4, count 10 = 1, count 11 = 1, count 12 = 1, count "
+        "13 "
+        "= 2, count 14 = 1, 99 records, the same as its profile\n"
+        "  pet: Local/pet.bmd, 2512 bytes, A = 50, N = 6, 6 records, the stored checksum 0x9219A107, the "
+        "computed "
+        "checksum 0x9219A107, the same as its profile\n"
+        "  CWScript: World74/CWScript74.cws, 288 bytes, n = 10, 10 records, the same as its profile\n"
+        "  BuffEffect, Eng: Local/Eng/BuffEffect_Eng.bmd, 24972 bytes, N = 158, 158 records, the stored "
+        "checksum "
+        "0x47AA9693, the computed checksum 0x47AA9693, the same as its profile\n" +
+        MissingOfTableScene(true) + std::string(kWithoutProfileOfSceneTitle) +
+        "  Monster/Table.BMD\n"
+        "  World78/CWScript78.cws\n"
+        "The cache has ";
+
+    const Ran checked = Check(scene);
+    CHECK(checked.exitCode == kExitFinished);
+    CHECK(checked.output.find("by file:\n  none\n" + titles + "The cache would have ") != std::string::npos);
+
+    const Ran imported = Import(scene, scene.cache);
+    CHECK(imported.exitCode == kExitFinished);
+    CHECK(imported.output.find("by file:\n  none\n" + titles + "The cache has ") != std::string::npos);
+    const std::string report = ReportIn(scene.cache);
+    CHECK(report == muimport::report::ImportReport(ImportedInto(scene, scene.root / "Same")));
+    CHECK(report.find("The warnings of the heights of the maps, by file:\n  none\n" + tables) !=
+          std::string::npos);
+    // The counts that the index keeps of the tables are not among the counts of the models.
+    CHECK(report.find("  checksum: ") == std::string::npos);
+    CHECK(report.find("  records: ") == std::string::npos);
+
+    // The second import keeps the entry of every file and checks each table again: the same part, with the
+    // counts of the Mix and the A of the pet, which the index does not keep.
+    const Ran again = Import(scene, scene.cache);
+    CHECK(again.exitCode == kExitFinished);
+    CHECK(again.output.find("  converted in this import: 0\n"
+                            "  kept from the previous import, without converting them again: 11\n") !=
+          std::string::npos);
+    CHECK(again.output.find("by file:\n  none\n" + titles + "The cache has ") != std::string::npos);
+    CHECK(
+        ReportIn(scene.cache).find("The warnings of the heights of the maps, by file:\n  none\n" + tables) !=
+        std::string::npos);
 }
 
 } // namespace

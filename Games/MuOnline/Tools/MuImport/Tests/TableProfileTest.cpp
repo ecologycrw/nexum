@@ -2,9 +2,14 @@
 // which comes from docs/specs/formatos/tabelas-de-dados.md of the knowledge center ("Visão geral" and
 // "Formatos antigos") and its finding knowledge/formatos/2026-12-01-tabelas-de-dados.md (2.1, 2.3 and A.4):
 // each table of fixed size, in each language, known without case, and the paths that are not those of a
-// profile. Every path is written out here, and not built from the patterns of the reader.
+// profile. Every path is written out here, and not built from the patterns of the reader. And every profile
+// in each of its languages, with the path of the profile, for the profiles without a file of the report
+// (CA-08).
+#include <cstddef>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 #include <doctest/doctest.h>
 
@@ -261,6 +266,61 @@ TEST_CASE("each profile and each language has its name") {
     CHECK(TableLanguageName(TableLanguage::Eng) == "Eng");
     CHECK(TableLanguageName(TableLanguage::Por) == "Por");
     CHECK(TableLanguageName(TableLanguage::Spn) == "Spn");
+}
+
+TEST_CASE(
+    "[0007-CA-08] every profile is listed once in each of its languages, in order, with the path of the "
+    "profile") {
+    using muimport::formats::TableIdentities;
+    using muimport::formats::TableIdentityPath;
+    const std::vector<TableIdentity> identities = TableIdentities();
+    // 14 profiles without a language, 16 in Eng, Por and Spn, and MasterSkillTooltip only in Eng.
+    REQUIRE(identities.size() == 63);
+    CHECK(identities.front() == TableIdentity{.profile = TableProfile::Gate, .language = std::nullopt});
+    CHECK(identities.back() == TableIdentity{.profile = TableProfile::ItemLevelTooltip, .language = kSpn});
+    for (std::size_t at = 1; at < identities.size(); ++at) {
+        CAPTURE(at);
+        const TableIdentity& before = identities[at - 1];
+        const TableIdentity& after = identities[at];
+        // By profile, and then by language, each one once.
+        CHECK((before.profile < after.profile ||
+               (before.profile == after.profile && before.language < after.language)));
+    }
+    const auto languagesOf = [&identities](TableProfile profile) {
+        std::vector<std::optional<TableLanguage>> languages;
+        for (const TableIdentity& identity : identities) {
+            if (identity.profile == profile) {
+                languages.push_back(identity.language);
+            }
+        }
+        return languages;
+    };
+    using Languages = std::vector<std::optional<TableLanguage>>;
+    CHECK(languagesOf(TableProfile::Gate) == Languages{std::nullopt});
+    CHECK(languagesOf(TableProfile::CwScript) == Languages{std::nullopt});
+    CHECK(languagesOf(TableProfile::Skill) == Languages{kEng, kPor, kSpn});
+    CHECK(languagesOf(TableProfile::Minimap) == Languages{kEng, kPor, kSpn});
+    CHECK(languagesOf(TableProfile::MasterSkillTooltip) == Languages{kEng});
+
+    CHECK(TableIdentityPath({.profile = TableProfile::Gate, .language = std::nullopt}) == "Gate.bmd");
+    CHECK(TableIdentityPath({.profile = TableProfile::ItemSetOption, .language = kPor}) ==
+          "Local/Por/ItemSetOption_Por.bmd");
+    CHECK(TableIdentityPath({.profile = TableProfile::MasterSkillTooltip, .language = kEng}) ==
+          "Local/Eng/MasterSkillTooltip_Eng.bmd");
+    CHECK(TableIdentityPath({.profile = TableProfile::CwScript, .language = std::nullopt}) ==
+          "World74/CWScript74.cws");
+    CHECK(TableIdentityPath({.profile = TableProfile::Minimap, .language = kSpn}) ==
+          "Local/Spn/Minimap/Minimap_World<N>_Spn.bmd");
+    // The path of each one is known as it again, but the one of a minimap, which keeps <N>.
+    for (const TableIdentity& identity : identities) {
+        const std::string path = TableIdentityPath(identity);
+        CAPTURE(path);
+        if (identity.profile == TableProfile::Minimap) {
+            CHECK_FALSE(TableIdentityOf(path).has_value());
+        } else {
+            CHECK(TableIdentityOf(path) == identity);
+        }
+    }
 }
 
 } // namespace

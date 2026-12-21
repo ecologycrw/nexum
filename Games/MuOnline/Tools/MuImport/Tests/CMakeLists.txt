@@ -18,7 +18,9 @@
 # profile, written by the test, with each difference as a warning; also of each profile with quantities, with the
 # sizes of the plan and each quantity out of its limits; and the tables in the check and the import, each one checked
 # in the index with its counts (TableFiles.hpp), a .bmd or a .cws without a profile, the files that are not opened and
-# the exit code of a table different from its profile.
+# the exit code of a table different from its profile. CA-08 of slice 7: the part of the tables in the summaries and in
+# the written report, with each table by profile and language, the whole check of its bytes, also of a kept one, the
+# profiles and languages without a file (MissingTables.hpp) and the files without a profile.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp

@@ -15,6 +15,7 @@
 
 #include "MuImport/App/Installation.hpp"
 #include "MuImport/Convert/FileConversion.hpp"
+#include "MuImport/Formats/Table/TableCheck.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Core/Result.hpp"
 
@@ -54,11 +55,17 @@ struct SourceRead {
 // Reads one file of the installation `folder`.
 [[nodiscard]] SourceRead ReadOpenedFile(const std::filesystem::path& folder, const OpenedFile& opened);
 
-// Converts the bytes of a file that was read, or checks them against the profile that the path of a table
-// gives (convert::CheckTableFile), and keeps in its entry what the index keeps: the outcome, the messages,
-// the counts and, for a converted file, the kind, the path and the size of the result. Gives the result, with
-// its messages and counts already moved to the entry.
+// The check of the bytes of a data table that was read against the profile that its path gives
+// (formats::CheckTable); nothing for a file of another kind.
+[[nodiscard]] std::optional<formats::TableCheck> CheckSourceTable(const OpenedFile& opened,
+                                                                  std::span<const char> bytes);
+
+// Converts the bytes of a file that was read or, for a data table, takes `table`, the check that
+// CheckSourceTable gave for them (convert::CheckedTableFile), and keeps in its entry what the index keeps:
+// the outcome, the messages, the counts and, for a converted file, the kind, the path and the size of the
+// result. Gives the result, with its messages and counts already moved to the entry.
 [[nodiscard]] convert::ConvertedFile ConvertSource(const OpenedFile& opened, std::span<const char> bytes,
+                                                   const std::optional<formats::TableCheck>& table,
                                                    nexum::assets::CacheEntry& entry);
 
 // The index of the entries whose source paths the index can keep (nexum::assets::CheckCachePath), with the

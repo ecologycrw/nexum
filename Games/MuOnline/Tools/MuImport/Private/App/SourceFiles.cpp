@@ -11,6 +11,7 @@
 
 #include "MuImport/App/CacheNames.hpp"
 #include "MuImport/Convert/ConversionVersion.hpp"
+#include "MuImport/Formats/Table/TableCheck.hpp"
 #include "MuImport/Formats/Table/TableProfile.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Core/Sha256.hpp"
@@ -46,13 +47,13 @@ constexpr std::string_view kSourcePathName = "the path of the file";
     return reason;
 }
 
-// The check of a table, with the profile of its path, or the conversion of any other file.
+// The entry of a table, from its check, or the conversion of any other file.
 [[nodiscard]] convert::ConvertedFile ReadingOf(const OpenedFile& opened, std::span<const std::byte> bytes,
+                                               const std::optional<formats::TableCheck>& table,
                                                const core::Sha256Digest& hash) {
     if (opened.kind == convert::SourceKind::Table) {
-        const std::optional<formats::TableIdentity> table = formats::TableIdentityOf(opened.file->path);
         NEXUM_ASSERT(table.has_value());
-        return convert::CheckTableFile(table->profile, bytes);
+        return convert::CheckedTableFile(*table);
     }
     return convert::ConvertFile(opened.kind, bytes, hash);
 }
@@ -99,9 +100,18 @@ SourceRead ReadOpenedFile(const fs::path& folder, const OpenedFile& opened) {
     return SourceRead{.entry = std::move(entry), .bytes = std::move(*bytes)};
 }
 
+std::optional<formats::TableCheck> CheckSourceTable(const OpenedFile& opened, std::span<const char> bytes) {
+    if (opened.kind != convert::SourceKind::Table) {
+        return std::nullopt;
+    }
+    const std::optional<formats::TableIdentity> table = formats::TableIdentityOf(opened.file->path);
+    NEXUM_ASSERT(table.has_value());
+    return formats::CheckTable(std::as_bytes(bytes), table->profile);
+}
+
 convert::ConvertedFile ConvertSource(const OpenedFile& opened, std::span<const char> bytes,
-                                     CacheEntry& entry) {
-    convert::ConvertedFile converted = ReadingOf(opened, std::as_bytes(bytes), entry.sourceHash);
+                                     const std::optional<formats::TableCheck>& table, CacheEntry& entry) {
+    convert::ConvertedFile converted = ReadingOf(opened, std::as_bytes(bytes), table, entry.sourceHash);
     entry.outcome = converted.outcome;
     entry.messages = std::move(converted.messages);
     converted.messages.clear();

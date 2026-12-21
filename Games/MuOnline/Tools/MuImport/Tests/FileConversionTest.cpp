@@ -19,6 +19,7 @@
 #include "MuImport/Convert/ModelConversion.hpp"
 #include "MuImport/Formats/Model/ModelFile.hpp"
 #include "MuImport/Formats/Model/SourceModel.hpp"
+#include "MuImport/Formats/Table/TableCheck.hpp"
 #include "MuImport/Formats/Table/TableProfile.hpp"
 #include "MuImport/Formats/Texture/TextureFile.hpp"
 #include "MuImport/Output/ApproximateNormals.hpp"
@@ -32,10 +33,11 @@
 namespace {
 
 using Bytes = std::vector<std::byte>;
-using muimport::convert::CheckTableFile;
+using muimport::convert::CheckedTableFile;
 using muimport::convert::ConvertedFile;
 using muimport::convert::ConvertFile;
 using muimport::convert::SourceKind;
+using muimport::formats::CheckTable;
 using muimport::formats::TableProfile;
 using muimport::tests::KnowledgeCenterTgaTexture;
 using nexum::assets::CacheCount;
@@ -215,6 +217,12 @@ TEST_CASE("[0003-CA-12] a texture is converted, refused as the original game ref
         CheckEnded(Converted(SourceKind::JpegTexture, cmyk), CacheOutcome::Failed,
                    "the JPEG has its colors in CMYK, which the decoder does not turn into RGB");
     }
+}
+
+// The entry of a table after the check of its bytes against `profile`, as the reading of an installation
+// gives it.
+[[nodiscard]] ConvertedFile CheckTableFile(TableProfile profile, const Bytes& file) {
+    return CheckedTableFile(CheckTable(file, profile));
 }
 
 // A checked table: no result, and the messages and the counts given.

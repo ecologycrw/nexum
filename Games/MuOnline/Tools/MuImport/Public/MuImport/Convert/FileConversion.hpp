@@ -22,7 +22,7 @@
 #include <vector>
 
 #include "MuImport/Formats/Height/HeightFile.hpp"
-#include "MuImport/Formats/Table/TableProfile.hpp"
+#include "MuImport/Formats/Table/TableCheck.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Core/Sha256.hpp"
 
@@ -32,7 +32,8 @@ namespace muimport::convert {
 // how the heights of a map are read: its folder does (HeightFile.hpp). So the heights have one kind for each
 // mode, and whoever finds the file by its path gives the kind of its folder (HeightKindOf). Nor do they say
 // the profile of a data table, which only its path gives (formats::TableIdentityOf): a table is checked by
-// CheckTableFile, with that profile, and not by ConvertFile.
+// formats::CheckTable, with that profile, and its check gives its entry (CheckedTableFile), and not
+// ConvertFile.
 enum class SourceKind : std::uint8_t {
     // A model (.bmd), which may also hold another content.
     Model,
@@ -87,14 +88,14 @@ inline constexpr std::string_view kCountTableRecords = "records";
 static_assert(kCountTableChecksum < kCountTableRecords);
 
 // Converts the bytes of a whole file of the kind given. `source` is their SHA-256, which the result keeps.
-// `kind` is not SourceKind::Table, which CheckTableFile reads.
+// `kind` is not SourceKind::Table, whose entry CheckedTableFile gives.
 [[nodiscard]] ConvertedFile ConvertFile(SourceKind kind, std::span<const std::byte> file,
                                         const nexum::core::Sha256Digest& source);
 
-// Checks the bytes of a whole data table against the profile that its path gave (formats::CheckTable),
-// without converting them: the file is checked, without a result, with the warnings of the check as its
-// messages and the counts kCountTableChecksum (the stored checksum) and kCountTableRecords, each when the
-// check gives it.
-[[nodiscard]] ConvertedFile CheckTableFile(formats::TableProfile profile, std::span<const std::byte> file);
+// A whole data table after the check of its bytes against the profile that its path gave (formats::
+// CheckTable), without converting them: the file is checked, without a result, with the warnings of the
+// check as its messages and the counts kCountTableChecksum (the stored checksum) and kCountTableRecords, each
+// when the check gives it.
+[[nodiscard]] ConvertedFile CheckedTableFile(const formats::TableCheck& check);
 
 } // namespace muimport::convert

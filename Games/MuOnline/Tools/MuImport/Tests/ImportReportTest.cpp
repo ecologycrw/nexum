@@ -1,8 +1,10 @@
 // The report of the commands (CA-12 of slice 3), text by text: the summary of the check and of the import,
 // and the whole report of the import, with each outcome by extension, the files kept, the counts of the
 // models, each refusal, failure and warning with its file, those of the kept files included, the files not
-// opened, the entries not followed and the results removed; and the part of the heights of the maps (CA-06 of
-// slice 7), by mode, with the kept and the failed ones, their bits per cell and their warnings.
+// opened, the entries not followed and the results removed; the part of the heights of the maps (CA-06 of
+// slice 7), by mode, with the kept and the failed ones, their bits per cell and their warnings; and the part
+// of the data tables (CA-08 of slice 7), with each table by profile and language, the numbers of its check
+// and its differences, the profiles and languages without a file and the files without a profile.
 #include <cstdint>
 #include <initializer_list>
 #include <string>
@@ -12,8 +14,10 @@
 
 #include <doctest/doctest.h>
 
+#include "MissingTables.hpp"
 #include "MuImport/App/InstallationCheck.hpp"
 #include "MuImport/App/InstallationImport.hpp"
+#include "MuImport/Formats/Table/TableCheck.hpp"
 #include "MuImport/Report/ImportReport.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 
@@ -21,6 +25,7 @@ namespace {
 
 using muimport::app::InstallationCheck;
 using muimport::app::InstallationImport;
+using muimport::formats::TableQuantity;
 using nexum::assets::CacheCount;
 using nexum::assets::CacheEntry;
 using nexum::assets::CacheOutcome;
@@ -159,6 +164,29 @@ constexpr std::string_view kNoHeightsChecked = "The heights of the maps, by mode
     return text;
 }
 
+// The part of the tables of an installation without tables, whose .bmd that are not models and .cws are at
+// `withoutProfile`: the titles of a summary, or, with `withLines`, the lists of the whole report.
+[[nodiscard]] std::string NoTables(std::initializer_list<std::string_view> withoutProfile, bool withLines) {
+    std::string text = "The data tables, by profile and language: 0 the same as their profiles, 0 with "
+                       "differences, 0 failed\n";
+    if (withLines) {
+        text += "  none\n";
+    }
+    text += muimport::tests::MissingTables({}, withLines);
+    text +=
+        "The .bmd and .cws without a profile, the models aside: " + std::to_string(withoutProfile.size()) +
+        "\n";
+    if (withLines) {
+        for (const std::string_view path : withoutProfile) {
+            text += "  " + std::string(path) + "\n";
+        }
+        if (withoutProfile.size() == 0) {
+            text += "  none\n";
+        }
+    }
+    return text;
+}
+
 TEST_CASE(
     "[0003-CA-12] the whole report of an import shows each outcome, count and message, those of the kept "
     "files included") {
@@ -185,6 +213,7 @@ TEST_CASE(
         "Results of the previous import removed:\n"
         "  models/old/gone.nxmodel\n",
         kNoHeightsImported,
+        NoTables({"Monster/Table.BMD"}, true),
         "The cache has 1572864 bytes (1.5 MiB).\n",
     });
     CHECK(muimport::report::ImportReport(ImportOfEveryOutcome()) == expected);
@@ -200,6 +229,7 @@ TEST_CASE("[0003-CA-12] the summary of an import shows the outcomes, the kept fi
         kEnded,
         "Warnings: 3, in 3 files. The whole report lists them.\n",
         kNoHeightsImported,
+        NoTables({"Monster/Table.BMD"}, false),
         "The cache has 1572864 bytes (1.5 MiB).\n",
     });
     CHECK(muimport::report::ImportSummary(ImportOfEveryOutcome()) == expected);
@@ -214,6 +244,7 @@ TEST_CASE("[0003-CA-12] the summary of a check shows the same, without kept file
         kEnded,
         "Warnings: 3, in 3 files.\n",
         kNoHeightsChecked,
+        NoTables({"Monster/Table.BMD"}, false),
         "The cache would have 1572864 bytes (1.5 MiB). Nothing was written.\n",
     });
     CHECK(muimport::report::CheckSummary(CheckOfEveryOutcome()) == expected);
@@ -231,17 +262,18 @@ TEST_CASE("[0003-CA-12] the report of an import without files says none in each 
                              "  results of the previous import removed: 0\n"
                              "The counts of the models:\n"
                              "  models of version 0x0A: 0, in 0 files\n"));
-    CHECK(report.ends_with(Joined({"  bytes after the last bone: 0, in 0 files\n"
-                                   "Warnings: 0, in 0 files.\n"
-                                   "Refusals, failures and warnings, by file:\n"
-                                   "  none\n"
-                                   "Files not opened, by extension:\n"
-                                   "  none\n"
-                                   "Links and other entries not followed:\n"
-                                   "  none\n"
-                                   "Results of the previous import removed:\n"
-                                   "  none\n",
-                                   kNoHeightsImported, "The cache has 0 bytes (0.0 MiB).\n"})));
+    CHECK(report.ends_with(
+        Joined({"  bytes after the last bone: 0, in 0 files\n"
+                "Warnings: 0, in 0 files.\n"
+                "Refusals, failures and warnings, by file:\n"
+                "  none\n"
+                "Files not opened, by extension:\n"
+                "  none\n"
+                "Links and other entries not followed:\n"
+                "  none\n"
+                "Results of the previous import removed:\n"
+                "  none\n",
+                kNoHeightsImported, NoTables({}, true), "The cache has 0 bytes (0.0 MiB).\n"})));
     CHECK(muimport::report::CheckSummary(InstallationCheck{}).find("Refused and failed files:\n  none\n") !=
           std::string::npos);
 }
@@ -384,6 +416,7 @@ TEST_CASE(
         "  none\n",
         kHeightsImported,
         kHeightBitsAndWarnings,
+        NoTables({}, true),
         "The cache has 1048576 bytes (1.0 MiB).\n",
     });
     CHECK(muimport::report::ImportReport(ImportOfHeights()) == expected);
@@ -403,6 +436,7 @@ TEST_CASE("[0007-CA-06] the summary of an import shows the part of the heights, 
         "Warnings: 4, in 3 files. The whole report lists them.\n",
         kHeightsImported,
         kHeightBitsAndWarnings,
+        NoTables({}, false),
         "The cache has 1048576 bytes (1.0 MiB).\n",
     });
     CHECK(muimport::report::ImportSummary(imported) == summary);
@@ -419,9 +453,284 @@ TEST_CASE("[0007-CA-06] the summary of an import shows the part of the heights, 
         "  24 bits: 1 converted, 1 failed, 1 with another outcome\n"
         "  in all: 4 converted, 2 failed, 1 with another outcome\n",
         kHeightBitsAndWarnings,
+        NoTables({}, false),
         "The cache would have 1048576 bytes (1.0 MiB). Nothing was written.\n",
     });
     CHECK(muimport::report::CheckSummary(imported.check) == checked);
+}
+
+// The differences of the tables of ImportOfTables, as the check of each one gives them.
+constexpr std::string_view kGateDifference = "the file has 7167 bytes, and the profile Gate has 7168";
+constexpr std::string_view kChecksumDifference =
+    "the checksum stored in the 4 last bytes is 0x00000000, and the one computed with the key 0xA2F1 is "
+    "0x659DDA96";
+constexpr std::string_view kNegativeDifference =
+    "the header has n = -1, and the profile movereq has no negative count, so its size is not checked";
+
+// The 14 counts of the Mix of the plan, whose sum is 99.
+[[nodiscard]] std::vector<TableQuantity> PlanMixCounts() {
+    return {
+        {.name = "count 1", .value = 80}, {.name = "count 2", .value = 1},  {.name = "count 3", .value = 1},
+        {.name = "count 4", .value = 1},  {.name = "count 5", .value = 2},  {.name = "count 6", .value = 2},
+        {.name = "count 7", .value = 1},  {.name = "count 8", .value = 1},  {.name = "count 9", .value = 4},
+        {.name = "count 10", .value = 1}, {.name = "count 11", .value = 1}, {.name = "count 12", .value = 1},
+        {.name = "count 13", .value = 2}, {.name = "count 14", .value = 1}};
+}
+
+// An import with the tables of each case, in the order of the listing: a Gate with a difference in the size;
+// a BuffEffect kept from the previous import; two minimaps of the same language; a Skill with the records of
+// 108 bytes; a Mix kept from the previous import, whose 14 counts only its check has; an ItemSetOption with a
+// difference in the checksum; a movereq with a negative count; a pet that failed, so has no check; a model
+// with a count named as a count of the tables, which a previous index kept; a .bmd of another content; the
+// path of the camera, kept from the previous import; and a .cws without a profile. The checks are the ones of
+// the files of the tests, and one more points at no entry.
+[[nodiscard]] InstallationImport ImportOfTables() {
+    InstallationImport imported;
+    imported.check.entries = {
+        Entry("Gate.bmd", CacheOutcome::Checked, {}, {std::string(kGateDifference)}),
+        Entry("Local/Eng/BuffEffect_Eng.bmd", CacheOutcome::Checked,
+              {{.name = "checksum", .value = 0x47AA9693U}, {.name = "records", .value = 158}}, {}),
+        Entry("Local/Eng/Minimap/Minimap_World10_Eng.bmd", CacheOutcome::Checked,
+              {{.name = "checksum", .value = 0x0000002AU}}, {}),
+        Entry("Local/Eng/Minimap/Minimap_World1_Eng.bmd", CacheOutcome::Checked,
+              {{.name = "checksum", .value = 0x00000001U}}, {}),
+        Entry("Local/Eng/Skill_Eng.bmd", CacheOutcome::Checked, {{.name = "checksum", .value = 0x0BADF00DU}},
+              {}),
+        Entry("Local/Mix.bmd", CacheOutcome::Checked, {{.name = "records", .value = 99}}, {}),
+        Entry("Local/Por/ItemSetOption_Por.bmd", CacheOutcome::Checked, {{.name = "checksum", .value = 0}},
+              {std::string(kChecksumDifference)}),
+        Entry("Local/Spn/movereq_Spn.bmd", CacheOutcome::Checked, {}, {std::string(kNegativeDifference)}),
+        Entry("Local/pet.bmd", CacheOutcome::Failed, {}, {"the file cannot be read"}),
+        Converted("Monster/Synthetic.bmd", CacheResultKind::Model, "models/monster/synthetic.nxmodel",
+                  {{.name = "checksum", .value = 3}, {.name = "meshes", .value = 1}}, {}),
+        Entry("Monster/Table.BMD", CacheOutcome::OtherContent, {}, {}),
+        Entry("World74/CWScript74.cws", CacheOutcome::Checked, {{.name = "records", .value = 10}}, {}),
+        Entry("World78/CWScript78.cws", CacheOutcome::OtherContent, {}, {}),
+    };
+    imported.check.tables = {
+        {.entry = 0,
+         .check = {.size = 7'167,
+                   .quantities = {},
+                   .records = std::nullopt,
+                   .recordSize = std::nullopt,
+                   .storedChecksum = std::nullopt,
+                   .computedChecksum = std::nullopt,
+                   .warnings = {std::string(kGateDifference)}}},
+        {.entry = 1,
+         .check = {.size = 24'972,
+                   .quantities = {{.name = "N", .value = 158}},
+                   .records = 158,
+                   .recordSize = std::nullopt,
+                   .storedChecksum = 0x47AA9693U,
+                   .computedChecksum = 0x47AA9693U,
+                   .warnings = {}}},
+        {.entry = 2,
+         .check = {.size = 11'649,
+                   .quantities = {},
+                   .records = std::nullopt,
+                   .recordSize = std::nullopt,
+                   .storedChecksum = 0x0000002AU,
+                   .computedChecksum = 0x0000002AU,
+                   .warnings = {}}},
+        {.entry = 3,
+         .check = {.size = 11'649,
+                   .quantities = {},
+                   .records = std::nullopt,
+                   .recordSize = std::nullopt,
+                   .storedChecksum = 0x00000001U,
+                   .computedChecksum = 0x00000001U,
+                   .warnings = {}}},
+        {.entry = 4,
+         .check = {.size = 70'204,
+                   .quantities = {},
+                   .records = std::nullopt,
+                   .recordSize = 108,
+                   .storedChecksum = 0x0BADF00DU,
+                   .computedChecksum = 0x0BADF00DU,
+                   .warnings = {}}},
+        {.entry = 5,
+         .check = {.size = 65'000,
+                   .quantities = PlanMixCounts(),
+                   .records = 99,
+                   .recordSize = std::nullopt,
+                   .storedChecksum = std::nullopt,
+                   .computedChecksum = std::nullopt,
+                   .warnings = {}}},
+        {.entry = 6,
+         .check = {.size = 7'044,
+                   .quantities = {},
+                   .records = std::nullopt,
+                   .recordSize = std::nullopt,
+                   .storedChecksum = 0,
+                   .computedChecksum = 0x659DDA96U,
+                   .warnings = {std::string(kChecksumDifference)}}},
+        {.entry = 7,
+         .check = {.size = 4,
+                   .quantities = {{.name = "n", .value = -1}},
+                   .records = std::nullopt,
+                   .recordSize = std::nullopt,
+                   .storedChecksum = std::nullopt,
+                   .computedChecksum = std::nullopt,
+                   .warnings = {std::string(kNegativeDifference)}}},
+        {.entry = 11,
+         .check = {.size = 288,
+                   .quantities = {{.name = "n", .value = 10}},
+                   .records = 10,
+                   .recordSize = std::nullopt,
+                   .storedChecksum = std::nullopt,
+                   .computedChecksum = std::nullopt,
+                   .warnings = {}}},
+        {.entry = 13,
+         .check = {.size = 1,
+                   .quantities = {},
+                   .records = std::nullopt,
+                   .recordSize = std::nullopt,
+                   .storedChecksum = std::nullopt,
+                   .computedChecksum = std::nullopt,
+                   .warnings = {}}},
+    };
+    imported.check.cacheSize = 1'048'576;
+    imported.kept = {1, 5, 11};
+    return imported;
+}
+
+// The tables of ImportOfTables, each by profile and language, which only the whole report lists.
+constexpr std::string_view kTablesFound =
+    "The data tables, by profile and language: 6 the same as their profiles, 3 with differences, 1 failed\n"
+    "  Gate: Gate.bmd, 7167 bytes, 1 difference:\n"
+    "    the file has 7167 bytes, and the profile Gate has 7168\n"
+    "  ItemSetOption, Por: Local/Por/ItemSetOption_Por.bmd, 7044 bytes, the stored checksum 0x00000000, the "
+    "computed checksum 0x659DDA96, 1 difference:\n"
+    "    the checksum stored in the 4 last bytes is 0x00000000, and the one computed with the key 0xA2F1 is "
+    "0x659DDA96\n"
+    "  Mix: Local/Mix.bmd, 65000 bytes, count 1 = 80, count 2 = 1, count 3 = 1, count 4 = 1, count 5 = 2, "
+    "count "
+    "6 = 2, count 7 = 1, count 8 = 1, count 9 = 4, count 10 = 1, count 11 = 1, count 12 = 1, count 13 = 2, "
+    "count "
+    "14 = 1, 99 records, the same as its profile\n"
+    "  pet: Local/pet.bmd, failed, so it was not checked\n"
+    "  Skill, Eng: Local/Eng/Skill_Eng.bmd, 70204 bytes, records of 108 bytes, the stored checksum "
+    "0x0BADF00D, "
+    "the computed checksum 0x0BADF00D, the same as its profile\n"
+    "  movereq, Spn: Local/Spn/movereq_Spn.bmd, 4 bytes, n = -1, 1 difference:\n"
+    "    the header has n = -1, and the profile movereq has no negative count, so its size is not checked\n"
+    "  Minimap, Eng: Local/Eng/Minimap/Minimap_World10_Eng.bmd, 11649 bytes, the stored checksum 0x0000002A, "
+    "the "
+    "computed checksum 0x0000002A, the same as its profile\n"
+    "  Minimap, Eng: Local/Eng/Minimap/Minimap_World1_Eng.bmd, 11649 bytes, the stored checksum 0x00000001, "
+    "the "
+    "computed checksum 0x00000001, the same as its profile\n"
+    "  CWScript: World74/CWScript74.cws, 288 bytes, n = 10, 10 records, the same as its profile\n"
+    "  BuffEffect, Eng: Local/Eng/BuffEffect_Eng.bmd, 24972 bytes, N = 158, 158 records, the stored checksum "
+    "0x47AA9693, the computed checksum 0x47AA9693, the same as its profile\n";
+
+// The profiles of the tables of ImportOfTables, which are not without a file; the minimaps are never.
+[[nodiscard]] std::string MissingOfTables(bool withLines) {
+    return muimport::tests::MissingTables({"Gate", "ItemSetOption, Por", "Mix", "pet", "Skill, Eng",
+                                           "movereq, Spn", "CWScript", "BuffEffect, Eng"},
+                                          withLines);
+}
+
+// The titles of the part of the tables of ImportOfTables, as the summaries show them.
+[[nodiscard]] std::string TableTitles() {
+    return "The data tables, by profile and language: 6 the same as their profiles, 3 with differences, 1 "
+           "failed\n" +
+           MissingOfTables(false) + "The .bmd and .cws without a profile, the models aside: 2\n";
+}
+
+TEST_CASE("[0007-CA-08] the whole report shows each table by profile and language, with the numbers and the "
+          "differences of its check, the profiles without a file and the files without a profile") {
+    const std::string expected = Joined({
+        "The report of muimport import, with the conversion version 2\n"
+        "13 files opened, 0 not opened, 0 links and other entries not followed\n"
+        "Outcomes, by extension:\n"
+        "  bmd: 1 converted, 8 checked, 1 another content, 0 refused as the original game refuses them, 1 "
+        "failed\n"
+        "  cws: 0 converted, 1 checked, 1 another content, 0 refused as the original game refuses them, 0 "
+        "failed\n"
+        "  in all: 1 converted, 9 checked, 2 another content, 0 refused as the original game refuses them, 1 "
+        "failed\n"
+        "  converted in this import: 1\n"
+        "  kept from the previous import, without converting them again: 3\n"
+        "  results of the previous import removed: 0\n"
+        // Only the model has counts among the counts of the models, the one named as a count of the tables
+        // included.
+        "The counts of the models:\n"
+        "  models of version 0x0A: 0, in 0 files\n"
+        "  models of version 0x0C: 0, in 0 files\n"
+        "  meshes: 1, in 1 file\n"
+        "  meshes with the prefix hid: 0, in 0 files\n"
+        "  meshes marked R, or named mu_rgb_lights.jpg: 0, in 0 files\n"
+        "  meshes named mu_rgb_lights.jpg: 0, in 0 files\n"
+        "  meshes marked H: 0, in 0 files\n"
+        "  meshes marked N: 0, in 0 files\n"
+        "  meshes marked S: 0, in 0 files\n"
+        "  meshes marked DC: 0, in 0 files\n"
+        "  meshes marked DT: 0, in 0 files\n"
+        "  triangles, the discarded ones included: 0, in 0 files\n"
+        "  triangles discarded: 0, in 0 files\n"
+        "  corners whose vertex and normal have different bones: 0, in 0 files\n"
+        "  corners with an approximate normal: 0, in 0 files\n"
+        "  roots after the first: 0, in 0 files\n"
+        "  empty bones: 0, in 0 files\n"
+        "  bones with an empty parent: 0, in 0 files\n"
+        "  bones before their parent: 0, in 0 files\n"
+        "  bytes after the last bone: 0, in 0 files\n"
+        "  checksum: 3, in 1 file\n"
+        "Warnings: 3, in 3 files.\n"
+        "Refusals, failures and warnings, by file:\n"
+        "  Gate.bmd: warning: the file has 7167 bytes, and the profile Gate has 7168\n"
+        "  Local/Por/ItemSetOption_Por.bmd: warning: the checksum stored in the 4 last bytes is 0x00000000, "
+        "and "
+        "the one computed with the key 0xA2F1 is 0x659DDA96\n"
+        "  Local/Spn/movereq_Spn.bmd: warning: the header has n = -1, and the profile movereq has no "
+        "negative "
+        "count, so its size is not checked\n"
+        "  Local/pet.bmd: failed: the file cannot be read\n"
+        "Files not opened, by extension:\n"
+        "  none\n"
+        "Links and other entries not followed:\n"
+        "  none\n"
+        "Results of the previous import removed:\n"
+        "  none\n",
+        kNoHeightsImported,
+        kTablesFound,
+        MissingOfTables(true),
+        "The .bmd and .cws without a profile, the models aside: 2\n"
+        "  Monster/Table.BMD\n"
+        "  World78/CWScript78.cws\n"
+        "The cache has 1048576 bytes (1.0 MiB).\n",
+    });
+    CHECK(muimport::report::ImportReport(ImportOfTables()) == expected);
+}
+
+TEST_CASE("[0007-CA-08] the summaries of an import and of a check show the counts of the part of the tables, "
+          "without its lists") {
+    const InstallationImport imported = ImportOfTables();
+    const std::string summary = muimport::report::ImportSummary(imported);
+    CHECK(summary.find(Joined({" The whole report lists them.\n", kNoHeightsImported, TableTitles(),
+                               "The cache has 1048576 bytes (1.0 MiB).\n"})) != std::string::npos);
+    const std::string checked = muimport::report::CheckSummary(imported.check);
+    CHECK(checked.find(Joined({"Warnings: 3, in 3 files.\n", kNoHeightsChecked, TableTitles(),
+                               "The cache would have 1048576 bytes (1.0 MiB). Nothing was written.\n"})) !=
+          std::string::npos);
+    for (const std::string& text : {summary, checked}) {
+        CHECK(text.find("  Gate: ") == std::string::npos);
+        CHECK(text.find("  Monster/Table.BMD") == std::string::npos);
+        CHECK(text.find("  records: ") == std::string::npos);
+    }
+}
+
+TEST_CASE("[0007-CA-08] a profile and language without a file lists the path of its profile, and the part of "
+          "the tables of an installation with no table lists every profile but the minimaps") {
+    const std::string report = muimport::report::ImportReport(InstallationImport{});
+    std::string lines;
+    for (const std::string_view line : muimport::tests::kMissingTableLines) {
+        lines += line;
+    }
+    CHECK(report.find("The profiles and languages without a file, the minimaps aside: 60\n" + lines +
+                      "The .bmd and .cws without a profile, the models aside: 0\n") != std::string::npos);
+    CHECK(report.find("Minimap") == std::string::npos);
 }
 
 } // namespace

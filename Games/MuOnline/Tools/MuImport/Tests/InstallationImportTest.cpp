@@ -7,7 +7,8 @@
 // in the middle left another one of the same size, and every file of a cache of the conversion version 1
 // converted again, once, with the version 2. And the data tables (CA-07): each one checked in the index, with
 // nothing written for it in the cache, kept by a second import, and checked by the version 2 where the
-// version 1 kept another content.
+// version 1 kept another content; and the whole check of each table, which the check and the import give for
+// the report, also of a kept table (CA-08).
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -30,6 +31,8 @@
 #include "MuImport/App/InstallationImport.hpp"
 #include "MuImport/Convert/ConversionVersion.hpp"
 #include "MuImport/Convert/FileConversion.hpp"
+#include "MuImport/Formats/Table/TableCheck.hpp"
+#include "MuImport/Formats/Table/TableProfile.hpp"
 #include "MuImport/Formats/Texture/TextureFile.hpp"
 #include "MuImport/Output/CacheFolder.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
@@ -827,6 +830,38 @@ TEST_CASE("[0007-CA-07] a table that the conversion version 1 kept as another co
     CHECK(IndexOf(scene).conversionVersion == 2);
     CheckTableEntries(second.check.entries);
     CheckTableEntries(IndexOf(scene).entries);
+}
+
+TEST_CASE("[0007-CA-08] the check and the import give the whole check of each table that they read, and a "
+          "second import checks each kept table again") {
+    using muimport::app::CheckedTable;
+    using muimport::formats::CheckTable;
+    using muimport::formats::TableProfile;
+    const Scene scene = MakeTableScene("import_table_checks");
+    const std::vector<CheckedTable> expected{
+        {.entry = 0, .check = CheckTable(muimport::tests::GateFile(7'168), TableProfile::Gate)},
+        {.entry = 3, .check = CheckTable(muimport::tests::BuffEffectFile(), TableProfile::BuffEffect)},
+        {.entry = 6, .check = CheckTable(muimport::tests::CameraPathFile(), TableProfile::CwScript)},
+    };
+    // The numbers that the index does not keep: the count of the header and the computed checksum.
+    CHECK(expected[1].check.quantities ==
+          std::vector<muimport::formats::TableQuantity>{{.name = "N", .value = 158}});
+    CHECK(expected[1].check.computedChecksum == muimport::tests::kBuffEffectChecksum);
+    CHECK(expected[2].check.quantities ==
+          std::vector<muimport::formats::TableQuantity>{{.name = "n", .value = 10}});
+
+    const auto listing = ListInstallation(scene.data);
+    REQUIRE(listing.has_value());
+    const auto check = muimport::app::CheckInstallation(scene.data, *listing);
+    REQUIRE(check.has_value());
+    CHECK(check->tables == expected);
+
+    const InstallationImport imported = Imported(scene);
+    CHECK(imported.kept.empty());
+    CHECK(imported.check.tables == expected);
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept == std::vector<std::size_t>{0, 1, 2, 3, 4, 5, 6, 7});
+    CHECK(second.check.tables == expected);
 }
 
 } // namespace

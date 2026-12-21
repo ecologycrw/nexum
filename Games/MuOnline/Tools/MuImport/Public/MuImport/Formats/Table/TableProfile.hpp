@@ -9,7 +9,9 @@
 
 #include <cstdint>
 #include <optional>
+#include <string>
 #include <string_view>
+#include <vector>
 
 namespace muimport::formats {
 
@@ -64,6 +66,8 @@ struct TableIdentity {
     TableProfile profile = TableProfile::Gate;
     // The language of a table of each language; nothing for a table that serves every language.
     std::optional<TableLanguage> language;
+
+    friend bool operator==(const TableIdentity&, const TableIdentity&) = default;
 };
 
 // The table at `path`, relative to the data folder, in UTF-8, with "/" between its parts, without case: the
@@ -73,6 +77,15 @@ struct TableIdentity {
 // Nothing for a path of no profile, also for a table of a language whose file has another language in its
 // name than its folder.
 [[nodiscard]] std::optional<TableIdentity> TableIdentityOf(std::string_view path);
+
+// Every profile in each of its languages, in the order of TableProfile and then of TableLanguage: once
+// without a language for a table that serves every language, once in Eng, Por and Spn for a table of each
+// language, and only in Eng for MasterSkillTooltip.
+[[nodiscard]] std::vector<TableIdentity> TableIdentities();
+
+// The path of the profile of `identity`, one of TableIdentities, with the name of its language in the place
+// of <L>: "Gate.bmd", "Local/Por/Skill_Por.bmd". The path of a minimap keeps <N> in the place of its number.
+[[nodiscard]] std::string TableIdentityPath(const TableIdentity& identity);
 
 // The name of a profile as the knowledge center writes it: "Gate", "NPCDialogue", "pet", "movereq"...
 [[nodiscard]] std::string_view TableProfileName(TableProfile profile) noexcept;

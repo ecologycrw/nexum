@@ -58,6 +58,8 @@ struct TableCheck {
     // after a difference in the size; the warning of that difference says so. Empty when the file is the same
     // as its profile.
     std::vector<std::string> warnings;
+
+    friend bool operator==(const TableCheck&, const TableCheck&) = default;
 };
 
 // Checks the bytes of a whole table file against the profile that its path gave (TableIdentityOf). Most

@@ -2,8 +2,11 @@
 
 // The check of an installation (CA-11 of slice 3): each file that the importer opens is read, checked and
 // converted as the import does, one at a time, and nothing is written. What the check finds is what the index
-// of the cache would keep, and the size of the cache it would write.
+// of the cache would keep, and the size of the cache it would write; and, for each data table, the whole
+// check of its bytes, which the index keeps only in part and the report shows (the plan of slice 7, "O
+// relatório").
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <map>
@@ -11,10 +14,21 @@
 #include <vector>
 
 #include "MuImport/App/Installation.hpp"
+#include "MuImport/Formats/Table/TableCheck.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Core/Result.hpp"
 
 namespace muimport::app {
+
+// A data table that was read, with the check of its bytes against the profile of its path
+// (formats::CheckTable).
+struct CheckedTable {
+    // The position of the entry of the table in InstallationCheck::entries.
+    std::size_t entry = 0;
+    formats::TableCheck check;
+
+    friend bool operator==(const CheckedTable&, const CheckedTable&) = default;
+};
 
 struct InstallationCheck {
     // One entry for each file that the importer opens, in the order of the listing, as the index of the cache
@@ -28,6 +42,10 @@ struct InstallationCheck {
     std::vector<std::string> notFollowed;
     // The bytes that the cache would have: the models, the textures, the height grids and the index.
     std::uint64_t cacheSize = 0;
+    // Each data table that was read, in the order of the entries. A table that was not read has failed, and
+    // has no check. The import checks a table again also when it keeps its entry: the index keeps only the
+    // stored checksum and the records of the check (the choice of the owner in T17 of slice 7).
+    std::vector<CheckedTable> tables;
 };
 
 // Checks each file of `listing`, which ListInstallation gave for `folder`, in its order, without writing

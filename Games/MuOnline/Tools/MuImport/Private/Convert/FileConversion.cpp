@@ -18,7 +18,6 @@
 #include "MuImport/Formats/Model/ModelFile.hpp"
 #include "MuImport/Formats/Model/SourceModel.hpp"
 #include "MuImport/Formats/Table/TableCheck.hpp"
-#include "MuImport/Formats/Table/TableProfile.hpp"
 #include "MuImport/Formats/Texture/TextureFile.hpp"
 #include "MuImport/Output/ApproximateNormals.hpp"
 #include "Nexum/Assets/HeightField.hpp"
@@ -179,11 +178,10 @@ ConvertedFile ConvertFile(SourceKind kind, std::span<const std::byte> file, cons
     return ConvertTextureFile(formats::OpenTgaTexture(file), source);
 }
 
-ConvertedFile CheckTableFile(formats::TableProfile profile, std::span<const std::byte> file) {
-    formats::TableCheck check = formats::CheckTable(file, profile);
+ConvertedFile CheckedTableFile(const formats::TableCheck& check) {
     ConvertedFile checked;
     checked.outcome = CacheOutcome::Checked;
-    checked.messages = std::move(check.warnings);
+    checked.messages = check.warnings;
     if (check.storedChecksum) {
         checked.counts.push_back(nexum::assets::CacheCount{.name = std::string(kCountTableChecksum),
                                                            .value = *check.storedChecksum});

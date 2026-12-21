@@ -1,5 +1,6 @@
 #include "MuImport/Report/ImportReport.hpp"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -9,6 +10,7 @@
 #include <optional>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 #include "MuImport/App/CacheNames.hpp"
@@ -17,6 +19,8 @@
 #include "MuImport/Convert/HeightConversion.hpp"
 #include "MuImport/Convert/ModelCounts.hpp"
 #include "MuImport/Formats/Height/HeightFile.hpp"
+#include "MuImport/Formats/Table/TableCheck.hpp"
+#include "MuImport/Formats/Table/TableProfile.hpp"
 
 namespace muimport::report {
 
@@ -25,6 +29,7 @@ namespace {
 using app::InstallationCheck;
 using app::InstallationImport;
 using formats::HeightMode;
+using formats::TableIdentity;
 using nexum::assets::CacheEntry;
 using nexum::assets::CacheOutcome;
 
@@ -191,13 +196,21 @@ void AddCountLine(std::string& text, std::string_view name, const CountSum& sum)
     return count.name == convert::kCountHeightBits && HeightModeOfEntry(entry).has_value();
 }
 
+// Whether a count of an entry is one that a data table keeps in the index: the part of the tables shows it,
+// from the check of the table.
+[[nodiscard]] bool IsTableCount(const CacheEntry& entry, const nexum::assets::CacheCount& count) {
+    return (count.name == convert::kCountTableChecksum || count.name == convert::kCountTableRecords) &&
+           formats::TableIdentityOf(entry.source).has_value();
+}
+
 // Each count of the models, in the order of ModelCounts.hpp, and then any other name that a previous index
-// kept, in the order of its bytes. The bits of the heights of the maps are in the part of the heights.
+// kept, in the order of its bytes. The bits of the heights of the maps are in the part of the heights, and
+// the counts of the data tables in the part of the tables.
 void AddCounts(std::string& text, const InstallationCheck& check) {
     std::map<std::string, CountSum, std::less<>> sums;
     for (const CacheEntry& entry : check.entries) {
         for (const auto& count : entry.counts) {
-            if (IsHeightBits(entry, count)) {
+            if (IsHeightBits(entry, count) || IsTableCount(entry, count)) {
                 continue;
             }
             CountSum& sum = sums[count.name];
@@ -377,6 +390,172 @@ void AddHeights(std::string& text, const InstallationCheck& check, const std::ve
     AddList(text, "The warnings of the heights of the maps, by file:", warnings);
 }
 
+// "0x" and the 8 hexadecimal digits of a checksum, in capital letters, as the warnings of the tables write
+// it.
+[[nodiscard]] std::string ChecksumText(std::uint32_t value) {
+    constexpr std::string_view kHexDigits = "0123456789ABCDEF";
+    constexpr std::size_t kDigits = 8;
+    std::string text(kDigits, '0');
+    for (std::size_t index = kDigits; index > 0; --index) {
+        text[index - 1] = kHexDigits[value % 16U];
+        value /= 16U;
+    }
+    return "0x" + text;
+}
+
+// "Gate", or "Skill, Por" for a table of a language.
+[[nodiscard]] std::string TableLabel(const TableIdentity& identity) {
+    std::string label(formats::TableProfileName(identity.profile));
+    if (identity.language) {
+        label += ", " + std::string(formats::TableLanguageName(*identity.language));
+    }
+    return label;
+}
+
+// The place of a table in the part of the tables: the order of formats::TableIdentities, by profile and then
+// without a language, in Eng, in Por and in Spn.
+[[nodiscard]] std::pair<int, int> TableOrder(const TableIdentity& identity) {
+    return {static_cast<int>(identity.profile),
+            identity.language ? static_cast<int>(*identity.language) : -1};
+}
+
+// The numbers of the check of a table, each where the check gives it: its size, the size of its records, the
+// quantities of its header, its records, and the stored and the computed checksums.
+[[nodiscard]] std::string TableNumbers(const formats::TableCheck& check) {
+    std::string text = Number(check.size) + (check.size == 1 ? " byte" : " bytes");
+    if (check.recordSize) {
+        text += ", records of " + Number(*check.recordSize) + " bytes";
+    }
+    for (const formats::TableQuantity& quantity : check.quantities) {
+        text += ", " + std::string(quantity.name) + " = " + std::to_string(quantity.value);
+    }
+    if (check.records) {
+        text += ", " + Number(*check.records) + (*check.records == 1 ? " record" : " records");
+    }
+    if (check.storedChecksum) {
+        text += ", the stored checksum " + ChecksumText(*check.storedChecksum);
+    }
+    if (check.computedChecksum) {
+        text += ", the computed checksum " + ChecksumText(*check.computedChecksum);
+    }
+    return text;
+}
+
+// Whether an entry is a .bmd that is not a model, or a .cws, at a path without a profile.
+[[nodiscard]] bool IsWithoutProfile(const CacheEntry& entry) {
+    const std::string extension = app::ExtensionOf(entry.source);
+    return (extension == "bmd" || extension == "cws") && entry.outcome == CacheOutcome::OtherContent &&
+           !formats::TableIdentityOf(entry.source).has_value();
+}
+
+// A data table found in the entries, by its path.
+struct FoundTable {
+    TableIdentity identity;
+    std::size_t entry = 0;
+};
+
+// The line of a table found, and the line of each of its differences. Without a check, the table was not
+// read, and it has failed.
+[[nodiscard]] std::vector<std::string> FoundTableLines(const FoundTable& table, const CacheEntry& entry,
+                                                       const formats::TableCheck* check) {
+    std::string line = "  " + TableLabel(table.identity) + ": " + entry.source + ", ";
+    if (check == nullptr) {
+        return {line + "failed, so it was not checked"};
+    }
+    line += TableNumbers(*check);
+    if (check->warnings.empty()) {
+        return {line + ", the same as its profile"};
+    }
+    const std::size_t differences = check->warnings.size();
+    std::vector<std::string> lines{line + ", " + Number(differences) +
+                                   (differences == 1 ? " difference:" : " differences:")};
+    for (const std::string& warning : check->warnings) {
+        lines.push_back("    " + warning);
+    }
+    return lines;
+}
+
+// A title with its count, and, when `withItems`, one line for each item, or "none".
+void AddCountedList(std::string& text, const std::string& title, const std::vector<std::string>& items,
+                    bool withItems) {
+    AddLine(text, title);
+    if (!withItems) {
+        return;
+    }
+    for (const std::string& item : items) {
+        AddLine(text, item);
+    }
+    if (items.empty()) {
+        AddLine(text, "  none");
+    }
+}
+
+// The part of the data tables (the plan of slice 7, "O relatório"): each table found, by profile and
+// language, with its path and the numbers and the differences of the check of its bytes in this command
+// (InstallationCheck::tables), or the same as its profile; the profiles and languages without a file, with
+// the path of the profile, without the minimap, which each map has or not; and the .bmd that are not models
+// and the .cws, without a profile, by path. With `withItems` false, only the title of each list, with its
+// counts.
+void AddTables(std::string& text, const InstallationCheck& check, bool withItems) {
+    std::vector<const formats::TableCheck*> checks(check.entries.size(), nullptr);
+    for (const app::CheckedTable& table : check.tables) {
+        if (table.entry < checks.size()) {
+            checks[table.entry] = &table.check;
+        }
+    }
+    std::vector<FoundTable> found;
+    std::vector<std::string> withoutProfile;
+    for (std::size_t at = 0; at < check.entries.size(); ++at) {
+        const CacheEntry& entry = check.entries[at];
+        if (const std::optional<TableIdentity> identity = formats::TableIdentityOf(entry.source)) {
+            found.push_back(FoundTable{.identity = *identity, .entry = at});
+        } else if (IsWithoutProfile(entry)) {
+            withoutProfile.push_back("  " + entry.source);
+        }
+    }
+    // The files of the same profile and language, as the minimaps, stay in the order of the entries.
+    std::ranges::stable_sort(found, {}, [](const FoundTable& table) { return TableOrder(table.identity); });
+
+    std::uint64_t same = 0;
+    std::uint64_t different = 0;
+    std::uint64_t failed = 0;
+    std::vector<std::string> foundLines;
+    for (const FoundTable& table : found) {
+        const formats::TableCheck* tableCheck = checks[table.entry];
+        if (tableCheck == nullptr) {
+            ++failed;
+        } else if (tableCheck->warnings.empty()) {
+            ++same;
+        } else {
+            ++different;
+        }
+        for (std::string& line : FoundTableLines(table, check.entries[table.entry], tableCheck)) {
+            foundLines.push_back(std::move(line));
+        }
+    }
+    std::vector<std::string> missing;
+    for (const TableIdentity& identity : formats::TableIdentities()) {
+        if (identity.profile == formats::TableProfile::Minimap ||
+            std::ranges::any_of(
+                found, [&identity](const FoundTable& table) { return table.identity == identity; })) {
+            continue;
+        }
+        missing.push_back("  " + TableLabel(identity) + ": " + formats::TableIdentityPath(identity));
+    }
+
+    AddCountedList(text,
+                   "The data tables, by profile and language: " + Number(same) +
+                       " the same as their profiles, " + Number(different) + " with differences, " +
+                       Number(failed) + " failed",
+                   foundLines, withItems);
+    AddCountedList(text,
+                   "The profiles and languages without a file, the minimaps aside: " + Number(missing.size()),
+                   missing, withItems);
+    AddCountedList(text,
+                   "The .bmd and .cws without a profile, the models aside: " + Number(withoutProfile.size()),
+                   withoutProfile, withItems);
+}
+
 } // namespace
 
 std::string SizeText(std::uint64_t bytes) {
@@ -392,6 +571,7 @@ std::string CheckSummary(const InstallationCheck& check) {
     AddEnded(text, check);
     AddLine(text, WarningsText(check));
     AddHeights(text, check, nullptr);
+    AddTables(text, check, false);
     AddLine(text, "The cache would have " + SizeText(check.cacheSize) + ". Nothing was written.");
     return text;
 }
@@ -406,6 +586,7 @@ std::string ImportSummary(const InstallationImport& imported) {
     AddEnded(text, imported.check);
     AddLine(text, WarningsText(imported.check) + " The whole report lists them.");
     AddHeights(text, imported.check, &kept);
+    AddTables(text, imported.check, false);
     AddLine(text, "The cache has " + SizeText(imported.check.cacheSize) + ".");
     return text;
 }
@@ -425,6 +606,7 @@ std::string ImportReport(const InstallationImport& imported) {
     AddList(text, "Links and other entries not followed:", imported.check.notFollowed);
     AddList(text, "Results of the previous import removed:", imported.removed);
     AddHeights(text, imported.check, &kept);
+    AddTables(text, imported.check, true);
     AddLine(text, "The cache has " + SizeText(imported.check.cacheSize) + ".");
     return text;
 }
