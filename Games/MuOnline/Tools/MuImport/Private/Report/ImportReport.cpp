@@ -1,17 +1,22 @@
 #include "MuImport/Report/ImportReport.hpp"
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <limits>
 #include <map>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
 
 #include "MuImport/App/CacheNames.hpp"
 #include "MuImport/Convert/ConversionVersion.hpp"
+#include "MuImport/Convert/FileConversion.hpp"
+#include "MuImport/Convert/HeightConversion.hpp"
 #include "MuImport/Convert/ModelCounts.hpp"
+#include "MuImport/Formats/Height/HeightFile.hpp"
 
 namespace muimport::report {
 
@@ -19,6 +24,7 @@ namespace {
 
 using app::InstallationCheck;
 using app::InstallationImport;
+using formats::HeightMode;
 using nexum::assets::CacheEntry;
 using nexum::assets::CacheOutcome;
 
@@ -137,15 +143,21 @@ void AddOutcomes(std::string& text, const InstallationCheck& check) {
     AddLine(text, "  in all: " + all.Text());
 }
 
-// What the import did with the previous one: the files it converted, the ones it kept and the results it
-// removed.
-void AddKept(std::string& text, const InstallationImport& imported) {
+// For each entry, whether the import kept it from the previous one.
+[[nodiscard]] std::vector<bool> KeptFlags(const InstallationImport& imported) {
     std::vector<bool> kept(imported.check.entries.size(), false);
     for (const std::size_t at : imported.kept) {
         if (at < kept.size()) {
             kept[at] = true;
         }
     }
+    return kept;
+}
+
+// What the import did with the previous one: the files it converted, the ones it kept and the results it
+// removed.
+void AddKept(std::string& text, const InstallationImport& imported) {
+    const std::vector<bool> kept = KeptFlags(imported);
     std::uint64_t convertedNow = 0;
     for (std::size_t at = 0; at < kept.size(); ++at) {
         if (!kept[at] && imported.check.entries[at].outcome == CacheOutcome::Converted) {
@@ -168,12 +180,26 @@ void AddCountLine(std::string& text, std::string_view name, const CountSum& sum)
     AddLine(text, "  " + std::string(name) + ": " + Number(sum.total) + ", in " + Files(sum.files));
 }
 
+// The mode of the heights of a map, by the folder of its path, and nothing for any other file.
+[[nodiscard]] std::optional<HeightMode> HeightModeOfEntry(const CacheEntry& entry) {
+    const std::optional<convert::SourceKind> kind = app::SourceKindOf(entry.source);
+    return kind ? convert::HeightModeOf(*kind) : std::nullopt;
+}
+
+// Whether a count of an entry is the bits of the heights of a map, which the part of the heights shows.
+[[nodiscard]] bool IsHeightBits(const CacheEntry& entry, const nexum::assets::CacheCount& count) {
+    return count.name == convert::kCountHeightBits && HeightModeOfEntry(entry).has_value();
+}
+
 // Each count of the models, in the order of ModelCounts.hpp, and then any other name that a previous index
-// kept, in the order of its bytes.
+// kept, in the order of its bytes. The bits of the heights of the maps are in the part of the heights.
 void AddCounts(std::string& text, const InstallationCheck& check) {
     std::map<std::string, CountSum, std::less<>> sums;
     for (const CacheEntry& entry : check.entries) {
         for (const auto& count : entry.counts) {
+            if (IsHeightBits(entry, count)) {
+                continue;
+            }
             CountSum& sum = sums[count.name];
             sum.total = Plus(sum.total, count.value);
             ++sum.files;
@@ -259,6 +285,98 @@ void AddNotOpened(std::string& text, const InstallationCheck& check) {
     AddList(text, "Files not opened, by extension:", lines);
 }
 
+// The modes of the heights of the maps, in the order of the report, each with its name.
+struct HeightModeName {
+    HeightMode mode;
+    std::string_view name;
+};
+
+constexpr std::array<HeightModeName, 3> kHeightModeNames{{
+    {.mode = HeightMode::EightBits, .name = "8 bits, times 1.5"},
+    {.mode = HeightMode::EightBitsTimesThree, .name = "8 bits, times 3.0"},
+    {.mode = HeightMode::TwentyFourBits, .name = "24 bits"},
+}};
+
+// The heights of the maps of one mode, or of all (the plan of slice 7, "O relatório"): the ones converted in
+// this import, which in a check are all the converted ones; the converted ones kept from the previous import;
+// the failed ones, the kept ones included, because a height that failed fails every import until its file
+// changes; and the ones with another outcome, which the conversion never gives and only a previous index can
+// keep, so that every height counts.
+struct HeightOutcomes {
+    std::uint64_t converted = 0;
+    std::uint64_t kept = 0;
+    std::uint64_t failed = 0;
+    std::uint64_t other = 0;
+
+    void Add(CacheOutcome outcome, bool keptBefore) {
+        if (outcome == CacheOutcome::Failed) {
+            ++failed;
+        } else if (outcome != CacheOutcome::Converted) {
+            ++other;
+        } else if (keptBefore) {
+            ++kept;
+        } else {
+            ++converted;
+        }
+    }
+
+    // The text of an import, with the kept heights, or of a check (`import` false), without them.
+    [[nodiscard]] std::string Text(bool import) const {
+        std::string text = import ? Number(converted) + " converted in this import, " + Number(kept) +
+                                        " kept from the previous import, "
+                                  : Number(converted) + " converted, ";
+        text += Number(failed) + " failed";
+        if (other > 0) {
+            text += ", " + Number(other) + " with another outcome";
+        }
+        return text;
+    }
+};
+
+// The part of the heights of the maps (the plan of slice 7, "O relatório"): the heights of each mode and of
+// all, by outcome; the files of each number of bits per cell that the index keeps (kCountHeightBits); and the
+// warnings of each file, in the order of the files. `kept` has a flag for each entry of an import, and is
+// null in a check.
+void AddHeights(std::string& text, const InstallationCheck& check, const std::vector<bool>* kept) {
+    std::map<HeightMode, HeightOutcomes> byMode;
+    HeightOutcomes all;
+    std::map<std::uint64_t, std::uint64_t> filesByBits;
+    std::vector<std::string> warnings;
+    for (std::size_t at = 0; at < check.entries.size(); ++at) {
+        const CacheEntry& entry = check.entries[at];
+        const std::optional<HeightMode> mode = HeightModeOfEntry(entry);
+        if (!mode) {
+            continue;
+        }
+        const bool keptBefore = kept != nullptr && at < kept->size() && (*kept)[at];
+        byMode[*mode].Add(entry.outcome, keptBefore);
+        all.Add(entry.outcome, keptBefore);
+        for (const auto& count : entry.counts) {
+            if (count.name == convert::kCountHeightBits) {
+                ++filesByBits[count.value];
+            }
+        }
+        const std::size_t warningCount = WarningCount(entry);
+        for (std::size_t message = 0; message < warningCount; ++message) {
+            warnings.push_back(entry.source + ": warning: " + entry.messages[message]);
+        }
+    }
+
+    const bool import = kept != nullptr;
+    AddLine(text, "The heights of the maps, by mode:");
+    for (const HeightModeName& mode : kHeightModeNames) {
+        AddLine(text, "  " + std::string(mode.name) + ": " + byMode[mode.mode].Text(import));
+    }
+    AddLine(text, "  in all: " + all.Text(import));
+    std::vector<std::string> bits;
+    bits.reserve(filesByBits.size());
+    for (const auto& [value, files] : filesByBits) {
+        bits.push_back(Number(value) + " bits: " + Files(files));
+    }
+    AddList(text, "The heights of the maps, by bits per cell:", bits);
+    AddList(text, "The warnings of the heights of the maps, by file:", warnings);
+}
+
 } // namespace
 
 std::string SizeText(std::uint64_t bytes) {
@@ -273,11 +391,13 @@ std::string CheckSummary(const InstallationCheck& check) {
     AddCounts(text, check);
     AddEnded(text, check);
     AddLine(text, WarningsText(check));
+    AddHeights(text, check, nullptr);
     AddLine(text, "The cache would have " + SizeText(check.cacheSize) + ". Nothing was written.");
     return text;
 }
 
 std::string ImportSummary(const InstallationImport& imported) {
+    const std::vector<bool> kept = KeptFlags(imported);
     std::string text;
     AddLine(text, "muimport import: " + FilesText(imported.check));
     AddOutcomes(text, imported.check);
@@ -285,11 +405,13 @@ std::string ImportSummary(const InstallationImport& imported) {
     AddCounts(text, imported.check);
     AddEnded(text, imported.check);
     AddLine(text, WarningsText(imported.check) + " The whole report lists them.");
+    AddHeights(text, imported.check, &kept);
     AddLine(text, "The cache has " + SizeText(imported.check.cacheSize) + ".");
     return text;
 }
 
 std::string ImportReport(const InstallationImport& imported) {
+    const std::vector<bool> kept = KeptFlags(imported);
     std::string text;
     AddLine(text, "The report of muimport import, with the conversion version " +
                       Number(convert::kConversionVersion));
@@ -302,6 +424,7 @@ std::string ImportReport(const InstallationImport& imported) {
     AddNotOpened(text, imported.check);
     AddList(text, "Links and other entries not followed:", imported.check.notFollowed);
     AddList(text, "Results of the previous import removed:", imported.removed);
+    AddHeights(text, imported.check, &kept);
     AddLine(text, "The cache has " + SizeText(imported.check.cacheSize) + ".");
     return text;
 }

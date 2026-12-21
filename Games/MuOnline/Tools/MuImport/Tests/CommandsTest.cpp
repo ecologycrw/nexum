@@ -2,7 +2,9 @@
 // of the Nexum's own: the summary in the output, the whole report in the cache, the same in two caches made
 // from nothing and complete for the kept files, and the exit codes: 0 when no file failed, a refusal of the
 // original game included; 1 when a file failed, a model of version 0x0E included, when the command did not
-// finish and when the installation changed while it ran; and 2 for a wrong command line.
+// finish and when the installation changed while it ran; and 2 for a wrong command line. And the heights of
+// the maps (CA-06 of slice 7): a height that fails ends the check and the import with 1, a warning does not,
+// and the written report shows the part of the heights, byte by byte.
 #include <cstddef>
 #include <filesystem>
 #include <functional>
@@ -14,6 +16,7 @@
 #include <doctest/doctest.h>
 
 #include "InstallationFolder.hpp"
+#include "KnowledgeCenterHeights.hpp"
 #include "KnowledgeCenterTexture.hpp"
 #include "MuImport/App/Commands.hpp"
 #include "MuImport/App/Installation.hpp"
@@ -327,6 +330,112 @@ TEST_CASE("[0003-CA-12] a wrong command line ends with 2, before anything is rea
         CHECK(ran.errors == wrong.error);
     }
     CHECK(FolderSnapshot(scene.root) == before);
+}
+
+// The warning of the header of the synthetic height files of the knowledge center, whose bytes 4 and 5 are 0.
+constexpr std::string_view kNotBmpWarning =
+    "warning: the header is not the one of a BMP: the bytes 4 and 5 are "
+    "not \"BM\", and the folder alone decides how the file is read\n";
+
+// The scene with the heights of maps of each mode, with the synthetic files of the knowledge center: in the
+// folders of 8 bits times 1.5, heights with one value only and, when `withCut`, heights of a single byte,
+// which fail; and an .OZB that is not opened.
+[[nodiscard]] Scene MakeHeightScene(std::string_view name, bool withCut) {
+    Scene scene = MakeScene(name);
+    WriteInstallationFile(scene.data, "World1/TerrainHeight.OZB", muimport::tests::EightBitVectorFile());
+    WriteInstallationFile(scene.data, "World11/TerrainHeight.OZB",
+                          muimport::tests::PrefixedFile(muimport::tests::kEightBitSize));
+    if (withCut) {
+        WriteInstallationFile(scene.data, "World2/TerrainHeight.OZB", Bytes{std::byte{1}});
+    }
+    WriteInstallationFile(scene.data, "World43/TerrainHeight.OZB",
+                          muimport::tests::TwentyFourBitVectorFile());
+    WriteInstallationFile(scene.data, "World56/TerrainHeight.OZB", muimport::tests::EightBitVectorFile());
+    WriteInstallationFile(scene.data, "World1/Other.OZB", Bytes{std::byte{1}});
+    return scene;
+}
+
+constexpr std::string_view kCutFailure = "  World2/TerrainHeight.OZB: failed: the file has 1 byte, and a "
+                                         "height file of 8 bits needs at least 66620: "
+                                         "1084 before the heights and 1 for each of the 65536 cells\n";
+
+// The bits per cell and the warnings of the heights of the scene, which the check and the import show alike.
+[[nodiscard]] std::string HeightBitsAndWarnings() {
+    return std::string("The heights of the maps, by bits per cell:\n"
+                       "  8 bits: 3 files\n"
+                       "  24 bits: 1 file\n"
+                       "The warnings of the heights of the maps, by file:\n") +
+           "  World1/TerrainHeight.OZB: " + std::string(kNotBmpWarning) +
+           "  World11/TerrainHeight.OZB: " + std::string(kNotBmpWarning) +
+           "  World11/TerrainHeight.OZB: warning: every one of the 65536 cells has the height 0\n" +
+           "  World43/TerrainHeight.OZB: " + std::string(kNotBmpWarning) +
+           "  World56/TerrainHeight.OZB: " + std::string(kNotBmpWarning);
+}
+
+TEST_CASE("[0007-CA-06] a height that fails ends the check and the import with 1, and the written report "
+          "shows the heights of each mode, byte by byte") {
+    const Scene scene = MakeHeightScene("commands_heights", true);
+
+    const Ran checked = Check(scene);
+    CHECK(checked.exitCode == kExitFailed);
+    CHECK(checked.errors.empty());
+    CHECK(checked.output.find(kCutFailure) != std::string::npos);
+    CHECK(checked.output.find("The heights of the maps, by mode:\n"
+                              "  8 bits, times 1.5: 2 converted, 1 failed\n"
+                              "  8 bits, times 3.0: 1 converted, 0 failed\n"
+                              "  24 bits: 1 converted, 0 failed\n"
+                              "  in all: 4 converted, 1 failed\n" +
+                              HeightBitsAndWarnings() + "The cache would have ") != std::string::npos);
+
+    const Ran imported = Import(scene, scene.cache);
+    CHECK(imported.exitCode == kExitFailed);
+    CHECK(imported.errors.empty());
+    const std::string heights =
+        "The heights of the maps, by mode:\n"
+        "  8 bits, times 1.5: 2 converted in this import, 0 kept from the previous import, 1 failed\n"
+        "  8 bits, times 3.0: 1 converted in this import, 0 kept from the previous import, 0 failed\n"
+        "  24 bits: 1 converted in this import, 0 kept from the previous import, 0 failed\n"
+        "  in all: 4 converted in this import, 0 kept from the previous import, 1 failed\n" +
+        HeightBitsAndWarnings() + "The cache has ";
+    // The import finished, with its index and its report, which has the same bytes as the report of the same
+    // import into a cache made from nothing.
+    CHECK(fs::exists(scene.cache / muimport::output::kCacheIndexName));
+    const std::string report = ReportIn(scene.cache);
+    CHECK(report == muimport::report::ImportReport(ImportedInto(scene, scene.root / "Same")));
+    CHECK(report.find("Results of the previous import removed:\n  none\n" + heights) != std::string::npos);
+    CHECK(report.find(kCutFailure) != std::string::npos);
+    // The bits of the heights are not among the counts of the models.
+    CHECK(report.find("  bits: ") == std::string::npos);
+    CHECK(imported.output.find(kCutFailure) != std::string::npos);
+    CHECK(imported.output.find(" The whole report lists them.\n" + heights) != std::string::npos);
+
+    // The second import keeps every height, the failed one included, which still fails it.
+    const Ran again = Import(scene, scene.cache);
+    CHECK(again.exitCode == kExitFailed);
+    const std::string kept =
+        "The heights of the maps, by mode:\n"
+        "  8 bits, times 1.5: 0 converted in this import, 2 kept from the previous import, 1 failed\n"
+        "  8 bits, times 3.0: 0 converted in this import, 1 kept from the previous import, 0 failed\n"
+        "  24 bits: 0 converted in this import, 1 kept from the previous import, 0 failed\n"
+        "  in all: 0 converted in this import, 4 kept from the previous import, 1 failed\n" +
+        HeightBitsAndWarnings() + "The cache has ";
+    CHECK(ReportIn(scene.cache).find(kept) != std::string::npos);
+}
+
+TEST_CASE(
+    "[0007-CA-06] the warnings of the heights do not change the exit code of the check and the import") {
+    const Scene scene = MakeHeightScene("commands_heights_warnings", false);
+
+    const Ran checked = Check(scene);
+    CHECK(checked.exitCode == kExitFinished);
+    CHECK(checked.output.find("  in all: 4 converted, 0 failed\n" + HeightBitsAndWarnings()) !=
+          std::string::npos);
+
+    const Ran imported = Import(scene, scene.cache);
+    CHECK(imported.exitCode == kExitFinished);
+    CHECK(ReportIn(scene.cache)
+              .find("  in all: 4 converted in this import, 0 kept from the previous import, 0 failed\n" +
+                    HeightBitsAndWarnings()) != std::string::npos);
 }
 
 } // namespace

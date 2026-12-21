@@ -13,6 +13,13 @@
 // previous import that were removed. A kept file counts with what the index kept of it, its counts and
 // messages included.
 //
+// Both also show, before the size of the cache, the part of the heights of the maps (the plan of slice 7, "O
+// relatório"): for each mode of the folders (8 bits times 1.5, 8 bits times 3.0 and 24 bits) and in all, how
+// many heights were converted, in an import how many in it and how many kept from the previous import, and
+// how many failed, the kept ones included; how many files have each number of bits per cell that the index
+// keeps, which are not among the counts of the models; and each warning of the heights, with its file. A
+// height that failed is a failure of the command, as every failed file is (Commands.hpp).
+//
 // The same import gives the same report, byte by byte: it has no time and no fingerprint of the installation,
 // never shows the folder of the installation, and ends each line with "\n" on every system.
 

@@ -12,7 +12,8 @@
 # center (KnowledgeCenterHeights.hpp), the mode of each folder, and each refusal and each warning. CA-06 of slice 7:
 # the conversion of the heights to the height grid of the engine, read again, and their name in the cache; and the
 # heights in the check and the import, with the second import, the import cut in the middle and the conversion
-# version 2.
+# version 2; and the part of the heights in the summaries and in the written report, and the exit code of a height
+# that fails.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp
