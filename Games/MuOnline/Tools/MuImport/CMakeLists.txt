@@ -10,11 +10,14 @@
 # reading of their body, the textures, with the mark MUX and the enlargement to powers of two, the heights of the
 # maps, in the mode of their folder, the data tables: the BUX, the checksum, and the profile of each table, known by
 # its path, with its check, and the identification of the audio files by their header alone, without decoding them:
-# the WAV. The decoder of the JPEG of the textures (the TurboJPEG part of libjpeg-turbo, the only one
+# the WAV, the MP3 and the Ogg Vorbis, and the kind that is not known. The decoder of the JPEG of the textures (the TurboJPEG part of libjpeg-turbo, the only one
 # its static build has on Windows) stays a private dependency: only Private/Formats/Texture/ includes it (INV-10,
 # ADR 0033).
 nexum_add_library(muimport_formats
     SOURCES
+        Private/Formats/Audio/AudioFile.cpp
+        Private/Formats/Audio/Mp3File.cpp
+        Private/Formats/Audio/OggFile.cpp
         Private/Formats/Audio/WavFile.cpp
         Private/Formats/Crypto/MapCipher.cpp
         Private/Formats/Height/HeightFile.cpp

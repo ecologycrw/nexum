@@ -21,6 +21,14 @@ enum class AudioKind : std::uint8_t {
     WavAdpcm,
     // A WAV of another format, or one whose header is cut before its format: always with a warning.
     OtherWav,
+    // A frame of MPEG-1 or MPEG-2 audio, with a second header where it ends.
+    Mp3,
+    // An Ogg whose first packet is the identification of a Vorbis I.
+    OggVorbis,
+    // An Ogg of another first packet, or one whose header is cut before it: always with a warning.
+    OtherOgg,
+    // A content that the identification does not know: always with a warning.
+    Unknown,
 };
 
 // The numbers of the chunk "fmt " of a WAV, as the file writes them.
@@ -35,10 +43,35 @@ struct WavFormat {
     friend bool operator==(const WavFormat&, const WavFormat&) = default;
 };
 
+// The numbers of the header of the first frame of an MP3.
+struct Mp3Format {
+    // 1 for MPEG-1 (ISO/IEC 11172-3), 2 for MPEG-2 (ISO/IEC 13818-3).
+    std::uint8_t version = 0;
+    // 1, 2 or 3.
+    std::uint8_t layer = 0;
+    // 1 in the mode mono, 2 in the others.
+    std::uint16_t channels = 0;
+    std::uint32_t sampleRate = 0;
+
+    friend bool operator==(const Mp3Format&, const Mp3Format&) = default;
+};
+
+// The numbers of the identification of a Vorbis.
+struct VorbisFormat {
+    std::uint16_t channels = 0;
+    std::uint32_t sampleRate = 0;
+
+    friend bool operator==(const VorbisFormat&, const VorbisFormat&) = default;
+};
+
 struct AudioIdentity {
-    AudioKind kind = AudioKind::OtherWav;
+    AudioKind kind = AudioKind::Unknown;
     // The numbers of a WAV, or nothing when its header is cut before them.
     std::optional<WavFormat> wav;
+    // The numbers of an MP3: always in an MP3, and never in another kind.
+    std::optional<Mp3Format> mp3;
+    // The numbers of an Ogg Vorbis: always in an Ogg Vorbis, and never in another kind.
+    std::optional<VorbisFormat> vorbis;
     // What the reading noticed, each one with its reason, in the order of the file: a kind that the
     // identification does not know, and a header that is cut.
     std::vector<std::string> warnings;

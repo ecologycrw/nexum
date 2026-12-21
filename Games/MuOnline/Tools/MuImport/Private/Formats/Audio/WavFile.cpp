@@ -285,6 +285,7 @@ std::optional<AudioIdentity> IdentifyWav(std::span<const std::byte> file) {
         return std::nullopt;
     }
     AudioIdentity identity;
+    identity.kind = AudioKind::OtherWav;
     if (file.size() < kRiffHeaderSize) {
         identity.warnings.push_back("the header is cut: the file has " + BytesText(file.size()) +
                                     ", and the header of a RIFF needs " + std::to_string(kRiffHeaderSize) +

@@ -2,7 +2,7 @@
 // WAVEFORMATEXTENSIBLE of Microsoft, as the plan of slice 7 writes them ("Os áudios no muimport"): each kind,
 // with its numbers; the chunks, each one completed to an even number, in any order; each header that is cut,
 // with the exact warning; and the limit of the chunks. Every WAV is written here, chunk by chunk, with the
-// offsets of the warnings written out and not taken from the reader.
+// offsets of the warnings written out and not taken from the reader (AudioFiles.hpp).
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -16,6 +16,7 @@
 
 #include <doctest/doctest.h>
 
+#include "AudioFiles.hpp"
 #include "MuImport/Formats/Audio/AudioIdentity.hpp"
 #include "MuImport/Formats/Audio/WavFile.hpp"
 
@@ -23,13 +24,23 @@ namespace {
 
 using namespace std::string_view_literals;
 
-using Bytes = std::vector<std::byte>;
 using muimport::formats::AudioIdentity;
 using muimport::formats::AudioKind;
 using muimport::formats::IdentifyWav;
 using muimport::formats::WavFormat;
-
-using Guid = std::array<std::uint8_t, 16>;
+using muimport::tests::audio::AppendBytes;
+using muimport::tests::audio::AppendU16;
+using muimport::tests::audio::Bytes;
+using muimport::tests::audio::Chunk;
+using muimport::tests::audio::ChunkWithSize;
+using muimport::tests::audio::Data;
+using muimport::tests::audio::ExtensibleFields;
+using muimport::tests::audio::FormatFields;
+using muimport::tests::audio::Guid;
+using muimport::tests::audio::Pcm;
+using muimport::tests::audio::Samples;
+using muimport::tests::audio::Text;
+using muimport::tests::audio::Wav;
 
 // The subformats, as a file keeps them: the first three numbers of the GUID, the lowest byte first, and then
 // its last 8 bytes. PCM is 00000001-0000-0010-8000-00aa00389b71, and the float of IEEE, 00000003-….
@@ -37,109 +48,6 @@ constexpr Guid kPcmSubformat{0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00,
                              0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71};
 constexpr Guid kFloatSubformat{0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00,
                                0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71};
-
-void Append(Bytes& bytes, std::string_view text) {
-    for (const char letter : text) {
-        bytes.push_back(static_cast<std::byte>(letter));
-    }
-}
-
-void AppendU16(Bytes& bytes, std::uint16_t value) {
-    bytes.push_back(std::byte{static_cast<std::uint8_t>(value & 0xFFU)});
-    bytes.push_back(std::byte{static_cast<std::uint8_t>(value >> 8U)});
-}
-
-void AppendU32(Bytes& bytes, std::uint32_t value) {
-    AppendU16(bytes, static_cast<std::uint16_t>(value & 0xFFFFU));
-    AppendU16(bytes, static_cast<std::uint16_t>(value >> 16U));
-}
-
-void AppendBytes(Bytes& bytes, std::span<const std::byte> more) {
-    bytes.insert(bytes.end(), more.begin(), more.end());
-}
-
-// The bytes 1, 2, 3… of a chunk that the identification does not read.
-[[nodiscard]] Bytes Samples(std::size_t count) {
-    Bytes samples;
-    for (std::size_t at = 0; at < count; ++at) {
-        samples.push_back(std::byte{static_cast<std::uint8_t>((at + 1) & 0xFFU)});
-    }
-    return samples;
-}
-
-// A chunk whose header says `size` bytes, with `body` after it, as it is: no byte completes an odd size.
-[[nodiscard]] Bytes ChunkWithSize(std::string_view name, std::uint32_t size,
-                                  std::span<const std::byte> body) {
-    Bytes chunk;
-    Append(chunk, name);
-    AppendU32(chunk, size);
-    AppendBytes(chunk, body);
-    return chunk;
-}
-
-// A whole chunk: its name, its size, its bytes and, after an odd size, the byte 0 that completes it.
-[[nodiscard]] Bytes Chunk(std::string_view name, const Bytes& body) {
-    Bytes chunk = ChunkWithSize(name, static_cast<std::uint32_t>(body.size()), body);
-    if (body.size() % 2 != 0) {
-        chunk.push_back(std::byte{0});
-    }
-    return chunk;
-}
-
-// The 16 bytes of the fields of a chunk "fmt ": the format, the channels, the samples per second, the bytes
-// per second, the alignment of a block and the bits per sample.
-[[nodiscard]] Bytes FormatFields(std::uint16_t format, std::uint16_t channels, std::uint32_t sampleRate,
-                                 std::uint16_t bitsPerSample) {
-    const auto blockAlign = static_cast<std::uint16_t>(channels * ((bitsPerSample + 7U) / 8U));
-    Bytes fields;
-    AppendU16(fields, format);
-    AppendU16(fields, channels);
-    AppendU32(fields, sampleRate);
-    AppendU32(fields, sampleRate * blockAlign);
-    AppendU16(fields, blockAlign);
-    AppendU16(fields, bitsPerSample);
-    return fields;
-}
-
-// The 40 bytes of a chunk "fmt " of the format 0xFFFE: the fields, the size of the extension (22), the valid
-// bits, the mask of the channels and the subformat.
-[[nodiscard]] Bytes ExtensibleFields(std::uint16_t channels, std::uint32_t sampleRate,
-                                     std::uint16_t bitsPerSample, const Guid& subformat) {
-    Bytes fields = FormatFields(0xFFFE, channels, sampleRate, bitsPerSample);
-    AppendU16(fields, 22);
-    AppendU16(fields, bitsPerSample);
-    AppendU32(fields, 3);
-    AppendBytes(fields, std::as_bytes(std::span(subformat)));
-    return fields;
-}
-
-[[nodiscard]] Bytes Pcm(std::uint16_t channels, std::uint32_t sampleRate, std::uint16_t bitsPerSample) {
-    return Chunk("fmt ", FormatFields(1, channels, sampleRate, bitsPerSample));
-}
-
-[[nodiscard]] Bytes Data(std::size_t count) {
-    return Chunk("data", Samples(count));
-}
-
-// The header of the RIFF, with the size of what follows it, and the chunks.
-[[nodiscard]] Bytes Wav(const std::vector<Bytes>& chunks) {
-    Bytes body;
-    Append(body, "WAVE");
-    for (const Bytes& chunk : chunks) {
-        AppendBytes(body, chunk);
-    }
-    Bytes file;
-    Append(file, "RIFF");
-    AppendU32(file, static_cast<std::uint32_t>(body.size()));
-    AppendBytes(file, body);
-    return file;
-}
-
-[[nodiscard]] Bytes Text(std::string_view text) {
-    Bytes bytes;
-    Append(bytes, text);
-    return bytes;
-}
 
 [[nodiscard]] AudioIdentity Identify(std::span<const std::byte> file) {
     std::optional<AudioIdentity> identity = IdentifyWav(file);

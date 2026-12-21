@@ -21,11 +21,14 @@
 # the exit code of a table different from its profile. CA-08 of slice 7: the part of the tables in the summaries and in
 # the written report, with each table by profile and language, the whole check of its bytes, also of a kept one, the
 # profiles and languages without a file (MissingTables.hpp) and the files without a profile. CA-09 of slice 7: the
-# identification of a WAV by its content, with WAV files written by the test: each kind, with its numbers, the chunks,
-# each header that is cut and the limit of the chunks.
+# identification of an audio file by its content, with WAV, MP3 and Ogg files written by the test (AudioFiles.hpp):
+# each kind, with its numbers; the chunks of a WAV and their limit; the frames of an MP3, the ID3v2 tag and the 64 KiB
+# of the search; the first page and the first packet of an Ogg; the kinds that are not known and each header that is
+# cut.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp
+        AudioFileTest.cpp
         BuxTest.cpp
         CacheFolderTest.cpp
         CacheNamesTest.cpp
@@ -44,7 +47,9 @@ nexum_add_tests(muimport_tests
         ModelConversionTest.cpp
         ModelCountsTest.cpp
         ModelFileTest.cpp
+        Mp3FileTest.cpp
         NameEscapingTest.cpp
+        OggFileTest.cpp
         OptionsTest.cpp
         SourceModelTest.cpp
         TableCheckTest.cpp
