@@ -23,20 +23,30 @@ enum class TableProfile : std::uint8_t {
     ItemAddOption,
     ItemSetType,
     ItemSetOption,
+    Mix,
+    Pet,
     NpcDialogue,
     QuestProgress,
+    QuestWords,
     Quest,
     Skill,
     SocketItem,
+    MoveReq,
     JewelOfHarmonyOption,
     Slide,
     MasterSkillTreeData,
     MasterSkillTooltip,
     Minimap,
     Credit,
+    // The path of the camera at the login, World74/CWScript74.cws.
+    CwScript,
     // The old formats.
     Item,
+    BuffEffect,
     Dialog,
+    Text,
+    ServerList,
+    MonsterSkill,
     ItemTooltip,
     ItemTooltipText,
     ItemLevelTooltip,
@@ -64,7 +74,7 @@ struct TableIdentity {
 // name than its folder.
 [[nodiscard]] std::optional<TableIdentity> TableIdentityOf(std::string_view path);
 
-// The name of a profile as the knowledge center writes it: "Gate", "NPCDialogue", "credit"...
+// The name of a profile as the knowledge center writes it: "Gate", "NPCDialogue", "pet", "movereq"...
 [[nodiscard]] std::string_view TableProfileName(TableProfile profile) noexcept;
 
 // "Eng", "Por" or "Spn".

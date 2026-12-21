@@ -15,7 +15,8 @@
 # version 2; and the part of the heights in the summaries and in the written report, and the exit code of a height
 # that fails. CA-07 of slice 7: the BUX and the checksum of the data tables, with the vectors of the knowledge center;
 # the profile of each table of fixed size, known by its path, in each language; and the check of a file of each
-# profile, written by the test, with each difference as a warning.
+# profile, written by the test, with each difference as a warning; also of each profile with quantities, with the
+# sizes of the plan and each quantity out of its limits.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp
@@ -43,6 +44,7 @@ nexum_add_tests(muimport_tests
         TableCheckTest.cpp
         TableChecksumTest.cpp
         TableProfileTest.cpp
+        TableQuantityTest.cpp
         TextureConversionTest.cpp
         TgaTextureTest.cpp
     DEPS muimport_formats muimport_output muimport_tool Nexum::Animation Nexum::Platform nexum_test_paths)

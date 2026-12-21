@@ -170,6 +170,59 @@ TEST_CASE("[0007-CA-07] a path that is not the one of a profile has no profile")
     CheckUnknown("Player/Player.bmd");
 }
 
+TEST_CASE("[0007-CA-07] each table with quantities is known by its path, in Eng, Por and Spn") {
+    for (const KnownPath& known : {
+             KnownPath{"Local/Mix.bmd", TableProfile::Mix, std::nullopt},
+             KnownPath{"Local/pet.bmd", TableProfile::Pet, std::nullopt},
+             KnownPath{"Local/Eng/QuestWords_Eng.bmd", TableProfile::QuestWords, kEng},
+             KnownPath{"Local/Por/QuestWords_Por.bmd", TableProfile::QuestWords, kPor},
+             KnownPath{"Local/Spn/QuestWords_Spn.bmd", TableProfile::QuestWords, kSpn},
+             KnownPath{"Local/Eng/movereq_Eng.bmd", TableProfile::MoveReq, kEng},
+             KnownPath{"Local/Por/movereq_Por.bmd", TableProfile::MoveReq, kPor},
+             KnownPath{"Local/Spn/movereq_Spn.bmd", TableProfile::MoveReq, kSpn},
+             KnownPath{"World74/CWScript74.cws", TableProfile::CwScript, std::nullopt},
+             KnownPath{"Local/Eng/BuffEffect_Eng.bmd", TableProfile::BuffEffect, kEng},
+             KnownPath{"Local/Por/BuffEffect_Por.bmd", TableProfile::BuffEffect, kPor},
+             KnownPath{"Local/Spn/BuffEffect_Spn.bmd", TableProfile::BuffEffect, kSpn},
+             KnownPath{"Local/Eng/Text_Eng.bmd", TableProfile::Text, kEng},
+             KnownPath{"Local/Por/Text_Por.bmd", TableProfile::Text, kPor},
+             KnownPath{"Local/Spn/Text_Spn.bmd", TableProfile::Text, kSpn},
+             KnownPath{"Local/ServerList.bmd", TableProfile::ServerList, std::nullopt},
+             KnownPath{"Local/MonsterSkill.bmd", TableProfile::MonsterSkill, std::nullopt},
+             // Without case, as the files of the finding are written.
+             KnownPath{"Local/mix.bmd", TableProfile::Mix, std::nullopt},
+             KnownPath{"Local/Eng/MoveReq_eng.bmd", TableProfile::MoveReq, kEng},
+             KnownPath{"Local/Eng/QuestWords_eng.bmd", TableProfile::QuestWords, kEng},
+             KnownPath{"Local/Eng/text_eng.bmd", TableProfile::Text, kEng},
+             KnownPath{"world74/cwscript74.CWS", TableProfile::CwScript, std::nullopt},
+         }) {
+        CheckKnown(known);
+    }
+}
+
+TEST_CASE("[0007-CA-07] a table with quantities at another path has no profile") {
+    // The camera path of the map 78, which the game does not read.
+    CheckUnknown("World78/CWScript78.cws");
+    CheckUnknown("World74/CWScript78.cws");
+    CheckUnknown("World78/CWScript74.cws");
+    CheckUnknown("CWScript74.cws");
+    // The copies in the folder Local, which no reader opens.
+    CheckUnknown("Local/Movereq.bmd");
+    CheckUnknown("Local/QuestWords.bmd");
+    // The tables of every language are not in the folder of a language, and the others are.
+    CheckUnknown("Local/Eng/Mix.bmd");
+    CheckUnknown("Local/Eng/pet.bmd");
+    CheckUnknown("Mix.bmd");
+    CheckUnknown("Local/Eng/MonsterSkill.bmd");
+    CheckUnknown("Local/Eng/ServerList.bmd");
+    CheckUnknown("Local/BuffEffect.bmd");
+    CheckUnknown("Local/Text.bmd");
+    CheckUnknown("Local/Por/Text_Eng.bmd");
+    // Other tables of the finding, with no profile.
+    CheckUnknown("Local/PetData.bmd");
+    CheckUnknown("Local/MapCharacters.bmd");
+}
+
 // It serves CA-07 and CA-08: the report names each profile and each language, as the knowledge center writes
 // them.
 TEST_CASE("each profile and each language has its name") {
@@ -179,19 +232,28 @@ TEST_CASE("each profile and each language has its name") {
     CHECK(TableProfileName(TableProfile::ItemAddOption) == "ItemAddOption");
     CHECK(TableProfileName(TableProfile::ItemSetType) == "ItemSetType");
     CHECK(TableProfileName(TableProfile::ItemSetOption) == "ItemSetOption");
+    CHECK(TableProfileName(TableProfile::Mix) == "Mix");
+    CHECK(TableProfileName(TableProfile::Pet) == "pet");
     CHECK(TableProfileName(TableProfile::NpcDialogue) == "NPCDialogue");
     CHECK(TableProfileName(TableProfile::QuestProgress) == "QuestProgress");
+    CHECK(TableProfileName(TableProfile::QuestWords) == "QuestWords");
     CHECK(TableProfileName(TableProfile::Quest) == "Quest");
     CHECK(TableProfileName(TableProfile::Skill) == "Skill");
     CHECK(TableProfileName(TableProfile::SocketItem) == "SocketItem");
+    CHECK(TableProfileName(TableProfile::MoveReq) == "movereq");
     CHECK(TableProfileName(TableProfile::JewelOfHarmonyOption) == "JewelOfHarmonyOption");
     CHECK(TableProfileName(TableProfile::Slide) == "Slide");
     CHECK(TableProfileName(TableProfile::MasterSkillTreeData) == "MasterSkillTreeData");
     CHECK(TableProfileName(TableProfile::MasterSkillTooltip) == "MasterSkillTooltip");
     CHECK(TableProfileName(TableProfile::Minimap) == "Minimap");
     CHECK(TableProfileName(TableProfile::Credit) == "credit");
+    CHECK(TableProfileName(TableProfile::CwScript) == "CWScript");
     CHECK(TableProfileName(TableProfile::Item) == "Item");
+    CHECK(TableProfileName(TableProfile::BuffEffect) == "BuffEffect");
     CHECK(TableProfileName(TableProfile::Dialog) == "Dialog");
+    CHECK(TableProfileName(TableProfile::Text) == "Text");
+    CHECK(TableProfileName(TableProfile::ServerList) == "ServerList");
+    CHECK(TableProfileName(TableProfile::MonsterSkill) == "MonsterSkill");
     CHECK(TableProfileName(TableProfile::ItemTooltip) == "ItemTooltip");
     CHECK(TableProfileName(TableProfile::ItemTooltipText) == "ItemTooltipText");
     CHECK(TableProfileName(TableProfile::ItemLevelTooltip) == "ItemLevelTooltip");
