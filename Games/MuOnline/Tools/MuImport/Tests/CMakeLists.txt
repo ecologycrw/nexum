@@ -20,7 +20,9 @@
 # in the index with its counts (TableFiles.hpp), a .bmd or a .cws without a profile, the files that are not opened and
 # the exit code of a table different from its profile. CA-08 of slice 7: the part of the tables in the summaries and in
 # the written report, with each table by profile and language, the whole check of its bytes, also of a kept one, the
-# profiles and languages without a file (MissingTables.hpp) and the files without a profile.
+# profiles and languages without a file (MissingTables.hpp) and the files without a profile. CA-09 of slice 7: the
+# identification of a WAV by its content, with WAV files written by the test: each kind, with its numbers, the chunks,
+# each header that is cut and the limit of the chunks.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp
@@ -51,6 +53,7 @@ nexum_add_tests(muimport_tests
         TableQuantityTest.cpp
         TextureConversionTest.cpp
         TgaTextureTest.cpp
+        WavFileTest.cpp
     DEPS muimport_formats muimport_output muimport_tool Nexum::Animation Nexum::Platform nexum_test_paths)
 
 # CA-13 of slice 3: the glTF of the export, read by cgltf, which parses the .glb, loads its binary chunk and validates
