@@ -59,7 +59,8 @@ struct ConvertedFile {
     // the opening come before the reason: the reading of the body gives its warnings only with the model.
     // For the heights of a map: the warnings of the reading, and a refused reading gives none.
     std::vector<std::string> messages;
-    // The counts of a converted model for the report (ModelCounts.hpp), as the index keeps them. None for
+    // The counts of a converted file, as the index keeps them: the ones of a model for the report
+    // (ModelCounts.hpp), and the bits of converted heights (HeightConversion.hpp, kCountHeightBits). None for
     // anything else.
     std::vector<nexum::assets::CacheCount> counts;
 };

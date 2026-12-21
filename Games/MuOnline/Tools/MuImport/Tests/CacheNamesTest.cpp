@@ -1,7 +1,8 @@
 // The files that the importer opens and the names of their results in the cache (CA-11 of slice 3, the plan
 // of slice 3, "Os nomes no cache"): only the three extensions, without case; the ASCII letters in small
 // letters; and the names that two sources would give, which make both fail. Since slice 7, the heights of a
-// map have their name in the cache, in every mode of their folder (CA-06).
+// map have their name in the cache, in every mode of their folder, and only World{N}/TerrainHeight.OZB right
+// below the data folder is opened, with the kind of the mode of its folder (CA-06).
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -113,6 +114,33 @@ TEST_CASE("[0003-CA-11] the sources that would give the same name in the cache k
     CHECK(SameNames(std::vector<std::string>{}).empty());
     CHECK(SameNames(std::vector<std::string>{"models/a.nxmodel"}) ==
           std::vector<std::vector<std::size_t>>(1));
+}
+
+TEST_CASE("[0007-CA-06] only the heights of a map right below the data folder are opened, with the kind of "
+          "the mode of their folder, without case") {
+    CHECK(SourceKindOf("World1/TerrainHeight.OZB") == SourceKind::EightBitHeights);
+    CHECK(SourceKindOf("world2/terrainheight.ozb") == SourceKind::EightBitHeights);
+    CHECK(SourceKindOf("World82/TerrainHeight.OZB") == SourceKind::EightBitHeights);
+    CHECK(SourceKindOf("World56/TerrainHeight.OZB") == SourceKind::EightBitHeightsTimesThree);
+    CHECK(SourceKindOf("WORLD56/TERRAINHEIGHT.OZB") == SourceKind::EightBitHeightsTimesThree);
+    for (const std::string twentyFour :
+         {"World43/TerrainHeight.OZB", "World64/TerrainHeight.ozb", "wOrLd67/tErRaInHeIgHt.OzB"}) {
+        CAPTURE(twentyFour);
+        CHECK(SourceKindOf(twentyFour) == SourceKind::TwentyFourBitHeights);
+    }
+
+    // Every other .OZB, and the same name with another extension, is not opened.
+    for (const std::string other :
+         {"TerrainHeight.OZB", "World1/TerrainLight.OZB", "World1/TerrainHeight1.OZB",
+          "World1/Sub/TerrainHeight.OZB", "Maps/World1/TerrainHeight.OZB", "World/TerrainHeight.OZB",
+          "World0/TerrainHeight.OZB", "World043/TerrainHeight.OZB", "World1a/TerrainHeight.OZB",
+          "Worlds1/TerrainHeight.OZB", "Object1/TerrainHeight.OZB", "World1/TerrainHeight.OZB.txt",
+          "World1/TerrainHeight.OZJ.OZB", "World1/TerrainHeight", "/TerrainHeight.OZB"}) {
+        CAPTURE(other);
+        CHECK(SourceKindOf(other) == std::nullopt);
+    }
+    // The same name with the extension of a texture is a texture.
+    CHECK(SourceKindOf("World1/TerrainHeight.OZJ") == SourceKind::JpegTexture);
 }
 
 } // namespace

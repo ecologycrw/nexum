@@ -26,7 +26,7 @@ struct InstallationCheck {
     std::map<std::string, std::uint64_t> notOpened;
     // The entries of the listing that the importer did not follow.
     std::vector<std::string> notFollowed;
-    // The bytes that the cache would have: the models, the textures and the index.
+    // The bytes that the cache would have: the models, the textures, the height grids and the index.
     std::uint64_t cacheSize = 0;
 };
 

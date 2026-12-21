@@ -140,7 +140,7 @@ TEST_CASE(
     "[0003-CA-12] the whole report of an import shows each outcome, count and message, those of the kept "
     "files included") {
     const std::string expected = Joined({
-        "The report of muimport import, with the conversion version 1\n"
+        "The report of muimport import, with the conversion version 2\n"
         "7 files opened, 4 not opened, 1 links and other entries not followed\n",
         kOutcomes,
         kKept,
@@ -195,7 +195,7 @@ TEST_CASE("[0003-CA-12] the summary of a check shows the same, without kept file
 
 TEST_CASE("[0003-CA-12] the report of an import without files says none in each list") {
     const std::string report = muimport::report::ImportReport(InstallationImport{});
-    CHECK(report.starts_with("The report of muimport import, with the conversion version 1\n"
+    CHECK(report.starts_with("The report of muimport import, with the conversion version 2\n"
                              "0 files opened, 0 not opened, 0 links and other entries not followed\n"
                              "Outcomes, by extension:\n"
                              "  in all: 0 converted, 0 checked, 0 another content, 0 refused as the original "

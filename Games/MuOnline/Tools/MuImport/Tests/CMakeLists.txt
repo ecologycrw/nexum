@@ -10,7 +10,9 @@
 # The JPEG files of the tests are written by JpegWriter.hpp, without the decoder, which only Private/Formats/Texture/
 # may use. CA-05 of slice 7: the reading of the heights of the maps, with the two synthetic files of the knowledge
 # center (KnowledgeCenterHeights.hpp), the mode of each folder, and each refusal and each warning. CA-06 of slice 7:
-# the conversion of the heights to the height grid of the engine, read again, and their name in the cache.
+# the conversion of the heights to the height grid of the engine, read again, and their name in the cache; and the
+# heights in the check and the import, with the second import, the import cut in the middle and the conversion
+# version 2.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp

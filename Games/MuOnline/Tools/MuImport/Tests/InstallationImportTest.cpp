@@ -2,11 +2,17 @@
 // the results and the index that the check finds, the same bytes in two caches, nothing written again when
 // nothing changed, only what changed converted again, a result whose header gives another source or version
 // converted again too, the results that left removed, and only they, and an index or a link that would make
-// the import write or remove outside the cache refused before it does so.
+// the import write or remove outside the cache refused before it does so. Since slice 7, the heights of the
+// maps (CA-06): each grid written in the cache, kept by a second import, converted again when an import cut
+// in the middle left another one of the same size, and every file of a cache of the conversion version 1
+// converted again, once, with the version 2.
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -15,6 +21,7 @@
 #include <doctest/doctest.h>
 
 #include "InstallationFolder.hpp"
+#include "KnowledgeCenterHeights.hpp"
 #include "KnowledgeCenterTexture.hpp"
 #include "MuImport/App/Installation.hpp"
 #include "MuImport/App/InstallationCheck.hpp"
@@ -24,7 +31,10 @@
 #include "MuImport/Formats/Texture/TextureFile.hpp"
 #include "MuImport/Output/CacheFolder.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
+#include "Nexum/Assets/HeightField.hpp"
 #include "Nexum/Assets/Model.hpp"
+#include "Nexum/Assets/Texture.hpp"
+#include "Nexum/Core/Result.hpp"
 #include "Nexum/Core/Sha256.hpp"
 #include "Nexum/Platform/FileBytes.hpp"
 #include "SyntheticModel.hpp"
@@ -467,6 +477,250 @@ TEST_CASE("[0003-CA-11] a result whose folder is a link to outside the cache sto
         CHECK(IndexBytes(scene) == index);
     }
     CHECK(FileContent(outside / "monster" / "synthetic.nxmodel") == victim);
+}
+
+// The heights of one map of the scene of the heights: the file, its grid in the cache, its kind and the bits
+// of its mode, and the position of its entry.
+struct MapHeights {
+    std::string_view source;
+    std::string_view result;
+    muimport::convert::SourceKind kind;
+    std::uint64_t bits;
+    std::size_t at;
+};
+
+// In the order of the listing, after the four files of the scene.
+constexpr std::array<MapHeights, 3> kMapHeights{{
+    {.source = "World1/TerrainHeight.OZB",
+     .result = "heights/world1/terrainheight.nxheight",
+     .kind = muimport::convert::SourceKind::EightBitHeights,
+     .bits = 8,
+     .at = 4},
+    {.source = "World43/TerrainHeight.OZB",
+     .result = "heights/world43/terrainheight.nxheight",
+     .kind = muimport::convert::SourceKind::TwentyFourBitHeights,
+     .bits = 24,
+     .at = 5},
+    {.source = "World56/TerrainHeight.OZB",
+     .result = "heights/world56/terrainheight.nxheight",
+     .kind = muimport::convert::SourceKind::EightBitHeightsTimesThree,
+     .bits = 8,
+     .at = 6},
+}};
+
+// The scene with the heights of three maps, one of each mode, with the synthetic files of the knowledge
+// center, and an .OZB that is not opened.
+[[nodiscard]] Scene MakeHeightScene(std::string_view name) {
+    Scene scene = MakeScene(name);
+    WriteInstallationFile(scene.data, kMapHeights[0].source, muimport::tests::EightBitVectorFile());
+    WriteInstallationFile(scene.data, kMapHeights[1].source, muimport::tests::TwentyFourBitVectorFile());
+    WriteInstallationFile(scene.data, kMapHeights[2].source, muimport::tests::EightBitVectorFile());
+    WriteInstallationFile(scene.data, "World1/Other.OZB", Bytes{std::byte{1}});
+    return scene;
+}
+
+// Whether two files have the same bytes. A grid has 262196 of them, too many for a failure to show.
+[[nodiscard]] bool SameBytes(const Bytes& one, const Bytes& other) {
+    return one == other;
+}
+
+// The conversion of a whole file of a kind, as the importer converts it.
+[[nodiscard]] Bytes ConvertedResult(muimport::convert::SourceKind kind, const Bytes& file) {
+    return muimport::convert::ConvertFile(kind, file, nexum::core::Sha256Of(file)).result;
+}
+
+// Every result of the scene of the heights.
+[[nodiscard]] std::vector<std::string_view> HeightSceneResults() {
+    std::vector<std::string_view> results{kModelResult, kTextureResult};
+    for (const MapHeights& heights : kMapHeights) {
+        results.push_back(heights.result);
+    }
+    return results;
+}
+
+TEST_CASE("[0007-CA-06] the import writes the grid of the heights of each map in the cache, with the entry "
+          "that the check finds") {
+    const Scene scene = MakeHeightScene("import_heights");
+    const auto before = FolderSnapshot(scene.data);
+    const auto listing = ListInstallation(scene.data);
+    REQUIRE(listing.has_value());
+    const auto check = muimport::app::CheckInstallation(scene.data, *listing);
+    REQUIRE(check.has_value());
+
+    const InstallationImport imported = Imported(scene);
+    CHECK(FolderSnapshot(scene.data) == before);
+    CHECK(imported.check.entries == check->entries);
+    CHECK(imported.check.notOpened == check->notOpened);
+    CHECK(imported.check.notOpened == std::map<std::string, std::uint64_t>{{"ozb", 1}, {"txt", 1}});
+    CHECK(imported.check.cacheSize == check->cacheSize);
+    CHECK(IndexOf(scene) ==
+          CacheIndex{.conversionVersion = muimport::convert::kConversionVersion, .entries = check->entries});
+
+    REQUIRE(imported.check.entries.size() == 7);
+    for (const MapHeights& heights : kMapHeights) {
+        CAPTURE(heights.source);
+        const Bytes file = FileContent(scene.data / muimport::tests::Utf8Path(heights.source));
+        const Bytes grid = FileContent(CachePath(scene, heights.result));
+        CHECK(SameBytes(grid, ConvertedResult(heights.kind, file)));
+        const auto origin = nexum::assets::ParseHeightFieldOrigin(grid);
+        REQUIRE(origin.has_value());
+        CHECK(origin->conversionVersion == muimport::convert::kConversionVersion);
+        CHECK(origin->source == nexum::core::Sha256Of(file));
+
+        const nexum::assets::CacheEntry& entry = imported.check.entries[heights.at];
+        CHECK(entry.source == heights.source);
+        CHECK(entry.outcome == nexum::assets::CacheOutcome::Converted);
+        CHECK(entry.resultKind == nexum::assets::CacheResultKind::HeightField);
+        CHECK(entry.result == heights.result);
+        CHECK(entry.resultSize == grid.size());
+        CHECK(entry.counts ==
+              std::vector<nexum::assets::CacheCount>{{.name = "bits", .value = heights.bits}});
+    }
+    // The two maps of 8 bits have the same file, and the folder of the map 55 gives it the factor 3.0.
+    const auto timesOneAndHalf =
+        nexum::assets::ParseHeightField(FileContent(CachePath(scene, kMapHeights[0].result)));
+    const auto timesThree =
+        nexum::assets::ParseHeightField(FileContent(CachePath(scene, kMapHeights[2].result)));
+    REQUIRE(timesOneAndHalf.has_value());
+    REQUIRE(timesThree.has_value());
+    CHECK(timesOneAndHalf->heights[1] == 1.5F);
+    CHECK(timesThree->heights[1] == 3.0F);
+
+    // The size of the cache is the one of its files.
+    std::uint64_t size = IndexBytes(scene).size();
+    for (const std::string_view result : HeightSceneResults()) {
+        size += FileContent(CachePath(scene, result)).size();
+    }
+    CHECK(imported.check.cacheSize == size);
+}
+
+TEST_CASE("[0007-CA-06] a second import keeps the heights of every map, and writes no grid again") {
+    const Scene scene = MakeHeightScene("import_heights_again");
+    const InstallationImport first = Imported(scene);
+    const Bytes index = IndexBytes(scene);
+    AgeCache(scene);
+    const auto before = FolderSnapshot(scene.cache);
+
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept == std::vector<std::size_t>{0, 1, 2, 3, 4, 5, 6});
+    CHECK(second.removed.empty());
+    CHECK(second.check.entries == first.check.entries);
+    CHECK(second.check.cacheSize == first.check.cacheSize);
+    CHECK(IndexBytes(scene) == index);
+    const auto after = FolderSnapshot(scene.cache);
+    for (const std::string_view result : HeightSceneResults()) {
+        CAPTURE(result);
+        CHECK(EntryOf(after, result) == EntryOf(before, result));
+    }
+}
+
+TEST_CASE("[0007-CA-06] a grid of the same size that came from another source or another conversion version "
+          "is converted again") {
+    // What an import cut in the middle leaves: a grid written again, with the same size, and the previous
+    // index, which says the grid came from the heights as they are now.
+    const Scene scene = MakeHeightScene("import_heights_cut");
+    const InstallationImport first = Imported(scene);
+    const MapHeights& heights = kMapHeights[0];
+    const fs::path place = CachePath(scene, heights.result);
+    const Bytes grid = FileContent(place);
+    auto parsed = nexum::assets::ParseHeightField(grid);
+    REQUIRE(parsed.has_value());
+
+    // Writes `other`, of the same size as the grid and with other bytes, in its place.
+    const auto writeOver = [&place, &grid](const Bytes& other) {
+        REQUIRE(other.size() == grid.size());
+        REQUIRE(other != grid);
+        REQUIRE(nexum::platform::WriteFileBytes(place, other));
+    };
+
+    SUBCASE("a grid from another source of the same size") {
+        // The import of heights that changed was cut before its index, and the file went back.
+        Bytes changed = muimport::tests::EightBitVectorFile();
+        changed[2'000] ^= std::byte{0x01};
+        writeOver(ConvertedResult(heights.kind, changed));
+    }
+    SUBCASE("a grid of another conversion version") {
+        // The import of a newer importer was cut before its index, and the older one runs again.
+        parsed->conversionVersion = muimport::convert::kConversionVersion + 1;
+        writeOver(nexum::assets::WriteHeightField(*parsed).value());
+    }
+    SUBCASE("a result that is not a grid of the engine") {
+        writeOver(Bytes(grid.size(), std::byte{'X'}));
+    }
+
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept == std::vector<std::size_t>{0, 1, 2, 3, 5, 6});
+    CHECK(SameBytes(FileContent(place), grid));
+    CHECK(second.check.entries == first.check.entries);
+}
+
+TEST_CASE("[0007-CA-06] the conversion version 2 converts every file of a cache of version 1 again, once") {
+    CHECK(muimport::convert::kConversionVersion == 2);
+    const Scene scene = MakeHeightScene("import_version_two");
+    static_cast<void>(Imported(scene));
+    std::map<std::string_view, Bytes> written;
+    for (const std::string_view result : HeightSceneResults()) {
+        written[result] = FileContent(CachePath(scene, result));
+    }
+
+    // The cache that the conversion version 1 wrote: its index and each result with that version.
+    CacheIndex index = IndexOf(scene);
+    index.conversionVersion = 1;
+    WriteIndex(scene, index);
+    const auto rewrite = [&scene](std::string_view result, const nexum::core::Result<Bytes>& bytes) {
+        REQUIRE(bytes.has_value());
+        REQUIRE(nexum::platform::WriteFileBytes(CachePath(scene, result), *bytes));
+    };
+    auto model = nexum::assets::ParseModel(written[kModelResult]);
+    REQUIRE(model.has_value());
+    model->conversionVersion = 1;
+    rewrite(kModelResult, nexum::assets::WriteModel(*model));
+    auto texture = nexum::assets::ParseTexture(written[kTextureResult]);
+    REQUIRE(texture.has_value());
+    texture->conversionVersion = 1;
+    rewrite(kTextureResult, nexum::assets::WriteTexture(*texture));
+    for (const MapHeights& heights : kMapHeights) {
+        auto grid = nexum::assets::ParseHeightField(written[heights.result]);
+        REQUIRE(grid.has_value());
+        grid->conversionVersion = 1;
+        rewrite(heights.result, nexum::assets::WriteHeightField(*grid));
+    }
+    AgeCache(scene);
+    const auto before = FolderSnapshot(scene.cache);
+
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept.empty());
+    CHECK(second.removed.empty());
+    CHECK(IndexOf(scene).conversionVersion == 2);
+    const auto after = FolderSnapshot(scene.cache);
+    for (const std::string_view result : HeightSceneResults()) {
+        CAPTURE(result);
+        CHECK(EntryOf(after, result).lastWrite != EntryOf(before, result).lastWrite);
+        // The same bytes as before, with the version 2 in the header.
+        CHECK(SameBytes(FileContent(CachePath(scene, result)), written[result]));
+    }
+    CHECK(nexum::assets::ParseModelOrigin(FileContent(CachePath(scene, kModelResult)))
+              .value()
+              .conversionVersion == 2);
+    CHECK(nexum::assets::ParseTextureOrigin(FileContent(CachePath(scene, kTextureResult)))
+              .value()
+              .conversionVersion == 2);
+    for (const MapHeights& heights : kMapHeights) {
+        CHECK(nexum::assets::ParseHeightFieldOrigin(FileContent(CachePath(scene, heights.result)))
+                  .value()
+                  .conversionVersion == 2);
+    }
+
+    // Once: the next import keeps every file, and writes no result again.
+    AgeCache(scene);
+    const auto converted = FolderSnapshot(scene.cache);
+    const InstallationImport third = Imported(scene);
+    CHECK(third.kept == std::vector<std::size_t>{0, 1, 2, 3, 4, 5, 6});
+    const auto last = FolderSnapshot(scene.cache);
+    for (const std::string_view result : HeightSceneResults()) {
+        CAPTURE(result);
+        CHECK(EntryOf(last, result) == EntryOf(converted, result));
+    }
 }
 
 } // namespace

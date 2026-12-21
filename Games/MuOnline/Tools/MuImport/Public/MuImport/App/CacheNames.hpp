@@ -20,8 +20,11 @@ namespace muimport::app {
 // when the last part has no dot.
 [[nodiscard]] std::string ExtensionOf(std::string_view path);
 
-// The files that the importer opens, by their extensions, without case: the models (.bmd) and the textures
-// without transparency (.OZJ) and with it (.OZT). Nothing for any other file, which the importer never opens.
+// The files that the importer opens, without case: the models (.bmd) and the textures without transparency
+// (.OZJ) and with it (.OZT), by their extensions; and the heights of a map, only World{N}/TerrainHeight.OZB
+// right below the data folder, which is the folder of the installation, with the kind of the mode of its
+// folder (formats::HeightModeOfFolder and convert::HeightKindOf). Nothing for any other file, another .OZB
+// included, which the importer never opens.
 [[nodiscard]] std::optional<convert::SourceKind> SourceKindOf(std::string_view path);
 
 // The path of the result of a source in the cache: models/<path>.nxmodel for a model

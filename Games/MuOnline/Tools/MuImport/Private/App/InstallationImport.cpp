@@ -1,15 +1,18 @@
 #include "MuImport/App/InstallationImport.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <filesystem>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "MuImport/Convert/ConversionVersion.hpp"
+#include "Nexum/Assets/HeightField.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Origin.hpp"
 #include "Nexum/Assets/Texture.hpp"
@@ -41,18 +44,43 @@ struct ImportedFile {
     return found != previous.entries.end() && found->source == source ? &*found : nullptr;
 }
 
+// The start of a result of one kind that gives its origin, and the reading of the origin from it.
+struct OriginReading {
+    std::size_t headerSize = 0;
+    core::Result<nexum::assets::Origin> (*parse)(std::span<const std::byte>) = nullptr;
+};
+
+// The reading of the origin of a result of `kind`, and nothing for an entry without a result.
+[[nodiscard]] std::optional<OriginReading> OriginReadingOf(CacheResultKind kind) {
+    switch (kind) {
+    case CacheResultKind::Model:
+        return OriginReading{.headerSize = nexum::assets::kModelHeaderSize,
+                             .parse = &nexum::assets::ParseModelOrigin};
+    case CacheResultKind::Texture:
+        return OriginReading{.headerSize = nexum::assets::kTextureHeaderSize,
+                             .parse = &nexum::assets::ParseTextureOrigin};
+    case CacheResultKind::HeightField:
+        return OriginReading{.headerSize = nexum::assets::kHeightFieldHeaderSize,
+                             .parse = &nexum::assets::ParseHeightFieldOrigin};
+    case CacheResultKind::None:
+        break;
+    }
+    return std::nullopt;
+}
+
 // Whether the header of the result says that it came from this source and this conversion version. An import
 // cut in the middle may have written over the result, with the same size, what another source or another
 // version gave, and left the previous index in place.
 [[nodiscard]] bool ResultCameFrom(const CacheEntry& previous, const CacheFolder& cache) {
-    const bool model = previous.resultKind == CacheResultKind::Model;
-    const auto start = cache.ReadResultStart(previous.result, model ? nexum::assets::kModelHeaderSize
-                                                                    : nexum::assets::kTextureHeaderSize);
+    const std::optional<OriginReading> reading = OriginReadingOf(previous.resultKind);
+    if (!reading) {
+        return false;
+    }
+    const auto start = cache.ReadResultStart(previous.result, reading->headerSize);
     if (!start) {
         return false;
     }
-    const auto origin =
-        model ? nexum::assets::ParseModelOrigin(*start) : nexum::assets::ParseTextureOrigin(*start);
+    const auto origin = reading->parse(*start);
     return origin && *origin == nexum::assets::Origin{.conversionVersion = convert::kConversionVersion,
                                                       .source = previous.sourceHash};
 }

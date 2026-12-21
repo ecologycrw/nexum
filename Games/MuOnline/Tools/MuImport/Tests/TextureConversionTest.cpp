@@ -169,8 +169,12 @@ TEST_CASE("[0003-CA-10] a .OZJ becomes a texture without an alpha channel, with 
     CHECK(WrittenSize(texture) == 348);
 }
 
-// The SHA-256 of the whole file of the engine that the texture gives.
-[[nodiscard]] std::string WrittenDigest(const Texture& texture) {
+// The SHA-256 of the whole file of the engine that the texture gives with the conversion version 1, of commit
+// 99ec8aa. A new conversion version changes only its 4 bytes in the key NexumTexture, as it changes every
+// cache; the version that the conversion gives is checked first.
+[[nodiscard]] std::string DigestWithVersionOne(Texture texture) {
+    CHECK(texture.conversionVersion == kConversionVersion);
+    texture.conversionVersion = 1;
     const auto written = WriteTexture(texture);
     REQUIRE(written.has_value());
     return nexum::core::ToString(Sha256Of(*written));
@@ -178,26 +182,28 @@ TEST_CASE("[0003-CA-10] a .OZJ becomes a texture without an alpha channel, with 
 
 // The mark of the low alphas changed its name in slice 4, from the cutout to the holes, and kept its bit
 // (decision 8 of the spec of slice 4). The SHA-256 of each file was taken from the conversion before the new
-// name, at commit 99ec8aa, so the caches written before stay valid. A new conversion version changes them, as
-// it changes every cache.
+// name, at commit 99ec8aa, so the caches written before stay valid.
 TEST_CASE("[0004-CA-22] the mark of the holes keeps every byte of the cache written before its new name") {
     SUBCASE("the .OZT of 2 × 2 of the knowledge center, with holes") {
         const Bytes file = KnowledgeCenterTexture();
         const Texture texture = ConvertTexture(OpenedTga(file), Sha256Of(file));
         CHECK(texture.hasHoles);
-        CHECK(WrittenDigest(texture) == "a4b322dc2e684657e527723abebe5109662b9b4fa219a4d1041b8e85bf251310");
+        CHECK(DigestWithVersionOne(texture) ==
+              "a4b322dc2e684657e527723abebe5109662b9b4fa219a4d1041b8e85bf251310");
     }
     SUBCASE("a .OZT whose pixels are all opaque, without holes") {
         const Bytes file = TgaFile(3, 2, kNoMark, Rgba8{10, 20, 30, 255});
         const Texture texture = ConvertTexture(OpenedTga(file), Sha256Of(file));
         CHECK_FALSE(texture.hasHoles);
-        CHECK(WrittenDigest(texture) == "b009300b637a0247df465d7a0b5a4123381624dd43680b1bbc6ce802a2e772a6");
+        CHECK(DigestWithVersionOne(texture) ==
+              "b009300b637a0247df465d7a0b5a4123381624dd43680b1bbc6ce802a2e772a6");
     }
     SUBCASE("a .OZJ, without an alpha channel") {
         const Bytes file = GrayJpegFile(3, 2);
         const Texture texture = ConvertTexture(OpenedJpeg(file), Sha256Of(file));
         CHECK_FALSE(texture.hasHoles);
-        CHECK(WrittenDigest(texture) == "9ea0f555d1446ef1ceeef094d984c8797a7c43a24a968ff4f37662abd7968a73");
+        CHECK(DigestWithVersionOne(texture) ==
+              "9ea0f555d1446ef1ceeef094d984c8797a7c43a24a968ff4f37662abd7968a73");
     }
 }
 

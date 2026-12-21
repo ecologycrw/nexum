@@ -1,10 +1,12 @@
 // The conversion of the heights of a map (CA-06 of slice 7, the plan of slice 7, "As alturas no muimport"):
 // the heights that the reading gives become the height grid of the engine, of 256 × 256, with the conversion
 // version of the importer and the SHA-256 of the whole file, and the grid written in the cache is read again
-// the same. Each mode of the folder has its kind of file, and a refused reading is a failure. The files are
-// the two synthetic files of the knowledge center (KnowledgeCenterHeights.hpp).
+// the same. Each mode of the folder has its kind of file, whose converted file counts the bits of the mode,
+// and a refused reading is a failure. The files are the two synthetic files of the knowledge center
+// (KnowledgeCenterHeights.hpp).
 #include <array>
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -39,6 +41,7 @@ using muimport::tests::EightBitVectorFile;
 using muimport::tests::kCells;
 using muimport::tests::kEightBitSize;
 using muimport::tests::TwentyFourBitVectorFile;
+using nexum::assets::CacheCount;
 using nexum::assets::CacheOutcome;
 using nexum::assets::CacheResultKind;
 using nexum::assets::HeightField;
@@ -80,15 +83,22 @@ struct Example {
     Bytes file;
     HeightMode mode;
     std::string_view hash;
+    // The bits per cell of the mode, the count of the converted file.
+    std::uint64_t bits;
 };
 
 [[nodiscard]] std::array<Example, 3> KnowledgeCenterExamples() {
     return {
-        Example{.file = EightBitVectorFile(), .mode = HeightMode::EightBits, .hash = kEightBitHash},
-        Example{.file = EightBitVectorFile(), .mode = HeightMode::EightBitsTimesThree, .hash = kEightBitHash},
+        Example{
+            .file = EightBitVectorFile(), .mode = HeightMode::EightBits, .hash = kEightBitHash, .bits = 8},
+        Example{.file = EightBitVectorFile(),
+                .mode = HeightMode::EightBitsTimesThree,
+                .hash = kEightBitHash,
+                .bits = 8},
         Example{.file = TwentyFourBitVectorFile(),
                 .mode = HeightMode::TwentyFourBits,
-                .hash = kTwentyFourBitHash}};
+                .hash = kTwentyFourBitHash,
+                .bits = 24}};
 }
 
 TEST_CASE("[0007-CA-06] the heights read become a grid of 256 × 256, in their order, with the conversion "
@@ -115,7 +125,8 @@ TEST_CASE("[0007-CA-06] each mode converts the file of its folder to the grid of
         const ConvertedFile converted = Converted(example.file, example.mode);
         CHECK(converted.result.size() == kGridFileSize);
         CHECK(converted.messages == std::vector<std::string>{std::string(kNotBmpWarning)});
-        CHECK(converted.counts.empty());
+        // The bits of the mode, the one count of the heights in the index.
+        CHECK(converted.counts == std::vector<CacheCount>{CacheCount{.name = "bits", .value = example.bits}});
 
         const HeightField grid = GridOf(converted);
         CHECK(grid.conversionVersion == kConversionVersion);

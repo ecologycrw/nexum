@@ -2,7 +2,9 @@
 // every file that the importer opens gives the entry that the index would keep, the other files are counted
 // by extension, the cache would have the models, the textures and the index, and nothing is written. Two
 // files that would give the same name in the cache fail, with the other paths, and so does a file above the
-// limit and a path that the index cannot keep. A model with very many warnings still fits in the index.
+// limit and a path that the index cannot keep. A model with very many warnings still fits in the index. Since
+// slice 7, the heights of each map right below the data folder are converted too, with the count of their
+// bits, and their grids count in the size of the cache; another .OZB is not opened (CA-06).
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -18,10 +20,12 @@
 #include <doctest/doctest.h>
 
 #include "InstallationFolder.hpp"
+#include "KnowledgeCenterHeights.hpp"
 #include "KnowledgeCenterTexture.hpp"
 #include "ModelBodyWriter.hpp"
 #include "MuImport/App/Installation.hpp"
 #include "MuImport/App/InstallationCheck.hpp"
+#include "MuImport/Convert/ConversionVersion.hpp"
 #include "MuImport/Formats/Texture/TextureFile.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Core/Sha256.hpp"
@@ -263,6 +267,71 @@ TEST_CASE("[0003-CA-11] a file whose path the index cannot keep fails, and stays
                                         {"the path of the file has the character : at its byte 3"})});
     // The index without entries: its header of 20 bytes.
     CHECK(check.cacheSize == 20);
+}
+
+// The warning of the two synthetic height files of the knowledge center, whose bytes 4 and 5 are not "BM".
+constexpr std::string_view kNotBmpWarning = "the header is not the one of a BMP: the bytes 4 and 5 are not "
+                                            "\"BM\", and the folder alone decides how the file is read";
+// The bytes of a grid of 256 × 256 in the cache: the header of 52 bytes and 4 for each height.
+constexpr std::uint64_t kGridFileSize = 262'196;
+
+[[nodiscard]] CacheEntry ConvertedHeights(const std::string& source, const Bytes& file,
+                                          const std::string& result, std::uint64_t bits) {
+    return CacheEntry{.source = source,
+                      .sourceSize = file.size(),
+                      .sourceHash = Sha256Of(file),
+                      .outcome = CacheOutcome::Converted,
+                      .resultKind = CacheResultKind::HeightField,
+                      .result = result,
+                      .resultSize = kGridFileSize,
+                      .counts = {{"bits", bits}},
+                      .messages = {std::string(kNotBmpWarning)}};
+}
+
+TEST_CASE("[0007-CA-06] the check converts the heights of each map right below the data folder, adds their "
+          "grids to the size of the cache, and writes nothing") {
+    const std::filesystem::path root = FreshFolder("check_heights");
+    const std::filesystem::path data = root / "Data";
+    const Bytes eightBits = muimport::tests::EightBitVectorFile();
+    const Bytes twentyFourBits = muimport::tests::TwentyFourBitVectorFile();
+    Bytes cut = eightBits;
+    cut.pop_back();
+    WriteInstallationFile(data, "World1/TerrainHeight.OZB", eightBits);
+    WriteInstallationFile(data, "World2/TerrainHeight.OZB", cut);
+    WriteInstallationFile(data, "World43/TerrainHeight.OZB", twentyFourBits);
+    WriteInstallationFile(data, "World56/TerrainHeight.OZB", eightBits);
+    // The reading of these would fail: they are not opened, and count by their extension.
+    for (const char* const other : {"TerrainHeight.OZB", "World1/Other.OZB", "Maps/World3/TerrainHeight.OZB",
+                                    "World043/TerrainHeight.OZB"}) {
+        WriteInstallationFile(data, other, Make({1, 2, 3}));
+    }
+
+    const auto before = FolderSnapshot(root);
+    const auto listing = ListInstallation(data);
+    REQUIRE(listing.has_value());
+    const InstallationCheck check = Checked(data, *listing);
+    CHECK(FolderSnapshot(root) == before);
+
+    const std::vector<CacheEntry> expected{
+        ConvertedHeights("World1/TerrainHeight.OZB", eightBits, "heights/world1/terrainheight.nxheight", 8),
+        Ended("World2/TerrainHeight.OZB", cut.size(), Sha256Of(cut), CacheOutcome::Failed,
+              {"the file has 66619 bytes, and a height file of 8 bits needs at least 66620: 1084 before the "
+               "heights and 1 for each of the 65536 cells"}),
+        ConvertedHeights("World43/TerrainHeight.OZB", twentyFourBits,
+                         "heights/world43/terrainheight.nxheight", 24),
+        ConvertedHeights("World56/TerrainHeight.OZB", eightBits, "heights/world56/terrainheight.nxheight", 8),
+    };
+    CHECK(check.entries == expected);
+    CHECK(check.notOpened == std::map<std::string, std::uint64_t>{{"ozb", 4}});
+
+    // The index of these four entries has 994 bytes, a calculation made apart, as the format of the index
+    // says: 20 of the header and, for each entry, 58 bytes, its two paths, each message with its 2 bytes of
+    // size and each count with 1 byte of size, its name and 8 bytes of value: 251, 217, 253 and 253 bytes.
+    const auto index = nexum::assets::WriteCacheIndex(nexum::assets::CacheIndex{
+        .conversionVersion = muimport::convert::kConversionVersion, .entries = expected});
+    REQUIRE(index.has_value());
+    CHECK(index->size() == 994);
+    CHECK(check.cacheSize == (3 * kGridFileSize) + 994);
 }
 
 } // namespace

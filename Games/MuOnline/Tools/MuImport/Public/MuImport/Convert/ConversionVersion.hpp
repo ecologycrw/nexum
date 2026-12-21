@@ -1,14 +1,17 @@
 #pragma once
 
 // The version of the conversion of the importer, one for every kind of file: it grows when the same source
-// file starts to give another result in the cache, a model or a texture. Each model and each texture of the
-// cache keep it, and so does the index, and an import with another version redoes everything (CA-11 of slice
-// 3, "quando muda a versão da conversão, tudo é refeito").
+// file starts to give another result in the cache, or another outcome. Each model, each texture and each
+// height grid of the cache keep it, and so does the index, and an import with another version redoes
+// everything (CA-11 of slice 3, "quando muda a versão da conversão, tudo é refeito").
+//
+// Version 2 comes from slice 7, for the reason that ADR 0052 gives. The models and the textures of version 1
+// come out the same, with only the new version in their header.
 
 #include <cstdint>
 
 namespace muimport::convert {
 
-inline constexpr std::uint32_t kConversionVersion = 1;
+inline constexpr std::uint32_t kConversionVersion = 2;
 
 } // namespace muimport::convert

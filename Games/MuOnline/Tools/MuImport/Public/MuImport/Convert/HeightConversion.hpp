@@ -7,11 +7,17 @@
 // keeps the heights as the reading worked them out, with the factor of the mode: the size of a cell and the
 // special height come from the game (the plan of slice 7, "Visão de destino").
 
+#include <string_view>
+
 #include "MuImport/Formats/Height/HeightFile.hpp"
 #include "Nexum/Assets/HeightField.hpp"
 #include "Nexum/Core/Sha256.hpp"
 
 namespace muimport::convert {
+
+// The one count that the entry of converted heights keeps in the index (the plan of slice 7, "A entrada no
+// índice"): the bits per cell of the mode of its folder, 8 or 24 (formats::HeightBitsOf).
+inline constexpr std::string_view kCountHeightBits = "bits";
 
 // Converts the heights that ReadHeightFile gave, and takes for granted what that reading promises:
 // formats::kHeightCellCount heights, each a finite number. `source` is the SHA-256 of the whole height file.

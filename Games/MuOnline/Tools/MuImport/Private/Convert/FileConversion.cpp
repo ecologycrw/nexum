@@ -116,8 +116,13 @@ void Append(std::vector<std::string>& messages, std::vector<std::string> more) {
     }
     file.messages = std::move(read->warnings);
     const nexum::assets::HeightField grid = ConvertHeights(std::move(*read), source);
-    return WithResult(std::move(file), CacheResultKind::HeightField, nexum::assets::WriteHeightField(grid),
+    file = WithResult(std::move(file), CacheResultKind::HeightField, nexum::assets::WriteHeightField(grid),
                       "height grid");
+    if (file.outcome == CacheOutcome::Converted) {
+        file.counts.push_back(nexum::assets::CacheCount{.name = std::string(kCountHeightBits),
+                                                        .value = formats::HeightBitsOf(mode)});
+    }
+    return file;
 }
 
 } // namespace

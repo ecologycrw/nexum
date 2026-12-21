@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "Mu/Assets/CacheNames.hpp"
+#include "MuImport/Formats/Height/HeightFile.hpp"
 #include "Nexum/Core/Assert.hpp"
 
 namespace muimport::app {
@@ -35,11 +36,32 @@ constexpr std::array<OpenedKind, 3> kOpenedKinds{{
 
 // The extension of the heights of a map, whose kind comes from their folder and not from the extension.
 constexpr std::string_view kHeightExtension = "ozb";
+// The name of the file of the heights of a map, in small letters.
+constexpr std::string_view kHeightFileName = "terrainheight.ozb";
 
 [[nodiscard]] const OpenedKind& OpenedKindOf(SourceKind kind) noexcept {
     const auto found = std::ranges::find(kOpenedKinds, kind, &OpenedKind::kind);
     NEXUM_ASSERT(found != kOpenedKinds.end());
     return *found;
+}
+
+// The kind of the heights of a map for the path World{N}/TerrainHeight.OZB, without case: a folder with the
+// mode of a map (formats::HeightModeOfFolder) right below the data folder, and the file in it. Nothing for
+// any other path.
+[[nodiscard]] std::optional<SourceKind> HeightKindOfPath(std::string_view path) {
+    const std::size_t slash = path.find('/');
+    if (slash == std::string_view::npos) {
+        return std::nullopt;
+    }
+    // The name of the file has no "/", so a path with more parts is refused here.
+    if (mu::assets::SmallAsciiLetters(path.substr(slash + 1)) != kHeightFileName) {
+        return std::nullopt;
+    }
+    const std::optional<formats::HeightMode> mode = formats::HeightModeOfFolder(path.substr(0, slash));
+    if (!mode) {
+        return std::nullopt;
+    }
+    return convert::HeightKindOf(*mode);
 }
 
 } // namespace
@@ -56,6 +78,9 @@ std::string ExtensionOf(std::string_view path) {
 
 std::optional<SourceKind> SourceKindOf(std::string_view path) {
     const std::string extension = ExtensionOf(path);
+    if (extension == kHeightExtension) {
+        return HeightKindOfPath(path);
+    }
     const auto found = std::ranges::find(kOpenedKinds, std::string_view(extension), &OpenedKind::extension);
     if (found == kOpenedKinds.end()) {
         return std::nullopt;
