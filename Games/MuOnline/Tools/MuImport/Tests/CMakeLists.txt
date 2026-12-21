@@ -134,3 +134,13 @@ nexum_add_fuzz_target(muimport_tables
     SOURCES TableFuzzTest.cpp
     SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/Table"
     DEPS muimport_formats)
+
+# CA-09 and CA-10 of slice 7: the fuzz target of the audio files identifies any bytes by their content, and the
+# identification keeps its promises: the kind from the first bytes, the numbers of each kind and no others, its
+# warnings, the numbers of a WAV, of an MP3 and of an Ogg Vorbis where the file has them, and nothing read after
+# the header of a whole WAV or of an Ogg Vorbis. Its seeds, all of them content of the Nexum's own, run here as a
+# test on every system.
+nexum_add_fuzz_target(muimport_audio
+    SOURCES AudioFuzzTest.cpp
+    SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/Audio"
+    DEPS muimport_formats)
