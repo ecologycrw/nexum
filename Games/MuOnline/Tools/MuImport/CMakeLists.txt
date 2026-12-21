@@ -8,9 +8,10 @@
 
 # The readings of the original files, without converting anything: the map cipher, the opening of the models and the
 # reading of their body, the textures, with the mark MUX and the enlargement to powers of two, the heights of the
-# maps, in the mode of their folder, and the BUX and the checksum of the data tables. The decoder of the JPEG of the
-# textures (the TurboJPEG part of libjpeg-turbo, the only one its static build has on Windows) stays a private
-# dependency: only Private/Formats/Texture/ includes it (INV-10, ADR 0033).
+# maps, in the mode of their folder, and the data tables: the BUX, the checksum, and the profile of each table, known by
+# its path, with its check. The decoder of the JPEG of the textures (the TurboJPEG part of libjpeg-turbo, the only one
+# its static build has on Windows) stays a private dependency: only Private/Formats/Texture/ includes it (INV-10,
+# ADR 0033).
 nexum_add_library(muimport_formats
     SOURCES
         Private/Formats/Crypto/MapCipher.cpp
@@ -19,7 +20,9 @@ nexum_add_library(muimport_formats
         Private/Formats/Model/SourceModelChecks.cpp
         Private/Formats/Model/SourceModelReading.cpp
         Private/Formats/Table/Bux.cpp
+        Private/Formats/Table/TableCheck.cpp
         Private/Formats/Table/TableChecksum.cpp
+        Private/Formats/Table/TableProfile.cpp
         Private/Formats/Texture/JpegTexture.cpp
         Private/Formats/Texture/TextureRules.cpp
         Private/Formats/Texture/TgaTexture.cpp

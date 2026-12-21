@@ -13,7 +13,9 @@
 # the conversion of the heights to the height grid of the engine, read again, and their name in the cache; and the
 # heights in the check and the import, with the second import, the import cut in the middle and the conversion
 # version 2; and the part of the heights in the summaries and in the written report, and the exit code of a height
-# that fails. CA-07 of slice 7: the BUX and the checksum of the data tables, with the vectors of the knowledge center.
+# that fails. CA-07 of slice 7: the BUX and the checksum of the data tables, with the vectors of the knowledge center;
+# the profile of each table of fixed size, known by its path, in each language; and the check of a file of each
+# profile, written by the test, with each difference as a warning.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp
@@ -38,7 +40,9 @@ nexum_add_tests(muimport_tests
         NameEscapingTest.cpp
         OptionsTest.cpp
         SourceModelTest.cpp
+        TableCheckTest.cpp
         TableChecksumTest.cpp
+        TableProfileTest.cpp
         TextureConversionTest.cpp
         TgaTextureTest.cpp
     DEPS muimport_formats muimport_output muimport_tool Nexum::Animation Nexum::Platform nexum_test_paths)
