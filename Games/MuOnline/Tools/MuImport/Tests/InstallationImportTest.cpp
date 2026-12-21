@@ -5,7 +5,9 @@
 // the import write or remove outside the cache refused before it does so. Since slice 7, the heights of the
 // maps (CA-06): each grid written in the cache, kept by a second import, converted again when an import cut
 // in the middle left another one of the same size, and every file of a cache of the conversion version 1
-// converted again, once, with the version 2.
+// converted again, once, with the version 2. And the data tables (CA-07): each one checked in the index, with
+// nothing written for it in the cache, kept by a second import, and checked by the version 2 where the
+// version 1 kept another content.
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -38,6 +40,7 @@
 #include "Nexum/Core/Sha256.hpp"
 #include "Nexum/Platform/FileBytes.hpp"
 #include "SyntheticModel.hpp"
+#include "TableFiles.hpp"
 
 namespace {
 
@@ -721,6 +724,109 @@ TEST_CASE("[0007-CA-06] the conversion version 2 converts every file of a cache 
         CAPTURE(result);
         CHECK(EntryOf(last, result) == EntryOf(converted, result));
     }
+}
+
+// The scene with three tables the same as their profiles and a .cws without a profile. In the order of the
+// listing, the entries are: 0 Gate.bmd, 1 and 2 the textures, 3 Local/Eng/BuffEffect_Eng.bmd, 4 and 5 the two
+// .bmd of the scene, 6 World74/CWScript74.cws and 7 World78/CWScript78.cws.
+[[nodiscard]] Scene MakeTableScene(std::string_view name) {
+    Scene scene = MakeScene(name);
+    WriteInstallationFile(scene.data, "Gate.bmd", muimport::tests::GateFile(7'168));
+    WriteInstallationFile(scene.data, "Local/Eng/BuffEffect_Eng.bmd", muimport::tests::BuffEffectFile());
+    WriteInstallationFile(scene.data, "World74/CWScript74.cws", muimport::tests::CameraPathFile());
+    WriteInstallationFile(scene.data, "World78/CWScript78.cws", muimport::tests::CameraPathFile());
+    return scene;
+}
+
+// The outcome and the counts of the entries of the tables of the scene of the tables, and of its .cws without
+// a profile, as the conversion version 2 gives them.
+void CheckTableEntries(const std::vector<nexum::assets::CacheEntry>& entries) {
+    using nexum::assets::CacheCount;
+    using nexum::assets::CacheOutcome;
+    REQUIRE(entries.size() == 8);
+    CHECK(entries[0].source == "Gate.bmd");
+    CHECK(entries[0].outcome == CacheOutcome::Checked);
+    CHECK(entries[0].counts.empty());
+    CHECK(entries[3].source == "Local/Eng/BuffEffect_Eng.bmd");
+    CHECK(entries[3].outcome == CacheOutcome::Checked);
+    CHECK(entries[3].counts ==
+          std::vector<CacheCount>{{.name = "checksum", .value = muimport::tests::kBuffEffectChecksum},
+                                  {.name = "records", .value = 158}});
+    CHECK(entries[6].source == "World74/CWScript74.cws");
+    CHECK(entries[6].outcome == CacheOutcome::Checked);
+    CHECK(entries[6].counts == std::vector<CacheCount>{{.name = "records", .value = 10}});
+    CHECK(entries[7].source == "World78/CWScript78.cws");
+    CHECK(entries[7].outcome == CacheOutcome::OtherContent);
+    for (const std::size_t at : std::array<std::size_t, 4>{0, 3, 6, 7}) {
+        CAPTURE(at);
+        CHECK(entries[at].messages.empty());
+        CHECK(entries[at].resultKind == nexum::assets::CacheResultKind::None);
+        CHECK(entries[at].result.empty());
+        CHECK(entries[at].resultSize == 0);
+    }
+}
+
+TEST_CASE("[0007-CA-07] the import keeps each table in the index as checked, writes nothing of it in the "
+          "cache, and a second import keeps it") {
+    const Scene scene = MakeTableScene("import_tables");
+    const auto before = FolderSnapshot(scene.data);
+    const auto listing = ListInstallation(scene.data);
+    REQUIRE(listing.has_value());
+    const auto check = muimport::app::CheckInstallation(scene.data, *listing);
+    REQUIRE(check.has_value());
+
+    const InstallationImport imported = Imported(scene);
+    CHECK(FolderSnapshot(scene.data) == before);
+    CHECK(imported.check.entries == check->entries);
+    CHECK(imported.check.cacheSize == check->cacheSize);
+    CheckTableEntries(imported.check.entries);
+    CHECK(IndexOf(scene) ==
+          CacheIndex{.conversionVersion = muimport::convert::kConversionVersion, .entries = check->entries});
+    // The cache of the scene without the tables: only the index has more.
+    std::vector<std::string> paths;
+    for (const FolderEntry& entry : FolderSnapshot(scene.cache)) {
+        paths.push_back(GenericPath(entry));
+    }
+    CHECK(paths == std::vector<std::string>{"cache.nxindex", "models", "models/monster",
+                                            "models/monster/synthetic.nxmodel", "textures",
+                                            "textures/interface", "textures/interface/two.tga.ktx2"});
+    CHECK(imported.check.cacheSize == FileContent(CachePath(scene, kModelResult)).size() +
+                                          FileContent(CachePath(scene, kTextureResult)).size() +
+                                          IndexBytes(scene).size());
+
+    const Bytes index = IndexBytes(scene);
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept == std::vector<std::size_t>{0, 1, 2, 3, 4, 5, 6, 7});
+    CHECK(second.removed.empty());
+    CHECK(second.check.entries == imported.check.entries);
+    CHECK(IndexBytes(scene) == index);
+}
+
+TEST_CASE("[0007-CA-07] a table that the conversion version 1 kept as another content is checked by the "
+          "version 2") {
+    const Scene scene = MakeTableScene("import_tables_version_one");
+    static_cast<void>(Imported(scene));
+
+    // The index of the version 1: each .bmd of a table as another content, as the reading of a model found
+    // it, and no .cws, which it did not open.
+    CacheIndex index = IndexOf(scene);
+    index.conversionVersion = 1;
+    std::erase_if(index.entries,
+                  [](const nexum::assets::CacheEntry& entry) { return entry.source.ends_with(".cws"); });
+    for (nexum::assets::CacheEntry& entry : index.entries) {
+        if (entry.outcome == nexum::assets::CacheOutcome::Checked) {
+            entry.outcome = nexum::assets::CacheOutcome::OtherContent;
+            entry.counts.clear();
+            entry.messages.clear();
+        }
+    }
+    WriteIndex(scene, index);
+
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept.empty());
+    CHECK(IndexOf(scene).conversionVersion == 2);
+    CheckTableEntries(second.check.entries);
+    CheckTableEntries(IndexOf(scene).entries);
 }
 
 } // namespace

@@ -2,7 +2,10 @@
 // of slice 3, "Os nomes no cache"): only the three extensions, without case; the ASCII letters in small
 // letters; and the names that two sources would give, which make both fail. Since slice 7, the heights of a
 // map have their name in the cache, in every mode of their folder, and only World{N}/TerrainHeight.OZB right
-// below the data folder is opened, with the kind of the mode of its folder (CA-06).
+// below the data folder is opened, with the kind of the mode of its folder (CA-06). And a .bmd or the .cws
+// at the path of a profile is a data table, with no name in the cache; every other .bmd goes on as a model,
+// every other .cws is opened without a profile, and the text files and the files that the spec of the tables
+// leaves out are not opened (CA-07).
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -141,6 +144,57 @@ TEST_CASE("[0007-CA-06] only the heights of a map right below the data folder ar
     }
     // The same name with the extension of a texture is a texture.
     CHECK(SourceKindOf("World1/TerrainHeight.OZJ") == SourceKind::JpegTexture);
+}
+
+TEST_CASE("[0007-CA-07] a .bmd or the .cws at the path of a profile is a data table, without case, and every "
+          "other .bmd is a model") {
+    for (const std::string table :
+         {"Gate.bmd", "GATE.BMD", "Local/Filter.bmd", "local/eng/skill_eng.BMD", "Local/Spn/Text_Spn.bmd",
+          "Local/Por/Minimap/Minimap_World1_Por.bmd", "Local/Eng/MasterSkillTooltip_eng.bmd",
+          "World74/CWScript74.cws", "world74/cwscript74.CWS"}) {
+        CAPTURE(table);
+        CHECK(SourceKindOf(table) == SourceKind::Table);
+    }
+    // Without a profile, a .bmd goes the way of today: the reading of a model tells a model from another
+    // content.
+    for (const std::string model :
+         {"Local/Gate.bmd", "Data/Gate.bmd", "Gate1.bmd", "Local/Kor/Quest_Kor.bmd",
+          "Local/Eng/Quest_Por.bmd", "Local/Por/MasterSkillTooltip_Por.bmd", "Local/Eng/Sub/Skill_Eng.bmd",
+          "MapCharacters.bmd", "Monster/Monster97.bmd"}) {
+        CAPTURE(model);
+        CHECK(SourceKindOf(model) == SourceKind::Model);
+    }
+}
+
+TEST_CASE("[0007-CA-07] every other .cws is opened without a profile, and the text files and the files that "
+          "the spec of the tables leaves out are not opened") {
+    for (const std::string script : {"World78/CWScript78.cws", "World74/CWScript78.cws", "CWScript74.cws",
+                                     "World74/Sub/CWScript74.cws", "World74/CWScript74.bmd.cws", "a.CWS"}) {
+        CAPTURE(script);
+        CHECK(SourceKindOf(script) == SourceKind::ScriptWithoutProfile);
+    }
+    for (const std::string closed : {"Local/Eng/NpcName_Eng.txt", "InGameShopScript/Script.txt",
+                                     "InGameShopBanner/Banner.txt", "Gameguard.csr", "Enc1.dat", "Dec2.dat",
+                                     "World74/CWScript74.cws.txt", "Local/Eng/NpcName_Eng.bmd.txt"}) {
+        CAPTURE(closed);
+        CHECK(SourceKindOf(closed) == std::nullopt);
+    }
+}
+
+TEST_CASE("[0007-CA-07] a table and a .cws without a profile have no name in the cache, and are never the "
+          "same as another file") {
+    CHECK(CacheNameOf("Gate.bmd", SourceKind::Table).empty());
+    CHECK(CacheNameOf("World74/CWScript74.cws", SourceKind::Table).empty());
+    CHECK(CacheNameOf("World78/CWScript78.cws", SourceKind::ScriptWithoutProfile).empty());
+
+    const std::vector<std::string> names{"", "models/a.nxmodel", "", "models/a.nxmodel", ""};
+    const std::vector<std::vector<std::size_t>> same = SameNames(names);
+    REQUIRE(same.size() == names.size());
+    CHECK(same[0].empty());
+    CHECK(same[1] == std::vector<std::size_t>{3});
+    CHECK(same[2].empty());
+    CHECK(same[3] == std::vector<std::size_t>{1});
+    CHECK(same[4].empty());
 }
 
 } // namespace

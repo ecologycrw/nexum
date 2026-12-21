@@ -1,6 +1,9 @@
 // The conversion of one whole file of the installation (CA-11 and CA-12 of slice 3): each kind of file gives
 // the outcome of the index of the cache, the result in the format of the engine and the messages in their
-// order. Only the refusals that the original game makes too count as refused; every other is a failure.
+// order. Only the refusals that the original game makes too count as refused; every other is a failure. Since
+// slice 7, a data table is checked against the profile of its path and never fails: its entry keeps the
+// stored checksum and the records, and each difference as a warning; and a .cws without a profile is another
+// content (CA-07).
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -16,6 +19,7 @@
 #include "MuImport/Convert/ModelConversion.hpp"
 #include "MuImport/Formats/Model/ModelFile.hpp"
 #include "MuImport/Formats/Model/SourceModel.hpp"
+#include "MuImport/Formats/Table/TableProfile.hpp"
 #include "MuImport/Formats/Texture/TextureFile.hpp"
 #include "MuImport/Output/ApproximateNormals.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
@@ -23,14 +27,18 @@
 #include "Nexum/Assets/Texture.hpp"
 #include "Nexum/Core/Sha256.hpp"
 #include "SyntheticModel.hpp"
+#include "TableFiles.hpp"
 
 namespace {
 
 using Bytes = std::vector<std::byte>;
+using muimport::convert::CheckTableFile;
 using muimport::convert::ConvertedFile;
 using muimport::convert::ConvertFile;
 using muimport::convert::SourceKind;
+using muimport::formats::TableProfile;
 using muimport::tests::KnowledgeCenterTgaTexture;
+using nexum::assets::CacheCount;
 using nexum::assets::CacheOutcome;
 using nexum::assets::CacheResultKind;
 using nexum::core::Sha256Of;
@@ -206,6 +214,60 @@ TEST_CASE("[0003-CA-12] a texture is converted, refused as the original game ref
             muimport::tests::JpegImage{.colors = muimport::tests::JpegColors::Cmyk}));
         CheckEnded(Converted(SourceKind::JpegTexture, cmyk), CacheOutcome::Failed,
                    "the JPEG has its colors in CMYK, which the decoder does not turn into RGB");
+    }
+}
+
+// A checked table: no result, and the messages and the counts given.
+void CheckChecked(const ConvertedFile& file, const std::vector<std::string>& messages,
+                  const std::vector<CacheCount>& counts) {
+    CHECK(file.outcome == CacheOutcome::Checked);
+    CHECK(file.resultKind == CacheResultKind::None);
+    CHECK(file.result.empty());
+    CHECK(file.messages == messages);
+    CHECK(file.counts == counts);
+}
+
+TEST_CASE("[0007-CA-07] a table the same as its profile is checked, without a result, with its stored "
+          "checksum and its records") {
+    using muimport::tests::kBuffEffectChecksum;
+    using muimport::tests::kFilterNameChecksum;
+    CheckChecked(CheckTableFile(TableProfile::BuffEffect, muimport::tests::BuffEffectFile()), {},
+                 {{.name = "checksum", .value = kBuffEffectChecksum}, {.name = "records", .value = 158}});
+    CheckChecked(CheckTableFile(TableProfile::FilterName, muimport::tests::FilterNameFile()), {},
+                 {{.name = "checksum", .value = kFilterNameChecksum}});
+    CheckChecked(CheckTableFile(TableProfile::CwScript, muimport::tests::CameraPathFile()), {},
+                 {{.name = "records", .value = 10}});
+    CheckChecked(CheckTableFile(TableProfile::Gate, muimport::tests::GateFile(7'168)), {}, {});
+}
+
+TEST_CASE("[0007-CA-07] a difference from the profile is a warning of the checked table, and never a "
+          "failure") {
+    // The checksum stored is kept, also when it is not the one computed.
+    CheckChecked(CheckTableFile(TableProfile::ItemSetOption, muimport::tests::ItemSetOptionFile(0)),
+                 {"the checksum stored in the 4 last bytes is 0x00000000, and the one computed with the key "
+                  "0xA2F1 is 0x659DDA96"},
+                 {{.name = "checksum", .value = 0}});
+    // After a size that is not the one of the profile, no checksum; the records of the header stay.
+    Bytes buffEffect = muimport::tests::BuffEffectFile();
+    buffEffect.pop_back();
+    CheckChecked(CheckTableFile(TableProfile::BuffEffect, buffEffect),
+                 {"the file has 24971 bytes, and the profile BuffEffect, with the counts of its header, has "
+                  "24972, so its checksum is not checked"},
+                 {{.name = "records", .value = 158}});
+    CheckChecked(CheckTableFile(TableProfile::Gate, muimport::tests::GateFile(7'167)),
+                 {"the file has 7167 bytes, and the profile Gate has 7168"}, {});
+    CheckChecked(CheckTableFile(TableProfile::Credit, {}),
+                 {"the file has 0 bytes, and the profile credit has 13200"}, {});
+}
+
+TEST_CASE("[0007-CA-07] a .cws without a profile is another content, whatever its bytes") {
+    for (const Bytes& file : {muimport::tests::CameraPathFile(), Bytes{}}) {
+        const ConvertedFile other = Converted(SourceKind::ScriptWithoutProfile, file);
+        CHECK(other.outcome == CacheOutcome::OtherContent);
+        CHECK(other.resultKind == CacheResultKind::None);
+        CHECK(other.result.empty());
+        CHECK(other.messages.empty());
+        CHECK(other.counts.empty());
     }
 }
 

@@ -16,7 +16,9 @@
 # that fails. CA-07 of slice 7: the BUX and the checksum of the data tables, with the vectors of the knowledge center;
 # the profile of each table of fixed size, known by its path, in each language; and the check of a file of each
 # profile, written by the test, with each difference as a warning; also of each profile with quantities, with the
-# sizes of the plan and each quantity out of its limits.
+# sizes of the plan and each quantity out of its limits; and the tables in the check and the import, each one checked
+# in the index with its counts (TableFiles.hpp), a .bmd or a .cws without a profile, the files that are not opened and
+# the exit code of a table different from its profile.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp

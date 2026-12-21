@@ -4,7 +4,11 @@
 // files that would give the same name in the cache fail, with the other paths, and so does a file above the
 // limit and a path that the index cannot keep. A model with very many warnings still fits in the index. Since
 // slice 7, the heights of each map right below the data folder are converted too, with the count of their
-// bits, and their grids count in the size of the cache; another .OZB is not opened (CA-06).
+// bits, and their grids count in the size of the cache; another .OZB is not opened (CA-06). And each data
+// table at the path of a profile is checked, with the stored checksum, the records and each difference, and
+// adds only its entry to the cache; a .bmd without a profile is a model or another content, so is a .cws
+// without one, and the text files and the files that the spec of the tables leaves out are not opened
+// (CA-07).
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -30,6 +34,7 @@
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Core/Sha256.hpp"
 #include "SyntheticModel.hpp"
+#include "TableFiles.hpp"
 
 namespace {
 
@@ -332,6 +337,97 @@ TEST_CASE("[0007-CA-06] the check converts the heights of each map right below t
     REQUIRE(index.has_value());
     CHECK(index->size() == 994);
     CHECK(check.cacheSize == (3 * kGridFileSize) + 994);
+}
+
+// A checked table, with its counts and its messages.
+[[nodiscard]] CacheEntry CheckedTable(const std::string& source, const Bytes& file,
+                                      std::vector<nexum::assets::CacheCount> counts,
+                                      std::vector<std::string> messages) {
+    return CacheEntry{.source = source,
+                      .sourceSize = file.size(),
+                      .sourceHash = Sha256Of(file),
+                      .outcome = CacheOutcome::Checked,
+                      .resultKind = CacheResultKind::None,
+                      .result = {},
+                      .resultSize = 0,
+                      .counts = std::move(counts),
+                      .messages = std::move(messages)};
+}
+
+TEST_CASE("[0007-CA-07] the check keeps each table at the path of a profile as checked, with its counts and "
+          "its differences, and the other files the way of today") {
+    const std::filesystem::path root = FreshFolder("check_tables");
+    const std::filesystem::path data = root / "Data";
+    const Bytes gate = muimport::tests::GateFile(7'167);
+    const Bytes buffEffect = muimport::tests::BuffEffectFile();
+    const Bytes filterName = muimport::tests::FilterNameFile();
+    const Bytes otherContent = muimport::tests::GateFile(7'168);
+    const Bytes itemSetOption = muimport::tests::ItemSetOptionFile(0);
+    const Bytes model = MapCipherModelFile(muimport::tests::SyntheticModelBody());
+    const Bytes cameraPath = muimport::tests::CameraPathFile();
+    WriteInstallationFile(data, "Gate.bmd", gate);
+    WriteInstallationFile(data, "Local/Eng/BuffEffect_Eng.bmd", buffEffect);
+    WriteInstallationFile(data, "Local/FilterName.bmd", filterName);
+    // The Gate has a profile only right below the data folder.
+    WriteInstallationFile(data, "Local/Gate.bmd", otherContent);
+    WriteInstallationFile(data, "Local/Por/ItemSetOption_Por.bmd", itemSetOption);
+    WriteInstallationFile(data, "Monster/Synthetic.bmd", model);
+    WriteInstallationFile(data, "World74/CWScript74.cws", cameraPath);
+    WriteInstallationFile(data, "World78/CWScript78.cws", cameraPath);
+    // Text files, which stay closed (decision 2 of slice 7), and the files that the spec of the tables leaves
+    // out.
+    for (const char* const closed :
+         {"Local/Eng/NpcName_Eng.txt", "InGameShopScript/Script.txt", "InGameShopBanner/Banner.txt",
+          "Gameguard.csr", "Enc1.dat", "Dec2.dat"}) {
+        WriteInstallationFile(data, closed, Make({1, 2, 3}));
+    }
+
+    const auto before = FolderSnapshot(root);
+    const auto listing = ListInstallation(data);
+    REQUIRE(listing.has_value());
+    const InstallationCheck check = Checked(data, *listing);
+    CHECK(FolderSnapshot(root) == before);
+
+    const std::vector<CacheEntry> expected{
+        CheckedTable("Gate.bmd", gate, {}, {"the file has 7167 bytes, and the profile Gate has 7168"}),
+        CheckedTable("Local/Eng/BuffEffect_Eng.bmd", buffEffect,
+                     {{.name = "checksum", .value = muimport::tests::kBuffEffectChecksum},
+                      {.name = "records", .value = 158}},
+                     {}),
+        CheckedTable("Local/FilterName.bmd", filterName,
+                     {{.name = "checksum", .value = muimport::tests::kFilterNameChecksum}}, {}),
+        Ended("Local/Gate.bmd", otherContent.size(), Sha256Of(otherContent), CacheOutcome::OtherContent, {}),
+        CheckedTable("Local/Por/ItemSetOption_Por.bmd", itemSetOption, {{.name = "checksum", .value = 0}},
+                     {"the checksum stored in the 4 last bytes is 0x00000000, and the one computed with the "
+                      "key 0xA2F1 is 0x659DDA96"}),
+        CacheEntry{.source = "Monster/Synthetic.bmd",
+                   .sourceSize = model.size(),
+                   .sourceHash = Sha256Of(model),
+                   .outcome = CacheOutcome::Converted,
+                   .resultKind = CacheResultKind::Model,
+                   .result = "models/monster/synthetic.nxmodel",
+                   .resultSize = 414,
+                   .counts = {{"empty bones", 1},
+                              {"meshes", 1},
+                              {"meshes marked R, or named mu_rgb_lights.jpg", 1},
+                              {"models of version 0x0C", 1},
+                              {"triangles, the discarded ones included", 1}},
+                   .messages = {}},
+        CheckedTable("World74/CWScript74.cws", cameraPath, {{.name = "records", .value = 10}}, {}),
+        Ended("World78/CWScript78.cws", cameraPath.size(), Sha256Of(cameraPath), CacheOutcome::OtherContent,
+              {}),
+    };
+    CHECK(check.entries == expected);
+    CHECK(check.notOpened == std::map<std::string, std::uint64_t>{{"csr", 1}, {"dat", 2}, {"txt", 3}});
+
+    // The tables add only their entries to the cache, which the index keeps as they are.
+    const auto index = nexum::assets::WriteCacheIndex(nexum::assets::CacheIndex{
+        .conversionVersion = muimport::convert::kConversionVersion, .entries = expected});
+    REQUIRE(index.has_value());
+    const auto read = nexum::assets::ParseCacheIndex(*index);
+    REQUIRE(read.has_value());
+    CHECK(read->entries == expected);
+    CHECK(check.cacheSize == 414 + index->size());
 }
 
 } // namespace

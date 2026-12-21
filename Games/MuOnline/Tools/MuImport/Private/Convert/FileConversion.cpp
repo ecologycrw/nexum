@@ -17,6 +17,8 @@
 #include "MuImport/Formats/Height/HeightFile.hpp"
 #include "MuImport/Formats/Model/ModelFile.hpp"
 #include "MuImport/Formats/Model/SourceModel.hpp"
+#include "MuImport/Formats/Table/TableCheck.hpp"
+#include "MuImport/Formats/Table/TableProfile.hpp"
 #include "MuImport/Formats/Texture/TextureFile.hpp"
 #include "MuImport/Output/ApproximateNormals.hpp"
 #include "Nexum/Assets/HeightField.hpp"
@@ -150,12 +152,15 @@ std::optional<formats::HeightMode> HeightModeOf(SourceKind kind) noexcept {
     case SourceKind::Model:
     case SourceKind::JpegTexture:
     case SourceKind::TgaTexture:
+    case SourceKind::Table:
+    case SourceKind::ScriptWithoutProfile:
         break;
     }
     return std::nullopt;
 }
 
 ConvertedFile ConvertFile(SourceKind kind, std::span<const std::byte> file, const Sha256Digest& source) {
+    NEXUM_ASSERT(kind != SourceKind::Table);
     if (const std::optional<formats::HeightMode> mode = HeightModeOf(kind)) {
         return ConvertHeightFile(file, *mode, source);
     }
@@ -165,8 +170,29 @@ ConvertedFile ConvertFile(SourceKind kind, std::span<const std::byte> file, cons
     if (kind == SourceKind::JpegTexture) {
         return ConvertTextureFile(formats::OpenJpegTexture(file), source);
     }
+    if (kind == SourceKind::ScriptWithoutProfile) {
+        ConvertedFile other;
+        other.outcome = CacheOutcome::OtherContent;
+        return other;
+    }
     NEXUM_ASSERT(kind == SourceKind::TgaTexture);
     return ConvertTextureFile(formats::OpenTgaTexture(file), source);
+}
+
+ConvertedFile CheckTableFile(formats::TableProfile profile, std::span<const std::byte> file) {
+    formats::TableCheck check = formats::CheckTable(file, profile);
+    ConvertedFile checked;
+    checked.outcome = CacheOutcome::Checked;
+    checked.messages = std::move(check.warnings);
+    if (check.storedChecksum) {
+        checked.counts.push_back(nexum::assets::CacheCount{.name = std::string(kCountTableChecksum),
+                                                           .value = *check.storedChecksum});
+    }
+    if (check.records) {
+        checked.counts.push_back(
+            nexum::assets::CacheCount{.name = std::string(kCountTableRecords), .value = *check.records});
+    }
+    return checked;
 }
 
 } // namespace muimport::convert

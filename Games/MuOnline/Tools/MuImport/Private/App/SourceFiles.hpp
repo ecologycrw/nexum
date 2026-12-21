@@ -24,6 +24,7 @@ namespace muimport::app {
 struct OpenedFile {
     const InstallationFile* file = nullptr;
     convert::SourceKind kind = convert::SourceKind::Model;
+    // Empty for a kind that never has a result (CacheNameOf).
     std::string cacheName;
     // When other files would give the same name in the cache: the reason of its failure, with their paths.
     std::optional<std::string> sameName;
@@ -53,9 +54,10 @@ struct SourceRead {
 // Reads one file of the installation `folder`.
 [[nodiscard]] SourceRead ReadOpenedFile(const std::filesystem::path& folder, const OpenedFile& opened);
 
-// Converts the bytes of a file that was read, and keeps in its entry what the index keeps: the outcome, the
-// messages, the counts and, for a converted file, the kind, the path and the size of the result. Gives the
-// result, with its messages and counts already moved to the entry.
+// Converts the bytes of a file that was read, or checks them against the profile that the path of a table
+// gives (convert::CheckTableFile), and keeps in its entry what the index keeps: the outcome, the messages,
+// the counts and, for a converted file, the kind, the path and the size of the result. Gives the result, with
+// its messages and counts already moved to the entry.
 [[nodiscard]] convert::ConvertedFile ConvertSource(const OpenedFile& opened, std::span<const char> bytes,
                                                    nexum::assets::CacheEntry& entry);
 

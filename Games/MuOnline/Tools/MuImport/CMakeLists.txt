@@ -42,7 +42,8 @@ nexum_add_library(muimport_output
     PRIVATE_DEPS Nexum::Animation)
 
 # The conversion from the formats of MU to the data of the engine, the models, the textures and the heights of the
-# maps, one whole file at a time, with the counts of each model; the report, its summary in the terminal and the whole report in the cache; and
+# maps, one whole file at a time, with the counts of each model, and the check of the data tables, which stay in the
+# index only; the report, its summary in the terminal and the whole report in the cache; and
 # the commands: the options, the listing of the installation and its fingerprint, the names in the cache, the check,
 # the import and the export, which finds the model and its textures in the cache. The marks of the materials are
 # numbers of the MU module (Mu/Assets/MaterialTags.hpp), which the game will also read.

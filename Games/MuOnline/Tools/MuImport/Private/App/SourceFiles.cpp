@@ -11,6 +11,8 @@
 
 #include "MuImport/App/CacheNames.hpp"
 #include "MuImport/Convert/ConversionVersion.hpp"
+#include "MuImport/Formats/Table/TableProfile.hpp"
+#include "Nexum/Core/Assert.hpp"
 #include "Nexum/Core/Sha256.hpp"
 
 namespace muimport::app {
@@ -42,6 +44,17 @@ constexpr std::string_view kSourcePathName = "the path of the file";
         reason += opened[others[other]].file->path;
     }
     return reason;
+}
+
+// The check of a table, with the profile of its path, or the conversion of any other file.
+[[nodiscard]] convert::ConvertedFile ReadingOf(const OpenedFile& opened, std::span<const std::byte> bytes,
+                                               const core::Sha256Digest& hash) {
+    if (opened.kind == convert::SourceKind::Table) {
+        const std::optional<formats::TableIdentity> table = formats::TableIdentityOf(opened.file->path);
+        NEXUM_ASSERT(table.has_value());
+        return convert::CheckTableFile(table->profile, bytes);
+    }
+    return convert::ConvertFile(opened.kind, bytes, hash);
 }
 
 } // namespace
@@ -88,8 +101,7 @@ SourceRead ReadOpenedFile(const fs::path& folder, const OpenedFile& opened) {
 
 convert::ConvertedFile ConvertSource(const OpenedFile& opened, std::span<const char> bytes,
                                      CacheEntry& entry) {
-    convert::ConvertedFile converted =
-        convert::ConvertFile(opened.kind, std::as_bytes(bytes), entry.sourceHash);
+    convert::ConvertedFile converted = ReadingOf(opened, std::as_bytes(bytes), entry.sourceHash);
     entry.outcome = converted.outcome;
     entry.messages = std::move(converted.messages);
     converted.messages.clear();

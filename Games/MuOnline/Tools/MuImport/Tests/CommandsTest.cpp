@@ -4,7 +4,8 @@
 // original game included; 1 when a file failed, a model of version 0x0E included, when the command did not
 // finish and when the installation changed while it ran; and 2 for a wrong command line. And the heights of
 // the maps (CA-06 of slice 7): a height that fails ends the check and the import with 1, a warning does not,
-// and the written report shows the part of the heights, byte by byte.
+// and the written report shows the part of the heights, byte by byte. And a data table different from its
+// profile is a warning, which does not change the exit code (CA-07 of slice 7).
 #include <cstddef>
 #include <filesystem>
 #include <functional>
@@ -28,6 +29,7 @@
 #include "MuImport/Report/ImportReport.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "SyntheticModel.hpp"
+#include "TableFiles.hpp"
 
 namespace {
 
@@ -436,6 +438,31 @@ TEST_CASE(
     CHECK(ReportIn(scene.cache)
               .find("  in all: 4 converted in this import, 0 kept from the previous import, 0 failed\n" +
                     HeightBitsAndWarnings()) != std::string::npos);
+}
+
+TEST_CASE("[0007-CA-07] a table different from its profile is a warning, and the check and the import end "
+          "with 0") {
+    const Scene scene = MakeScene("commands_tables");
+    WriteInstallationFile(scene.data, "Gate.bmd", muimport::tests::GateFile(7'167));
+    WriteInstallationFile(scene.data, "Local/Por/ItemSetOption_Por.bmd",
+                          muimport::tests::ItemSetOptionFile(0));
+    constexpr std::string_view kGateWarning =
+        "  Gate.bmd: warning: the file has 7167 bytes, and the profile Gate has 7168\n";
+    constexpr std::string_view kChecksumWarning =
+        "  Local/Por/ItemSetOption_Por.bmd: warning: the checksum stored in the 4 last bytes is 0x00000000, "
+        "and the one computed with the key 0xA2F1 is 0x659DDA96\n";
+
+    const Ran checked = Check(scene);
+    CHECK(checked.exitCode == kExitFinished);
+    CHECK(checked.errors.empty());
+    CHECK(checked.output.find("Warnings: 2, in 2 files.\n") != std::string::npos);
+
+    const Ran imported = Import(scene, scene.cache);
+    CHECK(imported.exitCode == kExitFinished);
+    CHECK(imported.errors.empty());
+    const std::string report = ReportIn(scene.cache);
+    CHECK(report.find(kGateWarning) != std::string::npos);
+    CHECK(report.find(kChecksumWarning) != std::string::npos);
 }
 
 } // namespace
