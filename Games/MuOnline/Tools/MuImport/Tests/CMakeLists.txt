@@ -24,11 +24,14 @@
 # identification of an audio file by its content, with WAV, MP3 and Ogg files written by the test (AudioFiles.hpp):
 # each kind, with its numbers; the chunks of a WAV and their limit; the frames of an MP3, the ID3v2 tag and the 64 KiB
 # of the search; the first page and the first packet of an Ogg; the kinds that are not known and each header that is
-# cut.
+# cut; and the audio files in the check and the import, each one checked in the index with the code of its kind and the
+# numbers of its header, the warning of a content that is not the one of its extension, and the hash of each folder
+# with audio files, with the folder of the plan.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp
         AudioFileTest.cpp
+        AudioFoldersTest.cpp
         BuxTest.cpp
         CacheFolderTest.cpp
         CacheNamesTest.cpp

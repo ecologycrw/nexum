@@ -2,9 +2,9 @@
 
 // The check of an installation (CA-11 of slice 3): each file that the importer opens is read, checked and
 // converted as the import does, one at a time, and nothing is written. What the check finds is what the index
-// of the cache would keep, and the size of the cache it would write; and, for each data table, the whole
-// check of its bytes, which the index keeps only in part and the report shows (the plan of slice 7, "O
-// relatório").
+// of the cache would keep, and the size of the cache it would write; for each data table, the whole check of
+// its bytes, which the index keeps only in part and the report shows (the plan of slice 7, "O relatório");
+// and the hash of each folder with audio files (AudioFolders.hpp).
 
 #include <cstddef>
 #include <cstdint>
@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "MuImport/App/AudioFolders.hpp"
 #include "MuImport/App/Installation.hpp"
 #include "MuImport/Formats/Table/TableCheck.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
@@ -46,6 +47,9 @@ struct InstallationCheck {
     // has no check. The import checks a table again also when it keeps its entry: the index keeps only the
     // stored checksum and the records of the check (the choice of the owner in T17 of slice 7).
     std::vector<CheckedTable> tables;
+    // Each folder right below the data folder that has audio files, with its hash, from the entries
+    // (AudioFoldersOf): a kept entry gives the same as a file read again.
+    std::vector<AudioFolder> audioFolders;
 };
 
 // Checks each file of `listing`, which ListInstallation gave for `folder`, in its order, without writing

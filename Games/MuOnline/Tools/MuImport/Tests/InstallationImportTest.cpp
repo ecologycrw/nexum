@@ -8,7 +8,9 @@
 // converted again, once, with the version 2. And the data tables (CA-07): each one checked in the index, with
 // nothing written for it in the cache, kept by a second import, and checked by the version 2 where the
 // version 1 kept another content; and the whole check of each table, which the check and the import give for
-// the report, also of a kept table (CA-08).
+// the report, also of a kept table (CA-08). And the audio files (CA-09): each one checked in the index, with
+// nothing written for it in the cache, kept by a second import and identified again when it changed, and the
+// hash of each folder with audio files the same from kept entries as from files read again.
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -23,9 +25,11 @@
 
 #include <doctest/doctest.h>
 
+#include "AudioFiles.hpp"
 #include "InstallationFolder.hpp"
 #include "KnowledgeCenterHeights.hpp"
 #include "KnowledgeCenterTexture.hpp"
+#include "MuImport/App/AudioFolders.hpp"
 #include "MuImport/App/Installation.hpp"
 #include "MuImport/App/InstallationCheck.hpp"
 #include "MuImport/App/InstallationImport.hpp"
@@ -862,6 +866,108 @@ TEST_CASE("[0007-CA-08] the check and the import give the whole check of each ta
     const InstallationImport second = Imported(scene);
     CHECK(second.kept == std::vector<std::size_t>{0, 1, 2, 3, 4, 5, 6, 7});
     CHECK(second.check.tables == expected);
+}
+
+// The scene with the audio files of the folder of the plan, Sound/a.wav and Sound/b.wav, whose bytes "a" and
+// "b" have a kind that is not known, and an MP3. In the order of the listing, the entries are: 0 and 1 the
+// textures, 2 and 3 the two .bmd of the scene, 4 Music/Theme.mp3, 5 Sound/a.wav and 6 Sound/b.wav.
+[[nodiscard]] Scene MakeAudioScene(std::string_view name) {
+    Scene scene = MakeScene(name);
+    WriteInstallationFile(scene.data, "Music/Theme.mp3",
+                          muimport::tests::audio::TwoFrames(muimport::tests::audio::kMpeg1Layer3,
+                                                            muimport::tests::audio::kMpeg1Layer3FrameSize));
+    WriteInstallationFile(scene.data, "Sound/a.wav", muimport::tests::audio::Text("a"));
+    WriteInstallationFile(scene.data, "Sound/b.wav", muimport::tests::audio::Text("b"));
+    return scene;
+}
+
+// The hash of a folder, in small hexadecimal digits, or "none".
+[[nodiscard]] std::string HashText(const muimport::app::AudioFolder& folder) {
+    return folder.hash ? nexum::core::ToString(*folder.hash) : "none";
+}
+
+TEST_CASE(
+    "[0007-CA-09] the import keeps each audio file in the index as checked, writes nothing of it in the "
+    "cache, and a second import keeps it, with the same hash of each folder") {
+    using nexum::assets::CacheOutcome;
+    const Scene scene = MakeAudioScene("import_audio");
+    const auto before = FolderSnapshot(scene.data);
+    const auto listing = ListInstallation(scene.data);
+    REQUIRE(listing.has_value());
+    const auto check = muimport::app::CheckInstallation(scene.data, *listing);
+    REQUIRE(check.has_value());
+
+    const InstallationImport imported = Imported(scene);
+    CHECK(FolderSnapshot(scene.data) == before);
+    CHECK(imported.check.entries == check->entries);
+    CHECK(imported.check.cacheSize == check->cacheSize);
+    REQUIRE(imported.check.entries.size() == 7);
+    for (const std::size_t at : std::array<std::size_t, 3>{4, 5, 6}) {
+        CAPTURE(at);
+        CHECK(imported.check.entries[at].outcome == CacheOutcome::Checked);
+        CHECK(imported.check.entries[at].resultKind == nexum::assets::CacheResultKind::None);
+        CHECK(imported.check.entries[at].result.empty());
+    }
+    CHECK(imported.check.entries[4].counts.front() ==
+          nexum::assets::CacheCount{.name = "audio kind", .value = 4});
+    CHECK(IndexOf(scene) ==
+          CacheIndex{.conversionVersion = muimport::convert::kConversionVersion, .entries = check->entries});
+    // The cache of the scene without the audio files: only the index has more.
+    std::vector<std::string> paths;
+    for (const FolderEntry& entry : FolderSnapshot(scene.cache)) {
+        paths.push_back(GenericPath(entry));
+    }
+    CHECK(paths == std::vector<std::string>{"cache.nxindex", "models", "models/monster",
+                                            "models/monster/synthetic.nxmodel", "textures",
+                                            "textures/interface", "textures/interface/two.tga.ktx2"});
+
+    CHECK(imported.check.audioFolders == check->audioFolders);
+    REQUIRE(imported.check.audioFolders.size() == 2);
+    CHECK(imported.check.audioFolders[0].name == "Music");
+    CHECK(imported.check.audioFolders[0].hash.has_value());
+    CHECK(imported.check.audioFolders[1].name == "Sound");
+    CHECK(HashText(imported.check.audioFolders[1]) ==
+          "b7430f6b5efd3dc49be40deeb7fcc7001a0a96475667d61d3f60ffd5afca53be");
+
+    const Bytes index = IndexBytes(scene);
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept == std::vector<std::size_t>{0, 1, 2, 3, 4, 5, 6});
+    CHECK(second.removed.empty());
+    CHECK(second.check.entries == imported.check.entries);
+    CHECK(second.check.audioFolders == imported.check.audioFolders);
+    CHECK(IndexBytes(scene) == index);
+}
+
+TEST_CASE(
+    "[0007-CA-09] an audio file that changed is identified again, and the hash of its folder comes from "
+    "the kept files and from it, the same as a check gives") {
+    const Scene scene = MakeAudioScene("import_audio_changed");
+    static_cast<void>(Imported(scene));
+    // Sound/b.wav becomes a WAV of PCM.
+    using muimport::tests::audio::Data;
+    using muimport::tests::audio::Pcm;
+    using muimport::tests::audio::Wav;
+    WriteInstallationFile(scene.data, "Sound/b.wav", Wav({Pcm(2, 44'100, 16), Data(8)}));
+
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept == std::vector<std::size_t>{0, 1, 2, 3, 4, 5});
+    REQUIRE(second.check.entries.size() == 7);
+    CHECK(second.check.entries[6].source == "Sound/b.wav");
+    CHECK(second.check.entries[6].messages.empty());
+    CHECK(second.check.entries[6].counts.front() ==
+          nexum::assets::CacheCount{.name = "audio kind", .value = 1});
+
+    const auto listing = ListInstallation(scene.data);
+    REQUIRE(listing.has_value());
+    const auto check = muimport::app::CheckInstallation(scene.data, *listing);
+    REQUIRE(check.has_value());
+    CHECK(second.check.entries == check->entries);
+    CHECK(second.check.audioFolders == check->audioFolders);
+    REQUIRE(second.check.audioFolders.size() == 2);
+    CHECK(second.check.audioFolders[1].name == "Sound");
+    CHECK(second.check.audioFolders[1].hash.has_value());
+    CHECK(HashText(second.check.audioFolders[1]) !=
+          "b7430f6b5efd3dc49be40deeb7fcc7001a0a96475667d61d3f60ffd5afca53be");
 }
 
 } // namespace

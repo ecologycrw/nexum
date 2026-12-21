@@ -4,6 +4,7 @@
 #include <optional>
 #include <utility>
 
+#include "MuImport/App/AudioFolders.hpp"
 #include "MuImport/Formats/Table/TableCheck.hpp"
 #include "SourceFiles.hpp"
 
@@ -33,6 +34,8 @@ core::Result<InstallationCheck> CheckInstallation(const fs::path& folder,
         check.cacheSize += read.entry.resultSize;
         check.entries.push_back(std::move(read.entry));
     }
+
+    check.audioFolders = AudioFoldersOf(check.entries);
 
     const auto index = nexum::assets::WriteCacheIndex(IndexOf(check.entries));
     if (!index) {

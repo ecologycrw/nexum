@@ -23,10 +23,11 @@ namespace muimport::app {
 // The files that the importer opens, without case: the data tables with a profile (formats::TableIdentityOf,
 // the plan of slice 7, "As tabelas no muimport"), each .bmd and the path of the camera at the login; the
 // other models (.bmd) and the textures without transparency (.OZJ) and with it (.OZT), by their extensions;
-// every other .cws, which has no profile; and the heights of a map, only World{N}/TerrainHeight.OZB right
-// below the data folder, which is the folder of the installation, with the kind of the mode of its folder
-// (formats::HeightModeOfFolder and convert::HeightKindOf). Nothing for any other file, another .OZB included,
-// which the importer never opens.
+// every other .cws, which has no profile; each audio file in any folder, .wav, .mp3 and .ogg, with the kind
+// of its extension (convert::AudioKindOfExtension, the plan of slice 7, "Os áudios no muimport"); and the
+// heights of a map, only World{N}/TerrainHeight.OZB right below the data folder, which is the folder of the
+// installation, with the kind of the mode of its folder (formats::HeightModeOfFolder and
+// convert::HeightKindOf). Nothing for any other file, another .OZB included, which the importer never opens.
 [[nodiscard]] std::optional<convert::SourceKind> SourceKindOf(std::string_view path);
 
 // The path of the result of a source in the cache: models/<path>.nxmodel for a model
@@ -35,8 +36,8 @@ namespace muimport::app {
 // heights of a map, in any mode (mu::assets::HeightFieldCacheName). <path> is the path of the source without
 // its extension, with the ASCII letters in small letters, as in the VFS of destination; the other bytes do
 // not change. So two textures with the same name and different kinds stay apart. `source` has an extension
-// of `kind`: .OZB, without case, for the heights. Empty for a table and a .cws without a profile, which never
-// have a result in the cache.
+// of `kind`: .OZB, without case, for the heights. Empty for a table, a .cws without a profile and an audio
+// file, which never have a result in the cache.
 [[nodiscard]] std::string CacheNameOf(std::string_view source, convert::SourceKind kind);
 
 // For each name, the positions of the other names in the list that are the same, in order: empty for a name

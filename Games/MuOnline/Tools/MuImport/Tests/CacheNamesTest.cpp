@@ -5,7 +5,8 @@
 // below the data folder is opened, with the kind of the mode of its folder (CA-06). And a .bmd or the .cws
 // at the path of a profile is a data table, with no name in the cache; every other .bmd goes on as a model,
 // every other .cws is opened without a profile, and the text files and the files that the spec of the tables
-// leaves out are not opened (CA-07).
+// leaves out are not opened (CA-07). Each .wav, .mp3 and .ogg is opened in any folder, with the kind of its
+// extension and no name in the cache (CA-09).
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -195,6 +196,54 @@ TEST_CASE("[0007-CA-07] a table and a .cws without a profile have no name in the
     CHECK(same[2].empty());
     CHECK(same[3] == std::vector<std::size_t>{1});
     CHECK(same[4].empty());
+}
+
+TEST_CASE("[0007-CA-09] each .wav, .mp3 and .ogg is opened in any folder, without case, with the kind of its "
+          "extension, and has no name in the cache") {
+    for (const std::string wav : {"Sound/Step.wav", "SOUND/STEP.WAV", "a.Wav", "Sound/Monster/Deep/x.wav"}) {
+        CAPTURE(wav);
+        CHECK(SourceKindOf(wav) == SourceKind::WavAudio);
+        CHECK(CacheNameOf(wav, SourceKind::WavAudio).empty());
+    }
+    for (const std::string mp3 : {"Music/Theme.mp3", "Music/Theme.MP3", "a.Mp3", "Data/Music/x.mp3"}) {
+        CAPTURE(mp3);
+        CHECK(SourceKindOf(mp3) == SourceKind::Mp3Audio);
+        CHECK(CacheNameOf(mp3, SourceKind::Mp3Audio).empty());
+    }
+    for (const std::string ogg : {"Music/Theme.ogg", "Music/Theme.OGG", "a.oGg", "Sound/x.wav.ogg"}) {
+        CAPTURE(ogg);
+        CHECK(SourceKindOf(ogg) == SourceKind::OggAudio);
+        CHECK(CacheNameOf(ogg, SourceKind::OggAudio).empty());
+    }
+    // Other audio formats, and the names that only look like an audio file, are not opened.
+    for (const std::string other :
+         {"Music/Theme.wma", "Sound/a.mid", "a.oga", "a.wave", "a.mp3.txt", "Sound.wav/a", "wav", "a.wav."}) {
+        CAPTURE(other);
+        CHECK(SourceKindOf(other) == std::nullopt);
+    }
+}
+
+TEST_CASE("[0007-CA-09] the extension of each kind of audio file gives that kind back, and no other kind has "
+          "one") {
+    using muimport::convert::AudioExtensionOf;
+    using muimport::convert::AudioKindOfExtension;
+    for (const SourceKind kind : {SourceKind::WavAudio, SourceKind::Mp3Audio, SourceKind::OggAudio}) {
+        const auto extension = AudioExtensionOf(kind);
+        REQUIRE(extension.has_value());
+        CHECK(AudioKindOfExtension(*extension) == kind);
+    }
+    CHECK(AudioExtensionOf(SourceKind::WavAudio) == "wav");
+    CHECK(AudioExtensionOf(SourceKind::Mp3Audio) == "mp3");
+    CHECK(AudioExtensionOf(SourceKind::OggAudio) == "ogg");
+    for (const SourceKind kind :
+         {SourceKind::Model, SourceKind::JpegTexture, SourceKind::TgaTexture, SourceKind::EightBitHeights,
+          SourceKind::EightBitHeightsTimesThree, SourceKind::TwentyFourBitHeights, SourceKind::Table,
+          SourceKind::ScriptWithoutProfile}) {
+        CHECK(AudioExtensionOf(kind) == std::nullopt);
+    }
+    // The extension is the one that ExtensionOf gives, in small letters.
+    CHECK(AudioKindOfExtension("WAV") == std::nullopt);
+    CHECK(AudioKindOfExtension("") == std::nullopt);
 }
 
 } // namespace

@@ -11,6 +11,7 @@
 #include <utility>
 #include <vector>
 
+#include "MuImport/App/AudioFolders.hpp"
 #include "MuImport/Convert/ConversionVersion.hpp"
 #include "MuImport/Formats/Table/TableCheck.hpp"
 #include "Nexum/Assets/HeightField.hpp"
@@ -187,6 +188,7 @@ ImportInstallation(const fs::path& folder, const InstallationListing& listing, c
         check.cacheSize += file->entry.resultSize;
         check.entries.push_back(std::move(file->entry));
     }
+    check.audioFolders = AudioFoldersOf(check.entries);
 
     if (previous.has_value()) {
         auto removed = RemoveOldResults(*previous, check.entries, cache);

@@ -93,6 +93,9 @@ std::optional<SourceKind> SourceKindOf(std::string_view path) {
     if (extension == kScriptExtension) {
         return SourceKind::ScriptWithoutProfile;
     }
+    if (const std::optional<SourceKind> audio = convert::AudioKindOfExtension(extension)) {
+        return audio;
+    }
     const auto found = std::ranges::find(kOpenedKinds, std::string_view(extension), &OpenedKind::extension);
     if (found == kOpenedKinds.end()) {
         return std::nullopt;
@@ -101,7 +104,8 @@ std::optional<SourceKind> SourceKindOf(std::string_view path) {
 }
 
 std::string CacheNameOf(std::string_view source, SourceKind kind) {
-    if (kind == SourceKind::Table || kind == SourceKind::ScriptWithoutProfile) {
+    if (kind == SourceKind::Table || kind == SourceKind::ScriptWithoutProfile ||
+        convert::AudioExtensionOf(kind)) {
         return {};
     }
     if (convert::HeightModeOf(kind)) {

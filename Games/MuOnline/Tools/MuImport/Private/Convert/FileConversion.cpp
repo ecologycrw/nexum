@@ -1,6 +1,9 @@
 #include "MuImport/Convert/FileConversion.hpp"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
+#include <cstdint>
 #include <iterator>
 #include <numeric>
 #include <optional>
@@ -14,6 +17,8 @@
 #include "MuImport/Convert/ModelConversion.hpp"
 #include "MuImport/Convert/ModelCounts.hpp"
 #include "MuImport/Convert/TextureConversion.hpp"
+#include "MuImport/Formats/Audio/AudioFile.hpp"
+#include "MuImport/Formats/Audio/AudioIdentity.hpp"
 #include "MuImport/Formats/Height/HeightFile.hpp"
 #include "MuImport/Formats/Model/ModelFile.hpp"
 #include "MuImport/Formats/Model/SourceModel.hpp"
@@ -30,9 +35,29 @@ namespace muimport::convert {
 
 namespace {
 
+using formats::AudioKind;
+using nexum::assets::CacheCount;
 using nexum::assets::CacheOutcome;
 using nexum::assets::CacheResultKind;
 using nexum::core::Sha256Digest;
+
+// An audio file: its kind, its extension and the content that its extension says, as a message writes it.
+struct AudioExtension {
+    SourceKind kind;
+    std::string_view extension;
+    std::string_view content;
+};
+
+constexpr std::array<AudioExtension, 3> kAudioExtensions{{
+    {.kind = SourceKind::WavAudio, .extension = "wav", .content = "a WAV"},
+    {.kind = SourceKind::Mp3Audio, .extension = "mp3", .content = "an MP3"},
+    {.kind = SourceKind::OggAudio, .extension = "ogg", .content = "an Ogg"},
+}};
+
+// The kinds of audio, each at the place of its code less 1 (AudioKindCode).
+constexpr std::array<AudioKind, 7> kAudioKindCodes{
+    AudioKind::WavPcm,    AudioKind::WavAdpcm, AudioKind::OtherWav, AudioKind::Mp3,
+    AudioKind::OggVorbis, AudioKind::OtherOgg, AudioKind::Unknown};
 
 void Append(std::vector<std::string>& messages, std::vector<std::string> more) {
     messages.insert(messages.end(), std::make_move_iterator(more.begin()),
@@ -126,6 +151,92 @@ void Append(std::vector<std::string>& messages, std::vector<std::string> more) {
     return file;
 }
 
+[[nodiscard]] const AudioExtension& AudioExtensionEntryOf(SourceKind kind) noexcept {
+    const auto found = std::ranges::find(kAudioExtensions, kind, &AudioExtension::kind);
+    NEXUM_ASSERT(found != kAudioExtensions.end());
+    return *found;
+}
+
+// The kind of the audio files whose extension says a content of `kind`, and nothing for a kind that is not
+// known.
+[[nodiscard]] std::optional<SourceKind> ExtensionKindOf(AudioKind kind) noexcept {
+    switch (kind) {
+    case AudioKind::WavPcm:
+    case AudioKind::WavAdpcm:
+    case AudioKind::OtherWav:
+        return SourceKind::WavAudio;
+    case AudioKind::Mp3:
+        return SourceKind::Mp3Audio;
+    case AudioKind::OggVorbis:
+    case AudioKind::OtherOgg:
+        return SourceKind::OggAudio;
+    case AudioKind::Unknown:
+        break;
+    }
+    return std::nullopt;
+}
+
+// The counts of an identified audio file: its kind, and each number of its header that it has, in the order
+// of the bytes of their names.
+[[nodiscard]] std::vector<CacheCount> AudioCounts(const formats::AudioIdentity& identity) {
+    std::optional<std::uint64_t> channels;
+    std::optional<std::uint64_t> sampleRate;
+    std::optional<std::uint64_t> bitsPerSample;
+    std::optional<std::uint64_t> wavFormat;
+    std::optional<std::uint64_t> mpegLayer;
+    std::optional<std::uint64_t> mpegVersion;
+    if (identity.wav) {
+        channels = identity.wav->channels;
+        sampleRate = identity.wav->sampleRate;
+        bitsPerSample = identity.wav->bitsPerSample;
+        wavFormat = identity.wav->format;
+    }
+    if (identity.mp3) {
+        channels = identity.mp3->channels;
+        sampleRate = identity.mp3->sampleRate;
+        mpegLayer = identity.mp3->layer;
+        mpegVersion = identity.mp3->version;
+    }
+    if (identity.vorbis) {
+        channels = identity.vorbis->channels;
+        sampleRate = identity.vorbis->sampleRate;
+    }
+    const std::array<std::pair<std::string_view, std::optional<std::uint64_t>>, 7> numbers{{
+        {kCountAudioKind, AudioKindCode(identity.kind)},
+        {kCountAudioBitsPerSample, bitsPerSample},
+        {kCountAudioChannels, channels},
+        {kCountAudioWavFormat, wavFormat},
+        {kCountAudioMpegLayer, mpegLayer},
+        {kCountAudioSampleRate, sampleRate},
+        {kCountAudioMpegVersion, mpegVersion},
+    }};
+    std::vector<CacheCount> counts;
+    for (const auto& [name, value] : numbers) {
+        if (value) {
+            counts.push_back(CacheCount{.name = std::string(name), .value = *value});
+        }
+    }
+    return counts;
+}
+
+// An audio file of `kind` after the identification of its bytes: always checked.
+[[nodiscard]] ConvertedFile IdentifiedAudioFile(SourceKind kind, std::span<const std::byte> bytes) {
+    formats::AudioIdentity identity = formats::IdentifyAudio(bytes);
+    ConvertedFile file;
+    file.outcome = CacheOutcome::Checked;
+    if (const std::optional<SourceKind> content = ExtensionKindOf(identity.kind);
+        content && *content != kind) {
+        const AudioExtension& found = AudioExtensionEntryOf(*content);
+        const AudioExtension& expected = AudioExtensionEntryOf(kind);
+        file.messages.push_back("the content is " + std::string(found.content) + ", and not " +
+                                std::string(expected.content) + ", as its extension ." +
+                                std::string(expected.extension) + " says");
+    }
+    Append(file.messages, std::move(identity.warnings));
+    file.counts = AudioCounts(identity);
+    return file;
+}
+
 } // namespace
 
 SourceKind HeightKindOf(formats::HeightMode mode) noexcept {
@@ -153,9 +264,41 @@ std::optional<formats::HeightMode> HeightModeOf(SourceKind kind) noexcept {
     case SourceKind::TgaTexture:
     case SourceKind::Table:
     case SourceKind::ScriptWithoutProfile:
+    case SourceKind::WavAudio:
+    case SourceKind::Mp3Audio:
+    case SourceKind::OggAudio:
         break;
     }
     return std::nullopt;
+}
+
+std::optional<SourceKind> AudioKindOfExtension(std::string_view extension) noexcept {
+    const auto found = std::ranges::find(kAudioExtensions, extension, &AudioExtension::extension);
+    if (found == kAudioExtensions.end()) {
+        return std::nullopt;
+    }
+    return found->kind;
+}
+
+std::optional<std::string_view> AudioExtensionOf(SourceKind kind) noexcept {
+    const auto found = std::ranges::find(kAudioExtensions, kind, &AudioExtension::kind);
+    if (found == kAudioExtensions.end()) {
+        return std::nullopt;
+    }
+    return found->extension;
+}
+
+std::uint64_t AudioKindCode(AudioKind kind) noexcept {
+    const auto found = std::ranges::find(kAudioKindCodes, kind);
+    NEXUM_ASSERT(found != kAudioKindCodes.end());
+    return static_cast<std::uint64_t>(found - kAudioKindCodes.begin()) + 1;
+}
+
+std::optional<AudioKind> AudioKindOfCode(std::uint64_t code) noexcept {
+    if (code == 0 || code > kAudioKindCodes.size()) {
+        return std::nullopt;
+    }
+    return kAudioKindCodes.at(code - 1);
 }
 
 ConvertedFile ConvertFile(SourceKind kind, std::span<const std::byte> file, const Sha256Digest& source) {
@@ -165,6 +308,9 @@ ConvertedFile ConvertFile(SourceKind kind, std::span<const std::byte> file, cons
     }
     if (kind == SourceKind::Model) {
         return ConvertModelFile(file, source);
+    }
+    if (AudioExtensionOf(kind)) {
+        return IdentifiedAudioFile(kind, file);
     }
     if (kind == SourceKind::JpegTexture) {
         return ConvertTextureFile(formats::OpenJpegTexture(file), source);

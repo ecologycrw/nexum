@@ -3,20 +3,29 @@
 // order. Only the refusals that the original game makes too count as refused; every other is a failure. Since
 // slice 7, a data table is checked against the profile of its path and never fails: its entry keeps the
 // stored checksum and the records, and each difference as a warning; and a .cws without a profile is another
-// content (CA-07).
+// content (CA-07). An audio file is only identified by its content and never fails: its entry keeps the code
+// of its kind and the numbers of its header, and a content that is not the one of its extension is a warning
+// (CA-09).
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <limits>
+#include <optional>
 #include <string>
+#include <string_view>
+#include <utility>
 #include <vector>
 
 #include <doctest/doctest.h>
 
+#include "AudioFiles.hpp"
 #include "JpegWriter.hpp"
 #include "KnowledgeCenterTexture.hpp"
 #include "ModelBodyWriter.hpp"
 #include "MuImport/Convert/FileConversion.hpp"
 #include "MuImport/Convert/ModelConversion.hpp"
+#include "MuImport/Formats/Audio/AudioFile.hpp"
+#include "MuImport/Formats/Audio/AudioIdentity.hpp"
 #include "MuImport/Formats/Model/ModelFile.hpp"
 #include "MuImport/Formats/Model/SourceModel.hpp"
 #include "MuImport/Formats/Table/TableCheck.hpp"
@@ -40,6 +49,18 @@ using muimport::convert::SourceKind;
 using muimport::formats::CheckTable;
 using muimport::formats::TableProfile;
 using muimport::tests::KnowledgeCenterTgaTexture;
+using muimport::tests::audio::Chunk;
+using muimport::tests::audio::Data;
+using muimport::tests::audio::FormatFields;
+using muimport::tests::audio::kMpeg1Layer3;
+using muimport::tests::audio::kMpeg1Layer3FrameSize;
+using muimport::tests::audio::kStartOfStream;
+using muimport::tests::audio::OggPage;
+using muimport::tests::audio::OggVorbis;
+using muimport::tests::audio::Pcm;
+using muimport::tests::audio::Text;
+using muimport::tests::audio::TwoFrames;
+using muimport::tests::audio::Wav;
 using nexum::assets::CacheCount;
 using nexum::assets::CacheOutcome;
 using nexum::assets::CacheResultKind;
@@ -276,6 +297,143 @@ TEST_CASE("[0007-CA-07] a .cws without a profile is another content, whatever it
         CHECK(other.result.empty());
         CHECK(other.messages.empty());
         CHECK(other.counts.empty());
+    }
+}
+
+// The audio files of the cases below, written by the test (AudioFiles.hpp).
+
+// A WAV of PCM, stereo, of 44,100 samples per second and 16 bits.
+[[nodiscard]] Bytes PcmWav() {
+    return Wav({Pcm(2, 44'100, 16), Data(8)});
+}
+
+// An MP3: two frames of MPEG-1, layer III, stereo, of 44,100 samples per second.
+[[nodiscard]] Bytes Mp3() {
+    return TwoFrames(kMpeg1Layer3, kMpeg1Layer3FrameSize);
+}
+
+// The counts of the three files above.
+[[nodiscard]] std::vector<CacheCount> PcmWavCounts() {
+    return {{.name = "audio kind", .value = 1},
+            {.name = "bits per sample", .value = 16},
+            {.name = "channels", .value = 2},
+            {.name = "format of the WAV", .value = 1},
+            {.name = "samples per second", .value = 44'100}};
+}
+
+[[nodiscard]] std::vector<CacheCount> Mp3Counts() {
+    return {{.name = "audio kind", .value = 4},
+            {.name = "channels", .value = 2},
+            {.name = "layer of the MPEG audio", .value = 3},
+            {.name = "samples per second", .value = 44'100},
+            {.name = "version of the MPEG audio", .value = 1}};
+}
+
+[[nodiscard]] std::vector<CacheCount> StereoVorbisCounts() {
+    return {{.name = "audio kind", .value = 5},
+            {.name = "channels", .value = 2},
+            {.name = "samples per second", .value = 44'100}};
+}
+
+// The warning of a content that is not the one of the extension, and then the warnings of the identification
+// of the same bytes, which its own tests check.
+[[nodiscard]] std::vector<std::string> WithWarningsOf(std::vector<std::string> messages, const Bytes& file) {
+    const muimport::formats::AudioIdentity identity = muimport::formats::IdentifyAudio(file);
+    messages.insert(messages.end(), identity.warnings.begin(), identity.warnings.end());
+    return messages;
+}
+
+TEST_CASE("[0007-CA-09] an audio file is checked, without a result, with the code of its kind and the "
+          "numbers of its header as counts") {
+    CheckChecked(Converted(SourceKind::WavAudio, PcmWav()), {}, PcmWavCounts());
+    // A WAV of the IMA ADPCM (0x11), mono, of 22,050 samples per second and 4 bits.
+    CheckChecked(
+        Converted(SourceKind::WavAudio, Wav({Chunk("fmt ", FormatFields(0x11, 1, 22'050, 4)), Data(8)})), {},
+        {{.name = "audio kind", .value = 2},
+         {.name = "bits per sample", .value = 4},
+         {.name = "channels", .value = 1},
+         {.name = "format of the WAV", .value = 0x11},
+         {.name = "samples per second", .value = 22'050}});
+    CheckChecked(Converted(SourceKind::Mp3Audio, Mp3()), {}, Mp3Counts());
+    CheckChecked(Converted(SourceKind::OggAudio, OggVorbis(2, 44'100)), {}, StereoVorbisCounts());
+    // Another WAV keeps the numbers of its "fmt ", with the warning of its format: the IEEE float (3).
+    const Bytes otherWav = Wav({Chunk("fmt ", FormatFields(3, 2, 48'000, 32)), Data(8)});
+    CheckChecked(Converted(SourceKind::WavAudio, otherWav), WithWarningsOf({}, otherWav),
+                 {{.name = "audio kind", .value = 3},
+                  {.name = "bits per sample", .value = 32},
+                  {.name = "channels", .value = 2},
+                  {.name = "format of the WAV", .value = 3},
+                  {.name = "samples per second", .value = 48'000}});
+    // Another Ogg has only its kind, with the warning of its first packet.
+    const Bytes otherOgg = OggPage(0, kStartOfStream, {7}, Text("\x01theora"));
+    CheckChecked(Converted(SourceKind::OggAudio, otherOgg), WithWarningsOf({}, otherOgg),
+                 {{.name = "audio kind", .value = 6}});
+    CHECK(Converted(SourceKind::WavAudio, otherWav).messages.size() == 1);
+    CHECK(Converted(SourceKind::OggAudio, otherOgg).messages.size() == 1);
+}
+
+TEST_CASE("[0007-CA-09] a content of another kind than its extension is a warning that comes first, and the "
+          "kind and the numbers still come from the content") {
+    CheckChecked(Converted(SourceKind::WavAudio, Mp3()),
+                 {"the content is an MP3, and not a WAV, as its extension .wav says"}, Mp3Counts());
+    CheckChecked(Converted(SourceKind::OggAudio, Mp3()),
+                 {"the content is an MP3, and not an Ogg, as its extension .ogg says"}, Mp3Counts());
+    CheckChecked(Converted(SourceKind::Mp3Audio, PcmWav()),
+                 {"the content is a WAV, and not an MP3, as its extension .mp3 says"}, PcmWavCounts());
+    CheckChecked(Converted(SourceKind::OggAudio, PcmWav()),
+                 {"the content is a WAV, and not an Ogg, as its extension .ogg says"}, PcmWavCounts());
+    CheckChecked(Converted(SourceKind::WavAudio, OggVorbis(2, 44'100)),
+                 {"the content is an Ogg, and not a WAV, as its extension .wav says"}, StereoVorbisCounts());
+    CheckChecked(Converted(SourceKind::Mp3Audio, OggVorbis(2, 44'100)),
+                 {"the content is an Ogg, and not an MP3, as its extension .mp3 says"}, StereoVorbisCounts());
+    // The warnings of the identification come after it: another Ogg in a .wav, and a WAV cut before its "fmt
+    // " in a .mp3, which has only its kind.
+    const Bytes otherOgg = OggPage(0, kStartOfStream, {7}, Text("\x01theora"));
+    CheckChecked(
+        Converted(SourceKind::WavAudio, otherOgg),
+        WithWarningsOf({"the content is an Ogg, and not a WAV, as its extension .wav says"}, otherOgg),
+        {{.name = "audio kind", .value = 6}});
+    const Bytes cutWav = Wav({});
+    CheckChecked(Converted(SourceKind::Mp3Audio, cutWav),
+                 WithWarningsOf({"the content is a WAV, and not an MP3, as its extension .mp3 says"}, cutWav),
+                 {{.name = "audio kind", .value = 3}});
+    CHECK(Converted(SourceKind::WavAudio, otherOgg).messages.size() == 2);
+    CHECK(Converted(SourceKind::Mp3Audio, cutWav).messages.size() == 2);
+}
+
+TEST_CASE("[0007-CA-09] a content whose kind is not known has only the warning of the identification, in "
+          "every extension, and only the count of its kind") {
+    using namespace std::string_view_literals;
+    const std::string notKnown =
+        "the kind is not known: the file starts neither with \"RIFF\" and \"WAVE\" (a WAV) nor with \"OggS\" "
+        "(an Ogg), and no frame of MPEG audio with a second header where it ends starts in its first 65536 "
+        "bytes "
+        "(an MP3)";
+    for (const SourceKind kind : {SourceKind::WavAudio, SourceKind::Mp3Audio, SourceKind::OggAudio}) {
+        for (const Bytes& file : {Bytes{}, Text("a"sv), Text("ID"sv)}) {
+            CAPTURE(file.size());
+            CheckChecked(Converted(kind, file), {notKnown}, {{.name = "audio kind", .value = 7}});
+        }
+    }
+}
+
+TEST_CASE("[0007-CA-09] each kind of audio has its own code in the index, and only these codes give a kind") {
+    using muimport::convert::AudioKindCode;
+    using muimport::convert::AudioKindOfCode;
+    using muimport::formats::AudioKind;
+    const std::vector<std::pair<AudioKind, std::uint64_t>> codes{
+        {AudioKind::WavPcm, 1},    {AudioKind::WavAdpcm, 2}, {AudioKind::OtherWav, 3}, {AudioKind::Mp3, 4},
+        {AudioKind::OggVorbis, 5}, {AudioKind::OtherOgg, 6}, {AudioKind::Unknown, 7},
+    };
+    for (const auto& [kind, code] : codes) {
+        CAPTURE(code);
+        CHECK(AudioKindCode(kind) == code);
+        CHECK(AudioKindOfCode(code) == kind);
+    }
+    for (const std::uint64_t code :
+         {std::uint64_t{0}, std::uint64_t{8}, std::numeric_limits<std::uint64_t>::max()}) {
+        CAPTURE(code);
+        CHECK(AudioKindOfCode(code) == std::nullopt);
     }
 }
 
