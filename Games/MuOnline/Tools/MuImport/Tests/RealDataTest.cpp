@@ -10,6 +10,7 @@
 // "Fontes da central usadas"), written here apart from the readers:
 // - the heights: the spec of the heights ("Medições nos arquivos reais") and its finding ("Medições nos 48
 //   arquivos"): the 48 files, the size of each mode, the grids of World11 and of World19, and their headers;
+//   the grids of World73 and of World74, flat too, are the ones the CA-11 of the spec of the slice names;
 // - the data tables: the finding of the tables (2.1 and 2.2, 4.1 and 4.2): each of the 96 .bmd and the .cws
 //   with a profile, with its size, its quantities, its checksum and its SHA-256, where the finding gives
 //   them; and the files without a profile. The spec of the models counts 156 .bmd that are not models: the 96
@@ -178,8 +179,8 @@ constexpr std::uint64_t kTwentyFourBitSize = 196'666;
     return std::move(*grid);
 }
 
-TEST_CASE("[0007-CA-11] the 48 real height files are converted, 45 of 8 bits and 3 of 24, with the 4 "
-          "warnings of World11 and World19") {
+TEST_CASE("[0007-CA-11] the 48 real height files are converted, 45 of 8 bits and 3 of 24, with the 6 "
+          "warnings of World11, World19, World73 and World74") {
     const RealData* data = RealDataOrSkip();
     if (data == nullptr) {
         return;
@@ -225,11 +226,14 @@ TEST_CASE("[0007-CA-11] the 48 real height files are converted, 45 of 8 bits and
               "world19/terrainheight.ozb: every one of the 65536 cells has the height 0",
               "world19/terrainheight.ozb: the header is not the one of a BMP: the bytes 4 and 5 are "
               R"(not "BM", and the folder alone decides how the file is read)",
+              "world73/terrainheight.ozb: every one of the 65536 cells has the height 169.5",
+              "world74/terrainheight.ozb: every one of the 65536 cells has the height 169.5",
           });
 }
 
-TEST_CASE("[0007-CA-11] the grid of each real height file is read back, and World11 is 285 and World19 is 0 "
-          "in every cell") {
+TEST_CASE(
+    "[0007-CA-11] the grid of each real height file is read back, and only World11, World19, World73 and "
+    "World74 have the same height in every cell") {
     const RealData* data = RealDataOrSkip();
     if (data == nullptr) {
         return;
@@ -256,7 +260,9 @@ TEST_CASE("[0007-CA-11] the grid of each real height file is read back, and Worl
     }
     CHECK(grids == kHeightFiles);
     CHECK(flat == std::map<std::string, float>{{"world11/terrainheight.ozb", 285.0F},
-                                               {"world19/terrainheight.ozb", 0.0F}});
+                                               {"world19/terrainheight.ozb", 0.0F},
+                                               {"world73/terrainheight.ozb", 169.5F},
+                                               {"world74/terrainheight.ozb", 169.5F}});
 }
 
 // ---------------------------------------------------------------------------------------------------------

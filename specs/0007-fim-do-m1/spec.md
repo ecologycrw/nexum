@@ -103,7 +103,7 @@ Estes pontos pedem o seu "sim" junto com a spec. Cada um traz a opção recomend
   Nenhum áudio é decodificado, convertido nem copiado. Cada um entra no índice como "conferido". O relatório resume os áudios por tipo, canais e taxa, e dá o hash de cada pasta com áudios (`Sound` e `Music`), pela regra da spec dos sons da central.
 - CA-10: Cada leitor novo tem um alvo de fuzzing, com sementes de conteúdo próprio que rodam como teste nos 3 sistemas: `muimport_ozb`, `muimport_tables`, `muimport_audio` e `nexum_assets_height_field`. O alvo das alturas também converte, grava e lê de novo cada entrada válida, que tem de voltar igual. A CI roda cada um por 60 segundos no Linux com Clang, sem falha, como os outros.
 - CA-11: O programa `muimport_real_data_tests` confere a sua pasta liberada contra as medições da central. Ele só roda com a variável `NEXUM_REAL_DATA`; sem ela, como no `verify` e na CI, o CTest o conta como pulado, nunca como aprovado. Ele confere:
-  - **as alturas:** as 48 convertidas sem falha, 45 de 8 bits e 3 de 24 bits, com a grade da `World11` toda em 285 e a da `World19` toda em 0, e os 4 avisos esperados (o cabeçalho e o valor único dessas duas);
+  - **as alturas:** as 48 convertidas sem falha, 45 de 8 bits e 3 de 24 bits, com a grade da `World11` toda em 285, a da `World19` toda em 0 e as da `World73` e da `World74` todas em 169,5, e os 6 avisos esperados (o valor único dessas quatro e o cabeçalho da `World11` e da `World19`);
   - **as tabelas:** 96 `.bmd` e o `World74/CWScript74.cws` iguais ao perfil, com os tamanhos, os checksums, as quantidades e os SHA-256 do achado da central, e 60 `.bmd` e o `World78/CWScript78.cws` sem perfil;
   - **os áudios:** os 911 efeitos e as 47 músicas, com os tipos, os canais e as taxas da central, e os dois hashes de pasta iguais aos dela.
 - CA-12: No seu computador, com a pasta liberada, o `check` e o `import` terminam com 0. Os números do CA-15 da fatia 3 continuam iguais, e somam-se as 48 alturas, as tabelas conferidas e os 958 áudios identificados. A segunda importação não regrava nada, dois caches feitos do zero ficam iguais byte a byte, e a instalação não muda. É uma verificação manual minha, com a saída dos comandos copiada no report. Uma diferença é investigada e explicada no report. Se a explicação depender de como o original funciona, a fatia para nesse ponto, e a pergunta vai para a central.
@@ -152,7 +152,7 @@ No Windows, com um terminal do PowerShell aberto na pasta do Nexum. Nos passos 2
    notepad cache\mu\import-report.txt
    ```
 
-   - **as alturas:** 48 arquivos, 45 de 8 bits e 3 de 24 bits, e os avisos da `World11` e da `World19`;
+   - **as alturas:** 48 arquivos, 45 de 8 bits e 3 de 24 bits, e os avisos da `World11`, da `World19`, da `World73` e da `World74`;
    - **as tabelas:** as 97 que têm perfil, cada uma com o tamanho, o checksum e "igual ao perfil", e a lista dos arquivos sem perfil;
    - **os áudios:** as contagens por tipo e os dois hashes de pasta. O da `Sound` começa com `8df41e3e` e o da `Music` com `0aae34a1`: são os da cópia que a central analisou.
 
