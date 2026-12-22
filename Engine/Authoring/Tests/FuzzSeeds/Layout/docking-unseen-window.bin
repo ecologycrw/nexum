@@ -1,0 +1,33 @@
+; Nexum authoring layout, version 2
+[Window][Test Panel A]
+Pos=0,19
+Size=127,461
+Collapsed=0
+DockId=0x00000001,0
+
+[Window][Test Panel B]
+Pos=512,19
+Size=128,461
+Collapsed=0
+DockId=0x00000004,0
+
+[Window][Test Panel C]
+Pos=129,320
+Size=381,160
+Collapsed=0
+DockId=0x00000006,0
+
+[Window][WindowOverViewport_11111111]
+Pos=0,19
+Size=640,461
+Collapsed=0
+
+[Window][Debug##Default]
+DockId=0x00000026,0
+Pos=60,60
+Size=400,400
+Collapsed=0
+
+[Docking][Data]
+
+; end of the Nexum authoring layout, sha256 576ad42967878e4e3755030b35695bb184482117c4dd3db47d5cf044bd3dccba

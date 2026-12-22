@@ -112,9 +112,9 @@ public:
     // building the default one. A panel that the text does not name keeps its state, and a name that the
     // shell does not have is left out. Returns an error with the reason, and changes nothing, for a text
     // given after the first frame, larger than kMaxLayoutBytes, that is not UTF-8, without the first line of
-    // this version, without the last line or whose settings do not have the sum of the last line, as a text
-    // changed after LayoutText gave it (INV-12). So ImGui reads only settings that it wrote itself: its
-    // reader trusts them, and a docking it did not write may stop the program.
+    // this version, without the last line, whose settings do not have the sum of the last line, as a text
+    // changed after LayoutText gave it, or whose docking is not one that ImGui writes, even with the right
+    // sum (INV-12): the reader of ImGui trusts the docking, and another one may stop the program.
     [[nodiscard]] core::Result<void> TakeLayout(std::string_view text);
 
     // Reads the arrangement from the file kLayoutFileName of `folder`, such as the user folder of the program

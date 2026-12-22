@@ -56,7 +56,8 @@ Cada tarefa tem a primeira linha no formato abaixo, que o hook do início da ses
   - Todos os números batem, sem falha: os do CA-15 iguais, mais as 48 alturas, as 97 tabelas iguais ao perfil e os 958 áudios, com 14.003 arquivos abertos e 221 avisos (os 215 da fatia 3 e os 6 das alturas); os dois caches do zero são iguais byte a byte (1,11 GiB), a segunda importação só regravou o índice, igual, e o relatório, e a instalação não mudou. Nenhum código mudou. Commit: este.
 - [x] T25: O fluxo `fuzz-hour.yml` (opção A da decisão 4, trava `.github/`) e o pedido `tests/fuzz/one-hour.txt` com os 13 alvos: disparado pelo envio de uma branch `fatia/**` que muda o pedido, e à mão; a compilação uma vez no Linux com o `linux-fuzz`, um nome desconhecido falhando o job, e um job por alvo, com `-max_total_time=3600`, o limite de 90 minutos e a entrada que falhar guardada; e o item provisório da hora só a pedido, e não toda noite (M2) (CA-13). Verificação: o `verify` e a rodada disparada pelo envio desta tarefa.
   - O fluxo confere o pedido antes de compilar, e um nome desconhecido, repetido ou um pedido vazio falha o job; a [rodada dos 13 alvos](https://github.com/ecologycrw/nexum/actions/runs/50994341974) começou pelo envio do commit `7136d91`, compilou e está com os 13 jobs na hora; o resultado é da T26, e a hora só a pedido é o TD-0072. Commits: `7136d91` e este.
-- [ ] T26: A hora de cada um dos 13 alvos do M1 sem falha, na rodada do `fuzz-hour`; uma falha vira semente e correção com teste, e o alvo roda a hora de novo; o TD-0044 sai do TECH_DEBT (CA-13). Verificação: os 13 jobs verdes, com o link da rodada e o tempo de cada alvo anotados para o report; um job cancelado não conta.
+- [~] T26: A hora de cada um dos 13 alvos do M1 sem falha, na rodada do `fuzz-hour`; uma falha vira semente e correção com teste, e o alvo roda a hora de novo; o TD-0044 sai do TECH_DEBT (CA-13). Verificação: os 13 jobs verdes, com o link da rodada e o tempo de cada alvo anotados para o report; um job cancelado não conta.
+  - 12 dos 13 alvos passaram a hora; o `nexum_authoring_layout` achou uma arrumação que derrubava o ImGui, e a casca passou a conferir o encaixe antes dele. A hora nova desse alvo, sozinho, decide a tarefa (notas "A hora dos 13 alvos" e "A falha do `nexum_authoring_layout`").
 - [ ] T27: A documentação viva (CA-14): a ARCHITECTURE com os alvos novos, as páginas `assets` (a grade e os valores novos do índice, byte a byte), `muimport` e `mu-assets`, o guia de desenvolvimento (o teste dos arquivos reais e o pedido da hora de fuzzing), o TECH_DEBT (o TD-0021 no M6 e os itens provisórios novos, cada um com destino), as propostas (o resultado da P-0050 e da P-0051) e o STATUS. Verificação: a checagem `docs` e o `verify`.
 
 ## Etapas
@@ -99,8 +100,26 @@ Contexto que a próxima sessão precisa saber e que não está em outro lugar. Q
 
 Os desvios do plano e as travas alteradas não ficam aqui: vão direto para o report.
 
-- **Onde parou (2026-12-22):** da T01 à T25 estão feitas, e o PR em rascunho é o [PR #23](https://github.com/ecologycrw/nexum/pull/23), que fica em rascunho até a `/retrospectiva` (P-0049). As alturas, as tabelas e os áudios estão completos no `check`, no `import`, no índice e no relatório. O teste dos arquivos reais passa com a pasta liberada, e o `check` e o `import` da instalação inteira também. A próxima é a T26, com a rodada da hora já pedida (a nota seguinte).
-- **A hora dos 13 alvos (T25, para a T26):** a rodada é a [50994341974](https://github.com/ecologycrw/nexum/actions/runs/50994341974), do fluxo "Fuzz hour" (`.github/workflows/fuzz-hour.yml`), e testa o commit `7136d91`. Os 13 jobs começaram a hora às 3:54 de 2026-12-22 (horário de Brasília) e devem terminar por volta das 4:56.
+- **Onde parou (2026-12-22):** da T01 à T25 estão feitas, e o PR em rascunho é o [PR #23](https://github.com/ecologycrw/nexum/pull/23), que fica em rascunho até a `/retrospectiva` (P-0049). As alturas, as tabelas e os áudios estão completos no `check`, no `import`, no índice e no relatório. O teste dos arquivos reais passa com a pasta liberada, e o `check` e o `import` da instalação inteira também. A T26 está em andamento: falta a hora nova do `nexum_authoring_layout` (as duas notas seguintes).
+- **A hora dos 13 alvos (T25, para a T26):** a rodada é a [50994341974](https://github.com/ecologycrw/nexum/actions/runs/50994341974), do fluxo "Fuzz hour" (`.github/workflows/fuzz-hour.yml`), e testou o commit `7136d91`, das 3:54 às 4:55 de 2026-12-22 (horário de Brasília).
+  - **O resultado (T26, 2026-12-22):** 12 alvos verdes, com a hora inteira, e um com falha, o `nexum_authoring_layout`. Os 12 valem para o CA-13: nenhum leitor deles mudou depois do `7136d91`. Um resultado por alvo, para o report:
+
+    | Alvo | Tempo | Execuções | Memória (MB) |
+    |---|---|---|---|
+    | `nexum_assets_model` | 3601 s | 37.802.701 | 500 |
+    | `nexum_assets_texture` | 3601 s | 144.725.370 | 481 |
+    | `nexum_assets_cache_index` | 3601 s | 17.570.695 | 511 |
+    | `nexum_assets_height_field` | 3601 s | 59.266.969 | 504 |
+    | `muimport_model` | 3601 s | 1.984.799 | 543 |
+    | `muimport_ozj` | 3601 s | 15.325.427 | 335 |
+    | `muimport_ozt` | 3601 s | 14.674.451 | 475 |
+    | `muimport_ozb` | 3601 s | 12.128 | 344 |
+    | `muimport_tables` | 3601 s | 5.870.523 | 512 |
+    | `muimport_audio` | 3601 s | 3.070.324 | 469 |
+    | `nexum_core_json` | 3601 s | 2.440.598 | 473 |
+    | `muonline_characters_data` | 3601 s | 2.609.719 | 460 |
+    | `nexum_authoring_layout` | falhou aos 42 min 40 s | 632.218 | 291 |
+
   - **O resultado e o tempo:** `gh run view 50994341974` mostra os 13 jobs `fuzz-hour (<alvo>)`; os 13 têm de estar verdes, e um cancelado não conta. O tempo de cada alvo é a linha "Done N runs in N second(s)" do fim do registro, que tem de dar pelo menos 3600: `gh run view --job <id do job> --log`, com o id de `gh run view 50994341974 --json jobs --jq '.jobs[] | {name, databaseId, conclusion}'`. As linhas `stat::` depois dela dão a memória (`peak_rss_mb`; o limite do libFuzzer é 2048).
   - **Um alvo que falhar** não para os outros. A entrada fica no artefato `failing-input-<alvo>-<tentativa>`: `gh run download 50994341974 --pattern "failing-input-*" --dir <pasta temporária>`. O nome do arquivo diz o tipo (`crash-`, `leak-`, `timeout-` ou `oom-`), e a pilha está no registro do job. Para reproduzir, a entrada vira semente na pasta `FuzzSeeds` do alvo, e o `<alvo>_seeds` a roda em qualquer sistema.
   - **Pedir a hora de novo para um alvo só:** depois da correção, deixe só ele no `tests/fuzz/one-hour.txt`, diga o motivo no comentário, e faça o commit e o envio: o envio que muda o pedido começa a rodada nova. Para um job cancelado pelo GitHub, sem mudança no código, `gh run rerun --job <id do job>` roda só ele, com os programas já compilados, que ficam guardados por 7 dias (até 2026-12-29).
@@ -108,6 +127,10 @@ Os desvios do plano e as travas alteradas não ficam aqui: vão direto para o re
   - **O `muimport_ozb` é o mais lento:** 165 execuções em 60 segundos na CI, contra 15 mil ou mais dos outros, porque cada entrada válida é uma grade de 65.536 alturas convertida, gravada e lida de novo. A hora dele deve dar perto de 10 mil execuções.
   - **Os nomes do pedido** são os do `nexum_add_fuzz_target(`, como no CA-13; o `targets.txt` do `linux-fuzz` traz os mesmos com `_fuzz` no fim, o nome do programa.
   - **Para a T27 e o report:** o guia de desenvolvimento ganha o pedido da hora; a trava alterada é a `.github/`, com dois arquivos novos (`workflows/fuzz-hour.yml` e `scripts/fuzz_request.py`) e nenhuma mudança na CI.
+- **A falha do `nexum_authoring_layout` (T26, para a T27 e o report):** a entrada é uma arrumação com a linha de um nó do encaixe quebrada e a soma certa, que o libFuzzer refaz sozinho, porque vê as duas somas comparadas. O ImGui deixava a linha de fora e montava a árvore com um pedaço faltando. A correção é a `CheckDocking`, entre a soma e o ImGui, descrita na página do [Authoring](../../docs/modules/authoring.md) e em `Engine/Authoring/Private/DockingText.hpp`; as provas (os números dos testes de fora do repositório e a sabotagem) estão no corpo do commit da correção.
+  - **Já em dia, fora da T27:** a página do Authoring e a regra do dado de fora no `docs/CONVENTIONS.md`.
+  - **O TD-0044 continua no TECH_DEBT** até a hora nova ficar verde. Quando ele sair, saem também as menções a ele na `docs/ARCHITECTURE.md` (INV-12), no `docs/setup/DEV.md`, no `docs/STATUS.md` e nas páginas `assets`, `mu-characters` e `muimport`.
+  - **Se a hora nova falhar,** a entrada fica no artefato da rodada nova, e o caminho é o mesmo. A mudança que falta seria outra regra da `CheckDocking`, nunca esconder a soma do fuzzer nem tirar uma semente.
 - **A importação da pasta liberada (T24, para a T27 e o `/fechar`):** os números, a saída do `import` e os tempos estão no corpo do commit da T24. Três pontos para o report e a página do muimport:
   - **Os 156 `.bmd` que não são modelos** do CA-15 da fatia 3 aparecem agora como 96 "checked" (as tabelas) e 60 "another content". A soma é a mesma: só a divisão é nova.
   - **O passo 5 de "Como o dono testa" da [spec](spec.md)** diz que a segunda importação "termina em segundos", mas ela leva minutos: 4 min 3 s aqui (2 min 6 s na fatia 3, sem os áudios), porque ela lê cada arquivo de novo para conferir o SHA-256. A spec não mudou: o "Como testar" do report e do PR precisa dizer o tempo certo, para o dono não achar que travou. A primeira importação leva cerca de 7 minutos no build de desenvolvimento.

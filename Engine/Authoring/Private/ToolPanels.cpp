@@ -24,9 +24,8 @@ constexpr std::string_view kBackgroundName = "Nexum tools background";
 
 constexpr std::size_t kSideCount = 4;
 
-// The section of the panels in the settings of ImGui, and its lines. ImGui leaves out a line it does not know
-// in its own sections, and the section of the panels does the same.
-constexpr const char* kPanelSection = "Nexum Panel";
+// The lines of the section of the panels. ImGui leaves out a line it does not know in its own sections, and
+// the section of the panels does the same.
 constexpr std::string_view kOpenLine = "Open=1";
 constexpr std::string_view kClosedLine = "Open=0";
 
@@ -122,6 +121,10 @@ core::Result<void> ToolPanels::Add(const PanelEntry& entry, std::unique_ptr<Pane
     return {};
 }
 
+ImGuiID ToolPanels::BackgroundId() noexcept {
+    return ImHashStr(kBackgroundName.data(), kBackgroundName.size());
+}
+
 bool ToolPanels::IsOpen(std::string_view name) const noexcept {
     const Slot* const slot = Find(name);
     return slot != nullptr && slot->open;
@@ -130,7 +133,7 @@ bool ToolPanels::IsOpen(std::string_view name) const noexcept {
 void ToolPanels::Draw() {
     // The menu first: it takes the top of the target, and the background is what is left under it.
     DrawMenu();
-    const ImGuiID background = ImHashStr(kBackgroundName.data(), kBackgroundName.size());
+    const ImGuiID background = BackgroundId();
     if (ImGui::DockBuilderGetNode(background) == nullptr) {
         BuildDefaultArrangement(background);
     }
@@ -144,10 +147,10 @@ void ToolPanels::Draw() {
 }
 
 void ToolPanels::AddSettingsSection() {
-    NEXUM_ASSERT(ImGui::FindSettingsHandler(kPanelSection) == nullptr);
+    NEXUM_ASSERT(ImGui::FindSettingsHandler(kSettingsSection) == nullptr);
     ImGuiSettingsHandler handler;
-    handler.TypeName = kPanelSection;
-    handler.TypeHash = ImHashStr(kPanelSection);
+    handler.TypeName = kSettingsSection;
+    handler.TypeHash = ImHashStr(kSettingsSection);
     handler.ReadOpenFn = &ToolPanels::OpenSettingsEntry;
     handler.ReadLineFn = &ToolPanels::ReadSettingsLine;
     handler.WriteAllFn = &ToolPanels::WriteSettings;
@@ -179,7 +182,7 @@ void ToolPanels::WriteSettings(ImGuiContext* /*context*/, ImGuiSettingsHandler* 
     const auto* const panels = static_cast<const ToolPanels*>(handler->UserData);
     for (const Slot& slot : panels->Filled()) {
         append("[");
-        append(kPanelSection);
+        append(kSettingsSection);
         append("][");
         append(slot.name);
         append("]\n");

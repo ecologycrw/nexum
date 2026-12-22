@@ -11,6 +11,7 @@ find_package(imgui CONFIG REQUIRED)
 nexum_add_library(nexum_authoring
     ALIAS Nexum::Authoring
     SOURCES
+        Private/DockingText.cpp
         Private/DrawBridge.cpp
         Private/GuiMemory.cpp
         Private/InputBridge.cpp

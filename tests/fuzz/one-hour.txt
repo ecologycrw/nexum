@@ -4,18 +4,8 @@
 # with "#" is a comment. Pushing a change of this file to a fatia/** branch starts a run with the targets listed in it,
 # so to ask again for only some of them, leave only those here and say why below.
 #
-# Why this request: the 13 targets of M1, before the milestone closes (CA-13 of slice 7).
+# Why this request: the first run, with the 13 targets of M1 (CA-13 of slice 7), found an arrangement that stopped
+# ImGui in nexum_authoring_layout. The shell now checks the docking before ImGui reads it, so only this target runs
+# its hour again: the other 12 ran theirs without a failure, and their readers did not change since then.
 
-nexum_assets_model
-nexum_assets_texture
-nexum_assets_cache_index
-nexum_assets_height_field
-muimport_model
-muimport_ozj
-muimport_ozt
-muimport_ozb
-muimport_tables
-muimport_audio
 nexum_authoring_layout
-nexum_core_json
-muonline_characters_data

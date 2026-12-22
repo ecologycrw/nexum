@@ -16,6 +16,7 @@
 
 #include <imgui.h>
 
+#include "DockingText.hpp"
 #include "DrawBridge.hpp"
 #include "GuiMemory.hpp"
 #include "InputBridge.hpp"
@@ -200,6 +201,11 @@ core::Result<void> ToolShell::TakeLayout(std::string_view text) {
     const core::Result<std::string_view> settings = SettingsOf(text);
     if (!settings) {
         return tl::unexpected(settings.error());
+    }
+    if (core::Result<void> docking =
+            CheckDocking(*settings, ToolPanels::kSettingsSection, ToolPanels::BackgroundId());
+        !docking) {
+        return docking;
     }
     MakeCurrent(m_state->context.get());
     // Without a size, ImGui would read up to a null byte, which the text does not have.
