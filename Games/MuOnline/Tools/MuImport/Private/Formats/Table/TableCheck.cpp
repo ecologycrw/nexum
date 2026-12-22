@@ -92,7 +92,7 @@ constexpr std::array<FixedProfile, 22> kFixedProfiles{{
 
 // A profile whose header has one count, of the records of one size that follow it.
 struct CountedProfile {
-    TableProfile profile = TableProfile::MoveReq;
+    TableProfile profile = TableProfile::CwScript;
     // The bytes that start the file, before the count; none in most profiles.
     std::span<const std::byte> signature{};
     // A count of 32 bits, signed (i32) or not (u32).
@@ -106,14 +106,20 @@ struct CountedProfile {
 constexpr std::array<std::byte, 4> kCwScriptSignature{std::byte{0x43}, std::byte{0x57}, std::byte{0x53},
                                                       std::byte{0x00}};
 
-constexpr CountedProfile kMoveReq{
-    .profile = TableProfile::MoveReq, .signedCount = true, .countName = "n", .recordSize = 84};
 constexpr CountedProfile kCwScript{
     .profile = TableProfile::CwScript, .signature = kCwScriptSignature, .countName = "n", .recordSize = 28};
 constexpr CountedProfile kBuffEffect{
     .profile = TableProfile::BuffEffect, .countName = "N", .recordSize = 158, .checksumKey = 0xE2F1U};
 constexpr CountedProfile kMonsterSkill{
     .profile = TableProfile::MonsterSkill, .signedCount = true, .countName = "N", .recordSize = 48};
+
+// The movereq: a count in clear and 50 places for records of 84 bytes. The file has every place, and the
+// count says how many of them, from the first one, are records.
+constexpr std::int64_t kMoveReqPlaces = 50;
+constexpr std::size_t kMoveReqHeaderSize = sizeof(std::int32_t);
+constexpr FixedProfile kMoveReq{
+    .profile = TableProfile::MoveReq,
+    .size = {.bytes = kMoveReqHeaderSize + (static_cast<std::uint64_t>(kMoveReqPlaces) * 84)}};
 
 // The Mix: a header of 14 counts, encrypted by the continuous BUX, each one at most 1000, and records of 656
 // bytes.
@@ -359,7 +365,7 @@ void CheckCountedSize(std::span<const std::byte> file, TableProfile profile, con
     check.warnings.push_back(std::move(warning));
 }
 
-// movereq, CWScript, BuffEffect and MonsterSkill: a header with one count, and the records.
+// CWScript, BuffEffect and MonsterSkill: a header with one count, and the records.
 void CheckCounted(std::span<const std::byte> file, const CountedProfile& counted, TableCheck& check) {
     const std::size_t headerSize = counted.signature.size() + sizeof(std::uint32_t);
     const bool withChecksum = counted.checksumKey.has_value();
@@ -386,6 +392,25 @@ void CheckCounted(std::span<const std::byte> file, const CountedProfile& counted
     CheckCountedSize(file, counted.profile,
                      {.headerSize = headerSize, .count = *check.records, .recordSize = counted.recordSize},
                      checksum, check);
+}
+
+void CheckMoveReq(std::span<const std::byte> file, TableCheck& check) {
+    if (file.size() < kMoveReqHeaderSize) {
+        check.warnings.push_back(HeaderWarning(check.size, TableProfile::MoveReq, kMoveReqHeaderSize, false));
+        return;
+    }
+    const std::int64_t count = IntegerAt<std::int32_t>(file, 0);
+    check.quantities.push_back({.name = "n", .value = count});
+    if (count >= 0) {
+        check.records = static_cast<std::uint64_t>(count);
+    }
+    if (count < 0 || count > kMoveReqPlaces) {
+        check.warnings.push_back("the header has n = " + std::to_string(count) +
+                                 ", and the profile movereq has the counts from 0 to " +
+                                 std::to_string(kMoveReqPlaces));
+    }
+    // The size does not depend on the count.
+    CheckFixed(file, kMoveReq, check);
 }
 
 void CheckMix(std::span<const std::byte> file, TableCheck& check) {
@@ -562,7 +587,7 @@ TableCheck CheckTable(std::span<const std::byte> file, TableProfile profile) {
         CheckQuestWords(file, check);
         break;
     case TableProfile::MoveReq:
-        CheckCounted(file, kMoveReq, check);
+        CheckMoveReq(file, check);
         break;
     case TableProfile::CwScript:
         CheckCounted(file, kCwScript, check);

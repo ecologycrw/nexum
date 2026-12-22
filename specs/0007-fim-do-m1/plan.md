@@ -104,7 +104,7 @@ A fonte é a spec das tabelas da central ("Visão geral", "Formatos antigos", "L
 | Quest | `Local/<L>/Quest_<L>.bmd` | 148.800 (200 × 744) | por registro | não tem | |
 | Skill | `Local/<L>/Skill_<L>.bmd` | 57.204 (650 × 88 + 4) ou 70.204 (650 × 108 + 4) | por registro | `0x5A18`; tudo menos os 4 finais | o tamanho do registro, pelo tamanho do arquivo |
 | SocketItem | `Local/<L>/SocketItem_<L>.bmd` | 15.600 | por registro | não tem | |
-| movereq | `Local/<L>/movereq_<L>.bmd` | 4 + n × 84 | contagem em claro; registros por registro | não tem | n, não negativo |
+| movereq | `Local/<L>/movereq_<L>.bmd` | 4.204 (4 + 50 × 84), com qualquer n | contagem em claro; registros por registro | não tem | n, de 0 a 50: quantos dos 50 lugares valem |
 | JewelOfHarmonyOption | `Local/<L>/JewelOfHarmonyOption_<L>.bmd` | 5.400 | contínua (igual à por registro) | não tem | |
 | Slide | `Local/<L>/Slide_<L>.bmd` | 41.008 | contínua | não tem | |
 | MasterSkillTreeData | `Local/MasterSkillTreeData.bmd` | 12.292 | por registro | `0x2BC1`; os 12.288 primeiros | |
@@ -217,8 +217,8 @@ Base de todas: o cliente `c405ae907` e o servidor `b53c704c6`, as mesmas das fat
 |---|---|---|
 | A leitura do `TerrainHeight.OZB`: os dois modos, os offsets, os fatores, os tamanhos, a orientação e os vetores | `docs/specs/formatos/heightmap-ozb.md` ("Visão geral", "Estrutura", "Leitura passo a passo" e "Vetores") | `c405ae907` |
 | O modo escolhido pelo mapa, e a pasta de cada mapa | a mesma spec ("Visão geral") e `knowledge/formatos/2026-12-01-heightmap-ozb.md` ("Quem escolhe o modo" e "Pasta de cada mapa") | `c405ae907` |
-| As medições das alturas nos 48 arquivos reais | a mesma spec ("Medições nos arquivos reais") e o achado ("Medições nos 48 arquivos") | `c405ae907` |
-| Os perfis das tabelas: os caminhos, os tamanhos, as cifras, os checksums e as quantidades | `docs/specs/formatos/tabelas-de-dados.md` ("Visão geral", "Estrutura", "Formatos antigos" e "Leitura passo a passo") e `knowledge/formatos/2026-12-01-tabelas-de-dados.md` (2.1, 2.3 e A.4) | `c405ae907` e `b53c704c6` |
+| As medições das alturas nos 48 arquivos reais | a mesma spec ("Medições nos arquivos reais") e o achado ("Medições nos 48 arquivos" e, desde 2026-12-22, "Grades com um valor só") | `c405ae907` |
+| Os perfis das tabelas: os caminhos, os tamanhos, as cifras, os checksums e as quantidades | `docs/specs/formatos/tabelas-de-dados.md` ("Visão geral", "Estrutura", "Formatos antigos" e "Leitura passo a passo") e `knowledge/formatos/2026-12-01-tabelas-de-dados.md` (2.1, 2.3 e A.4). O `movereq` segue a correção da central de 2026-12-22, feita a partir da pergunta da T23: "Estrutura", na parte do `movereq`, e A.2 do achado | `c405ae907` e `b53c704c6` |
 | A BUX, o checksum e os 5 vetores | a mesma spec ("Criptografia e ofuscação": "BUX", "Checksum" e "Vetores") | `c405ae907` |
 | Os valores das tabelas da cópia analisada (os tamanhos, os SHA-256, os checksums e as quantidades) | o achado das tabelas (4.1 e 4.2) | `c405ae907` |
 | As medições dos áudios da cópia analisada e o hash de cada pasta | `docs/specs/audio/sons-e-musicas.md` ("Os áudios analisados", "Vetores dos áudios" e "Pontos fracos e armadilhas", item 6) e `knowledge/audio/2026-12-01-sons-e-musicas.md` | `c405ae907` |
@@ -254,7 +254,7 @@ Exemplos esperados, calculados só com a descrição, num roteiro próprio fora 
 | Entradas e saídas | cada arquivo, achado pelo caminho; o perfil dele e as diferenças | spec das tabelas, "Visão geral", "Formatos antigos"; achado, 2.1, 2.3 e A.4 |
 | Ordem dos passos | o tamanho, o cabeçalho e as quantidades em 64 bits antes da memória, o checksum sobre os bytes cifrados | "Leitura passo a passo" |
 | Tempos | não se aplica | — |
-| Limites e casos de erro | o tamanho de cada perfil; as quantidades do `Mix` até 1.000; os tamanhos do `QuestWords` de 0 a 1.024; o checksum como falha (aqui, aviso, decisão 3); o `Filter` só com aviso; mais rígido que o original | "Visão geral", "Estrutura", "Leitura passo a passo", "Para uma engine moderna" |
+| Limites e casos de erro | o tamanho de cada perfil; as quantidades do `Mix` até 1.000; a contagem do `movereq` de 0 a 50; os tamanhos do `QuestWords` de 0 a 1.024; o checksum como falha (aqui, aviso, decisão 3); o `Filter` só com aviso; mais rígido que o original | "Visão geral", "Estrutura", "Leitura passo a passo", "Para uma engine moderna" |
 | Números | o quadro dos perfis acima; a chave `FC CF AB` da BUX; o algoritmo do checksum em `uint32` | "Visão geral", "Criptografia e ofuscação" |
 | Camada (INV-03) | tudo no `muimport` (`Games/MuOnline/Tools`): os perfis, a BUX e o checksum são do MU; o índice, neutro, só guarda a entrada | este plano |
 
@@ -263,7 +263,7 @@ Exemplos esperados, calculados só com a descrição, num roteiro próprio fora 
 | checksum dos bytes `00` a `1F`, chave `0x2BC1`; com a chave `0x5A18`; com `FF` a mais e a chave `0x2BC1` | `0x5FBB77C1`, `0x21ABEBAA` e `0x5FBB77C1` | calculado; bate com a central |
 | checksum de nenhum byte, chave `0x7F1D` | `0x00FE3A00` (a chave × 512, a regra nossa da spec) | calculado pela descrição |
 | BUX de `00 01 02 03 04`, contínua; e de `00 01 02 03` e `04`, em dois registros | `FC CE A9 FF CB`; `FC CE A9 FF` e `F8` | calculado; bate com a central |
-| os tamanhos do `Mix` (quantidades `80,1,1,1,2,2,1,1,4,1,1,1,2,1`), do `pet` (A = 50, N = 6), do `movereq` (50), do `.cws` (10 pontos), do minimapa e do `Skill` | 65.000; 2.512; 4.204; 288; 11.649; 57.204 e 70.204 | calculado; bate com os tamanhos da spec e do achado |
+| os tamanhos do `Mix` (quantidades `80,1,1,1,2,2,1,1,4,1,1,1,2,1`), do `pet` (A = 50, N = 6), do `movereq` (50 lugares), do `.cws` (10 pontos), do minimapa e do `Skill` | 65.000; 2.512; 4.204; 288; 11.649; 57.204 e 70.204 | calculado; bate com os tamanhos da spec e do achado |
 
 ### Comportamento: a comparação dos áudios com a cópia da central
 

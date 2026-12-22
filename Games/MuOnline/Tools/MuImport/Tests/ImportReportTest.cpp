@@ -520,7 +520,7 @@ constexpr std::string_view kChecksumDifference =
     "the checksum stored in the 4 last bytes is 0x00000000, and the one computed with the key 0xA2F1 is "
     "0x659DDA96";
 constexpr std::string_view kNegativeDifference =
-    "the header has n = -1, and the profile movereq has no negative count, so its size is not checked";
+    "the header has n = -1, and the profile movereq has the counts from 0 to 50";
 
 // The 14 counts of the Mix of the plan, whose sum is 99.
 [[nodiscard]] std::vector<TableQuantity> PlanMixCounts() {
@@ -620,7 +620,7 @@ constexpr std::string_view kNegativeDifference =
                    .computedChecksum = 0x659DDA96U,
                    .warnings = {std::string(kChecksumDifference)}}},
         {.entry = 7,
-         .check = {.size = 4,
+         .check = {.size = 4'204,
                    .quantities = {{.name = "n", .value = -1}},
                    .records = std::nullopt,
                    .recordSize = std::nullopt,
@@ -667,8 +667,8 @@ constexpr std::string_view kTablesFound =
     "  Skill, Eng: Local/Eng/Skill_Eng.bmd, 70204 bytes, records of 108 bytes, the stored checksum "
     "0x0BADF00D, "
     "the computed checksum 0x0BADF00D, the same as its profile\n"
-    "  movereq, Spn: Local/Spn/movereq_Spn.bmd, 4 bytes, n = -1, 1 difference:\n"
-    "    the header has n = -1, and the profile movereq has no negative count, so its size is not checked\n"
+    "  movereq, Spn: Local/Spn/movereq_Spn.bmd, 4204 bytes, n = -1, 1 difference:\n"
+    "    the header has n = -1, and the profile movereq has the counts from 0 to 50\n"
     "  Minimap, Eng: Local/Eng/Minimap/Minimap_World10_Eng.bmd, 11649 bytes, the stored checksum 0x0000002A, "
     "the "
     "computed checksum 0x0000002A, the same as its profile\n"
@@ -718,9 +718,8 @@ TEST_CASE("[0007-CA-08] the whole report shows each table by profile and languag
         "  Local/Por/ItemSetOption_Por.bmd: warning: the checksum stored in the 4 last bytes is 0x00000000, "
         "and "
         "the one computed with the key 0xA2F1 is 0x659DDA96\n"
-        "  Local/Spn/movereq_Spn.bmd: warning: the header has n = -1, and the profile movereq has no "
-        "negative "
-        "count, so its size is not checked\n"
+        "  Local/Spn/movereq_Spn.bmd: warning: the header has n = -1, and the profile movereq has the "
+        "counts from 0 to 50\n"
         "  Local/pet.bmd: failed: the file cannot be read\n"
         "Files not opened, by extension:\n"
         "  none\n"

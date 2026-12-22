@@ -10,7 +10,7 @@
 // "Fontes da central usadas"), written here apart from the readers:
 // - the heights: the spec of the heights ("Medições nos arquivos reais") and its finding ("Medições nos 48
 //   arquivos"): the 48 files, the size of each mode, the grids of World11 and of World19, and their headers;
-//   the grids of World73 and of World74, flat too, are the ones the CA-11 of the spec of the slice names;
+//   the four grids with one height, World73 and World74 too, are the ones of "Grades com um valor só";
 // - the data tables: the finding of the tables (2.1 and 2.2, 4.1 and 4.2): each of the 96 .bmd and the .cws
 //   with a profile, with its size, its quantities, its checksum and its SHA-256, where the finding gives
 //   them; and the files without a profile. The spec of the models counts 156 .bmd that are not models: the 96
@@ -365,9 +365,15 @@ constexpr std::array<RealTable, 37> kTables{{
     {.path = "local/eng/movereq_eng.bmd",
      .size = 4'204,
      .sha256 = "bbd2c2ec01842f9b296fe21ca0f8d4e815e95ac025277edeec6161afbe74c81c",
-     .records = 50},
-    {.path = "local/por/movereq_por.bmd", .size = 4'204, .records = 50},
-    {.path = "local/spn/movereq_spn.bmd", .size = 4'204, .records = 50},
+     .records = 37},
+    {.path = "local/por/movereq_por.bmd",
+     .size = 4'204,
+     .sha256 = "4d513f2d4fbe25b6ca55d7247bfb75efececbb2882b5678c969bfe91989cafbc",
+     .records = 37},
+    {.path = "local/spn/movereq_spn.bmd",
+     .size = 4'204,
+     .sha256 = "40b0719631ed395e48619dc0dca5616e22510a6ac76a07edc57f6db5163d1085",
+     .records = 37},
     {.path = "local/eng/jewelofharmonyoption_eng.bmd",
      .size = 5'400,
      .sha256 = "8994bfd95e724d4a066fbdedc3f34dc03baa6ed3fb37f10e69c31f81f791e913"},
@@ -511,13 +517,13 @@ TEST_CASE("[0007-CA-11] the quantities of the headers of the real tables are the
         return;
     }
     using Values = std::vector<std::int64_t>;
-    // The finding, 4.2, and the sizes of 2.1 for the movereq of Por and of Spn. The pet has A = 50 and N = 6.
+    // The finding, 4.2. The pet has A = 50 and N = 6, and the movereq uses 37 of its 50 places.
     const std::map<std::string, Values, std::less<>> expected{
         {"local/mix.bmd", Values{80, 1, 1, 1, 2, 2, 1, 1, 4, 1, 1, 1, 2, 1}},
         {"local/pet.bmd", Values{50, 6}},
-        {"local/eng/movereq_eng.bmd", Values{50}},
-        {"local/por/movereq_por.bmd", Values{50}},
-        {"local/spn/movereq_spn.bmd", Values{50}},
+        {"local/eng/movereq_eng.bmd", Values{37}},
+        {"local/por/movereq_por.bmd", Values{37}},
+        {"local/spn/movereq_spn.bmd", Values{37}},
         {"world74/cwscript74.cws", Values{10}},
     };
     std::map<std::string, Values, std::less<>> found;

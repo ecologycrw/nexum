@@ -44,7 +44,7 @@ struct TableCheck {
     // In a profile with quantities, the records or the texts of the file: the ones that its header tells,
     // when the count is not negative (in the Mix, the sum of its counts that are not negative); in the
     // QuestWords and in the ServerList, which have no header, the whole texts or groups before the end of the
-    // file or before the first difference. Nothing in a profile of fixed size.
+    // file or before the first difference. Nothing in a profile without quantities.
     std::optional<std::uint64_t> records;
     // In a profile whose records have two sizes (Skill and Item), the size of the records that the size of
     // the file tells; nothing in another profile, and when the file has none of the sizes of the profile.
@@ -68,8 +68,9 @@ struct TableCheck {
 //   the sum of the counts that are not negative; a count above 1000 is a difference;
 // - pet: a header of 12 bytes in clear (a version, then A and N, i32), N records of 16 + 8 × A bytes and the
 //   checksum, which covers the records; a negative A or N is a difference;
-// - movereq and MonsterSkill: a count (i32) in clear and records of 84 and of 48 bytes; a negative count is a
-//   difference;
+// - movereq: a count (i32) in clear and 50 places for records of 84 bytes, so always 4,204 bytes; the count
+//   says how many places, from the first one, are records, and one out of 0 to 50 is a difference;
+// - MonsterSkill: a count (i32) in clear and records of 48 bytes; a negative count is a difference;
 // - CWScript: the signature 43 57 53 00, a count (u32) and records of 28 bytes, all in clear;
 // - BuffEffect: a count (u32) in clear, records of 158 bytes and the checksum, which covers the records;
 // - Text: the mark 47 54, a count of texts (u32) and each text after its key and its size (u32), in clear,

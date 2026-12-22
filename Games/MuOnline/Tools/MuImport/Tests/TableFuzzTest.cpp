@@ -3,10 +3,11 @@
 // warnings, never a crash. The check keeps its promises: the size of the file; the quantities that the header
 // of the profile keeps, at their places; the records that they tell; the size of the records only in the
 // profiles with two of them; the stored checksum, from the 4 last bytes, and a warning exactly when it is not
-// the computed one; and at most the warnings that the profile can give, each with its text. A file the same
-// as its profile is no longer the same with one byte more at its end, or without its last byte. Some seeds
-// hold the largest counts of a header (2,147,483,647 and 4,294,967,295), which libFuzzer, with its limit of
-// memory, turns into a failure of a check that asks memory for them.
+// the computed one; the size and the counts of the movereq; and at most the warnings that the profile can
+// give, each with its text. A file the same as its profile is no longer the same with one byte more at its
+// end, or without its last byte. Some seeds hold the largest counts of a header (2,147,483,647 and
+// 4,294,967,295), which libFuzzer, with its limit of memory, turns into a failure of a check that asks memory
+// for them.
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -94,6 +95,9 @@ struct CountHeader {
 constexpr CountHeader kMoveReqHeader{.size = 4, .countAt = 0, .signedCount = true, .name = "n"};
 constexpr CountHeader kMonsterSkillHeader{.size = 4, .countAt = 0, .signedCount = true, .name = "N"};
 constexpr CountHeader kBuffEffectHeader{.size = 4, .countAt = 0, .signedCount = false, .name = "N"};
+// The movereq has always the same size, with places for 50 records, and its count says how many are used.
+constexpr std::uint64_t kMoveReqSize = 4 + (std::uint64_t{50} * 84);
+constexpr std::int64_t kMoveReqPlaces = 50;
 // After the signature 43 57 53 00.
 constexpr CountHeader kCwScriptHeader{.size = 8, .countAt = 4, .signedCount = false, .name = "n"};
 // After the mark 47 54.
@@ -117,13 +121,15 @@ constexpr std::uint64_t kSmallestQuestWordsText = 6;
 constexpr std::uint64_t kSmallestServerListGroup = 53;
 
 // The most warnings a check gives: in the Mix, one for each count above its limit and one for the size; in
-// the CWScript and in the Text, one for the bytes that start the file and one more; one in another profile.
+// the CWScript and in the Text, one for the bytes that start the file and one more; in the movereq, one for
+// the count and one for the size; one in another profile.
 [[nodiscard]] std::size_t MostWarnings(TableProfile profile) noexcept {
     switch (profile) {
     case TableProfile::Mix:
         return kMixCounts + 1;
     case TableProfile::CwScript:
     case TableProfile::Text:
+    case TableProfile::MoveReq:
         return 2;
     default:
         return 1;
@@ -261,6 +267,16 @@ void RequireRecordSize(const TableCheck& check, TableProfile profile) {
     }
 }
 
+// The movereq: a file is the same as its profile exactly when it has 4,204 bytes and a count from 0 to 50.
+void RequireMoveReq(const TableCheck& check, TableProfile profile) {
+    if (profile != TableProfile::MoveReq) {
+        return;
+    }
+    const bool countInPlaces = !check.quantities.empty() && check.quantities.front().value >= 0 &&
+                               check.quantities.front().value <= kMoveReqPlaces;
+    Require(check.warnings.empty() == (check.size == kMoveReqSize && countInPlaces));
+}
+
 // A file the same as its profile is no longer the same with one byte more at its end, or without its last
 // byte: the check is stricter than the original game.
 void RequireStrictSize(std::span<const std::byte> file, TableProfile profile) {
@@ -279,6 +295,7 @@ void CheckProfile(std::span<const std::byte> file, TableProfile profile) {
     RequireRecords(check, profile);
     RequireChecksums(file, check, profile);
     RequireRecordSize(check, profile);
+    RequireMoveReq(check, profile);
     Require(check.warnings.size() <= MostWarnings(profile));
     Require(std::ranges::none_of(check.warnings, [](const auto& warning) { return warning.empty(); }));
     if (check.warnings.empty()) {

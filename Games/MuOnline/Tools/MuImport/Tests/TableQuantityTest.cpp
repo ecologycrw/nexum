@@ -146,6 +146,9 @@ constexpr std::array<std::int32_t, 14> kPlanMixCounts{80, 1, 1, 1, 2, 2, 1, 1, 4
     return file;
 }
 
+// The bytes of the 50 places for records of the movereq, whatever its count.
+constexpr std::size_t kMoveReqPlaces = std::size_t{50} * 84;
+
 [[nodiscard]] Bytes MoveReqFile(std::int32_t count, std::size_t recordBytes) {
     return CountedFile({}, static_cast<std::uint32_t>(count), recordBytes);
 }
@@ -270,10 +273,23 @@ TEST_CASE(
          {{.name = "A", .value = 0}, {.name = "N", .value = 0}},
          0x00FE3A00U},
         {TableProfile::MoveReq,
-         MoveReqFile(50, std::size_t{50} * 84),
+         MoveReqFile(50, kMoveReqPlaces),
          4'204,
          50,
          {{.name = "n", .value = 50}},
+         std::nullopt},
+        // The count of the files that the knowledge center measured: 13 of the 50 places are not used.
+        {TableProfile::MoveReq,
+         MoveReqFile(37, kMoveReqPlaces),
+         4'204,
+         37,
+         {{.name = "n", .value = 37}},
+         std::nullopt},
+        {TableProfile::MoveReq,
+         MoveReqFile(0, kMoveReqPlaces),
+         4'204,
+         0,
+         {{.name = "n", .value = 0}},
          std::nullopt},
         {TableProfile::CwScript,
          CwScriptFile(10, std::size_t{10} * 28),
@@ -370,8 +386,6 @@ TEST_CASE(
     CHECK_FALSE(petCheck.storedChecksum.has_value());
     CHECK_FALSE(petCheck.computedChecksum.has_value());
 
-    CHECK(WarningsOf(MoveReqFile(50, std::size_t{50} * 84 - 1), TableProfile::MoveReq) ==
-          "the file has 4203 bytes, and the profile movereq, with the counts of its header, has 4204\n");
     CHECK(WarningsOf(CwScriptFile(10, std::size_t{10} * 28 + 1), TableProfile::CwScript) ==
           "the file has 289 bytes, and the profile CWScript, with the counts of its header, has 288\n");
     Bytes buffEffect = BuffEffect(kBuffEffectChecksum);
@@ -384,7 +398,7 @@ TEST_CASE(
           "the file has 2740 bytes, and the profile MonsterSkill, with the counts of its header, has 2692\n");
 }
 
-TEST_CASE("[0007-CA-07] a negative count of the pet, the movereq or the MonsterSkill gives a warning") {
+TEST_CASE("[0007-CA-07] a negative count of the pet or of the MonsterSkill gives a warning") {
     const TableCheck placesBelow =
         CheckTable(PetFile(-1, 6, std::size_t{6} * 416, kPlanPetChecksum), TableProfile::Pet);
     CHECK(Lines(placesBelow.warnings) ==
@@ -406,21 +420,50 @@ TEST_CASE("[0007-CA-07] a negative count of the pet, the movereq or the MonsterS
           "its "
           "size and its checksum are not checked\n");
 
-    const TableCheck moveReq = CheckTable(MoveReqFile(-1, std::size_t{50} * 84), TableProfile::MoveReq);
-    CHECK(
-        Lines(moveReq.warnings) ==
-        "the header has n = -1, and the profile movereq has no negative count, so its size is not checked\n");
-    CHECK_FALSE(moveReq.records.has_value());
-    CHECK(moveReq.quantities == Quantities{{.name = "n", .value = -1}});
-
     CHECK(WarningsOf(MonsterSkillFile(-56, std::size_t{56} * 48), TableProfile::MonsterSkill) ==
           "the header has N = -56, and the profile MonsterSkill has no negative count, so its size is not "
           "checked\n");
 }
 
-TEST_CASE("[0007-CA-07] the largest counts are compared with the size of the file in 64 bits") {
+TEST_CASE("[0007-CA-07] the movereq has always 4204 bytes, whatever its count") {
+    CHECK(WarningsOf(MoveReqFile(50, kMoveReqPlaces - 1), TableProfile::MoveReq) ==
+          "the file has 4203 bytes, and the profile movereq has 4204\n");
+    CHECK(WarningsOf(MoveReqFile(50, kMoveReqPlaces + 1), TableProfile::MoveReq) ==
+          "the file has 4205 bytes, and the profile movereq has 4204\n");
+    // Without the places that are not used, the original game reads the same records, and the size is not the
+    // one of the profile.
+    const TableCheck onlyRecords = CheckTable(MoveReqFile(37, std::size_t{37} * 84), TableProfile::MoveReq);
+    CHECK(Lines(onlyRecords.warnings) == "the file has 3112 bytes, and the profile movereq has 4204\n");
+    CHECK(onlyRecords.records == 37U);
+}
+
+TEST_CASE(
+    "[0007-CA-07] a count of the movereq out of 0 to 50 gives a warning, and the size is still checked") {
+    const TableCheck above = CheckTable(MoveReqFile(51, kMoveReqPlaces), TableProfile::MoveReq);
+    CHECK(Lines(above.warnings) ==
+          "the header has n = 51, and the profile movereq has the counts from 0 to 50\n");
+    CHECK(above.records == 51U);
+    CHECK(above.quantities == Quantities{{.name = "n", .value = 51}});
+
+    const TableCheck below = CheckTable(MoveReqFile(-1, kMoveReqPlaces), TableProfile::MoveReq);
+    CHECK(Lines(below.warnings) ==
+          "the header has n = -1, and the profile movereq has the counts from 0 to 50\n");
+    CHECK_FALSE(below.records.has_value());
+    CHECK(below.quantities == Quantities{{.name = "n", .value = -1}});
+
+    // A file long enough for its 51 records is not the one of the profile either.
+    CHECK(WarningsOf(MoveReqFile(51, std::size_t{51} * 84), TableProfile::MoveReq) ==
+          "the header has n = 51, and the profile movereq has the counts from 0 to 50\n"
+          "the file has 4288 bytes, and the profile movereq has 4204\n");
     CHECK(WarningsOf(MoveReqFile(kLargestI32, 0), TableProfile::MoveReq) ==
-          "the file has 4 bytes, and the profile movereq, with the counts of its header, has 180388626352\n");
+          "the header has n = 2147483647, and the profile movereq has the counts from 0 to 50\n"
+          "the file has 4 bytes, and the profile movereq has 4204\n");
+    CHECK(WarningsOf(MoveReqFile(kSmallestI32, 0), TableProfile::MoveReq) ==
+          "the header has n = -2147483648, and the profile movereq has the counts from 0 to 50\n"
+          "the file has 4 bytes, and the profile movereq has 4204\n");
+}
+
+TEST_CASE("[0007-CA-07] the largest counts are compared with the size of the file in 64 bits") {
     CHECK(WarningsOf(MonsterSkillFile(kLargestI32, 0), TableProfile::MonsterSkill) ==
           "the file has 4 bytes, and the profile MonsterSkill, with the counts of its header, has "
           "103079215060\n");
