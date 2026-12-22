@@ -1,0 +1,21 @@
+# The request for the hour of fuzzing: each target below runs for one hour in .github/workflows/fuzz-hour.yml.
+#
+# One target per line, with the name given to nexum_add_fuzz_target (cmake/NexumFuzzing.cmake). A line that starts
+# with "#" is a comment. Pushing a change of this file to a fatia/** branch starts a run with the targets listed in it,
+# so to ask again for only some of them, leave only those here and say why below.
+#
+# Why this request: the 13 targets of M1, before the milestone closes (CA-13 of slice 7).
+
+nexum_assets_model
+nexum_assets_texture
+nexum_assets_cache_index
+nexum_assets_height_field
+muimport_model
+muimport_ozj
+muimport_ozt
+muimport_ozb
+muimport_tables
+muimport_audio
+nexum_authoring_layout
+nexum_core_json
+muonline_characters_data
