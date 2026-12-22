@@ -26,7 +26,8 @@
 # of the search; the first page and the first packet of an Ogg; the kinds that are not known and each header that is
 # cut; and the audio files in the check and the import, each one checked in the index with the code of its kind and the
 # numbers of its header, the warning of a content that is not the one of its extension, and the hash of each folder
-# with audio files, with the folder of the plan.
+# with audio files, with the folder of the plan; and the part of the audio files in the summaries and in the written
+# report, by kind, by channels and by sample rate, with their warnings, which do not change the exit code.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp

@@ -2,9 +2,12 @@
 // and the whole report of the import, with each outcome by extension, the files kept, the counts of the
 // models, each refusal, failure and warning with its file, those of the kept files included, the files not
 // opened, the entries not followed and the results removed; the part of the heights of the maps (CA-06 of
-// slice 7), by mode, with the kept and the failed ones, their bits per cell and their warnings; and the part
-// of the data tables (CA-08 of slice 7), with each table by profile and language, the numbers of its check
-// and its differences, the profiles and languages without a file and the files without a profile.
+// slice 7), by mode, with the kept and the failed ones, their bits per cell and their warnings; the part of
+// the data tables (CA-08 of slice 7), with each table by profile and language, the numbers of its check and
+// its differences, the profiles and languages without a file and the files without a profile; and the part of
+// the audio files (CA-09 of slice 7), by kind, by channels and by sample rate, with their warnings and the
+// hash of each folder.
+#include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <string>
@@ -20,6 +23,7 @@
 #include "MuImport/Formats/Table/TableCheck.hpp"
 #include "MuImport/Report/ImportReport.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
+#include "Nexum/Core/Sha256.hpp"
 
 namespace {
 
@@ -187,6 +191,46 @@ constexpr std::string_view kNoHeightsChecked = "The heights of the maps, by mode
     return text;
 }
 
+// The part of the audio files of an installation without them, the same in the summaries and in the whole
+// report.
+constexpr std::string_view kNoAudio = "The audio files, by kind:\n"
+                                      "  WAV of PCM: 0 files\n"
+                                      "  WAV of ADPCM: 0 files\n"
+                                      "  another WAV: 0 files\n"
+                                      "  MP3: 0 files\n"
+                                      "  Ogg Vorbis: 0 files\n"
+                                      "  another Ogg: 0 files\n"
+                                      "  not known: 0 files\n"
+                                      "  in all: 0 checked, 0 failed\n"
+                                      "The audio files, by channels:\n"
+                                      "  none\n"
+                                      "The audio files, by sample rate:\n"
+                                      "  none\n"
+                                      "The warnings of the audio files, by file:\n"
+                                      "  none\n"
+                                      "The hash of each folder with audio files:\n"
+                                      "  none\n";
+
+// The part of the audio files of CheckOfEveryOutcome, whose sound has no kind and no number in the index.
+constexpr std::string_view kSoundWithoutKind =
+    "The audio files, by kind:\n"
+    "  WAV of PCM: 0 files\n"
+    "  WAV of ADPCM: 0 files\n"
+    "  another WAV: 0 files\n"
+    "  MP3: 0 files\n"
+    "  Ogg Vorbis: 0 files\n"
+    "  another Ogg: 0 files\n"
+    "  not known: 0 files\n"
+    "  in all: 0 checked, 0 failed, 1 without a kind in the index\n"
+    "The audio files, by channels:\n"
+    "  not known: 1 file\n"
+    "The audio files, by sample rate:\n"
+    "  not known: 1 file\n"
+    "The warnings of the audio files, by file:\n"
+    "  none\n"
+    "The hash of each folder with audio files:\n"
+    "  none\n";
+
 TEST_CASE(
     "[0003-CA-12] the whole report of an import shows each outcome, count and message, those of the kept "
     "files included") {
@@ -214,6 +258,7 @@ TEST_CASE(
         "  models/old/gone.nxmodel\n",
         kNoHeightsImported,
         NoTables({"Monster/Table.BMD"}, true),
+        kSoundWithoutKind,
         "The cache has 1572864 bytes (1.5 MiB).\n",
     });
     CHECK(muimport::report::ImportReport(ImportOfEveryOutcome()) == expected);
@@ -230,6 +275,7 @@ TEST_CASE("[0003-CA-12] the summary of an import shows the outcomes, the kept fi
         "Warnings: 3, in 3 files. The whole report lists them.\n",
         kNoHeightsImported,
         NoTables({"Monster/Table.BMD"}, false),
+        kSoundWithoutKind,
         "The cache has 1572864 bytes (1.5 MiB).\n",
     });
     CHECK(muimport::report::ImportSummary(ImportOfEveryOutcome()) == expected);
@@ -245,6 +291,7 @@ TEST_CASE("[0003-CA-12] the summary of a check shows the same, without kept file
         "Warnings: 3, in 3 files.\n",
         kNoHeightsChecked,
         NoTables({"Monster/Table.BMD"}, false),
+        kSoundWithoutKind,
         "The cache would have 1572864 bytes (1.5 MiB). Nothing was written.\n",
     });
     CHECK(muimport::report::CheckSummary(CheckOfEveryOutcome()) == expected);
@@ -273,7 +320,7 @@ TEST_CASE("[0003-CA-12] the report of an import without files says none in each 
                 "  none\n"
                 "Results of the previous import removed:\n"
                 "  none\n",
-                kNoHeightsImported, NoTables({}, true), "The cache has 0 bytes (0.0 MiB).\n"})));
+                kNoHeightsImported, NoTables({}, true), kNoAudio, "The cache has 0 bytes (0.0 MiB).\n"})));
     CHECK(muimport::report::CheckSummary(InstallationCheck{}).find("Refused and failed files:\n  none\n") !=
           std::string::npos);
 }
@@ -327,32 +374,34 @@ TEST_CASE("[0003-CA-12] the size of the cache shows its bytes and its MiB, with 
     return imported;
 }
 
-// The counts of the models of ImportOfHeights: the model has the count named "bits", and the heights are not
-// among them.
-constexpr std::string_view kCountsWithoutHeights =
-    "The counts of the models:\n"
-    "  models of version 0x0A: 0, in 0 files\n"
-    "  models of version 0x0C: 0, in 0 files\n"
-    "  meshes: 1, in 1 file\n"
-    "  meshes with the prefix hid: 0, in 0 files\n"
-    "  meshes marked R, or named mu_rgb_lights.jpg: 0, in 0 files\n"
-    "  meshes named mu_rgb_lights.jpg: 0, in 0 files\n"
-    "  meshes marked H: 0, in 0 files\n"
-    "  meshes marked N: 0, in 0 files\n"
-    "  meshes marked S: 0, in 0 files\n"
-    "  meshes marked DC: 0, in 0 files\n"
-    "  meshes marked DT: 0, in 0 files\n"
-    "  triangles, the discarded ones included: 0, in 0 files\n"
-    "  triangles discarded: 0, in 0 files\n"
-    "  corners whose vertex and normal have different bones: 0, in "
-    "0 files\n"
-    "  corners with an approximate normal: 0, in 0 files\n"
-    "  roots after the first: 0, in 0 files\n"
-    "  empty bones: 0, in 0 files\n"
-    "  bones with an empty parent: 0, in 0 files\n"
-    "  bones before their parent: 0, in 0 files\n"
-    "  bytes after the last bone: 0, in 0 files\n"
-    "  bits: 3, in 1 file\n";
+// The counts of the models of an installation whose only model has only the count of its mesh. The counts
+// with another name come after them.
+constexpr std::string_view kCountsOfOneMesh = "The counts of the models:\n"
+                                              "  models of version 0x0A: 0, in 0 files\n"
+                                              "  models of version 0x0C: 0, in 0 files\n"
+                                              "  meshes: 1, in 1 file\n"
+                                              "  meshes with the prefix hid: 0, in 0 files\n"
+                                              "  meshes marked R, or named mu_rgb_lights.jpg: 0, in 0 files\n"
+                                              "  meshes named mu_rgb_lights.jpg: 0, in 0 files\n"
+                                              "  meshes marked H: 0, in 0 files\n"
+                                              "  meshes marked N: 0, in 0 files\n"
+                                              "  meshes marked S: 0, in 0 files\n"
+                                              "  meshes marked DC: 0, in 0 files\n"
+                                              "  meshes marked DT: 0, in 0 files\n"
+                                              "  triangles, the discarded ones included: 0, in 0 files\n"
+                                              "  triangles discarded: 0, in 0 files\n"
+                                              "  corners whose vertex and normal have different bones: 0, in "
+                                              "0 files\n"
+                                              "  corners with an approximate normal: 0, in 0 files\n"
+                                              "  roots after the first: 0, in 0 files\n"
+                                              "  empty bones: 0, in 0 files\n"
+                                              "  bones with an empty parent: 0, in 0 files\n"
+                                              "  bones before their parent: 0, in 0 files\n"
+                                              "  bytes after the last bone: 0, in 0 files\n";
+
+// The other count of the models of ImportOfHeights: the model has the count named "bits", and the heights are
+// not among them.
+constexpr std::string_view kModelCountNamedBits = "  bits: 3, in 1 file\n";
 
 // The bits per cell and the warnings of the heights of ImportOfHeights, which the check and the import show
 // alike.
@@ -399,7 +448,8 @@ TEST_CASE(
         "  converted in this import: 3\n"
         "  kept from the previous import, without converting them again: 4\n"
         "  results of the previous import removed: 0\n",
-        kCountsWithoutHeights,
+        kCountsOfOneMesh,
+        kModelCountNamedBits,
         "Warnings: 4, in 3 files.\n"
         "Refusals, failures and warnings, by file:\n"
         "  World1/TerrainHeight.OZB: warning: the header is not the one of a BMP\n"
@@ -417,6 +467,7 @@ TEST_CASE(
         kHeightsImported,
         kHeightBitsAndWarnings,
         NoTables({}, true),
+        kNoAudio,
         "The cache has 1048576 bytes (1.0 MiB).\n",
     });
     CHECK(muimport::report::ImportReport(ImportOfHeights()) == expected);
@@ -431,12 +482,14 @@ TEST_CASE("[0007-CA-06] the summary of an import shows the part of the heights, 
         "  converted in this import: 3\n"
         "  kept from the previous import, without converting them again: 4\n"
         "  results of the previous import removed: 0\n",
-        kCountsWithoutHeights,
+        kCountsOfOneMesh,
+        kModelCountNamedBits,
         kHeightsEnded,
         "Warnings: 4, in 3 files. The whole report lists them.\n",
         kHeightsImported,
         kHeightBitsAndWarnings,
         NoTables({}, false),
+        kNoAudio,
         "The cache has 1048576 bytes (1.0 MiB).\n",
     });
     CHECK(muimport::report::ImportSummary(imported) == summary);
@@ -444,7 +497,8 @@ TEST_CASE("[0007-CA-06] the summary of an import shows the part of the heights, 
     const std::string checked = Joined({
         "muimport check: 8 files opened, 1 not opened, 0 links and other entries not followed\n",
         kHeightsOutcomes,
-        kCountsWithoutHeights,
+        kCountsOfOneMesh,
+        kModelCountNamedBits,
         kHeightsEnded,
         "Warnings: 4, in 3 files.\n"
         "The heights of the maps, by mode:\n"
@@ -454,6 +508,7 @@ TEST_CASE("[0007-CA-06] the summary of an import shows the part of the heights, 
         "  in all: 4 converted, 2 failed, 1 with another outcome\n",
         kHeightBitsAndWarnings,
         NoTables({}, false),
+        kNoAudio,
         "The cache would have 1048576 bytes (1.0 MiB). Nothing was written.\n",
     });
     CHECK(muimport::report::CheckSummary(imported.check) == checked);
@@ -652,30 +707,10 @@ TEST_CASE("[0007-CA-08] the whole report shows each table by profile and languag
         "failed\n"
         "  converted in this import: 1\n"
         "  kept from the previous import, without converting them again: 3\n"
-        "  results of the previous import removed: 0\n"
+        "  results of the previous import removed: 0\n",
         // Only the model has counts among the counts of the models, the one named as a count of the tables
         // included.
-        "The counts of the models:\n"
-        "  models of version 0x0A: 0, in 0 files\n"
-        "  models of version 0x0C: 0, in 0 files\n"
-        "  meshes: 1, in 1 file\n"
-        "  meshes with the prefix hid: 0, in 0 files\n"
-        "  meshes marked R, or named mu_rgb_lights.jpg: 0, in 0 files\n"
-        "  meshes named mu_rgb_lights.jpg: 0, in 0 files\n"
-        "  meshes marked H: 0, in 0 files\n"
-        "  meshes marked N: 0, in 0 files\n"
-        "  meshes marked S: 0, in 0 files\n"
-        "  meshes marked DC: 0, in 0 files\n"
-        "  meshes marked DT: 0, in 0 files\n"
-        "  triangles, the discarded ones included: 0, in 0 files\n"
-        "  triangles discarded: 0, in 0 files\n"
-        "  corners whose vertex and normal have different bones: 0, in 0 files\n"
-        "  corners with an approximate normal: 0, in 0 files\n"
-        "  roots after the first: 0, in 0 files\n"
-        "  empty bones: 0, in 0 files\n"
-        "  bones with an empty parent: 0, in 0 files\n"
-        "  bones before their parent: 0, in 0 files\n"
-        "  bytes after the last bone: 0, in 0 files\n"
+        kCountsOfOneMesh,
         "  checksum: 3, in 1 file\n"
         "Warnings: 3, in 3 files.\n"
         "Refusals, failures and warnings, by file:\n"
@@ -698,7 +733,8 @@ TEST_CASE("[0007-CA-08] the whole report shows each table by profile and languag
         MissingOfTables(true),
         "The .bmd and .cws without a profile, the models aside: 2\n"
         "  Monster/Table.BMD\n"
-        "  World78/CWScript78.cws\n"
+        "  World78/CWScript78.cws\n",
+        kNoAudio,
         "The cache has 1048576 bytes (1.0 MiB).\n",
     });
     CHECK(muimport::report::ImportReport(ImportOfTables()) == expected);
@@ -708,10 +744,10 @@ TEST_CASE("[0007-CA-08] the summaries of an import and of a check show the count
           "without its lists") {
     const InstallationImport imported = ImportOfTables();
     const std::string summary = muimport::report::ImportSummary(imported);
-    CHECK(summary.find(Joined({" The whole report lists them.\n", kNoHeightsImported, TableTitles(),
+    CHECK(summary.find(Joined({" The whole report lists them.\n", kNoHeightsImported, TableTitles(), kNoAudio,
                                "The cache has 1048576 bytes (1.0 MiB).\n"})) != std::string::npos);
     const std::string checked = muimport::report::CheckSummary(imported.check);
-    CHECK(checked.find(Joined({"Warnings: 3, in 3 files.\n", kNoHeightsChecked, TableTitles(),
+    CHECK(checked.find(Joined({"Warnings: 3, in 3 files.\n", kNoHeightsChecked, TableTitles(), kNoAudio,
                                "The cache would have 1048576 bytes (1.0 MiB). Nothing was written.\n"})) !=
           std::string::npos);
     for (const std::string& text : {summary, checked}) {
@@ -731,6 +767,214 @@ TEST_CASE("[0007-CA-08] a profile and language without a file lists the path of 
     CHECK(report.find("The profiles and languages without a file, the minimaps aside: 60\n" + lines +
                       "The .bmd and .cws without a profile, the models aside: 0\n") != std::string::npos);
     CHECK(report.find("Minimap") == std::string::npos);
+}
+
+// The counts of a WAV, as the index keeps them.
+[[nodiscard]] std::vector<CacheCount> WavCounts(std::uint64_t kind, std::uint64_t bits,
+                                                std::uint64_t channels, std::uint64_t format,
+                                                std::uint64_t sampleRate) {
+    return {{.name = "audio kind", .value = kind},
+            {.name = "bits per sample", .value = bits},
+            {.name = "channels", .value = channels},
+            {.name = "format of the WAV", .value = format},
+            {.name = "samples per second", .value = sampleRate}};
+}
+
+// The counts of an MP3.
+[[nodiscard]] std::vector<CacheCount> Mp3Counts(std::uint64_t version, std::uint64_t layer,
+                                                std::uint64_t channels, std::uint64_t sampleRate) {
+    return {{.name = "audio kind", .value = 4},
+            {.name = "channels", .value = channels},
+            {.name = "layer of the MPEG audio", .value = layer},
+            {.name = "samples per second", .value = sampleRate},
+            {.name = "version of the MPEG audio", .value = version}};
+}
+
+[[nodiscard]] CacheEntry Audio(std::string source, std::vector<CacheCount> counts,
+                               std::vector<std::string> messages) {
+    return Entry(std::move(source), CacheOutcome::Checked, std::move(counts), std::move(messages));
+}
+
+// A SHA-256 whose bytes are all `value`, for the hash of a folder.
+[[nodiscard]] nexum::core::Sha256Digest DigestOf(std::uint8_t value) {
+    nexum::core::Sha256Digest digest;
+    digest.bytes.fill(std::byte{value});
+    return digest;
+}
+
+// An import with the audio files of each case, in the order of the listing. In the folder Effects: a WAV with
+// its header cut before its numbers; a WAV of PCM of 8 bits kept from the previous import; a WAV of ADPCM; a
+// WAV of PCM in a .ogg; a WAV of another format, of 1 bit; and one that was not read, so the folder has no
+// hash. Then, an MP3 right in the data folder; a model with a count named as a count of the audio files,
+// which a previous index kept; in the folder Music, two more MP3, one of the layer 2 and one of MPEG-2, kept;
+// an audio file kept from a previous index with a code that is not the one of a kind, and with a count that
+// this Nexum does not give; another Ogg and an Ogg Vorbis; and in the folder Sound, a WAV of PCM of 16 bits
+// and a content that is not known.
+[[nodiscard]] InstallationImport ImportOfAudio() {
+    InstallationImport imported;
+    imported.check.entries = {
+        Audio("Effects/Cut.wav", {{.name = "audio kind", .value = 3}}, {"the header is cut"}),
+        Audio("Effects/Eight.wav", WavCounts(1, 8, 1, 1, 22'050), {}),
+        Audio("Effects/Ima.wav", WavCounts(2, 4, 1, 17, 22'050), {}),
+        Audio("Effects/Named.ogg", WavCounts(1, 16, 2, 1, 44'100), {"the content is a WAV"}),
+        Audio("Effects/OneBit.wav", WavCounts(3, 1, 2, 80, 44'100),
+              {"the format is another one", "the reading stops"}),
+        Entry("Effects/Unread.wav", CacheOutcome::Failed, {}, {"the file cannot be read"}),
+        Audio("Login.mp3", Mp3Counts(1, 3, 2, 44'100), {}),
+        Converted("Monster/Synthetic.bmd", CacheResultKind::Model, "models/monster/synthetic.nxmodel",
+                  {{.name = "channels", .value = 3}, {.name = "meshes", .value = 1}}, {}),
+        Audio("Music/Layer.mp3", Mp3Counts(1, 2, 2, 48'000), {}),
+        Audio("Music/Old.mp3", Mp3Counts(2, 3, 1, 22'050), {}),
+        Audio("Music/Older.wav",
+              {{.name = "a count of an older index", .value = 2},
+               {.name = "audio kind", .value = 8},
+               {.name = "channels", .value = 2},
+               {.name = "samples per second", .value = 48'000}},
+              {}),
+        Audio("Music/Opus.ogg", {{.name = "audio kind", .value = 6}}, {"the file is another Ogg"}),
+        Audio("Music/Theme.OGG",
+              {{.name = "audio kind", .value = 5},
+               {.name = "channels", .value = 2},
+               {.name = "samples per second", .value = 44'100}},
+              {}),
+        Audio("Sound/Step.wav", WavCounts(1, 16, 2, 1, 44'100), {}),
+        Audio("Sound/Text.wav", {{.name = "audio kind", .value = 7}}, {"the kind is not known"}),
+    };
+    imported.check.audioFolders = {{.name = "Effects", .hash = std::nullopt},
+                                   {.name = "Music", .hash = DigestOf(0xAB)},
+                                   {.name = "Sound", .hash = DigestOf(0x01)}};
+    imported.check.cacheSize = 1'048'576;
+    imported.kept = {1, 9, 10};
+    return imported;
+}
+
+constexpr std::string_view kAudioOutcomes =
+    "Outcomes, by extension:\n"
+    "  bmd: 1 converted, 0 checked, 0 another content, 0 refused as the original game refuses them, 0 "
+    "failed\n"
+    "  mp3: 0 converted, 3 checked, 0 another content, 0 refused as the original game refuses them, 0 "
+    "failed\n"
+    "  ogg: 0 converted, 3 checked, 0 another content, 0 refused as the original game refuses them, 0 "
+    "failed\n"
+    "  wav: 0 converted, 7 checked, 0 another content, 0 refused as the original game refuses them, 1 "
+    "failed\n"
+    "  in all: 1 converted, 13 checked, 0 another content, 0 refused as the original game refuses them, 1 "
+    "failed\n";
+
+constexpr std::string_view kAudioKept = "  converted in this import: 1\n"
+                                        "  kept from the previous import, without converting them again: 3\n"
+                                        "  results of the previous import removed: 0\n";
+
+// The other counts of the models of ImportOfAudio: the model keeps the one named as a count of the audio
+// files, and only the name that this Nexum does not give stays here from an audio file.
+constexpr std::string_view kCountsWithoutAudio = "  a count of an older index: 2, in 1 file\n"
+                                                 "  channels: 3, in 1 file\n";
+
+// The part of the audio files of ImportOfAudio: each of the 14 files counts once in each list.
+constexpr std::string_view kAudioFound =
+    "The audio files, by kind:\n"
+    "  WAV of PCM: 3 files\n"
+    "    8 bits per sample: 1 file\n"
+    "    16 bits per sample: 2 files\n"
+    "  WAV of ADPCM: 1 file\n"
+    "    4 bits per sample: 1 file\n"
+    "  another WAV: 2 files\n"
+    "    1 bit per sample: 1 file\n"
+    "    not known: 1 file\n"
+    "  MP3: 3 files\n"
+    "    MPEG-1, layer 2: 1 file\n"
+    "    MPEG-1, layer 3: 1 file\n"
+    "    MPEG-2, layer 3: 1 file\n"
+    "  Ogg Vorbis: 1 file\n"
+    "  another Ogg: 1 file\n"
+    "  not known: 1 file\n"
+    "  in all: 12 checked, 1 failed, 1 without a kind in the index\n"
+    "The audio files, by channels:\n"
+    "  1 channel: 3 files\n"
+    "  2 channels: 7 files\n"
+    "  not known: 4 files\n"
+    "The audio files, by sample rate:\n"
+    "  22050 Hz: 3 files\n"
+    "  44100 Hz: 5 files\n"
+    "  48000 Hz: 2 files\n"
+    "  not known: 4 files\n"
+    "The warnings of the audio files, by file:\n"
+    "  Effects/Cut.wav: warning: the header is cut\n"
+    "  Effects/Named.ogg: warning: the content is a WAV\n"
+    "  Effects/OneBit.wav: warning: the format is another one\n"
+    "  Effects/OneBit.wav: warning: the reading stops\n"
+    "  Music/Opus.ogg: warning: the file is another Ogg\n"
+    "  Sound/Text.wav: warning: the kind is not known\n"
+    "The hash of each folder with audio files:\n"
+    "  Effects: none, because an audio file of the folder was not read\n"
+    "  Music: abababababababababababababababababababababababababababababababab\n"
+    "  Sound: 0101010101010101010101010101010101010101010101010101010101010101\n";
+
+TEST_CASE("[0007-CA-09] the whole report shows the audio files by kind, by channels and by sample rate, with "
+          "their warnings and the hash of each folder, and not among the counts of the models") {
+    const std::string expected = Joined({
+        "The report of muimport import, with the conversion version 2\n"
+        "15 files opened, 0 not opened, 0 links and other entries not followed\n",
+        kAudioOutcomes,
+        kAudioKept,
+        kCountsOfOneMesh,
+        kCountsWithoutAudio,
+        "Warnings: 6, in 5 files.\n"
+        "Refusals, failures and warnings, by file:\n"
+        "  Effects/Cut.wav: warning: the header is cut\n"
+        "  Effects/Named.ogg: warning: the content is a WAV\n"
+        "  Effects/OneBit.wav: warning: the format is another one\n"
+        "  Effects/OneBit.wav: warning: the reading stops\n"
+        "  Effects/Unread.wav: failed: the file cannot be read\n"
+        "  Music/Opus.ogg: warning: the file is another Ogg\n"
+        "  Sound/Text.wav: warning: the kind is not known\n"
+        "Files not opened, by extension:\n"
+        "  none\n"
+        "Links and other entries not followed:\n"
+        "  none\n"
+        "Results of the previous import removed:\n"
+        "  none\n",
+        kNoHeightsImported,
+        NoTables({}, true),
+        kAudioFound,
+        "The cache has 1048576 bytes (1.0 MiB).\n",
+    });
+    CHECK(muimport::report::ImportReport(ImportOfAudio()) == expected);
+}
+
+TEST_CASE("[0007-CA-09] the summaries of an import and of a check show the same part of the audio files as "
+          "the whole report") {
+    constexpr std::string_view kAudioEnded = "Refused and failed files:\n"
+                                             "  Effects/Unread.wav: failed: the file cannot be read\n";
+    const InstallationImport imported = ImportOfAudio();
+    const std::string summary = Joined({
+        "muimport import: 15 files opened, 0 not opened, 0 links and other entries not followed\n",
+        kAudioOutcomes,
+        kAudioKept,
+        kCountsOfOneMesh,
+        kCountsWithoutAudio,
+        kAudioEnded,
+        "Warnings: 6, in 5 files. The whole report lists them.\n",
+        kNoHeightsImported,
+        NoTables({}, false),
+        kAudioFound,
+        "The cache has 1048576 bytes (1.0 MiB).\n",
+    });
+    CHECK(muimport::report::ImportSummary(imported) == summary);
+
+    const std::string checked = Joined({
+        "muimport check: 15 files opened, 0 not opened, 0 links and other entries not followed\n",
+        kAudioOutcomes,
+        kCountsOfOneMesh,
+        kCountsWithoutAudio,
+        kAudioEnded,
+        "Warnings: 6, in 5 files.\n",
+        kNoHeightsChecked,
+        NoTables({}, false),
+        kAudioFound,
+        "The cache would have 1048576 bytes (1.0 MiB). Nothing was written.\n",
+    });
+    CHECK(muimport::report::CheckSummary(imported.check) == checked);
 }
 
 } // namespace

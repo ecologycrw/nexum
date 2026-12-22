@@ -30,6 +30,15 @@
 // a profile, by path. The counts that the index keeps of a table are not among the counts of the models. A
 // difference of a table is a warning, never a failure of the command.
 //
+// After the tables comes the part of the audio files (the plan of slice 7, "O relatório", and CA-09), the
+// same in the summaries and in the whole report: how many are of each kind that their content gives, each WAV
+// by its bits per sample and each MP3 by the version and the layer of its MPEG audio; how many were checked
+// and how many failed, so were not read; how many have each number of channels and each sample rate, where a
+// file whose header does not give the number, or that was not read, is not known; each warning, with its
+// file; and the hash of each folder with audio files right below the data folder (AudioFolders.hpp). The
+// counts that the index keeps of an audio file are not among the counts of the models, and the format of a
+// WAV shows only in the warning of another WAV. A warning of an audio file is never a failure of the command.
+//
 // The part of the tables is the one exception to the rule of the kept files: it shows the check of the bytes
 // of each table read in this command (InstallationCheck::tables), a kept one included, because the index
 // keeps only its stored checksum and its records (the choice of the owner in T17 of slice 7). A kept table
