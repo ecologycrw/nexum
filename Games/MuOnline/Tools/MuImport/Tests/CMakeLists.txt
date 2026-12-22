@@ -103,6 +103,17 @@ nexum_add_tests(muimport_allocation_tests
         TgaTextureAllocationTest.cpp
     DEPS muimport_formats nexum_test_allocation_counter)
 
+# CA-11 of slice 7: the real files of the game against the numbers that the knowledge center measured: the 48 heights of
+# the maps, the data tables with and without a profile, and the audio files, with the hash of each of their folders. It
+# runs only on the computer of the developer, with the data folder of the installation in NEXUM_REAL_DATA; without it, as
+# in the verify and in the CI, the program writes that it is skipped, and CTest reports it as skipped, never as passed.
+# It leaves the models and the textures out, whose conversion takes minutes.
+nexum_add_tests(muimport_real_data_tests
+    SOURCES RealDataTest.cpp
+    DEPS muimport_formats muimport_tool Nexum::Assets Nexum::Platform
+    LABELS real-data)
+set_tests_properties(muimport_real_data_tests PROPERTIES SKIP_REGULAR_EXPRESSION "skipped: NEXUM_REAL_DATA")
+
 # CA-14 of slice 3: a fuzz target for each reader of an original file. The one of the models also converts each
 # model it reads, writes it in the format of the engine and reads it back, and the two of the textures do the same
 # with each texture (TextureFuzzChecks.hpp). Their seeds, all of them content of the Nexum's own, run here as a test
