@@ -14,6 +14,7 @@
 | [Render](render.md) | Engine | placa de vídeo pelo SDL GPU, texturas, lista de cópias e alvos; as malhas, os shaders próprios, as cenas em 3D com a câmera, os ossos, a luz e os materiais, a lista 2D desenhada por cima da cena e as estatísticas do quadro | fatia 0; as cenas em 3D da fatia 4; a lista 2D da fatia 5 |
 | [Authoring](authoring.md) | Engine | a casca das ferramentas de autoria e o dono do Dear ImGui, só no build de desenvolvimento: as pontes da entrada e do desenho, os painéis com o menu "Ferramentas" e o fundo com encaixe, a escolha única com o painel Inspetor e a arrumação das janelas salva | fatia 5 |
 | [Net](net.md) | Engine | conexões TCP numa thread própria, com as filas e a transformação de bytes do jogo | fatia 1 |
+| [Kit: Grid](kit-grid.md) | Kit | a grade de atributos de um mapa, um valor por célula, e a regra de andar que o jogo passa | fatia 8 |
 | [MU: Protocol](mu-protocol.md) | Games | enquadramento, cifra, dialeto 106.3, item e aparência estendidos | fatia 1 |
 | [MU: Session](mu-session.md) | Games | a conversa com o OpenMU até "No mundo", os prazos, a época e o ping | fatia 1 |
 | [MU: Translate](mu-translate.md) | Games | os pacotes do mundo viram eventos neutros | fatia 1 |
@@ -27,4 +28,4 @@
 | [PacketGen](packetgen.md) | Tools | gera do XML do OpenMU o código de todos os pacotes | fatia 1 |
 | [VisualProof](visualproof.md) | Tools | compara a captura com a imagem aprovada | fatia 0 |
 
-No módulo MU (`Games/MuOnline`), cada área com uma peça de verdade do jogo tem a sua página, com o nome "MU:". As ferramentas do jogo (`Games/MuOnline/Tools/`) têm a página com o nome da pasta, como as de `Tools/`. A tela da fundação continua provisória ([TD-0014](../TECH_DEBT.md)) e não tem página. O kit (`Kit/GridRpg`, alvo `nexum_gridrpg`) está no mesmo caso: hoje ele só tem a identificação do kit (`KitIdentity`), que o "outro jogo" dos testes de arquitetura usa, e a página dele nasce com o primeiro sistema do gênero.
+No módulo MU (`Games/MuOnline`), cada área com uma peça de verdade do jogo tem a sua página, com o nome "MU:". As ferramentas do jogo (`Games/MuOnline/Tools/`) têm a página com o nome da pasta, como as de `Tools/`. A tela da fundação continua provisória ([TD-0014](../TECH_DEBT.md)) e não tem página. No kit (`Kit/GridRpg`, alvo `nexum_gridrpg`), cada área também tem a sua página, com o nome "Kit:". A identificação do kit (`KitIdentity`), que o "outro jogo" dos testes de arquitetura usa, não tem página.

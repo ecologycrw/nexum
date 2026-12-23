@@ -109,8 +109,9 @@ O visualizador de modelos (`Mu/Viewer`) só troca os textos "um / vários" pelo 
 
 **`Nexum/GridRpg/Grid/AttributeGrid.hpp`** (Kit):
 
-- a grade de colunas × linhas com um byte por célula, criada a partir dos bytes, que recusa um tamanho que não bate;
-- `At(célula)`, que devolve nada para uma célula fora da grade;
+- a grade de colunas × linhas com um byte por célula, criada a partir dos bytes (`FromValues`), que recusa um tamanho que não bate;
+- a célula (`GridCell`), com números com sinal: o vizinho de uma célula da borda também tem nome, para o A\* da fatia 9 (T11);
+- `At(célula)`, que devolve nada para uma célula fora da grade, e `IsWalkable(célula, regra)`, que diz não para ela;
 - `WalkRule`, com os bits que a regra ignora e o primeiro valor que bloqueia: uma célula é andável quando o valor, sem os bits ignorados, é menor que esse;
 - a contagem das células andáveis por uma regra.
 
@@ -222,7 +223,7 @@ Nada aqui fecha uma porta: o formato é pequeno e neutro, o contrato da rede e a
 - **Bibliotecas externas novas:** nenhuma.
 - **Formatos da engine:** a grade de células (novo) e o índice (um valor novo, mesma versão), com a sua aprovação (decisão 3).
 - **Contrato de rede:** não muda. O `.mucap` também não.
-- **Travas:** `scripts/checks/` e `tests/visual/approved/`, cada mudança explicada na tarefa antes da edição (decisão 8).
+- **Travas:** `scripts/checks/` e `tests/visual/approved/`, cada mudança explicada na tarefa antes da edição (decisão 8). Na T11, também a pasta `tests/architecture/OtherGame/`, que ganhou a regra de andar do "outro jogo" e um teste (decisão do dono na T11).
 - **Os arquivos reais:** o `muimport` e os testes dele passam a abrir também os `World{N}/EncTerrain{M}.att` da sua pasta (decisão 2). Os arquivos de texto continuam fechados.
 
 ## Fontes da central usadas

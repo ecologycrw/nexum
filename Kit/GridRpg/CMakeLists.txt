@@ -3,6 +3,7 @@
 nexum_add_library(nexum_gridrpg
     ALIAS Nexum::GridRpg
     SOURCES
+        Private/Grid/AttributeGrid.cpp
         Private/KitIdentity.cpp
     PUBLIC_DEPS Nexum::Core)
 
