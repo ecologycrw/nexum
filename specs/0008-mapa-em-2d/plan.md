@@ -49,6 +49,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `nexum_assets_tests`, `nexum_assets_allocation_tests` | os testes da grade e do índice |
 | `nexum_assets_cell_field` (novo) | o alvo de fuzzing da grade |
 | `nexum_render`, `nexum_render_tests` | o jeito de amostrar de cada textura na lista 2D |
+| `nexum_render_allocation_tests` | a lista cheia usa uma textura suave e uma nítida, para medir a memória com os dois jeitos (T13) |
 | `nexum_authoring`, `nexum_authoring_tests` | a arrumação de cada ferramenta |
 | `nexum_gridrpg`, `nexum_gridrpg_tests` | a área `Grid`, a primeira do Kit |
 | `other_game`, `other_game_tests` | uma regra de andar diferente sobre a mesma grade |
@@ -183,7 +184,7 @@ A área nova `Mu/MapTool`, só no build de desenvolvimento, com o mesmo desenho 
 - **O desenho:** a lista 2D sobre uma cena 3D vazia, pelo mesmo caminho do visualizador.
 - **As teclas:** `Esc` fecha, como no visualizador.
 
-**A textura nítida:** hoje a lista 2D mistura os 4 pixels vizinhos de toda textura, o que borraria a borda das células. O `TextureStore::Upload` passa a receber o jeito de amostrar, "suave" (o de hoje, quando falta) ou "nítido", e a lista 2D usa o de cada textura. A cena em 3D não muda.
+**A textura nítida:** hoje a lista 2D mistura os 4 pixels vizinhos de toda textura, o que borraria a borda das células. O `TextureStore::Upload` passa a receber o jeito de amostrar, "suave" (o de hoje, quando falta) ou "nítido", e a lista 2D usa o de cada textura. Um valor desconhecido é recusado, como a mistura desconhecida de uma malha (T13). A cena em 3D não muda.
 
 **A arrumação de cada ferramenta (P-0054):** o `ToolShell` passa a receber de cada ferramenta o nome do arquivo e as proporções dos lados. Os valores de hoje ficam como o padrão, e o visualizador continua com o `authoring-layout.ini`; o mapa usa o `map-layout.ini`. O `PanelSide` ganha o centro e a parte de baixo da direita. O texto do arquivo e a conferência dele não mudam.
 

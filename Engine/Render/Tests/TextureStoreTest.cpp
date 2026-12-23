@@ -12,6 +12,7 @@
 using nexum::core::Image;
 using nexum::core::Rgba8;
 using nexum::render::TextureHandle;
+using nexum::render::TextureSampling;
 using nexum::render::TextureSize;
 using nexum::render::TextureStore;
 using nexum::render_tests::GpuFixture;
@@ -78,7 +79,8 @@ TEST_CASE("[0000-CA-04] a full texture store refuses a new texture until one is 
     CHECK(store.Upload(Image(1, 1)).has_value());
 }
 
-TEST_CASE("a texture store refuses an empty or oversized image, and a store with no room") {
+TEST_CASE(
+    "a texture store refuses an empty or oversized image, an unknown sampling, and a store with no room") {
     GpuFixture gpu = StartGpu();
     TextureStore store = MakeStore(gpu, 2);
     for (const auto& [width, height] :
@@ -91,6 +93,11 @@ TEST_CASE("a texture store refuses an empty or oversized image, and a store with
         CHECK(refused.error().message == "a texture must be between 1 and 16384 pixels on each side, not " +
                                              std::to_string(width) + "x" + std::to_string(height));
     }
+    CHECK(store.Count() == 0);
+
+    const auto unknown = store.Upload(Image(1, 1), static_cast<TextureSampling>(2));
+    REQUIRE_FALSE(unknown.has_value());
+    CHECK(unknown.error().message == "a texture must be smooth or sharp, not the unknown sampling 2");
     CHECK(store.Count() == 0);
 
     const auto empty = TextureStore::Create(gpu.device, 0);
