@@ -1,7 +1,7 @@
 ---
 id: 0008
 titulo: O mapa em 2D, com os atributos de cada célula, o personagem e os objetos em volta
-status: aprovada
+status: em-andamento
 aprovada-em: 2026-12-23
 marco: M2
 ---
