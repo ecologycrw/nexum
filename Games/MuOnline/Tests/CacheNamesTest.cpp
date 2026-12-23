@@ -8,6 +8,7 @@
 // plan of slice 8, "Os atributos no muimport").
 #include <doctest/doctest.h>
 
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -18,6 +19,8 @@
 namespace {
 
 using mu::assets::AttributeGridCacheName;
+using mu::assets::AttributeGridNumbers;
+using mu::assets::AttributeGridNumbersOf;
 using mu::assets::CanLookForTexture;
 using mu::assets::HeightFieldCacheName;
 using mu::assets::ModelCacheName;
@@ -67,6 +70,36 @@ TEST_CASE("an attribute grid of a map is in the folder of its map, with the two 
     CHECK(AttributeGridCacheName(1, 1) == "attributes/world1/terrain1.nxcells");
     CHECK(AttributeGridCacheName(31, 312) == "attributes/world31/terrain312.nxcells");
     CHECK(AttributeGridCacheName(0, 4'294'967'295U) == "attributes/world0/terrain4294967295.nxcells");
+}
+
+TEST_CASE("[0008-CA-13] the path of an attribute grid gives its two numbers back, and any other path gives "
+          "nothing") {
+    CHECK(AttributeGridNumbersOf("attributes/world1/terrain1.nxcells") ==
+          AttributeGridNumbers{.folder = 1, .grid = 1});
+    CHECK(AttributeGridNumbersOf("attributes/world31/terrain312.nxcells") ==
+          AttributeGridNumbers{.folder = 31, .grid = 312});
+    constexpr std::uint32_t kLargest = 4'294'967'295U;
+    CHECK(AttributeGridNumbersOf(AttributeGridCacheName(0, kLargest)) ==
+          AttributeGridNumbers{.folder = 0, .grid = kLargest});
+    CHECK(AttributeGridNumbersOf(AttributeGridCacheName(kLargest, 0)) ==
+          AttributeGridNumbers{.folder = kLargest, .grid = 0});
+
+    for (const char* const path :
+         {// A number that is missing, that starts with a 0 or a sign, or that does not fit in 32 bits.
+          "attributes/world/terrain1.nxcells", "attributes/world1/terrain.nxcells",
+          "attributes/world01/terrain1.nxcells", "attributes/world1/terrain01.nxcells",
+          "attributes/world-1/terrain1.nxcells", "attributes/world1/terrain+1.nxcells",
+          "attributes/world4294967296/terrain1.nxcells", "attributes/world1/terrain4294967296.nxcells",
+          // Something before, between or after the parts of the name.
+          "other/attributes/world1/terrain1.nxcells", "attributes/world1/more/terrain1.nxcells",
+          "attributes/world1x/terrain1.nxcells", "attributes/world1/terrain1x.nxcells",
+          "attributes/world1/terrain1.nxcells.new", "attributes/world1/terrain1",
+          // The parts in another order, in capital letters, or of another kind of file.
+          "/terrain1attributes/world1.nxcells", "attributes/World1/terrain1.nxcells",
+          "attributes/world1/terrain1.NXCELLS", "heights/world1/terrain1.nxheight", "attributes/world", ""}) {
+        CAPTURE(path);
+        CHECK_FALSE(AttributeGridNumbersOf(path).has_value());
+    }
 }
 
 TEST_CASE("[0003-CA-13] the names of the cache come from the names given, with the ASCII letters in small "

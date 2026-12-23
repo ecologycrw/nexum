@@ -8,7 +8,6 @@
 // and the textures in the stores of the GPU, the failure that the panels read and the log.
 #include <doctest/doctest.h>
 
-#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <functional>
@@ -21,6 +20,7 @@
 #include <utility>
 #include <vector>
 
+#include "GatedSource.hpp"
 #include "Mu/Viewer/FigureOpening.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/ModelLoader.hpp"
@@ -94,37 +94,6 @@ constexpr std::string_view kFigure = "test/figure";
                                                    0}) {
     return viewer_setup::MakeLoaderSetup<Sink>(std::make_unique<MemorySource>(CacheFiles(), delay));
 }
-
-// What the test and the source of the cache share: whether a worker started reading test/model, and whether
-// the test lets the reading go on.
-struct Gate {
-    std::atomic<bool> started{false};
-    std::atomic<bool> open{false};
-};
-
-// The cache of these tests, whose reading of test/model waits for the gate to open, at most kPatience.
-class GatedSource final : public assets::VfsSource {
-public:
-    GatedSource(std::vector<MemorySource::File> files, Gate& gate)
-        : m_source(std::move(files), std::chrono::milliseconds{0}), m_gate(&gate) {}
-
-    [[nodiscard]] std::span<const std::string> Files() const override { return m_source.Files(); }
-
-    [[nodiscard]] core::Result<Bytes> Read(std::size_t index, std::size_t limit) const override {
-        if (m_source.Files()[index] == viewer_setup::kModelPath) {
-            m_gate->started = true;
-            const nexum::time::MonotonicClock clock;
-            while (!m_gate->open && clock.Elapsed() < viewer_setup::kPatience) {
-                std::this_thread::sleep_for(std::chrono::milliseconds(1));
-            }
-        }
-        return m_source.Read(index, limit);
-    }
-
-private:
-    MemorySource m_source;
-    Gate* m_gate;
-};
 
 // A model of a figure, with its textures looked for in the folder of its own model.
 [[nodiscard]] FigureModel ModelOf(std::string_view name) {
@@ -333,8 +302,9 @@ TEST_CASE("[0006-CA-08] a model that is not valid at the end of the queue gives 
 TEST_CASE(
     "[0006-CA-08] the workers that refuse a load in the middle of the queue leave the figure closed, with "
     "what was loaded given back") {
-    Gate gate;
-    auto setup = viewer_setup::MakeLoaderSetup<Sink>(std::make_unique<GatedSource>(CacheFiles(), gate));
+    gated_source::Gate gate;
+    auto setup = viewer_setup::MakeLoaderSetup<Sink>(
+        std::make_unique<gated_source::GatedSource>(CacheFiles(), viewer_setup::kModelPath, gate));
     FigureOpening opening(*setup->loader, setup->log);
     Open(opening, FigureOf(kFigure, {ModelOf("test/model"), ModelOf("other/stand")}));
     // A worker reads test/model; from now on, the workers start no new job.

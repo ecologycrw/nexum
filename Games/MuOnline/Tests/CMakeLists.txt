@@ -54,6 +54,8 @@ if(NEXUM_AUTHORING)
     set(tool_window_sources "${tool_window_folder}/ClientStart.cpp" "${tool_window_folder}/ToolWindow.cpp")
     target_sources(muonline_tests PRIVATE CountTextTest.cpp ToolWindowTest.cpp ${tool_window_sources})
     target_include_directories(muonline_tests PRIVATE "${tool_window_folder}")
+    # CA-13 of slice 8: the maps of a cache that the tests write, and the opening of one, read on a worker.
+    target_sources(muonline_tests PRIVATE MapListTest.cpp MapOpeningTest.cpp)
     target_sources(muonline_tests PRIVATE FigureOpeningTest.cpp ModelListTest.cpp ModelViewerTest.cpp
         ViewerCameraTest.cpp ViewerCaptureTest.cpp ViewerCharacterTest.cpp ViewerCharactersFileTest.cpp
         ViewerFigureInspectorsTest.cpp ViewerFigurePanelsTest.cpp ViewerFigureStatesTest.cpp

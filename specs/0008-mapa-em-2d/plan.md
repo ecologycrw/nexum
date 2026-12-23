@@ -53,7 +53,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `nexum_authoring`, `nexum_authoring_tests` | a arrumação de cada ferramenta |
 | `nexum_gridrpg`, `nexum_gridrpg_tests` | a área `Grid`, a primeira do Kit |
 | `other_game`, `other_game_tests` | uma regra de andar diferente sobre a mesma grade |
-| `MuOnline` | `Mu/Assets` (o nome da grade no cache), `Mu/World` (os atributos e as regras em `MapAttributes.hpp` e a pasta de cada mapa em `MapFolders.hpp`, com o `MapFolders.cpp`) e, só no build de desenvolvimento, a área nova `Mu/MapTool` e o ajudante dos textos "um / vários" (`Mu/CountText.hpp`, na raiz do módulo, sem usar nenhuma área, T15) |
+| `MuOnline` | `Mu/Assets` (o nome da grade no cache, nos dois sentidos desde a T16), `Mu/World` (os atributos e as regras em `MapAttributes.hpp` e a pasta de cada mapa em `MapFolders.hpp`, com o `MapFolders.cpp`) e, só no build de desenvolvimento, a área nova `Mu/MapTool` e o ajudante dos textos "um / vários" (`Mu/CountText.hpp`, na raiz do módulo, sem usar nenhuma área, T15) |
 | `MuClient` | a opção `--map`, o `MapApp`, a janela das ferramentas numa peça só (`App/Private/ToolWindow.hpp`, T15) e a captura da cena de prova |
 | `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova; os dois compilam também as fontes da janela das ferramentas, que são do `MuClient`, para testá-la sozinha (T15) |
 | `muimport_formats` | os ajudantes comuns (o `Private/Formats/ByteAt.hpp` e, na T02, o `Public/MuImport/Text/MessageText.hpp`, que os três alvos usam) e a área nova `Formats/Attributes` |
@@ -165,6 +165,7 @@ A área nova `Mu/MapTool`, só no build de desenvolvimento, com o mesmo desenho 
 | Peça | O que faz |
 |---|---|
 | `MapList` | lê o índice do cache num worker e lista as grades de células, na ordem dos números |
+| `MapOpening` (T16) | lê a grade do mapa pedido num worker e a entrega como a grade do Kit; só o último mapa pedido chega à tela, e uma leitura que ninguém mais espera se perde |
 | `MapView` | o estado sem o ImGui: o mapa aberto, o zoom, o centro, as camadas ligadas, a escolha, e as contas entre célula e tela |
 | `MapImage` | a imagem da grade, um pixel por célula, nas cores das camadas ligadas, enviada à placa só quando o mapa ou as camadas mudam |
 | `MapPanel` (centro) | a imagem, as marcas e as linhas, o zoom, o arrasto e a linha de baixo |
@@ -217,7 +218,7 @@ Nada aqui fecha uma porta: o formato é pequeno e neutro, o contrato da rede e a
 | Os objetos no mapa em 2D aparecem direto na célula de destino, com uma linha desde a origem, sem andar passo a passo | o servidor só diz a origem e o destino; o caminho pede o A\*, que chega com o andar | fatia 9 |
 | As células que o servidor muda durante a sessão não são repintadas nem mudam o que dá para andar; o painel só avisa quantas mudanças chegaram | é a camada dinâmica da IV.7.2 da spec de referência. Lorencia não muda células, e guardar as mudanças acrescenta um campo à visão do mundo, que espera a P-0022 | M4 |
 | A sessão abre sempre a grade base da pasta do mapa. As variantes de estado de alguns mapas (as de número N × 10 + 1 e + 2) só abrem pela lista | qual variante vale depende do estado do evento, que chega com eles | M11 |
-| Os mapas aparecem pela pasta e pelo número, sem o nome | os nomes são dados do jogo, que entram num arquivo próprio com a fonte, quando a troca de mapa precisar deles | M4 |
+| Os mapas aparecem pela pasta e pelo número, sem o nome ([TD-0073](../../docs/TECH_DEBT.md), T16) | os nomes são dados do jogo, que entram num arquivo próprio com a fonte, quando a troca de mapa precisar deles | M4 |
 | A ferramenta do mapa e o visualizador de modelos são duas telas, escolhidas na linha de comando | o centro de cada uma é diferente. No M3, o mundo em 3D ocupa o centro, e os painéis passam para uma tela só | M3 |
 
 **Muda de destino:** o [TD-0035](../../docs/TECH_DEBT.md) (os vetores gerados com a biblioteca do OpenMU) vai do M2 para o M4 (decisão 6).

@@ -16,5 +16,6 @@ Recording: Characters, Items, Protocol, Session, World
 Online: Protocol, Recording, Session, Translate, World
 Foundation: Online
 App: Assets, Protocol, Recording, Session
-# Only in the development build.
+# Only in the development build. The map tool shows the neutral world and never sees a packet.
 Viewer: Assets, Characters, Foundation
+MapTool: Assets, Characters, Online, World

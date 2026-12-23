@@ -9,19 +9,18 @@
 // list and the shell are those of ViewerShell.hpp, which reads what the panel shows.
 #include <doctest/doctest.h>
 
-#include <atomic>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
-#include <span>
 #include <string>
 #include <string_view>
 #include <thread>
 #include <utility>
 #include <vector>
 
+#include "GatedSource.hpp"
 #include "Mu/Assets/CacheNames.hpp"
 #include "Mu/Characters/CharactersData.hpp"
 #include "Mu/Viewer/FigureOpening.hpp"
@@ -33,7 +32,6 @@
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Authoring/Selection.hpp"
 #include "Nexum/Authoring/ToolShell.hpp"
-#include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Jobs/JobSystem.hpp"
 #include "Nexum/Platform/Window.hpp"
@@ -89,38 +87,6 @@ constexpr nexum::platform::PixelSize kShellTarget{.width = 640, .height = 480};
     }
     return false;
 }
-
-// A source of the test whose reading waits until the test opens it, so a reading that does not wait for the
-// worker shows.
-class GateSource final : public assets::VfsSource {
-public:
-    GateSource(std::vector<CacheFile> files, const std::atomic<bool>& open)
-        : m_files(std::move(files)), m_open(&open) {
-        for (const CacheFile& file : m_files) {
-            m_names.push_back(file.name);
-        }
-    }
-
-    [[nodiscard]] std::span<const std::string> Files() const override { return m_names; }
-
-    [[nodiscard]] nexum::core::Result<std::vector<std::byte>> Read(std::size_t index,
-                                                                   std::size_t limit) const override {
-        const nexum::time::MonotonicClock clock;
-        while (!m_open->load() && clock.Elapsed() < kPatience) {
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        }
-        const CacheFile& file = m_files.at(index);
-        if (file.bytes.size() > limit) {
-            return nexum::core::MakeError("the test file is larger than the limit");
-        }
-        return file.bytes;
-    }
-
-private:
-    std::vector<CacheFile> m_files;
-    std::vector<std::string> m_names;
-    const std::atomic<bool>* m_open;
-};
 
 // The jobs completed until the list is there, without waiting for a worker in between.
 void WaitForTheList(const ModelList& list, nexum::jobs::JobSystem& workers) {
@@ -211,9 +177,12 @@ TEST_CASE("[0005-CA-11] the list has the models of the index of the cache, read 
           "with the names that --model takes") {
     MemoryLogSink sink;
     nexum::debug::Logger log(sink);
-    std::atomic<bool> open{false};
+    gated_source::Gate gate;
     assets::Vfs vfs;
-    REQUIRE(vfs.Mount(std::make_unique<GateSource>(TestCacheFiles(), open), 0).has_value());
+    REQUIRE(vfs.Mount(std::make_unique<gated_source::GatedSource>(TestCacheFiles(), assets::kCacheIndexName,
+                                                                  gate),
+                      0)
+                .has_value());
     assets::Vfs many;
     REQUIRE(many.Mount(std::make_unique<MemorySource>(std::vector<CacheFile>{ManyModelsIndex(1000)},
                                                       std::chrono::milliseconds{0}),
@@ -231,7 +200,7 @@ TEST_CASE("[0005-CA-11] the list has the models of the index of the cache, read 
             CHECK(list.State() == ModelListState::Reading);
             CHECK(list.Names().empty());
         }
-        open = true;
+        gate.open = true;
         WaitForTheList(list, **workers);
 
         REQUIRE(list.State() == ModelListState::Listed);

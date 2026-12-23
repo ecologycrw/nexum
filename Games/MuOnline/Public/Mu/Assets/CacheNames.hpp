@@ -44,6 +44,21 @@ namespace mu::assets {
 // with its state also has grids with other numbers.
 [[nodiscard]] std::string AttributeGridCacheName(std::uint32_t folder, std::uint32_t grid);
 
+// The two numbers of an attribute grid of a map: the one of the folder of the map and the one of the grid in
+// it.
+struct AttributeGridNumbers {
+    std::uint32_t folder = 0;
+    std::uint32_t grid = 0;
+
+    friend bool operator==(const AttributeGridNumbers&, const AttributeGridNumbers&) = default;
+};
+
+// The other way of AttributeGridCacheName: the numbers of the grid whose path in the cache is `path`, as a
+// path of the index of the cache gives it (nexum::assets::CacheEntry::result). Nothing for any path that
+// AttributeGridCacheName does not give, such as one with a 0 in front of a number, with a number that does
+// not fit in 32 bits or with a capital letter, so two paths never have the same numbers.
+[[nodiscard]] std::optional<AttributeGridNumbers> AttributeGridNumbersOf(std::string_view path);
+
 // ModelCacheName, checked: refuses, with the reason, a name that does not make a path of the cache
 // (nexum::assets::CheckCachePath).
 [[nodiscard]] nexum::core::Result<std::string> ModelPathOf(std::string_view name);
