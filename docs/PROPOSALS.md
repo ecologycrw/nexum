@@ -178,6 +178,27 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Registrada na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para o `/planejar` da primeira fatia com uma ferramenta que peça outra arrumação.
 - Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): a visão do mapa em 2D da fatia 8 é a primeira ferramenta que pode pedir outra arrumação, e a spec dela decide.
 
+### P-0060: o `verify` mais rápido, sem retirar testes
+- Origem: feedback do dono, depois da T02 da fatia 8 (2026-12-23)
+- Tipo: trava (`CMakePresets.json`, `scripts/dev.py` e `.githooks/`)
+- Evidência: o dono perguntou "estou vendo que o verify demora mais de 20 min ... quais são os fatores que influencia nesse tempo ? Existe alguma forma de diminuir esse tempo ? É retirando testes que não interferem ou o que ?" e, depois da resposta, pediu "Pode registrar". Medido no `verify` da T02, que levou 18 min 45 s num PC de 12 processadores lógicos:
+  - **os testes rodam um de cada vez,** porque os presets de teste não pedem paralelismo. Eles somam 10 min 43 s: 6 min 47 s com os sanitizers, 2 min 57 s no build de desenvolvimento e 59 s no de jogador;
+  - **poucos programas gastam quase tudo:** com os sanitizers, 5 dos 129 somam mais da metade do tempo, e o maior, o `muonline_tests`, leva 85 s sozinho. Retirar os pequenos quase não ajuda;
+  - **a análise estática** levou 4 min 33 s, e já usa todos os processadores;
+  - **o commit repete** a formatação, os testes de desenvolvimento e as checagens (o `quick` do `pre-commit`) logo depois do `verify`, o que soma de 4 a 5 minutos (estimativa pelos tempos de cada etapa).
+  - **A proposta,** nesta ordem, sem retirar nenhum teste:
+    1. rodar os testes em paralelo, dentro dos limites abaixo. O ganho ainda não foi medido; a estimativa é o `verify` cair para 12 a 14 minutos;
+    2. o commit não repetir o que o `verify` acabou de provar, só quando o conteúdo é exatamente o mesmo. Qualquer diferença roda tudo, e a CI continua rodando tudo;
+    3. dividir os programas de teste mais longos, que limitam o ganho do paralelo.
+  - **Os riscos do paralelo,** que o dono perguntou ("existe algum contra de colocar testes para serem realizados em paralelo ... ?"): um teste que mede tempo falhar só porque o PC estava ocupado; dois testes disputarem o mesmo arquivo, a mesma porta de rede ou a placa de vídeo; o uso de memória, que na fatia 1 já chegou a 93% só com as compilações (P-0016); e uma falha que só aparece com dois testes juntos ser mais difícil de investigar.
+  - **Os limites:**
+    - começar com poucos testes ao mesmo tempo, por exemplo 4, e não com os 12 processadores;
+    - os que medem tempo ou usam a placa de vídeo rodam sozinhos;
+    - várias rodadas seguidas antes de adotar. Um teste que falhar às vezes volta a rodar sozinho, e a causa é investigada;
+    - medir o tempo e a memória antes e depois. Se o ganho for pequeno, a mudança não entra.
+- Prioridade sugerida: média (o tempo se repete em cada tarefa)
+- Status: aberta
+
 ## Processadas
 
 ### P-0059: os documentos não copiam contagens, e um tempo prometido vem da última medição
