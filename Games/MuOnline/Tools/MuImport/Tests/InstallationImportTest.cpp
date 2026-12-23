@@ -2,11 +2,22 @@
 // the results and the index that the check finds, the same bytes in two caches, nothing written again when
 // nothing changed, only what changed converted again, a result whose header gives another source or version
 // converted again too, the results that left removed, and only they, and an index or a link that would make
-// the import write or remove outside the cache refused before it does so.
+// the import write or remove outside the cache refused before it does so. Since slice 7, the heights of the
+// maps (CA-06): each grid written in the cache, kept by a second import, converted again when an import cut
+// in the middle left another one of the same size, and every file of a cache of the conversion version 1
+// converted again, once, with the version 2. And the data tables (CA-07): each one checked in the index, with
+// nothing written for it in the cache, kept by a second import, and checked by the version 2 where the
+// version 1 kept another content; and the whole check of each table, which the check and the import give for
+// the report, also of a kept table (CA-08). And the audio files (CA-09): each one checked in the index, with
+// nothing written for it in the cache, kept by a second import and identified again when it changed, and the
+// hash of each folder with audio files the same from kept entries as from files read again.
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
+#include <map>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -14,20 +25,29 @@
 
 #include <doctest/doctest.h>
 
+#include "AudioFiles.hpp"
 #include "InstallationFolder.hpp"
+#include "KnowledgeCenterHeights.hpp"
 #include "KnowledgeCenterTexture.hpp"
+#include "MuImport/App/AudioFolders.hpp"
 #include "MuImport/App/Installation.hpp"
 #include "MuImport/App/InstallationCheck.hpp"
 #include "MuImport/App/InstallationImport.hpp"
 #include "MuImport/Convert/ConversionVersion.hpp"
 #include "MuImport/Convert/FileConversion.hpp"
+#include "MuImport/Formats/Table/TableCheck.hpp"
+#include "MuImport/Formats/Table/TableProfile.hpp"
 #include "MuImport/Formats/Texture/TextureFile.hpp"
 #include "MuImport/Output/CacheFolder.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
+#include "Nexum/Assets/HeightField.hpp"
 #include "Nexum/Assets/Model.hpp"
+#include "Nexum/Assets/Texture.hpp"
+#include "Nexum/Core/Result.hpp"
 #include "Nexum/Core/Sha256.hpp"
 #include "Nexum/Platform/FileBytes.hpp"
 #include "SyntheticModel.hpp"
+#include "TableFiles.hpp"
 
 namespace {
 
@@ -467,6 +487,487 @@ TEST_CASE("[0003-CA-11] a result whose folder is a link to outside the cache sto
         CHECK(IndexBytes(scene) == index);
     }
     CHECK(FileContent(outside / "monster" / "synthetic.nxmodel") == victim);
+}
+
+// The heights of one map of the scene of the heights: the file, its grid in the cache, its kind and the bits
+// of its mode, and the position of its entry.
+struct MapHeights {
+    std::string_view source;
+    std::string_view result;
+    muimport::convert::SourceKind kind;
+    std::uint64_t bits;
+    std::size_t at;
+};
+
+// In the order of the listing, after the four files of the scene.
+constexpr std::array<MapHeights, 3> kMapHeights{{
+    {.source = "World1/TerrainHeight.OZB",
+     .result = "heights/world1/terrainheight.nxheight",
+     .kind = muimport::convert::SourceKind::EightBitHeights,
+     .bits = 8,
+     .at = 4},
+    {.source = "World43/TerrainHeight.OZB",
+     .result = "heights/world43/terrainheight.nxheight",
+     .kind = muimport::convert::SourceKind::TwentyFourBitHeights,
+     .bits = 24,
+     .at = 5},
+    {.source = "World56/TerrainHeight.OZB",
+     .result = "heights/world56/terrainheight.nxheight",
+     .kind = muimport::convert::SourceKind::EightBitHeightsTimesThree,
+     .bits = 8,
+     .at = 6},
+}};
+
+// The scene with the heights of three maps, one of each mode, with the synthetic files of the knowledge
+// center, and an .OZB that is not opened.
+[[nodiscard]] Scene MakeHeightScene(std::string_view name) {
+    Scene scene = MakeScene(name);
+    WriteInstallationFile(scene.data, kMapHeights[0].source, muimport::tests::EightBitVectorFile());
+    WriteInstallationFile(scene.data, kMapHeights[1].source, muimport::tests::TwentyFourBitVectorFile());
+    WriteInstallationFile(scene.data, kMapHeights[2].source, muimport::tests::EightBitVectorFile());
+    WriteInstallationFile(scene.data, "World1/Other.OZB", Bytes{std::byte{1}});
+    return scene;
+}
+
+// Whether two files have the same bytes. A grid has 262196 of them, too many for a failure to show.
+[[nodiscard]] bool SameBytes(const Bytes& one, const Bytes& other) {
+    return one == other;
+}
+
+// The conversion of a whole file of a kind, as the importer converts it.
+[[nodiscard]] Bytes ConvertedResult(muimport::convert::SourceKind kind, const Bytes& file) {
+    return muimport::convert::ConvertFile(kind, file, nexum::core::Sha256Of(file)).result;
+}
+
+// Every result of the scene of the heights.
+[[nodiscard]] std::vector<std::string_view> HeightSceneResults() {
+    std::vector<std::string_view> results{kModelResult, kTextureResult};
+    for (const MapHeights& heights : kMapHeights) {
+        results.push_back(heights.result);
+    }
+    return results;
+}
+
+TEST_CASE("[0007-CA-06] the import writes the grid of the heights of each map in the cache, with the entry "
+          "that the check finds") {
+    const Scene scene = MakeHeightScene("import_heights");
+    const auto before = FolderSnapshot(scene.data);
+    const auto listing = ListInstallation(scene.data);
+    REQUIRE(listing.has_value());
+    const auto check = muimport::app::CheckInstallation(scene.data, *listing);
+    REQUIRE(check.has_value());
+
+    const InstallationImport imported = Imported(scene);
+    CHECK(FolderSnapshot(scene.data) == before);
+    CHECK(imported.check.entries == check->entries);
+    CHECK(imported.check.notOpened == check->notOpened);
+    CHECK(imported.check.notOpened == std::map<std::string, std::uint64_t>{{"ozb", 1}, {"txt", 1}});
+    CHECK(imported.check.cacheSize == check->cacheSize);
+    CHECK(IndexOf(scene) ==
+          CacheIndex{.conversionVersion = muimport::convert::kConversionVersion, .entries = check->entries});
+
+    REQUIRE(imported.check.entries.size() == 7);
+    for (const MapHeights& heights : kMapHeights) {
+        CAPTURE(heights.source);
+        const Bytes file = FileContent(scene.data / muimport::tests::Utf8Path(heights.source));
+        const Bytes grid = FileContent(CachePath(scene, heights.result));
+        CHECK(SameBytes(grid, ConvertedResult(heights.kind, file)));
+        const auto origin = nexum::assets::ParseHeightFieldOrigin(grid);
+        REQUIRE(origin.has_value());
+        CHECK(origin->conversionVersion == muimport::convert::kConversionVersion);
+        CHECK(origin->source == nexum::core::Sha256Of(file));
+
+        const nexum::assets::CacheEntry& entry = imported.check.entries[heights.at];
+        CHECK(entry.source == heights.source);
+        CHECK(entry.outcome == nexum::assets::CacheOutcome::Converted);
+        CHECK(entry.resultKind == nexum::assets::CacheResultKind::HeightField);
+        CHECK(entry.result == heights.result);
+        CHECK(entry.resultSize == grid.size());
+        CHECK(entry.counts ==
+              std::vector<nexum::assets::CacheCount>{{.name = "bits", .value = heights.bits}});
+    }
+    // The two maps of 8 bits have the same file, and the folder of the map 55 gives it the factor 3.0.
+    const auto timesOneAndHalf =
+        nexum::assets::ParseHeightField(FileContent(CachePath(scene, kMapHeights[0].result)));
+    const auto timesThree =
+        nexum::assets::ParseHeightField(FileContent(CachePath(scene, kMapHeights[2].result)));
+    REQUIRE(timesOneAndHalf.has_value());
+    REQUIRE(timesThree.has_value());
+    CHECK(timesOneAndHalf->heights[1] == 1.5F);
+    CHECK(timesThree->heights[1] == 3.0F);
+
+    // The size of the cache is the one of its files.
+    std::uint64_t size = IndexBytes(scene).size();
+    for (const std::string_view result : HeightSceneResults()) {
+        size += FileContent(CachePath(scene, result)).size();
+    }
+    CHECK(imported.check.cacheSize == size);
+}
+
+TEST_CASE("[0007-CA-06] a second import keeps the heights of every map, and writes no grid again") {
+    const Scene scene = MakeHeightScene("import_heights_again");
+    const InstallationImport first = Imported(scene);
+    const Bytes index = IndexBytes(scene);
+    AgeCache(scene);
+    const auto before = FolderSnapshot(scene.cache);
+
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept == std::vector<std::size_t>{0, 1, 2, 3, 4, 5, 6});
+    CHECK(second.removed.empty());
+    CHECK(second.check.entries == first.check.entries);
+    CHECK(second.check.cacheSize == first.check.cacheSize);
+    CHECK(IndexBytes(scene) == index);
+    const auto after = FolderSnapshot(scene.cache);
+    for (const std::string_view result : HeightSceneResults()) {
+        CAPTURE(result);
+        CHECK(EntryOf(after, result) == EntryOf(before, result));
+    }
+}
+
+TEST_CASE("[0007-CA-06] a grid of the same size that came from another source or another conversion version "
+          "is converted again") {
+    // What an import cut in the middle leaves: a grid written again, with the same size, and the previous
+    // index, which says the grid came from the heights as they are now.
+    const Scene scene = MakeHeightScene("import_heights_cut");
+    const InstallationImport first = Imported(scene);
+    const MapHeights& heights = kMapHeights[0];
+    const fs::path place = CachePath(scene, heights.result);
+    const Bytes grid = FileContent(place);
+    auto parsed = nexum::assets::ParseHeightField(grid);
+    REQUIRE(parsed.has_value());
+
+    // Writes `other`, of the same size as the grid and with other bytes, in its place.
+    const auto writeOver = [&place, &grid](const Bytes& other) {
+        REQUIRE(other.size() == grid.size());
+        REQUIRE(other != grid);
+        REQUIRE(nexum::platform::WriteFileBytes(place, other));
+    };
+
+    SUBCASE("a grid from another source of the same size") {
+        // The import of heights that changed was cut before its index, and the file went back.
+        Bytes changed = muimport::tests::EightBitVectorFile();
+        changed[2'000] ^= std::byte{0x01};
+        writeOver(ConvertedResult(heights.kind, changed));
+    }
+    SUBCASE("a grid of another conversion version") {
+        // The import of a newer importer was cut before its index, and the older one runs again.
+        parsed->conversionVersion = muimport::convert::kConversionVersion + 1;
+        writeOver(nexum::assets::WriteHeightField(*parsed).value());
+    }
+    SUBCASE("a result that is not a grid of the engine") {
+        writeOver(Bytes(grid.size(), std::byte{'X'}));
+    }
+
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept == std::vector<std::size_t>{0, 1, 2, 3, 5, 6});
+    CHECK(SameBytes(FileContent(place), grid));
+    CHECK(second.check.entries == first.check.entries);
+}
+
+TEST_CASE("[0007-CA-06] the conversion version 2 converts every file of a cache of version 1 again, once") {
+    CHECK(muimport::convert::kConversionVersion == 2);
+    const Scene scene = MakeHeightScene("import_version_two");
+    static_cast<void>(Imported(scene));
+    std::map<std::string_view, Bytes> written;
+    for (const std::string_view result : HeightSceneResults()) {
+        written[result] = FileContent(CachePath(scene, result));
+    }
+
+    // The cache that the conversion version 1 wrote: its index and each result with that version.
+    CacheIndex index = IndexOf(scene);
+    index.conversionVersion = 1;
+    WriteIndex(scene, index);
+    const auto rewrite = [&scene](std::string_view result, const nexum::core::Result<Bytes>& bytes) {
+        REQUIRE(bytes.has_value());
+        REQUIRE(nexum::platform::WriteFileBytes(CachePath(scene, result), *bytes));
+    };
+    auto model = nexum::assets::ParseModel(written[kModelResult]);
+    REQUIRE(model.has_value());
+    model->conversionVersion = 1;
+    rewrite(kModelResult, nexum::assets::WriteModel(*model));
+    auto texture = nexum::assets::ParseTexture(written[kTextureResult]);
+    REQUIRE(texture.has_value());
+    texture->conversionVersion = 1;
+    rewrite(kTextureResult, nexum::assets::WriteTexture(*texture));
+    for (const MapHeights& heights : kMapHeights) {
+        auto grid = nexum::assets::ParseHeightField(written[heights.result]);
+        REQUIRE(grid.has_value());
+        grid->conversionVersion = 1;
+        rewrite(heights.result, nexum::assets::WriteHeightField(*grid));
+    }
+    AgeCache(scene);
+    const auto before = FolderSnapshot(scene.cache);
+
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept.empty());
+    CHECK(second.removed.empty());
+    CHECK(IndexOf(scene).conversionVersion == 2);
+    const auto after = FolderSnapshot(scene.cache);
+    for (const std::string_view result : HeightSceneResults()) {
+        CAPTURE(result);
+        CHECK(EntryOf(after, result).lastWrite != EntryOf(before, result).lastWrite);
+        // The same bytes as before, with the version 2 in the header.
+        CHECK(SameBytes(FileContent(CachePath(scene, result)), written[result]));
+    }
+    CHECK(nexum::assets::ParseModelOrigin(FileContent(CachePath(scene, kModelResult)))
+              .value()
+              .conversionVersion == 2);
+    CHECK(nexum::assets::ParseTextureOrigin(FileContent(CachePath(scene, kTextureResult)))
+              .value()
+              .conversionVersion == 2);
+    for (const MapHeights& heights : kMapHeights) {
+        CHECK(nexum::assets::ParseHeightFieldOrigin(FileContent(CachePath(scene, heights.result)))
+                  .value()
+                  .conversionVersion == 2);
+    }
+
+    // Once: the next import keeps every file, and writes no result again.
+    AgeCache(scene);
+    const auto converted = FolderSnapshot(scene.cache);
+    const InstallationImport third = Imported(scene);
+    CHECK(third.kept == std::vector<std::size_t>{0, 1, 2, 3, 4, 5, 6});
+    const auto last = FolderSnapshot(scene.cache);
+    for (const std::string_view result : HeightSceneResults()) {
+        CAPTURE(result);
+        CHECK(EntryOf(last, result) == EntryOf(converted, result));
+    }
+}
+
+// The scene with three tables the same as their profiles and a .cws without a profile. In the order of the
+// listing, the entries are: 0 Gate.bmd, 1 and 2 the textures, 3 Local/Eng/BuffEffect_Eng.bmd, 4 and 5 the two
+// .bmd of the scene, 6 World74/CWScript74.cws and 7 World78/CWScript78.cws.
+[[nodiscard]] Scene MakeTableScene(std::string_view name) {
+    Scene scene = MakeScene(name);
+    WriteInstallationFile(scene.data, "Gate.bmd", muimport::tests::GateFile(7'168));
+    WriteInstallationFile(scene.data, "Local/Eng/BuffEffect_Eng.bmd", muimport::tests::BuffEffectFile());
+    WriteInstallationFile(scene.data, "World74/CWScript74.cws", muimport::tests::CameraPathFile());
+    WriteInstallationFile(scene.data, "World78/CWScript78.cws", muimport::tests::CameraPathFile());
+    return scene;
+}
+
+// The outcome and the counts of the entries of the tables of the scene of the tables, and of its .cws without
+// a profile, as the conversion version 2 gives them.
+void CheckTableEntries(const std::vector<nexum::assets::CacheEntry>& entries) {
+    using nexum::assets::CacheCount;
+    using nexum::assets::CacheOutcome;
+    REQUIRE(entries.size() == 8);
+    CHECK(entries[0].source == "Gate.bmd");
+    CHECK(entries[0].outcome == CacheOutcome::Checked);
+    CHECK(entries[0].counts.empty());
+    CHECK(entries[3].source == "Local/Eng/BuffEffect_Eng.bmd");
+    CHECK(entries[3].outcome == CacheOutcome::Checked);
+    CHECK(entries[3].counts ==
+          std::vector<CacheCount>{{.name = "checksum", .value = muimport::tests::kBuffEffectChecksum},
+                                  {.name = "records", .value = 158}});
+    CHECK(entries[6].source == "World74/CWScript74.cws");
+    CHECK(entries[6].outcome == CacheOutcome::Checked);
+    CHECK(entries[6].counts == std::vector<CacheCount>{{.name = "records", .value = 10}});
+    CHECK(entries[7].source == "World78/CWScript78.cws");
+    CHECK(entries[7].outcome == CacheOutcome::OtherContent);
+    for (const std::size_t at : std::array<std::size_t, 4>{0, 3, 6, 7}) {
+        CAPTURE(at);
+        CHECK(entries[at].messages.empty());
+        CHECK(entries[at].resultKind == nexum::assets::CacheResultKind::None);
+        CHECK(entries[at].result.empty());
+        CHECK(entries[at].resultSize == 0);
+    }
+}
+
+TEST_CASE("[0007-CA-07] the import keeps each table in the index as checked, writes nothing of it in the "
+          "cache, and a second import keeps it") {
+    const Scene scene = MakeTableScene("import_tables");
+    const auto before = FolderSnapshot(scene.data);
+    const auto listing = ListInstallation(scene.data);
+    REQUIRE(listing.has_value());
+    const auto check = muimport::app::CheckInstallation(scene.data, *listing);
+    REQUIRE(check.has_value());
+
+    const InstallationImport imported = Imported(scene);
+    CHECK(FolderSnapshot(scene.data) == before);
+    CHECK(imported.check.entries == check->entries);
+    CHECK(imported.check.cacheSize == check->cacheSize);
+    CheckTableEntries(imported.check.entries);
+    CHECK(IndexOf(scene) ==
+          CacheIndex{.conversionVersion = muimport::convert::kConversionVersion, .entries = check->entries});
+    // The cache of the scene without the tables: only the index has more.
+    std::vector<std::string> paths;
+    for (const FolderEntry& entry : FolderSnapshot(scene.cache)) {
+        paths.push_back(GenericPath(entry));
+    }
+    CHECK(paths == std::vector<std::string>{"cache.nxindex", "models", "models/monster",
+                                            "models/monster/synthetic.nxmodel", "textures",
+                                            "textures/interface", "textures/interface/two.tga.ktx2"});
+    CHECK(imported.check.cacheSize == FileContent(CachePath(scene, kModelResult)).size() +
+                                          FileContent(CachePath(scene, kTextureResult)).size() +
+                                          IndexBytes(scene).size());
+
+    const Bytes index = IndexBytes(scene);
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept == std::vector<std::size_t>{0, 1, 2, 3, 4, 5, 6, 7});
+    CHECK(second.removed.empty());
+    CHECK(second.check.entries == imported.check.entries);
+    CHECK(IndexBytes(scene) == index);
+}
+
+TEST_CASE("[0007-CA-07] a table that the conversion version 1 kept as another content is checked by the "
+          "version 2") {
+    const Scene scene = MakeTableScene("import_tables_version_one");
+    static_cast<void>(Imported(scene));
+
+    // The index of the version 1: each .bmd of a table as another content, as the reading of a model found
+    // it, and no .cws, which it did not open.
+    CacheIndex index = IndexOf(scene);
+    index.conversionVersion = 1;
+    std::erase_if(index.entries,
+                  [](const nexum::assets::CacheEntry& entry) { return entry.source.ends_with(".cws"); });
+    for (nexum::assets::CacheEntry& entry : index.entries) {
+        if (entry.outcome == nexum::assets::CacheOutcome::Checked) {
+            entry.outcome = nexum::assets::CacheOutcome::OtherContent;
+            entry.counts.clear();
+            entry.messages.clear();
+        }
+    }
+    WriteIndex(scene, index);
+
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept.empty());
+    CHECK(IndexOf(scene).conversionVersion == 2);
+    CheckTableEntries(second.check.entries);
+    CheckTableEntries(IndexOf(scene).entries);
+}
+
+TEST_CASE("[0007-CA-08] the check and the import give the whole check of each table that they read, and a "
+          "second import checks each kept table again") {
+    using muimport::app::CheckedTable;
+    using muimport::formats::CheckTable;
+    using muimport::formats::TableProfile;
+    const Scene scene = MakeTableScene("import_table_checks");
+    const std::vector<CheckedTable> expected{
+        {.entry = 0, .check = CheckTable(muimport::tests::GateFile(7'168), TableProfile::Gate)},
+        {.entry = 3, .check = CheckTable(muimport::tests::BuffEffectFile(), TableProfile::BuffEffect)},
+        {.entry = 6, .check = CheckTable(muimport::tests::CameraPathFile(), TableProfile::CwScript)},
+    };
+    // The numbers that the index does not keep: the count of the header and the computed checksum.
+    CHECK(expected[1].check.quantities ==
+          std::vector<muimport::formats::TableQuantity>{{.name = "N", .value = 158}});
+    CHECK(expected[1].check.computedChecksum == muimport::tests::kBuffEffectChecksum);
+    CHECK(expected[2].check.quantities ==
+          std::vector<muimport::formats::TableQuantity>{{.name = "n", .value = 10}});
+
+    const auto listing = ListInstallation(scene.data);
+    REQUIRE(listing.has_value());
+    const auto check = muimport::app::CheckInstallation(scene.data, *listing);
+    REQUIRE(check.has_value());
+    CHECK(check->tables == expected);
+
+    const InstallationImport imported = Imported(scene);
+    CHECK(imported.kept.empty());
+    CHECK(imported.check.tables == expected);
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept == std::vector<std::size_t>{0, 1, 2, 3, 4, 5, 6, 7});
+    CHECK(second.check.tables == expected);
+}
+
+// The scene with the audio files of the folder of the plan, Sound/a.wav and Sound/b.wav, whose bytes "a" and
+// "b" have a kind that is not known, and an MP3. In the order of the listing, the entries are: 0 and 1 the
+// textures, 2 and 3 the two .bmd of the scene, 4 Music/Theme.mp3, 5 Sound/a.wav and 6 Sound/b.wav.
+[[nodiscard]] Scene MakeAudioScene(std::string_view name) {
+    Scene scene = MakeScene(name);
+    WriteInstallationFile(scene.data, "Music/Theme.mp3",
+                          muimport::tests::audio::TwoFrames(muimport::tests::audio::kMpeg1Layer3,
+                                                            muimport::tests::audio::kMpeg1Layer3FrameSize));
+    WriteInstallationFile(scene.data, "Sound/a.wav", muimport::tests::audio::Text("a"));
+    WriteInstallationFile(scene.data, "Sound/b.wav", muimport::tests::audio::Text("b"));
+    return scene;
+}
+
+// The hash of a folder, in small hexadecimal digits, or "none".
+[[nodiscard]] std::string HashText(const muimport::app::AudioFolder& folder) {
+    return folder.hash ? nexum::core::ToString(*folder.hash) : "none";
+}
+
+TEST_CASE(
+    "[0007-CA-09] the import keeps each audio file in the index as checked, writes nothing of it in the "
+    "cache, and a second import keeps it, with the same hash of each folder") {
+    using nexum::assets::CacheOutcome;
+    const Scene scene = MakeAudioScene("import_audio");
+    const auto before = FolderSnapshot(scene.data);
+    const auto listing = ListInstallation(scene.data);
+    REQUIRE(listing.has_value());
+    const auto check = muimport::app::CheckInstallation(scene.data, *listing);
+    REQUIRE(check.has_value());
+
+    const InstallationImport imported = Imported(scene);
+    CHECK(FolderSnapshot(scene.data) == before);
+    CHECK(imported.check.entries == check->entries);
+    CHECK(imported.check.cacheSize == check->cacheSize);
+    REQUIRE(imported.check.entries.size() == 7);
+    for (const std::size_t at : std::array<std::size_t, 3>{4, 5, 6}) {
+        CAPTURE(at);
+        CHECK(imported.check.entries[at].outcome == CacheOutcome::Checked);
+        CHECK(imported.check.entries[at].resultKind == nexum::assets::CacheResultKind::None);
+        CHECK(imported.check.entries[at].result.empty());
+    }
+    CHECK(imported.check.entries[4].counts.front() ==
+          nexum::assets::CacheCount{.name = "audio kind", .value = 4});
+    CHECK(IndexOf(scene) ==
+          CacheIndex{.conversionVersion = muimport::convert::kConversionVersion, .entries = check->entries});
+    // The cache of the scene without the audio files: only the index has more.
+    std::vector<std::string> paths;
+    for (const FolderEntry& entry : FolderSnapshot(scene.cache)) {
+        paths.push_back(GenericPath(entry));
+    }
+    CHECK(paths == std::vector<std::string>{"cache.nxindex", "models", "models/monster",
+                                            "models/monster/synthetic.nxmodel", "textures",
+                                            "textures/interface", "textures/interface/two.tga.ktx2"});
+
+    CHECK(imported.check.audioFolders == check->audioFolders);
+    REQUIRE(imported.check.audioFolders.size() == 2);
+    CHECK(imported.check.audioFolders[0].name == "Music");
+    CHECK(imported.check.audioFolders[0].hash.has_value());
+    CHECK(imported.check.audioFolders[1].name == "Sound");
+    CHECK(HashText(imported.check.audioFolders[1]) ==
+          "b7430f6b5efd3dc49be40deeb7fcc7001a0a96475667d61d3f60ffd5afca53be");
+
+    const Bytes index = IndexBytes(scene);
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept == std::vector<std::size_t>{0, 1, 2, 3, 4, 5, 6});
+    CHECK(second.removed.empty());
+    CHECK(second.check.entries == imported.check.entries);
+    CHECK(second.check.audioFolders == imported.check.audioFolders);
+    CHECK(IndexBytes(scene) == index);
+}
+
+TEST_CASE(
+    "[0007-CA-09] an audio file that changed is identified again, and the hash of its folder comes from "
+    "the kept files and from it, the same as a check gives") {
+    const Scene scene = MakeAudioScene("import_audio_changed");
+    static_cast<void>(Imported(scene));
+    // Sound/b.wav becomes a WAV of PCM.
+    using muimport::tests::audio::Data;
+    using muimport::tests::audio::Pcm;
+    using muimport::tests::audio::Wav;
+    WriteInstallationFile(scene.data, "Sound/b.wav", Wav({Pcm(2, 44'100, 16), Data(8)}));
+
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept == std::vector<std::size_t>{0, 1, 2, 3, 4, 5});
+    REQUIRE(second.check.entries.size() == 7);
+    CHECK(second.check.entries[6].source == "Sound/b.wav");
+    CHECK(second.check.entries[6].messages.empty());
+    CHECK(second.check.entries[6].counts.front() ==
+          nexum::assets::CacheCount{.name = "audio kind", .value = 1});
+
+    const auto listing = ListInstallation(scene.data);
+    REQUIRE(listing.has_value());
+    const auto check = muimport::app::CheckInstallation(scene.data, *listing);
+    REQUIRE(check.has_value());
+    CHECK(second.check.entries == check->entries);
+    CHECK(second.check.audioFolders == check->audioFolders);
+    REQUIRE(second.check.audioFolders.size() == 2);
+    CHECK(second.check.audioFolders[1].name == "Sound");
+    CHECK(second.check.audioFolders[1].hash.has_value());
+    CHECK(HashText(second.check.audioFolders[1]) !=
+          "b7430f6b5efd3dc49be40deeb7fcc7001a0a96475667d61d3f60ffd5afca53be");
 }
 
 } // namespace

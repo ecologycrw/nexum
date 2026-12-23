@@ -15,8 +15,8 @@ namespace nexum::authoring {
 inline constexpr std::string_view kLayoutFirstLine = "; Nexum authoring layout, version 2";
 // The last line: this start, then the SHA-256 of the settings between the two lines, as 64 lowercase
 // hexadecimal digits. A text without it was cut, and a text whose settings have another sum was changed after
-// the shell wrote it. ImGui reads only settings that it wrote itself: its reader trusts them, and a docking
-// it did not write may stop the program (the review of slice 5).
+// the shell wrote it. The sum finds a change made by accident, and does not say that ImGui can read the
+// settings: CheckDocking (DockingText.hpp) checks that after it.
 inline constexpr std::string_view kLayoutLastLineStart = "; end of the Nexum authoring layout, sha256 ";
 // The number of hexadecimal digits of the sum in the last line.
 inline constexpr std::size_t kLayoutSumDigits = 64;

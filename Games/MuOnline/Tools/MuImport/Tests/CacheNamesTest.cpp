@@ -1,6 +1,12 @@
 // The files that the importer opens and the names of their results in the cache (CA-11 of slice 3, the plan
-// of slice 3, "Os nomes no cache"): only the three extensions, without case; the ASCII letters in small
-// letters; and the names that two sources would give, which make both fail.
+// of slice 3, "Os nomes no cache"): the models and the textures, by their extensions without case; the ASCII
+// letters in small letters; and the names that two sources would give, which make both fail. Since slice 7,
+// the heights of a map have their name in the cache, in every mode of their folder, and only
+// World{N}/TerrainHeight.OZB right below the data folder is opened, with the kind of the mode of its folder
+// (CA-06). And a .bmd or the .cws at the path of a profile is a data table, with no name in the cache; every
+// other .bmd goes on as a model, every other .cws is opened without a profile, and the text files and the
+// files that the spec of the tables leaves out are not opened (CA-07). Each .wav, .mp3 and .ogg is opened in
+// any folder, with the kind of its extension and no name in the cache (CA-09).
 #include <cstddef>
 #include <optional>
 #include <string>
@@ -11,6 +17,7 @@
 #include "Mu/Assets/CacheNames.hpp"
 #include "MuImport/App/CacheNames.hpp"
 #include "MuImport/Convert/FileConversion.hpp"
+#include "MuImport/Formats/Height/HeightFile.hpp"
 
 namespace {
 
@@ -61,6 +68,29 @@ TEST_CASE("[0003-CA-11] the name in the cache keeps the folders, with the ASCII 
     CHECK(CacheNameOf("A\xC3\x87\xC3\xA9/B.bmd", SourceKind::Model) == "models/a\xC3\x87\xC3\xA9/b.nxmodel");
 }
 
+TEST_CASE("[0007-CA-06] the heights of a map are in the folder of the heights, in small letters, in every "
+          "mode") {
+    using muimport::convert::HeightKindOf;
+    using muimport::formats::HeightMode;
+    CHECK(CacheNameOf("World1/TerrainHeight.OZB", HeightKindOf(HeightMode::EightBits)) ==
+          "heights/world1/terrainheight.nxheight");
+    CHECK(CacheNameOf("World56/TerrainHeight.ozb", HeightKindOf(HeightMode::EightBitsTimesThree)) ==
+          "heights/world56/terrainheight.nxheight");
+    CHECK(CacheNameOf("world43/TERRAINHEIGHT.oZb", HeightKindOf(HeightMode::TwentyFourBits)) ==
+          "heights/world43/terrainheight.nxheight");
+
+    // The game asks for the same name (Mu/Assets), and a model with the same path stays apart.
+    CHECK(CacheNameOf("World1/TerrainHeight.OZB", SourceKind::EightBitHeights) ==
+          mu::assets::HeightFieldCacheName("World1/TerrainHeight"));
+    CHECK(CacheNameOf("World1/TerrainHeight.OZB", SourceKind::EightBitHeights) !=
+          CacheNameOf("World1/TerrainHeight.bmd", SourceKind::Model));
+    // Two paths that differ only in the case of their letters give the same name, which the importer refuses.
+    CHECK(SameNames(std::vector<std::string>{
+              CacheNameOf("World1/TerrainHeight.OZB", SourceKind::EightBitHeights),
+              CacheNameOf("world1/terrainheight.ozb", SourceKind::EightBitHeights)}) ==
+          std::vector<std::vector<std::size_t>>{{1}, {0}});
+}
+
 TEST_CASE("the name that a model keeps for its texture finds the result of the source of that texture") {
     // The models ask for .jpg and .tga, and the game looks for the texture by that name (Mu/Assets).
     CHECK(mu::assets::TexturePathIn("textures/monster", "Mon97.jpg") ==
@@ -88,6 +118,132 @@ TEST_CASE("[0003-CA-11] the sources that would give the same name in the cache k
     CHECK(SameNames(std::vector<std::string>{}).empty());
     CHECK(SameNames(std::vector<std::string>{"models/a.nxmodel"}) ==
           std::vector<std::vector<std::size_t>>(1));
+}
+
+TEST_CASE("[0007-CA-06] only the heights of a map right below the data folder are opened, with the kind of "
+          "the mode of their folder, without case") {
+    CHECK(SourceKindOf("World1/TerrainHeight.OZB") == SourceKind::EightBitHeights);
+    CHECK(SourceKindOf("world2/terrainheight.ozb") == SourceKind::EightBitHeights);
+    CHECK(SourceKindOf("World82/TerrainHeight.OZB") == SourceKind::EightBitHeights);
+    CHECK(SourceKindOf("World56/TerrainHeight.OZB") == SourceKind::EightBitHeightsTimesThree);
+    CHECK(SourceKindOf("WORLD56/TERRAINHEIGHT.OZB") == SourceKind::EightBitHeightsTimesThree);
+    for (const std::string twentyFour :
+         {"World43/TerrainHeight.OZB", "World64/TerrainHeight.ozb", "wOrLd67/tErRaInHeIgHt.OzB"}) {
+        CAPTURE(twentyFour);
+        CHECK(SourceKindOf(twentyFour) == SourceKind::TwentyFourBitHeights);
+    }
+
+    // Every other .OZB, and the same name with another extension, is not opened.
+    for (const std::string other :
+         {"TerrainHeight.OZB", "World1/TerrainLight.OZB", "World1/TerrainHeight1.OZB",
+          "World1/Sub/TerrainHeight.OZB", "Maps/World1/TerrainHeight.OZB", "World/TerrainHeight.OZB",
+          "World0/TerrainHeight.OZB", "World043/TerrainHeight.OZB", "World1a/TerrainHeight.OZB",
+          "Worlds1/TerrainHeight.OZB", "Object1/TerrainHeight.OZB", "World1/TerrainHeight.OZB.txt",
+          "World1/TerrainHeight.OZJ.OZB", "World1/TerrainHeight", "/TerrainHeight.OZB"}) {
+        CAPTURE(other);
+        CHECK(SourceKindOf(other) == std::nullopt);
+    }
+    // The same name with the extension of a texture is a texture.
+    CHECK(SourceKindOf("World1/TerrainHeight.OZJ") == SourceKind::JpegTexture);
+}
+
+TEST_CASE("[0007-CA-07] a .bmd or the .cws at the path of a profile is a data table, without case, and every "
+          "other .bmd is a model") {
+    for (const std::string table :
+         {"Gate.bmd", "GATE.BMD", "Local/Filter.bmd", "local/eng/skill_eng.BMD", "Local/Spn/Text_Spn.bmd",
+          "Local/Por/Minimap/Minimap_World1_Por.bmd", "Local/Eng/MasterSkillTooltip_eng.bmd",
+          "World74/CWScript74.cws", "world74/cwscript74.CWS"}) {
+        CAPTURE(table);
+        CHECK(SourceKindOf(table) == SourceKind::Table);
+    }
+    // Without a profile, a .bmd goes the way of today: the reading of a model tells a model from another
+    // content.
+    for (const std::string model :
+         {"Local/Gate.bmd", "Data/Gate.bmd", "Gate1.bmd", "Local/Kor/Quest_Kor.bmd",
+          "Local/Eng/Quest_Por.bmd", "Local/Por/MasterSkillTooltip_Por.bmd", "Local/Eng/Sub/Skill_Eng.bmd",
+          "MapCharacters.bmd", "Monster/Monster97.bmd"}) {
+        CAPTURE(model);
+        CHECK(SourceKindOf(model) == SourceKind::Model);
+    }
+}
+
+TEST_CASE("[0007-CA-07] every other .cws is opened without a profile, and the text files and the files that "
+          "the spec of the tables leaves out are not opened") {
+    for (const std::string script : {"World78/CWScript78.cws", "World74/CWScript78.cws", "CWScript74.cws",
+                                     "World74/Sub/CWScript74.cws", "World74/CWScript74.bmd.cws", "a.CWS"}) {
+        CAPTURE(script);
+        CHECK(SourceKindOf(script) == SourceKind::ScriptWithoutProfile);
+    }
+    for (const std::string closed : {"Local/Eng/NpcName_Eng.txt", "InGameShopScript/Script.txt",
+                                     "InGameShopBanner/Banner.txt", "Gameguard.csr", "Enc1.dat", "Dec2.dat",
+                                     "World74/CWScript74.cws.txt", "Local/Eng/NpcName_Eng.bmd.txt"}) {
+        CAPTURE(closed);
+        CHECK(SourceKindOf(closed) == std::nullopt);
+    }
+}
+
+TEST_CASE("[0007-CA-07] a table and a .cws without a profile have no name in the cache, and are never the "
+          "same as another file") {
+    CHECK(CacheNameOf("Gate.bmd", SourceKind::Table).empty());
+    CHECK(CacheNameOf("World74/CWScript74.cws", SourceKind::Table).empty());
+    CHECK(CacheNameOf("World78/CWScript78.cws", SourceKind::ScriptWithoutProfile).empty());
+
+    const std::vector<std::string> names{"", "models/a.nxmodel", "", "models/a.nxmodel", ""};
+    const std::vector<std::vector<std::size_t>> same = SameNames(names);
+    REQUIRE(same.size() == names.size());
+    CHECK(same[0].empty());
+    CHECK(same[1] == std::vector<std::size_t>{3});
+    CHECK(same[2].empty());
+    CHECK(same[3] == std::vector<std::size_t>{1});
+    CHECK(same[4].empty());
+}
+
+TEST_CASE("[0007-CA-09] each .wav, .mp3 and .ogg is opened in any folder, without case, with the kind of its "
+          "extension, and has no name in the cache") {
+    for (const std::string wav : {"Sound/Step.wav", "SOUND/STEP.WAV", "a.Wav", "Sound/Monster/Deep/x.wav"}) {
+        CAPTURE(wav);
+        CHECK(SourceKindOf(wav) == SourceKind::WavAudio);
+        CHECK(CacheNameOf(wav, SourceKind::WavAudio).empty());
+    }
+    for (const std::string mp3 : {"Music/Theme.mp3", "Music/Theme.MP3", "a.Mp3", "Data/Music/x.mp3"}) {
+        CAPTURE(mp3);
+        CHECK(SourceKindOf(mp3) == SourceKind::Mp3Audio);
+        CHECK(CacheNameOf(mp3, SourceKind::Mp3Audio).empty());
+    }
+    for (const std::string ogg : {"Music/Theme.ogg", "Music/Theme.OGG", "a.oGg", "Sound/x.wav.ogg"}) {
+        CAPTURE(ogg);
+        CHECK(SourceKindOf(ogg) == SourceKind::OggAudio);
+        CHECK(CacheNameOf(ogg, SourceKind::OggAudio).empty());
+    }
+    // Other audio formats, and the names that only look like an audio file, are not opened.
+    for (const std::string other :
+         {"Music/Theme.wma", "Sound/a.mid", "a.oga", "a.wave", "a.mp3.txt", "Sound.wav/a", "wav", "a.wav."}) {
+        CAPTURE(other);
+        CHECK(SourceKindOf(other) == std::nullopt);
+    }
+}
+
+TEST_CASE("[0007-CA-09] the extension of each kind of audio file gives that kind back, and no other kind has "
+          "one") {
+    using muimport::convert::AudioExtensionOf;
+    using muimport::convert::AudioKindOfExtension;
+    for (const SourceKind kind : {SourceKind::WavAudio, SourceKind::Mp3Audio, SourceKind::OggAudio}) {
+        const auto extension = AudioExtensionOf(kind);
+        REQUIRE(extension.has_value());
+        CHECK(AudioKindOfExtension(*extension) == kind);
+    }
+    CHECK(AudioExtensionOf(SourceKind::WavAudio) == "wav");
+    CHECK(AudioExtensionOf(SourceKind::Mp3Audio) == "mp3");
+    CHECK(AudioExtensionOf(SourceKind::OggAudio) == "ogg");
+    for (const SourceKind kind :
+         {SourceKind::Model, SourceKind::JpegTexture, SourceKind::TgaTexture, SourceKind::EightBitHeights,
+          SourceKind::EightBitHeightsTimesThree, SourceKind::TwentyFourBitHeights, SourceKind::Table,
+          SourceKind::ScriptWithoutProfile}) {
+        CHECK(AudioExtensionOf(kind) == std::nullopt);
+    }
+    // The extension is the one that ExtensionOf gives, in small letters.
+    CHECK(AudioKindOfExtension("WAV") == std::nullopt);
+    CHECK(AudioKindOfExtension("") == std::nullopt);
 }
 
 } // namespace

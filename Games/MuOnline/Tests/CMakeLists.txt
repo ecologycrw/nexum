@@ -84,10 +84,13 @@ add_dependencies(muonline_packet_tests muonline_packets)
 
 # CA-09: the frame of the foundation screen never asks for memory (INV-13). It is a test program of its own,
 # because the allocation counter replaces the global allocation functions of C++ for the whole program that
-# links it (tests/architecture/frame_allocations).
+# links it (tests/architecture/frame_allocations). CA-02 of slice 7: on Windows, it runs a second time, with
+# Vulkan hidden, and checks that its device opened on Direct3D 12 (P-0051).
 nexum_add_tests(muonline_frame_allocation_tests
     SOURCES FrameAllocationTest.cpp
-    DEPS MuOnline nexum_test_allocation_counter)
+    DEPS MuOnline nexum_test_allocation_counter nexum_test_gpu_backend)
+include("${PROJECT_SOURCE_DIR}/tests/support/Direct3D12Run.cmake")
+nexum_add_direct3d12_run(muonline_frame_allocation_tests)
 # CA-17 of slice 4: the frames of the model viewer, playing a model, ask for no memory either; and CA-14 of slice
 # 5: nor do those of MuClient with the tools of the viewer, which click the panels as the tests of the panels do
 # (ViewerShell.hpp); and CA-12 of slice 6: nor with the data of the characters, the six panels and a character or a

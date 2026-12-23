@@ -1,0 +1,48 @@
+; Nexum authoring layout, version 2
+[Window][Test Panel A]
+Pos=0,19
+Size=127,461
+Collapsed=0
+DockId=0x00000001,0
+
+[Window][Test Panel B]
+Pos=512,19
+Size=128,461
+Collapsed=0
+DockId=0x00000004,0
+
+[Window][Test Panel C]
+Pos=129,320
+Size=381,160
+Collapsed=0
+DockId=0x00000006,0
+
+[Window][WindowOverViewport_11111111]
+Pos=0,19
+Size=640,461
+Collapsed=0
+
+[Window][Debug##Default]
+Pos=60,60
+Size=400,400
+Collapsed=0
+
+[Docking][Data]
+DockSpace       ID=0xBACC74EC Window=0x1BBC0F80 Pos=0,19 Size=640,461 Split=X
+  DockNode      ID=0x00000001 Parent=0xBACC74EC SizeRef=127,480 Selected=0x286F52C4
+  DockNode      ID=0x00000002 Parent=0xBACC74EC SizeRef=511,480 Split=X
+    DockNode    ID=0x00000003 Parent=0x00000002 SizeRef=381,480 Split=Y
+      DockSpace ID=0x00000005 Parent=0x00000003 SizeRef=381,318 CentralNode=1
+      DockNode  ID=0x00000006 Parent=0x00000003 SizeRef=381,160 Selected=0x584D8D9C
+    DockNode    ID=0x00000004 Parent=0x00000002 SizeRef=128,480 Selected=0x605CE230
+
+[Nexum Panel][Test Panel A]
+Open=1
+
+[Nexum Panel][Test Panel B]
+Open=1
+
+[Nexum Panel][Test Panel C]
+Open=1
+
+; end of the Nexum authoring layout, sha256 b90f0e6ba3e4d6cf36f10fe286a24b3659abc13cd75d4a2825f0848cd56a350f

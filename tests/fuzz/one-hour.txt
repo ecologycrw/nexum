@@ -1,0 +1,11 @@
+# The request for the hour of fuzzing: each target below runs for one hour in .github/workflows/fuzz-hour.yml.
+#
+# One target per line, with the name given to nexum_add_fuzz_target (cmake/NexumFuzzing.cmake). A line that starts
+# with "#" is a comment. Pushing a change of this file to a fatia/** branch starts a run with the targets listed in it,
+# so to ask again for only some of them, leave only those here and say why below.
+#
+# Why this request: the review of slice 7 found that a QuestWords and a ServerList with no byte were taken as the
+# same as their profiles. The reader of the data tables changed (CheckTable), so its target, muimport_tables, runs its
+# hour again. The other 12 targets of M1 ran theirs without a failure (CA-13), and their readers did not change since.
+
+muimport_tables

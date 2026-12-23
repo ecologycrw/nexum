@@ -1,8 +1,9 @@
 #pragma once
 
-// Where a model or a texture of the cache came from, as the header of its file keeps it: the conversion
-// version and the SHA-256 of the whole source. The start of the file is enough to know it
-// (ParseModelOrigin and ParseTextureOrigin), so a tool can check a result without reading all of it.
+// Where a model, a texture or a height grid of the cache came from, as the header of its file keeps it: the
+// conversion version and the SHA-256 of the whole source. The start of the file is enough to know it
+// (ParseModelOrigin, ParseTextureOrigin and ParseHeightFieldOrigin), so a tool can check a result without
+// reading all of it.
 
 #include <cstdint>
 

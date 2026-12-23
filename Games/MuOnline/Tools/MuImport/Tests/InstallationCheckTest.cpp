@@ -2,13 +2,22 @@
 // every file that the importer opens gives the entry that the index would keep, the other files are counted
 // by extension, the cache would have the models, the textures and the index, and nothing is written. Two
 // files that would give the same name in the cache fail, with the other paths, and so does a file above the
-// limit and a path that the index cannot keep. A model with very many warnings still fits in the index.
+// limit and a path that the index cannot keep. A model with very many warnings still fits in the index. Since
+// slice 7, the heights of each map right below the data folder are converted too, with the count of their
+// bits, and their grids count in the size of the cache; another .OZB is not opened (CA-06). And each data
+// table at the path of a profile is checked, with the stored checksum, the records and each difference, and
+// adds only its entry to the cache; a .bmd without a profile is a model or another content, so is a .cws
+// without one, and the text files and the files that the spec of the tables leaves out are not opened
+// (CA-07). Each audio file in any folder is identified by its content, with the code of its kind, the numbers
+// of its header and the warning of a content that is not the one of its extension, and adds only its entry to
+// the cache; the check gives the hash of each folder with audio files, the one of the plan included (CA-09).
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <initializer_list>
 #include <map>
+#include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -17,15 +26,20 @@
 
 #include <doctest/doctest.h>
 
+#include "AudioFiles.hpp"
 #include "InstallationFolder.hpp"
+#include "KnowledgeCenterHeights.hpp"
 #include "KnowledgeCenterTexture.hpp"
 #include "ModelBodyWriter.hpp"
+#include "MuImport/App/AudioFolders.hpp"
 #include "MuImport/App/Installation.hpp"
 #include "MuImport/App/InstallationCheck.hpp"
+#include "MuImport/Convert/ConversionVersion.hpp"
 #include "MuImport/Formats/Texture/TextureFile.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Core/Sha256.hpp"
 #include "SyntheticModel.hpp"
+#include "TableFiles.hpp"
 
 namespace {
 
@@ -103,7 +117,7 @@ TEST_CASE(
     WriteInstallationFile(data, "Interface/Tga.OZJ", refused);
     WriteInstallationFile(data, "Old.bmd", old);
     for (const char* const other :
-         {"readme.txt", "Music/Theme.mp3", "Music/Other.MP3", "Sub/x.Txt", "NoExtension"}) {
+         {"readme.txt", "Music/Theme.wma", "Music/Other.WMA", "Sub/x.Txt", "NoExtension"}) {
         WriteInstallationFile(data, other, Make({1, 2, 3}));
     }
 
@@ -145,7 +159,7 @@ TEST_CASE(
                "but the Nexum does not read yet (ADR 0045)"}),
     };
     CHECK(check.entries == expected);
-    CHECK(check.notOpened == std::map<std::string, std::uint64_t>{{"", 1}, {"mp3", 2}, {"txt", 2}});
+    CHECK(check.notOpened == std::map<std::string, std::uint64_t>{{"", 1}, {"txt", 2}, {"wma", 2}});
     CHECK(check.notFollowed.empty());
 
     // The index of these five entries has 823 bytes, a calculation made apart, as the format of the index
@@ -263,6 +277,275 @@ TEST_CASE("[0003-CA-11] a file whose path the index cannot keep fails, and stays
                                         {"the path of the file has the character : at its byte 3"})});
     // The index without entries: its header of 20 bytes.
     CHECK(check.cacheSize == 20);
+}
+
+// The warning of the two synthetic height files of the knowledge center, whose bytes 4 and 5 are not "BM".
+constexpr std::string_view kNotBmpWarning = "the header is not the one of a BMP: the bytes 4 and 5 are not "
+                                            "\"BM\", and the folder alone decides how the file is read";
+// The bytes of a grid of 256 × 256 in the cache: the header of 52 bytes and 4 for each height.
+constexpr std::uint64_t kGridFileSize = 262'196;
+
+[[nodiscard]] CacheEntry ConvertedHeights(const std::string& source, const Bytes& file,
+                                          const std::string& result, std::uint64_t bits) {
+    return CacheEntry{.source = source,
+                      .sourceSize = file.size(),
+                      .sourceHash = Sha256Of(file),
+                      .outcome = CacheOutcome::Converted,
+                      .resultKind = CacheResultKind::HeightField,
+                      .result = result,
+                      .resultSize = kGridFileSize,
+                      .counts = {{"bits", bits}},
+                      .messages = {std::string(kNotBmpWarning)}};
+}
+
+TEST_CASE("[0007-CA-06] the check converts the heights of each map right below the data folder, adds their "
+          "grids to the size of the cache, and writes nothing") {
+    const std::filesystem::path root = FreshFolder("check_heights");
+    const std::filesystem::path data = root / "Data";
+    const Bytes eightBits = muimport::tests::EightBitVectorFile();
+    const Bytes twentyFourBits = muimport::tests::TwentyFourBitVectorFile();
+    Bytes cut = eightBits;
+    cut.pop_back();
+    WriteInstallationFile(data, "World1/TerrainHeight.OZB", eightBits);
+    WriteInstallationFile(data, "World2/TerrainHeight.OZB", cut);
+    WriteInstallationFile(data, "World43/TerrainHeight.OZB", twentyFourBits);
+    WriteInstallationFile(data, "World56/TerrainHeight.OZB", eightBits);
+    // The reading of these would fail: they are not opened, and count by their extension.
+    for (const char* const other : {"TerrainHeight.OZB", "World1/Other.OZB", "Maps/World3/TerrainHeight.OZB",
+                                    "World043/TerrainHeight.OZB"}) {
+        WriteInstallationFile(data, other, Make({1, 2, 3}));
+    }
+
+    const auto before = FolderSnapshot(root);
+    const auto listing = ListInstallation(data);
+    REQUIRE(listing.has_value());
+    const InstallationCheck check = Checked(data, *listing);
+    CHECK(FolderSnapshot(root) == before);
+
+    const std::vector<CacheEntry> expected{
+        ConvertedHeights("World1/TerrainHeight.OZB", eightBits, "heights/world1/terrainheight.nxheight", 8),
+        Ended("World2/TerrainHeight.OZB", cut.size(), Sha256Of(cut), CacheOutcome::Failed,
+              {"the file has 66619 bytes, and a height file of 8 bits needs at least 66620: 1084 before the "
+               "heights and 1 for each of the 65536 cells"}),
+        ConvertedHeights("World43/TerrainHeight.OZB", twentyFourBits,
+                         "heights/world43/terrainheight.nxheight", 24),
+        ConvertedHeights("World56/TerrainHeight.OZB", eightBits, "heights/world56/terrainheight.nxheight", 8),
+    };
+    CHECK(check.entries == expected);
+    CHECK(check.notOpened == std::map<std::string, std::uint64_t>{{"ozb", 4}});
+
+    // The index of these four entries has 994 bytes, a calculation made apart, as the format of the index
+    // says: 20 of the header and, for each entry, 58 bytes, its two paths, each message with its 2 bytes of
+    // size and each count with 1 byte of size, its name and 8 bytes of value: 251, 217, 253 and 253 bytes.
+    const auto index = nexum::assets::WriteCacheIndex(nexum::assets::CacheIndex{
+        .conversionVersion = muimport::convert::kConversionVersion, .entries = expected});
+    REQUIRE(index.has_value());
+    CHECK(index->size() == 994);
+    CHECK(check.cacheSize == (3 * kGridFileSize) + 994);
+}
+
+// A checked file, a table or an audio file, with its counts and its messages.
+[[nodiscard]] CacheEntry CheckedFile(const std::string& source, const Bytes& file,
+                                     std::vector<nexum::assets::CacheCount> counts,
+                                     std::vector<std::string> messages) {
+    return CacheEntry{.source = source,
+                      .sourceSize = file.size(),
+                      .sourceHash = Sha256Of(file),
+                      .outcome = CacheOutcome::Checked,
+                      .resultKind = CacheResultKind::None,
+                      .result = {},
+                      .resultSize = 0,
+                      .counts = std::move(counts),
+                      .messages = std::move(messages)};
+}
+
+TEST_CASE("[0007-CA-07] the check keeps each table at the path of a profile as checked, with its counts and "
+          "its differences, and the other files the way of today") {
+    const std::filesystem::path root = FreshFolder("check_tables");
+    const std::filesystem::path data = root / "Data";
+    const Bytes gate = muimport::tests::GateFile(7'167);
+    const Bytes buffEffect = muimport::tests::BuffEffectFile();
+    const Bytes filterName = muimport::tests::FilterNameFile();
+    const Bytes otherContent = muimport::tests::GateFile(7'168);
+    const Bytes itemSetOption = muimport::tests::ItemSetOptionFile(0);
+    const Bytes model = MapCipherModelFile(muimport::tests::SyntheticModelBody());
+    const Bytes cameraPath = muimport::tests::CameraPathFile();
+    WriteInstallationFile(data, "Gate.bmd", gate);
+    WriteInstallationFile(data, "Local/Eng/BuffEffect_Eng.bmd", buffEffect);
+    // A copy that was cut leaves a file with no byte.
+    WriteInstallationFile(data, "Local/Eng/QuestWords_Eng.bmd", Bytes{});
+    WriteInstallationFile(data, "Local/FilterName.bmd", filterName);
+    // The Gate has a profile only right below the data folder.
+    WriteInstallationFile(data, "Local/Gate.bmd", otherContent);
+    WriteInstallationFile(data, "Local/Por/ItemSetOption_Por.bmd", itemSetOption);
+    WriteInstallationFile(data, "Monster/Synthetic.bmd", model);
+    WriteInstallationFile(data, "World74/CWScript74.cws", cameraPath);
+    WriteInstallationFile(data, "World78/CWScript78.cws", cameraPath);
+    // Text files, which stay closed (decision 2 of slice 7), and the files that the spec of the tables leaves
+    // out.
+    for (const char* const closed :
+         {"Local/Eng/NpcName_Eng.txt", "InGameShopScript/Script.txt", "InGameShopBanner/Banner.txt",
+          "Gameguard.csr", "Enc1.dat", "Dec2.dat"}) {
+        WriteInstallationFile(data, closed, Make({1, 2, 3}));
+    }
+
+    const auto before = FolderSnapshot(root);
+    const auto listing = ListInstallation(data);
+    REQUIRE(listing.has_value());
+    const InstallationCheck check = Checked(data, *listing);
+    CHECK(FolderSnapshot(root) == before);
+
+    const std::vector<CacheEntry> expected{
+        CheckedFile("Gate.bmd", gate, {}, {"the file has 7167 bytes, and the profile Gate has 7168"}),
+        CheckedFile("Local/Eng/BuffEffect_Eng.bmd", buffEffect,
+                    {{.name = "checksum", .value = muimport::tests::kBuffEffectChecksum},
+                     {.name = "records", .value = 158}},
+                    {}),
+        CheckedFile("Local/Eng/QuestWords_Eng.bmd", Bytes{}, {{.name = "records", .value = 0}},
+                    {"the file has 0 bytes, and the profile QuestWords has at least 1 text"}),
+        CheckedFile("Local/FilterName.bmd", filterName,
+                    {{.name = "checksum", .value = muimport::tests::kFilterNameChecksum}}, {}),
+        Ended("Local/Gate.bmd", otherContent.size(), Sha256Of(otherContent), CacheOutcome::OtherContent, {}),
+        CheckedFile("Local/Por/ItemSetOption_Por.bmd", itemSetOption, {{.name = "checksum", .value = 0}},
+                    {"the checksum stored in the 4 last bytes is 0x00000000, and the one computed with the "
+                     "key 0xA2F1 is 0x659DDA96"}),
+        CacheEntry{.source = "Monster/Synthetic.bmd",
+                   .sourceSize = model.size(),
+                   .sourceHash = Sha256Of(model),
+                   .outcome = CacheOutcome::Converted,
+                   .resultKind = CacheResultKind::Model,
+                   .result = "models/monster/synthetic.nxmodel",
+                   .resultSize = 414,
+                   .counts = {{"empty bones", 1},
+                              {"meshes", 1},
+                              {"meshes marked R, or named mu_rgb_lights.jpg", 1},
+                              {"models of version 0x0C", 1},
+                              {"triangles, the discarded ones included", 1}},
+                   .messages = {}},
+        CheckedFile("World74/CWScript74.cws", cameraPath, {{.name = "records", .value = 10}}, {}),
+        Ended("World78/CWScript78.cws", cameraPath.size(), Sha256Of(cameraPath), CacheOutcome::OtherContent,
+              {}),
+    };
+    CHECK(check.entries == expected);
+    CHECK(check.notOpened == std::map<std::string, std::uint64_t>{{"csr", 1}, {"dat", 2}, {"txt", 3}});
+
+    // The tables add only their entries to the cache, which the index keeps as they are.
+    const auto index = nexum::assets::WriteCacheIndex(nexum::assets::CacheIndex{
+        .conversionVersion = muimport::convert::kConversionVersion, .entries = expected});
+    REQUIRE(index.has_value());
+    const auto read = nexum::assets::ParseCacheIndex(*index);
+    REQUIRE(read.has_value());
+    CHECK(read->entries == expected);
+    CHECK(check.cacheSize == 414 + index->size());
+}
+
+TEST_CASE(
+    "[0007-CA-09] the check keeps each audio file in any folder as checked, with the code of its kind, the "
+    "numbers of its header and its warnings, and gives the hash of each folder with audio files") {
+    using muimport::tests::audio::Data;
+    using muimport::tests::audio::OggVorbis;
+    using muimport::tests::audio::Pcm;
+    using muimport::tests::audio::Text;
+    using muimport::tests::audio::Wav;
+    const std::filesystem::path root = FreshFolder("check_audio");
+    const std::filesystem::path data = root / "Data";
+    const Bytes step = Wav({Pcm(1, 22'050, 8), Data(10)});
+    const Bytes theme = muimport::tests::audio::TwoFrames(muimport::tests::audio::kMpeg1Layer3,
+                                                          muimport::tests::audio::kMpeg1Layer3FrameSize);
+    const Bytes vorbis = OggVorbis(2, 44'100);
+    const Bytes wrong = Wav({Pcm(2, 44'100, 16), Data(8)});
+    // The folder of the plan: the bytes "a" and "b", whose kind is not known.
+    const Bytes a = Text("a");
+    const Bytes b = Text("b");
+    const Bytes top = OggVorbis(1, 22'050);
+    WriteInstallationFile(data, "Effect/Deep/Step.wav", step);
+    WriteInstallationFile(data, "Music/Theme.mp3", theme);
+    WriteInstallationFile(data, "Music/Vorbis.OGG", vorbis);
+    WriteInstallationFile(data, "Music/Wrong.ogg", wrong);
+    WriteInstallationFile(data, "Sound/B.WAV", b);
+    WriteInstallationFile(data, "Sound/a.wav", a);
+    WriteInstallationFile(data, "Top.ogg", top);
+    // Another format of audio, which the importer does not open.
+    WriteInstallationFile(data, "Music/Theme.wma", Make({1, 2, 3}));
+
+    const auto before = FolderSnapshot(root);
+    const auto listing = ListInstallation(data);
+    REQUIRE(listing.has_value());
+    const InstallationCheck check = Checked(data, *listing);
+    CHECK(FolderSnapshot(root) == before);
+
+    const std::string notKnown =
+        "the kind is not known: the file starts neither with \"RIFF\" and \"WAVE\" (a WAV) nor with \"OggS\" "
+        "(an Ogg), and no frame of MPEG audio with a second header where it ends starts in its first 65536 "
+        "bytes "
+        "(an MP3)";
+    const std::vector<CacheEntry> expected{
+        CheckedFile("Effect/Deep/Step.wav", step,
+                    {{.name = "audio kind", .value = 1},
+                     {.name = "bits per sample", .value = 8},
+                     {.name = "channels", .value = 1},
+                     {.name = "format of the WAV", .value = 1},
+                     {.name = "samples per second", .value = 22'050}},
+                    {}),
+        CheckedFile("Music/Theme.mp3", theme,
+                    {{.name = "audio kind", .value = 4},
+                     {.name = "channels", .value = 2},
+                     {.name = "layer of the MPEG audio", .value = 3},
+                     {.name = "samples per second", .value = 44'100},
+                     {.name = "version of the MPEG audio", .value = 1}},
+                    {}),
+        CheckedFile("Music/Vorbis.OGG", vorbis,
+                    {{.name = "audio kind", .value = 5},
+                     {.name = "channels", .value = 2},
+                     {.name = "samples per second", .value = 44'100}},
+                    {}),
+        CheckedFile("Music/Wrong.ogg", wrong,
+                    {{.name = "audio kind", .value = 1},
+                     {.name = "bits per sample", .value = 16},
+                     {.name = "channels", .value = 2},
+                     {.name = "format of the WAV", .value = 1},
+                     {.name = "samples per second", .value = 44'100}},
+                    {"the content is a WAV, and not an Ogg, as its extension .ogg says"}),
+        CheckedFile("Sound/B.WAV", b, {{.name = "audio kind", .value = 7}}, {notKnown}),
+        CheckedFile("Sound/a.wav", a, {{.name = "audio kind", .value = 7}}, {notKnown}),
+        CheckedFile("Top.ogg", top,
+                    {{.name = "audio kind", .value = 5},
+                     {.name = "channels", .value = 1},
+                     {.name = "samples per second", .value = 22'050}},
+                    {}),
+    };
+    CHECK(check.entries == expected);
+    CHECK(check.notOpened == std::map<std::string, std::uint64_t>{{"wma", 1}});
+    CHECK(check.tables.empty());
+
+    // The hash of each folder right below the data folder that has audio files, in the order of the bytes of
+    // their names: the lines of the rule, written here, and the one of the plan for Sound. Top.ogg is in
+    // none.
+    const auto line = [](std::string_view path, const Bytes& file) {
+        return "data/" + std::string(path) + "\t" + nexum::core::ToString(Sha256Of(file)) + "\n";
+    };
+    const auto hashOf = [](const std::string& text) {
+        return Sha256Of(std::as_bytes(std::span(text.data(), text.size())));
+    };
+    const std::string music =
+        line("music/theme.mp3", theme) + line("music/vorbis.ogg", vorbis) + line("music/wrong.ogg", wrong);
+    REQUIRE(check.audioFolders.size() == 3);
+    CHECK(check.audioFolders[0] ==
+          muimport::app::AudioFolder{.name = "Effect", .hash = hashOf(line("effect/deep/step.wav", step))});
+    CHECK(check.audioFolders[1] == muimport::app::AudioFolder{.name = "Music", .hash = hashOf(music)});
+    CHECK(check.audioFolders[2].name == "Sound");
+    REQUIRE(check.audioFolders[2].hash.has_value());
+    CHECK(nexum::core::ToString(*check.audioFolders[2].hash) ==
+          "b7430f6b5efd3dc49be40deeb7fcc7001a0a96475667d61d3f60ffd5afca53be");
+
+    // The audio files add only their entries to the cache, which the index keeps as they are.
+    const auto index = nexum::assets::WriteCacheIndex(nexum::assets::CacheIndex{
+        .conversionVersion = muimport::convert::kConversionVersion, .entries = expected});
+    REQUIRE(index.has_value());
+    const auto read = nexum::assets::ParseCacheIndex(*index);
+    REQUIRE(read.has_value());
+    CHECK(read->entries == expected);
+    CHECK(check.cacheSize == index->size());
 }
 
 } // namespace

@@ -2,7 +2,8 @@
 
 The rules come from docs/WORKFLOW.md and docs/adr/0026-documentacao-como-memoria.md. The clean-room sections
 ("Fontes da central usadas" in the plan, "Sala limpa" in the report) come from docs/adr/0027-*.md. The tags that tie a
-criterion to its tests are read from the C++, Python and CMake tests, as docs/CONVENTIONS.md ("Testes") describes.
+criterion to its tests are read from the C++, Python and CMake tests, as docs/CONVENTIONS.md ("Testes") describes, and
+each one goes only in the tests of the programs that the plan cites for its criterion (P-0050).
 """
 
 from __future__ import annotations
@@ -11,6 +12,8 @@ import ast
 import itertools
 import re
 import warnings
+from collections.abc import Iterator
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -34,10 +37,11 @@ _CHECK_TESTS = ("scripts", "checks", "tests")
 _ADR_FILE = re.compile(r"^(?P<number>\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 _DEBT_DESTINATION = re.compile(r"^(fatia (\d+|de [\w ]+|da [\w ]+|do [\w ]+)|M\d+)$", re.IGNORECASE)
 # A destination that already passed is refused too (P-0042): a slice whose spec is finished, and the milestones already
-# closed (docs/ROADMAP.md). The destinations of the proposals are free text, often of something done, and stay out.
+# closed (docs/ROADMAP.md), which the retrospective of the slice that closes one adds here. The destinations of the
+# proposals are free text, often of something done, and stay out.
 _DEBT_SLICE = re.compile(r"^fatia (?P<number>\d+)$", re.IGNORECASE)
 _DEBT_MILESTONE = re.compile(r"^M(?P<number>\d+)$", re.IGNORECASE)
-_CLOSED_MILESTONES = frozenset({0})
+_CLOSED_MILESTONES = frozenset({0, 1})
 _STILL_TO_COME = "move it to a slice or a milestone still to come"
 _PROPOSAL_HEADING = re.compile(r"^###\s+(?P<id>P-\d{4})\b")
 _PROPOSAL_STATUS = re.compile(r"^\s*[-*]\s+Status:\s*(?P<value>[\w-]+)")
@@ -59,11 +63,23 @@ _NO_OPEN_QUESTIONS = re.compile(r"^nenhuma\.?$", re.IGNORECASE)
 # code the targets do not exist yet, so only the finished slices are checked. A name is code, as the template writes it.
 _OUTSIDE_DATA = re.compile(r"^##\s+Dados de fora \(INV-12\)\s*$")
 _FUZZ_TARGET_COLUMN = "alvo de fuzzing"
-_FUZZ_TARGET_NAME = re.compile(r"`(?P<name>[^`]+)`")
+_CODE_SPAN = re.compile(r"`(?P<text>[^`]+)`")
 _FUZZ_TARGET_COMMAND = "nexum_add_fuzz_target"
 _CMAKE_VARIABLE = re.compile(r"\$\{[^}]*\}")
 _LOOP_WORD = re.compile(r"[A-Za-z0-9_]+")
 _LOOP_KEYWORDS = frozenset({"IN", "ITEMS", "LISTS", "RANGE", "ZIP_LISTS"})
+# The tag of a criterion goes only in the tests of the programs that the row of the criterion in the table "Testes" of
+# the plan cites (P-0050). The plans of slices 0 to 6 were written before the rule, and before the end of a slice its
+# tests are not all there yet, so only the finished slices from the seventh on are checked.
+_FIRST_SLICE_WITH_CITED_PROGRAMS = 7
+_TESTS = re.compile(r"^##\s+Testes\s*$")
+_CRITERION_COLUMN = "critério"
+_PROOF_COLUMN = "como é provado"
+_CRITERION_ID = re.compile(r"\bCA-\d{2}\b")
+_TEST_PROGRAM_COMMANDS = frozenset({"nexum_add_tests", _FUZZ_TARGET_COMMAND, "target_sources"})
+_SEEDS_PROGRAM = "_seeds"
+_ADD_TEST = "add_test"
+_TAG_BEFORE_THE_TEST = "put the tag right before the command that declares the test, with its name written"
 _CLEAN_ROOM = "Sala limpa"
 _SECTION_END = re.compile(r"^\s{0,3}#{1,2}\s")
 _ANY_HEADING = re.compile(r"^\s{0,3}#{1,6}\s")
@@ -169,28 +185,39 @@ def _is_test_source(root: Path, file: Path) -> bool:
     return parts[0] == "tests" or "Tests" in parts or parts[:3] == _CHECK_TESTS
 
 
-def _test_tags(root: Path, findings: list[Finding]) -> set[str]:
-    """The criterion tags that the tests carry, as '[NNNN-CA-xx]' (P-0024).
+@dataclass(frozen=True)
+class TaggedTest:
+    """A tag that a test file carries; in a CMake script, with the line of the comment that holds it."""
+
+    file: Path
+    where: str
+    tag: str
+    line: int = 0
+
+
+def _tagged_tests(root: Path, findings: list[Finding]) -> list[TaggedTest]:
+    """The criterion tags that the tests carry, as '[NNNN-CA-xx]', each with its file (P-0024).
 
     A C++ test carries the tag in its name, and any mention in the file counts. A Python test opens its docstring with
     it: the ast module tells that docstring from the strings of the examples, and the tests of the checks are full of
     those. A CMake test keeps it in a comment of its own, outside the strings of the script.
     """
-    tags: set[str] = set()
+    tagged: list[TaggedTest] = []
     for file in iter_files(root, ".cpp", ".py", ".cmake"):
         if not _is_test_source(root, file):
             continue
+        where = relative(root, file)
         text = read_text(file)
         if file.suffix == ".py":
             try:
-                tags.update(python_test_tags(text))
+                tagged.extend([TaggedTest(file, where, tag) for tag in sorted(python_test_tags(text))])
             except (SyntaxError, ValueError) as error:
-                findings.append(Finding(NAME, relative(root, file), f"the tags of its tests cannot be read: {error}"))
+                findings.append(Finding(NAME, where, f"the tags of its tests cannot be read: {error}"))
         elif file.suffix == ".cmake":
-            tags.update(cmake_test_tags(text))
+            tagged.extend(TaggedTest(file, where, tag, line) for line, tag in cmake_test_tags(text))
         else:
-            tags.update(_TAG.findall(text))
-    return tags
+            tagged.extend(TaggedTest(file, where, tag) for tag in sorted(set(_TAG.findall(text))))
+    return tagged
 
 
 def python_test_tags(text: str) -> set[str]:
@@ -208,22 +235,26 @@ def python_test_tags(text: str) -> set[str]:
     return tags
 
 
-def cmake_test_tags(text: str) -> set[str]:
-    """The tags that are the whole text of a line comment of a CMake script, outside its strings and brackets."""
-    return {match.group("tag") for comment in line_comments(text) if (match := _CMAKE_TAG_COMMENT.match(comment))}
+def cmake_test_tags(text: str) -> list[tuple[int, str]]:
+    """The tags that are the whole text of a line comment of a CMake script, outside its strings and brackets, each
+    with the line of its comment."""
+    return [
+        (line, match.group("tag"))
+        for line, comment in line_comments(text) if (match := _CMAKE_TAG_COMMENT.match(comment))
+    ]
 
 
 def _check_specs(root: Path, findings: list[Finding]) -> None:
     specs = root / "specs"
     if not specs.is_dir():
         return
-    tags = _test_tags(root, findings)
+    tagged = _tagged_tests(root, findings)
     fuzz_targets = _declared_fuzz_targets(root)
     for folder in sorted(entry for entry in specs.iterdir() if entry.is_dir()):
-        _check_spec_folder(folder, tags, fuzz_targets, findings)
+        _check_spec_folder(folder, tagged, fuzz_targets, findings)
 
 
-def _check_spec_folder(folder: Path, tags: set[str], fuzz_targets: list[re.Pattern[str]],
+def _check_spec_folder(folder: Path, tagged: list[TaggedTest], fuzz_targets: list[re.Pattern[str]],
                        findings: list[Finding]) -> None:
     where = f"specs/{folder.name}"
     if not _SPEC_FOLDER.match(folder.name):
@@ -261,14 +292,18 @@ def _check_spec_folder(folder: Path, tags: set[str], fuzz_targets: list[re.Patte
 
     plan = folder / "plan.md"
     if status != "rascunho" and plan.is_file():
+        plan_where = f"{where}/plan.md"
         plan_text = read_text(plan)
-        _check_plan(f"{where}/plan.md", plan_text, findings)
+        _check_plan(plan_where, plan_text, findings)
         if status == "concluida":
-            _check_fuzz_targets(f"{where}/plan.md", plan_text, fuzz_targets, findings)
+            _check_fuzz_targets(plan_where, plan_text, fuzz_targets, findings)
+            if int(number) >= _FIRST_SLICE_WITH_CITED_PROGRAMS:
+                _check_tagged_programs(number, plan_where, plan_text, tagged, findings)
 
     report = folder / "report.md"
     if status == "concluida" and report.is_file():
         report_text = read_text(report)
+        tags = {test.tag for test in tagged}
         _check_criteria_proof(number, f"{where}/report.md", sorted(set(criteria)), report_text, tags, findings)
         if not has_section(report_text, _VISUAL_PROOF):
             findings.append(Finding(NAME, f"{where}/report.md", _VISUAL_PROOF_MISSING))
@@ -300,33 +335,146 @@ def _check_fuzz_targets(where: str, text: str, declared: list[re.Pattern[str]], 
     The section takes its subsections in, as in has_section. A name is the code of a cell of that column; a cell
     without code ('nenhum') names no target, and code in the other columns, sections or code blocks is not read.
     """
+    for number, header, cells in _section_rows(text, _OUTSIDE_DATA):
+        if _FUZZ_TARGET_COLUMN not in header:
+            continue
+        column = header.index(_FUZZ_TARGET_COLUMN)
+        if column >= len(cells):
+            continue
+        for match in _CODE_SPAN.finditer(cells[column]):
+            name = match.group("text").strip()
+            if not any(pattern.fullmatch(name) for pattern in declared):
+                findings.append(Finding(
+                    NAME, where,
+                    f"line {number}: the fuzz target '{name}' of the table 'Dados de fora (INV-12)' is not declared "
+                    f"by any {_FUZZ_TARGET_COMMAND}( of a CMakeLists.txt: add the target to the build, or fix its "
+                    "name in the plan",
+                ))
+
+
+def _section_rows(text: str, section: re.Pattern[str]) -> Iterator[tuple[int, list[str], list[str]]]:
+    """Each row of data of the tables of a section, with its line, the header of its table in lower case and its cells.
+
+    The section takes its subsections in, as in has_section. The prose has no inline code, so the cells, code included,
+    come from the line itself; a table inside a code block is not read.
+    """
     inside = False
-    column: int | None = None
+    header: list[str] = []
     row = 0
     for number, (prose, line) in enumerate(zip(markdown.prose_lines(text), markdown.split_lines(text)), start=1):
         if _SECTION_END.match(prose):
-            inside = bool(_OUTSIDE_DATA.match(prose))
-            column, row = None, 0
+            inside, row = bool(section.match(prose)), 0
             continue
         if not inside or not prose.strip().startswith("|"):
-            column, row = None, 0
+            row = 0
             continue
         row += 1
-        # The prose has no inline code, so the cells, names included, come from the line itself.
         cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
         if row == 1:
-            lowered = [cell.lower() for cell in cells]
-            column = lowered.index(_FUZZ_TARGET_COLUMN) if _FUZZ_TARGET_COLUMN in lowered else None
-        elif row > 2 and column is not None and column < len(cells):
-            for match in _FUZZ_TARGET_NAME.finditer(cells[column]):
-                name = match.group("name").strip()
-                if not any(pattern.fullmatch(name) for pattern in declared):
-                    findings.append(Finding(
-                        NAME, where,
-                        f"line {number}: the fuzz target '{name}' of the table 'Dados de fora (INV-12)' is not "
-                        f"declared by any {_FUZZ_TARGET_COMMAND}( of a CMakeLists.txt: add the target to the build, "
-                        "or fix its name in the plan",
-                    ))
+            header = [cell.lower() for cell in cells]
+        elif row > 2:
+            yield number, header, cells
+
+
+def _check_tagged_programs(number: str, where: str, plan: str, tagged: list[TaggedTest],
+                           findings: list[Finding]) -> None:
+    """Each tag of the slice is in a test whose program the row of its criterion in the table 'Testes' cites (P-0050).
+
+    A test that only helps a criterion takes a comment instead of the tag: otherwise the criterion looks proven where it
+    is not, as by a test that runs in the CI in the place of one that the CI skips.
+    """
+    cited = _cited_programs(plan)
+    own = f"[{number}-"
+    for test in tagged:
+        if not test.tag.startswith(own):
+            continue
+        criterion = test.tag[len(own):-1]
+        carries = f"{criterion}: the test '{test.where}' carries the tag {test.tag}"
+        programs, reason = _test_programs(test)
+        if reason:
+            findings.append(Finding(NAME, where, f"{carries}, but its program cannot be found: {reason}"))
+        for names in programs:
+            if cited.get(criterion, set()).isdisjoint(names):
+                findings.append(Finding(
+                    NAME, where,
+                    f"{carries}, but the row of {criterion} in the table 'Testes' does not cite its program "
+                    f"'{names[0]}' in the column 'Como é provado': cite the program there, between backticks, or take "
+                    "the tag out of the test and write in a comment which criterion it helps (P-0050)",
+                ))
+
+
+def _cited_programs(plan: str) -> dict[str, set[str]]:
+    """The code that the column 'Como é provado' of the table 'Testes' cites for each criterion (P-0050).
+
+    A row stands for each criterion of its column 'Critério' ('CA-07, CA-08' for both). The code of the other columns,
+    of the other sections and of the code blocks cites nothing.
+    """
+    cited: dict[str, set[str]] = {}
+    for _, header, cells in _section_rows(plan, _TESTS):
+        if _CRITERION_COLUMN not in header or _PROOF_COLUMN not in header:
+            continue
+        criteria, proof = header.index(_CRITERION_COLUMN), header.index(_PROOF_COLUMN)
+        if max(criteria, proof) >= len(cells):
+            continue
+        names = {match.group("text").strip() for match in _CODE_SPAN.finditer(cells[proof])}
+        for criterion in _CRITERION_ID.findall(cells[criteria]):
+            cited.setdefault(criterion, set()).update(names)
+    return cited
+
+
+def _test_programs(test: TaggedTest) -> tuple[list[tuple[str, ...]], str]:
+    """Each program of a tagged test, with the names a plan may cite it by, or why none can be found (P-0050).
+
+    A Python test is cited by its path. A C++ test is in each nexum_add_tests(, nexum_add_fuzz_target( (cited by the
+    name of the target or by its program '_seeds') and target_sources( of the CMakeLists.txt of its folder that cites
+    the file by its name. A tag in a comment of a CMake script stands for the first argument of the first command after
+    it, the name of the test, as in muclient_add_run_test( (in an add_test(, the name after NAME). A name built from
+    variables is not written, and names no program.
+    """
+    if test.file.suffix == ".py":
+        return [(test.where,)], ""
+    if test.file.suffix == ".cmake":
+        return _program_after_the_comment(test)
+    return _programs_citing_the_file(test)
+
+
+def _program_after_the_comment(test: TaggedTest) -> tuple[list[tuple[str, ...]], str]:
+    following = next((command for command in commands(read_text(test.file)) if command.line > test.line), None)
+    if following is None:
+        return [], f"no command follows the comment with the tag: {_TAG_BEFORE_THE_TEST}"
+    arguments = following.arguments
+    if following.name == _ADD_TEST and len(arguments) > 1 and arguments[0].text == "NAME":
+        arguments = arguments[1:]
+    if not arguments or not _is_written(arguments[0].text):
+        return [], (
+            f"the first command after the comment with the tag, {following.name}(, does not write the name of a test: "
+            f"{_TAG_BEFORE_THE_TEST}"
+        )
+    return [(arguments[0].text,)], ""
+
+
+def _programs_citing_the_file(test: TaggedTest) -> tuple[list[tuple[str, ...]], str]:
+    build = test.file.parent / "CMakeLists.txt"
+    programs: list[tuple[str, ...]] = []
+    for command in commands(read_text(build) if build.is_file() else ""):
+        if command.name not in _TEST_PROGRAM_COMMANDS or not command.arguments:
+            continue
+        name = command.arguments[0].text
+        if not _is_written(name) or all(argument.text != test.file.name for argument in command.arguments[1:]):
+            continue
+        programs.append((name, f"{name}{_SEEDS_PROGRAM}") if command.name == _FUZZ_TARGET_COMMAND else (name,))
+    if programs:
+        return programs, ""
+    return [], (
+        f"no nexum_add_tests(, nexum_add_fuzz_target( or target_sources( of the CMakeLists.txt of its folder cites "
+        f"'{test.file.name}' for a program whose name is written: declare the program and the file with their names "
+        "written, without variables"
+    )
+
+
+def _is_written(name: str) -> bool:
+    """Whether a name of CMake is written in full, without a variable ('${...}') or a generator expression ('$<...>')."""
+    return bool(name) and "$" not in name
 
 
 def _declared_fuzz_targets(root: Path) -> list[re.Pattern[str]]:

@@ -64,3 +64,4 @@ Os ADRs 0001 a 0020 são as decisões D-01 a D-20 da [especificação de referê
 | [0049](0049-imgui-no-engine-authoring.md) | O ImGui no módulo Engine/Authoring, só no build de desenvolvimento | aceita |
 | [0050](0050-dados-dos-personagens-e-dos-monstros.md) | Os dados dos personagens e dos monstros, e a biblioteca yyjson para ler JSON | aceita |
 | [0051](0051-regras-de-escolha-das-chaves-no-engine-animation.md) | As três regras de escolha das chaves no Engine/Animation, como o modelo de pose do Classic | aceita |
+| [0052](0052-grade-de-alturas-e-valores-novos-do-indice.md) | A grade de alturas do cache, dois valores novos no índice e a versão 2 da conversão | aceita |

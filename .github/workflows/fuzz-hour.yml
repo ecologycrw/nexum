@@ -1,0 +1,78 @@
+# One hour of fuzzing for each target that tests/fuzz/one-hour.txt asks for, which a milestone needs before it closes
+# (V.3 of the reference spec). It runs only on request, and not every night yet (docs/TECH_DEBT.md, TD-0072). The CI
+# (ci.yml) gives every target 60 seconds on each pull request.
+name: Fuzz hour
+
+# By hand, GitHub only offers a workflow that is already on main.
+on:
+  push:
+    branches: ['fatia/**']
+    paths: [tests/fuzz/one-hour.txt]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# There is no concurrency group, on purpose: a later push or request must not cancel an hour that is running.
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    outputs:
+      targets: ${{ steps.request.outputs.targets }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup-build
+      # The configuration writes the list of fuzz targets (cmake/NexumFuzzing.cmake).
+      - name: Configure
+        run: cmake --preset linux-fuzz
+      # On its own line, the assignment stops the job when the script refuses the request; inside the echo, it would not.
+      - name: Check the request
+        id: request
+        run: |
+          targets="$(python .github/scripts/fuzz_request.py tests/fuzz/one-hour.txt build/linux-fuzz/fuzz/targets.txt)"
+          echo "targets=$targets" >> "$GITHUB_OUTPUT"
+      - name: Build
+        run: cmake --build --preset linux-fuzz --target nexum_fuzz_targets
+      - uses: actions/upload-artifact@v7
+        with:
+          name: fuzz-programs
+          path: build/linux-fuzz/fuzz/
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 7
+
+  fuzz:
+    name: fuzz-hour (${{ matrix.target }})
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    strategy:
+      # A target that fails must not cancel the hour of the others.
+      fail-fast: false
+      matrix:
+        target: ${{ fromJSON(needs.build.outputs.targets) }}
+    steps:
+      # The seeds come from the repository, in the same folder as in the build job, which targets.txt names.
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: fuzz-programs
+          path: build/linux-fuzz/fuzz
+      # An artifact does not keep the permission to run a program. A crash, a failed check of a sanitizer, an input
+      # that takes too long or too much memory: each one fails the job, and libFuzzer writes the input to failures/.
+      - name: Fuzz for one hour
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          cd build/linux-fuzz/fuzz
+          line="$(grep "^${TARGET}_fuzz " targets.txt)"
+          mkdir -p corpus failures
+          chmod +x "${TARGET}_fuzz"
+          "./${TARGET}_fuzz" -max_total_time=3600 -print_final_stats=1 -artifact_prefix=failures/ corpus "${line#* }"
+      - name: Keep the failing input
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: failing-input-${{ matrix.target }}-${{ github.run_attempt }}
+          path: build/linux-fuzz/fuzz/failures/

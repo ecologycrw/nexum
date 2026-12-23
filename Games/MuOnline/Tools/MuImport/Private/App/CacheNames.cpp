@@ -11,6 +11,8 @@
 #include <vector>
 
 #include "Mu/Assets/CacheNames.hpp"
+#include "MuImport/Formats/Height/HeightFile.hpp"
+#include "MuImport/Formats/Table/TableProfile.hpp"
 #include "Nexum/Core/Assert.hpp"
 
 namespace muimport::app {
@@ -18,6 +20,11 @@ namespace muimport::app {
 namespace {
 
 using convert::SourceKind;
+
+// The extension of the models and of the data tables, which only the path tells apart.
+constexpr std::string_view kModelExtension = "bmd";
+// The extension of the path of the camera at the login, whose only profile is the one of the map 74.
+constexpr std::string_view kScriptExtension = "cws";
 
 // A kind of file that the importer opens: its extension in small letters, and, for a texture, the extension
 // that the models ask for, which its name in the cache keeps.
@@ -28,15 +35,39 @@ struct OpenedKind {
 };
 
 constexpr std::array<OpenedKind, 3> kOpenedKinds{{
-    {.kind = SourceKind::Model, .extension = "bmd", .askedExtension = ""},
+    {.kind = SourceKind::Model, .extension = kModelExtension, .askedExtension = ""},
     {.kind = SourceKind::JpegTexture, .extension = "ozj", .askedExtension = ".jpg"},
     {.kind = SourceKind::TgaTexture, .extension = "ozt", .askedExtension = ".tga"},
 }};
+
+// The extension of the heights of a map, whose kind comes from their folder and not from the extension.
+constexpr std::string_view kHeightExtension = "ozb";
+// The name of the file of the heights of a map, in small letters.
+constexpr std::string_view kHeightFileName = "terrainheight.ozb";
 
 [[nodiscard]] const OpenedKind& OpenedKindOf(SourceKind kind) noexcept {
     const auto found = std::ranges::find(kOpenedKinds, kind, &OpenedKind::kind);
     NEXUM_ASSERT(found != kOpenedKinds.end());
     return *found;
+}
+
+// The kind of the heights of a map for the path World{N}/TerrainHeight.OZB, without case: a folder with the
+// mode of a map (formats::HeightModeOfFolder) right below the data folder, and the file in it. Nothing for
+// any other path.
+[[nodiscard]] std::optional<SourceKind> HeightKindOfPath(std::string_view path) {
+    const std::size_t slash = path.find('/');
+    if (slash == std::string_view::npos) {
+        return std::nullopt;
+    }
+    // The name of the file has no "/", so a path with more parts is refused here.
+    if (mu::assets::SmallAsciiLetters(path.substr(slash + 1)) != kHeightFileName) {
+        return std::nullopt;
+    }
+    const std::optional<formats::HeightMode> mode = formats::HeightModeOfFolder(path.substr(0, slash));
+    if (!mode) {
+        return std::nullopt;
+    }
+    return convert::HeightKindOf(*mode);
 }
 
 } // namespace
@@ -53,6 +84,18 @@ std::string ExtensionOf(std::string_view path) {
 
 std::optional<SourceKind> SourceKindOf(std::string_view path) {
     const std::string extension = ExtensionOf(path);
+    if (extension == kHeightExtension) {
+        return HeightKindOfPath(path);
+    }
+    if ((extension == kModelExtension || extension == kScriptExtension) && formats::TableIdentityOf(path)) {
+        return SourceKind::Table;
+    }
+    if (extension == kScriptExtension) {
+        return SourceKind::ScriptWithoutProfile;
+    }
+    if (const std::optional<SourceKind> audio = convert::AudioKindOfExtension(extension)) {
+        return audio;
+    }
     const auto found = std::ranges::find(kOpenedKinds, std::string_view(extension), &OpenedKind::extension);
     if (found == kOpenedKinds.end()) {
         return std::nullopt;
@@ -61,6 +104,17 @@ std::optional<SourceKind> SourceKindOf(std::string_view path) {
 }
 
 std::string CacheNameOf(std::string_view source, SourceKind kind) {
+    if (kind == SourceKind::Table || kind == SourceKind::ScriptWithoutProfile ||
+        convert::AudioExtensionOf(kind)) {
+        return {};
+    }
+    if (convert::HeightModeOf(kind)) {
+        NEXUM_ASSERT(ExtensionOf(source) == kHeightExtension);
+        // The extension and its dot.
+        const std::string_view withoutExtension =
+            source.substr(0, source.size() - kHeightExtension.size() - 1);
+        return mu::assets::HeightFieldCacheName(withoutExtension);
+    }
     const OpenedKind& opened = OpenedKindOf(kind);
     NEXUM_ASSERT(ExtensionOf(source) == opened.extension);
     // The extension and its dot.
@@ -84,6 +138,11 @@ std::vector<std::vector<std::size_t>> SameNames(std::span<const std::string> nam
         std::size_t last = first + 1;
         while (last < order.size() && names[order[last]] == names[order[first]]) {
             ++last;
+        }
+        // The files without a result share the empty name, and no place in the cache.
+        if (names[order[first]].empty()) {
+            first = last;
+            continue;
         }
         for (std::size_t one = first; one < last; ++one) {
             for (std::size_t other = first; other < last; ++other) {

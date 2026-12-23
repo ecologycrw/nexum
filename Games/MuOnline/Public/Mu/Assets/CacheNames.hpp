@@ -1,10 +1,11 @@
 #pragma once
 
-// The names of the cache of MU: where a model and a texture are, and where the importer that writes the cache
-// and the game that reads it look for them. The rule is the Nexum's own (the plan of slice 3, "Os nomes no
-// cache"), and it lives in the MU module so both use the same one (decision 6 of the spec of slice 4; the
-// game never depends on a tool, INV-02). It knows only the cache: which original files give each name is the
-// importer's (INV-08).
+// The names of the cache of MU: where a model, a texture and the height grid of a map are, and where the
+// importer that writes the cache and the game that reads it look for them. The rule is the Nexum's own (the
+// plan of slice 3, "Os nomes no cache", and, for the heights, the plan of slice 7, "As alturas no muimport"),
+// and it lives in the MU module so both use the same one (decision 6 of the spec of slice 4; the game never
+// depends on a tool, INV-02). It knows only the cache: which original files give each name is the importer's
+// (INV-08).
 //
 // Every path here is relative to the cache, in UTF-8, with "/" between its parts. The ASCII letters are in
 // small letters, as in the VFS, and every other byte stays as it was.
@@ -30,6 +31,11 @@ namespace mu::assets {
 // models ask for (monster/skin.jpg): textures/<name>.ktx2, in small letters. So the name of the texture of a
 // material with ".ktx2" after it finds the texture (TexturePathIn). Nothing is checked.
 [[nodiscard]] std::string TextureCacheName(std::string_view name);
+
+// The path of the height grid of a map in the cache (Nexum/Assets/HeightField.hpp) from its name, the path of
+// the heights without the ending (world1/terrainheight): heights/<name>.nxheight, in small letters. Nothing
+// is checked.
+[[nodiscard]] std::string HeightFieldCacheName(std::string_view name);
 
 // ModelCacheName, checked: refuses, with the reason, a name that does not make a path of the cache
 // (nexum::assets::CheckCachePath).

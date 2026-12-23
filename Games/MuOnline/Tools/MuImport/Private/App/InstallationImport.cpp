@@ -1,15 +1,20 @@
 #include "MuImport/App/InstallationImport.hpp"
 
 #include <algorithm>
+#include <cstddef>
 #include <filesystem>
 #include <optional>
 #include <set>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "MuImport/App/AudioFolders.hpp"
 #include "MuImport/Convert/ConversionVersion.hpp"
+#include "MuImport/Formats/Table/TableCheck.hpp"
+#include "Nexum/Assets/HeightField.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Origin.hpp"
 #include "Nexum/Assets/Texture.hpp"
@@ -28,10 +33,12 @@ using nexum::assets::CacheOutcome;
 using nexum::assets::CacheResultKind;
 using output::CacheFolder;
 
-// The entry of one file after the import, and whether it was kept from the previous index.
+// The entry of one file after the import, whether it was kept from the previous index, and the check of a
+// data table that was read.
 struct ImportedFile {
     CacheEntry entry;
     bool kept = false;
+    std::optional<formats::TableCheck> table;
 };
 
 // The entry of the previous index for this source path, if it has one. The entries of an index are in the
@@ -41,18 +48,43 @@ struct ImportedFile {
     return found != previous.entries.end() && found->source == source ? &*found : nullptr;
 }
 
+// The start of a result of one kind that gives its origin, and the reading of the origin from it.
+struct OriginReading {
+    std::size_t headerSize = 0;
+    core::Result<nexum::assets::Origin> (*parse)(std::span<const std::byte>) = nullptr;
+};
+
+// The reading of the origin of a result of `kind`, and nothing for an entry without a result.
+[[nodiscard]] std::optional<OriginReading> OriginReadingOf(CacheResultKind kind) {
+    switch (kind) {
+    case CacheResultKind::Model:
+        return OriginReading{.headerSize = nexum::assets::kModelHeaderSize,
+                             .parse = &nexum::assets::ParseModelOrigin};
+    case CacheResultKind::Texture:
+        return OriginReading{.headerSize = nexum::assets::kTextureHeaderSize,
+                             .parse = &nexum::assets::ParseTextureOrigin};
+    case CacheResultKind::HeightField:
+        return OriginReading{.headerSize = nexum::assets::kHeightFieldHeaderSize,
+                             .parse = &nexum::assets::ParseHeightFieldOrigin};
+    case CacheResultKind::None:
+        break;
+    }
+    return std::nullopt;
+}
+
 // Whether the header of the result says that it came from this source and this conversion version. An import
 // cut in the middle may have written over the result, with the same size, what another source or another
 // version gave, and left the previous index in place.
 [[nodiscard]] bool ResultCameFrom(const CacheEntry& previous, const CacheFolder& cache) {
-    const bool model = previous.resultKind == CacheResultKind::Model;
-    const auto start = cache.ReadResultStart(previous.result, model ? nexum::assets::kModelHeaderSize
-                                                                    : nexum::assets::kTextureHeaderSize);
+    const std::optional<OriginReading> reading = OriginReadingOf(previous.resultKind);
+    if (!reading) {
+        return false;
+    }
+    const auto start = cache.ReadResultStart(previous.result, reading->headerSize);
     if (!start) {
         return false;
     }
-    const auto origin =
-        model ? nexum::assets::ParseModelOrigin(*start) : nexum::assets::ParseTextureOrigin(*start);
+    const auto origin = reading->parse(*start);
     return origin && *origin == nexum::assets::Origin{.conversionVersion = convert::kConversionVersion,
                                                       .source = previous.sourceHash};
 }
@@ -72,26 +104,28 @@ struct ImportedFile {
            ResultCameFrom(previous, cache);
 }
 
-// Reads one file and keeps its previous entry or converts it, writing its result in the cache.
+// Reads one file and keeps its previous entry or converts it, writing its result in the cache. A data table
+// is checked also when its entry is kept, because the index keeps only a part of its check.
 [[nodiscard]] core::Result<ImportedFile> ImportFile(const fs::path& folder, const OpenedFile& opened,
                                                     const CacheIndex* previous, const CacheFolder& cache) {
     SourceRead read = ReadOpenedFile(folder, opened);
     if (!read.bytes) {
-        return ImportedFile{.entry = std::move(read.entry), .kept = false};
+        return ImportedFile{.entry = std::move(read.entry), .kept = false, .table = std::nullopt};
     }
+    std::optional<formats::TableCheck> table = CheckSourceTable(opened, *read.bytes);
     if (previous != nullptr) {
         const CacheEntry* before = PreviousEntry(*previous, read.entry.source);
         if (before != nullptr && CanKeep(*before, read.entry, opened, cache)) {
-            return ImportedFile{.entry = *before, .kept = true};
+            return ImportedFile{.entry = *before, .kept = true, .table = std::move(table)};
         }
     }
-    const convert::ConvertedFile converted = ConvertSource(opened, *read.bytes, read.entry);
+    const convert::ConvertedFile converted = ConvertSource(opened, *read.bytes, table, read.entry);
     if (converted.outcome == CacheOutcome::Converted) {
         if (auto written = cache.WriteResult(read.entry.result, converted.result); !written) {
             return tl::unexpected(written.error());
         }
     }
-    return ImportedFile{.entry = std::move(read.entry), .kept = false};
+    return ImportedFile{.entry = std::move(read.entry), .kept = false, .table = std::move(table)};
 }
 
 // Removes the results of the previous index that the new entries do not have, and gives them.
@@ -147,9 +181,14 @@ ImportInstallation(const fs::path& folder, const InstallationListing& listing, c
         if (file->kept) {
             imported.kept.push_back(check.entries.size());
         }
+        if (file->table) {
+            check.tables.push_back(
+                CheckedTable{.entry = check.entries.size(), .check = std::move(*file->table)});
+        }
         check.cacheSize += file->entry.resultSize;
         check.entries.push_back(std::move(file->entry));
     }
+    check.audioFolders = AudioFoldersOf(check.entries);
 
     if (previous.has_value()) {
         auto removed = RemoveOldResults(*previous, check.entries, cache);

@@ -26,6 +26,12 @@ namespace nexum::authoring {
 class ToolPanels {
 public:
     static constexpr std::size_t kCapacity = 32;
+    // The section of the panels in the settings of ImGui (AddSettingsSection).
+    static constexpr const char* kSettingsSection = "Nexum Panel";
+
+    // The identifier of the background with docking, the same in every version, so a kept arrangement finds
+    // it.
+    [[nodiscard]] static ImGuiID BackgroundId() noexcept;
 
     // Adds a panel, open. Returns an error with the reason, and changes nothing, when the entry breaks the
     // rules of PanelEntry, when a panel of that name is already here and when the panels are full.

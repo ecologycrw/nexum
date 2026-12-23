@@ -27,6 +27,13 @@ add_library(nexum_test_paths INTERFACE)
 target_include_directories(nexum_test_paths INTERFACE Public)
 target_compile_definitions(nexum_test_paths INTERFACE NEXUM_TEST_BUILD_FOLDER="$<TARGET_PROPERTY:BINARY_DIR>")
 
+# The GPU backend that a run of a test program asks its device to open on, for the second run, with Direct3D 12, of
+# the test programs of the memory of the frames that use the graphics card (Nexum/TestSupport/ExpectedGpuBackend.hpp
+# and Direct3D12Run.cmake, P-0051).
+add_library(nexum_test_gpu_backend INTERFACE)
+target_include_directories(nexum_test_gpu_backend INTERFACE Public)
+target_link_libraries(nexum_test_gpu_backend INTERFACE Nexum::Platform Nexum::Render)
+
 # The main function of a fuzz target built as a normal test: it runs the target once on each of its seeds
 # (cmake/NexumFuzzing.cmake).
 add_library(nexum_fuzz_seed_main OBJECT FuzzSeedMain.cpp)

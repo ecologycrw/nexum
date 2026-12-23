@@ -7,7 +7,9 @@
 // conversion version and the file has the same path, size and SHA-256; when the file was converted, its
 // result has to be in the cache too, with the same path and size. Then the file is not converted, and its
 // result is not written again. The results of the previous index that the new one does not have are removed
-// from the cache, and only they: a file of the cache that no index names is never touched.
+// from the cache, and only they: a file of the cache that no index names is never touched. A data table is
+// checked again also when its entry is kept, because the report shows the whole check of its bytes, and the
+// index keeps only a part of it (InstallationCheck::tables).
 
 #include <cstddef>
 #include <filesystem>

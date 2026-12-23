@@ -1,8 +1,10 @@
 // Fuzz target of the arrangement the shell of slice 5 keeps (cmake/NexumFuzzing.cmake, CA-08): any text given
 // to a shell before its first frame is taken or refused with the reason, never a crash, and the frames after
 // it draw the tools either way. The arrangement the shell gives back after them is taken by another shell, so
-// a file the program writes is always one it reads. The seeds have the arrangement kept by a shell with the
-// three neutral panels of the tests, the same as here, and texts changed from it.
+// a file the program writes is always one it reads. libFuzzer sees the two sums that the shell compares, so
+// it also writes the right one, and a changed docking gets past the sum, as the hour of fuzzing of M1 showed
+// (CA-13 of slice 7). The seeds have the arrangement kept by a shell with the three neutral panels of the
+// tests, the same as here, and texts changed from it; those named docking-* have the right sum.
 #include <algorithm>
 #include <array>
 #include <cstddef>

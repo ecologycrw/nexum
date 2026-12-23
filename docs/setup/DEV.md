@@ -171,7 +171,7 @@ A gravação de referência (`Games/MuOnline/Tests/Recordings/openmu-two-players
 
 ### O importador (`muimport`)
 
-O `muimport` só existe no build de desenvolvimento ([muimport](../modules/muimport.md)). Ele lê a pasta `Data` de uma instalação do jogo, que nunca entra no repositório, e grava o cache em `cache\mu`, que o `.gitignore` deixa fora do Git. Troque `CAMINHO_DA_PASTA` pelo caminho da pasta, com as aspas, e nunca o escreva num arquivo do projeto:
+O `muimport` só existe no build de desenvolvimento ([muimport](../modules/muimport.md)). Ele lê a pasta `Data` de uma instalação do jogo, que nunca entra no repositório, e grava o cache em `cache\mu`, que o `.gitignore` deixa fora do Git. Os arquivos de texto da pasta nunca são abertos; a página do módulo diz [o que ele abre](../modules/muimport.md#a-instalação). Troque `CAMINHO_DA_PASTA` pelo caminho da pasta, com as aspas, e nunca o escreva num arquivo do projeto:
 
 ```powershell
 .\build\windows-dev\Games\MuOnline\Tools\MuImport\muimport.exe check --data "CAMINHO_DA_PASTA"
@@ -179,7 +179,7 @@ O `muimport` só existe no build de desenvolvimento ([muimport](../modules/muimp
 .\build\windows-dev\Games\MuOnline\Tools\MuImport\muimport.exe export --cache cache\mu --model monster/monster01 --textures monster --out build\monstro.glb
 ```
 
-O `check` confere tudo sem gravar e mostra o tamanho que o cache teria. O `import` grava o cache, o índice e o relatório completo em `cache\mu\import-report.txt`; a segunda importação só refaz o que mudou. Se o `import` disser que o índice do cache não é válido (por exemplo, depois de uma queda de energia ou de copiar o cache pela metade), ele não muda nada no cache: apague a pasta do cache, ou escolha outra, e importe de novo. O `export` lê só o cache e grava o `.glb` de um modelo, procurando as texturas nas pastas do cache pedidas com `--textures`. Os três terminam com 0 quando dá tudo certo, 1 quando algum arquivo falhou e 2 quando a linha de comando está errada. Para abrir o `.glb` no Blender, use **File > Import > glTF 2.0**; a velocidade da animação é de 10 chaves por segundo e não é a do jogo.
+O `check` confere tudo sem gravar e mostra o tamanho que o cache teria. O `import` grava o cache, o índice e o relatório completo em `cache\mu\import-report.txt`; a segunda importação só refaz o que mudou. No build de desenvolvimento, com uma instalação inteira, a primeira leva cerca de 7 minutos, e a segunda, cerca de 4, porque lê cada arquivo de novo para saber se ele mudou: o programa não travou. Um cache feito antes da fatia 7 é refeito inteiro uma vez, porque a versão da conversão mudou. Se o `import` disser que o índice do cache não é válido (por exemplo, depois de uma queda de energia ou de copiar o cache pela metade), ele não muda nada no cache: apague a pasta do cache, ou escolha outra, e importe de novo. O `export` lê só o cache e grava o `.glb` de um modelo, procurando as texturas nas pastas do cache pedidas com `--textures`. Os três terminam com 0 quando dá tudo certo, 1 quando algum arquivo falhou e 2 quando a linha de comando está errada. Uma tabela diferente do perfil dela e um áudio com aviso aparecem no relatório e não mudam esse número. Para abrir o `.glb` no Blender, use **File > Import > glTF 2.0**; a velocidade da animação é de 10 chaves por segundo e não é a do jogo.
 
 Rodado à mão, o `muimport` mostra a janela de falha do Windows num assert. Para ver a falha como texto, ligue a variável antes, no mesmo terminal: `$env:NEXUM_FAILURES_AS_TEXT = "1"`. Os testes que gravam arquivos criam as instalações e os caches em `muimport_test_output/`, dentro da pasta de build dos testes, de qualquer pasta de onde o programa de testes rode.
 
@@ -194,9 +194,22 @@ ctest --preset windows-dev -L real-cache --output-on-failure
 
 O caminho do cache fica só no terminal, nunca num arquivo do projeto.
 
+### O teste dos arquivos reais
+
+O teste `muimport_real_data_tests` (etiqueta `real-data`) confere uma instalação do jogo contra os números que a central mediu: as 48 alturas, com os 6 avisos esperados; as 97 tabelas com perfil (96 `.bmd` e o `World74/CWScript74.cws`), com os tamanhos, as quantidades, os checksums e os SHA-256; os 61 arquivos sem perfil; e os 958 áudios, com o hash das pastas `Sound` e `Music` (CA-11 da [fatia 7](../../specs/0007-fim-do-m1/spec.md)). Os modelos e as texturas ficam de fora, porque a conversão deles leva minutos. O teste só lê a pasta e não abre nenhum arquivo de texto dela.
+
+Só roda quando a variável `NEXUM_REAL_DATA` diz a pasta `Data` da instalação, com o caminho completo. Sem ela, como no `verify` e na CI, o CTest o marca como pulado, e pulado nunca conta como aprovado. Uma pasta que não existe faz o teste falhar com o motivo, e uma cópia do jogo diferente da que a central mediu também falha. Com o build de desenvolvimento compilado, ele leva pouco mais de 1 minuto:
+
+```powershell
+$env:NEXUM_REAL_DATA = "CAMINHO_DA_PASTA"
+ctest --preset windows-dev -L real-data --output-on-failure
+```
+
+O caminho da pasta fica só no terminal, nunca num arquivo do projeto, e nenhuma mensagem do teste o mostra.
+
 ### Fuzzing
 
-Cada leitor de dados de fora tem um alvo de fuzzing (`cmake/NexumFuzzing.cmake`): um arquivo `*FuzzTest.cpp` e uma pasta de sementes em `Tests/FuzzSeeds/`. Em todo build, as sementes rodam como um teste comum (`*_seeds`). O fuzzing de verdade, com o libFuzzer, só existe no Linux com Clang, pelo preset `linux-fuzz`. A CI roda cada alvo por 60 segundos. A rodada de 1 hora por alvo acontece antes de fechar o marco: o M1 para os alvos do importador e dos formatos do cache ([TD-0044](../TECH_DEBT.md)), e o M2 para os da rede ([TD-0026](../TECH_DEBT.md)). As sementes são sempre de conteúdo próprio, nunca um arquivo do jogo. Para rodar no Linux, como a CI:
+Cada leitor de dados de fora tem um alvo de fuzzing (`cmake/NexumFuzzing.cmake`): um arquivo `*FuzzTest.cpp` e uma pasta de sementes em `Tests/FuzzSeeds/`. Em todo build, as sementes rodam como um teste comum (`*_seeds`). O fuzzing de verdade, com o libFuzzer, só existe no Linux com Clang, pelo preset `linux-fuzz`. A CI roda cada alvo por 60 segundos, e, antes de um marco fechar, cada alvo dele roda [1 hora](#a-hora-de-fuzzing). As sementes são sempre de conteúdo próprio, nunca um arquivo do jogo. Para rodar no Linux, como a CI:
 
 ```bash
 cmake --preset linux-fuzz
@@ -204,6 +217,28 @@ cmake --build --preset linux-fuzz --target nexum_fuzz_targets
 ```
 
 Os programas ficam em `build/linux-fuzz/fuzz/`, e o `targets.txt` dessa pasta diz a pasta de sementes de cada um.
+
+### A hora de fuzzing
+
+O fluxo `fuzz-hour` (`.github/workflows/fuzz-hour.yml`) roda por 1 hora, no GitHub, cada alvo que o arquivo `tests/fuzz/one-hour.txt` pede. Os 13 alvos do M1 tiveram a hora deles na fatia 7. A dos outros vem antes de o M2 fechar ([TD-0026](../TECH_DEBT.md)), e ainda não há uma rodada toda noite ([TD-0072](../TECH_DEBT.md)).
+
+1. **Pedir.** No `tests/fuzz/one-hour.txt`, deixe só os alvos que vão rodar, um por linha, com o nome do `nexum_add_fuzz_target(`, e diga o motivo no comentário. O envio dessa mudança para uma branch `fatia/**` começa a rodada. Um envio que não muda o arquivo não começa outra nem cancela a que está rodando. Um nome desconhecido ou repetido, ou um pedido vazio, falha antes de compilar. Depois que o fluxo chegar à `main`, ele também pode ser pedido à mão, na aba "Actions".
+2. **Conferir.** Cada alvo tem um job, `fuzz-hour (<alvo>)`, e todos rodam ao mesmo tempo: a rodada dos 13 levou 1 h 3 min. A prova são todos os jobs verdes, e um job cancelado não conta. No fim do registro de cada um, a linha "Done N runs in N second(s)" diz quanto tempo ele rodou.
+3. **Se um alvo falhar,** os outros continuam, e a entrada que falhou fica no artefato `failing-input-<alvo>-<tentativa>` da rodada. Ela vira uma semente na pasta `FuzzSeeds` do alvo, a correção leva um teste, e um pedido novo, só com esse alvo, roda a hora de novo. Um alvo cujo leitor mudar depois da rodada também roda de novo.
+
+Com o número da rodada, estes comandos mostram os jobs, baixam a entrada que falhou e pedem de novo só os jobs que falharam ou foram cancelados, com os programas já compilados, que ficam guardados por 7 dias:
+
+```powershell
+gh run view NUMERO_DA_RODADA
+```
+
+```powershell
+gh run download NUMERO_DA_RODADA --pattern "failing-input-*" --dir build\fuzz-failures
+```
+
+```powershell
+gh run rerun NUMERO_DA_RODADA --failed
+```
 
 ### Testes sem as janelas de falha do Windows
 
@@ -223,6 +258,7 @@ Os dois valores ficam no `CMakePresets.json`, que é uma trava.
 | Ao escrever a mensagem de commit | formato `tipo(escopo): descrição` | `.githooks/commit-msg` |
 | Antes de cada push | bloqueia envio para `main` e `master` | `.githooks/pre-push` |
 | A cada PR e a cada push na `main` | tudo de novo, em Windows, Linux (Clang e GCC) e macOS, mais o build de jogador, a análise estática, os diagramas e o resumo de segurança do PR | `.github/workflows/ci.yml` |
+| A cada envio de uma branch `fatia/**` que muda o `tests/fuzz/one-hour.txt` | [1 hora de fuzzing](#a-hora-de-fuzzing) de cada alvo pedido | `.github/workflows/fuzz-hour.yml` |
 
 ## As checagens do repositório
 
@@ -230,7 +266,7 @@ O `scripts/checks` confere o que o compilador não confere:
 
 | Checagem | O que recusa |
 |---|---|
-| `docs` | links quebrados, arquivos citados pelo caminho nas páginas dos módulos e no código de referência da CONVENTIONS que não existem, specs incompletas, critério de aceitação sem prova (a etiqueta do critério é procurada nos testes em C++, em Python e em CMake), seções "Prova visual", "Fontes da central usadas", "Suficiência das descrições", "Sala limpa" e "Travas alteradas e testes removidos" ausentes (esta última pode estar dividida em duas nos relatórios antigos), plano aprovado com perguntas abertas para a central, alvo de fuzzing citado na tabela "Dados de fora (INV-12)" do plano de uma fatia concluída que não está em nenhum `nexum_add_fuzz_target(` de um `CMakeLists.txt`, ADRs fora de sequência, item provisório sem destino ou com um destino que já passou (uma fatia com a spec concluída, ou o M0) |
+| `docs` | links quebrados, arquivos citados pelo caminho nas páginas dos módulos e no código de referência da CONVENTIONS que não existem, specs incompletas, critério de aceitação sem prova (a etiqueta do critério é procurada nos testes em C++, em Python e em CMake), a etiqueta de um critério num teste que o quadro "Testes" do plano não lista como prova dele, nas fatias concluídas a partir da 7 ([P-0050](../PROPOSALS.md)), seções "Prova visual", "Fontes da central usadas", "Suficiência das descrições", "Sala limpa" e "Travas alteradas e testes removidos" ausentes (esta última pode estar dividida em duas nos relatórios antigos), plano aprovado com perguntas abertas para a central, alvo de fuzzing citado na tabela "Dados de fora (INV-12)" do plano de uma fatia concluída que não está em nenhum `nexum_add_fuzz_target(` de um `CMakeLists.txt`, ADRs fora de sequência, item provisório sem destino ou com um destino que já passou (uma fatia com a spec concluída, ou um marco já fechado: hoje, o M0 e o M1) |
 | `structure` | arquivos obrigatórios faltando, módulos e ferramentas fora do padrão, uma ferramenta que o `CMakeLists.txt` principal junta fora do bloco `if(NEXUM_AUTHORING)`, nomes de arquivo errados, biblioteca do `vcpkg.json` (das principais ou das opções) sem licença registrada no THIRD_PARTY, ou registrada sem estar nele, arquivos originais do jogo no repositório |
 | `architecture` | dependência proibida entre camadas e ferramentas, e bibliotecas externas ou o sistema operacional fora do módulo dono |
 | `cpp-rules` | `new` e `delete` soltos (o `#include <new>` é aceito), funções perigosas de C, `rand`, relógios do sistema fora de `Engine/Time/Private` e das ferramentas (`Tools/` e `Games/<Jogo>/Tools/`), `reinterpret_cast` fora de `Engine/Platform/Private`, `throw` no runtime. A troca do `operator new` global só é aceita no contador de `tests/architecture/frame_allocations/`. Em todo o código, inclusive nos testes e em `Tools/`, um `NOLINT`, `NOLINTNEXTLINE` ou `NOLINTBEGIN` que não diga entre parênteses cada regra que desliga, sem `*`, ou que não tenha um comentário com o motivo na linha de cima |

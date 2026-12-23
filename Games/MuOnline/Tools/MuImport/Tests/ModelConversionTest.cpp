@@ -195,8 +195,13 @@ void CheckWritable(const ConvertedModel& converted) {
 #define NEXUM_TEST_CHECK_NEAR(actual, expected) CHECK_MESSAGE(IsNear((actual), (expected)), TextOf(actual))
 
 TEST_CASE("[0003-CA-07] the synthetic model becomes the 414 bytes that a calculation apart gives") {
-    const ConvertedModel converted = ConvertModel(SyntheticSource(), SyntheticDigest());
+    ConvertedModel converted = ConvertModel(SyntheticSource(), SyntheticDigest());
     CHECK(converted.warnings.empty());
+    // The calculation apart wrote the conversion version of slice 3, 1, in the bytes 12 to 15 of the header,
+    // and a new version changes only them: the version that the conversion gives is checked here, and the
+    // bytes with the version of the calculation.
+    CHECK(converted.model.conversionVersion == kConversionVersion);
+    converted.model.conversionVersion = 1;
 
     const auto bytes = nexum::assets::WriteModel(converted.model);
     REQUIRE(bytes.has_value());

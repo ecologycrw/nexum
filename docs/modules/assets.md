@@ -4,28 +4,28 @@
 
 ## Responsabilidade
 
-Os formatos do cache, que só a engine define: o modelo (`.nxmodel`), a textura (`.ktx2`) e o índice do cache (`cache.nxindex`), com a escrita e a leitura de cada um ([ADR 0044](../adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md)). A leitura confere o arquivo inteiro antes de devolver qualquer coisa. Cada recusa tem o motivo exato, e nenhuma pede mais memória do que os bytes que restam podem conter. O módulo não sabe o que é MU nem conhece os formatos originais. Quem converte os originais é o [muimport](muimport.md). Desde a fatia 4, o módulo também tem o VFS (`Vfs.hpp`), com a fonte de uma pasta (`FolderSource.hpp`), a única parte que abre arquivos, pelo [Platform](platform.md), e a carga de um modelo em duas fases (`ModelLoader.hpp`): um worker do [Jobs](jobs.md) lê e confere o modelo e as texturas pelo VFS, e a thread principal os envia à placa pelo [Render](render.md), um pouco a cada quadro. Os grupos de vida e a contagem de referências chegam com os mapas ([TD-0049](../TECH_DEBT.md)).
+Os formatos do cache, que só a engine define: o modelo (`.nxmodel`), a textura (`.ktx2`), a grade de alturas (`.nxheight`) e o índice do cache (`cache.nxindex`), com a escrita e a leitura de cada um ([ADR 0044](../adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md) e [ADR 0052](../adr/0052-grade-de-alturas-e-valores-novos-do-indice.md)). A leitura confere o arquivo inteiro antes de devolver qualquer coisa. Cada recusa tem o motivo exato, e nenhuma pede mais memória do que os bytes que restam podem conter. O módulo não sabe o que é MU nem conhece os formatos originais. Quem converte os originais é o [muimport](muimport.md). Desde a fatia 4, o módulo também tem o VFS (`Vfs.hpp`), com a fonte de uma pasta (`FolderSource.hpp`), a única parte que abre arquivos, pelo [Platform](platform.md), e a carga de um modelo em duas fases (`ModelLoader.hpp`): um worker do [Jobs](jobs.md) lê e confere o modelo e as texturas pelo VFS, e a thread principal os envia à placa pelo [Render](render.md), um pouco a cada quadro. Os grupos de vida e a contagem de referências chegam com os mapas ([TD-0049](../TECH_DEBT.md)).
 
 ## Onde fica
 
 | Alvo do build | Camada | Papel |
 |---|---|---|
 | `nexum_assets` (`Nexum::Assets`) | Engine | biblioteca; liga o `Nexum::Core` e, para a carga, o `Nexum::Jobs`, o `Nexum::Render` e o `Nexum::Time`; por dentro, o `Nexum::Platform` |
-| `nexum_assets_tests` | Engine | os testes dos três formatos e do VFS |
+| `nexum_assets_tests` | Engine | os testes dos quatro formatos e do VFS |
 | `nexum_assets_loading_tests` | Engine | os testes da carga, com os workers e a placa de vídeo |
 | `nexum_assets_allocation_tests` | Engine | as leituras sem pedir memória além do arquivo, com o contador de memória |
-| `nexum_assets_model`, `nexum_assets_texture` e `nexum_assets_cache_index` | Engine | os alvos de fuzzing das três leituras |
+| `nexum_assets_model`, `nexum_assets_texture`, `nexum_assets_height_field` e `nexum_assets_cache_index` | Engine | os alvos de fuzzing das quatro leituras |
 
-Cabeçalhos públicos em `Engine/Assets/Public/Nexum/Assets/`: `Model.hpp`, `Texture.hpp`, `Origin.hpp`, `CacheIndex.hpp`, `Vfs.hpp`, `FolderSource.hpp` e `ModelLoader.hpp`.
+Cabeçalhos públicos em `Engine/Assets/Public/Nexum/Assets/`: `Model.hpp`, `Texture.hpp`, `HeightField.hpp`, `Origin.hpp`, `CacheIndex.hpp`, `Vfs.hpp`, `FolderSource.hpp` e `ModelLoader.hpp`.
 
 ## Conceitos
 
 - **Um só jeito de escrever.** Cada conteúdo vira sempre os mesmos bytes. Por isso, ler um arquivo válido e escrevê-lo de novo dá o mesmo arquivo, e o fuzzing confere isso. A escrita recusa um conteúdo que quebra uma regra do formato com o mesmo motivo que a leitura daria.
 - **A ordem da leitura:** primeiro a forma dos bytes (a marca, as versões, os tamanhos e cada contagem contra os bytes que restam, antes de pedir memória para ela), depois os bytes que sobram no fim, e só então as regras do conteúdo, as mesmas da escrita. A recusa diz a primeira coisa errada que achou, com o lugar no arquivo, pelo `ByteReader` do [Core](core.md).
-- **As duas versões.** A **versão do formato** muda quando a disposição dos bytes muda. A **versão da conversão** muda quando a mesma fonte passa a dar outro resultado. O modelo, a textura e o índice guardam a da conversão, e uma importação com outra versão refaz tudo.
+- **As duas versões.** A **versão do formato** muda quando a disposição dos bytes muda. A **versão da conversão** muda quando a mesma fonte passa a dar outro resultado. O modelo, a textura, a grade de alturas e o índice guardam a da conversão, e uma importação com outra versão refaz tudo.
 - **Os significados injetados.** As marcas de um material são 32 bits que a engine só guarda. Quem sabe o que cada bit quer dizer é o jogo, como as marcas do MU ([MU: Assets](mu-assets.md)).
 
-### As regras comuns dos três formatos
+### As regras comuns dos formatos
 
 Tudo em little-endian. Os `float` têm 32 bits e são números finitos. Um **texto curto** é 1 byte com o tamanho (de 0 a 255) e os bytes. Um **texto longo** usa 2 bytes para o tamanho (até 4.096). Os dois são UTF-8 válido, sem caracteres de controle. Bits e campos reservados valem 0. Bytes que sobram depois do fim são recusados.
 
@@ -72,6 +72,26 @@ Tudo em little-endian. Os `float` têm 32 bits e são números finitos. Um **tex
 
 **As regras do conteúdo:** o tamanho original e o lógico têm pelo menos 1 pixel de cada lado e cabem na imagem; só uma textura com canal alfa tem buracos. A marca "tem buracos" não muda o desenho das malhas: ela vai servir às camadas dos itens, num marco futuro, e até a fatia 4 se chamava "recorte", no mesmo bit. Uma textura de 2 × 2 ocupa 332 bytes. A repetição e o filtro não ficam no arquivo, porque dependem de quem carrega a textura. A compressão e os mipmaps ainda não existem ([TD-0042](../TECH_DEBT.md)). O `ktx validate` só avisa da chave `NexumTexture`, porque a norma recomenda o prefixo do fabricante nas chaves próprias. O `ParseTextureOrigin` lê só os bytes antes dos pixels (`kTextureHeaderSize`, 316 bytes) e dá a origem da textura, conferindo esses bytes como o `ParseTexture`, com os mesmos motivos. O `kLargestTextureFile` é o maior arquivo de textura possível.
 
+### A grade de alturas (`.nxheight`), versão 1
+
+`ParseHeightField` e `WriteHeightField` (`HeightField.hpp`, [ADR 0052](../adr/0052-grade-de-alturas-e-valores-novos-do-indice.md), fatia 7). Uma altura para cada célula de uma grade de colunas por linhas:
+
+| Começa em | Campo | Bytes | Valor |
+|---|---|---|---|
+| 0 | marca | 8 | `4E 58 48 45 49 47 48 1A` (`NXHEIGH` e o byte `1A`) |
+| 8 | versão do formato | 2 | `1` |
+| 10 | reservado | 2 | `0` |
+| 12 | versão da conversão | 4 | a do programa que converteu |
+| 16 | SHA-256 da fonte | 32 | do arquivo original inteiro |
+| 48 | colunas | 2 | de 1 a 4.096 (`kLargestHeightFieldSide`) |
+| 50 | linhas | 2 | de 1 a 4.096 |
+| 52 | alturas | colunas × linhas × 4 | um `float` por célula, linha por linha: a célula (x, y) é a altura y × colunas + x |
+
+- **O cabeçalho** são os primeiros 52 bytes (`kHeightFieldHeaderSize`). O `ParseHeightFieldOrigin` lê só ele e dá a origem da grade, com os mesmos motivos do `ParseHeightField`.
+- **As recusas da leitura,** nesta ordem: menos bytes que o cabeçalho, a marca, a versão do formato, o reservado, um lado fora de 1 a 4.096, as alturas que faltam, os bytes que sobram e uma altura que não é um número finito, com a célula dela. Os lados são conferidos antes da conta do tamanho, e o tamanho, antes de pedir memória. A escrita recusa os lados, uma quantidade de alturas diferente de colunas × linhas e a altura que não é finita.
+- **O tamanho:** uma grade de 256 × 256 ocupa 262.196 bytes.
+- **Sem nada de um jogo (INV-03):** a grade não sabe de onde vieram as alturas nem o tamanho de uma célula. Hoje só o `muimport` a escreve, uma por mapa, e nada do jogo a lê ainda: o uso chega com os mapas, a partir da parte 2 do M2 e no M3.
+
 ### O índice do cache (`cache.nxindex`), versão 1
 
 `ParseCacheIndex` e `WriteCacheIndex` (`CacheIndex.hpp`). Diz o que cada arquivo de origem de uma importação virou, para a próxima refazer só o que mudou e para o relatório continuar completo quando um arquivo não é refeito. O arquivo fica no alto da pasta do cache, com o nome `kCacheIndexName`; o `muimport` o grava, e o visualizador o lê para a lista dos modelos ([MU: Viewer](mu-viewer.md)).
@@ -83,7 +103,7 @@ Tudo em little-endian. Os `float` têm 32 bits e são números finitos. Um **tex
 | contagens | a quantidade (2) e, para cada uma, o nome (texto curto) e o valor (8) |
 | mensagens | a quantidade (2) e cada mensagem (texto longo), na ordem em que apareceram |
 
-- **As situações** (`CacheOutcome`): `1` convertido, `2` outro conteúdo (o arquivo não tem o que o nome diz), `3` recusado por uma regra (o jogo a usa para o que o original também recusa) e `4` falhou. **Os tipos do resultado:** `0` nenhum, `1` modelo e `2` textura. Só uma entrada convertida tem resultado, e sempre tem.
+- **As situações** (`CacheOutcome`): `1` convertido, `2` outro conteúdo (o arquivo não tem o que o nome diz), `3` recusado por uma regra (o jogo a usa para o que o original também recusa), `4` falhou e `5` conferido (o arquivo foi lido e conferido, e só a entrada fica no cache). **Os tipos do resultado:** `0` nenhum, `1` modelo, `2` textura e `3` altura. Só uma entrada convertida tem resultado, e sempre tem. A situação `5` e o tipo `3` chegaram na fatia 7 ([ADR 0052](../adr/0052-grade-de-alturas-e-valores-novos-do-indice.md)) sem mudar a disposição dos bytes, então a versão do formato continua `1`; um valor acima deles é recusado.
 - **A ordem:** as entradas seguem os bytes do caminho da fonte, cada fonte uma vez, e dois resultados nunca têm o mesmo caminho. As contagens seguem os bytes do nome, cada nome uma vez.
 - **Os caminhos** (`CheckCachePath`) são relativos, com `/`. São recusados o caminho vazio e os que têm `\`, `:` ou uma parte vazia, `.` ou `..`: um caminho do índice nunca sai da pasta a que se refere. As ferramentas conferem os nomes do cache com essa mesma função antes de gravar.
 - **O limite:** um índice tem no máximo 64 MiB (`kLargestCacheIndex`). A leitura confere isso primeiro, e a escrita também.
@@ -113,13 +133,13 @@ O `ModelLoader` (`ModelLoader.hpp`) carrega um modelo do VFS em duas fases ([III
 
 ## Como usar
 
-O [muimport](muimport.md) escreve os três formatos na importação e lê o modelo e as texturas no `export`, sempre pelo `WriteModel`, `WriteTexture`, `WriteCacheIndex` e as leituras correspondentes. Antes de reaproveitar um resultado, ele confere a origem no cabeçalho, pelo `ParseModelOrigin` e pelo `ParseTextureOrigin`. O código de referência de um formato próprio com cada recusa e o motivo exato é o `Engine/Assets/Private/ModelReading.cpp`, com os testes em `Engine/Assets/Tests/ModelTest.cpp` ([CONVENTIONS](../CONVENTIONS.md#código-de-referência)).
+O [muimport](muimport.md) escreve os quatro formatos na importação e lê o modelo e as texturas no `export`, sempre pelo `WriteModel`, `WriteTexture`, `WriteHeightField`, `WriteCacheIndex` e as leituras correspondentes. Antes de reaproveitar um resultado, ele confere a origem no cabeçalho, pelo `ParseModelOrigin`, pelo `ParseTextureOrigin` e pelo `ParseHeightFieldOrigin`. O código de referência de um formato próprio com cada recusa e o motivo exato é o `Engine/Assets/Private/ModelReading.cpp`, com os testes em `Engine/Assets/Tests/ModelTest.cpp` ([CONVENTIONS](../CONVENTIONS.md#código-de-referência)).
 
 O visualizador ([MU: Viewer](mu-viewer.md)) abre o `--cache` com o `FolderSource`, monta-o no VFS e confere que o modelo existe antes de abrir a janela (`Games/MuOnline/App/Private/ViewerApp.cpp`). Depois, ele carrega o modelo com o `ModelLoader`, com os nomes das texturas dados pela regra de [MU: Assets](mu-assets.md), e chama o `Step` a cada quadro.
 
 ## Fontes da central
 
-Não se aplica: os três formatos, o VFS e a carga são do próprio Nexum. O KTX 2.0 e o *Khronos Data Format* 1.3 são normas públicas da Khronos.
+Não se aplica: os quatro formatos, o VFS e a carga são do próprio Nexum. O KTX 2.0 e o *Khronos Data Format* 1.3 são normas públicas da Khronos.
 
 ## Invariantes relevantes
 
@@ -133,13 +153,12 @@ Não se aplica: os três formatos, o VFS e a carga são do próprio Nexum. O KTX
 
 Em `Engine/Assets/Tests/`:
 
-- **`nexum_assets_tests`:** `ModelTest.cpp`, `TextureTest.cpp` e `CacheIndexTest.cpp`. Cada formato tem os bytes fixos de um arquivo pequeno, iguais nos 3 sistemas e conferidos com uma conta feita à parte em Python (um modelo de 340 bytes, a textura de 2 × 2 com 332 bytes e um índice de 5 entradas com 396 bytes), a ida e a volta, e cada recusa com o motivo exato. `VfsTest.cpp` (CA-06 da fatia 4): os nomes achados sem diferenciar as letras ASCII, e só elas; a prioridade maior que vence, em qualquer ordem; a prioridade repetida; o nome que nenhuma montagem tem e o nome recusado antes de qualquer leitura; o link dentro da pasta, que não é seguido (no Windows, com uma junção); o arquivo criado depois; os dois nomes que só diferem nas maiúsculas; o arquivo maior que o limite; e a pasta que não existe ou tem entradas demais.
-- **`nexum_assets_allocation_tests`:** `ModelAllocationTest.cpp`, `TextureAllocationTest.cpp` e `CacheIndexAllocationTest.cpp`. Um arquivo pequeno que declara contagens enormes, ou uma imagem de 1 GiB num arquivo de 316 bytes, é recusado sem pedir a memória declarada. É um programa próprio, porque o contador troca as funções de memória do programa inteiro.
+- **`nexum_assets_tests`:** `ModelTest.cpp`, `TextureTest.cpp`, `HeightFieldTest.cpp` (`[0007-CA-03]`) e `CacheIndexTest.cpp`. Cada formato tem os bytes fixos de um arquivo pequeno, iguais nos 3 sistemas e conferidos com uma conta feita à parte em Python (um modelo de 340 bytes, a textura de 2 × 2 com 332 bytes, a grade de alturas de 3 × 2 com 76 bytes e um índice de 5 entradas com 396 bytes), a ida e a volta, e cada recusa com o motivo exato. Os valores novos do índice, com o índice de 5 entradas lido igual ao de antes, são os casos `[0007-CA-04]`. `VfsTest.cpp` (CA-06 da fatia 4): os nomes achados sem diferenciar as letras ASCII, e só elas; a prioridade maior que vence, em qualquer ordem; a prioridade repetida; o nome que nenhuma montagem tem e o nome recusado antes de qualquer leitura; o link dentro da pasta, que não é seguido (no Windows, com uma junção); o arquivo criado depois; os dois nomes que só diferem nas maiúsculas; o arquivo maior que o limite; e a pasta que não existe ou tem entradas demais.
+- **`nexum_assets_allocation_tests`:** `ModelAllocationTest.cpp`, `TextureAllocationTest.cpp`, `HeightFieldAllocationTest.cpp` e `CacheIndexAllocationTest.cpp`. Um arquivo pequeno que declara contagens enormes, uma imagem de 1 GiB num arquivo de 316 bytes ou uma grade de 4.096 × 4.096 sem as alturas é recusado sem pedir a memória declarada. É um programa próprio, porque o contador troca as funções de memória do programa inteiro.
 - **`nexum_assets_loading_tests`:** `ModelLoaderTest.cpp`, a carga com os workers e a placa de vídeo de verdade (por software, na CI). Os arquivos lidos fora da thread principal; a leitura atrasada em 2 segundos, com os quadros seguindo no ritmo; o orçamento do quadro, com um envio por quadro no orçamento 0; o xadrez magenta da textura que falta; os arquivos cortados e inválidos recusados com o nome e o motivo; e a placa que recusa uma malha, com o que já foi enviado solto.
-- **O fuzzing:** `ModelFuzzTest.cpp`, `TextureFuzzTest.cpp` e `CacheIndexFuzzTest.cpp`, que leem qualquer sequência de bytes e, quando ela é válida, escrevem de novo e conferem os mesmos bytes. As sementes ficam em `FuzzSeeds/Model` (15), `FuzzSeeds/Texture` (18) e `FuzzSeeds/CacheIndex` (23), todas de conteúdo próprio.
+- **O fuzzing:** `ModelFuzzTest.cpp`, `TextureFuzzTest.cpp`, `HeightFieldFuzzTest.cpp` e `CacheIndexFuzzTest.cpp`, que leem qualquer sequência de bytes e, quando ela é válida, escrevem de novo e conferem os mesmos bytes; o da grade de alturas confere também a origem lida só do cabeçalho. As sementes ficam em `FuzzSeeds/Model`, `FuzzSeeds/Texture`, `FuzzSeeds/HeightField` e `FuzzSeeds/CacheIndex`, todas de conteúdo próprio. No fim do M1, cada alvo rodou 1 hora sem falha ([como pedir](../setup/DEV.md#a-hora-de-fuzzing)).
 
 ## Itens provisórios
 
 - [TD-0042](../TECH_DEBT.md): as texturas em RGBA de 8 bits, sem a compressão BCn e sem mipmaps, até o M3.
-- [TD-0044](../TECH_DEBT.md): os alvos de fuzzing rodam 60 segundos na CI; a rodada de 1 hora por alvo acontece antes de o M1 fechar.
 - [TD-0049](../TECH_DEBT.md): a carga leva um modelo por vez, sem os grupos de vida e sem a contagem de referências, até o M3.

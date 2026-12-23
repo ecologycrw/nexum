@@ -16,6 +16,7 @@
 #include "Nexum/Render/GpuDevice.hpp"
 #include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/TextureStore.hpp"
+#include "Nexum/TestSupport/ExpectedGpuBackend.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "Nexum/Time/Seconds.hpp"
 
@@ -31,6 +32,7 @@ using nexum::render::GpuDevice;
 using nexum::render::GpuDeviceOptions;
 using nexum::render::OverlayList;
 using nexum::render::TextureStore;
+using nexum::test_support::CheckExpectedGpuBackend;
 using nexum::test_support::MemoryLogSink;
 using nexum::time::Seconds;
 
@@ -98,4 +100,15 @@ TEST_CASE("[0005-CA-14] the draw bridge asks for no memory after the first frame
     CHECK(measured.requests == 0);
     CHECK(measured.bytes == 0);
     CHECK(textures.Count() == 1);
+}
+
+// The second run of this program on Windows hides Vulkan and names direct3d12 in
+// NEXUM_EXPECTED_GPU_BACKEND (tests/support/Direct3D12Run.cmake); the first run names no backend, and any
+// backend passes.
+TEST_CASE(
+    "[0007-CA-02] the device opens on the GPU backend that the run names in NEXUM_EXPECTED_GPU_BACKEND") {
+    const VideoSystem video = Require(VideoSystem::Start());
+    const GpuDevice device = Require(GpuDevice::Create(video, GpuDeviceOptions{}));
+    const Result<void> checked = CheckExpectedGpuBackend(device.Description().backend);
+    CHECK_MESSAGE(checked.has_value(), (checked ? "" : checked.error().message));
 }

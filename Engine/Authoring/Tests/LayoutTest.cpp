@@ -1,13 +1,15 @@
 // The arrangement the shell of slice 5 keeps (CA-08): the docking of the windows and which panels are open,
 // as a text with a first line of its version and a last line with the SHA-256 of the settings, kept in the
 // memory and in a file through a new file next to it, and refused with a warning and the default arrangement
-// when the file is cut, is not UTF-8, has no first line, was changed after the shell wrote it or is larger
-// than 1 MiB. The panels are neutral panels of the tests, with nothing of a game, and each test writes its
-// files in a folder of its own, inside the build folder, removed at its end.
+// when the file is cut, is not UTF-8, has no first line, was changed after the shell wrote it, is larger than
+// 1 MiB or has a docking that ImGui would not write, even with the right sum. The panels are neutral panels
+// of the tests, with nothing of a game, and each test writes its files in a folder of its own, inside the
+// build folder, removed at its end.
 #include <doctest/doctest.h>
 
 #include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <span>
 #include <string>
@@ -162,6 +164,54 @@ void CheckDefaultArrangement(const LayoutFixture& fixture) {
     REQUIRE(body.starts_with(std::string(kFirstLine) + "\n"));
     REQUIRE(body.ends_with('\n'));
     return std::string(body) + std::string(kLastLineStart) + SumOf(body.substr(kFirstLine.size() + 1)) + "\n";
+}
+
+// Replaces the first `from` after the one place of `anchor` in the text.
+[[nodiscard]] std::string ReplacedAfter(std::string text, std::string_view anchor, std::string_view from,
+                                        std::string_view to) {
+    const std::size_t start = text.find(anchor);
+    REQUIRE(start != std::string::npos);
+    REQUIRE(text.find(anchor, start + 1) == std::string::npos);
+    const std::size_t at = text.find(from, start + anchor.size());
+    REQUIRE(at != std::string::npos);
+    return text.replace(at, from.size(), to);
+}
+
+// The number of the line with the one place of `part`, counted from 1.
+[[nodiscard]] std::string LineWith(std::string_view text, std::string_view part) {
+    const std::size_t at = text.find(part);
+    REQUIRE(at != std::string_view::npos);
+    REQUIRE(text.find(part, at + 1) == std::string_view::npos);
+    return std::to_string(1 + std::ranges::count(text.substr(0, at), '\n'));
+}
+
+// An identifier of a node of the docking, as ImGui writes it.
+[[nodiscard]] std::string NodeId(std::uint32_t id) {
+    constexpr std::string_view kDigits = "0123456789ABCDEF";
+    std::string text = "0x";
+    for (int shift = 28; shift >= 0; shift -= 4) {
+        text += kDigits[(id >> static_cast<unsigned>(shift)) & 0x0FU];
+    }
+    return text;
+}
+
+constexpr std::string_view kDockingHeader = "[Docking][Data]\n";
+
+// The kept arrangement with more nodes at the start of its docking.
+[[nodiscard]] std::string WithNodes(std::string_view nodes) {
+    return Replaced(BodyOf(KeptLayout()), kDockingHeader, std::string(kDockingHeader) + std::string(nodes));
+}
+
+// Gives to a shell a body whose settings were changed, with the right sum, and checks that it is refused at
+// the line with `part` for `reason`, before ImGui sees it: the shell opens in its default arrangement.
+void CheckDockingRefused(const std::string& body, std::string_view part, std::string_view reason) {
+    LayoutFixture fixture;
+    const Result<void> taken = fixture.shell.TakeLayout(Sealed(body));
+    REQUIRE_FALSE(taken.has_value());
+    CHECK(taken.error().message ==
+          "the line " + LineWith(body, part) + " of the arrangement " + std::string(reason));
+    fixture.Frames(kSettledFrames);
+    CheckDefaultArrangement(fixture);
 }
 
 void CheckWarnedDefault(LayoutFixture& fixture, std::string_view reason) {
@@ -486,4 +536,176 @@ TEST_CASE("[0005-CA-08] an arrangement given after the first frame is refused, a
           "the tools open in the default arrangement: authoring-layout.ini was not read, "
           "because the arrangement comes after the first frame of the shell, which arranged "
           "the panels already");
+}
+
+// The hour of fuzzing of M1 (CA-13 of slice 7) found the first of these texts: the sum of an arrangement says
+// that its text is the one that was summed, and not that ImGui can read it.
+TEST_CASE(
+    "[0005-CA-08] a docking that ImGui would not write is refused with its line and the reason, even with "
+    "the right sum") {
+    // The kept docking: the background is split in the node 1, with the left panel, and the node 2, split in
+    // the node 3 and the node 4, with the right panel; the node 3 is split in the node 5, the center, and the
+    // node 6, with the bottom panel.
+    const std::string body = BodyOf(KeptLayout());
+    constexpr std::string_view kNotANode = "is not a node of the docking as ImGui writes it";
+
+    SUBCASE("a broken line of a node, which ImGui leaves out, so the tree has a piece missing") {
+        CheckDockingRefused(Replaced(body, " ID=0x00000001 ", " ID50x00000001 "), "ID50x00000001", kNotANode);
+    }
+    SUBCASE("numbers that ImGui reads in another way") {
+        const auto withWidth = [&body](std::string_view width) {
+            return ReplacedAfter(body, " ID=0x00000001 ",
+                                 "SizeRef=", "SizeRef=" + std::string(width) + ",9 ");
+        };
+        CheckDockingRefused(withWidth("012"), "SizeRef=012,", kNotANode);
+        CheckDockingRefused(withWidth("0x10"), "SizeRef=0x10,", kNotANode);
+        CheckDockingRefused(withWidth("32768"), "SizeRef=32768,", kNotANode);
+        CheckDockingRefused(Replaced(body, " ID=0x00000001 ", " ID=0x00000000 "), "0x00000000", kNotANode);
+    }
+    SUBCASE("a line with something after the node") {
+        CheckDockingRefused(ReplacedAfter(body, " ID=0x00000001 ", "\n", " Other=1\n"), "Other=1", kNotANode);
+    }
+    SUBCASE("a node that is split and has one child") {
+        const std::size_t at = body.find(" ID=0x00000001 ");
+        REQUIRE(at != std::string::npos);
+        const std::size_t start = body.rfind('\n', at) + 1;
+        std::string missing = body;
+        missing.erase(start, body.find('\n', at) + 1 - start);
+        CheckDockingRefused(missing, " ID=0xBACC74EC ",
+                            "has the node 0xBACC74EC, which is split and has 1 children, not 2");
+    }
+    SUBCASE("a node that is its own parent, whose tree never ends") {
+        CheckDockingRefused(
+            Replaced(body, " ID=0x00000001 Parent=0xBACC74EC ", " ID=0x00000001 Parent=0x00000001 "),
+            " ID=0x00000001 ", "has the node 0x00000001, whose parent 0x00000001 does not come before it");
+    }
+    SUBCASE("a node with children that is not split") {
+        CheckDockingRefused(ReplacedAfter(body, " ID=0x00000003 ", " Split=Y", ""), " ID=0x00000005 ",
+                            "has the node 0x00000005, whose parent 0x00000003 is not split");
+    }
+    SUBCASE("a third child") {
+        CheckDockingRefused(
+            Replaced(body, " ID=0x00000004 Parent=0x00000002 ", " ID=0x00000004 Parent=0xBACC74EC "),
+            " ID=0x00000004 ", "has the node 0x00000004, the third child of 0xBACC74EC");
+    }
+    SUBCASE("a node that comes twice") {
+        CheckDockingRefused(Replaced(body, " ID=0x00000006 ", " ID=0x00000001 "),
+                            " ID=0x00000001 Parent=0x00000003 ", "has the node 0x00000001 again");
+    }
+    SUBCASE("a space of docking inside a tree") {
+        CheckDockingRefused(Replaced(body, "DockNode  ID=0x00000005 ", "DockSpace ID=0x00000005 "),
+                            " ID=0x00000005 ", "has the node 0x00000005, a space of docking with a parent");
+    }
+    SUBCASE("the background of the shell inside another tree, and not as a space of docking") {
+        constexpr std::string_view kReason =
+            "has the background of the shell, 0xBACC74EC, as a node that is not a space of docking";
+        CheckDockingRefused(Replaced(body, "DockSpace ", "DockNode  "), " ID=0xBACC74EC ", kReason);
+        const std::string inside = WithNodes("DockNode ID=0x00000007 Pos=60,60 Size=300,200 Split=X\n"
+                                             "DockNode ID=0xBACC74EC Parent=0x00000007 SizeRef=149,200\n");
+        CheckDockingRefused(inside, " ID=0xBACC74EC Parent=0x00000007 ", kReason);
+    }
+    SUBCASE("sizes that no node has") {
+        CheckDockingRefused(ReplacedAfter(body, " ID=0x00000001 ", "SizeRef=", "SizeRef=-"),
+                            " ID=0x00000001 ", "has the node 0x00000001 with a negative size");
+        CheckDockingRefused(WithNodes("DockNode ID=0x00000007 Pos=60,60 Size=300,0\n"), " ID=0x00000007 ",
+                            "has the node 0x00000007 without a parent and with a size that is not positive");
+        CheckDockingRefused(WithNodes("DockNode ID=0x00000007 Pos=60,60 Size=300,200 Split=X\n"
+                                      "DockNode ID=0x00000008 Parent=0x00000007 SizeRef=0,200\n"
+                                      "DockNode ID=0x00000009 Parent=0x00000007 SizeRef=0,200\n"),
+                            " ID=0x00000007 ",
+                            "has the node 0x00000007, whose children have no size along its split");
+    }
+    SUBCASE("centers that ImGui does not make") {
+        CheckDockingRefused(ReplacedAfter(body, " ID=0x00000006 ", " Selected=", " CentralNode=1 Selected="),
+                            " ID=0x00000006 ", "has the node 0x00000006, the second center of its tree");
+        CheckDockingRefused(ReplacedAfter(body, " ID=0x00000003 ", " Split=Y", " Split=Y CentralNode=1"),
+                            " ID=0x00000003 ", "has the node 0x00000003, which is a center and is split");
+        CheckDockingRefused(WithNodes("DockNode ID=0x00000007 Pos=60,60 Size=300,200 CentralNode=1\n"),
+                            " ID=0x00000007 ",
+                            "has the node 0x00000007, a center outside a space of docking");
+    }
+}
+
+// The same hour of fuzzing: what ImGui could take as a part of the docking outside its lines.
+TEST_CASE(
+    "[0005-CA-08] a text that hides a docking from the check of the shell is refused with its line and the "
+    "reason, even with the right sum") {
+    const std::string body = BodyOf(KeptLayout());
+
+    SUBCASE("a section that ImGui reads as the docking, because it leaves out what comes before ###") {
+        CheckDockingRefused(Replaced(body, kDockingHeader, "[Other###Docking][Data]\n"), "[Other###Docking]",
+                            "opens a section that the shell does not write");
+    }
+    SUBCASE("a line that ImGui ends at a carriage return alone") {
+        CheckDockingRefused(Replaced(body, kDockingHeader, "; a comment\r" + std::string(kDockingHeader)),
+                            "; a comment", "has a control character");
+    }
+    SUBCASE("a docked window that no one sees, by its name and by a name that ImGui takes as the same") {
+        constexpr std::string_view kReason = "docks the window Debug##Default, which no one sees";
+        const std::string header = "[Window][Debug##Default]\n";
+        const std::string docked = "DockId=0x00000001,7\n";
+        CheckDockingRefused(Replaced(body, header, header + docked), docked, kReason);
+        CheckDockingRefused(Replaced(body, header, "[Window][Other###Debug##Default]\n" + docked), docked,
+                            kReason);
+    }
+}
+
+TEST_CASE(
+    "[0005-CA-08] a floating window split in two panels and every option of a node that ImGui writes are "
+    "taken, and the panels open where they were") {
+    std::string body = WithNodes(
+        "DockNode    ID=0x00000007 Pos=60,80 Size=301,200 Split=X NoResize=1\n"
+        "  DockNode  ID=0x00000008 Parent=0x00000007 SizeRef=149,200 NoTabBar=1 NoWindowMenuButton=1\n"
+        "  DockNode  ID=0x00000009 Parent=0x00000007 SizeRef=150,200 HiddenTabBar=1 NoCloseButton=1 "
+        "Selected=0x605CE230\n");
+    body = ReplacedAfter(body, "[Window][Test Panel A]\n", "DockId=0x00000001", "DockId=0x00000008");
+    body = ReplacedAfter(body, "[Window][Test Panel B]\n", "DockId=0x00000004", "DockId=0x00000009");
+    LayoutFixture fixture;
+    const Result<void> taken = fixture.shell.TakeLayout(Sealed(body));
+    REQUIRE_MESSAGE(taken.has_value(), (taken ? "" : taken.error().message));
+    fixture.Frames(kSettledFrames);
+    CHECK(fixture.sights.left.docked);
+    CHECK(fixture.sights.right.docked);
+    CHECK(Near(fixture.sights.left.corner.x, 60.0F));
+    CHECK(Near(fixture.sights.left.corner.y, 80.0F));
+    CHECK(Near(fixture.sights.right.corner.x + fixture.sights.right.size.x, 361.0F));
+    CHECK(Near(fixture.sights.right.corner.y, 80.0F));
+    // What this shell writes is taken by the next one, with the floating window in its place.
+    LayoutFixture next;
+    const Result<void> again = next.shell.TakeLayout(fixture.shell.LayoutText());
+    REQUIRE_MESSAGE(again.has_value(), (again ? "" : again.error().message));
+    next.Frames(kSettledFrames);
+    CHECK(SamePlace(next.sights.left, fixture.sights.left));
+    CHECK(SamePlace(next.sights.right, fixture.sights.right));
+}
+
+TEST_CASE(
+    "[0005-CA-08] a docking with 64 nodes from its top to its deepest is taken, and one more is refused with "
+    "the reason") {
+    constexpr std::uint32_t kFirstId = 0x100;
+    // A floating window whose tree goes down one node at a time: each level splits the second node of the one
+    // above it, and the left panel is in the deepest node.
+    const auto deep = [](std::uint32_t depth) {
+        std::string nodes = "DockNode ID=" + NodeId(kFirstId) + " Pos=60,80 Size=300,200";
+        std::uint32_t last = kFirstId;
+        for (std::uint32_t level = 2; level <= depth; ++level) {
+            const std::string child = " Parent=" + NodeId(last) + " SizeRef=100,100";
+            nodes += " Split=X\nDockNode ID=" + NodeId(last + 1) + child;
+            nodes += "\nDockNode ID=" + NodeId(last + 2) + child;
+            last += 2;
+        }
+        return ReplacedAfter(WithNodes(nodes + "\n"), "[Window][Test Panel A]\n", "DockId=0x00000001",
+                             "DockId=" + NodeId(last));
+    };
+    LayoutFixture fixture;
+    const Result<void> taken = fixture.shell.TakeLayout(Sealed(deep(64)));
+    REQUIRE_MESSAGE(taken.has_value(), (taken ? "" : taken.error().message));
+    fixture.Frames(kSettledFrames);
+    CHECK(fixture.sights.left.docked);
+    CHECK(Near(fixture.sights.left.corner.x, 60.0F));
+
+    // The first node of the level 65, which comes after two nodes of each level from 2 to 64.
+    const std::string tooDeep = NodeId(kFirstId + (2 * 63) + 1);
+    CheckDockingRefused(deep(65), " ID=" + tooDeep + " ",
+                        "has the node " + tooDeep + " deeper than the limit of 64");
 }

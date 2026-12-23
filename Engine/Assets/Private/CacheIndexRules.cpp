@@ -53,6 +53,7 @@ constexpr std::size_t kMostOfTwoBytes = std::numeric_limits<std::uint16_t>::max(
     case CacheOutcome::OtherContent:
     case CacheOutcome::Refused:
     case CacheOutcome::Failed:
+    case CacheOutcome::Checked:
         return true;
     }
     return false;
@@ -63,6 +64,7 @@ constexpr std::size_t kMostOfTwoBytes = std::numeric_limits<std::uint16_t>::max(
     case CacheResultKind::None:
     case CacheResultKind::Model:
     case CacheResultKind::Texture:
+    case CacheResultKind::HeightField:
         return true;
     }
     return false;

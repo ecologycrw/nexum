@@ -24,6 +24,7 @@ Termos usados no projeto, em português simples.
 | **Casca das ferramentas** | A base comum de todas as ferramentas de autoria, no módulo `Engine/Authoring`: o menu "Ferramentas", as janelas dos painéis, que se arrastam, se encaixam nas bordas, se empilham em abas ou ficam soltas, a escolha única com o Inspetor e a arrumação das janelas salva no computador do dev. Só existe no build de desenvolvimento |
 | **Central de conhecimento** | Um projeto separado, só no computador do dono, que estuda o MuMain e o OpenMU e escreve specs, achados e lições |
 | **Chave e clipe** | Um clipe é uma animação de um modelo, como "andar" ou "atacar", e cada chave é uma pose dela, com a posição e o giro de cada osso. O jogo anda de chave em chave a cada tick, numa velocidade que é dado do jogo, e a tela mostra a mistura entre duas chaves |
+| **Checksum** | Uma conta sobre os bytes de um arquivo, guardada dentro dele. Refazer a conta e comparar os dois números mostra se o arquivo mudou ou chegou cortado. O `muimport` confere o das tabelas de dados do jogo |
 | **CI** | Integração contínua: os testes que rodam nas máquinas do GitHub a cada envio de código, nos 3 sistemas |
 | **Classic** | O modo de aparência da paridade: espaço gama, luz por vértice e materiais clássicos, para ficar próximo do original |
 | **clang-tidy** | Uma ferramenta que lê o código C++ e aponta erros e práticas perigosas |
@@ -43,6 +44,7 @@ Termos usados no projeto, em português simples.
 | **Fuzzing** | Alimentar um leitor ou decodificador com milhões de dados aleatórios ou estragados para achar o que o derruba |
 | **glTF** | Um formato aberto de modelos 3D e animações. O `muimport` exporta para ele, para conferir um modelo no Blender |
 | **GPU** | A placa de vídeo. A **integrada** vem junto do processador e é mais fraca que uma placa separada |
+| **Grade de alturas** | O arquivo do cache com a altura do chão de um mapa, um número por célula (`.nxheight`). O `muimport` faz uma para cada um dos 48 mapas, e o mundo em 3D vai usá-las |
 | **GridRpg** | O kit do gênero do Nexum: os sistemas de um RPG de ação em grade, sem nada específico do MU |
 | **Handle geracional** | Uma referência a algo que pode deixar de existir, feita de um índice e de uma "geração". Um handle velho nunca aponta para um objeto novo que ocupou o mesmo lugar |
 | **Hook** | Um script que roda automaticamente antes ou depois de uma ação (um commit, um comando da IA) e pode bloqueá-la |
@@ -71,6 +73,7 @@ Termos usados no projeto, em português simples.
 | **Paleta de ossos** | A lista com o lugar de cada osso de um modelo no quadro, que a placa de vídeo usa para pôr cada ponto da malha no lugar (o skinning) |
 | **Paridade (P0 a P3)** | Os níveis de fidelidade ao original: P0 protocolo, P1 comportamento, P2 visual clássico, P3 visual aprimorado. Cada nível tem um teste |
 | **Pasta de usuário** | A pasta onde um programa guarda os próprios arquivos no computador de quem o usa, fora da instalação e do repositório (no Windows, dentro de `%APPDATA%`). O `MuClient` guarda nela a arrumação das ferramentas |
+| **Perfil de uma tabela** | O que a central descreveu de uma tabela de dados do jogo: onde ela fica, o tamanho, as quantidades e o checksum. O `muimport` compara cada tabela da instalação com o perfil dela, e uma diferença é um aviso no relatório, não uma falha |
 | **Picking** | Descobrir o que está sob o cursor do mouse: uma célula do chão ou um objeto |
 | **Pose de referência** | A posição dos ossos em que o glTF exportado mostra o modelo parado: a primeira chave da primeira animação que tem chaves. O visualizador enquadra o modelo nela, e é ela que ele mostra numa animação sem chaves |
 | **Ponto de controle** | O retrato resumido do mundo (a impressão do estado, os objetos na visão e os itens) que a gravação guarda a cada 5 segundos e no fim. O replay confere se chegou ao mesmo retrato |
