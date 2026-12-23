@@ -1,6 +1,6 @@
 """Keeps the layers apart and each external library behind its module (INV-02 and INV-10).
 
-Three kinds of rules:
+Four kinds of rules:
 - layers: Engine never depends on Kit, and Engine/Core depends on no other engine module;
 - games and tools (ADR 0043): no layer and no game depends on a tool, and each game stands alone. The tools of a
   game (Games/<Game>/Tools/<Tool>) may use the layers, their own game and Tools/, but no other game and no tool of
@@ -10,7 +10,9 @@ Three kinds of rules:
 - owners: SDL, the operating system and the other libraries are used only where their owners are (ADR 0033). Public
   headers never expose them, but for the math header of the core, whose GLM types are the vocabulary of the engine,
   and the single header of Engine/Authoring, through which the panels of each game use ImGui (ADR 0049). The
-  internals of ImGui (imgui_internal.h and its stb files) stay in the Private folder of Engine/Authoring.
+  internals of ImGui (imgui_internal.h and its stb files) stay in the Private folder of Engine/Authoring;
+- areas: inside the kit and inside each game, an area only uses the ones its line of areas.txt declares (ADR 0053).
+  These rules live in module_areas.py.
 
 Every C++ file and every CMake file of Engine, Kit, Games and tests is checked. In Tools/, only the rule of the tools
 of the games: the tools of Tools/ may use anything else. The rest of tests/ may use the games and the tools.
@@ -23,6 +25,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import module_areas
 from .findings import Finding
 from .repository import IGNORED_FOLDERS, is_game_tool, iter_files, read_text, relative
 
@@ -293,6 +296,7 @@ def run(root: Path) -> list[Finding]:
             _check_includes(root, file, parts, findings)
         for file in iter_files(root / folder, *_CMAKE_FILES):
             _check_targets(root, file, parts, findings)
+    findings.extend(module_areas.findings(NAME, root))
     return findings
 
 

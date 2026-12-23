@@ -129,10 +129,10 @@ O Kit não sabe o que é um bit nem quais são as regras. Só a camada estática
 ## A vigia das áreas (P-0037)
 
 - **O arquivo `areas.txt`** fica na raiz do módulo, com uma linha por área: `World: Characters, Items, Session`. Uma área sem usos leva a linha sem nada depois dos dois-pontos. O `#` começa um comentário.
-- **Quem entra:** todo módulo com mais de uma área num alvo só, achado pela presença do arquivo. Hoje, `Kit/GridRpg` e `Games/MuOnline`. Um módulo desses sem o arquivo é recusado.
+- **Quem entra:** todo módulo com mais de uma área num alvo só, achado pela presença do arquivo. Hoje, `Kit/GridRpg` e `Games/MuOnline`. Um módulo desses sem o arquivo é recusado. A checagem acha os módulos pelas pastas de `Kit/` e de `Games/` (T05).
 - **O que é conferido:** cada `#include` de `Public/` e `Private/` do módulo. A área vem da pasta. Os cabeçalhos gerados dos pacotes contam como `Protocol`. O `MuClient` (`Games/MuOnline/App`) pode usar todas, e os testes também.
-- **As recusas:** as quatro do CA-04. A lista com volta é recusada para que ninguém abra um atalho só acrescentando uma palavra ao arquivo.
-- **As ligações de hoje,** medidas em 2026-12-23 com um roteiro à parte que lê os `#include` do módulo MU:
+- **As recusas:** as quatro do CA-04. A lista com volta é recusada para que ninguém abra um atalho só acrescentando uma palavra ao arquivo. Para que as quatro não tenham um desvio, a checagem recusa também uma linha que não dá para ler, uma área repetida e um arquivo solto na raiz do módulo, como o `ModuleIdentity.hpp`, que use uma área: todas podem usá-lo, e ele viraria uma ponte (T05). Hoje, nenhum caso.
+- **As ligações de hoje,** medidas em 2026-12-23 com um roteiro à parte que lê os `#include` do módulo MU, e de novo na T05, com o mesmo resultado:
 
 | Área | Usa |
 |---|---|

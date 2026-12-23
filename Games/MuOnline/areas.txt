@@ -1,0 +1,20 @@
+# The areas of the MU module and the areas each one uses (docs/adr/0053-areas-declaradas-e-vigiadas.md).
+#
+# An area is a folder of Public/Mu and Private. Its line has the areas its files may include, and the architecture
+# check refuses the others. A new use is a decision of the plan of the slice, never only a word more in this file.
+# The lines go from the areas that use no other to the ones that use the most.
+
+Assets:
+Items:
+Characters: Assets
+Protocol: Characters, Items
+Session: Protocol
+# Only the epoch of the session. The world never sees a packet.
+World: Characters, Items, Session
+Translate: Protocol, Session, World
+Recording: Characters, Items, Protocol, Session, World
+Online: Protocol, Recording, Session, Translate, World
+Foundation: Online
+App: Assets, Protocol, Recording, Session
+# Only in the development build.
+Viewer: Assets, Characters, Foundation

@@ -85,6 +85,8 @@ São vigiadas de três formas:
 
 A checagem `architecture` acha os jogos e as ferramentas pelas pastas, sem uma lista escrita à mão, e confere as duas colunas da direita desta tabela ([ADR 0043](adr/0043-ferramentas-de-cada-jogo.md)). Só a pasta exata `Games/<Jogo>/Tools/` conta como ferramenta: `Games/<Jogo>/Private/Tools/`, por exemplo, é código do jogo. A checagem `structure` exige que o `CMakeLists.txt` principal junte cada ferramenta, das duas pastas, só dentro do bloco `if(NEXUM_AUTHORING)`.
 
+**As áreas dentro de um módulo.** O Kit e cada jogo são um alvo só, então o build não separa as áreas deles. Quem separa é o arquivo `areas.txt`, na raiz do módulo ([do módulo MU](../Games/MuOnline/areas.txt) e [do Kit](../Kit/GridRpg/areas.txt)): uma linha por área, com as áreas que ela usa. A checagem `architecture` recusa um uso que a lista não declara, uma área fora da lista, uma área que não existe e uma lista com volta. Assim, por exemplo, a visão do mundo (`World`) nunca usa os pacotes (`Protocol`). Uma ligação nova é uma decisão do plano da fatia ([ADR 0053](adr/0053-areas-declaradas-e-vigiadas.md)).
+
 ## Estrutura do repositório
 
 Cada módulo segue o mesmo formato:
@@ -92,7 +94,8 @@ Cada módulo segue o mesmo formato:
 - `Public/`: só os cabeçalhos que formam a API do módulo;
 - `Private/`: a implementação e as dependências pesadas;
 - `Tests/`: os testes;
-- `CMakeLists.txt`.
+- `CMakeLists.txt`;
+- `areas.txt`, só no Kit e nos jogos: as áreas do módulo e quem usa quem.
 
 | Pasta | O que guarda | Alvos do build | Camada |
 |---|---|---|---|
