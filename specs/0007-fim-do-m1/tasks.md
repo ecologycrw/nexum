@@ -65,7 +65,7 @@ Cada tarefa tem a primeira linha no formato abaixo, que o hook do início da ses
 
 Depois das tarefas, cada etapa do ciclo marca a sua linha quando termina, com a data e, na revisão, o commit. O hook do início da sessão lê esta lista para dizer a etapa e o próximo passo (`docs/WORKFLOW.md`).
 
-- [ ] Revisão (`/revisar`)
+- [x] Revisão (`/revisar`): 2026-12-23, commit `419a3e2`
 - [ ] Fechamento (`/fechar`)
 - [ ] Teste do dono
 - [ ] Retrospectiva (`/retrospectiva`)
@@ -96,13 +96,23 @@ Não se aplica: a tela não muda ([spec](spec.md#prova-visual)).
 
 Achados do revisor e o que foi feito com cada um, uma linha por achado. Preenchido pelo `/revisar`. O `/fechar` move a lista para o report e deixa aqui só o link.
 
+- **A revisão de 2026-12-22 e 23,** pelo subagente `revisor`, sobre o commit `781ed39`: nenhum achado crítico, 1 importante e 5 menores, todos procedentes. Ele não mudou nada no Git. Ele rodou o `verify` inteiro (as 7 etapas verdes, com 128, 129 e 71 testes; os pulados não contam), viu a CI e as duas rodadas da hora no GitHub, comparou as constantes, os 31 perfis, a BUX, o checksum e o hash das pastas com as specs da central, e a `CheckDocking` com o código do ImGui, e simulou a checagem da P-0050 no plano desta fatia, sem nenhuma recusa. Ele não rodou os testes com os arquivos reais nem refez as sabotagens.
+- **I-1 (importante), um `QuestWords` ou um `ServerList` sem nenhum byte saía como "igual ao perfil":** procedia. As duas conferências só olhavam os bytes dentro do laço, então um arquivo vazio, como o de uma cópia interrompida, não dava aviso, e um teste fixava isso. O plano e a central pedem uma conferência mais rígida que o original. Agora os dois dão um aviso. No mesmo leitor, o `movereq` com a contagem 0 também dá, como a central recomenda: a T23 tinha deixado esse aviso para o TD-0070 por achar que ele pedia os registros decifrados, mas a contagem está em claro. Ficam no TD-0070 os dois avisos que pedem os registros. Os testes novos falharam antes da correção, e cada uma das 3 sabotagens foi pega; o teste dos arquivos reais passou de novo, com as 97 tabelas iguais ao perfil. Commit `63e57c8`.
+- **M-1 e M-2 (menores), os ajudantes repetidos das leituras e o `ImportReport.cpp` de 821 linhas:** procediam. Nada está errado no que eles fazem hoje, e a mudança mexeria nas leituras de três alvos de fuzzing. Viraram a [P-0055](../../docs/PROPOSALS.md), para a próxima fatia que mexer nas leituras do `muimport`. Commit `419a3e2`.
+- **M-3 (menor), um teste da engine com números do MU:** procedia. O caso do `CacheIndexTest.cpp` usava o tamanho e a contagem de uma tabela real e o tamanho do arquivo das alturas. Como encosta na INV-03 e são poucas linhas de um teste desta fatia, foi corrigido já, com números próprios. Commit `1adf107`.
+- **M-4 (menor), a arrumação das janelas fora da tabela "Dados de fora" do plano:** procedia. A tabela e o quadro dos alvos ganharam a linha, e a checagem `docs` passa a cobrir o `nexum_authoring_layout` quando a fatia ficar `concluida`. Commit `c0d6612`.
+- **M-5 (menor), a checagem dos destinos vencidos só conhece o M0:** procede, e fica para a `/retrospectiva`. O M1 só fecha no merge, e o TD-0009 ainda tem o M1 como destino: mudar a checagem agora a faria falhar. É a trava `scripts/checks/`, que pede o "sim" do dono (a nota está abaixo).
+- **As escolhas das sessões,** conferidas também por mim no código, sem outro achado:
+  - **a `CheckDocking` (T26):** comparada com o gravador e o leitor do ImGui 1.93.0, cada regra corresponde ao que ele grava (a ordem dos campos, os 16 bits, o pai antes do filho, os dois filhos por divisão e o centro só num espaço de encaixe), e não achei nenhuma arrumação boa que ela recuse. O próprio ImGui limita as colunas das tabelas dele (512), como o comentário diz. Ela fica na `Private/` do `Engine/Authoring`, o dono do ImGui, sem nada do MU. As cerca de 400 linhas se explicam: a T26 achou nove jeitos de parar o ImGui sem ela;
+  - **as da T01, T02, T08, T13, T14, T16, T18, T19, T21, T22, T23 e T25:** li o código de cada uma, e ele faz o que a nota "as escolhas das sessões" diz.
+
 ## Notas para a próxima sessão
 
 Contexto que a próxima sessão precisa saber e que não está em outro lugar. Quando o assunto já está numa página de módulo, no guia do dev, num ADR ou no plano, a nota é só o link. O `/fechar` tira as notas que a documentação viva passou a cobrir.
 
 Os desvios do plano e as travas alteradas não ficam aqui: vão direto para o report.
 
-- **Onde parou (2026-12-22):** as 27 tarefas estão feitas, e o PR em rascunho é o [PR #23](https://github.com/ecologycrw/nexum/pull/23), que fica em rascunho até a `/retrospectiva` (P-0049). A próxima etapa é o `/revisar`. No `685b775`, os 10 jobs da CI passaram, também o `release (macos)`, que a decisão da T26 deixou para um envio seguinte; o envio da T27 pede todos de novo.
+- **Onde parou (2026-12-23):** as 27 tarefas e a revisão estão feitas (seção "Revisão"), e o PR em rascunho é o [PR #23](https://github.com/ecologycrw/nexum/pull/23), que fica em rascunho até a `/retrospectiva` (P-0049). A próxima etapa é o `/fechar`, depois que a hora do `muimport_tables` acabar (a nota "A hora dos 13 alvos"). No `781ed39`, os 10 jobs da CI passaram, também os dois do macOS; o envio da revisão pede todos de novo.
 - **Para o `/revisar`: as escolhas das sessões,** onde o plano não dizia. O motivo de cada uma está no corpo do commit:
   - **T26 (`4d3bbb2`), a maior:** a `CheckDocking` do `Engine/Authoring` é código novo que o plano não previa, com cerca de 400 linhas, entre a soma da arrumação e o ImGui. As regras vieram do que o ImGui grava, e não de uma norma: uma regra rígida demais faria uma arrumação boa ser recusada, e a janela abriria na arrumação padrão.
   - **T01 (`26963de`):** num `add_test(`, o nome do teste é o argumento depois de `NAME`.
@@ -118,7 +128,8 @@ Os desvios do plano e as travas alteradas não ficam aqui: vão direto para o re
   - O relatório de uma tabela reaproveitada sai de uma conferência nova, e não do índice (T17, escolha A do dono).
   - O perfil do `movereq` e os 6 avisos das alturas mudaram a spec e o plano durante a fatia (T23, com o "sim" do dono e a correção da central).
   - Todo `.cws` é aberto (T16).
-  - A correção no `Engine/Authoring` (T26), um módulo que o quadro "Alvos e módulos afetados" do plano não cita. O alvo `nexum_authoring_layout` rodou a hora de novo depois dela.
+  - A correção no `Engine/Authoring` (T26), um módulo que o plano aprovado não citava (a revisão pôs a linha nos dois quadros, achado M-4). O alvo `nexum_authoring_layout` rodou a hora de novo depois dela.
+  - A revisão mudou três perfis das tabelas (o `QuestWords`, o `ServerList` e o `movereq` avisam quando não há nada neles), com o plano atualizado.
   - A T27 atualizou também o glossário, o README, o índice dos módulos e a página do Characters, que o CA-14 não lista. Do CA-14, o ADR 0052 e o índice dos ADRs são da T06, e a CONVENTIONS, da T02.
 - **Para o report: as travas alteradas,** só as duas da decisão 5: `scripts/checks/` (T01) e `.github/` (T25, com dois arquivos novos, `workflows/fuzz-hour.yml` e `scripts/fuzz_request.py`, e nenhuma mudança na CI).
 - **Para o "Como testar" do report e do PR:** no computador do dono, a primeira importação leva cerca de 7 minutos, e a segunda, cerca de 4, e não "segundos", como diz o passo 5 de "Como o dono testa" da [spec](spec.md). O programa não travou: ele lê cada arquivo de novo.
@@ -129,7 +140,10 @@ Os desvios do plano e as travas alteradas não ficam aqui: vão direto para o re
   - na linha do M2, em "O que entrega", falta a hora de fuzzing dos 8 alvos que ainda não a tiveram: `1 hora de fuzzing sem falha nos alvos da rede e da gravação ([TD-0026](TECH_DEBT.md))`.
 
   A retrospectiva passa também o [TD-0009](../../docs/TECH_DEBT.md) do M1 para o M2 (decisão 8 da spec).
+
+  A retrospectiva leva também ao dono a trava do achado M-5 da revisão: o `_CLOSED_MILESTONES` do `scripts/checks/nexum_checks/docs_check.py` só tem o M0. Com o M1 fechado, ele precisa ganhar o 1, no mesmo commit em que o TD-0009 vai para o M2, para a `docs` recusar um item provisório com destino no M1 (P-0042). O guia de desenvolvimento diz "ou o M0" na linha da `docs` e muda junto.
 - **A hora dos 13 alvos (T25 e T26, para o report):** a rodada é a [50994341974](https://github.com/ecologycrw/nexum/actions/runs/50994341974), do fluxo "Fuzz hour" (`.github/workflows/fuzz-hour.yml`), e testou o commit `7136d91`, das 3:54 às 4:55 de 2026-12-22 (horário de Brasília).
+  - **A hora do `muimport_tables`, de novo (revisão):** a correção I-1 mudou o leitor das tabelas, e o alvo roda a hora sozinho na rodada [51239927950](https://github.com/ecologycrw/nexum/actions/runs/51239927950), do commit `419a3e2`, que já tem a correção `63e57c8`. **Ela acaba por volta da 1:45 de 2026-12-23 (horário de Brasília).** Antes de escrever o report, o `/fechar` confere que o job `fuzz-hour (muimport_tables)` ficou verde, com 3600 segundos ou mais, e troca a linha dele no quadro abaixo (um job cancelado não conta). Os leitores dos outros 12 não mudaram.
   - **O resultado (T26, 2026-12-22):** os 13 alvos verdes, com a hora inteira. Doze passaram na rodada [50994341974](https://github.com/ecologycrw/nexum/actions/runs/50994341974); o `nexum_authoring_layout` falhou nela, aos 42 min 40 s, e passou na [51012760912](https://github.com/ecologycrw/nexum/actions/runs/51012760912), do commit `4d3bbb2`, depois da correção (a nota seguinte). Nenhum leitor dos outros 12 mudou depois do `7136d91`. Um resultado por alvo, para o report:
 
     | Alvo | Tempo | Execuções | Memória (MB) |
