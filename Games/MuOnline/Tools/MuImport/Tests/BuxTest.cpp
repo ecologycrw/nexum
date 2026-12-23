@@ -9,7 +9,7 @@
 
 #include <doctest/doctest.h>
 
-#include "MuImport/Formats/Table/Bux.hpp"
+#include "MuImport/Formats/Crypto/Bux.hpp"
 #include "TableFiles.hpp"
 
 namespace {

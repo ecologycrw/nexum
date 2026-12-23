@@ -7,25 +7,27 @@
 # target is born with its first source (specs/0003-importador/tasks.md). Text is only a header, the text that the
 # messages of every area share (Public/MuImport/Text/MessageText.hpp), and uses nothing but the standard library.
 
-# The readings of the original files, without converting anything: the map cipher, the opening of the models and the
-# reading of their body, the textures, with the mark MUX and the enlargement to powers of two, the heights of the
-# maps, in the mode of their folder, the data tables: the BUX, the checksum, and the profile of each table, known by
+# The readings of the original files, without converting anything: the map cipher and the BUX, the opening of the
+# models and the reading of their body, the textures, with the mark MUX and the enlargement to powers of two, the
+# heights of the maps, in the mode of their folder, the attributes of the cells of the maps, with 1 or 2 bytes for each
+# cell, the data tables: the checksum, and the profile of each table, known by
 # its path, with its check, and the identification of the audio files by their header alone, without decoding them:
 # the WAV, the MP3 and the Ogg Vorbis, and the kind that is not known. The decoder of the JPEG of the textures (the TurboJPEG part of libjpeg-turbo, the only one
 # its static build has on Windows) stays a private dependency: only Private/Formats/Texture/ includes it (INV-10,
 # ADR 0033).
 nexum_add_library(muimport_formats
     SOURCES
+        Private/Formats/Attributes/AttributeFile.cpp
         Private/Formats/Audio/AudioFile.cpp
         Private/Formats/Audio/Mp3File.cpp
         Private/Formats/Audio/OggFile.cpp
         Private/Formats/Audio/WavFile.cpp
+        Private/Formats/Crypto/Bux.cpp
         Private/Formats/Crypto/MapCipher.cpp
         Private/Formats/Height/HeightFile.cpp
         Private/Formats/Model/ModelFile.cpp
         Private/Formats/Model/SourceModelChecks.cpp
         Private/Formats/Model/SourceModelReading.cpp
-        Private/Formats/Table/Bux.cpp
         Private/Formats/Table/TableCheck.cpp
         Private/Formats/Table/TableChecksum.cpp
         Private/Formats/Table/TableProfile.cpp

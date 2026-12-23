@@ -29,10 +29,13 @@
 # with audio files, with the folder of the plan; and the part of the audio files in the summaries and in the written
 # report, by kind, by channels and by sample rate, with their warnings, which do not change the exit code.
 # CA-01 of slice 8: the report and the summaries with something in every part, fixed whole, and the text that the
-# messages of every area share.
+# messages of every area share. CA-07 of slice 8: the reading of the attributes of the maps, with the two synthetic
+# files of the knowledge center (KnowledgeCenterAttributes.hpp), with 1 and with 2 bytes for each cell, and each refusal
+# and each warning.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp
+        AttributeFileTest.cpp
         AudioFileTest.cpp
         AudioFoldersTest.cpp
         BuxTest.cpp
@@ -143,6 +146,14 @@ nexum_add_fuzz_target(muimport_ozb
     SOURCES HeightFuzzTest.cpp
     SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/Height"
     DEPS muimport_formats muimport_tool)
+
+# CA-07 and CA-18 of slice 8: the fuzz target of the attributes of the maps reads any bytes in folders with and without
+# a control cell, and the reading keeps its promises: what it accepts, the low byte of each cell and its warnings. Its
+# seeds, all of them content of the Nexum's own, run here as a test on every system.
+nexum_add_fuzz_target(muimport_att
+    SOURCES AttributeFuzzTest.cpp
+    SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/Attributes"
+    DEPS muimport_formats)
 
 # CA-07 and CA-10 of slice 7: the fuzz target of the data tables checks any bytes against each of the 31 profiles, and
 # the check keeps its promises: the quantities of the header, the records, the checksums and the warnings, and a file

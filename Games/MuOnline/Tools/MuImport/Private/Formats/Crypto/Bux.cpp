@@ -1,4 +1,4 @@
-#include "MuImport/Formats/Table/Bux.hpp"
+#include "MuImport/Formats/Crypto/Bux.hpp"
 
 #include <algorithm>
 #include <array>

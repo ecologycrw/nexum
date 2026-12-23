@@ -95,7 +95,7 @@ O visualizador de modelos (`Mu/Viewer`) só troca os textos "um / vários" pelo 
 - **A leitura** (`Formats/Attributes/AttributeFile.hpp`):
   1. o tamanho: 65.540 ou 131.076 bytes, conferido antes de qualquer conta;
   2. a cifra de mapa, que já existe (`Formats/Crypto`), no arquivo inteiro;
-  3. o Xor3, que é a BUX contínua que já existe (`Formats/Table/Bux`), desde o byte 0. A BUX passa para `Formats/Crypto`, porque agora serve a dois formatos;
+  3. o Xor3, que é a BUX contínua que já existia em `Formats/Table`, desde o byte 0. Na T08, a BUX passou para `Formats/Crypto/Bux.hpp`, porque agora serve a dois formatos;
   4. o cabeçalho: a versão 0, a largura 255 e a altura 255;
   5. cada célula: o byte baixo, menor que 128; o alto é descartado e contado;
   6. o número do mapa e a célula de controle, só com aviso. A célula de controle é comparada com o valor inteiro, de 16 bits, no `EncTerrain` das pastas 1 a 5.
