@@ -57,7 +57,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova |
 | `muimport_formats` | os ajudantes comuns (o `Private/Formats/ByteAt.hpp` e, na T02, o `Public/MuImport/Text/MessageText.hpp`, que os três alvos usam) e a área nova `Formats/Attributes` |
 | `muimport_output` | o aviso das normais aproximadas passa a usar o `Counted` comum (T02) |
-| `muimport_tool` | `Convert/AttributeConversion`, o tipo novo de arquivo, com o N e o M tirados do caminho em `App/CacheNames.hpp` (T09), o relatório em partes e, na T07, a origem de uma grade de células conferida pelo cabeçalho antes de reaproveitá-la |
+| `muimport_tool` | `Convert/AttributeConversion`, o tipo novo de arquivo, com o N e o M tirados do caminho em `App/CacheNames.hpp` (T09), o relatório em partes, com a dos atributos em `Report/AttributesPart` (T10), e, na T07, a origem de uma grade de células conferida pelo cabeçalho antes de reaproveitá-la |
 | `muimport_tests`, `muimport_real_data_tests` | os testes de cada peça e os números da central |
 | `muimport_att` (novo) | o alvo de fuzzing do leitor novo |
 | `tests/visual` | a cena `visual_proof_0008_map_tool` |
@@ -103,7 +103,7 @@ O visualizador de modelos (`Mu/Viewer`) só troca os textos "um / vários" pelo 
 - **O nome no cache:** `attributes/world{N}/terrain{M}.nxcells`, dado por uma função de `Mu/Assets/CacheNames.hpp` que recebe os dois números, para o jogo pedir o mesmo nome. O nome do arquivo original não aparece fora de `Tools` (checagem `terms`).
 - **A entrada no índice:** "convertido", com o resultado "células" e as contagens `bytes per cell` (1 ou 2), `client walks` e `server walks`. O relatório calcula "só o cliente" pela terceira contagem, `only the client walks`. O `bytes per cell` entra na T09; as contagens de andar, na T12, com a regra do módulo MU.
 - **A regra de andar vem do módulo MU** (`Mu/World/MapAttributes.hpp`), a mesma da ferramenta do mapa: o `muimport_tool` já liga o `MuOnline`.
-- **O relatório** ganha a parte dos atributos depois da das alturas: os totais por tamanho de célula, uma linha por mapa com as três contagens, e os avisos.
+- **O relatório** ganha a parte dos atributos depois da das alturas (T10): os totais por tamanho de célula, uma linha por mapa, na ordem dos números da pasta e do arquivo, com as três contagens (T12), e os avisos. O tamanho do arquivo diz os bytes por célula, então um arquivo que falhou também entra por eles; um de outro tamanho, ou que não foi lido, sai como `not known`. O resumo do terminal mostra só os totais, como pede o CA-09.
 
 ## O Kit e as regras do MU
 

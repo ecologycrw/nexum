@@ -6,8 +6,9 @@
 // the data tables (CA-08 of slice 7), with each table by profile and language, the numbers of its check and
 // its differences, the profiles and languages without a file and the files without a profile; and the part of
 // the audio files (CA-09 of slice 7), by kind, by channels and by sample rate, with their warnings and the
-// hash of each folder; and an installation with something in every part, whose report and summaries are fixed
-// whole (CA-01 of slice 8).
+// hash of each folder; an installation with something in every part of slice 7, whose report and summaries
+// are fixed whole (CA-01 of slice 8); and the part of the attributes of the maps (CA-09 of slice 8), by bytes
+// per cell, with the kept and the failed ones, a line for each map and their warnings.
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -161,6 +162,29 @@ constexpr std::string_view kNoHeightsChecked = "The heights of the maps, by mode
                                                "The warnings of the heights of the maps, by file:\n"
                                                "  none\n";
 
+// The part of the attributes of the maps of an installation without them: in the summary of an import, in the
+// whole report and in the summary of a check.
+constexpr std::string_view kNoAttributesImported =
+    "The attributes of the maps, by bytes per cell:\n"
+    "  1 byte per cell: 0 converted in this import, 0 kept from the previous import, 0 failed\n"
+    "  2 bytes per cell: 0 converted in this import, 0 kept from the previous import, 0 failed\n"
+    "  in all: 0 converted in this import, 0 kept from the previous import, 0 failed\n";
+
+constexpr std::string_view kNoAttributesReported =
+    "The attributes of the maps, by bytes per cell:\n"
+    "  1 byte per cell: 0 converted in this import, 0 kept from the previous import, 0 failed\n"
+    "  2 bytes per cell: 0 converted in this import, 0 kept from the previous import, 0 failed\n"
+    "  in all: 0 converted in this import, 0 kept from the previous import, 0 failed\n"
+    "The attributes of each map:\n"
+    "  none\n"
+    "The warnings of the attributes of the maps, by file:\n"
+    "  none\n";
+
+constexpr std::string_view kNoAttributesChecked = "The attributes of the maps, by bytes per cell:\n"
+                                                  "  1 byte per cell: 0 converted, 0 failed\n"
+                                                  "  2 bytes per cell: 0 converted, 0 failed\n"
+                                                  "  in all: 0 converted, 0 failed\n";
+
 [[nodiscard]] std::string Joined(std::initializer_list<std::string_view> parts) {
     std::string text;
     for (const std::string_view part : parts) {
@@ -258,6 +282,7 @@ TEST_CASE(
         "Results of the previous import removed:\n"
         "  models/old/gone.nxmodel\n",
         kNoHeightsImported,
+        kNoAttributesReported,
         NoTables({"Monster/Table.BMD"}, true),
         kSoundWithoutKind,
         "The cache has 1572864 bytes (1.5 MiB).\n",
@@ -275,6 +300,7 @@ TEST_CASE("[0003-CA-12] the summary of an import shows the outcomes, the kept fi
         kEnded,
         "Warnings: 3, in 3 files. The whole report lists them.\n",
         kNoHeightsImported,
+        kNoAttributesImported,
         NoTables({"Monster/Table.BMD"}, false),
         kSoundWithoutKind,
         "The cache has 1572864 bytes (1.5 MiB).\n",
@@ -291,6 +317,7 @@ TEST_CASE("[0003-CA-12] the summary of a check shows the same, without kept file
         kEnded,
         "Warnings: 3, in 3 files.\n",
         kNoHeightsChecked,
+        kNoAttributesChecked,
         NoTables({"Monster/Table.BMD"}, false),
         kSoundWithoutKind,
         "The cache would have 1572864 bytes (1.5 MiB). Nothing was written.\n",
@@ -310,18 +337,18 @@ TEST_CASE("[0003-CA-12] the report of an import without files says none in each 
                              "  results of the previous import removed: 0\n"
                              "The counts of the models:\n"
                              "  models of version 0x0A: 0, in 0 files\n"));
-    CHECK(report.ends_with(
-        Joined({"  bytes after the last bone: 0, in 0 files\n"
-                "Warnings: 0, in 0 files.\n"
-                "Refusals, failures and warnings, by file:\n"
-                "  none\n"
-                "Files not opened, by extension:\n"
-                "  none\n"
-                "Links and other entries not followed:\n"
-                "  none\n"
-                "Results of the previous import removed:\n"
-                "  none\n",
-                kNoHeightsImported, NoTables({}, true), kNoAudio, "The cache has 0 bytes (0.0 MiB).\n"})));
+    CHECK(report.ends_with(Joined({"  bytes after the last bone: 0, in 0 files\n"
+                                   "Warnings: 0, in 0 files.\n"
+                                   "Refusals, failures and warnings, by file:\n"
+                                   "  none\n"
+                                   "Files not opened, by extension:\n"
+                                   "  none\n"
+                                   "Links and other entries not followed:\n"
+                                   "  none\n"
+                                   "Results of the previous import removed:\n"
+                                   "  none\n",
+                                   kNoHeightsImported, kNoAttributesReported, NoTables({}, true), kNoAudio,
+                                   "The cache has 0 bytes (0.0 MiB).\n"})));
     CHECK(muimport::report::CheckSummary(InstallationCheck{}).find("Refused and failed files:\n  none\n") !=
           std::string::npos);
 }
@@ -467,6 +494,7 @@ TEST_CASE(
         "  none\n",
         kHeightsImported,
         kHeightBitsAndWarnings,
+        kNoAttributesReported,
         NoTables({}, true),
         kNoAudio,
         "The cache has 1048576 bytes (1.0 MiB).\n",
@@ -489,6 +517,7 @@ TEST_CASE("[0007-CA-06] the summary of an import shows the part of the heights, 
         "Warnings: 4, in 3 files. The whole report lists them.\n",
         kHeightsImported,
         kHeightBitsAndWarnings,
+        kNoAttributesImported,
         NoTables({}, false),
         kNoAudio,
         "The cache has 1048576 bytes (1.0 MiB).\n",
@@ -508,6 +537,7 @@ TEST_CASE("[0007-CA-06] the summary of an import shows the part of the heights, 
         "  24 bits: 1 converted, 1 failed, 1 with another outcome\n"
         "  in all: 4 converted, 2 failed, 1 with another outcome\n",
         kHeightBitsAndWarnings,
+        kNoAttributesChecked,
         NoTables({}, false),
         kNoAudio,
         "The cache would have 1048576 bytes (1.0 MiB). Nothing was written.\n",
@@ -729,6 +759,7 @@ TEST_CASE("[0007-CA-08] the whole report shows each table by profile and languag
         "Results of the previous import removed:\n"
         "  none\n",
         kNoHeightsImported,
+        kNoAttributesReported,
         kTablesFound,
         MissingOfTables(true),
         "The .bmd and .cws without a profile, the models aside: 2\n"
@@ -744,11 +775,13 @@ TEST_CASE("[0007-CA-08] the summaries of an import and of a check show the count
           "without its lists") {
     const InstallationImport imported = ImportOfTables();
     const std::string summary = muimport::report::ImportSummary(imported);
-    CHECK(summary.find(Joined({" The whole report lists them.\n", kNoHeightsImported, TableTitles(), kNoAudio,
-                               "The cache has 1048576 bytes (1.0 MiB).\n"})) != std::string::npos);
+    CHECK(summary.find(Joined({" The whole report lists them.\n", kNoHeightsImported, kNoAttributesImported,
+                               TableTitles(), kNoAudio, "The cache has 1048576 bytes (1.0 MiB).\n"})) !=
+          std::string::npos);
     const std::string checked = muimport::report::CheckSummary(imported.check);
-    CHECK(checked.find(Joined({"Warnings: 3, in 3 files.\n", kNoHeightsChecked, TableTitles(), kNoAudio,
-                               "The cache would have 1048576 bytes (1.0 MiB). Nothing was written.\n"})) !=
+    CHECK(checked.find(
+              Joined({"Warnings: 3, in 3 files.\n", kNoHeightsChecked, kNoAttributesChecked, TableTitles(),
+                      kNoAudio, "The cache would have 1048576 bytes (1.0 MiB). Nothing was written.\n"})) !=
           std::string::npos);
     for (const std::string& text : {summary, checked}) {
         CHECK(text.find("  Gate: ") == std::string::npos);
@@ -935,6 +968,7 @@ TEST_CASE("[0007-CA-09] the whole report shows the audio files by kind, by chann
         "Results of the previous import removed:\n"
         "  none\n",
         kNoHeightsImported,
+        kNoAttributesReported,
         NoTables({}, true),
         kAudioFound,
         "The cache has 1048576 bytes (1.0 MiB).\n",
@@ -956,6 +990,7 @@ TEST_CASE("[0007-CA-09] the summaries of an import and of a check show the same 
         kAudioEnded,
         "Warnings: 6, in 5 files. The whole report lists them.\n",
         kNoHeightsImported,
+        kNoAttributesImported,
         NoTables({}, false),
         kAudioFound,
         "The cache has 1048576 bytes (1.0 MiB).\n",
@@ -970,6 +1005,7 @@ TEST_CASE("[0007-CA-09] the summaries of an import and of a check show the same 
         kAudioEnded,
         "Warnings: 6, in 5 files.\n",
         kNoHeightsChecked,
+        kNoAttributesChecked,
         NoTables({}, false),
         kAudioFound,
         "The cache would have 1048576 bytes (1.0 MiB). Nothing was written.\n",
@@ -993,9 +1029,9 @@ void Append(InstallationImport& all, const InstallationImport& other) {
     }
 }
 
-// An import with something in every part of the report at once: a refused texture and then the entries of
-// ImportOfHeights, of ImportOfTables and of ImportOfAudio, with files not opened, an entry not followed and
-// a result removed.
+// An import with something in every part of the report of slice 7 at once: a refused texture and then the
+// entries of ImportOfHeights, of ImportOfTables and of ImportOfAudio, with files not opened, an entry not
+// followed and a result removed. It has no attributes of maps: ImportOfAttributes has them.
 [[nodiscard]] InstallationImport ImportOfEveryPart() {
     InstallationImport imported;
     imported.check.entries = {
@@ -1113,6 +1149,7 @@ TEST_CASE("[0008-CA-01] the whole report with something in every part is the sam
         "  models/old/gone.nxmodel\n",
         kHeightsImported,
         kHeightBitsAndWarnings,
+        kNoAttributesReported,
         kTablesFound,
         MissingOfTables(true),
         "The .bmd and .cws without a profile, the models aside: 2\n"
@@ -1135,6 +1172,7 @@ TEST_CASE("[0008-CA-01] the summaries with something in every part are the same,
         "Warnings: 13, in 11 files. The whole report lists them.\n",
         kHeightsImported,
         kHeightBitsAndWarnings,
+        kNoAttributesImported,
         TableTitles(),
         kAudioFound,
         "The cache has 1572864 bytes (1.5 MiB).\n",
@@ -1153,6 +1191,7 @@ TEST_CASE("[0008-CA-01] the summaries with something in every part are the same,
         "  24 bits: 1 converted, 1 failed, 1 with another outcome\n"
         "  in all: 4 converted, 2 failed, 1 with another outcome\n",
         kHeightBitsAndWarnings,
+        kNoAttributesChecked,
         TableTitles(),
         kAudioFound,
         "The cache would have 1572864 bytes (1.5 MiB). Nothing was written.\n",
@@ -1182,6 +1221,226 @@ TEST_CASE("[0008-CA-01] the report writes one byte, one record and one channel i
                       "    1 bit per sample: 1 file\n") != std::string::npos);
     CHECK(report.find("The audio files, by channels:\n"
                       "  1 channel: 1 file\n") != std::string::npos);
+}
+
+// The attribute file of a map with `bytesPerCell` bytes for each cell, 1 or 2, which its size tells. The two
+// sizes are written out, and not taken from the reader.
+[[nodiscard]] CacheEntry AttributesEntry(std::string source, CacheOutcome outcome, std::uint64_t bytesPerCell,
+                                         std::vector<std::string> messages) {
+    CacheEntry entry = Entry(std::move(source), outcome, {}, std::move(messages));
+    entry.sourceSize = bytesPerCell == 2 ? 131'076 : 65'540;
+    return entry;
+}
+
+// The converted attributes of a map, with the count that the index keeps of them.
+[[nodiscard]] CacheEntry ConvertedAttributes(std::string source, std::string result,
+                                             std::uint64_t bytesPerCell, std::vector<std::string> messages) {
+    CacheEntry entry =
+        AttributesEntry(std::move(source), CacheOutcome::Converted, bytesPerCell, std::move(messages));
+    entry.resultKind = CacheResultKind::CellField;
+    entry.result = std::move(result);
+    entry.resultSize = 1;
+    entry.counts = {{.name = "bytes per cell", .value = bytesPerCell}};
+    return entry;
+}
+
+// An import with the attributes of maps of each case, in the order of the listing: a model with a warning and
+// with a count named as the one of the attributes, which a previous index kept; attributes of 1 byte per cell
+// converted with a warning, kept, and failed; of 2 bytes kept, failed, kept with a warning, converted with
+// two warnings, and kept with their failure; a file of another size, which failed; attributes that a previous
+// index kept with another outcome; and two files of 1 byte in the same folder, whose numbers are not in the
+// order of their paths, the second one with a warning.
+[[nodiscard]] InstallationImport ImportOfAttributes() {
+    InstallationImport imported;
+    imported.check.entries = {
+        Converted("Monster/Synthetic.bmd", CacheResultKind::Model, "models/monster/synthetic.nxmodel",
+                  {{.name = "bytes per cell", .value = 3}, {.name = "meshes", .value = 1}},
+                  {"a name was written with %XX"}),
+        ConvertedAttributes("World1/EncTerrain1.att", "attributes/world1/terrain1.nxcells", 1,
+                            {"1 cell has a high byte"}),
+        ConvertedAttributes("World10/EncTerrain10.att", "attributes/world10/terrain10.nxcells", 1, {}),
+        ConvertedAttributes("World11/EncTerrain11.att", "attributes/world11/terrain11.nxcells", 2, {}),
+        AttributesEntry("World2/EncTerrain2.att", CacheOutcome::Failed, 1, {"the header is another one"}),
+        AttributesEntry("World3/EncTerrain3.att", CacheOutcome::Failed, 2, {"a cell is not valid"}),
+        ConvertedAttributes("World34/EncTerrain34.att", "attributes/world34/terrain34.nxcells", 2,
+                            {"a warning kept in the index"}),
+        ConvertedAttributes("World34/EncTerrain341.att", "attributes/world34/terrain341.nxcells", 2,
+                            {"another map number", "another control cell"}),
+        AttributesEntry("World34/EncTerrain342.att", CacheOutcome::Failed, 2,
+                        {"a failure kept in the index"}),
+        Entry("World7/EncTerrain7.att", CacheOutcome::Failed, {}, {"the file is cut"}),
+        AttributesEntry("World8/EncTerrain8.att", CacheOutcome::OtherContent, 1, {}),
+        ConvertedAttributes("World9/EncTerrain10.att", "attributes/world9/terrain10.nxcells", 1, {}),
+        ConvertedAttributes("World9/EncTerrain9.att", "attributes/world9/terrain9.nxcells", 1,
+                            {"another map number"}),
+    };
+    imported.check.entries[9].sourceSize = 65'539;
+    imported.check.notOpened = {{"att", 2}};
+    imported.check.cacheSize = 1'048'576;
+    imported.kept = {2, 3, 6, 8, 10};
+    return imported;
+}
+
+constexpr std::string_view kAttributesOutcomes =
+    "Outcomes, by extension:\n"
+    "  att: 7 converted, 0 checked, 1 another content, 0 refused as the original game refuses them, 4 "
+    "failed\n"
+    "  bmd: 1 converted, 0 checked, 0 another content, 0 refused as the original game refuses them, 0 "
+    "failed\n"
+    "  in all: 8 converted, 0 checked, 1 another content, 0 refused as the original game refuses them, 4 "
+    "failed\n";
+
+constexpr std::string_view kAttributesKept =
+    "  converted in this import: 5\n"
+    "  kept from the previous import, without converting them again: 5\n"
+    "  results of the previous import removed: 0\n";
+
+// The other count of the models of ImportOfAttributes: the model has the count named as the one of the
+// attributes, and the attributes are not among them.
+constexpr std::string_view kModelCountNamedBytes = "  bytes per cell: 3, in 1 file\n";
+
+constexpr std::string_view kAttributesEnded =
+    "Refused and failed files:\n"
+    "  World2/EncTerrain2.att: failed: the header is another one\n"
+    "  World3/EncTerrain3.att: failed: a cell is not valid\n"
+    "  World34/EncTerrain342.att: failed: a failure kept in the index\n"
+    "  World7/EncTerrain7.att: failed: the file is cut\n";
+
+// The totals of the attributes of ImportOfAttributes, which the summary of the import and its whole report
+// show alike.
+constexpr std::string_view kAttributesImported =
+    "The attributes of the maps, by bytes per cell:\n"
+    "  1 byte per cell: 3 converted in this import, 1 kept from the previous import, 1 failed, 1 with "
+    "another outcome\n"
+    "  2 bytes per cell: 1 converted in this import, 2 kept from the previous import, 2 failed\n"
+    "  not known: 0 converted in this import, 0 kept from the previous import, 1 failed\n"
+    "  in all: 4 converted in this import, 3 kept from the previous import, 4 failed, 1 with another "
+    "outcome\n";
+
+TEST_CASE("[0008-CA-09] the whole report shows the attributes by bytes per cell converted, kept and failed, "
+          "each map by its numbers and the warnings, and not among the counts of the models") {
+    const std::string expected = Joined({
+        "The report of muimport import, with the conversion version 2\n"
+        "13 files opened, 2 not opened, 0 links and other entries not followed\n",
+        kAttributesOutcomes,
+        kAttributesKept,
+        kCountsOfOneMesh,
+        kModelCountNamedBytes,
+        "Warnings: 6, in 5 files.\n"
+        "Refusals, failures and warnings, by file:\n"
+        "  Monster/Synthetic.bmd: warning: a name was written with %XX\n"
+        "  World1/EncTerrain1.att: warning: 1 cell has a high byte\n"
+        "  World2/EncTerrain2.att: failed: the header is another one\n"
+        "  World3/EncTerrain3.att: failed: a cell is not valid\n"
+        "  World34/EncTerrain34.att: warning: a warning kept in the index\n"
+        "  World34/EncTerrain341.att: warning: another map number\n"
+        "  World34/EncTerrain341.att: warning: another control cell\n"
+        "  World34/EncTerrain342.att: failed: a failure kept in the index\n"
+        "  World7/EncTerrain7.att: failed: the file is cut\n"
+        "  World9/EncTerrain9.att: warning: another map number\n"
+        "Files not opened, by extension:\n"
+        "  att: 2\n"
+        "Links and other entries not followed:\n"
+        "  none\n"
+        "Results of the previous import removed:\n"
+        "  none\n",
+        kNoHeightsImported,
+        kAttributesImported,
+        "The attributes of each map:\n"
+        "  World1/EncTerrain1.att: converted in this import, 1 byte per cell\n"
+        "  World2/EncTerrain2.att: failed, 1 byte per cell\n"
+        "  World3/EncTerrain3.att: failed, 2 bytes per cell\n"
+        "  World7/EncTerrain7.att: failed\n"
+        "  World8/EncTerrain8.att: with another outcome, 1 byte per cell\n"
+        "  World9/EncTerrain9.att: converted in this import, 1 byte per cell\n"
+        "  World9/EncTerrain10.att: converted in this import, 1 byte per cell\n"
+        "  World10/EncTerrain10.att: kept from the previous import, 1 byte per cell\n"
+        "  World11/EncTerrain11.att: kept from the previous import, 2 bytes per cell\n"
+        "  World34/EncTerrain34.att: kept from the previous import, 2 bytes per cell\n"
+        "  World34/EncTerrain341.att: converted in this import, 2 bytes per cell\n"
+        "  World34/EncTerrain342.att: failed, 2 bytes per cell\n"
+        "The warnings of the attributes of the maps, by file:\n"
+        "  World1/EncTerrain1.att: warning: 1 cell has a high byte\n"
+        "  World34/EncTerrain34.att: warning: a warning kept in the index\n"
+        "  World34/EncTerrain341.att: warning: another map number\n"
+        "  World34/EncTerrain341.att: warning: another control cell\n"
+        "  World9/EncTerrain9.att: warning: another map number\n",
+        NoTables({}, true),
+        kNoAudio,
+        "The cache has 1048576 bytes (1.0 MiB).\n",
+    });
+    CHECK(muimport::report::ImportReport(ImportOfAttributes()) == expected);
+}
+
+TEST_CASE("[0008-CA-09] the summary of an import shows the totals of the attributes, and the one of a check "
+          "the same without kept attributes") {
+    const InstallationImport imported = ImportOfAttributes();
+    const std::string summary = Joined({
+        "muimport import: 13 files opened, 2 not opened, 0 links and other entries not followed\n",
+        kAttributesOutcomes,
+        kAttributesKept,
+        kCountsOfOneMesh,
+        kModelCountNamedBytes,
+        kAttributesEnded,
+        "Warnings: 6, in 5 files. The whole report lists them.\n",
+        kNoHeightsImported,
+        kAttributesImported,
+        NoTables({}, false),
+        kNoAudio,
+        "The cache has 1048576 bytes (1.0 MiB).\n",
+    });
+    CHECK(muimport::report::ImportSummary(imported) == summary);
+
+    const std::string checked = Joined({
+        "muimport check: 13 files opened, 2 not opened, 0 links and other entries not followed\n",
+        kAttributesOutcomes,
+        kCountsOfOneMesh,
+        kModelCountNamedBytes,
+        kAttributesEnded,
+        "Warnings: 6, in 5 files.\n",
+        kNoHeightsChecked,
+        "The attributes of the maps, by bytes per cell:\n"
+        "  1 byte per cell: 4 converted, 1 failed, 1 with another outcome\n"
+        "  2 bytes per cell: 3 converted, 2 failed\n"
+        "  not known: 0 converted, 1 failed\n"
+        "  in all: 7 converted, 4 failed, 1 with another outcome\n",
+        NoTables({}, false),
+        kNoAudio,
+        "The cache would have 1048576 bytes (1.0 MiB). Nothing was written.\n",
+    });
+    CHECK(muimport::report::CheckSummary(imported.check) == checked);
+}
+
+TEST_CASE("[0008-CA-09] the report and the summaries of an installation without any .att show the part with "
+          "nothing in it") {
+    InstallationImport imported;
+    imported.check.entries = {Entry("World1/Text.bmd", CacheOutcome::OtherContent, {}, {})};
+    CHECK(muimport::report::ImportReport(imported).find(
+              Joined({kNoHeightsImported, kNoAttributesReported, NoTables({"World1/Text.bmd"}, true)})) !=
+          std::string::npos);
+    CHECK(muimport::report::ImportSummary(imported).find(
+              Joined({kNoHeightsImported, kNoAttributesImported, NoTables({"World1/Text.bmd"}, false)})) !=
+          std::string::npos);
+    CHECK(muimport::report::CheckSummary(imported.check)
+              .find(Joined({kNoHeightsChecked, kNoAttributesChecked,
+                            NoTables({"World1/Text.bmd"}, false)})) != std::string::npos);
+}
+
+TEST_CASE(
+    "[0008-CA-09] two files with the same numbers, which were not read, have a line each, with the path "
+    "of each one") {
+    InstallationImport imported;
+    imported.check.entries = {
+        Entry("World1/EncTerrain1.att", CacheOutcome::Failed, {}, {"the same name in the cache"}),
+        Entry("world1/encterrain1.ATT", CacheOutcome::Failed, {}, {"the same name in the cache"})};
+    CHECK(muimport::report::ImportReport(imported).find(
+              "  not known: 0 converted in this import, 0 kept from the previous import, 2 failed\n"
+              "  in all: 0 converted in this import, 0 kept from the previous import, 2 failed\n"
+              "The attributes of each map:\n"
+              "  World1/EncTerrain1.att: failed\n"
+              "  world1/encterrain1.ATT: failed\n"
+              "The warnings of the attributes of the maps, by file:\n"
+              "  none\n") != std::string::npos);
 }
 
 } // namespace

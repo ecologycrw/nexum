@@ -24,7 +24,6 @@ namespace {
 using app::InstallationCheck;
 using formats::HeightMode;
 using nexum::assets::CacheEntry;
-using nexum::assets::CacheOutcome;
 
 // The mode of the heights of a map, by the folder of its path, and nothing for any other file.
 [[nodiscard]] std::optional<HeightMode> HeightModeOfEntry(const CacheEntry& entry) {
@@ -44,46 +43,10 @@ constexpr std::array<HeightModeName, 3> kHeightModeNames{{
     {.mode = HeightMode::TwentyFourBits, .name = "24 bits"},
 }};
 
-// The heights of the maps of one mode, or of all (the plan of slice 7, "O relatório"): the ones converted in
-// this import, which in a check are all the converted ones; the converted ones kept from the previous import;
-// the failed ones, the kept ones included, because a height that failed fails every import until its file
-// changes; and the ones with another outcome, which the conversion never gives and only a previous index can
-// keep, so that every height counts.
-struct HeightOutcomes {
-    std::uint64_t converted = 0;
-    std::uint64_t kept = 0;
-    std::uint64_t failed = 0;
-    std::uint64_t other = 0;
-
-    void Add(CacheOutcome outcome, bool keptBefore) {
-        if (outcome == CacheOutcome::Failed) {
-            ++failed;
-        } else if (outcome != CacheOutcome::Converted) {
-            ++other;
-        } else if (keptBefore) {
-            ++kept;
-        } else {
-            ++converted;
-        }
-    }
-
-    // The text of an import, with the kept heights, or of a check (`import` false), without them.
-    [[nodiscard]] std::string Text(bool import) const {
-        std::string text = import ? Number(converted) + " converted in this import, " + Number(kept) +
-                                        " kept from the previous import, "
-                                  : Number(converted) + " converted, ";
-        text += Number(failed) + " failed";
-        if (other > 0) {
-            text += ", " + Number(other) + " with another outcome";
-        }
-        return text;
-    }
-};
-
 // The heights of the maps among the entries, counted for the report, and the lines of their warnings.
 struct HeightFiles {
-    std::map<HeightMode, HeightOutcomes> byMode;
-    HeightOutcomes all;
+    std::map<HeightMode, ConversionOutcomes> byMode;
+    ConversionOutcomes all;
     std::map<std::uint64_t, std::uint64_t> filesByBits;
     std::vector<std::string> warnings;
 
@@ -104,7 +67,7 @@ struct HeightFiles {
     for (std::size_t at = 0; at < check.entries.size(); ++at) {
         const CacheEntry& entry = check.entries[at];
         if (const std::optional<HeightMode> mode = HeightModeOfEntry(entry)) {
-            heights.Add(*mode, entry, kept != nullptr && at < kept->size() && (*kept)[at]);
+            heights.Add(*mode, entry, IsKept(kept, at));
         }
     }
     return heights;
@@ -115,7 +78,8 @@ void AddHeightModes(std::string& text, const HeightFiles& heights, bool import) 
     AddLine(text, "The heights of the maps, by mode:");
     for (const HeightModeName& mode : kHeightModeNames) {
         const auto found = heights.byMode.find(mode.mode);
-        const HeightOutcomes outcomes = found == heights.byMode.end() ? HeightOutcomes{} : found->second;
+        const ConversionOutcomes outcomes =
+            found == heights.byMode.end() ? ConversionOutcomes{} : found->second;
         AddLine(text, "  " + std::string(mode.name) + ": " + outcomes.Text(import));
     }
     AddLine(text, "  in all: " + heights.all.Text(import));

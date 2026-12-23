@@ -63,4 +63,31 @@ std::vector<std::string> WarningLines(const CacheEntry& entry) {
     return lines;
 }
 
+bool IsKept(const std::vector<bool>* kept, std::size_t at) {
+    return kept != nullptr && at < kept->size() && (*kept)[at];
+}
+
+void ConversionOutcomes::Add(CacheOutcome outcome, bool keptBefore) {
+    if (outcome == CacheOutcome::Failed) {
+        ++failed;
+    } else if (outcome != CacheOutcome::Converted) {
+        ++other;
+    } else if (keptBefore) {
+        ++kept;
+    } else {
+        ++converted;
+    }
+}
+
+std::string ConversionOutcomes::Text(bool import) const {
+    std::string text = import ? Number(converted) + " converted in this import, " + Number(kept) +
+                                    " kept from the previous import, "
+                              : Number(converted) + " converted, ";
+    text += Number(failed) + " failed";
+    if (other > 0) {
+        text += ", " + Number(other) + " with another outcome";
+    }
+    return text;
+}
+
 } // namespace muimport::report

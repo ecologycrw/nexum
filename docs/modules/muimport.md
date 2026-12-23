@@ -144,15 +144,14 @@ O `IdentifyAudio` (`Formats/Audio/AudioFile.hpp`) dá o tipo pelo conteúdo, nun
 
 O `check` e o `import` mostram um resumo no terminal, e o `import` grava o relatório completo em `import-report.txt`, no cache (`Report/ImportReport.hpp`). Ele mostra, por extensão e no total, quantos arquivos foram convertidos, reaproveitados, conferidos, eram outro conteúdo, foram recusados como no original ou falharam; cada recusa, falha e aviso com o arquivo, inclusive os dos reaproveitados; os arquivos não abertos, por extensão; e as contagens que a central mediu nos arquivos reais, que cada modelo guarda no índice (`Convert/ModelCounts.hpp`). A mesma importação dá o mesmo relatório, byte a byte: ele não tem hora nem a impressão da instalação.
 
-Desde a fatia 7, os dois textos têm mais três partes, antes do tamanho do cache:
+Os dois textos têm mais quatro partes, antes do tamanho do cache, nesta ordem: três desde a fatia 7 e a dos atributos desde a fatia 8.
 
 - **as alturas:** as convertidas, as reaproveitadas e as que falharam, por modo; os arquivos de 8 e de 24 bits; e os avisos de cada arquivo;
+- **os atributos dos mapas:** as grades convertidas, as reaproveitadas e as que falharam, com 1 e com 2 bytes por célula. O tamanho do arquivo diz os bytes por célula, então um arquivo que falhou também entra por eles; um de outro tamanho, ou que não foi lido, sai como `not known`. O resumo mostra só esses totais. O relatório completo mostra também uma linha por mapa, na ordem dos números da pasta e do arquivo, com o que aconteceu com ele e os bytes por célula, e os avisos de cada arquivo;
 - **as tabelas:** quantas são iguais ao perfil, têm diferenças ou falharam; os perfis e idiomas sem arquivo, menos os minimapas; e os `.bmd` e `.cws` sem perfil que não são modelos. O resumo mostra só as contagens, e o relatório completo lista cada tabela, com o tamanho, as quantidades, os dois checksums e "the same as its profile" ou cada diferença;
 - **os áudios:** quantos de cada tipo, por canais e por taxa, os avisos de cada arquivo e o hash de cada pasta.
 
-A parte dos atributos dos mapas chega na T10 da [fatia 8](../../specs/0008-mapa-em-2d/tasks.md). Até lá, eles aparecem só nas contagens por extensão e nas recusas, falhas e avisos de cada arquivo, e o `bytes per cell` sai somado entre as contagens dos modelos.
-
-No código, cada parte tem o seu arquivo em `Private/Report/`: os arquivos e as mensagens (`FilesPart`), as contagens dos modelos (`CountsPart`), as alturas (`HeightsPart`), as tabelas (`TablesPart`) e os áudios (`AudioPart`). O `ReportText` tem o que elas escrevem igual, e o `ImportReport.cpp` só põe as partes na ordem dos três textos. Uma parte que guarda contagens próprias no índice também diz quais são, para o `CountsPart` não as somar às dos modelos.
+No código, cada parte tem o seu arquivo em `Private/Report/`: os arquivos e as mensagens (`FilesPart`), as contagens dos modelos (`CountsPart`), as alturas (`HeightsPart`), os atributos (`AttributesPart`), as tabelas (`TablesPart`) e os áudios (`AudioPart`). O `ReportText` tem o que elas escrevem igual, inclusive as contagens de convertidas, reaproveitadas e falhas das alturas e dos atributos (`ConversionOutcomes`), e o `ImportReport.cpp` só põe as partes na ordem dos três textos. Uma parte que guarda contagens próprias no índice também diz quais são, para o `CountsPart` não as somar às dos modelos.
 
 **A exceção das tabelas:** o relatório de um arquivo reaproveitado sai do que o índice guardou dele, menos o de uma tabela. O índice não guarda o checksum calculado nem as quantidades do cabeçalho, então toda importação confere de novo os bytes de cada tabela, também a reaproveitada (`InstallationCheck::tables`; escolha do dono na T17 da fatia 7).
 

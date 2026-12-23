@@ -76,6 +76,7 @@ nexum_add_library(muimport_tool
         Private/Convert/ModelCounts.cpp
         Private/Convert/NameEscaping.cpp
         Private/Convert/TextureConversion.cpp
+        Private/Report/AttributesPart.cpp
         Private/Report/AudioPart.cpp
         Private/Report/CountsPart.cpp
         Private/Report/FilesPart.cpp

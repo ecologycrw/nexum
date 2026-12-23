@@ -1,7 +1,7 @@
 #pragma once
 
-// What the parts of the report share: how they write a line, a list and a number, and the warnings of an
-// entry of the index.
+// What the parts of the report share: how they write a line, a list and a number, the warnings of an entry of
+// the index, and how the files that are only converted or fail ended.
 
 #include <cstddef>
 #include <cstdint>
@@ -35,5 +35,28 @@ void AddList(std::string& text, std::string_view title, const std::vector<std::s
 
 // A line for each warning of an entry, with its file, in the order of its messages.
 [[nodiscard]] std::vector<std::string> WarningLines(const nexum::assets::CacheEntry& entry);
+
+// Whether the import kept the entry `at` from the previous one. `kept` has the flags of KeptFlags
+// (FilesPart.hpp), and is null in a check.
+[[nodiscard]] bool IsKept(const std::vector<bool>* kept, std::size_t at);
+
+// How the files of a kind that is always converted or fails ended, the heights and the attributes of the
+// maps: the ones converted in this import, which in a check are all the converted ones; the converted ones
+// kept from the previous import; the failed ones, the kept ones included, because a file that failed fails
+// every import until it changes; and the ones with another outcome, which the conversion never gives and only
+// a previous index can keep, so that every file counts.
+struct ConversionOutcomes {
+    std::uint64_t converted = 0;
+    std::uint64_t kept = 0;
+    std::uint64_t failed = 0;
+    std::uint64_t other = 0;
+
+    void Add(nexum::assets::CacheOutcome outcome, bool keptBefore);
+
+    // The text of an import, with the kept files, or of a check (`import` false), without them.
+    [[nodiscard]] std::string Text(bool import) const;
+
+    friend bool operator==(const ConversionOutcomes&, const ConversionOutcomes&) = default;
+};
 
 } // namespace muimport::report
