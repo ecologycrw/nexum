@@ -4,7 +4,8 @@
 #
 # The areas follow the plan of slice 3 ("A organização do MuImport"): Formats reads the original files and uses only
 # the core and libjpeg-turbo; Output writes the cache and the glTF with the engine alone; Convert, Report and App join them. Each
-# target is born with its first source (specs/0003-importador/tasks.md).
+# target is born with its first source (specs/0003-importador/tasks.md). Text is only a header, the text that the
+# messages of every area share (Public/MuImport/Text/MessageText.hpp), and uses nothing but the standard library.
 
 # The readings of the original files, without converting anything: the map cipher, the opening of the models and the
 # reading of their body, the textures, with the mark MUX and the enlargement to powers of two, the heights of the
@@ -49,7 +50,7 @@ nexum_add_library(muimport_output
 # The conversion from the formats of MU to the data of the engine, the models, the textures and the heights of the
 # maps, one whole file at a time, with the counts of each model, and the check of the data tables and the
 # identification of the audio files, which stay in the index only, with the hash of each folder of audio files; the
-# report, its summary in the terminal and the whole report in the cache; and
+# report, its summary in the terminal and the whole report in the cache, with a file for each part; and
 # the commands: the options, the listing of the installation and its fingerprint, the names in the cache, the check,
 # the import and the export, which finds the model and its textures in the cache. The marks of the materials are
 # numbers of the MU module (Mu/Assets/MaterialTags.hpp), which the game will also read.
@@ -72,7 +73,13 @@ nexum_add_library(muimport_tool
         Private/Convert/ModelCounts.cpp
         Private/Convert/NameEscaping.cpp
         Private/Convert/TextureConversion.cpp
+        Private/Report/AudioPart.cpp
+        Private/Report/CountsPart.cpp
+        Private/Report/FilesPart.cpp
+        Private/Report/HeightsPart.cpp
         Private/Report/ImportReport.cpp
+        Private/Report/ReportText.cpp
+        Private/Report/TablesPart.cpp
     PUBLIC_DEPS muimport_formats muimport_output Nexum::Assets Nexum::Platform MuOnline)
 
 # The program: muimport check --data FOLDER, muimport import --data FOLDER --cache FOLDER and muimport export --cache

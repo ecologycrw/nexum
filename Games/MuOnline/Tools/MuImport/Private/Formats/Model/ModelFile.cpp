@@ -4,8 +4,8 @@
 #include <array>
 #include <string>
 
-#include "../ByteText.hpp"
 #include "MuImport/Formats/Crypto/MapCipher.hpp"
+#include "MuImport/Text/MessageText.hpp"
 #include "Nexum/Core/ByteReader.hpp"
 
 namespace muimport::formats {

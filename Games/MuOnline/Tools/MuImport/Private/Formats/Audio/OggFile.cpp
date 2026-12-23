@@ -13,8 +13,9 @@
 #include <string_view>
 #include <utility>
 
-#include "../ByteText.hpp"
+#include "../ByteAt.hpp"
 #include "MuImport/Formats/Audio/AudioIdentity.hpp"
+#include "MuImport/Text/MessageText.hpp"
 
 namespace muimport::formats {
 
@@ -86,8 +87,8 @@ struct Packet {
     const std::size_t segments = ByteAt(file, kSegmentCountAt);
     packet.at = kPageHeaderSize + segments;
     if (packet.at > file.size()) {
-        return "the header is cut: the first page has a table of " + std::to_string(segments) +
-               (segments == 1 ? " segment" : " segments") + " from byte " + std::to_string(kPageHeaderSize) +
+        return "the header is cut: the first page has a table of " +
+               Counted(segments, "segment", "segments") + " from byte " + std::to_string(kPageHeaderSize) +
                ", and the file ends at byte " + std::to_string(file.size());
     }
     packet.size = 0;

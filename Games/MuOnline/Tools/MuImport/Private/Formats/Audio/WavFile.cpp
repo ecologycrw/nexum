@@ -14,8 +14,9 @@
 #include <string_view>
 #include <utility>
 
-#include "../ByteText.hpp"
+#include "../ByteAt.hpp"
 #include "MuImport/Formats/Audio/AudioIdentity.hpp"
+#include "MuImport/Text/MessageText.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Core/ByteReader.hpp"
 

@@ -19,6 +19,7 @@
 #include "MuImport/App/Options.hpp"
 #include "MuImport/Output/CacheFolder.hpp"
 #include "MuImport/Report/ImportReport.hpp"
+#include "MuImport/Text/MessageText.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Core/Sha256.hpp"
@@ -150,11 +151,6 @@ struct Start {
     }
     const bool unchanged = UnchangedSince(output, options.data, start->fingerprint);
     return written && unchanged && !AnyFailed(imported->check) ? kExitFinished : kExitFailed;
-}
-
-// "1 bone" or "2 bones".
-[[nodiscard]] std::string Counted(std::size_t count, std::string_view one, std::string_view many) {
-    return std::to_string(count) + " " + std::string(count == 1 ? one : many);
 }
 
 // The paths in the cache of the model and of the folders of textures that the export was given.

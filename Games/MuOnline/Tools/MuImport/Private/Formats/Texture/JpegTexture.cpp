@@ -17,8 +17,8 @@
 
 #include <turbojpeg.h>
 
-#include "../ByteText.hpp"
 #include "MuImport/Formats/Texture/TextureFile.hpp"
+#include "MuImport/Text/MessageText.hpp"
 #include "Nexum/Core/ByteReader.hpp"
 #include "Nexum/Core/Rgba8.hpp"
 #include "TextureRules.hpp"

@@ -17,10 +17,10 @@
 #include <string_view>
 #include <utility>
 
-#include "../ByteText.hpp"
 #include "MuImport/Formats/Table/Bux.hpp"
 #include "MuImport/Formats/Table/TableChecksum.hpp"
 #include "MuImport/Formats/Table/TableProfile.hpp"
+#include "MuImport/Text/MessageText.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Core/ByteReader.hpp"
 
@@ -460,8 +460,7 @@ void CheckText(std::span<const std::byte> file, TableCheck& check) {
     const std::uint32_t count = IntegerAt<std::uint32_t>(file, kTextMark.size());
     check.quantities.push_back({.name = "N", .value = count});
     check.records = count;
-    const std::string told =
-        std::to_string(count) + (count == 1 ? " text" : " texts") + " that its header tells";
+    const std::string told = Counted(count, "text", "texts") + " that its header tells";
     // Each text takes at least the 8 bytes of its key and its size, so the file ends after as many texts as
     // it holds, never after more than its bytes.
     std::size_t at = kTextHeaderSize;

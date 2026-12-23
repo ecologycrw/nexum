@@ -13,8 +13,9 @@
 #include <string_view>
 #include <utility>
 
-#include "../ByteText.hpp"
+#include "../ByteAt.hpp"
 #include "MuImport/Formats/Audio/AudioIdentity.hpp"
+#include "MuImport/Text/MessageText.hpp"
 
 namespace muimport::formats {
 

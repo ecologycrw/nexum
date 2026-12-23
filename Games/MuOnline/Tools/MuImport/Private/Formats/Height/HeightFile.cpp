@@ -18,7 +18,8 @@
 #include <utility>
 #include <vector>
 
-#include "../ByteText.hpp"
+#include "../ByteAt.hpp"
+#include "MuImport/Text/MessageText.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Core/ByteReader.hpp"
 

@@ -9,7 +9,7 @@ Primeiro, a arrumação da casa: o código repetido do `muimport` e as três che
 As tarefas seguem esta ordem. Cada uma termina com o teste, o `verify` e um commit.
 
 1. **A P-0055, nas leituras:** um cabeçalho privado de `Formats` com os ajudantes repetidos, e os dos testes no `TableFiles.hpp`.
-2. **A P-0055, no relatório:** um arquivo por parte e uma função por etapa. O `Counted`, que tem três cópias no `muimport`, vira um só.
+2. **A P-0055, no relatório:** um arquivo por parte e uma função por etapa. O `Counted`, que tem três cópias no `muimport`, vira um só, num cabeçalho público que todas as áreas alcançam (`Text/MessageText.hpp`), junto com os textos dos bytes e do hexadecimal da tarefa 1.
 3. **A checagem da P-0057** (trava `scripts/checks/`), depois das duas primeiras, que tiram as cópias de hoje.
 4. **A checagem da P-0056** (trava `scripts/checks/`), antes de o Kit ganhar código.
 5. **A vigia das áreas** (P-0037, trava `scripts/checks/`), com os dois arquivos de áreas e o ADR 0053.
@@ -55,7 +55,8 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `MuOnline` | `Mu/Assets` (o nome da grade no cache), `Mu/World` (os atributos, as regras e a pasta de cada mapa) e, só no build de desenvolvimento, a área nova `Mu/MapTool` e o ajudante dos textos |
 | `MuClient` | a opção `--map`, o `MapApp`, a janela das ferramentas numa peça só e a captura da cena de prova |
 | `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova |
-| `muimport_formats` | os ajudantes comuns e a área nova `Formats/Attributes` |
+| `muimport_formats` | os ajudantes comuns (o `Private/Formats/ByteAt.hpp` e, na T02, o `Public/MuImport/Text/MessageText.hpp`, que os três alvos usam) e a área nova `Formats/Attributes` |
+| `muimport_output` | o aviso das normais aproximadas passa a usar o `Counted` comum (T02) |
 | `muimport_tool` | `Convert/AttributeConversion`, o tipo novo de arquivo e o relatório em partes |
 | `muimport_tests`, `muimport_real_data_tests` | os testes de cada peça e os números da central |
 | `muimport_att` (novo) | o alvo de fuzzing do leitor novo |

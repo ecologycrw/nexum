@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "MuImport/Text/MessageText.hpp"
 #include "Nexum/Animation/KeyPose.hpp"
 #include "Nexum/Animation/Skeleton.hpp"
 #include "Nexum/Core/Math.hpp"
@@ -139,7 +140,7 @@ std::optional<std::string> ApproximateNormalWarning(std::size_t corners) {
         return std::nullopt;
     }
     // The 0.1 is kApproximateNormalDegrees.
-    return std::to_string(corners) + (corners == 1 ? " corner has" : " corners have") +
+    return Counted(corners, "corner has", "corners have") +
            " an approximate normal: the turn between the bone of the vertex and the bone of the normal "
            "changes "
            "more than 0.1 degrees from the first key, and a format with one bone per vertex, such as glTF, "

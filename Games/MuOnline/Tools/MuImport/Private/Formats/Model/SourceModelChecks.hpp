@@ -16,9 +16,6 @@ namespace muimport::formats {
 // "mesh 0".
 [[nodiscard]] std::string Numbered(std::string_view item, std::size_t index);
 
-// "1 vertex", "2 vertices".
-[[nodiscard]] std::string Counted(std::size_t count, std::string_view one, std::string_view many);
-
 // Refuses parents that make a cycle, and warns about each parent that comes after its child. The parents were
 // checked by the reading: each one is -1 or another bone of the model.
 [[nodiscard]] nexum::core::Result<void> CheckHierarchy(SourceModel& model);

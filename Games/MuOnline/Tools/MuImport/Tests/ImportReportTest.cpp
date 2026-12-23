@@ -6,7 +6,8 @@
 // the data tables (CA-08 of slice 7), with each table by profile and language, the numbers of its check and
 // its differences, the profiles and languages without a file and the files without a profile; and the part of
 // the audio files (CA-09 of slice 7), by kind, by channels and by sample rate, with their warnings and the
-// hash of each folder.
+// hash of each folder; and an installation with something in every part, whose report and summaries are fixed
+// whole (CA-01 of slice 8).
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -974,6 +975,213 @@ TEST_CASE("[0007-CA-09] the summaries of an import and of a check show the same 
         "The cache would have 1048576 bytes (1.0 MiB). Nothing was written.\n",
     });
     CHECK(muimport::report::CheckSummary(imported.check) == checked);
+}
+
+// The entries of `other`, with their checks and the places of the kept ones, after the entries of `all`.
+void Append(InstallationImport& all, const InstallationImport& other) {
+    const std::size_t first = all.check.entries.size();
+    all.check.entries.insert(all.check.entries.end(), other.check.entries.begin(), other.check.entries.end());
+    for (muimport::app::CheckedTable table : other.check.tables) {
+        // One check of ImportOfTables points at no entry, and must not point at one that comes after them.
+        if (table.entry < other.check.entries.size()) {
+            table.entry += first;
+            all.check.tables.push_back(std::move(table));
+        }
+    }
+    for (const std::size_t kept : other.kept) {
+        all.kept.push_back(first + kept);
+    }
+}
+
+// An import with something in every part of the report at once: a refused texture and then the entries of
+// ImportOfHeights, of ImportOfTables and of ImportOfAudio, with files not opened, an entry not followed and
+// a result removed.
+[[nodiscard]] InstallationImport ImportOfEveryPart() {
+    InstallationImport imported;
+    imported.check.entries = {
+        Entry("Interface/Tga.OZJ", CacheOutcome::Refused, {}, {"the bytes after the prefix are not a JPEG"})};
+    Append(imported, ImportOfHeights());
+    Append(imported, ImportOfTables());
+    Append(imported, ImportOfAudio());
+    imported.check.audioFolders = ImportOfAudio().check.audioFolders;
+    imported.check.notOpened = {{"", 1}, {"txt", 2}};
+    imported.check.notFollowed = {"Linked"};
+    imported.check.cacheSize = 1'572'864;
+    imported.removed = {"models/old/gone.nxmodel"};
+    return imported;
+}
+
+constexpr std::string_view kEveryPartOutcomes =
+    "Outcomes, by extension:\n"
+    "  bmd: 3 converted, 8 checked, 1 another content, 0 refused as the original game refuses them, 1 "
+    "failed\n"
+    "  cws: 0 converted, 1 checked, 1 another content, 0 refused as the original game refuses them, 0 "
+    "failed\n"
+    "  mp3: 0 converted, 3 checked, 0 another content, 0 refused as the original game refuses them, 0 "
+    "failed\n"
+    "  ogg: 0 converted, 3 checked, 0 another content, 0 refused as the original game refuses them, 0 "
+    "failed\n"
+    "  ozb: 4 converted, 0 checked, 1 another content, 0 refused as the original game refuses them, 2 "
+    "failed\n"
+    "  ozj: 0 converted, 0 checked, 0 another content, 1 refused as the original game refuses them, 0 "
+    "failed\n"
+    "  wav: 0 converted, 7 checked, 0 another content, 0 refused as the original game refuses them, 1 "
+    "failed\n"
+    "  in all: 7 converted, 22 checked, 3 another content, 1 refused as the original game refuses them, 4 "
+    "failed\n";
+
+constexpr std::string_view kEveryPartKept =
+    "  converted in this import: 5\n"
+    "  kept from the previous import, without converting them again: 10\n"
+    "  results of the previous import removed: 1\n";
+
+constexpr std::string_view kEveryPartCounts =
+    "The counts of the models:\n"
+    "  models of version 0x0A: 0, in 0 files\n"
+    "  models of version 0x0C: 0, in 0 files\n"
+    "  meshes: 3, in 3 files\n"
+    "  meshes with the prefix hid: 0, in 0 files\n"
+    "  meshes marked R, or named mu_rgb_lights.jpg: 0, in 0 files\n"
+    "  meshes named mu_rgb_lights.jpg: 0, in 0 files\n"
+    "  meshes marked H: 0, in 0 files\n"
+    "  meshes marked N: 0, in 0 files\n"
+    "  meshes marked S: 0, in 0 files\n"
+    "  meshes marked DC: 0, in 0 files\n"
+    "  meshes marked DT: 0, in 0 files\n"
+    "  triangles, the discarded ones included: 0, in 0 files\n"
+    "  triangles discarded: 0, in 0 files\n"
+    "  corners whose vertex and normal have different bones: 0, in 0 files\n"
+    "  corners with an approximate normal: 0, in 0 files\n"
+    "  roots after the first: 0, in 0 files\n"
+    "  empty bones: 0, in 0 files\n"
+    "  bones with an empty parent: 0, in 0 files\n"
+    "  bones before their parent: 0, in 0 files\n"
+    "  bytes after the last bone: 0, in 0 files\n"
+    "  a count of an older index: 2, in 1 file\n"
+    "  bits: 3, in 1 file\n"
+    "  channels: 3, in 1 file\n"
+    "  checksum: 3, in 1 file\n";
+
+constexpr std::string_view kEveryPartEnded =
+    "Refused and failed files:\n"
+    "  Interface/Tga.OZJ: refused as the original game refuses it: the bytes after the prefix are not a "
+    "JPEG\n"
+    "  World2/TerrainHeight.OZB: failed: the file is cut\n"
+    "  World64/TerrainHeight.OZB: failed: a failure kept in the index\n"
+    "  Local/pet.bmd: failed: the file cannot be read\n"
+    "  Effects/Unread.wav: failed: the file cannot be read\n";
+
+constexpr std::string_view kEveryPartMessages =
+    "Refusals, failures and warnings, by file:\n"
+    "  Interface/Tga.OZJ: refused as the original game refuses it: the bytes after the prefix are not a "
+    "JPEG\n"
+    "  World1/TerrainHeight.OZB: warning: the header is not the one of a BMP\n"
+    "  World2/TerrainHeight.OZB: failed: the file is cut\n"
+    "  World43/TerrainHeight.OZB: warning: bytes after the heights\n"
+    "  World43/TerrainHeight.OZB: warning: a single height\n"
+    "  World56/TerrainHeight.OZB: warning: a warning kept in the index\n"
+    "  World64/TerrainHeight.OZB: failed: a failure kept in the index\n"
+    "  Gate.bmd: warning: the file has 7167 bytes, and the profile Gate has 7168\n"
+    "  Local/Por/ItemSetOption_Por.bmd: warning: the checksum stored in the 4 last bytes is 0x00000000, and "
+    "the one computed with the key 0xA2F1 is 0x659DDA96\n"
+    "  Local/Spn/movereq_Spn.bmd: warning: the header has n = -1, and the profile movereq has the counts "
+    "from 0 to 50\n"
+    "  Local/pet.bmd: failed: the file cannot be read\n"
+    "  Effects/Cut.wav: warning: the header is cut\n"
+    "  Effects/Named.ogg: warning: the content is a WAV\n"
+    "  Effects/OneBit.wav: warning: the format is another one\n"
+    "  Effects/OneBit.wav: warning: the reading stops\n"
+    "  Effects/Unread.wav: failed: the file cannot be read\n"
+    "  Music/Opus.ogg: warning: the file is another Ogg\n"
+    "  Sound/Text.wav: warning: the kind is not known\n";
+
+TEST_CASE("[0008-CA-01] the whole report with something in every part is the same, byte by byte") {
+    const std::string expected = Joined({
+        "The report of muimport import, with the conversion version 2\n"
+        "37 files opened, 3 not opened, 1 links and other entries not followed\n",
+        kEveryPartOutcomes,
+        kEveryPartKept,
+        kEveryPartCounts,
+        "Warnings: 13, in 11 files.\n",
+        kEveryPartMessages,
+        "Files not opened, by extension:\n"
+        "  without an extension: 1\n"
+        "  txt: 2\n"
+        "Links and other entries not followed:\n"
+        "  Linked\n"
+        "Results of the previous import removed:\n"
+        "  models/old/gone.nxmodel\n",
+        kHeightsImported,
+        kHeightBitsAndWarnings,
+        kTablesFound,
+        MissingOfTables(true),
+        "The .bmd and .cws without a profile, the models aside: 2\n"
+        "  Monster/Table.BMD\n"
+        "  World78/CWScript78.cws\n",
+        kAudioFound,
+        "The cache has 1572864 bytes (1.5 MiB).\n",
+    });
+    CHECK(muimport::report::ImportReport(ImportOfEveryPart()) == expected);
+}
+
+TEST_CASE("[0008-CA-01] the summaries with something in every part are the same, byte by byte") {
+    const InstallationImport imported = ImportOfEveryPart();
+    const std::string summary = Joined({
+        "muimport import: 37 files opened, 3 not opened, 1 links and other entries not followed\n",
+        kEveryPartOutcomes,
+        kEveryPartKept,
+        kEveryPartCounts,
+        kEveryPartEnded,
+        "Warnings: 13, in 11 files. The whole report lists them.\n",
+        kHeightsImported,
+        kHeightBitsAndWarnings,
+        TableTitles(),
+        kAudioFound,
+        "The cache has 1572864 bytes (1.5 MiB).\n",
+    });
+    CHECK(muimport::report::ImportSummary(imported) == summary);
+
+    const std::string checked = Joined({
+        "muimport check: 37 files opened, 3 not opened, 1 links and other entries not followed\n",
+        kEveryPartOutcomes,
+        kEveryPartCounts,
+        kEveryPartEnded,
+        "Warnings: 13, in 11 files.\n"
+        "The heights of the maps, by mode:\n"
+        "  8 bits, times 1.5: 2 converted, 1 failed\n"
+        "  8 bits, times 3.0: 1 converted, 0 failed\n"
+        "  24 bits: 1 converted, 1 failed, 1 with another outcome\n"
+        "  in all: 4 converted, 2 failed, 1 with another outcome\n",
+        kHeightBitsAndWarnings,
+        TableTitles(),
+        kAudioFound,
+        "The cache would have 1572864 bytes (1.5 MiB). Nothing was written.\n",
+    });
+    CHECK(muimport::report::CheckSummary(imported.check) == checked);
+}
+
+TEST_CASE("[0008-CA-01] the report writes one byte, one record and one channel in the singular, and two "
+          "differences in the plural") {
+    InstallationImport imported;
+    imported.check.entries = {
+        Entry("Gate.bmd", CacheOutcome::Checked, {}, {"a difference", "another difference"}),
+        Audio("Sound/Step.wav", WavCounts(1, 1, 1, 1, 1), {})};
+    imported.check.tables = {{.entry = 0,
+                              .check = {.size = 1,
+                                        .quantities = {},
+                                        .records = 1,
+                                        .recordSize = std::nullopt,
+                                        .storedChecksum = std::nullopt,
+                                        .computedChecksum = std::nullopt,
+                                        .warnings = {"a difference", "another difference"}}}};
+    const std::string report = muimport::report::ImportReport(imported);
+    CHECK(report.find("  Gate: Gate.bmd, 1 byte, 1 record, 2 differences:\n"
+                      "    a difference\n"
+                      "    another difference\n") != std::string::npos);
+    CHECK(report.find("  WAV of PCM: 1 file\n"
+                      "    1 bit per sample: 1 file\n") != std::string::npos);
+    CHECK(report.find("The audio files, by channels:\n"
+                      "  1 channel: 1 file\n") != std::string::npos);
 }
 
 } // namespace

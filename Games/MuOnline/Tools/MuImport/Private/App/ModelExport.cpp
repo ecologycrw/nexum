@@ -14,6 +14,7 @@
 #include "Mu/Assets/MaterialTags.hpp"
 #include "MuImport/Output/ApproximateNormals.hpp"
 #include "MuImport/Output/GltfExport.hpp"
+#include "MuImport/Text/MessageText.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Texture.hpp"
@@ -26,11 +27,6 @@ namespace assets = nexum::assets;
 namespace core = nexum::core;
 
 constexpr std::string_view kWithoutImage = "the material goes without an image";
-
-// "1 mesh" or "2 meshes".
-[[nodiscard]] std::string Counted(std::size_t count, std::string_view one, std::string_view many) {
-    return std::to_string(count) + " " + std::string(count == 1 ? one : many);
-}
 
 // The meshes whose material has the mark of the prefix hid: without a texture, and hidden in the game.
 [[nodiscard]] std::vector<bool> HiddenMeshes(const assets::Model& model) {

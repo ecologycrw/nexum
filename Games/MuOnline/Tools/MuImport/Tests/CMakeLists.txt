@@ -28,6 +28,8 @@
 # numbers of its header, the warning of a content that is not the one of its extension, and the hash of each folder
 # with audio files, with the folder of the plan; and the part of the audio files in the summaries and in the written
 # report, by kind, by channels and by sample rate, with their warnings, which do not change the exit code.
+# CA-01 of slice 8: the report and the summaries with something in every part, fixed whole, and the text that the
+# messages of every area share.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp
@@ -48,6 +50,7 @@ nexum_add_tests(muimport_tests
         JpegTextureTest.cpp
         MapCipherTest.cpp
         MaterialTagReadingTest.cpp
+        MessageTextTest.cpp
         ModelConversionTest.cpp
         ModelCountsTest.cpp
         ModelFileTest.cpp
