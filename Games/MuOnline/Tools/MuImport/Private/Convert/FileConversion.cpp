@@ -337,12 +337,11 @@ ConvertedFile ConvertAttributeFile(std::span<const std::byte> file, std::uint32_
     }
     converted.messages = std::move(read->warnings);
     const std::uint8_t bytesPerCell = read->bytesPerCell;
-    const nexum::assets::CellField grid = ConvertAttributes(std::move(*read), source);
+    nexum::assets::CellField grid = ConvertAttributes(std::move(*read), source);
     converted = WithResult(std::move(converted), CacheResultKind::CellField,
                            nexum::assets::WriteCellField(grid), "cell grid");
     if (converted.outcome == CacheOutcome::Converted) {
-        converted.counts.push_back(
-            CacheCount{.name = std::string(kCountAttributeBytesPerCell), .value = bytesPerCell});
+        converted.counts = CountAttributes(std::move(grid), bytesPerCell);
     }
     return converted;
 }

@@ -24,7 +24,9 @@ void AddAttributeTotals(std::string& text, const app::InstallationCheck& check,
                         const std::vector<bool>* kept);
 
 // The whole part, as the report of an import shows it: the totals; a line for each map, in the order of the
-// numbers of its folder and of its file; and the warnings of each file, in the order of the files.
+// numbers of its folder and of its file, with the cells that the client walks, the ones that the server lets
+// be walked on and the ones that only the client walks, where the index keeps them; and the warnings of each
+// file, in the order of the files.
 void AddAttributes(std::string& text, const app::InstallationCheck& check, const std::vector<bool>& kept);
 
 } // namespace muimport::report

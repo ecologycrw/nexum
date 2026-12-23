@@ -12,8 +12,9 @@
 // nothing written for it in the cache, kept by a second import and identified again when it changed, and the
 // hash of each folder with audio files the same from kept entries as from files read again.
 // Since slice 8, the attributes of the maps (CA-08 of slice 8): each grid written in the cache, the only new
-// results over a cache of slice 7, kept by a second import, and converted again when an import cut in the
-// middle left another one of the same size, or before its index was written.
+// results over a cache of slice 7, kept by a second import, also with the entry of an importer of before the
+// counts of walking, and converted again when an import cut in the middle left another one of the same size,
+// or before its index was written.
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -1051,7 +1052,9 @@ void CheckGrids(const Scene& scene, const std::vector<nexum::assets::CacheEntry>
         CHECK(entry.result == attributes.result);
         CHECK(entry.resultSize == grid.size());
         CHECK(entry.counts == std::vector<nexum::assets::CacheCount>{
-                                  {.name = "bytes per cell", .value = attributes.bytesPerCell}});
+                                  {.name = "bytes per cell", .value = attributes.bytesPerCell},
+                                  {.name = "client walks", .value = muimport::tests::kVectorWalks},
+                                  {.name = "server walks", .value = muimport::tests::kVectorWalks}});
         CHECK(entry.messages == converted.messages);
     }
     // The file of the map 1 has the warnings of the reading only in the folders of the other maps: the number
@@ -1156,6 +1159,36 @@ TEST_CASE("[0008-CA-08] a second import keeps the attributes of every map, and w
     }
     CheckNotWrittenAgain(scene, before);
     CheckGrids(scene, second.check.entries);
+}
+
+TEST_CASE("[0008-CA-08] attributes that the index keeps without the counts of walking are kept as they are, "
+          "without converting them again") {
+    // What an importer of before these counts left: the same grids, of the same conversion version, and
+    // entries with only the bytes per cell.
+    const Scene scene = MakeHeightScene("import_attributes_without_walks");
+    AddAttributes(scene);
+    static_cast<void>(Imported(scene));
+    CacheIndex index = IndexOf(scene);
+    for (const MapAttributes& attributes : kMapAttributes) {
+        REQUIRE(index.entries[attributes.at].counts.size() == 3);
+        index.entries[attributes.at].counts.resize(1);
+    }
+    WriteIndex(scene, index);
+    AgeCache(scene);
+    const auto before = FolderSnapshot(scene.cache);
+
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept == std::vector<std::size_t>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9});
+    CHECK(second.check.entries == index.entries);
+    CHECK(IndexOf(scene).entries == index.entries);
+    const auto after = FolderSnapshot(scene.cache);
+    for (const MapAttributes& attributes : kMapAttributes) {
+        CAPTURE(attributes.result);
+        CHECK(second.check.entries[attributes.at].counts ==
+              std::vector<nexum::assets::CacheCount>{
+                  {.name = "bytes per cell", .value = attributes.bytesPerCell}});
+        CHECK(EntryOf(after, attributes.result) == EntryOf(before, attributes.result));
+    }
 }
 
 TEST_CASE("[0008-CA-08] a cell grid of the same size that came from another source or another conversion "

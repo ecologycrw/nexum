@@ -25,9 +25,11 @@
 // many in it and how many kept from the previous import, and how many failed, the kept ones included. The
 // size of a file tells its bytes per cell, so a file that failed counts by them too, and one of another size,
 // or that was not read, is not known. The summaries show only these totals. The whole report also shows a
-// line for each map, in the order of the numbers of its folder and of its file, with how it ended and its
-// bytes per cell; and each warning of the attributes, with its file. The counts that the index keeps of the
-// attributes are not among the counts of the models. Attributes that failed are a failure of the command.
+// line for each map, in the order of the numbers of its folder and of its file, with how it ended, its bytes
+// per cell and how many cells the client walks, the server lets be walked on and only the client walks
+// (Mu/World/MapAttributes.hpp); and each warning of the attributes, with its file. A map kept from a cache of
+// before these counts has its line without them. The counts that the index keeps of the attributes are not
+// among the counts of the models. Attributes that failed are a failure of the command.
 //
 // After the attributes comes the part of the data tables (the plan of slice 7, "O relatório", and CA-08): how
 // many tables were the same as their profiles, how many had differences and how many failed, so were not

@@ -1,9 +1,10 @@
 // The conversion of the attributes of a map (CA-08 of slice 8, the plan of slice 8, "Os atributos no
 // muimport"): the attributes that the reading gives become the cell grid of the engine, of 256 × 256, with
 // the conversion version of the importer and the SHA-256 of the whole file, and the grid written in the cache
-// is read again the same. The converted file counts the bytes of each cell of the original file, its messages
-// are the warnings of the reading in the folder of the file, and a refused reading is a failure. The files
-// are the two synthetic files of the knowledge center (KnowledgeCenterAttributes.hpp).
+// is read again the same. The converted file counts the bytes of each cell of the original file and the cells
+// that the client and the server of MU let be walked on, its messages are the warnings of the reading in the
+// folder of the file, and a refused reading is a failure. The files are the two synthetic files of the
+// knowledge center, also with cells where the two rules do not agree (KnowledgeCenterAttributes.hpp).
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -34,7 +35,11 @@ using muimport::formats::SourceAttributes;
 using muimport::tests::EncryptedAttributes;
 using muimport::tests::kAttributeCells;
 using muimport::tests::kAttributesStart;
+using muimport::tests::kClientWalksOfEachRule;
+using muimport::tests::kServerWalksOfEachRule;
+using muimport::tests::kVectorWalks;
 using muimport::tests::Lines;
+using muimport::tests::PlainAttributesOfEachRule;
 using muimport::tests::PlainVectorAttributes;
 using muimport::tests::VectorAttribute;
 using nexum::assets::CacheCount;
@@ -59,6 +64,14 @@ constexpr std::size_t kGridFileSize = 65'588;
     REQUIRE(grid.has_value());
     CHECK((nexum::assets::WriteCellField(*grid).value() == converted.result));
     return std::move(*grid);
+}
+
+// The counts of a converted file, by name, in the order of the index.
+[[nodiscard]] std::vector<CacheCount> Counts(std::uint64_t bytesPerCell, std::uint64_t client,
+                                             std::uint64_t server) {
+    return {{.name = "bytes per cell", .value = bytesPerCell},
+            {.name = "client walks", .value = client},
+            {.name = "server walks", .value = server}};
 }
 
 // How many cells of a grid are not the ones of the file of the knowledge center.
@@ -97,8 +110,7 @@ TEST_CASE("[0008-CA-08] the files with 1 and with 2 bytes for each cell give the
         const Bytes file = EncryptedAttributes(PlainVectorAttributes(bytesPerCell));
         const ConvertedFile converted = Converted(file, 1);
         CHECK(Lines(converted.messages).empty());
-        CHECK(converted.counts ==
-              std::vector<CacheCount>{CacheCount{.name = "bytes per cell", .value = bytesPerCell}});
+        CHECK(converted.counts == Counts(bytesPerCell, kVectorWalks, kVectorWalks));
 
         const CellField grid = GridOf(converted);
         CHECK(grid.conversionVersion == kConversionVersion);
@@ -113,6 +125,22 @@ TEST_CASE("[0008-CA-08] the files with 1 and with 2 bytes for each cell give the
         CHECK(origin->conversionVersion == kConversionVersion);
         CHECK(origin->source == Sha256Of(file));
     }
+}
+
+TEST_CASE("[0008-CA-08] the converted file counts the cells that the client walks and the ones that the "
+          "server lets be walked on, which are not the same") {
+    for (const std::size_t bytesPerCell : {std::size_t{1}, std::size_t{2}}) {
+        CAPTURE(bytesPerCell);
+        const ConvertedFile converted =
+            Converted(EncryptedAttributes(PlainAttributesOfEachRule(bytesPerCell)), 1);
+        REQUIRE(converted.outcome == CacheOutcome::Converted);
+        CHECK(Lines(converted.messages).empty());
+        CHECK(converted.counts == Counts(bytesPerCell, kClientWalksOfEachRule, kServerWalksOfEachRule));
+    }
+    // The high byte of a cell is left out of the counts, as it is of the grid.
+    Bytes highByte = PlainVectorAttributes(2);
+    highByte[kAttributesStart + (2 * ((200 * std::size_t{256}) + 1)) + 1] = std::byte{4};
+    CHECK(Converted(EncryptedAttributes(highByte), 1).counts == Counts(2, kVectorWalks, kVectorWalks));
 }
 
 TEST_CASE("[0008-CA-08] the warnings of the reading in the folder of the file are the messages of the "

@@ -56,13 +56,6 @@ constexpr std::array<AudioKindName, 7> kAudioKindNames{{
     {.kind = AudioKind::Unknown, .name = "not known"},
 }};
 
-// The value of a count of an entry, and nothing when the index keeps none with that name.
-[[nodiscard]] std::optional<std::uint64_t> CountOf(const CacheEntry& entry, std::string_view name) {
-    const auto found = std::ranges::find_if(
-        entry.counts, [name](const nexum::assets::CacheCount& count) { return count.name == name; });
-    return found == entry.counts.end() ? std::nullopt : std::optional(found->value);
-}
-
 // The kind of an identified audio file, and nothing when the index does not keep one that this Nexum knows.
 [[nodiscard]] std::optional<AudioKind> AudioKindOfEntry(const CacheEntry& entry) {
     const std::optional<std::uint64_t> code = CountOf(entry, convert::kCountAudioKind);

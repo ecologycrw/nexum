@@ -1,8 +1,10 @@
 #include "ReportText.hpp"
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -11,6 +13,7 @@
 
 namespace muimport::report {
 
+using nexum::assets::CacheCount;
 using nexum::assets::CacheEntry;
 using nexum::assets::CacheOutcome;
 
@@ -40,6 +43,12 @@ std::string Files(std::uint64_t count) {
 std::uint64_t Plus(std::uint64_t sum, std::uint64_t value) {
     return value > std::numeric_limits<std::uint64_t>::max() - sum ? std::numeric_limits<std::uint64_t>::max()
                                                                    : sum + value;
+}
+
+std::optional<std::uint64_t> CountOf(const CacheEntry& entry, std::string_view name) {
+    const auto found =
+        std::ranges::find_if(entry.counts, [name](const CacheCount& count) { return count.name == name; });
+    return found == entry.counts.end() ? std::nullopt : std::optional(found->value);
 }
 
 bool Ended(const CacheEntry& entry) {

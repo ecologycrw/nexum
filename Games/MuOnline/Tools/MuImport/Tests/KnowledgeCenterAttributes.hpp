@@ -7,6 +7,7 @@
 // Formats/Crypto, which have the vectors of the knowledge center in their own tests, and the SHA-256 of each
 // whole file is checked in AttributeFileTest.cpp.
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <vector>
@@ -47,6 +48,31 @@ inline constexpr std::size_t kAttributesStart = 4;
     }
     return plain;
 }
+
+// How many cells of the file the client walks, and how many the server lets be walked on: the 64,395 cells of
+// 0 and the 120 of 1, the same for the two. A count made apart in Python, from the description alone, as the
+// ones below.
+inline constexpr std::uint64_t kVectorWalks = 64'515;
+
+// The attributes that PlainAttributesOfEachRule puts in a row of cells: the client walks on the first seven,
+// where the server lets nobody walk, and neither walks on the last three.
+inline constexpr std::array<std::uint8_t, 10> kAttributesOfEachRule{2, 3, 32, 33, 64, 65, 96, 8, 16, 68};
+
+// The file above with other attributes in ten of its cells of 0, from (1, 200) to (10, 200), so the two rules
+// of walking do not give the same count.
+[[nodiscard]] inline std::vector<std::byte> PlainAttributesOfEachRule(std::size_t bytesPerCell) {
+    std::vector<std::byte> plain = PlainVectorAttributes(bytesPerCell);
+    std::size_t cell = (200 * kAttributeSide) + 1;
+    for (const std::uint8_t attribute : kAttributesOfEachRule) {
+        plain[kAttributesStart + (bytesPerCell * cell)] = std::byte{attribute};
+        ++cell;
+    }
+    return plain;
+}
+
+// The counts of that file: the client loses the last three cells, and the server the ten.
+inline constexpr std::uint64_t kClientWalksOfEachRule = 64'512;
+inline constexpr std::uint64_t kServerWalksOfEachRule = 64'505;
 
 // The bytes of an attribute file as the installation has them: first the BUX, and then the map cipher.
 [[nodiscard]] inline std::vector<std::byte> EncryptedAttributes(std::vector<std::byte> plain) {

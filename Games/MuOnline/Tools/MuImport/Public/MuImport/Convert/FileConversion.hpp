@@ -100,10 +100,10 @@ struct ConvertedFile {
     // is not the one of its extension, and then the ones of the identification (formats::AudioIdentity).
     std::vector<std::string> messages;
     // The counts of a converted file, as the index keeps them: the ones of a model for the report
-    // (ModelCounts.hpp), the bits of converted heights (HeightConversion.hpp, kCountHeightBits), and the
-    // bytes per cell of converted attributes (AttributeConversion.hpp, kCountAttributeBytesPerCell); the ones
-    // of a checked table (kCountTableChecksum and kCountTableRecords); and the ones of an identified audio
-    // file (kCountAudioKind and the numbers of its header). None for anything else.
+    // (ModelCounts.hpp), the bits of converted heights (HeightConversion.hpp, kCountHeightBits), and the ones
+    // of converted attributes (AttributeConversion.hpp, CountAttributes); the ones of a checked table
+    // (kCountTableChecksum and kCountTableRecords); and the ones of an identified audio file (kCountAudioKind
+    // and the numbers of its header). None for anything else.
     std::vector<nexum::assets::CacheCount> counts;
 };
 
@@ -152,8 +152,9 @@ static_assert(kCountAudioKind < kCountAudioBitsPerSample && kCountAudioBitsPerSa
 
 // Converts the bytes of a whole attribute file of the folder World{`folderNumber`}, a file of the kind
 // SourceKind::Attributes, to the cell grid of the engine (AttributeConversion.hpp), with the warnings of its
-// reading (formats::ReadAttributeFile) as its messages and the count kCountAttributeBytesPerCell. Every
-// refusal of the reading is a failure, with the reason. `source` is the SHA-256 of the bytes.
+// reading (formats::ReadAttributeFile) as its messages and its three counts: the bytes per cell and the cells
+// that the client and the server let be walked on (CountAttributes). Every refusal of the reading is a
+// failure, with the reason. `source` is the SHA-256 of the bytes.
 [[nodiscard]] ConvertedFile ConvertAttributeFile(std::span<const std::byte> file, std::uint32_t folderNumber,
                                                  const nexum::core::Sha256Digest& source);
 

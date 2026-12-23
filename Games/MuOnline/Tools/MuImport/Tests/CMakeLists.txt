@@ -34,8 +34,8 @@
 # and each warning. CA-08 of slice 8: the conversion of the attributes to the cell grid of the engine, read again, and
 # their name in the cache; and the attributes in the check and the import, with the import over a cache of slice 7, the
 # second import and the import cut in the middle, and the exit code of attributes that fail. CA-09 of slice 8: the part
-# of the attributes in the summaries and in the written report, by bytes per cell, with a line for each map and their
-# warnings.
+# of the attributes in the summaries and in the written report, by bytes per cell, with a line for each map, with the
+# cells that the client and the server let be walked on, and their warnings.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp

@@ -5,8 +5,8 @@
 // attribute is the low byte of its cell, and the folder changes only the warnings. The attributes are
 // converted, written as the cell grid of the engine and read back, which must give the same grid. The
 // conversion of the whole file, as the commands of the importer run it (FileConversion.hpp), gives the same
-// grid with the warnings of the reading and the count of its bytes per cell, or a failure with the reason of
-// the refusal.
+// grid with the warnings of the reading and its counts, the bytes per cell and the cells that each rule of
+// walking of MU lets be walked on, or a failure with the reason of the refusal.
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -33,6 +33,7 @@ namespace {
 using muimport::convert::ConvertedFile;
 using muimport::formats::ReadAttributeFile;
 using muimport::formats::SourceAttributes;
+using nexum::assets::CacheCount;
 using nexum::assets::CacheOutcome;
 using nexum::assets::CacheResultKind;
 
@@ -53,6 +54,8 @@ struct Expected {
     std::uint8_t mapNumber = 0;
     std::uint8_t bytesPerCell = 1;
     std::vector<std::uint8_t> cells;
+    std::uint64_t clientWalks = 0;
+    std::uint64_t serverWalks = 0;
     bool highBytes = false;
 };
 
@@ -76,6 +79,10 @@ struct Expected {
             return std::nullopt;
         }
         expected.cells.push_back(low);
+        // Of the attributes of a file, only no passage (4), no ground (8) and water (16) stop the client, and
+        // everything but the safe zone (1) stops the server.
+        expected.clientWalks += (low & 0x1CU) == 0 ? 1U : 0U;
+        expected.serverWalks += low <= 1 ? 1U : 0U;
         if (expected.bytesPerCell == 2 && plain[at + 1] != std::byte{0}) {
             expected.highBytes = true;
         }
@@ -109,13 +116,15 @@ void RequireReadingPromises(const SourceAttributes& read, const Expected& expect
 }
 
 // The conversion of the whole file in a folder whose reading gave `warnings`: the bytes of the same grid and
-// the count of its bytes per cell.
+// its three counts.
 void RequireConverted(const ConvertedFile& whole, const std::vector<std::byte>& grid,
-                      const std::vector<std::string>& warnings, std::uint8_t bytesPerCell) {
+                      const std::vector<std::string>& warnings, const Expected& expected) {
     Require(whole.outcome == CacheOutcome::Converted && whole.resultKind == CacheResultKind::CellField);
     Require(whole.result == grid && whole.messages == warnings);
-    Require(whole.counts.size() == 1 && whole.counts[0].name == "bytes per cell" &&
-            whole.counts[0].value == bytesPerCell);
+    Require(whole.counts ==
+            std::vector<CacheCount>{{.name = "bytes per cell", .value = expected.bytesPerCell},
+                                    {.name = "client walks", .value = expected.clientWalks},
+                                    {.name = "server walks", .value = expected.serverWalks}});
 }
 
 // The conversion of a file that the reading refuses with `reason`: a failure, without a result.
@@ -145,7 +154,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         if (!grid) {
             grid = WrittenGrid(*read, *expected, source);
         }
-        RequireConverted(whole, *grid, read->warnings, expected->bytesPerCell);
+        RequireConverted(whole, *grid, read->warnings, *expected);
     }
     return 0;
 }

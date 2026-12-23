@@ -8,10 +8,12 @@
 // the audio files (CA-09 of slice 7), by kind, by channels and by sample rate, with their warnings and the
 // hash of each folder; an installation with something in every part of slice 7, whose report and summaries
 // are fixed whole (CA-01 of slice 8); and the part of the attributes of the maps (CA-09 of slice 8), by bytes
-// per cell, with the kept and the failed ones, a line for each map and their warnings.
+// per cell, with the kept and the failed ones, a line for each map, with the cells that the client and the
+// server let be walked on, and their warnings.
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -1232,47 +1234,67 @@ TEST_CASE("[0008-CA-01] the report writes one byte, one record and one channel i
     return entry;
 }
 
-// The converted attributes of a map, with the count that the index keeps of them.
+// The cells of a map that the client and the server let be walked on.
+struct Walks {
+    std::uint64_t client = 0;
+    std::uint64_t server = 0;
+};
+
+// The converted attributes of a map, with the counts that the index keeps of them: without the ones of
+// walking, the entry is of an importer of before them.
 [[nodiscard]] CacheEntry ConvertedAttributes(std::string source, std::string result,
-                                             std::uint64_t bytesPerCell, std::vector<std::string> messages) {
+                                             std::uint64_t bytesPerCell, std::optional<Walks> walks,
+                                             std::vector<std::string> messages) {
     CacheEntry entry =
         AttributesEntry(std::move(source), CacheOutcome::Converted, bytesPerCell, std::move(messages));
     entry.resultKind = CacheResultKind::CellField;
     entry.result = std::move(result);
     entry.resultSize = 1;
     entry.counts = {{.name = "bytes per cell", .value = bytesPerCell}};
+    if (walks) {
+        entry.counts.push_back({.name = "client walks", .value = walks->client});
+        entry.counts.push_back({.name = "server walks", .value = walks->server});
+    }
     return entry;
 }
 
 // An import with the attributes of maps of each case, in the order of the listing: a model with a warning and
-// with a count named as the one of the attributes, which a previous index kept; attributes of 1 byte per cell
+// with counts named as the ones of the attributes, which a previous index kept; attributes of 1 byte per cell
 // converted with a warning, kept, and failed; of 2 bytes kept, failed, kept with a warning, converted with
 // two warnings, and kept with their failure; a file of another size, which failed; attributes that a previous
 // index kept with another outcome; and two files of 1 byte in the same folder, whose numbers are not in the
-// order of their paths, the second one with a warning.
+// order of their paths, the second one with a warning. The attributes of the folder 34 kept with a warning
+// have no count of walking, as an importer of before them left, and the ones kept of the folder 11 have more
+// cells for the server than for the client, which only an index that came from outside says.
 [[nodiscard]] InstallationImport ImportOfAttributes() {
     InstallationImport imported;
     imported.check.entries = {
         Converted("Monster/Synthetic.bmd", CacheResultKind::Model, "models/monster/synthetic.nxmodel",
-                  {{.name = "bytes per cell", .value = 3}, {.name = "meshes", .value = 1}},
+                  {{.name = "bytes per cell", .value = 3},
+                   {.name = "client walks", .value = 4},
+                   {.name = "meshes", .value = 1},
+                   {.name = "server walks", .value = 5}},
                   {"a name was written with %XX"}),
         ConvertedAttributes("World1/EncTerrain1.att", "attributes/world1/terrain1.nxcells", 1,
-                            {"1 cell has a high byte"}),
-        ConvertedAttributes("World10/EncTerrain10.att", "attributes/world10/terrain10.nxcells", 1, {}),
-        ConvertedAttributes("World11/EncTerrain11.att", "attributes/world11/terrain11.nxcells", 2, {}),
+                            Walks{.client = 64'512, .server = 64'505}, {"1 cell has a high byte"}),
+        ConvertedAttributes("World10/EncTerrain10.att", "attributes/world10/terrain10.nxcells", 1,
+                            Walks{.client = 2, .server = 1}, {}),
+        ConvertedAttributes("World11/EncTerrain11.att", "attributes/world11/terrain11.nxcells", 2,
+                            Walks{.client = 5, .server = 6}, {}),
         AttributesEntry("World2/EncTerrain2.att", CacheOutcome::Failed, 1, {"the header is another one"}),
         AttributesEntry("World3/EncTerrain3.att", CacheOutcome::Failed, 2, {"a cell is not valid"}),
         ConvertedAttributes("World34/EncTerrain34.att", "attributes/world34/terrain34.nxcells", 2,
-                            {"a warning kept in the index"}),
+                            std::nullopt, {"a warning kept in the index"}),
         ConvertedAttributes("World34/EncTerrain341.att", "attributes/world34/terrain341.nxcells", 2,
-                            {"another map number", "another control cell"}),
+                            Walks{.client = 1, .server = 0}, {"another map number", "another control cell"}),
         AttributesEntry("World34/EncTerrain342.att", CacheOutcome::Failed, 2,
                         {"a failure kept in the index"}),
         Entry("World7/EncTerrain7.att", CacheOutcome::Failed, {}, {"the file is cut"}),
         AttributesEntry("World8/EncTerrain8.att", CacheOutcome::OtherContent, 1, {}),
-        ConvertedAttributes("World9/EncTerrain10.att", "attributes/world9/terrain10.nxcells", 1, {}),
+        ConvertedAttributes("World9/EncTerrain10.att", "attributes/world9/terrain10.nxcells", 1,
+                            Walks{.client = 65'536, .server = 65'536}, {}),
         ConvertedAttributes("World9/EncTerrain9.att", "attributes/world9/terrain9.nxcells", 1,
-                            {"another map number"}),
+                            Walks{.client = 0, .server = 0}, {"another map number"}),
     };
     imported.check.entries[9].sourceSize = 65'539;
     imported.check.notOpened = {{"att", 2}};
@@ -1295,9 +1317,11 @@ constexpr std::string_view kAttributesKept =
     "  kept from the previous import, without converting them again: 5\n"
     "  results of the previous import removed: 0\n";
 
-// The other count of the models of ImportOfAttributes: the model has the count named as the one of the
+// The other counts of the models of ImportOfAttributes: the model has the counts named as the ones of the
 // attributes, and the attributes are not among them.
-constexpr std::string_view kModelCountNamedBytes = "  bytes per cell: 3, in 1 file\n";
+constexpr std::string_view kModelCountsNamedAsTheirs = "  bytes per cell: 3, in 1 file\n"
+                                                       "  client walks: 4, in 1 file\n"
+                                                       "  server walks: 5, in 1 file\n";
 
 constexpr std::string_view kAttributesEnded =
     "Refused and failed files:\n"
@@ -1318,14 +1342,15 @@ constexpr std::string_view kAttributesImported =
     "outcome\n";
 
 TEST_CASE("[0008-CA-09] the whole report shows the attributes by bytes per cell converted, kept and failed, "
-          "each map by its numbers and the warnings, and not among the counts of the models") {
+          "each map by its numbers, with the cells that each side walks, and the warnings, and not among "
+          "the counts of the models") {
     const std::string expected = Joined({
         "The report of muimport import, with the conversion version 2\n"
         "13 files opened, 2 not opened, 0 links and other entries not followed\n",
         kAttributesOutcomes,
         kAttributesKept,
         kCountsOfOneMesh,
-        kModelCountNamedBytes,
+        kModelCountsNamedAsTheirs,
         "Warnings: 6, in 5 files.\n"
         "Refusals, failures and warnings, by file:\n"
         "  Monster/Synthetic.bmd: warning: a name was written with %XX\n"
@@ -1347,17 +1372,23 @@ TEST_CASE("[0008-CA-09] the whole report shows the attributes by bytes per cell 
         kNoHeightsImported,
         kAttributesImported,
         "The attributes of each map:\n"
-        "  World1/EncTerrain1.att: converted in this import, 1 byte per cell\n"
+        "  World1/EncTerrain1.att: converted in this import, 1 byte per cell, client walks: 64512 cells, "
+        "server walks: 64505 cells, only the client walks: 7 cells\n"
         "  World2/EncTerrain2.att: failed, 1 byte per cell\n"
         "  World3/EncTerrain3.att: failed, 2 bytes per cell\n"
         "  World7/EncTerrain7.att: failed\n"
         "  World8/EncTerrain8.att: with another outcome, 1 byte per cell\n"
-        "  World9/EncTerrain9.att: converted in this import, 1 byte per cell\n"
-        "  World9/EncTerrain10.att: converted in this import, 1 byte per cell\n"
-        "  World10/EncTerrain10.att: kept from the previous import, 1 byte per cell\n"
-        "  World11/EncTerrain11.att: kept from the previous import, 2 bytes per cell\n"
+        "  World9/EncTerrain9.att: converted in this import, 1 byte per cell, client walks: 0 cells, server "
+        "walks: 0 cells, only the client walks: 0 cells\n"
+        "  World9/EncTerrain10.att: converted in this import, 1 byte per cell, client walks: 65536 cells, "
+        "server walks: 65536 cells, only the client walks: 0 cells\n"
+        "  World10/EncTerrain10.att: kept from the previous import, 1 byte per cell, client walks: 2 cells, "
+        "server walks: 1 cell, only the client walks: 1 cell\n"
+        "  World11/EncTerrain11.att: kept from the previous import, 2 bytes per cell, client walks: 5 cells, "
+        "server walks: 6 cells\n"
         "  World34/EncTerrain34.att: kept from the previous import, 2 bytes per cell\n"
-        "  World34/EncTerrain341.att: converted in this import, 2 bytes per cell\n"
+        "  World34/EncTerrain341.att: converted in this import, 2 bytes per cell, client walks: 1 cell, "
+        "server walks: 0 cells, only the client walks: 1 cell\n"
         "  World34/EncTerrain342.att: failed, 2 bytes per cell\n"
         "The warnings of the attributes of the maps, by file:\n"
         "  World1/EncTerrain1.att: warning: 1 cell has a high byte\n"
@@ -1380,7 +1411,7 @@ TEST_CASE("[0008-CA-09] the summary of an import shows the totals of the attribu
         kAttributesOutcomes,
         kAttributesKept,
         kCountsOfOneMesh,
-        kModelCountNamedBytes,
+        kModelCountsNamedAsTheirs,
         kAttributesEnded,
         "Warnings: 6, in 5 files. The whole report lists them.\n",
         kNoHeightsImported,
@@ -1395,7 +1426,7 @@ TEST_CASE("[0008-CA-09] the summary of an import shows the totals of the attribu
         "muimport check: 13 files opened, 2 not opened, 0 links and other entries not followed\n",
         kAttributesOutcomes,
         kCountsOfOneMesh,
-        kModelCountNamedBytes,
+        kModelCountsNamedAsTheirs,
         kAttributesEnded,
         "Warnings: 6, in 5 files.\n",
         kNoHeightsChecked,

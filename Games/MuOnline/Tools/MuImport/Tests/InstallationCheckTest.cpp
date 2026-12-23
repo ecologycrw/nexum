@@ -11,9 +11,9 @@
 // (CA-07). Each audio file in any folder is identified by its content, with the code of its kind, the numbers
 // of its header and the warning of a content that is not the one of its extension, and adds only its entry to
 // the cache; the check gives the hash of each folder with audio files, the one of the plan included (CA-09).
-// Since slice 8, the attributes of each map right below the data folder are converted too, with the count of
-// their bytes per cell, and their grids count in the size of the cache; every other .att is not opened
-// (CA-08).
+// Since slice 8, the attributes of each map right below the data folder are converted too, with the counts of
+// their bytes per cell and of the cells that the client and the server let be walked on, and their grids
+// count in the size of the cache; every other .att is not opened (CA-08).
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -351,6 +351,8 @@ TEST_CASE("[0007-CA-06] the check converts the heights of each map right below t
 // The bytes of a cell grid of 256 × 256 in the cache: the header of 52 bytes and 1 for each cell.
 constexpr std::uint64_t kCellGridFileSize = 65'588;
 
+// The entry of a file with the attributes of the synthetic file of the knowledge center, whose two rules of
+// walking give the same count.
 [[nodiscard]] CacheEntry ConvertedAttributes(const std::string& source, const Bytes& file,
                                              const std::string& result, std::uint64_t bytesPerCell,
                                              std::vector<std::string> messages) {
@@ -361,7 +363,9 @@ constexpr std::uint64_t kCellGridFileSize = 65'588;
                       .resultKind = CacheResultKind::CellField,
                       .result = result,
                       .resultSize = kCellGridFileSize,
-                      .counts = {{"bytes per cell", bytesPerCell}},
+                      .counts = {{"bytes per cell", bytesPerCell},
+                                 {"client walks", muimport::tests::kVectorWalks},
+                                 {"server walks", muimport::tests::kVectorWalks}},
                       .messages = std::move(messages)};
 }
 
@@ -414,14 +418,14 @@ TEST_CASE("[0008-CA-08] the check converts the attributes of each map right belo
     CHECK(check.entries == expected);
     CHECK(check.notOpened == std::map<std::string, std::uint64_t>{{"att", 8}});
 
-    // The index of these four entries has 828 bytes, a calculation made apart, as the format of the index
+    // The index of these four entries has 954 bytes, a calculation made apart, as the format of the index
     // says: 20 of the header and, for each entry, 58 bytes, its two paths, each message with its 2 bytes of
-    // size and each count with 1 byte of size, its name and 8 bytes of value: 137, 348, 180 and 143 bytes.
+    // size and each count with 1 byte of size, its name and 8 bytes of value: 179, 390, 180 and 185 bytes.
     const auto index = nexum::assets::WriteCacheIndex(nexum::assets::CacheIndex{
         .conversionVersion = muimport::convert::kConversionVersion, .entries = expected});
     REQUIRE(index.has_value());
-    CHECK(index->size() == 828);
-    CHECK(check.cacheSize == (3 * kCellGridFileSize) + 828);
+    CHECK(index->size() == 954);
+    CHECK(check.cacheSize == (3 * kCellGridFileSize) + 954);
 }
 
 TEST_CASE("[0008-CA-08] two attribute files that would give the same name in the cache both fail, and are "

@@ -18,7 +18,7 @@
 | [MU: Protocol](mu-protocol.md) | Games | enquadramento, cifra, dialeto 106.3, item e aparência estendidos | fatia 1 |
 | [MU: Session](mu-session.md) | Games | a conversa com o OpenMU até "No mundo", os prazos, a época e o ping | fatia 1 |
 | [MU: Translate](mu-translate.md) | Games | os pacotes do mundo viram eventos neutros | fatia 1 |
-| [MU: World](mu-world.md) | Games | os eventos neutros e a visão do mundo montada com eles | fatia 1 |
+| [MU: World](mu-world.md) | Games | os eventos neutros e a visão do mundo montada com eles; os atributos das células de um mapa, as duas regras de andar e a pasta de cada mapa | fatia 1; os atributos, as regras e as pastas da fatia 8 |
 | [MU: Online](mu-online.md) | Games | o cliente online no quadro, o adaptador de servidor (o OpenMU ao vivo e o replay), o transporte de verdade e as opções do `MuClient` | fatia 1; o adaptador e o replay da fatia 2; as opções do visualizador da fatia 4 |
 | [MU: Recording](mu-recording.md) | Games | o formato `.mucap`, a impressão do estado do mundo e o gravador | fatia 2 |
 | [MU: Characters](mu-characters.md) | Games | a aparência de um personagem, os dados dos personagens e dos monstros (o `characters.json` e o leitor dele), os estados de cada figura e o desenho de um monstro pelos dados | fatia 1; os dados, os estados e o desenho dos monstros da fatia 6 |

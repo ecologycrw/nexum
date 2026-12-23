@@ -1,10 +1,11 @@
 #pragma once
 
-// What the parts of the report share: how they write a line, a list and a number, the warnings of an entry of
-// the index, and how the files that are only converted or fail ended.
+// What the parts of the report share: how they write a line, a list and a number, the counts and the warnings
+// of an entry of the index, and how the files that are only converted or fail ended.
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -26,6 +27,10 @@ void AddList(std::string& text, std::string_view title, const std::vector<std::s
 // The sum, which stops at the largest number instead of turning around: the counts of a previous index come
 // from outside.
 [[nodiscard]] std::uint64_t Plus(std::uint64_t sum, std::uint64_t value);
+
+// The value of a count of an entry, and nothing when the index keeps none with that name.
+[[nodiscard]] std::optional<std::uint64_t> CountOf(const nexum::assets::CacheEntry& entry,
+                                                   std::string_view name);
 
 // Whether a file was refused or failed.
 [[nodiscard]] bool Ended(const nexum::assets::CacheEntry& entry);

@@ -10,7 +10,8 @@
 // of the audio files do not change the exit code, and the written report shows their part, byte by byte, the
 // same after a second import (CA-09 of slice 7). And attributes of a map that fail end the check and the
 // import with 1, and a warning of theirs does not (CA-08 of slice 8), and the written report shows their
-// part, byte by byte, also after a second import (CA-09 of slice 8).
+// part, byte by byte, also after a second import, and after one over a cache of before the counts of walking
+// (CA-09 of slice 8).
 #include <cstddef>
 #include <filesystem>
 #include <functional>
@@ -691,8 +692,9 @@ TEST_CASE("[0008-CA-08] attributes that fail end the check and the import with 1
 
 // The scene with the attributes of maps of each case, from the synthetic file of the map 1 of the knowledge
 // center: in the folder 1, the file with 1 byte per cell; in the folder 10, the one with 2, whose header has
-// another map number; in the folder 2, a file of a single byte, which fails; and in the folder 6, a file with
-// 2 bytes per cell and another version in its header, which fails too.
+// another map number, with cells where only the client walks; in the folder 2, a file of a single byte, which
+// fails; and in the folder 6, a file with 2 bytes per cell and another version in its header, which fails
+// too.
 [[nodiscard]] Scene MakeAttributeScene(std::string_view name) {
     using muimport::tests::EncryptedAttributes;
     using muimport::tests::PlainVectorAttributes;
@@ -700,7 +702,7 @@ TEST_CASE("[0008-CA-08] attributes that fail end the check and the import with 1
     WriteInstallationFile(scene.data, "World1/EncTerrain1.att",
                           EncryptedAttributes(PlainVectorAttributes(1)));
     WriteInstallationFile(scene.data, "World10/EncTerrain10.att",
-                          EncryptedAttributes(PlainVectorAttributes(2)));
+                          EncryptedAttributes(muimport::tests::PlainAttributesOfEachRule(2)));
     WriteInstallationFile(scene.data, "World2/EncTerrain2.att", Bytes{std::byte{1}});
     Bytes otherVersion = PlainVectorAttributes(2);
     otherVersion[0] = std::byte{1};
@@ -740,14 +742,19 @@ TEST_CASE("[0008-CA-09] the written report shows the attributes of each map, byt
     CHECK(report == muimport::report::ImportReport(ImportedInto(scene, scene.root / "Same")));
     CHECK(report.find(totals +
                       "The attributes of each map:\n"
-                      "  World1/EncTerrain1.att: converted in this import, 1 byte per cell\n"
+                      "  World1/EncTerrain1.att: converted in this import, 1 byte per cell, client walks: "
+                      "64515 cells, server walks: 64515 cells, only the client walks: 0 cells\n"
                       "  World2/EncTerrain2.att: failed\n"
                       "  World6/EncTerrain6.att: failed, 2 bytes per cell\n"
-                      "  World10/EncTerrain10.att: converted in this import, 2 bytes per cell\n" +
+                      "  World10/EncTerrain10.att: converted in this import, 2 bytes per cell, client walks: "
+                      "64512 cells, server walks: 64505 cells, only the client walks: 7 cells\n" +
                       warnings) != std::string::npos);
-    // The bytes per cell that the index keeps are not among the counts of the models, in any of the texts.
+    // The counts that the index keeps of the attributes are not among the counts of the models, in any of the
+    // texts.
     for (const std::string& text : {checked.output, imported.output, report}) {
         CHECK(text.find("  bytes per cell: ") == std::string::npos);
+        CHECK(text.find("  client walks: ") == std::string::npos);
+        CHECK(text.find("  server walks: ") == std::string::npos);
     }
 
     // The second import keeps the attributes of every map, the failed ones included, which still fail it.
@@ -762,11 +769,48 @@ TEST_CASE("[0008-CA-09] the written report shows the attributes of each map, byt
     CHECK(ReportIn(scene.cache)
               .find(keptTotals +
                     "The attributes of each map:\n"
-                    "  World1/EncTerrain1.att: kept from the previous import, 1 byte per cell\n"
+                    "  World1/EncTerrain1.att: kept from the previous import, 1 byte per cell, client walks: "
+                    "64515 cells, server walks: 64515 cells, only the client walks: 0 cells\n"
                     "  World2/EncTerrain2.att: failed\n"
                     "  World6/EncTerrain6.att: failed, 2 bytes per cell\n"
-                    "  World10/EncTerrain10.att: kept from the previous import, 2 bytes per cell\n" +
+                    "  World10/EncTerrain10.att: kept from the previous import, 2 bytes per cell, client "
+                    "walks: 64512 cells, server walks: 64505 cells, only the client walks: 7 cells\n" +
                     warnings) != std::string::npos);
+}
+
+TEST_CASE("[0008-CA-09] the maps kept from a cache of before the counts of walking have their lines without "
+          "them, and a new cache has them") {
+    const Scene scene = MakeAttributeScene("commands_attributes_without_walks");
+    static_cast<void>(Import(scene, scene.cache));
+    // The index as an importer of before the counts left it, of the same conversion version.
+    auto index = nexum::assets::ParseCacheIndex(FileContent(scene.cache / "cache.nxindex"));
+    REQUIRE(index.has_value());
+    for (nexum::assets::CacheEntry& entry : index->entries) {
+        std::erase_if(entry.counts, [](const nexum::assets::CacheCount& count) {
+            return count.name == "client walks" || count.name == "server walks";
+        });
+    }
+    const auto bytes = nexum::assets::WriteCacheIndex(*index);
+    REQUIRE(bytes.has_value());
+    WriteInstallationFile(scene.cache, "cache.nxindex", *bytes);
+
+    static_cast<void>(Import(scene, scene.cache));
+    const std::string report = ReportIn(scene.cache);
+    CHECK(report.find("The attributes of each map:\n"
+                      "  World1/EncTerrain1.att: kept from the previous import, 1 byte per cell\n"
+                      "  World2/EncTerrain2.att: failed\n"
+                      "  World6/EncTerrain6.att: failed, 2 bytes per cell\n"
+                      "  World10/EncTerrain10.att: kept from the previous import, 2 bytes per cell\n"
+                      "The warnings of the attributes of the maps, by file:\n") != std::string::npos);
+    CHECK(report.find(" walks: ") == std::string::npos);
+
+    // A cache made from nothing converts the files again, and has the counts.
+    const fs::path other = scene.root / "Other";
+    static_cast<void>(Import(scene, other));
+    CHECK(
+        ReportIn(other).find("  World10/EncTerrain10.att: converted in this import, 2 bytes per cell, client "
+                             "walks: 64512 cells, server walks: 64505 cells, only the client walks: 7 "
+                             "cells\n") != std::string::npos);
 }
 
 } // namespace

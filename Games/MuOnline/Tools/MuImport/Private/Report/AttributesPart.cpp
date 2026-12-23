@@ -1,6 +1,7 @@
 #include "AttributesPart.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <iterator>
@@ -24,6 +25,11 @@ namespace {
 using app::InstallationCheck;
 using nexum::assets::CacheEntry;
 using nexum::assets::CacheOutcome;
+
+// The counts that the index keeps of converted attributes.
+constexpr std::array<std::string_view, 3> kAttributeCountNames{convert::kCountAttributeBytesPerCell,
+                                                               convert::kCountAttributeClientWalks,
+                                                               convert::kCountAttributeServerWalks};
 
 // The bytes of each cell of an attribute file, which its size decides (AttributeFile.hpp), also when the file
 // failed. Nothing for another size, the 0 of a file that was not read included.
@@ -52,13 +58,35 @@ using nexum::assets::CacheOutcome;
     return keptBefore ? "kept from the previous import" : "converted in this import";
 }
 
+[[nodiscard]] std::string CellsText(std::string_view name, std::uint64_t cells) {
+    return ", " + std::string(name) + ": " + Counted(cells, "cell", "cells");
+}
+
+// The cells of a map that each side lets be walked on, and the ones that only the client does. Nothing for an
+// entry without the two counts: attributes that failed, or that a cache of before the counts keeps. The
+// server lets no cell through that the client does not (Mu/World/MapAttributes.hpp), so the third number is
+// the difference; an index that says otherwise, which comes from outside, has only the two that it gives.
+[[nodiscard]] std::string WalksText(const CacheEntry& entry) {
+    const std::optional<std::uint64_t> client = CountOf(entry, convert::kCountAttributeClientWalks);
+    const std::optional<std::uint64_t> server = CountOf(entry, convert::kCountAttributeServerWalks);
+    if (!client || !server) {
+        return {};
+    }
+    std::string text = CellsText(convert::kCountAttributeClientWalks, *client) +
+                       CellsText(convert::kCountAttributeServerWalks, *server);
+    if (*client >= *server) {
+        text += CellsText("only the client walks", *client - *server);
+    }
+    return text;
+}
+
 // The line of a map: its file, how it ended, and then each number that is known of it.
 [[nodiscard]] std::string MapLine(const CacheEntry& entry, bool keptBefore) {
     std::string line = entry.source + ": " + std::string(EndText(entry.outcome, keptBefore));
     if (const std::optional<std::uint64_t> bytes = BytesPerCellOf(entry)) {
         line += ", " + BytesPerCellText(*bytes);
     }
-    return line;
+    return line + WalksText(entry);
 }
 
 // The attribute file of a map among the entries, by the numbers of its path.
@@ -96,7 +124,8 @@ struct FoundMap {
 } // namespace
 
 bool IsAttributeCount(const CacheEntry& entry, const nexum::assets::CacheCount& count) {
-    return count.name == convert::kCountAttributeBytesPerCell &&
+    return std::ranges::find(kAttributeCountNames, std::string_view(count.name)) !=
+               kAttributeCountNames.end() &&
            app::AttributeFileNumbersOf(entry.source).has_value();
 }
 
