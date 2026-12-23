@@ -1,7 +1,7 @@
 ---
 id: 0007
 titulo: O fim do M1, com as alturas, as tabelas, os áudios e 1 hora de fuzzing
-status: em-andamento
+status: concluida
 aprovada-em: 2026-12-20
 marco: M1
 ---

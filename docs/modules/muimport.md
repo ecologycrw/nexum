@@ -208,7 +208,7 @@ Em `Games/MuOnline/Tools/MuImport/Tests/`. Os testes que gravam arquivos criam a
   - `ModelFuzzTest.cpp` abre, lê, converte, grava e lê de novo cada modelo, que tem de voltar igual, e também exporta o glTF. `TgaTextureFuzzTest.cpp` e `JpegTextureFuzzTest.cpp` fazem o mesmo com as texturas (`TextureFuzzChecks.hpp`), e `HeightFuzzTest.cpp`, com as alturas, nos três modos;
   - `TableFuzzTest.cpp` confere quaisquer bytes nos 31 perfis, e `AudioFuzzTest.cpp` os identifica: cada um confere o que o cabeçalho da leitura promete.
 
-  As sementes ficam em `FuzzSeeds/Model` (34), `FuzzSeeds/TgaTexture` (21), `FuzzSeeds/JpegTexture` (26), `FuzzSeeds/Height` (11), `FuzzSeeds/Table` (36) e `FuzzSeeds/Audio` (53).
+  As sementes ficam em `FuzzSeeds/Model` (34), `FuzzSeeds/TgaTexture` (21), `FuzzSeeds/JpegTexture` (26), `FuzzSeeds/Height` (11), `FuzzSeeds/Table` (37) e `FuzzSeeds/Audio` (53).
 
 Os modelos e as texturas reais e as ferramentas da Khronos foram conferidos à mão, e os números estão no report da fatia 3.
 
