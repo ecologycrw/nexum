@@ -2,9 +2,11 @@ import unittest
 
 from support import TempRepositoryTest
 
-from nexum_checks import cpp_rules_check
+from nexum_checks import cpp_functions, cpp_rules_check
 
 ALLOCATION_COUNTER = "tests/architecture/frame_allocations"
+MODULE = "Engine/Core"
+COUNTED = 'std::string Counted(int count) {\n    return count == 1 ? "1 file" : Text(count) + " files";\n}\n'
 
 
 class CppRulesTests(TempRepositoryTest):
@@ -219,6 +221,116 @@ class CppRulesTests(TempRepositoryTest):
                      "tests/architecture/ATest.cpp", f"{ALLOCATION_COUNTER}/AllocationCounter.cpp"):
             with self.subTest(path=path):
                 self.assert_refused(self.findings_for("int a = 1; // NOLINT\n", path), "line 1: a NOLINT must name")
+
+
+class RepeatedFunctionTests(TempRepositoryTest):
+    def setUp(self) -> None:
+        super().setUp()
+        self.write(f"{MODULE}/CMakeLists.txt", "nexum_add_library(nexum_core SOURCES Private/A.cpp)\n")
+
+    def messages_of(self, *codes: str, folder: str = f"{MODULE}/Private") -> list[str]:
+        for name, code in zip("ABC", codes):
+            self.write(f"{folder}/{name}.cpp", code)
+        return [str(finding) for finding in cpp_rules_check.run(self.root)]
+
+    def refusal(self, name: str, *places: str, module: str = MODULE) -> str:
+        return (f"[cpp-rules] {module}: the function '{name}' has the same body in {len(places)} files: "
+                f"{', '.join(places)}; keep one function that the others call (docs/CONVENTIONS.md, P-0057)")
+
+    def refusal_in(self, folder: str, name: str, module: str = MODULE) -> str:
+        return self.refusal(name, *(f"{folder}/{file}.cpp:1" for file in "ABC"), module=module)
+
+    def test_two_copies_are_accepted(self) -> None:
+        """[0008-CA-02]"""
+        self.assertEqual(self.messages_of(COUNTED, COUNTED), [])
+
+    def test_the_third_copy_is_refused_with_the_function_and_the_files(self) -> None:
+        """[0008-CA-02]"""
+        self.assertEqual(self.messages_of(COUNTED, f"\n{COUNTED}", f"namespace a {{\n\n{COUNTED}}}\n"), [self.refusal(
+            "Counted", f"{MODULE}/Private/A.cpp:1", f"{MODULE}/Private/B.cpp:2", f"{MODULE}/Private/C.cpp:3")])
+
+    def test_spaces_and_comments_do_not_hide_a_copy(self) -> None:
+        """[0008-CA-02]"""
+        spaced = COUNTED.replace(" ? ", "\n        ?   ").replace("{\n", "{ // One or many.\n\n")
+        commented = COUNTED.replace("return", "/* the text } */ return")
+        self.assertEqual(self.messages_of(COUNTED, spaced, commented),
+                         [self.refusal_in(f"{MODULE}/Private", "Counted")])
+
+    def test_the_same_name_with_another_body_is_accepted(self) -> None:
+        """[0008-CA-02] A different text inside quotes is a different body too."""
+        for other in (COUNTED.replace("== 1", "== 2"), COUNTED.replace("1 file", "1  file")):
+            with self.subTest(other=other):
+                self.assertEqual(self.messages_of(COUNTED, COUNTED, other), [])
+
+    def test_the_same_body_with_another_name_is_accepted(self) -> None:
+        """[0008-CA-02]"""
+        self.assertEqual(self.messages_of(COUNTED, COUNTED, COUNTED.replace("Counted", "Files")), [])
+
+    def test_copies_in_one_file_count_once(self) -> None:
+        """[0008-CA-02]"""
+        self.assertEqual(self.messages_of(COUNTED, f"namespace a {{ {COUNTED} }} namespace b {{ {COUNTED} }}"), [])
+
+    def test_copies_in_the_tests_do_not_count(self) -> None:
+        """[0008-CA-02] Not even where the folder of the tests declares a program of its own."""
+        self.write(f"{MODULE}/Tests/CMakeLists.txt", "nexum_add_program(helper SOURCES A.cpp)\n")
+        self.assertEqual(self.messages_of(COUNTED, COUNTED, COUNTED, folder=f"{MODULE}/Tests"), [])
+
+    def test_each_module_counts_alone(self) -> None:
+        """[0008-CA-02] A program inside the folder of a library is a module of its own."""
+        app = f"{MODULE}/App"
+        self.write(f"{app}/CMakeLists.txt", "nexum_add_program(program SOURCES A.cpp)\n")
+        self.assertEqual(self.messages_of(COUNTED, COUNTED), [])
+        self.assertEqual(self.messages_of(COUNTED, COUNTED, folder=app), [])
+        self.assertEqual(self.messages_of(COUNTED, COUNTED, COUNTED, folder=app),
+                         [self.refusal_in(app, "Counted", module=app)])
+
+    def test_a_class_that_only_shows_its_own_member_is_no_copy(self) -> None:
+        """[0008-CA-02]"""
+        self.assertEqual(self.messages_of(*self.classes_with("return m_ticks;")), [])
+
+    def test_a_function_that_does_more_than_show_the_member_counts(self) -> None:
+        """[0008-CA-02]"""
+        for body in ("return m_ticks + 1;", "return ticks;", "Count(); return m_ticks;", "return m_clock.Ticks();"):
+            with self.subTest(body=body):
+                self.assertEqual(self.messages_of(*self.classes_with(body)),
+                                 [self.refusal_in(f"{MODULE}/Private", "Ticks")])
+
+    def classes_with(self, body: str) -> list[str]:
+        return [f"class {name} {{ public: int Ticks() const {{ {body} }} }};\n" for name in ("One", "Two", "Three")]
+
+
+class CppFunctionsTests(unittest.TestCase):
+    def test_each_form_of_definition_is_found_with_its_body(self) -> None:
+        """[0008-CA-02]"""
+        cases = (
+            ("template <typename T = int> [[nodiscard]] auto F(T a = {}) -> std::vector<int> { b(); }", "F",
+             "{ b ( ) ; }"),
+            ("Result<void> Reader::Read(int a) const noexcept { c; }", "Read", "{ c ; }"),
+            ("Reader::Reader(int a) : m_a{a}, m_b(a), m_c<int>{} { c; }", "Reader",
+             ": m_a { a } , m_b ( a ) , m_c < int > { } { c ; }"),
+            ("Reader::~Reader() { c; }", "~Reader", "{ c ; }"),
+            ("bool operator()(int a) const { c; }", "operator ( )", "{ c ; }"),
+            ("bool operator<(A a, A b) { c; }", "operator <", "{ c ; }"),
+            ("void F() { if (a) { b; } auto g = [] { c; }; }", "F", "{ if ( a ) { b ; } auto g = [ ] { c ; } ; }"),
+            ("#define X {\n#if A \\\n {\nvoid F() { b; }\n", "F", "{ b ; }"),
+            ("void F() { a('{', \"}\", R\"x(}\")x\", 1'000); }", "F",
+             "{ a ( '{' , \"}\" , R\"x(}\")x\" , 1'000 ) ; }"),
+        )
+        for code, name, body in cases:
+            with self.subTest(code=code):
+                self.assertEqual([(found.name, found.body) for found in cpp_functions.functions(code)], [(name, body)])
+
+    def test_what_is_not_a_definition_is_left_out(self) -> None:
+        """[0008-CA-02]"""
+        for code in ("void F();", "F() = default;", "int a{1};", "auto f = [](int a) { b; };",
+                     "enum class A { B, C };", "constexpr int kA[] = {1, 2};", "struct alignas(16) A { int a{1}; };"):
+            with self.subTest(code=code):
+                self.assertEqual(list(cpp_functions.functions(code)), [])
+
+    def test_the_declarations_after_each_one_are_still_read(self) -> None:
+        """[0008-CA-02]"""
+        code = "int a{1}; enum class E { A }; struct S : B<int> { int b{2}; void F() {} S() : b{1} {} } s; void G() {}"
+        self.assertEqual([found.name for found in cpp_functions.functions(code)], ["F", "S", "G"])
 
 
 if __name__ == "__main__":

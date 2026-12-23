@@ -96,7 +96,7 @@ O que um revisor sênior recusaria no Nexum, mesmo com o build e os testes verde
 
 - **Função longa:** uma função que faz várias etapas em sequência. Cada etapa vira uma função com nome.
 - **Classe com mais de uma responsabilidade:** se a descrição da classe precisa de "e também", ela se divide.
-- **Código repetido:** na terceira cópia, vira uma função só (ver a [regra de três](#regra-de-três)).
+- **Código repetido:** na terceira cópia, vira uma função só (ver a [regra de três](#regra-de-três)). A checagem `cpp-rules` recusa a terceira cópia com o mesmo nome e o mesmo corpo num módulo, fora dos testes ([P-0057](PROPOSALS.md)); a cópia escrita com outras palavras fica com o revisor.
 - **Comentário que diz outra coisa que o código:** um comentário diz só o que o código faz hoje. Quem muda um número, um tamanho ou um comportamento procura o valor antigo no repositório inteiro (código, comentários, testes e páginas) e corrige cada lugar antes do commit ([P-0052](PROPOSALS.md)).
 - **Tratamento de erro que esconde o problema:** um erro ignorado, ou um `catch` que engole o que não sabe tratar.
 - **Nome vago:** `Manager`, `Helper`, `Data`, `Info`, `Util`, `Handler`, `temp`. O nome diz o que a coisa é ou faz.
