@@ -9,32 +9,25 @@
 #include <doctest/doctest.h>
 
 #include "MuImport/Formats/Table/TableChecksum.hpp"
+#include "TableFiles.hpp"
 
 namespace {
 
 using muimport::formats::TableChecksum;
-
-// 0, 1, 2... as many bytes as asked, going around after 255.
-[[nodiscard]] std::vector<std::byte> Counting(std::size_t count) {
-    std::vector<std::byte> bytes;
-    for (std::size_t index = 0; index < count; ++index) {
-        bytes.push_back(static_cast<std::byte>(index % 256));
-    }
-    return bytes;
-}
+using muimport::tests::CountingBytes;
 
 TEST_CASE("[0007-CA-07] the checksum of the bytes 00 to 1F with the key 0x2BC1 is the one of the knowledge "
           "center") {
-    CHECK(TableChecksum(Counting(32), 0x2BC1) == 0x5FBB77C1U);
+    CHECK(TableChecksum(CountingBytes(32), 0x2BC1) == 0x5FBB77C1U);
 }
 
 TEST_CASE("[0007-CA-07] the checksum of the bytes 00 to 1F with the key 0x5A18 is the one of the knowledge "
           "center") {
-    CHECK(TableChecksum(Counting(32), 0x5A18) == 0x21ABEBAAU);
+    CHECK(TableChecksum(CountingBytes(32), 0x5A18) == 0x21ABEBAAU);
 }
 
 TEST_CASE("[0007-CA-07] the checksum leaves out the bytes after the last whole word") {
-    std::vector<std::byte> bytes = Counting(32);
+    std::vector<std::byte> bytes = CountingBytes(32);
     bytes.push_back(std::byte{0xFF});
     CHECK(TableChecksum(bytes, 0x2BC1) == 0x5FBB77C1U);
     bytes.push_back(std::byte{0xFF});
@@ -46,7 +39,7 @@ TEST_CASE("[0007-CA-07] the checksum of no byte is the key times 512") {
     CHECK(TableChecksum({}, 0x7F1D) == 0x00FE3A00U);
 
     // Fewer than 4 bytes make no word either.
-    const std::vector<std::byte> three = Counting(3);
+    const std::vector<std::byte> three = CountingBytes(3);
     CHECK(TableChecksum(three, 0x7F1D) == 0x00FE3A00U);
 }
 

@@ -14,6 +14,7 @@
 #include <string_view>
 #include <utility>
 
+#include "../ByteText.hpp"
 #include "MuImport/Formats/Audio/AudioIdentity.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Core/ByteReader.hpp"
@@ -55,10 +56,6 @@ constexpr std::uint16_t kExtensibleFormat = 0xFFFE;
 constexpr std::array<std::uint8_t, kSubformatSize> kPcmSubformat{
     0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71};
 
-[[nodiscard]] std::uint8_t ByteAt(std::span<const std::byte> bytes, std::size_t at) noexcept {
-    return std::to_integer<std::uint8_t>(bytes[at]);
-}
-
 // The integer at `at` of `bytes`, which hold it, the lowest byte first.
 template <typename Value>
 [[nodiscard]] Value IntegerAt(std::span<const std::byte> bytes, std::size_t at) {
@@ -83,16 +80,6 @@ template <typename Value>
     return at + name.size() <= file.size() && StartsName(file, at, name);
 }
 
-// "0x" and the 4 hexadecimal digits of a format, in capitals.
-[[nodiscard]] std::string FormatText(std::uint16_t format) {
-    constexpr std::string_view kDigits = "0123456789ABCDEF";
-    std::string text = "0x";
-    for (unsigned shift = 16; shift > 0; shift -= 4) {
-        text += kDigits[(static_cast<unsigned>(format) >> (shift - 4U)) & 0xFU];
-    }
-    return text;
-}
-
 // The usual text of a GUID kept as a subformat: its first three numbers, the lowest byte first, and then its
 // last 8 bytes, in small hexadecimal digits.
 [[nodiscard]] std::string GuidText(std::span<const std::byte> guid) {
@@ -110,10 +97,6 @@ template <typename Value>
         text += kDigits[value & 0xFU];
     }
     return text;
-}
-
-[[nodiscard]] std::string BytesText(std::uint64_t count) {
-    return std::to_string(count) + (count == 1 ? " byte" : " bytes");
 }
 
 // The chunk of a name that the search looks for, or "a chunk": the names of the other chunks are not written,
@@ -175,17 +158,17 @@ struct Search {
             return AudioKind::WavPcm;
         }
         identity.warnings.push_back("the subformat " + GuidText(subformat) + " of the format " +
-                                    FormatText(format) + " is not the one of PCM, " +
+                                    HexText(format, 4) + " is not the one of PCM, " +
                                     GuidText(std::as_bytes(std::span(kPcmSubformat))) +
                                     ", so the file is another WAV");
         return AudioKind::OtherWav;
     }
     identity.warnings.push_back(
-        "the format " + FormatText(format) +
+        "the format " + HexText(format, 4) +
         " is not one that the identification knows, so the file is another WAV: PCM is " +
-        FormatText(kPcmFormat) + ", or " + FormatText(kExtensibleFormat) +
-        " with the subformat of PCM, and ADPCM is " + FormatText(kMicrosoftAdpcmFormat) + " (Microsoft) or " +
-        FormatText(kImaAdpcmFormat) + " (IMA)");
+        HexText(kPcmFormat, 4) + ", or " + HexText(kExtensibleFormat, 4) +
+        " with the subformat of PCM, and ADPCM is " + HexText(kMicrosoftAdpcmFormat, 4) + " (Microsoft) or " +
+        HexText(kImaAdpcmFormat, 4) + " (IMA)");
     return AudioKind::OtherWav;
 }
 
@@ -208,7 +191,7 @@ struct Search {
     if (format == kExtensibleFormat && size < kExtensibleFormatSize) {
         identity.warnings.push_back("the header is cut: the chunk \"fmt \" from byte " + std::to_string(at) +
                                     " has " + BytesText(size) + ", and the subformat of the format " +
-                                    FormatText(format) + " needs " + std::to_string(kExtensibleFormatSize));
+                                    HexText(format, 4) + " needs " + std::to_string(kExtensibleFormatSize));
         return false;
     }
     identity.kind = KindOf(chunk, format, identity);

@@ -35,6 +35,8 @@ App               as opções, a instalação, os nomes do cache, o hash das pas
 
 `Formats` e `Output` não se conhecem: só o `Convert` e o `App` juntam os dois.
 
+Os ajudantes comuns das leituras ficam num cabeçalho privado, o `Private/Formats/ByteText.hpp`: o byte numa posição, o texto de uma quantidade de bytes e o texto em hexadecimal. Uma leitura nova usa os dele, em vez de escrever os seus.
+
 ## Conceitos
 
 ### Os comandos

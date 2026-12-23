@@ -13,6 +13,7 @@
 #include <string_view>
 #include <utility>
 
+#include "../ByteText.hpp"
 #include "MuImport/Formats/Audio/AudioIdentity.hpp"
 
 namespace muimport::formats {
@@ -46,10 +47,6 @@ struct Packet {
     std::size_t size = 0;
 };
 
-[[nodiscard]] unsigned ByteAt(std::span<const std::byte> bytes, std::size_t at) noexcept {
-    return std::to_integer<unsigned>(bytes[at]);
-}
-
 [[nodiscard]] std::uint32_t U32At(std::span<const std::byte> bytes, std::size_t at) noexcept {
     std::uint32_t value = 0;
     for (std::size_t place = 0; place < 4; ++place) {
@@ -70,19 +67,6 @@ struct Packet {
     return true;
 }
 
-[[nodiscard]] std::string BytesText(std::uint64_t count) {
-    return std::to_string(count) + (count == 1 ? " byte" : " bytes");
-}
-
-// "0x" and the 2 hexadecimal digits of a byte, in capitals.
-[[nodiscard]] std::string ByteText(unsigned value) {
-    constexpr std::string_view kDigits = "0123456789ABCDEF";
-    std::string text = "0x";
-    text += kDigits[(value >> 4U) & 0xFU];
-    text += kDigits[value & 0xFU];
-    return text;
-}
-
 // Finds the first packet of the first page, whose header starts the file. Gives the warning that ends the
 // reading, or nothing, with the packet in `packet`.
 [[nodiscard]] std::optional<std::string> FindFirstPacket(std::span<const std::byte> file, Packet& packet) {
@@ -96,8 +80,8 @@ struct Packet {
                " of the first page is not 0, the one of the Ogg of RFC 3533, so the file is another Ogg";
     }
     if (const unsigned flags = ByteAt(file, kFlagsAt); (flags & kStartFlag) == 0) {
-        return "the first page does not start a stream: its flags " + ByteText(flags) + " do not have " +
-               ByteText(kStartFlag) + ", so the file is another Ogg";
+        return "the first page does not start a stream: its flags " + HexText(flags, 2) + " do not have " +
+               HexText(kStartFlag, 2) + ", so the file is another Ogg";
     }
     const std::size_t segments = ByteAt(file, kSegmentCountAt);
     packet.at = kPageHeaderSize + segments;
@@ -144,7 +128,7 @@ struct Packet {
                " of the identification of the Vorbis is not 0, the one of Vorbis I, so the file is another "
                "Ogg";
     }
-    vorbis.channels = static_cast<std::uint16_t>(ByteAt(fields, kVorbisChannelsAt));
+    vorbis.channels = ByteAt(fields, kVorbisChannelsAt);
     vorbis.sampleRate = U32At(fields, kVorbisSampleRateAt);
     if (vorbis.channels == 0) {
         return std::string("the identification of the Vorbis has 0 channels, so the file is another Ogg");

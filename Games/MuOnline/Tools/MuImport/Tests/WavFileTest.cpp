@@ -19,6 +19,7 @@
 #include "AudioFiles.hpp"
 #include "MuImport/Formats/Audio/AudioIdentity.hpp"
 #include "MuImport/Formats/Audio/WavFile.hpp"
+#include "TableFiles.hpp"
 
 namespace {
 
@@ -28,6 +29,7 @@ using muimport::formats::AudioIdentity;
 using muimport::formats::AudioKind;
 using muimport::formats::IdentifyWav;
 using muimport::formats::WavFormat;
+using muimport::tests::Lines;
 using muimport::tests::audio::AppendBytes;
 using muimport::tests::audio::AppendU16;
 using muimport::tests::audio::Bytes;
@@ -53,16 +55,6 @@ constexpr Guid kFloatSubformat{0x03, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00,
     std::optional<AudioIdentity> identity = IdentifyWav(file);
     REQUIRE(identity.has_value());
     return std::move(*identity);
-}
-
-// The warnings of an identification, one per line, so a failure shows them.
-[[nodiscard]] std::string Lines(const std::vector<std::string>& warnings) {
-    std::string lines;
-    for (const std::string& warning : warnings) {
-        lines += warning;
-        lines += '\n';
-    }
-    return lines;
 }
 
 [[nodiscard]] std::string Expected(std::initializer_list<std::string_view> warnings) {

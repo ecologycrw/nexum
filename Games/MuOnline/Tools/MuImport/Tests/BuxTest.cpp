@@ -10,25 +10,18 @@
 #include <doctest/doctest.h>
 
 #include "MuImport/Formats/Table/Bux.hpp"
+#include "TableFiles.hpp"
 
 namespace {
 
 using muimport::formats::ApplyBuxContinuous;
 using muimport::formats::ApplyBuxPerRecord;
+using muimport::tests::CountingBytes;
 
 [[nodiscard]] std::vector<std::byte> Make(std::initializer_list<std::uint8_t> values) {
     std::vector<std::byte> bytes;
     for (const std::uint8_t value : values) {
         bytes.push_back(std::byte{value});
-    }
-    return bytes;
-}
-
-// 0, 1, 2... as many bytes as asked, going around after 255.
-[[nodiscard]] std::vector<std::byte> Counting(std::size_t count) {
-    std::vector<std::byte> bytes;
-    for (std::size_t index = 0; index < count; ++index) {
-        bytes.push_back(static_cast<std::byte>(index % 256));
     }
     return bytes;
 }
@@ -55,7 +48,7 @@ TEST_CASE("[0007-CA-07] the BUX of two records gives the vector of the knowledge
 
 // The two next cases serve CA-07: they check what the spec of the knowledge center says of the two ways.
 TEST_CASE("the BUX per record and the continuous one agree only for records of a multiple of 3") {
-    const std::vector<std::byte> plain = Counting(36);
+    const std::vector<std::byte> plain = CountingBytes(36);
     std::vector<std::byte> continuous = plain;
     ApplyBuxContinuous(continuous);
 
@@ -74,7 +67,7 @@ TEST_CASE("the BUX per record and the continuous one agree only for records of a
 }
 
 TEST_CASE("the BUX gives back what it encrypted, in both ways") {
-    const std::vector<std::byte> plain = Counting(600);
+    const std::vector<std::byte> plain = CountingBytes(600);
 
     std::vector<std::byte> continuous = plain;
     ApplyBuxContinuous(continuous);
