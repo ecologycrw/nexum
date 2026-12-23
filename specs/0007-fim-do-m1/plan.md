@@ -36,6 +36,7 @@ Depois, o `/revisar`, o `/fechar` (o PR continua em rascunho, P-0049), o seu tes
 | `.github/workflows` (trava) | o fluxo novo `fuzz-hour.yml` (decisão 4, opção A) |
 | `tests/support` | o backend esperado, lido do ambiente, para a segunda rodada da P-0051 |
 | `nexum_render_allocation_tests`, `nexum_authoring_allocation_tests`, `muonline_frame_allocation_tests` | a segunda rodada no Windows e o caso que confere o backend |
+| `nexum_authoring` | a `CheckDocking`, a conferência do encaixe das janelas antes do ImGui, que a hora de fuzzing pediu (T26) |
 | `nexum_assets` | `HeightField.hpp` (a grade de alturas) e os dois valores novos de `CacheIndex.hpp` |
 | `nexum_assets_tests`, `nexum_assets_allocation_tests` | os testes da grade e do índice |
 | `nexum_assets_height_field` (novo) | o alvo de fuzzing da grade |
@@ -100,11 +101,11 @@ A fonte é a spec das tabelas da central ("Visão geral", "Formatos antigos", "L
 | pet | `Local/pet.bmd` | 12 + N × (16 + 8 × A) + 4 | cabeçalho em claro; registros por registro | `0x7F1D`; do byte 12 até os 4 finais | A e N do cabeçalho, não negativos |
 | NPCDialogue | `Local/NPCDialogue.bmd` | 5.104 (58 × 88) | por registro | não tem | |
 | QuestProgress | `Local/QuestProgress.bmd` | 37.515 (915 × 41) | por registro | não tem | |
-| QuestWords | `Local/<L>/QuestWords_<L>.bmd` | variável | cada cabeçalho de 6 bytes e cada texto desde a posição 0 | não tem | cada tamanho de 0 a 1.024 e dentro do arquivo; um cabeçalho cortado no fim é aviso; a quantidade de textos |
+| QuestWords | `Local/<L>/QuestWords_<L>.bmd` | variável | cada cabeçalho de 6 bytes e cada texto desde a posição 0 | não tem | cada tamanho de 0 a 1.024 e dentro do arquivo; um cabeçalho cortado no fim é aviso, e um arquivo sem nenhum texto também; a quantidade de textos |
 | Quest | `Local/<L>/Quest_<L>.bmd` | 148.800 (200 × 744) | por registro | não tem | |
 | Skill | `Local/<L>/Skill_<L>.bmd` | 57.204 (650 × 88 + 4) ou 70.204 (650 × 108 + 4) | por registro | `0x5A18`; tudo menos os 4 finais | o tamanho do registro, pelo tamanho do arquivo |
 | SocketItem | `Local/<L>/SocketItem_<L>.bmd` | 15.600 | por registro | não tem | |
-| movereq | `Local/<L>/movereq_<L>.bmd` | 4.204 (4 + 50 × 84), com qualquer n | contagem em claro; registros por registro | não tem | n, de 0 a 50: quantos dos 50 lugares valem |
+| movereq | `Local/<L>/movereq_<L>.bmd` | 4.204 (4 + 50 × 84), com qualquer n | contagem em claro; registros por registro | não tem | n, de 0 a 50: quantos dos 50 lugares valem; o 0 é aviso |
 | JewelOfHarmonyOption | `Local/<L>/JewelOfHarmonyOption_<L>.bmd` | 5.400 | contínua (igual à por registro) | não tem | |
 | Slide | `Local/<L>/Slide_<L>.bmd` | 41.008 | contínua | não tem | |
 | MasterSkillTreeData | `Local/MasterSkillTreeData.bmd` | 12.292 | por registro | `0x2BC1`; os 12.288 primeiros | |
@@ -116,7 +117,7 @@ A fonte é a spec das tabelas da central ("Visão geral", "Formatos antigos", "L
 | BuffEffect (antigo) | `Local/<L>/BuffEffect_<L>.bmd` | 4 + N × 158 + 4 | N em claro; registros por registro | `0xE2F1`; do byte 4 até os 4 finais | N |
 | Dialog (antigo) | `Local/<L>/Dialog_<L>.bmd` | 204.800 | por registro | não tem | |
 | Text (antigo) | `Local/<L>/Text_<L>.bmd` | `47 54`, N e N textos, até o fim | só nos textos | não tem | a marca, N e cada tamanho dentro do arquivo, sem sobra |
-| ServerList (antigo) | `Local/ServerList.bmd` | grupos de 53 bytes e uma descrição, até o fim | cada parte desde a posição 0 | não tem | o tamanho de cada descrição (o `i16` no byte 51 do grupo decifrado) dentro do arquivo, sem sobra |
+| ServerList (antigo) | `Local/ServerList.bmd` | grupos de 53 bytes e uma descrição, até o fim | cada parte desde a posição 0 | não tem | o tamanho de cada descrição (o `i16` no byte 51 do grupo decifrado) dentro do arquivo, sem sobra; um arquivo sem nenhum grupo é aviso |
 | MonsterSkill (antigo) | `Local/MonsterSkill.bmd` | 4 + N × 48 | N em claro; registros por registro | não tem | N, não negativo |
 | ItemTooltip (antigo) | `Local/<L>/ItemTooltip_<L>.bmd` | 1.015.812 | não lida | `0xE2F1`; tudo menos os 4 finais | |
 | ItemTooltipText (antigo) | `Local/<L>/ItemTooltipText_<L>.bmd` | 133.124 | não lida | `0xE2F1`; tudo menos os 4 finais | |
@@ -254,7 +255,7 @@ Exemplos esperados, calculados só com a descrição, num roteiro próprio fora 
 | Entradas e saídas | cada arquivo, achado pelo caminho; o perfil dele e as diferenças | spec das tabelas, "Visão geral", "Formatos antigos"; achado, 2.1, 2.3 e A.4 |
 | Ordem dos passos | o tamanho, o cabeçalho e as quantidades em 64 bits antes da memória, o checksum sobre os bytes cifrados | "Leitura passo a passo" |
 | Tempos | não se aplica | — |
-| Limites e casos de erro | o tamanho de cada perfil; as quantidades do `Mix` até 1.000; a contagem do `movereq` de 0 a 50; os tamanhos do `QuestWords` de 0 a 1.024; o checksum como falha (aqui, aviso, decisão 3); o `Filter` só com aviso; mais rígido que o original | "Visão geral", "Estrutura", "Leitura passo a passo", "Para uma engine moderna" |
+| Limites e casos de erro | o tamanho de cada perfil; as quantidades do `Mix` até 1.000; a contagem do `movereq` de 0 a 50, com aviso no 0; os tamanhos do `QuestWords` de 0 a 1.024; o checksum como falha (aqui, aviso, decisão 3); o `Filter` só com aviso; mais rígido que o original | "Visão geral", "Estrutura", "Leitura passo a passo", "Para uma engine moderna" |
 | Números | o quadro dos perfis acima; a chave `FC CF AB` da BUX; o algoritmo do checksum em `uint32` | "Visão geral", "Criptografia e ofuscação" |
 | Camada (INV-03) | tudo no `muimport` (`Games/MuOnline/Tools`): os perfis, a BUX e o checksum são do MU; o índice, neutro, só guarda a entrada | este plano |
 
@@ -306,6 +307,7 @@ Perguntas abertas para a central: nenhuma
 | Os áudios da instalação | cada pedaço e cada etiqueta contra os bytes que restam; no máximo 1.000 pedaços e 64 KiB de busca do primeiro quadro; nada vai para uma biblioteca | `muimport_audio` |
 | A grade de alturas do cache (`.nxheight`) | `ParseHeightField`: a marca, as versões, as colunas e as linhas de 1 a 4.096, o tamanho exato e os números finitos | `nexum_assets_height_field` |
 | O índice do cache, com os valores novos | `ParseCacheIndex`, com sementes novas para a situação "conferido" e o resultado "altura" | `nexum_assets_cache_index` |
+| A arrumação das janelas, salva no computador do dev e lida pelo ImGui (T26) | o tamanho, o UTF-8, a primeira linha e a soma da última, como antes, e agora o encaixe, nó por nó (`CheckDocking`), antes de o ImGui ler qualquer coisa | `nexum_authoring_layout` |
 | As variáveis `NEXUM_REAL_DATA` e `NEXUM_EXPECTED_GPU_BACKEND`, só nos testes | lidas pelo `EnvironmentPath` do Platform, que recusa o valor vazio | não se aplica |
 
 ## Testes
