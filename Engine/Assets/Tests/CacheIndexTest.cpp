@@ -962,15 +962,16 @@ TEST_CASE("[0007-CA-04] the result kind 3 is a height field, in the byte of the 
 TEST_CASE("[0007-CA-04] a checked entry and a height field keep their counts and messages on the way back") {
     CacheIndex index;
     index.conversionVersion = 2;
-    CacheEntry table = Entry("data/gate", 7'168, CacheOutcome::Checked);
-    table.sourceHash = Sha256Of("abc");
-    table.counts = {CacheCount{.name = "checksum", .value = 0xFFFF'FFFFU},
-                    CacheCount{.name = "records", .value = 512}};
-    table.messages = {"the size differs from the profile"};
-    CacheEntry height = WithResult(Entry("maps/1/heights", 66'620, CacheOutcome::Converted),
-                                   CacheResultKind::HeightField, "heights/maps/1/heights.nxheight", 262'196);
-    height.counts = {CacheCount{.name = "bits", .value = 8}};
-    index.entries = {table, height};
+    CacheEntry checked = Entry("data/one", 1'000, CacheOutcome::Checked);
+    checked.sourceHash = Sha256Of("abc");
+    checked.counts = {CacheCount{.name = "count a", .value = 0xFFFF'FFFFU},
+                      CacheCount{.name = "count b", .value = 10}};
+    checked.messages = {"a message of the check"};
+    // A grid of 3 x 2 has 52 + 3 x 2 x 4 bytes.
+    CacheEntry height = WithResult(Entry("data/two", 200, CacheOutcome::Converted),
+                                   CacheResultKind::HeightField, "heights/two.nxheight", 76);
+    height.counts = {CacheCount{.name = "count c", .value = 6}};
+    index.entries = {checked, height};
     CheckWayBack(index);
 }
 
