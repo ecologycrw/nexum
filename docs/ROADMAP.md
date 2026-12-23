@@ -30,7 +30,7 @@
 
 ## Agora
 
-Nenhuma fatia em andamento. A próxima é a fatia 8, o mapa em 2D, que começa pelo `/planejar`.
+- **Fatia 8, o mapa em 2D** (M2, parte 2): [spec](../specs/0008-mapa-em-2d/spec.md), aprovada em 2026-12-23. O `muimport` lê os atributos dos mapas da instalação e os converte para o cache, num formato novo da engine, a grade de células (ADR 0054, a escrever), e o `MuClient --authoring --map` mostra o mapa visto de cima, com os atributos de cada célula, o personagem e os objetos em volta, ao vivo ou numa gravação. Ela começa pela [P-0055](PROPOSALS.md) e por três checagens: a [P-0057](PROPOSALS.md), a [P-0056](PROPOSALS.md) e a vigia das áreas de cada módulo ([P-0037](PROPOSALS.md), ADR 0053, a escrever).
 
 ## Próximas
 
@@ -40,7 +40,7 @@ A ordem segue o [ADR 0032](adr/0032-rede-antes-do-importador.md): a rede do M2 v
 
 A parte 1 do M2 está feita, com a fatia 1 (a rede até o mundo) e a fatia 2 (a gravação `.mucap` e o replay). O M1 está fechado, com as fatias 3 (o importador de modelos e texturas), 4 (o visualizador), 5 (o ImGui e a casca das ferramentas de autoria), 6 (as classes e os 20 monstros) e 7 (as alturas, as tabelas, os áudios e a hora de fuzzing).
 
-Agora vem a parte 2 do M2, em duas fatias, pela escolha do dono na retrospectiva da fatia 7:
+Agora está em andamento a parte 2 do M2, em duas fatias, pela escolha do dono na retrospectiva da fatia 7:
 
 - **a fatia 8, o mapa em 2D:** o `muimport` ganha o leitor do `.att`, com fuzzing, e o modo de autoria mostra o mapa visto de cima, com os atributos de cada célula, o personagem e os objetos em volta. Ela traz também o código repetido das leituras do `muimport` juntado ([P-0055](PROPOSALS.md)) e duas checagens novas ([P-0056](PROPOSALS.md) e [P-0057](PROPOSALS.md));
 - **a fatia 9, o andar:** o clique para andar, com o A\* do kit, os 30 minutos andando sem queda e a hora de fuzzing, que fecham o marco.
