@@ -40,4 +40,4 @@ Achados do revisor e o que foi feito com cada um, uma linha por achado. Preenchi
 
 Contexto que a próxima sessão precisa saber e que não está em outro lugar. Quando o assunto já está numa página de módulo, no guia do dev, num ADR ou no plano, a nota é só o link. O `/fechar` tira as notas que a documentação viva passou a cobrir.
 
-Os desvios do plano e as travas alteradas não ficam aqui: vão direto para o report.
+Os desvios do plano e as travas alteradas não ficam aqui. Um desvio entra no quadro do plano e no corpo do commit da própria tarefa (P-0058), e os dois vão para o report no `/fechar`.

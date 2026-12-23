@@ -12,7 +12,6 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: alta | média | baixa
 - Status: aberta
 ```
-- Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta até o ponto de decisão.
 
 ## Abertas
 
@@ -28,6 +27,8 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 3 (2026-12-05): continua aberta até o ponto de decisão.
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta até o ponto de decisão.
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta até o ponto de decisão.
+- Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta até o ponto de decisão.
+- Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta até o ponto de decisão.
 
 ### P-0008: a prova visual do M3 com as placas de vídeo por software da CI
 - Origem: feedback do dono, depois da revisão da fatia 0 (a pergunta sobre placa de vídeo nas máquinas do GitHub)
@@ -49,6 +50,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 - Na fatia 6, as duas cenas novas do boneco, a da casca em 1280 × 768 (T27) e a das peças (T22), passaram nos 3 sistemas da CI com a mesma tolerância de até 5 pixels, sem falha nova da placa por software. Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
+- Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): a fatia 7 não mudou nenhuma cena de prova, e a proposta continua aberta até o planejamento do M3.
 
 ### P-0009: as opções para a CI ter uma placa de vídeo de verdade
 - Origem: feedback do dono, na mesma conversa da P-0008
@@ -68,6 +70,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta, para rever junto com a P-0008.
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta, para rever junto com a P-0008.
 - Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta, para rever junto com a P-0008.
+- Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para rever junto com a P-0008.
 
 ### P-0028: a queda intermitente do teste do replay sem memória no Windows da CI
 - Origem: checagem (a CI do PR #17, na fatia 3, execução 47188494824, commit `237ccf2`), durante o aviso automático da CI
@@ -96,6 +99,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Na consolidação de 2026-12-11: a "Prioridade sugerida" ainda cita o `/fechar` da fatia 3, que já passou. Vale o que a retrospectiva da fatia 3 decidiu: se a queda voltar, ela é investigada antes da tarefa seguinte, a partir do passo 1 do plano.
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: a queda não voltou. Nenhum job do Windows falhou nas 39 rodadas da CI da fatia 5; as que ficaram vermelhas foram o Linux e o macOS. Continua aberta.
 - Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: a queda não voltou. O job `release (windows)` não falhou em nenhuma das 40 rodadas da CI da fatia 6; a única falha de um job do Windows foi o teste de memória do visualizador na T26 (`621226e`), outra causa, corrigida no `a2fe83f`. Continua aberta.
+- Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): a queda não voltou. Nenhum job do Windows falhou nas 38 rodadas da CI da fatia 7, contada a última tentativa de cada uma: as 7 vermelhas foram jobs do macOS que o GitHub cancelou por falta de máquina, e outras 7 foram canceladas. Continua aberta.
 
 ### P-0029: os nomes dos modelos em UTF-8, convertidos de CP949, no `muimport`
 - Origem: fatia 3, T27 (2026-12-04), decisão do dono depois da resposta da central
@@ -108,6 +112,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Decidida no `/planejar` da fatia 5 (2026-12-12), a primeira que mostra os nomes dos ossos (no Inspetor), com o dono aprovando a spec ("Sim, aprovo", decisão 6): a conversão não entra, e os nomes continuam com `%XX`. Converter pediria uma tabela do coreano, refazer o cache inteiro e uma fonte de letras com o alfabeto coreano no ImGui. Continua aberta, para rever no M7, junto com o [TD-0013](TECH_DEBT.md) e a P-0017, que também tratam de textos fora do ASCII.
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta, para rever no M7.
 - Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta, para rever no M7.
+- Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para rever no M7.
 
 ### P-0030: o pacote de assets que o dev entrega com o jogo, montado pelo VFS
 - Origem: feedback do dono, em 2026-12-05, depois da T29 da fatia 3
@@ -125,6 +130,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta só com o pacote, com o destino no ponto de decisão depois do M7.
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta só com o pacote, com o destino no ponto de decisão depois do M7.
 - Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta só com o pacote, com o destino no ponto de decisão depois do M7.
+- Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta só com o pacote, com o destino no ponto de decisão depois do M7.
 
 ### P-0037: as áreas dentro dos módulos de um alvo só (o Kit e cada jogo), agrupadas e com as fronteiras vigiadas
 - Origem: feedback do dono, em 2026-12-11, na fatia 4, depois da T30, numa conversa sobre a organização das pastas
@@ -141,6 +147,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta. O `/planejar` da próxima fatia que criar uma área nova no módulo MU decide.
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta. A fatia 5 não criou área nova (os painéis ficaram em `Mu/Viewer`), e o `/planejar` da próxima que criar uma decide.
 - Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta. A fatia 6 não criou área nova no módulo MU, e o `/planejar` da próxima fatia que criar uma, no módulo MU ou no Kit, decide.
+- Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): a fatia 7 não criou área nova no módulo MU nem no Kit. A fatia 8, com a grade do mapa, deve criar a primeira área do Kit, e a spec dela decide.
 
 ### P-0038: a carga de modelos num alvo próprio, para os formatos não dependerem da placa de vídeo
 - Origem: revisão da fatia 4 (achado M-3 do revisor), em 2026-12-11
@@ -151,6 +158,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 4 (2026-12-11), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
+- Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta até o planejamento do M3.
 
 ### P-0053: o visualizador mais leve antes do M4: o estado que toca numa classe própria e um ajudante para os textos
 - Origem: revisão da fatia 6 (achados 7 e 8 do revisor), em 2026-12-20, levada à retrospectiva da fatia 6
@@ -159,6 +167,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (decidir no `/planejar` da próxima fatia que mexer no visualizador, e no máximo antes do M4)
 - Status: aberta
 - Registrada na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para o `/planejar` da próxima fatia que mexer no visualizador, e no máximo antes do M4.
+- Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): a fatia 7 não mexeu no visualizador. Continua aberta, para o `/planejar` da próxima fatia que mexer nele, e no máximo antes do M4.
 
 ### P-0054: as proporções da arrumação padrão escolhidas pela ferramenta, e não pela casca
 - Origem: revisão da fatia 6 (achado 4 do revisor, a outra metade), em 2026-12-20, levada à retrospectiva da fatia 6
@@ -167,6 +176,62 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa (decidir no `/planejar` da primeira fatia com uma ferramenta que peça outra arrumação, provavelmente a visão 2D de depuração da parte 2 do M2)
 - Status: aberta
 - Registrada na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para o `/planejar` da primeira fatia com uma ferramenta que peça outra arrumação.
+- Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): a visão do mapa em 2D da fatia 8 é a primeira ferramenta que pode pedir outra arrumação, e a spec dela decide.
+
+## Processadas
+
+### P-0059: os documentos não copiam contagens, e um tempo prometido vem da última medição
+- Origem: escada de erros, na retrospectiva da fatia 7 (o erro voltou com as regras valendo)
+- Tipo: regra
+- Evidência: números errados ou velhos nos documentos, de novo:
+  - na fatia 3, dois números escritos de memória, o que deu a P-0032 (o número copiado da saída do comando);
+  - na fatia 6 (achado 6), o tamanho antigo de uma cena num comentário, o que deu a P-0052 (quem muda um número procura o valor antigo);
+  - na fatia 7, a revisão acrescentou uma semente das tabelas, e a página do [muimport](modules/muimport.md) continuou com 36, em vez de 37, até o fechamento. E a spec prometeu "segundos" para a segunda importação, quando a fatia 3 já tinha medido 2 min 6 s; são cerca de 4 minutos.
+  - **A proposta:** uma página viva não copia uma contagem que muda com o código e que uma pasta ou um comando já diz, como quantas sementes ou quantos testes existem: ela aponta para o lugar. Um tempo ou um tamanho prometido, numa spec ou num passo a passo, vem da última medição, com o link, ou diz que é uma estimativa.
+- Prioridade sugerida: baixa
+- Status: aceita na retrospectiva da fatia 7 (2026-12-23), com o dono escolhendo "Aceitar as quatro (Recomendado)", e aplicada nela.
+- Destino: a seção "Documentação" da [CONVENTIONS](CONVENTIONS.md#documentação). As contagens das sementes saíram das páginas do [Assets](modules/assets.md) e do [muimport](modules/muimport.md), as únicas que as tinham.
+
+### P-0058: o plano em dia no mesmo commit da tarefa que sai dele
+- Origem: escada de erros, na retrospectiva da fatia 7 (segunda ocorrência)
+- Tipo: skill (trava `.claude/skills/`)
+- Evidência: duas vezes, uma tarefa mexeu em algo que o plano não citava, e só a revisão viu que faltava registrar:
+  - na fatia 6 (achado 5), as dependências novas do `Mu/Characters`, a opção `--parts` e a mudança num modelo ficaram fora das notas;
+  - na fatia 7 (achado M-4), a T26 pôs uma conferência nova no `Engine/Authoring`, um módulo que o plano não citava, e as tabelas dos dados de fora e dos alvos só ganharam a linha na revisão.
+
+  O modelo do `tasks.md` dizia que os desvios vão direto para o report, que só nasce no `/fechar`, e nenhum passo da tarefa mandava comparar a mudança com o plano.
+  - **A proposta:** antes do commit, a tarefa compara os arquivos que mudou com o `plan.md`. Um módulo, uma dependência, um dado de fora ou um alvo de fuzzing que ele não cita ganha a linha no quadro certo, com o número da tarefa, no mesmo commit, e o motivo vai no corpo do commit. Uma mudança que pede a aprovação do dono continua parando para perguntar.
+- Prioridade sugerida: média
+- Status: aceita na retrospectiva da fatia 7 (2026-12-23), com o dono escolhendo "Aceitar as quatro (Recomendado)", e aplicada nela.
+- Destino: o passo 2.7 do `/implementar` e o modelo do `tasks.md` (`templates/tasks.md`).
+
+### P-0057: a terceira cópia de uma função recusada por uma checagem
+- Origem: escada de erros, na retrospectiva da fatia 7 (o erro voltou com a regra valendo)
+- Tipo: trava (`scripts/checks/`)
+- Evidência: a [regra de três](CONVENTIONS.md#regra-de-três) e a "Régua de qualidade" já pedem uma função só na terceira cópia, e três revisões acharam cópias:
+  - na fatia 2 (achado M7), o plural em três lugares e o `CountOf` em dois;
+  - na fatia 6 (achado 8), o "um / vários" em três lugares do visualizador, parte da P-0053;
+  - na fatia 7 (achado M-1), o `BytesText` e o `ByteAt` com 5 cópias cada, a P-0055. Cada tarefa roda numa sessão nova, que não vê o ajudante escrito pela anterior.
+
+  Medido em 2026-12-23, com um roteiro que compara o nome e o corpo de cada função fora dos testes: em três ou mais arquivos do mesmo módulo, só o `BytesText` (5 cópias) e o `Counted` (3), os dois no `muimport`. A checagem quase não teria alarme falso. Ela não vê as cópias escritas com palavras diferentes, como parte das do `ByteAt`: essas continuam com o revisor.
+  - **A proposta:** a checagem `cpp-rules` recusa uma função com o mesmo nome e o mesmo corpo em três ou mais arquivos de um módulo, fora dos testes, e diz quais são.
+- Prioridade sugerida: média
+- Status: aceita na retrospectiva da fatia 7 (2026-12-23), com o dono escolhendo "Aceitar as quatro (Recomendado)", para a fatia 8.
+- Destino: uma tarefa da fatia 8, junto com a P-0055 ou depois dela, que tira as cópias de hoje. A trava volta ao dono na spec da fatia 8.
+
+### P-0056: os números do jogo procurados na Engine e no Kit, também nos testes
+- Origem: escada de erros, na retrospectiva da fatia 7 (o erro voltou com as regras valendo)
+- Tipo: trava (`scripts/checks/`)
+- Evidência: pela terceira vez, só a revisão viu o MU perto demais da Engine (INV-03):
+  - na fatia 3, a `terms` contornada com números em binário, o que deu a P-0031;
+  - na fatia 4 (achado I-1), quatro números do original no `Engine/Animation`, o que deu a P-0041 (a camada de cada regra no plano);
+  - na fatia 7 (achado M-3), um teste do `Engine/Assets` com o tamanho e a contagem de uma tabela do jogo e o tamanho do arquivo das alturas. A `terms` procura nomes, e não vê números.
+
+  Medido em 2026-12-23, com um roteiro que procura na Engine e no Kit os números de 1.000 para cima que também aparecem em `Games/`, sem as potências de dois, os vizinhos delas e os números redondos. No arquivo de antes da correção, ele acha o 7.168, o 66.620 e o 262.196, os três do achado. Hoje, só o 262.196 do `HeightFieldTest.cpp`, que é o tamanho de uma grade de 256 × 256 no formato da própria engine. O limite: ele não vê números pequenos nem frações, como os da fatia 4, que continuam com o plano (P-0041) e com o revisor.
+  - **A proposta:** a checagem `terms` recusa, na Engine e no Kit, também nos testes, um número desses que também aparece no código do jogo, com a lista de exceções que ela já tem, cada uma com o motivo.
+- Prioridade sugerida: média
+- Status: aceita na retrospectiva da fatia 7 (2026-12-23), com o dono escolhendo "Aceitar as quatro (Recomendado)", para a fatia 8.
+- Destino: uma tarefa da fatia 8, que traz a primeira área do Kit. A trava volta ao dono na spec da fatia 8.
 
 ### P-0055: os ajudantes repetidos das leituras do `muimport`, e o relatório em partes
 - Origem: revisão da fatia 7 (achados M-1 e M-2 do revisor), em 2026-12-23
@@ -176,9 +241,8 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   - **o `Report/ImportReport.cpp`** passou de 304 para 821 linhas, com os modelos, as alturas, as tabelas e os áudios num arquivo só, e a `AddTables` faz várias etapas em sequência.
   - **A proposta:** um cabeçalho privado de `Formats` com os ajudantes, os testes das tabelas pelo `TableFiles.hpp`, um arquivo por parte do relatório e uma função por etapa na `AddTables`. Os textos do relatório já estão fixados byte a byte nos testes, então a divisão não muda nada do que o dono vê. Os alvos de fuzzing das leituras que mudarem rodam a hora de novo.
 - Prioridade sugerida: média (a próxima fatia que mexer nas leituras do `muimport`, provavelmente a do `.att`, na parte 2 do M2, antes de a leitura nova copiar o padrão)
-- Status: aberta
-
-## Processadas
+- Status: aceita na retrospectiva da fatia 7 (2026-12-23), com o dono escolhendo "Aceito (Recomendado)", para a fatia 8.
+- Destino: uma tarefa da fatia 8, antes da leitura nova do `.att`, para ela não copiar os ajudantes mais uma vez. Os alvos de fuzzing das leituras que mudarem rodam a hora de novo.
 
 ### P-0052: um comentário diz só o que o código faz, e quem muda um número procura o valor antigo
 - Origem: escada de erros, na retrospectiva da fatia 6 (segunda ocorrência)

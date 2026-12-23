@@ -37,10 +37,11 @@ _CHECK_TESTS = ("scripts", "checks", "tests")
 _ADR_FILE = re.compile(r"^(?P<number>\d{4})-[a-z0-9]+(?:-[a-z0-9]+)*\.md$")
 _DEBT_DESTINATION = re.compile(r"^(fatia (\d+|de [\w ]+|da [\w ]+|do [\w ]+)|M\d+)$", re.IGNORECASE)
 # A destination that already passed is refused too (P-0042): a slice whose spec is finished, and the milestones already
-# closed (docs/ROADMAP.md). The destinations of the proposals are free text, often of something done, and stay out.
+# closed (docs/ROADMAP.md), which the retrospective of the slice that closes one adds here. The destinations of the
+# proposals are free text, often of something done, and stay out.
 _DEBT_SLICE = re.compile(r"^fatia (?P<number>\d+)$", re.IGNORECASE)
 _DEBT_MILESTONE = re.compile(r"^M(?P<number>\d+)$", re.IGNORECASE)
-_CLOSED_MILESTONES = frozenset({0})
+_CLOSED_MILESTONES = frozenset({0, 1})
 _STILL_TO_COME = "move it to a slice or a milestone still to come"
 _PROPOSAL_HEADING = re.compile(r"^###\s+(?P<id>P-\d{4})\b")
 _PROPOSAL_STATUS = re.compile(r"^\s*[-*]\s+Status:\s*(?P<value>[\w-]+)")

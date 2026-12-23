@@ -67,8 +67,8 @@ Depois das tarefas, cada etapa do ciclo marca a sua linha quando termina, com a 
 
 - [x] Revisão (`/revisar`): 2026-12-23, commit `419a3e2`
 - [x] Fechamento (`/fechar`): 2026-12-23
-- [ ] Teste do dono
-- [ ] Retrospectiva (`/retrospectiva`)
+- [x] Teste do dono: 2026-12-23, pelo passo a passo do report ("Passou tudo")
+- [x] Retrospectiva (`/retrospectiva`): 2026-12-23
 
 ## Decisões do dono
 
@@ -79,6 +79,12 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
   - **O `movereq`:** a central mediu de novo no mesmo dia e corrigiu a spec das tabelas: a contagem é 37 (38 no arquivo da raiz), e 50 é o número de lugares do arquivo. O perfil do Nexum seguiu a correção. As outras escolhas eram corrigir já, só com o que os arquivos mostram, ou deixar o aviso nas três tabelas.
   - **Os avisos:** o CA-11 e o passo 4 de "Como o dono testa" da [spec](spec.md) passam de 4 para 6 avisos, com a `World73` e a `World74` todas em 169,5. Nenhum código do `muimport` muda. A outra escolha era tirar o aviso do valor único dos mapas que são mesmo planos. A central confirmou as quatro grades de um valor só, e nenhuma outra.
 - **T26, 2026-12-22: a tarefa fecha sem o `release (macos)` da CI.** No commit `3615569`, o `build-test (macos-clang)` passou na segunda tentativa, e o `release (macos)` foi cancelado nas duas, porque o GitHub não tinha máquina. O dono escreveu: "Pode fechar, o macos-clang passou, só o macos que nao tinha maquina, então pode deixar sem no T26, provavelmente a maquina deve voltar depois". O job cancelado não conta como aprovado: ele ainda precisa passar num envio seguinte, antes do merge.
+- **2026-12-23, o teste do dono:** ele fez o passo a passo do report e escreveu: "Passou tudo". No meio do teste, perguntou: "import-report.txt não achei o  6 the heights". Era uma frase ruim da coordenadora no chat, ao resumir o passo 4, e não um erro do programa nem do report. O `import-report.txt` do cache dele, lido depois, tem os números esperados: na segunda importação, 0 convertidos, 14.003 reaproveitados e 0 falhas, com os 6 avisos das alturas, as 97 tabelas iguais ao perfil e os 958 áudios.
+- **2026-12-23, a retrospectiva:** as quatro perguntas foram feitas em cartões, e estas são as opções que ele escolheu:
+  - **"Fatia 8, o mapa em 2D (Recomendado)"** para a próxima fatia: o leitor do `.att` no `muimport` e a visão do mapa por cima, com o personagem e os outros em volta. O andar fica para a fatia 9, que fecha o M2. A escolha também aprovou a mudança do ROADMAP: a fatia 7 em "Concluídas", o M1 fechado, a hora de fuzzing dos 8 alvos que ainda não a tiveram na linha do M2, e a próxima fatia;
+  - **"Aceitar as quatro (Recomendado)"** para os erros repetidos: a [P-0056](../../docs/PROPOSALS.md) (os números do jogo procurados na Engine e no Kit) e a P-0057 (a terceira cópia recusada), que viram tarefas da fatia 8, e a P-0058 (o plano em dia no commit da tarefa) e a P-0059 (os documentos sem contagens copiadas), aplicadas nesta retrospectiva;
+  - **"Sim, com o lembrete (Recomendado)"** para a trava do achado M-5: a `docs` passou a recusar o M1 como destino, com um teste novo, e a `/retrospectiva` ganhou a linha que lembra disso quando um marco fechar;
+  - **"Aceito (Recomendado)"** para as 11 propostas abertas: a P-0055 vai para a fatia 8; a P-0037 e a P-0054 são decididas na spec dela; e as outras oito continuam abertas, cada uma com o momento de decidir.
 
 As 8 decisões da aprovação da spec, em 2026-12-20, com a opção A do fuzzing, estão na [spec](spec.md#decisões-desta-fatia).
 
@@ -96,7 +102,7 @@ Não se aplica: a tela não muda ([spec](spec.md#prova-visual)).
 
 Achados do revisor e o que foi feito com cada um, uma linha por achado. Preenchido pelo `/revisar`. O `/fechar` move a lista para o report e deixa aqui só o link.
 
-A revisão de 2026-12-22 e 23 (1 achado importante e 5 menores, todos procedentes, com as correções em `63e57c8`, `1adf107`, `c0d6612` e `419a3e2`) está na seção "Revisão" do [report](report.md#revisão). O achado M-5 espera a `/retrospectiva` (a nota está abaixo).
+A revisão de 2026-12-22 e 23 (1 achado importante e 5 menores, todos procedentes, com as correções em `63e57c8`, `1adf107`, `c0d6612` e `419a3e2`) está na seção "Revisão" do [report](report.md#revisão). O achado M-5 foi resolvido na retrospectiva de 2026-12-23.
 
 ## Notas para a próxima sessão
 
@@ -104,16 +110,7 @@ Contexto que a próxima sessão precisa saber e que não está em outro lugar. Q
 
 Os desvios do plano e as travas alteradas não ficam aqui: vão direto para o report.
 
-- **Onde parou (2026-12-23):** as 27 tarefas, a revisão e o fechamento estão feitos, com a prova de cada critério no [report](report.md). O [PR #23](https://github.com/ecologycrw/nexum/pull/23) continua em rascunho até a `/retrospectiva` (P-0049). Agora é a vez do dono: ele testa pelo passo a passo do [report](report.md#o-que-você-deve-testar) e conta o que viu. A resposta dele entra em "Decisões do dono", a etapa "Teste do dono" ganha a data, e só então roda a `/retrospectiva`, nesta mesma branch.
-- **Para a `/retrospectiva`: o ROADMAP,** que só muda com a aprovação do dono. As frases sugeridas:
-  - em "Agora", no lugar de `a grade de alturas (ADR 0052, a escrever)`: `a grade de alturas ([ADR 0052](adr/0052-grade-de-alturas-e-valores-novos-do-indice.md))`;
-  - em "Agora", no lugar de `Depois, cada um dos 13 alvos de fuzzing do M1 roda 1 hora sem falha, na nuvem do GitHub ([TD-0044](TECH_DEBT.md)), e o marco fecha.`: `Cada um dos 13 alvos de fuzzing do M1 rodou 1 hora sem falha, na nuvem do GitHub ([a hora de fuzzing](setup/DEV.md#a-hora-de-fuzzing)), e o marco fecha.`;
-  - em "Próximas", no lugar de `e a rodada de 1 hora de fuzzing de cada alvo do M1 ([TD-0044](TECH_DEBT.md)), que fecha o marco`: `e a rodada de 1 hora de fuzzing de cada alvo do M1 ([a hora de fuzzing](setup/DEV.md#a-hora-de-fuzzing)), que fecha o marco`;
-  - na linha do M2, em "O que entrega", falta a hora de fuzzing dos 8 alvos que ainda não a tiveram: `1 hora de fuzzing sem falha nos alvos da rede e da gravação ([TD-0026](TECH_DEBT.md))`.
-
-  A retrospectiva passa também o [TD-0009](../../docs/TECH_DEBT.md) do M1 para o M2 (decisão 8 da spec).
-
-  A retrospectiva leva também ao dono a trava do achado M-5 da revisão: o `_CLOSED_MILESTONES` do `scripts/checks/nexum_checks/docs_check.py` só tem o M0. Com o M1 fechado, ele precisa ganhar o 1, no mesmo commit em que o TD-0009 vai para o M2, para a `docs` recusar um item provisório com destino no M1 (P-0042). O guia de desenvolvimento diz "ou o M0" na linha da `docs` e muda junto.
+- **Onde parou (2026-12-23):** a fatia terminou. O dono testou, e a `/retrospectiva` rodou nesta branch, com as respostas dele em "Decisões do dono". O merge do [PR #23](https://github.com/ecologycrw/nexum/pull/23) é decisão só dele, com os 10 checks do último envio verdes. A próxima é a fatia 8, o mapa em 2D, pelo `/planejar`, a partir da `main`. O que ela leva está na "Próxima ação" do [STATUS](../../docs/STATUS.md#próxima-ação).
 - **O que a documentação viva cobre (T27 e o fechamento):** a grade de alturas e os valores novos do índice estão na página do [Assets](../../docs/modules/assets.md) e no [ADR 0052](../../docs/adr/0052-grade-de-alturas-e-valores-novos-do-indice.md); as leituras das alturas, das tabelas e dos áudios, as entradas do índice, o relatório, os códigos de saída e os tempos, na do [muimport](../../docs/modules/muimport.md); o nome da grade no cache, na do [MU: Assets](../../docs/modules/mu-assets.md); a conferência do encaixe das janelas, na do [Authoring](../../docs/modules/authoring.md); o teste dos arquivos reais e a hora de fuzzing, no [guia de desenvolvimento](../../docs/setup/DEV.md#o-teste-dos-arquivos-reais); as etiquetas dos critérios e a segunda rodada com o Direct3D 12, na [CONVENTIONS](../../docs/CONVENTIONS.md#testes). O conteúdo de cada semente, as contas em Python e as escolhas de cada tarefa estão no corpo dos commits.
 - **A hora dos 13 alvos:** o quadro final, com as três rodadas, está no [report](report.md#a-hora-de-fuzzing-ca-13). O `muimport_tables` passou a hora de novo, com o leitor corrigido pela revisão, na rodada [51239927950](https://github.com/ecologycrw/nexum/actions/runs/51239927950). Se um leitor mudar antes do merge, o alvo dele roda outra vez.
 - **Um objeto sem dependências no ninja (T21):** na T21, o `muimport_tests` caiu (SIGSEGV) no `CheckInstallation` porque o `ImportReportTest.cpp.obj` do `build/windows-dev` não tinha nenhuma dependência guardada no ninja (`ninja -t deps` dava `#deps 0`) e não foi recompilado quando o `InstallationCheck.hpp` ganhou um campo: o programa juntou as duas formas da estrutura. Apagar só esse objeto gerado resolveu, e ele voltou a ter dependências. Se um teste cair sem motivo depois de mudar um cabeçalho, procure os objetos com `#deps 0` (com o ambiente do `dev.build_environment()`, como em "Compilar um alvo só"); o `FailingSeedTarget.cpp.obj` e o `UseAfterFree.cpp.obj` também aparecem, mas são programas de teste das próprias checagens.

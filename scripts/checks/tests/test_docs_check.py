@@ -440,7 +440,7 @@ class DocsCheckTests(TempRepositoryTest):
                 self.assert_refused(self.run_check(), "needs a destination")
 
     def test_a_provisional_item_can_point_to_a_slice_or_a_milestone(self) -> None:
-        for destination in ("fatia 3", "fatia de escala", "M1", "M12"):
+        for destination in ("fatia 3", "fatia de escala", "M2", "M12"):
             with self.subTest(destination=destination):
                 self.debt(destination)
                 self.assertEqual(self.run_check(), [])
@@ -473,6 +473,19 @@ class DocsCheckTests(TempRepositoryTest):
                     "move it to a slice or a milestone still to come",
                 )
 
+    def test_the_closed_milestone_m1_is_refused(self) -> None:
+        """M1 closed with slice 7, so an item cannot wait for it, and M10 is not M1."""
+        for destination in ("M1", "m1", "M01"):
+            with self.subTest(destination=destination):
+                self.debt(destination)
+                self.assert_refused(
+                    self.run_check(),
+                    f"docs/TECH_DEBT.md: line 3: TD-0001 points to '{destination}', but milestone M1 is already closed: "
+                    "move it to a slice or a milestone still to come",
+                )
+        self.debt("M10")
+        self.assertEqual(self.run_check(), [])
+
     def test_a_destination_in_a_slice_still_to_come_is_accepted(self) -> None:
         """[0006-CA-01] Only a finished spec closes a slice: a draft, an approved one, one in progress, or none yet."""
         for status in ("rascunho", "aprovada", "em-andamento"):
@@ -481,7 +494,7 @@ class DocsCheckTests(TempRepositoryTest):
                 self.debt("fatia 1")
                 self.assertEqual(self.run_check(), [])
         self.finished_slice()
-        for destination in ("fatia 2", "fatia de escala", "M1"):
+        for destination in ("fatia 2", "fatia de escala", "M2"):
             with self.subTest(destination=destination):
                 self.debt(destination)
                 self.assertEqual(self.run_check(), [])

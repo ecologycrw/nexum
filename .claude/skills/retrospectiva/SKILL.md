@@ -24,6 +24,7 @@ description: Processa o que a fatia do Nexum ensinou - aplica a escada de erros,
 6. **Depois das respostas:**
    - `docs/ROADMAP.md`: ajuste as fatias e os horizontes (o Claude Code vai pedir a confirmação do dono). Não escreva no ROADMAP que a fatia espera o merge: depois do merge, essa frase fica errada na `main`. Esse estado fica só no STATUS;
    - se a ordem dos marcos mudou: confira o destino de cada item do `docs/TECH_DEBT.md` e de cada proposta, aberta ou aceita com o destino ainda por cumprir, que cite um marco que andou, e corrija o que não fizer mais sentido (P-0013);
+   - se a fatia fechou um marco: acrescente o número dele ao `_CLOSED_MILESTONES` de `scripts/checks/nexum_checks/docs_check.py` (trava, com o "sim" do dono) e ao teste dela, no mesmo commit em que os itens do `docs/TECH_DEBT.md` que ainda apontam para esse marco ganham outro destino (P-0042);
    - `docs/PROPOSALS.md`: mova as propostas decididas para "Processadas", com o destino;
    - `docs/STATUS.md`: `spec-atual` vazio, fase `entre-fatias`, próxima ação `/planejar`. Com o `spec-atual` vazio na branch da fatia, o hook do início da sessão passa a dizer que a fatia espera o merge do dono;
    - `tasks.md`: marque a etapa Retrospectiva na lista "Etapas", com a data;

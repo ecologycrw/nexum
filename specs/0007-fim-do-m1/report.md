@@ -156,7 +156,7 @@ Conferidos um a um contra o código neste fechamento:
 - **o [TECH_DEBT](../../docs/TECH_DEBT.md),** sem o TD-0044, com o TD-0021 no M6 e com os TD-0070, TD-0071 e TD-0072;
 - **as [propostas](../../docs/PROPOSALS.md),** com o resultado da P-0050 e da P-0051.
 
-O ROADMAP ainda diz "ADR 0052, a escrever" e cita o TD-0044: ele só muda com a sua aprovação, e as frases novas estão prontas nas [notas do tasks.md](tasks.md#notas-para-a-próxima-sessão), para a `/retrospectiva`.
+O ROADMAP ainda diz "ADR 0052, a escrever" e cita o TD-0044: ele só muda com a sua aprovação, e as frases novas ficaram prontas para a `/retrospectiva`, que as aplicou em 2026-12-23, com o seu "sim".
 
 ### O `verify` do fechamento
 
@@ -256,10 +256,12 @@ No Windows, com um terminal do PowerShell aberto na pasta do Nexum, na branch `f
    .\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --cache cache\mu
    ```
 
-7. No [PR #23](https://github.com/ecologycrw/nexum/pull/23), confira que os 10 checks estão verdes e leia o "Resumo de segurança do PR" (a página "Summary" da execução da CI). Ele lista 6 arquivos: os 5 de "Travas alteradas e testes removidos", abaixo, e o `docs/ROADMAP.md`. Ele deve dizer "Testes removidos: 0" e nenhum `NOLINT` novo.
+7. No [PR #23](https://github.com/ecologycrw/nexum/pull/23), confira que os 10 checks estão verdes e leia o "Resumo de segurança do PR" (a página "Summary" da execução da CI). Depois da retrospectiva, ele lista 8 arquivos: os 7 de "Travas alteradas e testes removidos", abaixo, e o `docs/ROADMAP.md`. Ele deve dizer "Testes removidos: 0" e nenhum `NOLINT` novo.
 8. A hora de fuzzing não aparece nos checks do PR, porque rodou em outros commits. Abra as três rodadas: a [primeira](https://github.com/ecologycrw/nexum/actions/runs/50994341974) tem 12 alvos verdes e o `nexum_authoring_layout` em vermelho, a falha que foi corrigida; a [segunda](https://github.com/ecologycrw/nexum/actions/runs/51012760912) tem esse alvo verde; e a [terceira](https://github.com/ecologycrw/nexum/actions/runs/51239927950), o `muimport_tables` verde.
 
 Você não precisa enviar nenhum arquivo do jogo nem captura de tela. Basta contar o que viu, principalmente se algum número saiu diferente. O PR fica em rascunho até a `/retrospectiva`, e o merge só vem depois dela.
+
+**O resultado (2026-12-23):** você fez o passo a passo e escreveu "Passou tudo". A sua pergunta no meio do teste, sobre o "6 the heights", veio de uma frase ruim no chat, e não do programa nem deste report. O `import-report.txt` do seu cache tem os números esperados.
 
 ## Desvios do plano
 
@@ -299,24 +301,26 @@ A revisão independente rodou em 2026-12-22 e 23, pelo subagente `revisor`, sobr
 
 **Menor, para a `/retrospectiva`:**
 
-- **M-5, a checagem dos destinos vencidos só conhece o M0:** o M1 só fecha no merge, e o TD-0009 ainda tem o M1 como destino, então mudar a checagem agora a faria falhar. É a trava `scripts/checks/`, que pede o seu "sim".
+- **M-5, a checagem dos destinos vencidos só conhece o M0:** o M1 só fecha no merge, e o TD-0009 ainda tem o M1 como destino, então mudar a checagem agora a faria falhar. É a trava `scripts/checks/`, que pede o seu "sim". **Feito na retrospectiva de 2026-12-23,** com o seu "Sim, com o lembrete (Recomendado)".
 
 **Os pontos que a coordenação pediu para conferir,** sem outro achado: a `CheckDocking` da T26, comparada com o que o ImGui 1.93.0 grava e lê, sem nenhuma arrumação boa que ela recuse; e as escolhas das sessões, listadas em "Desvios do plano".
 
 ## Travas alteradas e testes removidos
 
-**Travas alteradas.** Pela comparação do `git diff --name-only main...HEAD` com a lista de travas do `AGENTS.md`, mudaram 5 arquivos, todos pela decisão 5 da spec, que você aprovou em 2026-12-20. O resumo de segurança do PR lista também o `docs/ROADMAP.md`, o que dá 6:
+**Travas alteradas.** Pela comparação do `git diff --name-only main...HEAD` com a lista de travas do `AGENTS.md`, mudaram 7 arquivos: 5 pela decisão 5 da spec, que você aprovou em 2026-12-20, e mais 2 na retrospectiva, que mudou de novo o `docs_check.py` e o teste dele. O resumo de segurança do PR lista também o `docs/ROADMAP.md`, o que dá 8:
 
 | Trava | O que mudou | Aprovação do dono |
 |---|---|---|
 | `scripts/checks/nexum_checks/docs_check.py`, `scripts/checks/nexum_checks/cmake_language.py` e o teste `scripts/checks/tests/test_docs_check.py` | a `docs` recusa a etiqueta de um critério num programa que o plano não cita (T01, `26963de`, P-0050) | decisão 5 da spec |
 | `.github/workflows/fuzz-hour.yml` e `.github/scripts/fuzz_request.py` (novos) | o fluxo da hora de fuzzing, que só roda a pedido e só tem permissão de ler o repositório (T25, `7136d91`). Os jobs da CI não mudaram | decisões 4 (opção A) e 5 da spec |
+| `scripts/checks/nexum_checks/docs_check.py` e o teste `scripts/checks/tests/test_docs_check.py`, de novo, e `.claude/skills/retrospectiva/SKILL.md` | a `docs` recusa o M1 como destino de um item provisório, porque ele fecha com esta fatia, e a skill lembra de fazer o mesmo quando outro marco fechar (achado M-5, P-0042) | "Sim, com o lembrete (Recomendado)", na retrospectiva |
+| `.claude/skills/implementar/SKILL.md` | a tarefa que sai do plano o atualiza no mesmo commit (P-0058) | "Aceitar as quatro (Recomendado)", na retrospectiva |
 
-**O documento do dono** que o resumo também lista: o `docs/ROADMAP.md` mudou no `/planejar`, para pôr a fatia 7 em "Agora", junto com a spec aprovada (`1de1faa`).
+**O documento do dono** que o resumo também lista: o `docs/ROADMAP.md` mudou no `/planejar`, para pôr a fatia 7 em "Agora", junto com a spec aprovada (`1de1faa`), e na retrospectiva, para pô-la em "Concluídas", com o M1 fechado e a fatia 8 como a próxima.
 
-O `cmake/`, o `CMakePresets.json`, o `vcpkg.json`, o `.claude/`, os hooks, o `tests/visual/approved/` e a `docs/referencia/` não mudaram. Não há nenhum `NOLINT` novo.
+O `cmake/`, o `CMakePresets.json`, o `vcpkg.json`, os hooks, o `tests/visual/approved/` e a `docs/referencia/` não mudaram. Não há nenhum `NOLINT` novo.
 
-**Testes removidos:** nenhum. Em relação à `main`, nenhum teste e nenhum arquivo de teste saiu, e nenhum mudou de nome. O resumo de segurança conta 205 testes adicionados e 0 removidos.
+**Testes removidos:** nenhum. Em relação à `main`, nenhum teste e nenhum arquivo de teste saiu, e nenhum mudou de nome. No fechamento, o resumo de segurança contava 205 testes adicionados e 0 removidos; a retrospectiva acrescentou 1, o do M1 na `docs`.
 
 **Testes que mudaram de sentido,** com o motivo:
 
@@ -329,7 +333,8 @@ O `cmake/`, o `CMakePresets.json`, o `vcpkg.json`, o `.claude/`, os hooks, o `te
   - no `CacheIndexTest.cpp`, os valores desconhecidos do exemplo passaram de `5` e `3` para `6` e `4`, porque o `5` ("conferido") e o `3` ("altura") agora existem (T05). A semente `unknown-outcome.bin` mudou junto;
   - no `InstallationCheckTest.cpp`, os arquivos não abertos do exemplo passaram de `.mp3` para `.wma`, porque o `.mp3` agora é aberto (T21);
   - no `ImportReportTest.cpp`, os textos fixados ganharam os conferidos e as três partes novas e dizem a versão 2 da conversão (T05, T10, T11, T16, T17, T21 e T22);
-  - no `ModelConversionTest.cpp` e no `TextureConversionTest.cpp`, os bytes fixados continuam os da versão 1 da conversão, e a versão que a conversão dá é conferida à parte (T10).
+  - no `ModelConversionTest.cpp` e no `TextureConversionTest.cpp`, os bytes fixados continuam os da versão 1 da conversão, e a versão que a conversão dá é conferida à parte (T10);
+  - no `test_docs_check.py`, dois casos usavam o M1 como exemplo de destino ainda por vir, e passaram a usar o M2, porque o M1 fechou (na retrospectiva).
 
 ## Itens provisórios
 
@@ -351,7 +356,7 @@ O `cmake/`, o `CMakePresets.json`, o `vcpkg.json`, o `.claude/`, os hooks, o `te
 
 **Mudaram só o texto,** com o mesmo destino: o TD-0026 diz quais 8 alvos ainda não rodaram a hora (M2), e o TD-0045 aponta para os tempos medidos na página do muimport (M3).
 
-O TD-0009 (a conta de máquina) passa do M1 para o M2 na `/retrospectiva`, como a decisão 8 da spec diz.
+O TD-0009 (a conta de máquina) passou do M1 para o M2 na retrospectiva, como a decisão 8 da spec diz.
 
 ## Erros e lições
 
@@ -364,6 +369,15 @@ Ocorrências para a `/retrospectiva` decidir o degrau da escada do `docs/WORKFLO
 5. **Um tempo prometido sem medir:** a spec dizia que a segunda importação levaria "segundos", e a fatia 3 já tinha medido 2 min 6 s.
 6. **Um número da documentação viva que ficou para trás:** a revisão acrescentou uma semente das tabelas, e a página do muimport continuou com a quantidade antiga até este fechamento.
 7. **O mesmo ajudante copiado cinco vezes** (achado M-1), por sessões diferentes, cada uma no seu leitor.
+
+**Decidido na retrospectiva (2026-12-23):** quatro erros repetem um anterior e viraram regra, aceitas por você ("Aceitar as quatro (Recomendado)"):
+
+- o item 3 é a terceira vez que só a revisão vê o MU na Engine, depois das fatias 3 e 4: virou a [P-0056](../../docs/PROPOSALS.md), uma checagem que procura os números do jogo, para a fatia 8;
+- o item 7 repete as fatias 2 e 6: virou a [P-0057](../../docs/PROPOSALS.md), uma checagem que recusa a terceira cópia, também para a fatia 8;
+- o item 4 repete o achado 5 da fatia 6: virou a [P-0058](../../docs/PROPOSALS.md), aplicada no `/implementar`;
+- os itens 5 e 6 repetem os números errados das fatias 3 e 6: viraram a [P-0059](../../docs/PROPOSALS.md), aplicada na CONVENTIONS e nas páginas.
+
+O item 1 fica como primeira ocorrência nesta forma: o valor esperado do teste saiu do que o código fazia, e não do plano. Um caso que passa pelos 31 perfis e o alvo de fuzzing agora exigem o certo. O item 2 já tem a regra, reforçada na T26: a soma não diz que o conteúdo faz sentido.
 
 **O que funcionou:** o teste com os arquivos reais achou um número errado na própria central, e a tarefa parou para perguntar em vez de mudar o esperado. A hora de fuzzing pagou o custo dela na primeira rodada.
 
@@ -378,5 +392,6 @@ Lições técnicas, sem erro da IA:
 - **Nova, aberta:** a [P-0055](../../docs/PROPOSALS.md), dos achados M-1 e M-2 da revisão: os ajudantes repetidos das leituras do `muimport` e o relatório em partes, para a próxima fatia que mexer nessas leituras.
 - **Aplicadas nesta fatia:** a [P-0050](../../docs/PROPOSALS.md) (a checagem da etiqueta, T01) e a [P-0051](../../docs/PROPOSALS.md) (a segunda rodada com o Direct3D 12, T02).
 - **Não acionadas,** como a decisão 8 da spec previa: a P-0053 (o visualizador não mudou) e a P-0037 (nenhuma área nova no módulo MU nem no Kit).
+- **Da retrospectiva (2026-12-23):** a P-0056 e a P-0057, para a fatia 8, e a P-0058 e a P-0059, aplicadas. A P-0055 também foi aceita para a fatia 8.
 
 **Para levar à central:** nada. A única pergunta da fatia, a do `movereq`, foi respondida em 2026-12-22.

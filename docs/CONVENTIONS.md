@@ -173,6 +173,7 @@ A IA imita o código que já existe. Por isso, os melhores exemplos de cada padr
 
 - Curta. Aponta para outro documento em vez de repetir o que está nele.
 - **Um número medido** (uma contagem, um tamanho ou um tempo), num documento ou num commit, é copiado da saída do comando que o mediu, nunca escrito de memória ([P-0032](PROPOSALS.md)).
+- **Uma página viva não copia uma contagem que muda com o código** e que uma pasta ou um comando já diz, como quantas sementes ou quantos testes existem: ela aponta para o lugar. E um tempo ou um tamanho prometido, numa spec ou num passo a passo, vem da última medição, com o link, ou diz que é uma estimativa ([P-0059](PROPOSALS.md)).
 - Diagramas Mermaid quando ajudarem:
 
 | Tipo | Para quê |
