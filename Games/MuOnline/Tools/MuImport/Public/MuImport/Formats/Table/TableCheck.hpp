@@ -69,16 +69,18 @@ struct TableCheck {
 // - pet: a header of 12 bytes in clear (a version, then A and N, i32), N records of 16 + 8 × A bytes and the
 //   checksum, which covers the records; a negative A or N is a difference;
 // - movereq: a count (i32) in clear and 50 places for records of 84 bytes, so always 4,204 bytes; the count
-//   says how many places, from the first one, are records, and one out of 0 to 50 is a difference;
+//   says how many places, from the first one, are records, and one out of 1 to 50 is a difference;
 // - MonsterSkill: a count (i32) in clear and records of 48 bytes; a negative count is a difference;
 // - CWScript: the signature 43 57 53 00, a count (u32) and records of 28 bytes, all in clear;
 // - BuffEffect: a count (u32) in clear, records of 158 bytes and the checksum, which covers the records;
 // - Text: the mark 47 54, a count of texts (u32) and each text after its key and its size (u32), in clear,
 //   with no byte after the last one;
 // - QuestWords: texts until the end of the file, each after a header of 6 bytes encrypted by the BUX from its
-//   first byte, whose size (i16 at its byte 4) goes from 0 to 1024; a header cut at the end is a difference;
+//   first byte, whose size (i16 at its byte 4) goes from 0 to 1024; a header cut at the end is a difference,
+//   and so is a file with no byte;
 // - ServerList: groups of 53 bytes until the end of the file, each encrypted by the BUX from its first byte
-//   and followed by a description, whose size is the i16 at the byte 51 of the group.
+//   and followed by a description, whose size is the i16 at the byte 51 of the group; a file with no byte is
+//   a difference.
 // The checksum of a profile that has one covers every byte before the 4 last ones, after the header in the
 // pet and in the BuffEffect. In the Filter, a checksum that differs says that its key does not come from the
 // code of the game.

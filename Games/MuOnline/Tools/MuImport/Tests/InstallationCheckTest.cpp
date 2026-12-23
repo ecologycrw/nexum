@@ -372,6 +372,8 @@ TEST_CASE("[0007-CA-07] the check keeps each table at the path of a profile as c
     const Bytes cameraPath = muimport::tests::CameraPathFile();
     WriteInstallationFile(data, "Gate.bmd", gate);
     WriteInstallationFile(data, "Local/Eng/BuffEffect_Eng.bmd", buffEffect);
+    // A copy that was cut leaves a file with no byte.
+    WriteInstallationFile(data, "Local/Eng/QuestWords_Eng.bmd", Bytes{});
     WriteInstallationFile(data, "Local/FilterName.bmd", filterName);
     // The Gate has a profile only right below the data folder.
     WriteInstallationFile(data, "Local/Gate.bmd", otherContent);
@@ -399,6 +401,8 @@ TEST_CASE("[0007-CA-07] the check keeps each table at the path of a profile as c
                     {{.name = "checksum", .value = muimport::tests::kBuffEffectChecksum},
                      {.name = "records", .value = 158}},
                     {}),
+        CheckedFile("Local/Eng/QuestWords_Eng.bmd", Bytes{}, {{.name = "records", .value = 0}},
+                    {"the file has 0 bytes, and the profile QuestWords has at least 1 text"}),
         CheckedFile("Local/FilterName.bmd", filterName,
                     {{.name = "checksum", .value = muimport::tests::kFilterNameChecksum}}, {}),
         Ended("Local/Gate.bmd", otherContent.size(), Sha256Of(otherContent), CacheOutcome::OtherContent, {}),

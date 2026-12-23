@@ -286,10 +286,10 @@ TEST_CASE(
          {{.name = "n", .value = 37}},
          std::nullopt},
         {TableProfile::MoveReq,
-         MoveReqFile(0, kMoveReqPlaces),
+         MoveReqFile(1, kMoveReqPlaces),
          4'204,
-         0,
-         {{.name = "n", .value = 0}},
+         1,
+         {{.name = "n", .value = 1}},
          std::nullopt},
         {TableProfile::CwScript,
          CwScriptFile(10, std::size_t{10} * 28),
@@ -460,6 +460,17 @@ TEST_CASE(
           "the file has 4 bytes, and the profile movereq has 4204\n");
     CHECK(WarningsOf(MoveReqFile(kSmallestI32, 0), TableProfile::MoveReq) ==
           "the header has n = -2147483648, and the profile movereq has the counts from 0 to 50\n"
+          "the file has 4 bytes, and the profile movereq has 4204\n");
+}
+
+TEST_CASE("[0007-CA-07] a movereq with no record gives a warning, and the size is still checked") {
+    const TableCheck none = CheckTable(MoveReqFile(0, kMoveReqPlaces), TableProfile::MoveReq);
+    CHECK(Lines(none.warnings) == "the header has n = 0, so the movereq has no record\n");
+    CHECK(none.records == 0U);
+    CHECK(none.quantities == Quantities{{.name = "n", .value = 0}});
+
+    CHECK(WarningsOf(MoveReqFile(0, 0), TableProfile::MoveReq) ==
+          "the header has n = 0, so the movereq has no record\n"
           "the file has 4 bytes, and the profile movereq has 4204\n");
 }
 
@@ -641,10 +652,23 @@ TEST_CASE("[0007-CA-07] a header of a text of the QuestWords cut at the end give
 
     CHECK(WarningsOf(Counting(1), TableProfile::QuestWords) ==
           "at byte 0, 1 byte remains, fewer than the 6 of the header of a text\n");
+}
 
-    const TableCheck empty = CheckTable({}, TableProfile::QuestWords);
-    CHECK(Lines(empty.warnings) == "");
-    CHECK(empty.records == 0U);
+TEST_CASE(
+    "[0007-CA-07] a file with no byte, as a copy that was cut leaves it, is not the same as any profile") {
+    const TableCheck texts = CheckTable({}, TableProfile::QuestWords);
+    CHECK(Lines(texts.warnings) == "the file has 0 bytes, and the profile QuestWords has at least 1 text\n");
+    CHECK(texts.records == 0U);
+
+    const TableCheck groups = CheckTable({}, TableProfile::ServerList);
+    CHECK(Lines(groups.warnings) ==
+          "the file has 0 bytes, and the profile ServerList has at least 1 group\n");
+    CHECK(groups.records == 0U);
+
+    for (const muimport::formats::TableIdentity& identity : muimport::formats::TableIdentities()) {
+        CAPTURE(TableProfileName(identity.profile));
+        CHECK(CheckTable({}, identity.profile).warnings.size() == 1);
+    }
 }
 
 TEST_CASE("[0007-CA-07] each group of the ServerList and its description stay in the file") {
@@ -671,10 +695,6 @@ TEST_CASE("[0007-CA-07] each group of the ServerList and its description stay in
     const TableCheck noDescriptionCheck = CheckTable(noDescription, TableProfile::ServerList);
     CHECK(Lines(noDescriptionCheck.warnings) == "");
     CHECK(noDescriptionCheck.records == 1U);
-
-    const TableCheck empty = CheckTable({}, TableProfile::ServerList);
-    CHECK(Lines(empty.warnings) == "");
-    CHECK(empty.records == 0U);
 }
 
 } // namespace

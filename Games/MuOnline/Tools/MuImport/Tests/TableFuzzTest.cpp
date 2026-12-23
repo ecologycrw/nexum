@@ -4,10 +4,10 @@
 // of the profile keeps, at their places; the records that they tell; the size of the records only in the
 // profiles with two of them; the stored checksum, from the 4 last bytes, and a warning exactly when it is not
 // the computed one; the size and the counts of the movereq; and at most the warnings that the profile can
-// give, each with its text. A file the same as its profile is no longer the same with one byte more at its
-// end, or without its last byte. Some seeds hold the largest counts of a header (2,147,483,647 and
-// 4,294,967,295), which libFuzzer, with its limit of memory, turns into a failure of a check that asks memory
-// for them.
+// give, each with its text. A file with no byte is not the same as any profile, and a file the same as its
+// profile is no longer the same with one byte more at its end, or without its last byte. Some seeds hold the
+// largest counts of a header (2,147,483,647 and 4,294,967,295), which libFuzzer, with its limit of memory,
+// turns into a failure of a check that asks memory for them.
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -267,25 +267,24 @@ void RequireRecordSize(const TableCheck& check, TableProfile profile) {
     }
 }
 
-// The movereq: a file is the same as its profile exactly when it has 4,204 bytes and a count from 0 to 50.
+// The movereq: a file is the same as its profile exactly when it has 4,204 bytes and a count from 1 to 50.
 void RequireMoveReq(const TableCheck& check, TableProfile profile) {
     if (profile != TableProfile::MoveReq) {
         return;
     }
-    const bool countInPlaces = !check.quantities.empty() && check.quantities.front().value >= 0 &&
+    const bool countInPlaces = !check.quantities.empty() && check.quantities.front().value >= 1 &&
                                check.quantities.front().value <= kMoveReqPlaces;
     Require(check.warnings.empty() == (check.size == kMoveReqSize && countInPlaces));
 }
 
-// A file the same as its profile is no longer the same with one byte more at its end, or without its last
-// byte: the check is stricter than the original game.
+// A file the same as its profile has bytes, and is no longer the same with one byte more at its end, or
+// without its last byte: the check is stricter than the original game.
 void RequireStrictSize(std::span<const std::byte> file, TableProfile profile) {
+    Require(!file.empty());
     std::vector<std::byte> longer(file.begin(), file.end());
     longer.push_back(std::byte{0});
     Require(!CheckTable(longer, profile).warnings.empty());
-    if (!file.empty()) {
-        Require(!CheckTable(file.first(file.size() - 1), profile).warnings.empty());
-    }
+    Require(!CheckTable(file.first(file.size() - 1), profile).warnings.empty());
 }
 
 void CheckProfile(std::span<const std::byte> file, TableProfile profile) {

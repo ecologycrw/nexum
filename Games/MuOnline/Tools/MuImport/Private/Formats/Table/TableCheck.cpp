@@ -308,6 +308,12 @@ void CheckFixed(std::span<const std::byte> file, const FixedProfile& fixed, Tabl
     return warning;
 }
 
+// The warning of a file with no byte in a profile without a header, which has `one` at the least.
+[[nodiscard]] std::string NoByteWarning(TableProfile profile, std::string_view one) {
+    return "the file has 0 bytes, and the profile " + ProfileName(profile) + " has at least " +
+           std::string(one);
+}
+
 // The warning of a file that does not start with the bytes of its profile: a signature or a mark.
 [[nodiscard]] std::string StartWarning(std::span<const std::byte> file, std::span<const std::byte> expected,
                                        TableProfile profile) {
@@ -408,6 +414,8 @@ void CheckMoveReq(std::span<const std::byte> file, TableCheck& check) {
         check.warnings.push_back("the header has n = " + std::to_string(count) +
                                  ", and the profile movereq has the counts from 0 to " +
                                  std::to_string(kMoveReqPlaces));
+    } else if (count == 0) {
+        check.warnings.emplace_back("the header has n = 0, so the movereq has no record");
     }
     // The size does not depend on the count.
     CheckFixed(file, kMoveReq, check);
@@ -510,6 +518,9 @@ void CheckText(std::span<const std::byte> file, TableCheck& check) {
 }
 
 void CheckQuestWords(std::span<const std::byte> file, TableCheck& check) {
+    if (file.empty()) {
+        check.warnings.push_back(NoByteWarning(TableProfile::QuestWords, "1 text"));
+    }
     std::uint64_t texts = 0;
     std::size_t at = 0;
     while (at < file.size()) {
@@ -544,6 +555,9 @@ void CheckQuestWords(std::span<const std::byte> file, TableCheck& check) {
 }
 
 void CheckServerList(std::span<const std::byte> file, TableCheck& check) {
+    if (file.empty()) {
+        check.warnings.push_back(NoByteWarning(TableProfile::ServerList, "1 group"));
+    }
     std::uint64_t groups = 0;
     std::size_t at = 0;
     while (at < file.size()) {
