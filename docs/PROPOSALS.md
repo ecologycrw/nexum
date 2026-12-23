@@ -168,6 +168,16 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aberta
 - Registrada na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para o `/planejar` da primeira fatia com uma ferramenta que peça outra arrumação.
 
+### P-0055: os ajudantes repetidos das leituras do `muimport`, e o relatório em partes
+- Origem: revisão da fatia 7 (achados M-1 e M-2 do revisor), em 2026-12-23
+- Tipo: fatia
+- Evidência: a fatia 7 trouxe cinco leituras novas ao `muimport`, e duas coisas passaram da [régua de qualidade](CONVENTIONS.md#régua-de-qualidade):
+  - **o código repetido** (na terceira cópia, vira uma função só): o `BytesText` ("1 byte" ou "N bytes") tem 5 cópias, no `Mp3File.cpp`, no `OggFile.cpp`, no `WavFile.cpp`, no `HeightFile.cpp` e no `TableCheck.cpp`; o `ByteAt` tem 5, nos quatro primeiros e no `TgaTexture.cpp`; e o texto em hexadecimal foi escrito de novo no `OggFile.cpp`, no `WavFile.cpp`, no `TableCheck.cpp` e no `ImportReport.cpp`. Nos testes, a função dos bytes 0, 1, 2... e a que junta os avisos num texto também se repetem, embora o `TableFiles.hpp` já tenha a primeira. Hoje os textos são iguais. O risco é uma mudança numa cópia só, e as leituras seguintes copiarem o padrão;
+  - **o `Report/ImportReport.cpp`** passou de 304 para 821 linhas, com os modelos, as alturas, as tabelas e os áudios num arquivo só, e a `AddTables` faz várias etapas em sequência.
+  - **A proposta:** um cabeçalho privado de `Formats` com os ajudantes, os testes das tabelas pelo `TableFiles.hpp`, um arquivo por parte do relatório e uma função por etapa na `AddTables`. Os textos do relatório já estão fixados byte a byte nos testes, então a divisão não muda nada do que o dono vê. Os alvos de fuzzing das leituras que mudarem rodam a hora de novo.
+- Prioridade sugerida: média (a próxima fatia que mexer nas leituras do `muimport`, provavelmente a do `.att`, na parte 2 do M2, antes de a leitura nova copiar o padrão)
+- Status: aberta
+
 ## Processadas
 
 ### P-0052: um comentário diz só o que o código faz, e quem muda um número procura o valor antigo
