@@ -4,19 +4,22 @@
 // when the file is cut, is not UTF-8, has no first line, was changed after the shell wrote it, is larger than
 // 1 MiB or has a docking that ImGui would not write, even with the right sum. The panels are neutral panels
 // of the tests, with nothing of a game, and each test writes its files in a folder of its own, inside the
-// build folder, removed at its end.
+// build folder, removed at its end. Since slice 8, also the file of each tool, the panels in the center and
+// on the lower right side, and the arrangements that the shell wrote before them (CA-11 of slice 8).
 #include <doctest/doctest.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <iterator>
 #include <span>
 #include <string>
 #include <string_view>
 #include <system_error>
 
 #include "Nexum/Authoring/Panel.hpp"
+#include "Nexum/Authoring/ToolArrangement.hpp"
 #include "Nexum/Authoring/ToolShell.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Core/Sha256.hpp"
@@ -27,7 +30,9 @@
 #include "Nexum/TestSupport/Utf8Path.hpp"
 #include "ShellFixture.hpp"
 
+using nexum::authoring::kDefaultLayoutFileName;
 using nexum::authoring::PanelSide;
+using nexum::authoring::ToolArrangement;
 using nexum::authoring::ToolShell;
 using nexum::authoring_tests::kTargetWidth;
 using nexum::authoring_tests::Near;
@@ -89,7 +94,7 @@ public:
     }
 
     [[nodiscard]] const std::filesystem::path& Path() const noexcept { return m_path; }
-    [[nodiscard]] std::filesystem::path LayoutFile() const { return m_path / ToolShell::kLayoutFileName; }
+    [[nodiscard]] std::filesystem::path LayoutFile() const { return m_path / kDefaultLayoutFileName; }
 
 private:
     std::filesystem::path m_path;
@@ -98,6 +103,14 @@ private:
 void WriteText(const std::filesystem::path& file, std::string_view text) {
     const auto written = nexum::platform::WriteFileBytes(file, std::as_bytes(std::span(text)));
     REQUIRE_MESSAGE(written.has_value(), (written ? "" : written.error().message));
+}
+
+[[nodiscard]] std::string TextOf(const std::filesystem::path& file) {
+    const auto bytes = nexum::platform::ReadFileBytes(file, ToolShell::kMaxLayoutBytes);
+    REQUIRE_MESSAGE(bytes.has_value(), (bytes ? "" : bytes.error().message));
+    std::string text(bytes->size(), '\0');
+    std::ranges::transform(*bytes, text.begin(), [](std::byte unit) { return static_cast<char>(unit); });
+    return text;
 }
 
 [[nodiscard]] bool SamePlace(const WindowSight& actual, const WindowSight& expected) {
@@ -214,6 +227,165 @@ void CheckDockingRefused(const std::string& body, std::string_view part, std::st
     CheckDefaultArrangement(fixture);
 }
 
+// A shell with a panel on each side that was there before the center and the lower right side, in the order
+// of the sides.
+struct FourSidesFixture : ShellFixture {
+    WindowSight left;
+    WindowSight right;
+    WindowSight bottom;
+    WindowSight lowerLeft;
+
+    FourSidesFixture() {
+        Add(kLeftPanel, PanelSide::Left, left);
+        Add(kRightPanel, PanelSide::Right, right);
+        Add(kBottomPanel, PanelSide::Bottom, bottom);
+        Add("Test Panel D", PanelSide::LowerLeft, lowerLeft);
+    }
+};
+
+// What the shell of FourSidesFixture wrote before each tool could choose its arrangement, copied from its
+// file at the commit e177583: the default arrangement, and one that a person changed, with the left side made
+// 60 pixels wider, the right panel floating over the center and the bottom panel closed.
+constexpr std::string_view kDefaultBefore = R"(; Nexum authoring layout, version 2
+[Window][Test Panel A]
+Pos=0,19
+Size=204,275
+Collapsed=0
+DockId=0x00000007,0
+
+[Window][Test Panel B]
+Pos=512,19
+Size=128,461
+Collapsed=0
+DockId=0x00000004,0
+
+[Window][Test Panel C]
+Pos=206,320
+Size=304,160
+Collapsed=0
+DockId=0x00000006,0
+
+[Window][Test Panel D]
+Pos=0,296
+Size=204,184
+Collapsed=0
+DockId=0x00000008,0
+
+[Window][WindowOverViewport_11111111]
+Pos=0,19
+Size=640,461
+Collapsed=0
+
+[Window][Debug##Default]
+Pos=60,60
+Size=400,400
+Collapsed=0
+
+[Docking][Data]
+DockSpace       ID=0xBACC74EC Window=0x1BBC0F80 Pos=0,19 Size=640,461 Split=X
+  DockNode      ID=0x00000001 Parent=0xBACC74EC SizeRef=204,480 Split=Y
+    DockNode    ID=0x00000007 Parent=0x00000001 SizeRef=204,286 Selected=0x286F52C4
+    DockNode    ID=0x00000008 Parent=0x00000001 SizeRef=204,192 Selected=0xF03B83D8
+  DockNode      ID=0x00000002 Parent=0xBACC74EC SizeRef=434,480 Split=X
+    DockNode    ID=0x00000003 Parent=0x00000002 SizeRef=304,480 Split=Y
+      DockNode  ID=0x00000005 Parent=0x00000003 SizeRef=304,318 CentralNode=1
+      DockNode  ID=0x00000006 Parent=0x00000003 SizeRef=304,160 Selected=0x584D8D9C
+    DockNode    ID=0x00000004 Parent=0x00000002 SizeRef=128,480 Selected=0x605CE230
+
+[Nexum Panel][Test Panel A]
+Open=1
+
+[Nexum Panel][Test Panel B]
+Open=1
+
+[Nexum Panel][Test Panel C]
+Open=1
+
+[Nexum Panel][Test Panel D]
+Open=1
+
+; end of the Nexum authoring layout, sha256 d47efae91f9b15181c1c00951570d1ea518f32e568019d1fad7fae200ec719a3
+)";
+constexpr std::string_view kChangedBefore = R"(; Nexum authoring layout, version 2
+[Window][Test Panel A]
+Pos=0,19
+Size=264,275
+Collapsed=0
+DockId=0x00000007,0
+
+[Window][Test Panel B]
+Pos=310,141
+Size=128,414
+Collapsed=0
+
+[Window][Test Panel C]
+Pos=266,320
+Size=374,160
+Collapsed=0
+DockId=0x00000006,0
+
+[Window][Test Panel D]
+Pos=0,296
+Size=264,184
+Collapsed=0
+DockId=0x00000008,0
+
+[Window][WindowOverViewport_11111111]
+Pos=0,19
+Size=640,461
+Collapsed=0
+
+[Window][Debug##Default]
+Pos=60,60
+Size=400,400
+Collapsed=0
+
+[Docking][Data]
+DockSpace     ID=0xBACC74EC Window=0x1BBC0F80 Pos=0,19 Size=640,461 Split=X
+  DockNode    ID=0x00000001 Parent=0xBACC74EC SizeRef=264,480 Split=Y
+    DockNode  ID=0x00000007 Parent=0x00000001 SizeRef=204,286 Selected=0x286F52C4
+    DockNode  ID=0x00000008 Parent=0x00000001 SizeRef=204,192 Selected=0xF03B83D8
+  DockNode    ID=0x00000002 Parent=0xBACC74EC SizeRef=374,480 Split=Y
+    DockNode  ID=0x00000005 Parent=0x00000002 SizeRef=304,318 CentralNode=1
+    DockNode  ID=0x00000006 Parent=0x00000002 SizeRef=304,160 Selected=0x584D8D9C
+
+[Nexum Panel][Test Panel A]
+Open=1
+
+[Nexum Panel][Test Panel B]
+Open=1
+
+[Nexum Panel][Test Panel C]
+Open=0
+
+[Nexum Panel][Test Panel D]
+Open=1
+
+; end of the Nexum authoring layout, sha256 1ca46fcc1de90721f7dcba314455ef06684b02e0588096a98c490dfb72b9eafd
+)";
+
+// The arrangement of a tool that chooses only the name of its file.
+[[nodiscard]] ToolArrangement WithFile(std::string_view name) {
+    ToolArrangement arrangement;
+    arrangement.fileName = name;
+    return arrangement;
+}
+
+// A shell of a tool with a panel in the center and one on the lower right side, under one on the right, or
+// with the sides turned around, so the default arrangement of this shell puts them elsewhere.
+struct CenterFixture : ShellFixture {
+    WindowSight center;
+    WindowSight right;
+    WindowSight lowerRight;
+
+    explicit CenterFixture(std::string_view fileName, bool sidesTurned = false)
+        : ShellFixture(WithFile(fileName)) {
+        Add("Center Panel", sidesTurned ? PanelSide::Left : PanelSide::Center, center);
+        Add("Right Panel", sidesTurned ? PanelSide::Center : PanelSide::Right, right);
+        Add("Lower Right Panel", sidesTurned ? PanelSide::Bottom : PanelSide::LowerRight, lowerRight);
+    }
+};
+
 void CheckWarnedDefault(LayoutFixture& fixture, std::string_view reason) {
     const MemoryLogSink::Entry& warning = fixture.LastEntry();
     CHECK(warning.level == LogLevel::Warning);
@@ -289,11 +461,7 @@ TEST_CASE(
     std::filesystem::path newFile = folder.LayoutFile();
     newFile += ".new";
     CHECK_FALSE(std::filesystem::exists(newFile));
-    const auto bytes = nexum::platform::ReadFileBytes(folder.LayoutFile(), ToolShell::kMaxLayoutBytes);
-    REQUIRE_MESSAGE(bytes.has_value(), (bytes ? "" : bytes.error().message));
-    std::string written(bytes->size(), '\0');
-    std::ranges::transform(*bytes, written.begin(), [](std::byte unit) { return static_cast<char>(unit); });
-    CHECK(written == first.shell.LayoutText());
+    CHECK(TextOf(folder.LayoutFile()) == first.shell.LayoutText());
 
     LayoutFixture second(true);
     second.shell.ReadLayout(folder.Path());
@@ -320,7 +488,7 @@ TEST_CASE(
     fixture.shell.WriteLayout(missing);
     const MemoryLogSink::Entry& warning = fixture.LastEntry();
     CHECK(warning.level == LogLevel::Warning);
-    std::filesystem::path newFile = missing / ToolShell::kLayoutFileName;
+    std::filesystem::path newFile = missing / kDefaultLayoutFileName;
     newFile += ".new";
     // The warning names the file only by its name: the folder of the program has the name of the account of
     // the user, and neither the shell nor the reason of the system shows it.
@@ -708,4 +876,189 @@ TEST_CASE(
     const std::string tooDeep = NodeId(kFirstId + (2 * 63) + 1);
     CheckDockingRefused(deep(65), " ID=" + tooDeep + " ",
                         "has the node " + tooDeep + " deeper than the limit of 64");
+}
+
+TEST_CASE("[0008-CA-11] a tool that chooses nothing has the default arrangement of before, byte by byte") {
+    FourSidesFixture fixture;
+    fixture.Frames(kSettledFrames);
+    CHECK(fixture.shell.LayoutText() == kDefaultBefore);
+}
+
+TEST_CASE(
+    "[0008-CA-11] a file that the shell wrote before each tool had its own is read, puts each window where "
+    "it was, and is written again byte by byte") {
+    const TestFolder folder("before");
+    WriteText(folder.Path() / "authoring-layout.ini", kChangedBefore);
+    FourSidesFixture fixture;
+    fixture.shell.ReadLayout(folder.Path());
+    CHECK(fixture.LastEntry().level == LogLevel::Info);
+    CHECK(fixture.LastEntry().message == "the tools open in the arrangement of authoring-layout.ini");
+    CHECK_FALSE(fixture.shell.IsPanelOpen(kBottomPanel));
+    fixture.Frames(kSettledFrames);
+
+    // The places are those of the file, and not those of the default arrangement.
+    CHECK(fixture.left.docked);
+    CHECK(Near(fixture.left.size.x, 264.0F));
+    CHECK(fixture.lowerLeft.docked);
+    CHECK(Near(fixture.lowerLeft.corner.y, 296.0F));
+    CHECK_FALSE(fixture.right.docked);
+    CHECK(Near(fixture.right.corner.x, 310.0F));
+    CHECK(Near(fixture.right.corner.y, 141.0F));
+    CHECK(fixture.bottom.draws == 0);
+
+    fixture.shell.WriteLayout(folder.Path());
+    CHECK(TextOf(folder.Path() / "authoring-layout.ini") == kChangedBefore);
+}
+
+TEST_CASE(
+    "[0008-CA-11] an arrangement with a panel in the center and one on the lower right side is written, "
+    "checked and read again") {
+    const TestFolder folder("center");
+    CenterFixture first("first-layout.ini");
+    first.Frames(kSettledFrames);
+    REQUIRE(first.center.docked);
+    REQUIRE(first.right.docked);
+    REQUIRE(first.lowerRight.docked);
+    REQUIRE(first.lowerRight.corner.y > first.right.corner.y + first.right.size.y);
+    first.shell.WriteLayout(folder.Path());
+    const std::string text = TextOf(folder.Path() / "first-layout.ini");
+    INFO("the arrangement:\n", text);
+    // The center is a node with a window, which the docking of before never had.
+    CHECK(text.find(" CentralNode=1 Selected=0x") != std::string::npos);
+
+    // The second shell declares other sides, so only the file puts its panels where the first had them.
+    CenterFixture second("first-layout.ini", true);
+    second.shell.ReadLayout(folder.Path());
+    CHECK(second.LastEntry().level == LogLevel::Info);
+    CHECK(second.LastEntry().message == "the tools open in the arrangement of first-layout.ini");
+    second.Frames(kSettledFrames);
+    CHECK(second.center.docked);
+    CHECK(second.right.docked);
+    CHECK(second.lowerRight.docked);
+    CHECK(SamePlace(second.center, first.center));
+    CHECK(SamePlace(second.right, first.right));
+    CHECK(SamePlace(second.lowerRight, first.lowerRight));
+    const auto area = second.shell.SceneArea();
+    REQUIRE(area.has_value());
+    CHECK(area->width == 0);
+    second.shell.WriteLayout(folder.Path());
+    CHECK(TextOf(folder.Path() / "first-layout.ini") == text);
+
+    // The center alone, with no other node in the docking, and a docking that lost a node beside a taken
+    // center, which is still refused.
+    ShellFixture alone;
+    WindowSight sight;
+    alone.Add("Center Panel", PanelSide::Center, sight);
+    alone.Frames(kSettledFrames);
+    ShellFixture next;
+    WindowSight nextSight;
+    next.Add("Center Panel", PanelSide::Left, nextSight);
+    const Result<void> taken = next.shell.TakeLayout(alone.shell.LayoutText());
+    REQUIRE_MESSAGE(taken.has_value(), (taken ? "" : taken.error().message));
+    next.Frames(kSettledFrames);
+    CHECK(nextSight.docked);
+    CHECK(SamePlace(nextSight, sight));
+
+    std::string missing = BodyOf(text);
+    const std::size_t at = missing.rfind('\n', missing.find(" CentralNode=1 Selected=0x")) + 1;
+    missing.erase(at, missing.find('\n', at) + 1 - at);
+    ShellFixture refusing;
+    const Result<void> refused = refusing.shell.TakeLayout(Sealed(missing));
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().message.ends_with(", which is split and has 1 children, not 2"));
+}
+
+TEST_CASE(
+    "[0008-CA-11] each tool keeps its arrangement in a file of its own, and never changes the one of the "
+    "other in the same folder") {
+    const TestFolder folder("two_tools");
+    const std::filesystem::path defaultFile = folder.Path() / "authoring-layout.ini";
+    const std::filesystem::path otherFile = folder.Path() / "other-layout.ini";
+    LayoutFixture first;
+    first.Frames(kSettledFrames);
+    first.shell.WriteLayout(folder.Path());
+    const std::string firstText = TextOf(defaultFile);
+
+    // The other tool opens, with nothing kept yet, although the file of the first is there; it is changed and
+    // closed.
+    CenterFixture other("other-layout.ini");
+    other.shell.ReadLayout(folder.Path());
+    CHECK(other.sink.Entries().size() == 1);
+    other.Frames(kSettledFrames);
+    CHECK(other.center.docked);
+    CHECK_FALSE(std::filesystem::exists(otherFile));
+    other.shell.WriteLayout(folder.Path());
+    CHECK(other.LastEntry().level == LogLevel::Info);
+    CHECK(other.LastEntry().message == "the arrangement of the tools was kept in other-layout.ini");
+    const std::string otherText = TextOf(otherFile);
+    CHECK(otherText == other.shell.LayoutText());
+    CHECK(otherText != firstText);
+    CHECK(TextOf(defaultFile) == firstText);
+
+    // The first tool opens again with its own, is changed and closed, and the file of the other stays.
+    LayoutFixture again(true);
+    again.shell.ReadLayout(folder.Path());
+    CHECK(again.LastEntry().message == "the tools open in the arrangement of authoring-layout.ini");
+    again.Frames(kSettledFrames);
+    CHECK(SamePlace(again.sights.left, first.sights.left));
+    LayoutFixture changed(true);
+    changed.Frames(kSettledFrames);
+    changed.shell.WriteLayout(folder.Path());
+    CHECK(TextOf(defaultFile) != firstText);
+    CHECK(TextOf(otherFile) == otherText);
+
+    // Only the two files are in the folder.
+    const auto files = std::filesystem::directory_iterator(folder.Path());
+    CHECK(std::distance(begin(files), end(files)) == 2);
+}
+
+TEST_CASE(
+    "[0008-CA-11] a tool that stops while it writes, and a writing that fails, leave the file of any name "
+    "as it was, and the log says only the name") {
+    for (const std::string_view name : {kDefaultLayoutFileName, std::string_view{"other-layout.ini"}}) {
+        CAPTURE(name);
+        const TestFolder folder("stopped");
+        const std::filesystem::path file = folder.Path() / name;
+        std::filesystem::path newFile = file;
+        newFile += ".new";
+        CenterFixture first(name);
+        first.Frames(kSettledFrames);
+        first.shell.WriteLayout(folder.Path());
+        const std::string kept = TextOf(file);
+
+        // A program that stopped in the middle of its writing left a part of the new file next to the kept
+        // one, which is still read, whole; the next writing takes the part away.
+        WriteText(newFile, std::string_view(kept).substr(0, kept.size() / 2));
+        CenterFixture second(name, true);
+        second.shell.ReadLayout(folder.Path());
+        CHECK(second.LastEntry().message == "the tools open in the arrangement of " + std::string(name));
+        second.Frames(kSettledFrames);
+        CHECK(SamePlace(second.center, first.center));
+        second.shell.WriteLayout(folder.Path());
+        CHECK_FALSE(std::filesystem::exists(newFile));
+        CHECK(TextOf(file) == kept);
+
+        // A folder in the place of the new file makes the writing fail.
+        std::filesystem::create_directory(newFile);
+        CenterFixture third(name, true);
+        third.Frames(kSettledFrames);
+        REQUIRE(third.shell.LayoutText() != kept);
+        third.shell.WriteLayout(folder.Path());
+        const MemoryLogSink::Entry& warning = third.LastEntry();
+        CHECK(warning.level == LogLevel::Warning);
+        CHECK(warning.message.starts_with(
+            "the arrangement of the tools was not kept: could not write the file " + std::string(name) +
+            ".new"));
+        CHECK(warning.message.find(Utf8(folder.Path())) == std::string::npos);
+        CHECK(TextOf(file) == kept);
+
+        // A kept file that was cut is left out, and the log says it by its name too.
+        WriteText(file, std::string_view(kept).substr(0, kept.size() / 2));
+        CenterFixture fourth(name);
+        fourth.shell.ReadLayout(folder.Path());
+        CHECK(fourth.LastEntry().level == LogLevel::Warning);
+        CHECK(fourth.LastEntry().message.starts_with(
+            "the tools open in the default arrangement: " + std::string(name) + " was left out, because "));
+        CHECK(fourth.LastEntry().message.find(Utf8(folder.Path())) == std::string::npos);
+    }
 }

@@ -11,6 +11,7 @@
 #include <imgui.h>
 
 #include "Nexum/Authoring/Panel.hpp"
+#include "Nexum/Authoring/ToolArrangement.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Render/OverlayList.hpp"
 
@@ -28,6 +29,9 @@ public:
     static constexpr std::size_t kCapacity = 32;
     // The section of the panels in the settings of ImGui (AddSettingsSection).
     static constexpr const char* kSettingsSection = "Nexum Panel";
+
+    // The default arrangement cuts the background by `shares`, which CheckArrangement took.
+    explicit ToolPanels(const SideShares& shares) noexcept : m_shares(shares) {}
 
     // The identifier of the background with docking, the same in every version, so a kept arrangement finds
     // it.
@@ -50,8 +54,8 @@ public:
     // background, it builds the default one first.
     void Draw();
 
-    // The center of the background in the last Draw, which no panel covers, in pixels of the target; nothing
-    // before the first Draw.
+    // The center of the background in the last Draw, in pixels of the target, or an empty area at its corner
+    // when a panel covered it; nothing before the first Draw.
     [[nodiscard]] const std::optional<render::ClipRect>& SceneArea() const noexcept { return m_sceneArea; }
 
 private:
@@ -84,6 +88,7 @@ private:
     void KeepSceneArea(ImGuiID background);
     void DrawWindows();
 
+    SideShares m_shares;
     std::array<Slot, kCapacity> m_slots;
     std::size_t m_count = 0;
     std::optional<render::ClipRect> m_sceneArea;

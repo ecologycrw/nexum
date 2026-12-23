@@ -11,6 +11,7 @@
 #include "Nexum/Authoring/Inspector.hpp"
 #include "Nexum/Authoring/Panel.hpp"
 #include "Nexum/Authoring/Selection.hpp"
+#include "Nexum/Authoring/ToolArrangement.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Platform/Application.hpp"
@@ -53,15 +54,22 @@ public:
     // The fixed name of the Inspector panel of the shell, which no panel of a game takes.
     static constexpr std::string_view kInspectorPanelName = "Inspector";
 
-    // The name of the file of the arrangement, in the folder that ReadLayout and WriteLayout take.
-    static constexpr std::string_view kLayoutFileName = "authoring-layout.ini";
     // The largest arrangement the shell reads, in bytes: 1 MiB.
     static constexpr std::size_t kMaxLayoutBytes = std::size_t{1024} * 1024;
 
     // Creates the context of ImGui and makes it the current one, then writes the mark of the shell in the
     // log, so the mark is in the bytes of every program that carries the shell (CA-03 of slice 5). The shell
-    // writes its warnings in `log`, which must outlive it.
+    // writes its warnings in `log`, which must outlive it. The shell has the arrangement of a tool that
+    // chooses nothing: the values of ToolArrangement, with the file kDefaultLayoutFileName.
     explicit ToolShell(debug::Logger& log);
+
+    // The same shell with the arrangement that its tool chooses (P-0054): the proportions of the sides in the
+    // default arrangement and the name of the file where the arrangement is kept, of which the shell keeps a
+    // copy. Returns an error with the reason, before it makes anything, for a name outside the rule of
+    // ToolArrangement, for a share that is not more than 0 and less than 1, and for a left and a right side
+    // that leave nothing of the width to the center.
+    [[nodiscard]] static core::Result<ToolShell> Create(debug::Logger& log,
+                                                        const ToolArrangement& arrangement);
 
     ToolShell(ToolShell&& other) noexcept;
     ToolShell& operator=(ToolShell&& other) noexcept;
@@ -117,21 +125,22 @@ public:
     // sum (INV-12): the reader of ImGui trusts the docking, and another one may stop the program.
     [[nodiscard]] core::Result<void> TakeLayout(std::string_view text);
 
-    // Reads the arrangement from the file kLayoutFileName of `folder`, such as the user folder of the program
-    // (platform::UserFolder), and takes it, before the first frame. Without the file, the shell keeps the
+    // Reads the arrangement from the file of the shell (ToolArrangement::fileName) in `folder`, such as the
+    // user folder of the program (platform::UserFolder), and takes it, before the first frame. It reads no
+    // other file, so the tools of a program may share the folder. Without the file, the shell keeps the
     // default arrangement, and writes nothing in the log. A file that cannot be read, that is larger than
     // kMaxLayoutBytes or that TakeLayout refuses leaves the default arrangement too, with a warning in the
     // log with the reason, and so does a reading asked after the first frame, which does not read the file.
-    // The log names the file only by kLayoutFileName, never `folder`, which may have the name of the user.
+    // The log names the file only by its name, never `folder`, which may have the name of the user.
     // It waits for the disk, so it runs before the frames (INV-06).
     void ReadLayout(const std::filesystem::path& folder);
 
-    // Writes LayoutText to the file kLayoutFileName of `folder`, through a new file next to it that then
-    // takes its place (platform::ReplaceFileBytes), so a program that stops in the middle never leaves a part
-    // of the arrangement, and a cut that a failure of the system leaves is refused by the reading. A writing
-    // that fails leaves the file as it was and writes a warning in the log with the reason, without `folder`:
-    // the program goes on as before, and its exit code does not change. It waits for the disk, so it runs
-    // after the last frame (INV-06).
+    // Writes LayoutText to the file of the shell (ToolArrangement::fileName) in `folder`, through a new file
+    // next to it that then takes its place (platform::ReplaceFileBytes), so a program that stops in the
+    // middle never leaves a part of the arrangement, and a cut that a failure of the system leaves is refused
+    // by the reading. It changes no other file. A writing that fails leaves the file as it was and writes a
+    // warning in the log with the reason, without `folder`: the program goes on as before, and its exit code
+    // does not change. It waits for the disk, so it runs after the last frame (INV-06).
     void WriteLayout(const std::filesystem::path& folder);
 
     // Gives an event of the window where the shell is drawn to ImGui, before the program sees it, and says
@@ -142,8 +151,8 @@ public:
     // system key as modifiers, and the typed text. It takes them at the start of the next frame, so the
     // answer follows what ImGui knew at the start of the last frame:
     // - the pointer, a button that goes down and the wheel are the shell's while the pointer is over one of
-    //   its windows, and while a drag that started over one goes on. A drag that started over the scene stays
-    //   with the program, even over a panel;
+    //   its windows, a panel in the center like any other, and while a drag that started over one goes on. A
+    //   drag that started over the scene stays with the program, even over a panel;
     // - a key that goes down is the shell's while one of its fields of text, or another of its controls, is
     //   active, and while the Tools menu is open, which Esc closes; the typed text, while a field of text is;
     // - a button or a key that goes up always reaches the program too, so a drag or a held key that started
@@ -165,19 +174,22 @@ public:
     // - the "Ferramentas" (Tools) menu at the top of the target, with a line for each panel, marked while the
     //   panel is open: choosing a line opens or closes its panel;
     // - the background with docking, as large as the target under the menu, where the windows of the panels
-    //   dock. Its center stays empty and transparent, so the scene shows through, and the pointer over it
-    //   reaches the program (OnEvent);
+    //   dock. While its center is empty, it is transparent, so the scene shows through, and the pointer over
+    //   it reaches the program (OnEvent). No window docks over the center, which then stays empty, unless the
+    //   tool has a panel there (PanelSide::Center): a panel in the center covers the scene and has the
+    //   pointer over it;
     // - the window of each open panel, which the button of the window closes too.
     // The first frame that draws the tools without an arrangement builds the default one, with each panel on
-    // the side its entry gives. The panels draw their content here, so they may run the commands of the
-    // program, between its ticks.
+    // the side its entry gives and each side as large as the shares of the tool say. The panels draw their
+    // content here, so they may run the commands of the program, between its ticks.
     void DrawTools();
 
     // The center of the background with docking in the last frame that drew the tools, in pixels of the
     // target: the part of the target under the menu that no panel covers, where the scene is seen, and where
     // the program frames what it shows (the decision of the owner in slice 5, T24). It grows when a panel
-    // closes or moves away, and may be empty when the panels take every pixel. Nothing before a frame drew
-    // the tools.
+    // closes or moves away, and is empty, with no width and no height, while a panel is docked in the center,
+    // which covers it all, or when the panels take every pixel. A panel that floats over the center does not
+    // count. Nothing before a frame drew the tools.
     [[nodiscard]] std::optional<render::ClipRect> SceneArea() const noexcept;
 
     // Ends the frame that BeginFrame started without drawing it: nothing is drawn, and ImGui keeps asking for
@@ -209,6 +221,9 @@ public:
 
 private:
     struct State;
+
+    // The arrangement was checked by Create.
+    ToolShell(debug::Logger& log, const ToolArrangement& arrangement);
 
     std::unique_ptr<State> m_state;
 };

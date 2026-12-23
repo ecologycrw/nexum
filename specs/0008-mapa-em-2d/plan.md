@@ -186,7 +186,11 @@ A área nova `Mu/MapTool`, só no build de desenvolvimento, com o mesmo desenho 
 
 **A textura nítida:** hoje a lista 2D mistura os 4 pixels vizinhos de toda textura, o que borraria a borda das células. O `TextureStore::Upload` passa a receber o jeito de amostrar, "suave" (o de hoje, quando falta) ou "nítido", e a lista 2D usa o de cada textura. Um valor desconhecido é recusado, como a mistura desconhecida de uma malha (T13). A cena em 3D não muda.
 
-**A arrumação de cada ferramenta (P-0054):** o `ToolShell` passa a receber de cada ferramenta o nome do arquivo e as proporções dos lados. Os valores de hoje ficam como o padrão, e o visualizador continua com o `authoring-layout.ini`; o mapa usa o `map-layout.ini`. O `PanelSide` ganha o centro e a parte de baixo da direita. O texto do arquivo e a conferência dele não mudam.
+**A arrumação de cada ferramenta (P-0054):** o `ToolShell` passa a receber de cada ferramenta o nome do arquivo e as proporções dos lados. Os valores de hoje ficam como o padrão, e o visualizador continua com o `authoring-layout.ini`; o mapa usa o `map-layout.ini`. O `PanelSide` ganha o centro e a parte de baixo da direita. O texto do arquivo e a conferência dele não mudam. O que a T14 decidiu:
+
+- **A ferramenta escolhe ao criar a casca,** com o `ToolShell::Create` e o `ToolArrangement` (`ToolArrangement.hpp`). Ele recusa, com o motivo, uma proporção que não é maior que 0 e menor que 1, dois lados que não deixam largura para o centro e um nome de arquivo fora da regra: letras minúsculas, números e hifens, com a terminação `-layout.ini`, para nunca ser um caminho nem o mesmo arquivo de outra ferramenta.
+- **Com um painel no centro,** ele cobre a cena e fica com o ponteiro, e o `SceneArea` fica vazio. Fechado ou arrastado para fora, a cena e o ponteiro voltam ao programa. Só uma ferramenta que tem um painel do centro deixa encaixar janelas ali: sem isso, um painel arrastado para fora não voltaria, e o visualizador continua como era.
+- **A conferência já aceitava o centro ocupado,** então ela não mudou, e o alvo `nexum_authoring_layout` só ganhou duas sementes.
 
 ## O `--map` na linha de comando
 
@@ -349,7 +353,7 @@ Perguntas abertas para a central: nenhuma
 | Os pacotes do mundo, na sessão ao vivo | a tradução de hoje, sem mudança; a célula de um objeto e o número do mapa são conferidos contra a grade aberta antes de desenhar | `muonline_dialect_packets` |
 | A gravação do `--replay` | a leitura de hoje, sem mudança | `muonline_recording` |
 | O nome dos jogadores, mostrado pelo ImGui | o UTF-8 conferido antes, com `?` no lugar dos bytes ruins; mostrado como texto puro, nunca como formato nem identificador. Sem leitor novo: a conferência é a do Core, provada com nomes inválidos em `muonline_tests` | não se aplica |
-| A arrumação das janelas da ferramenta do mapa (`map-layout.ini`) | a mesma da do visualizador: o tamanho, o UTF-8, a soma e o encaixe, nó por nó, antes de o ImGui ler qualquer coisa | `nexum_authoring_layout` |
+| A arrumação das janelas da ferramenta do mapa (`map-layout.ini`) | a mesma da do visualizador: o tamanho, o UTF-8, a soma e o encaixe, nó por nó, antes de o ImGui ler qualquer coisa, com ou sem um painel no centro (T14) | `nexum_authoring_layout` |
 | O `characters.json`, para o nome dos monstros | o leitor de hoje, sem mudança | `muonline_characters_data` |
 | A linha de comando, com o `--map` | `ParseClientOptions`: cada combinação errada é recusada com o motivo | não se aplica |
 | As variáveis `NEXUM_REAL_DATA` e `NEXUM_OPENMU_ADDRESS`, só nos testes | as de hoje, que recusam o valor vazio | não se aplica |

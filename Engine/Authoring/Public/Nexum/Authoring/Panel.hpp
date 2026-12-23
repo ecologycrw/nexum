@@ -7,14 +7,21 @@ namespace nexum::authoring {
 
 // The side of the default arrangement of the shell where a panel goes. The shell builds the default
 // arrangement when there is none kept: the panels of the left and of the right side, each side as tall as the
-// background, those of the lower left side under those of the left side, as wide as them, and those of the
-// bottom under the center, which is left to the scene. Panels of the same side share it as tabs. Without
-// panels on the left side, those of the lower left side take all of it.
+// background, those of the lower left and of the lower right side under them, as wide as them, those of the
+// bottom under the center, and those of the center in what the sides leave. Panels of the same side share it
+// as tabs. Without panels on the left side, those of the lower left side take all of it, and so do those of
+// the lower right side on the right. The tool chooses how large each side is (SideShares).
+//
+// Without panels of the center, the center is always left to the scene, and no window docks over it. A tool
+// with one covers the scene with it, and the scene is seen there again while the center has no panel
+// (ToolShell::SceneArea).
 enum class PanelSide : std::uint8_t {
     Left,
     Right,
     Bottom,
     LowerLeft,
+    LowerRight,
+    Center,
 };
 
 // How a panel is known to the shell (ToolShell::AddPanel).

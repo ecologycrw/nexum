@@ -10,9 +10,11 @@
 #include <cmath>
 #include <memory>
 #include <string_view>
+#include <utility>
 
 #include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Authoring/Panel.hpp"
+#include "Nexum/Authoring/ToolArrangement.hpp"
 #include "Nexum/Authoring/ToolShell.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
@@ -61,8 +63,21 @@ private:
     const int* m_frame;
 };
 
-// A shell with its log in memory, and the number of its frames.
+// A shell with the arrangement that its tool chooses, which the shell takes.
+[[nodiscard]] inline authoring::ToolShell MadeShell(debug::Logger& log,
+                                                    const authoring::ToolArrangement& arrangement) {
+    core::Result<authoring::ToolShell> made = authoring::ToolShell::Create(log, arrangement);
+    REQUIRE_MESSAGE(made.has_value(), (made ? "" : made.error().message));
+    return std::move(*made);
+}
+
+// A shell with its log in memory, and the number of its frames. Its tool chooses nothing of the arrangement,
+// or what the test gives.
 struct ShellFixture {
+    ShellFixture() = default;
+    explicit ShellFixture(const authoring::ToolArrangement& arrangement)
+        : shell(MadeShell(log, arrangement)) {}
+
     test_support::MemoryLogSink sink;
     debug::Logger log{sink};
     authoring::ToolShell shell{log};

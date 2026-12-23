@@ -152,16 +152,17 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Registrada na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para o `/planejar` da próxima fatia que mexer no visualizador, e no máximo antes do M4.
 - Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): a fatia 7 não mexeu no visualizador. Continua aberta, para o `/planejar` da próxima fatia que mexer nele, e no máximo antes do M4.
 
+## Processadas
+
 ### P-0054: as proporções da arrumação padrão escolhidas pela ferramenta, e não pela casca
 - Origem: revisão da fatia 6 (achado 4 do revisor, a outra metade), em 2026-12-20, levada à retrospectiva da fatia 6
 - Tipo: decisão
 - Evidência: a casca do `Engine/Authoring` decide as proporções da arrumação padrão: a esquerda com 0,32 da largura, que o dono aprovou na T27, e o Inspetor com um quinto da largura quando a esquerda está cortada. Hoje só o visualizador do MU usa a casca, e as proporções servem a ele. O revisor sugeriu que o módulo de cada ferramenta passe as proporções à casca quando outra ferramenta pedir outra arrumação. Mudar antes disso criaria uma escolha que ninguém usa ([regra de três](CONVENTIONS.md#regra-de-três)).
 - Prioridade sugerida: baixa (decidir no `/planejar` da primeira fatia com uma ferramenta que peça outra arrumação, provavelmente a visão 2D de depuração da parte 2 do M2)
-- Status: aberta
+- Status: aceita em 2026-12-23, na aprovação da spec da fatia 8 (decisão 5), com o dono escolhendo "Sim, cada uma a sua (Recomendado)". Aplicada na T14 da fatia 8.
 - Registrada na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para o `/planejar` da primeira fatia com uma ferramenta que peça outra arrumação.
 - Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): a visão do mapa em 2D da fatia 8 é a primeira ferramenta que pode pedir outra arrumação, e a spec dela decide.
-
-## Processadas
+- Destino: o `ToolArrangement` e o `ToolShell::Create` do `Engine/Authoring` ([página do módulo](modules/authoring.md#conceitos)). Cada ferramenta escolhe as proporções dos lados e o nome do arquivo da arrumação dela, e pode pôr um painel no centro. O visualizador não escolhe nada e continua como era.
 
 ### P-0037: as áreas dentro dos módulos de um alvo só (o Kit e cada jogo), agrupadas e com as fronteiras vigiadas
 - Origem: feedback do dono, em 2026-12-11, na fatia 4, depois da T30, numa conversa sobre a organização das pastas

@@ -1,27 +1,34 @@
 // The panels of the shell of slice 5 (CA-07): neutral panels of the tests, with nothing of a game, added to
 // the shell, closed and opened by fake clicks on the lines of the Tools menu, and docked by the default
 // arrangement on the side each one declares, since slice 6 also the lower left side (CA-13 of slice 6); and
-// the area of the scene that they leave free (CA-15, the decision of the owner in T24). The tests give the
-// shell the events that the platform would send, and the panels read their windows with ImGui, through the
-// single header of the module (ADR 0049).
+// the area of the scene that they leave free (CA-15, the decision of the owner in T24). Since slice 8, also
+// the shares that each tool chooses, the center and the lower right side (CA-11 of slice 8). The tests give
+// the shell the events that the platform would send, and the panels read their windows with ImGui, through
+// the single header of the module (ADR 0049).
 #include <doctest/doctest.h>
 
+#include <cmath>
 #include <cstdint>
+#include <limits>
 #include <string>
 #include <string_view>
 
 #include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Authoring/Panel.hpp"
+#include "Nexum/Authoring/ToolArrangement.hpp"
 #include "Nexum/Authoring/ToolShell.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Platform/Application.hpp"
 #include "Nexum/Platform/Input.hpp"
+#include "Nexum/Render/OverlayList.hpp"
 #include "ShellFixture.hpp"
 
 using nexum::authoring::EventUse;
 using nexum::authoring::PanelEntry;
 using nexum::authoring::PanelSide;
+using nexum::authoring::SideShares;
+using nexum::authoring::ToolArrangement;
 using nexum::authoring::ToolShell;
 using nexum::authoring_tests::kFrameTime;
 using nexum::authoring_tests::kTarget;
@@ -115,6 +122,59 @@ void ChooseLine(ShellFixture& fixture, const MenuPlaces& places, int index) {
     REQUIRE(MenuOpen());
     CHECK(Click(fixture, places.Line(index)) == EventUse::Shell);
     CHECK_FALSE(MenuOpen());
+}
+
+// Presses the left button at `from` and moves the pointer to `to` in small steps, as a hand does, with the
+// button still down.
+void HoldAndMove(ShellFixture& fixture, Vec2 from, Vec2 to) {
+    constexpr int kSteps = 10;
+    static_cast<void>(fixture.shell.OnEvent(PointerAt(from)));
+    fixture.Frames(2);
+    static_cast<void>(fixture.shell.OnEvent(ButtonEvent(EventKind::MouseButtonPressed, from)));
+    fixture.Frames(2);
+    for (int step = 1; step <= kSteps; ++step) {
+        const float part = static_cast<float>(step) / static_cast<float>(kSteps);
+        static_cast<void>(fixture.shell.OnEvent(PointerAt(from + ((to - from) * part))));
+        fixture.Frame();
+    }
+    fixture.Frames(2);
+}
+
+void Release(ShellFixture& fixture, Vec2 place) {
+    static_cast<void>(fixture.shell.OnEvent(ButtonEvent(EventKind::MouseButtonReleased, place)));
+    fixture.Frames(3);
+}
+
+// A place over the title of a window, which moves it, past the button at the left end of the title.
+[[nodiscard]] Vec2 TitleOf(const WindowSight& sight) {
+    return Vec2{sight.corner.x + 40.0F, sight.corner.y + (ImGui::GetFrameHeight() / 2.0F)};
+}
+
+[[nodiscard]] Vec2 MiddleOf(const WindowSight& sight) {
+    return Vec2{sight.corner.x + (sight.size.x / 2.0F), sight.corner.y + (sight.size.y / 2.0F)};
+}
+
+// Whether `size` is the share of `whole`, but for the pixels that the lines between the sides take, 2 for
+// each cut, and the rounding of each one.
+[[nodiscard]] bool IsShare(float size, float share, float whole) {
+    return std::abs(size - (share * whole)) <= 3.0F;
+}
+
+[[nodiscard]] nexum::render::ClipRect SceneAreaOf(const ShellFixture& fixture) {
+    const auto area = fixture.shell.SceneArea();
+    REQUIRE(area.has_value());
+    return *area;
+}
+
+[[nodiscard]] bool IsEmpty(const nexum::render::ClipRect& area) {
+    return area.width == 0 && area.height == 0;
+}
+
+// The arrangement of a tool that chooses only its shares.
+[[nodiscard]] ToolArrangement WithShares(const SideShares& shares) {
+    ToolArrangement arrangement;
+    arrangement.shares = shares;
+    return arrangement;
 }
 
 } // namespace
@@ -450,4 +510,298 @@ TEST_CASE("[0005-CA-15] without panels, the scene area is the whole target under
     CHECK(Near(static_cast<float>(area->y), places.barHeight));
     CHECK(area->width == static_cast<std::int32_t>(kTarget.width));
     CHECK(area->y + area->height == static_cast<std::int32_t>(kTarget.height));
+}
+
+TEST_CASE("[0008-CA-11] each tool chooses the share of each side of its default arrangement") {
+    // Each share is another number, and none is the one of a tool that chooses nothing.
+    constexpr SideShares kShares{
+        .left = 0.25F, .right = 0.3F, .bottom = 0.2F, .lowerLeft = 0.5F, .lowerRight = 0.7F};
+    ShellFixture fixture(WithShares(kShares));
+    WindowSight left;
+    WindowSight right;
+    WindowSight bottom;
+    WindowSight lowerLeft;
+    WindowSight lowerRight;
+    WindowSight center;
+    // Added out of the order of the cuts: the side, not the order, decides where each one goes.
+    fixture.Add("Center Panel", PanelSide::Center, center);
+    fixture.Add("Lower Right Panel", PanelSide::LowerRight, lowerRight);
+    fixture.Add("Bottom Panel", PanelSide::Bottom, bottom);
+    fixture.Add("Right Panel", PanelSide::Right, right);
+    fixture.Add("Lower Left Panel", PanelSide::LowerLeft, lowerLeft);
+    fixture.Add("Left Panel", PanelSide::Left, left);
+    const MenuPlaces places = MeasureMenu(fixture);
+    fixture.Frames(2);
+    for (const WindowSight* sight : {&left, &right, &bottom, &lowerLeft, &lowerRight, &center}) {
+        REQUIRE(fixture.DrewLast(*sight));
+        CHECK(sight->docked);
+    }
+
+    const float height = kTargetHeight - places.barHeight;
+    CHECK(IsShare(left.size.x, kShares.left, kTargetWidth));
+    CHECK(IsShare(right.size.x, kShares.right, kTargetWidth));
+    CHECK(IsShare(bottom.size.y, kShares.bottom, kTargetHeight));
+    CHECK(IsShare(lowerLeft.size.y, kShares.lowerLeft, height));
+    CHECK(IsShare(lowerRight.size.y, kShares.lowerRight, height));
+
+    // Each one on its side, with the center in what they leave.
+    const float line = ImGui::GetStyle().DockingSeparatorSize;
+    CHECK(Near(left.corner.x, 0.0F));
+    CHECK(Near(left.corner.y, places.barHeight));
+    CHECK(Near(lowerLeft.corner.x, 0.0F));
+    CHECK(Near(lowerLeft.corner.y, left.corner.y + left.size.y + line));
+    CHECK(Near(right.corner.x + right.size.x, kTargetWidth));
+    CHECK(Near(right.corner.y, places.barHeight));
+    CHECK(Near(lowerRight.corner.x, right.corner.x));
+    CHECK(Near(lowerRight.corner.y, right.corner.y + right.size.y + line));
+    CHECK(Near(center.corner.x, left.size.x + line));
+    CHECK(Near(center.corner.y, places.barHeight));
+    CHECK(Near(center.corner.x + center.size.x + line, right.corner.x));
+    CHECK(Near(bottom.corner.x, center.corner.x));
+    CHECK(Near(bottom.size.x, center.size.x));
+    CHECK(Near(bottom.corner.y, center.corner.y + center.size.y + line));
+    CHECK(Near(bottom.corner.y + bottom.size.y, kTargetHeight));
+}
+
+TEST_CASE(
+    "[0008-CA-11] the panels of the lower right side go under those of the right side, as wide as them, "
+    "and take the whole right side when it has no other panels") {
+    {
+        ShellFixture fixture;
+        WindowSight upper;
+        WindowSight lower;
+        WindowSight left;
+        fixture.Add("Lower Panel", PanelSide::LowerRight, lower);
+        fixture.Add("Right Panel", PanelSide::Right, upper);
+        fixture.Add("Left Panel", PanelSide::Left, left);
+        const MenuPlaces places = MeasureMenu(fixture);
+        fixture.Frames(2);
+        REQUIRE(fixture.DrewLast(upper));
+        REQUIRE(fixture.DrewLast(lower));
+        CHECK(upper.docked);
+        CHECK(lower.docked);
+
+        const float line = ImGui::GetStyle().DockingSeparatorSize;
+        CHECK(Near(upper.corner.x + upper.size.x, kTargetWidth));
+        CHECK(Near(lower.corner.x, upper.corner.x));
+        CHECK(Near(lower.size.x, upper.size.x));
+        CHECK(Near(upper.corner.y, places.barHeight));
+        CHECK(Near(lower.corner.y, upper.corner.y + upper.size.y + line));
+        CHECK(Near(lower.corner.y + lower.size.y, kTargetHeight));
+        // The shares of a tool that chooses nothing: a fifth of the width, and two fifths of the height.
+        CHECK(IsShare(upper.size.x, 0.2F, kTargetWidth));
+        CHECK(IsShare(lower.size.y, 0.4F, kTargetHeight - places.barHeight));
+
+        // The scene area ends where the right side starts.
+        const nexum::render::ClipRect area = SceneAreaOf(fixture);
+        CHECK(Near(static_cast<float>(area.x + area.width) + line, upper.corner.x));
+    }
+
+    ShellFixture fixture;
+    WindowSight lower;
+    WindowSight left;
+    fixture.Add("Lower Panel", PanelSide::LowerRight, lower);
+    fixture.Add("Left Panel", PanelSide::Left, left);
+    const MenuPlaces places = MeasureMenu(fixture);
+    fixture.Frames(2);
+    REQUIRE(fixture.DrewLast(lower));
+    CHECK(lower.docked);
+    CHECK(Near(lower.corner.x + lower.size.x, kTargetWidth));
+    CHECK(Near(lower.corner.y, places.barHeight));
+    CHECK(Near(lower.corner.y + lower.size.y, kTargetHeight));
+    CHECK(IsShare(lower.size.x, 0.2F, kTargetWidth));
+}
+
+TEST_CASE("[0008-CA-11] a panel in the center covers the scene and has the pointer, and the scene and the "
+          "pointer come back while it is closed") {
+    ShellFixture fixture;
+    WindowSight left;
+    WindowSight center;
+    fixture.Add("Left Panel", PanelSide::Left, left);
+    fixture.Add("Center Panel", PanelSide::Center, center);
+    const MenuPlaces places = MeasureMenu(fixture);
+    // No part of the target is left to the scene, from the first frame on.
+    CHECK(IsEmpty(SceneAreaOf(fixture)));
+    fixture.Frames(2);
+    REQUIRE(fixture.DrewLast(center));
+    CHECK(center.docked);
+    const float line = ImGui::GetStyle().DockingSeparatorSize;
+    CHECK(Near(center.corner.x, left.size.x + line));
+    CHECK(Near(center.corner.y, places.barHeight));
+    CHECK(Near(center.corner.x + center.size.x, kTargetWidth));
+    CHECK(Near(center.corner.y + center.size.y, kTargetHeight));
+    CHECK(IsEmpty(SceneAreaOf(fixture)));
+
+    const Vec2 middle = MiddleOf(center);
+    Event wheel;
+    wheel.kind = EventKind::WheelTurned;
+    wheel.pointer = middle;
+    wheel.wheel = Vec2{0.0F, 1.0F};
+    CHECK(Click(fixture, middle) == EventUse::Shell);
+    CHECK(fixture.shell.OnEvent(PointerAt(middle)) == EventUse::Shell);
+    CHECK(fixture.shell.OnEvent(wheel) == EventUse::Shell);
+    fixture.Frame();
+
+    // Closed, the panel leaves the center to the scene, in the place that it covered, already in the frame
+    // that closes it.
+    ChooseLine(fixture, places, 1);
+    REQUIRE_FALSE(fixture.shell.IsPanelOpen("Center Panel"));
+    const nexum::render::ClipRect area = SceneAreaOf(fixture);
+    CHECK(Near(static_cast<float>(area.x), center.corner.x));
+    CHECK(Near(static_cast<float>(area.y), center.corner.y));
+    CHECK(Near(static_cast<float>(area.width), center.size.x));
+    CHECK(Near(static_cast<float>(area.height), center.size.y));
+    // ImGui says where the pointer is by the windows of the frame before.
+    fixture.Frame();
+    CHECK(Click(fixture, middle) == EventUse::Program);
+    CHECK(fixture.shell.OnEvent(wheel) == EventUse::Program);
+    fixture.Frame();
+
+    // Opened again, it goes back to the center.
+    ChooseLine(fixture, places, 1);
+    fixture.Frame();
+    REQUIRE(fixture.DrewLast(center));
+    CHECK(center.docked);
+    CHECK(Near(MiddleOf(center).x, middle.x));
+    CHECK(IsEmpty(SceneAreaOf(fixture)));
+    CHECK(Click(fixture, middle) == EventUse::Shell);
+}
+
+TEST_CASE("[0008-CA-11] a panel in the center without other panels takes the whole target under the menu") {
+    ShellFixture fixture;
+    WindowSight center;
+    fixture.Add("Center Panel", PanelSide::Center, center);
+    const MenuPlaces places = MeasureMenu(fixture);
+    fixture.Frames(2);
+    REQUIRE(fixture.DrewLast(center));
+    CHECK(center.docked);
+    CHECK(Near(center.corner.x, 0.0F));
+    CHECK(Near(center.corner.y, places.barHeight));
+    CHECK(Near(center.size.x, kTargetWidth));
+    CHECK(Near(center.corner.y + center.size.y, kTargetHeight));
+    CHECK(IsEmpty(SceneAreaOf(fixture)));
+}
+
+TEST_CASE("[0008-CA-11] a panel dragged out of the center leaves it to the scene, and goes back when it is "
+          "dropped there") {
+    ShellFixture fixture;
+    WindowSight left;
+    WindowSight center;
+    fixture.Add("Left Panel", PanelSide::Left, left);
+    fixture.Add("Center Panel", PanelSide::Center, center);
+    fixture.Frames(3);
+    const Vec2 middle = MiddleOf(center);
+    const Vec2 overLeft = MiddleOf(left);
+
+    // Dropped over another panel, away from the marks that dock it there, the window floats.
+    const Vec2 floating{overLeft.x, kTargetHeight - 40.0F};
+    HoldAndMove(fixture, TitleOf(center), floating);
+    Release(fixture, floating);
+    REQUIRE(fixture.DrewLast(center));
+    CHECK_FALSE(center.docked);
+    CHECK_FALSE(IsEmpty(SceneAreaOf(fixture)));
+    CHECK(fixture.shell.IsPanelOpen("Center Panel"));
+
+    HoldAndMove(fixture, TitleOf(center), middle);
+    CHECK_FALSE(center.docked);
+    Release(fixture, middle);
+    REQUIRE(fixture.DrewLast(center));
+    CHECK(center.docked);
+    CHECK(Near(MiddleOf(center).x, middle.x));
+    CHECK(Near(MiddleOf(center).y, middle.y));
+    CHECK(IsEmpty(SceneAreaOf(fixture)));
+}
+
+TEST_CASE("[0008-CA-11] without a panel of the center, a panel dropped there floats, and the center stays "
+          "with the scene, as before") {
+    ShellFixture fixture;
+    WindowSight left;
+    WindowSight right;
+    fixture.Add("Left Panel", PanelSide::Left, left);
+    fixture.Add("Right Panel", PanelSide::Right, right);
+    fixture.Frames(3);
+    const nexum::render::ClipRect before = SceneAreaOf(fixture);
+    REQUIRE_FALSE(IsEmpty(before));
+    // While the right panel is dragged, the center goes up to the right edge of the target.
+    const Vec2 middle{(static_cast<float>(before.x) + kTargetWidth) / 2.0F,
+                      static_cast<float>(before.y) + (static_cast<float>(before.height) / 2.0F)};
+
+    HoldAndMove(fixture, TitleOf(right), middle);
+    const nexum::render::ClipRect during = SceneAreaOf(fixture);
+    CHECK(during.x == before.x);
+    CHECK(during.x + during.width == static_cast<std::int32_t>(kTarget.width));
+    Release(fixture, middle);
+    REQUIRE(fixture.DrewLast(right));
+    CHECK_FALSE(right.docked);
+    const nexum::render::ClipRect after = SceneAreaOf(fixture);
+    CHECK(after.x == during.x);
+    CHECK(after.width == during.width);
+    CHECK(after.height == before.height);
+}
+
+TEST_CASE("[0008-CA-11] a tool that chooses a share or a name of a file outside the rules has no shell, and "
+          "the reason says which") {
+    nexum::test_support::MemoryLogSink sink;
+    nexum::debug::Logger log(sink);
+    const auto refusal = [&log](const ToolArrangement& arrangement) {
+        const Result<ToolShell> made = ToolShell::Create(log, arrangement);
+        REQUIRE_FALSE(made.has_value());
+        return made.error().message;
+    };
+
+    SUBCASE("a share that is not more than 0 and less than 1") {
+        const auto refusedShare = [&refusal](float SideShares::* share, std::string_view side) {
+            for (const float value : {0.0F, -0.1F, 1.0F, 1.5F, std::numeric_limits<float>::quiet_NaN(),
+                                      std::numeric_limits<float>::infinity()}) {
+                CAPTURE(value);
+                SideShares shares;
+                shares.*share = value;
+                CHECK(refusal(WithShares(shares)) ==
+                      "the share of the " + std::string(side) +
+                          " in the arrangement is not more than 0 and less than 1");
+            }
+        };
+        refusedShare(&SideShares::left, "left side");
+        refusedShare(&SideShares::right, "right side");
+        refusedShare(&SideShares::bottom, "bottom");
+        refusedShare(&SideShares::lowerLeft, "lower left side");
+        refusedShare(&SideShares::lowerRight, "lower right side");
+    }
+    SUBCASE("two sides that leave nothing to the center") {
+        SideShares shares;
+        shares.left = 0.5F;
+        shares.right = 0.5F;
+        CHECK(refusal(WithShares(shares)) ==
+              "the left and the right side of the arrangement leave nothing of the width to the center");
+        shares.right = 0.49F;
+        CHECK(ToolShell::Create(log, WithShares(shares)).has_value());
+    }
+    SUBCASE("a name that is not one of a file of an arrangement, or is a path") {
+        for (const std::string_view name :
+             {std::string_view{""}, std::string_view{"-layout.ini"}, std::string_view{"--layout.ini"},
+              std::string_view{"layout.ini"}, std::string_view{"first"}, std::string_view{"first-layout"},
+              std::string_view{"first.ini"}, std::string_view{"first-layout.txt"},
+              std::string_view{"first-layout.ini.new"}, std::string_view{"First-layout.ini"},
+              std::string_view{"first_tool-layout.ini"}, std::string_view{"first tool-layout.ini"},
+              std::string_view{"folder/first-layout.ini"}, std::string_view{"folder\\first-layout.ini"},
+              std::string_view{"../first-layout.ini"}, std::string_view{"/first-layout.ini"},
+              std::string_view{"c:first-layout.ini"}, std::string_view{"first\xC3\xA9-layout.ini"},
+              std::string_view{"first\0-layout.ini", 17}}) {
+            CAPTURE(name);
+            ToolArrangement arrangement;
+            arrangement.fileName = name;
+            CHECK(refusal(arrangement) ==
+                  "the name of the file of the arrangement, \"" + std::string(name) +
+                      "\", must be lowercase ASCII letters, digits and hyphens, starting with a letter or a "
+                      "digit, and then \"-layout.ini\"");
+        }
+        for (const std::string_view name :
+             {std::string_view{"first-layout.ini"}, std::string_view{"2-layout.ini"},
+              std::string_view{"first-tool-2-layout.ini"}}) {
+            CAPTURE(name);
+            ToolArrangement arrangement;
+            arrangement.fileName = name;
+            CHECK(ToolShell::Create(log, arrangement).has_value());
+        }
+    }
 }
