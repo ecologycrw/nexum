@@ -180,6 +180,19 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 
 ## Processadas
 
+### P-0061: os testes novos seguem o padrão do paralelo, com a ordem sorteada e uma checagem
+- Origem: feedback do dono, depois da P-0060 (2026-12-23)
+- Tipo: trava (`scripts/dev.py` e `scripts/checks/`)
+- Evidência: o dono perguntou "Os próximos testes vão seguir esse padrão ? Se a resposta for sim, existe algo que confere que irá ir por esse caminho sempre ?". O paralelo da [P-0060](#p-0060-o-verify-mais-rápido-sem-retirar-testes) vale sozinho para todo teste novo, mas nada recusava um teste com tempo máximo cujo programa esqueceu o `RUN_SERIAL`, nem procurava dois programas que se atrapalham. O esquecimento apareceria como um teste que falha só às vezes.
+  - **Medido antes, só lendo os testes:** procurar pelas palavras de tempo apontaria 29 linhas, e só 2 são limites de tempo de verdade. Seguir o relógio real achou exatamente as 2, nos 240 arquivos de teste, sem recusar nenhum dos outros 8 que usam o relógio.
+  - **A proposta:**
+    1. a ordem dos testes sorteada fora da CI, com o número do sorteio mostrado, para repetir a ordem de uma falha;
+    2. uma checagem que recusa o teste que falha quando um tempo do relógio real passa de um máximo, se o programa dele não roda sozinho.
+- Prioridade sugerida: média
+- Status: aceita em 2026-12-23, com o dono pedindo "Sim, pode registrar a proposta e consolida-la, para já funcionar. Precisamos evitar também os alarmes falsos, conforme você disse." e, depois da explicação de cada trava, "Sim, pode mudar". Aplicada na branch da fatia 8, entre a T03 e a T04.
+- O que a checagem não vê, de propósito, para não dar alarme falso: um tempo que vem de uma função, de um cabeçalho ou de um dado de outro objeto; um limite guardado antes numa variável de sim ou não; a quantidade de quadros ou de tentativas que cabe num tempo; e dois programas que dividem um arquivo ou uma porta. Esses casos ficam com o sorteio da ordem e com a revisão.
+- Destino: a checagem `timed-tests` e o `scripts/dev.py`, com o [guia de desenvolvimento](setup/DEV.md#comandos-do-dia-a-dia) e a [CONVENTIONS](CONVENTIONS.md#testes).
+
 ### P-0060: o `verify` mais rápido, sem retirar testes
 - Origem: feedback do dono, depois da T02 da fatia 8 (2026-12-23)
 - Tipo: trava (`CMakePresets.json`, `scripts/dev.py` e `.githooks/`)

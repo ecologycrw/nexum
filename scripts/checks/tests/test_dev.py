@@ -8,6 +8,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 import support  # noqa: F401
 
@@ -210,6 +211,48 @@ class ParallelTests(unittest.TestCase):
         self.assertEqual(dev.ctest_command("windows-dev", ci=False),
                          ["ctest", "--preset", "windows-dev", "--parallel", str(dev.TEST_JOBS)])
         self.assertEqual(dev.ctest_command("windows-dev", ci=True), ["ctest", "--preset", "windows-dev"])
+
+    def test_a_seed_draws_the_order_only_on_a_developer_computer(self) -> None:
+        """P-0061: the CI keeps the usual order."""
+        self.assertEqual(dev.ctest_command("windows-dev", ci=False, seed=7),
+                         ["ctest", "--preset", "windows-dev", "--parallel", str(dev.TEST_JOBS),
+                          "--schedule-random", "--schedule-random-seed", "7"])
+        self.assertEqual(dev.ctest_command("windows-dev", ci=True, seed=7), ["ctest", "--preset", "windows-dev"])
+
+    def run_tests(self, builder, ci: bool, draws: bool) -> tuple[str, list[str]]:
+        """What the test step shows, and its CTest command, without building or running anything."""
+        commands: list[list[str]] = []
+        shown = io.StringIO()
+        builder.build = lambda kind="dev": None
+        with contextlib.redirect_stdout(shown), \
+                mock.patch.object(dev, "build_environment", lambda: {}), \
+                mock.patch.object(dev, "in_ci", lambda: ci), \
+                mock.patch.object(dev, "can_draw_the_order", lambda environment: draws), \
+                mock.patch.object(dev, "run", lambda command, environment=None: commands.append(command)):
+            builder.test("asan")
+        self.assertEqual(len(commands), 1)
+        return shown.getvalue(), commands[0]
+
+    def test_the_seed_is_shown_with_the_command_that_repeats_it(self) -> None:
+        """P-0061: a failure that depends on the order can be investigated."""
+        builder = dev.Builder("default")
+        shown, command = self.run_tests(builder, ci=False, draws=True)
+        self.assertEqual(command[-1], str(builder.seed))
+        self.assertIn(f"seed {builder.seed} (the same order again: dev.py --seed {builder.seed} sanitize)", shown)
+        repeated, again = self.run_tests(dev.Builder("default", builder.seed), ci=False, draws=True)
+        self.assertEqual((repeated, again), (shown, command))
+
+    def test_an_order_that_could_not_be_repeated_is_not_drawn(self) -> None:
+        for ci, draws in ((True, True), (False, False)):
+            with self.subTest(ci=ci, draws=draws):
+                shown, command = self.run_tests(dev.Builder("default"), ci, draws)
+                self.assertEqual(shown, "")
+                self.assertNotIn("--schedule-random", command)
+
+    def test_each_command_that_repeats_an_order_exists(self) -> None:
+        source = (ROOT / "scripts" / "dev.py").read_text(encoding="utf-8")
+        for command in dev.KIND_COMMANDS.values():
+            self.assertRegex(source, rf'"{command}": builder\.')
 
     def test_the_programs_that_limit_a_time_run_alone(self) -> None:
         for path, program in (("Engine/Assets/Tests", "nexum_assets_loading_tests"),
