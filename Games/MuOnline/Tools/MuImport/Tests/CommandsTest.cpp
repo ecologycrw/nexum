@@ -8,7 +8,8 @@
 // profile is a warning, which does not change the exit code (CA-07 of slice 7), and the written report shows
 // the part of the tables, byte by byte, the same after a second import (CA-08 of slice 7). And the warnings
 // of the audio files do not change the exit code, and the written report shows their part, byte by byte, the
-// same after a second import (CA-09 of slice 7).
+// same after a second import (CA-09 of slice 7). And attributes of a map that fail end the check and the
+// import with 1, and a warning of theirs does not (CA-08 of slice 8).
 #include <cstddef>
 #include <filesystem>
 #include <functional>
@@ -21,6 +22,7 @@
 
 #include "AudioFiles.hpp"
 #include "InstallationFolder.hpp"
+#include "KnowledgeCenterAttributes.hpp"
 #include "KnowledgeCenterHeights.hpp"
 #include "KnowledgeCenterTexture.hpp"
 #include "MissingTables.hpp"
@@ -653,6 +655,33 @@ TEST_CASE("[0007-CA-09] the warnings of the audio files end the check and the im
           std::string::npos);
     CHECK(again.output.find(titles + "The cache has ") != std::string::npos);
     CHECK(ReportIn(scene.cache).find(part) != std::string::npos);
+}
+
+TEST_CASE("[0008-CA-08] attributes that fail end the check and the import with 1, and their warnings do "
+          "not") {
+    const Scene scene = MakeScene("commands_attributes");
+    // The file of the map 1 in the folder 7: the reading warns about the number of the map.
+    WriteInstallationFile(scene.data, "World7/EncTerrain7.att",
+                          muimport::tests::EncryptedAttributes(muimport::tests::PlainVectorAttributes(1)));
+    CHECK(Check(scene).exitCode == kExitFinished);
+    CHECK_FALSE(fs::exists(scene.cache));
+    CHECK(Import(scene, scene.cache).exitCode == kExitFinished);
+    CHECK(ReportIn(scene.cache)
+              .find("  World7/EncTerrain7.att: warning: the header gives the map number 1, and the folder "
+                    "gives 7: the original game closes on this file\n") != std::string::npos);
+
+    WriteInstallationFile(scene.data, "World8/EncTerrain8.att", Bytes{std::byte{1}});
+    const std::string failure =
+        "  World8/EncTerrain8.att: failed: the file has 1 byte, and an attribute file "
+        "has 65540, with 1 for each cell, or 131076, with 2\n";
+    const Ran checked = Check(scene);
+    CHECK(checked.exitCode == kExitFailed);
+    CHECK(checked.output.find(failure) != std::string::npos);
+    const Ran imported = Import(scene, scene.cache);
+    CHECK(imported.exitCode == kExitFailed);
+    CHECK(imported.output.find(failure) != std::string::npos);
+    // The import finished: the grid of the other map is in the cache.
+    CHECK(fs::exists(scene.cache / "attributes" / "world7" / "terrain7.nxcells"));
 }
 
 } // namespace

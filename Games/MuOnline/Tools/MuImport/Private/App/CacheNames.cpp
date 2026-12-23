@@ -2,12 +2,16 @@
 
 #include <algorithm>
 #include <array>
+#include <charconv>
 #include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <numeric>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 #include "Mu/Assets/CacheNames.hpp"
@@ -45,6 +49,13 @@ constexpr std::string_view kHeightExtension = "ozb";
 // The name of the file of the heights of a map, in small letters.
 constexpr std::string_view kHeightFileName = "terrainheight.ozb";
 
+// The extension of the attributes of a map, and the parts of the path of their file, in small letters, with
+// the number of the folder after the first and the number of the file after the second.
+constexpr std::string_view kAttributeExtension = "att";
+constexpr std::string_view kAttributeFolderStart = "world";
+constexpr std::string_view kAttributeFileStart = "/encterrain";
+constexpr std::string_view kAttributeFileEnd = ".att";
+
 [[nodiscard]] const OpenedKind& OpenedKindOf(SourceKind kind) noexcept {
     const auto found = std::ranges::find(kOpenedKinds, kind, &OpenedKind::kind);
     NEXUM_ASSERT(found != kOpenedKinds.end());
@@ -70,6 +81,33 @@ constexpr std::string_view kHeightFileName = "terrainheight.ozb";
     return convert::HeightKindOf(*mode);
 }
 
+// Takes `start` from the start of `text`. False, without taking anything, when `text` starts with another
+// text.
+[[nodiscard]] bool TakeText(std::string_view& text, std::string_view start) noexcept {
+    if (!text.starts_with(start)) {
+        return false;
+    }
+    text.remove_prefix(start.size());
+    return true;
+}
+
+// Takes from the start of `text` a number as the game writes one: decimal digits, the first one not 0.
+// Nothing when `text` does not start with one, or when it does not fit in 32 bits.
+[[nodiscard]] std::optional<std::uint32_t> TakeNumber(std::string_view& text) noexcept {
+    if (text.starts_with('0')) {
+        return std::nullopt;
+    }
+    // from_chars reads between two pointers and takes no sign for an unsigned number.
+    const char* const first = std::to_address(text.begin());
+    std::uint32_t number = 0;
+    const auto [end, error] = std::from_chars(first, std::to_address(text.end()), number);
+    if (error != std::errc{}) {
+        return std::nullopt;
+    }
+    text.remove_prefix(static_cast<std::size_t>(end - first));
+    return number;
+}
+
 } // namespace
 
 std::string ExtensionOf(std::string_view path) {
@@ -82,10 +120,30 @@ std::string ExtensionOf(std::string_view path) {
     return mu::assets::SmallAsciiLetters(name.substr(dot + 1));
 }
 
+std::optional<AttributeFileNumbers> AttributeFileNumbersOf(std::string_view path) {
+    const std::string small = mu::assets::SmallAsciiLetters(path);
+    std::string_view rest = small;
+    if (!TakeText(rest, kAttributeFolderStart)) {
+        return std::nullopt;
+    }
+    const std::optional<std::uint32_t> folder = TakeNumber(rest);
+    if (!folder || !TakeText(rest, kAttributeFileStart)) {
+        return std::nullopt;
+    }
+    const std::optional<std::uint32_t> file = TakeNumber(rest);
+    if (!file || rest != kAttributeFileEnd) {
+        return std::nullopt;
+    }
+    return AttributeFileNumbers{.folder = *folder, .file = *file};
+}
+
 std::optional<SourceKind> SourceKindOf(std::string_view path) {
     const std::string extension = ExtensionOf(path);
     if (extension == kHeightExtension) {
         return HeightKindOfPath(path);
+    }
+    if (extension == kAttributeExtension) {
+        return AttributeFileNumbersOf(path) ? std::optional(SourceKind::Attributes) : std::nullopt;
     }
     if ((extension == kModelExtension || extension == kScriptExtension) && formats::TableIdentityOf(path)) {
         return SourceKind::Table;
@@ -114,6 +172,11 @@ std::string CacheNameOf(std::string_view source, SourceKind kind) {
         const std::string_view withoutExtension =
             source.substr(0, source.size() - kHeightExtension.size() - 1);
         return mu::assets::HeightFieldCacheName(withoutExtension);
+    }
+    if (kind == SourceKind::Attributes) {
+        const std::optional<AttributeFileNumbers> numbers = AttributeFileNumbersOf(source);
+        NEXUM_ASSERT(numbers.has_value());
+        return mu::assets::AttributeGridCacheName(numbers->folder, numbers->file);
     }
     const OpenedKind& opened = OpenedKindOf(kind);
     NEXUM_ASSERT(ExtensionOf(source) == opened.extension);

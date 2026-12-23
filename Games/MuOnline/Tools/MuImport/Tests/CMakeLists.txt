@@ -31,10 +31,13 @@
 # CA-01 of slice 8: the report and the summaries with something in every part, fixed whole, and the text that the
 # messages of every area share. CA-07 of slice 8: the reading of the attributes of the maps, with the two synthetic
 # files of the knowledge center (KnowledgeCenterAttributes.hpp), with 1 and with 2 bytes for each cell, and each refusal
-# and each warning.
+# and each warning. CA-08 of slice 8: the conversion of the attributes to the cell grid of the engine, read again, and
+# their name in the cache; and the attributes in the check and the import, with the import over a cache of slice 7, the
+# second import and the import cut in the middle, and the exit code of attributes that fail.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp
+        AttributeConversionTest.cpp
         AttributeFileTest.cpp
         AudioFileTest.cpp
         AudioFoldersTest.cpp
@@ -148,12 +151,13 @@ nexum_add_fuzz_target(muimport_ozb
     DEPS muimport_formats muimport_tool)
 
 # CA-07 and CA-18 of slice 8: the fuzz target of the attributes of the maps reads any bytes in folders with and without
-# a control cell, and the reading keeps its promises: what it accepts, the low byte of each cell and its warnings. Its
-# seeds, all of them content of the Nexum's own, run here as a test on every system.
+# a control cell, and the reading keeps its promises: what it accepts, the low byte of each cell and its warnings. It
+# converts the attributes of each reading it accepts, writes them as the cell grid of the engine and reads them back.
+# Its seeds, all of them content of the Nexum's own, run here as a test on every system.
 nexum_add_fuzz_target(muimport_att
     SOURCES AttributeFuzzTest.cpp
     SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/Attributes"
-    DEPS muimport_formats)
+    DEPS muimport_formats muimport_tool)
 
 # CA-07 and CA-10 of slice 7: the fuzz target of the data tables checks any bytes against each of the 31 profiles, and
 # the check keeps its promises: the quantities of the header, the records, the checksums and the warnings, and a file

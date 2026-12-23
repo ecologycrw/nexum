@@ -57,7 +57,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova |
 | `muimport_formats` | os ajudantes comuns (o `Private/Formats/ByteAt.hpp` e, na T02, o `Public/MuImport/Text/MessageText.hpp`, que os três alvos usam) e a área nova `Formats/Attributes` |
 | `muimport_output` | o aviso das normais aproximadas passa a usar o `Counted` comum (T02) |
-| `muimport_tool` | `Convert/AttributeConversion`, o tipo novo de arquivo, o relatório em partes e, na T07, a origem de uma grade de células conferida pelo cabeçalho antes de reaproveitá-la |
+| `muimport_tool` | `Convert/AttributeConversion`, o tipo novo de arquivo, com o N e o M tirados do caminho em `App/CacheNames.hpp` (T09), o relatório em partes e, na T07, a origem de uma grade de células conferida pelo cabeçalho antes de reaproveitá-la |
 | `muimport_tests`, `muimport_real_data_tests` | os testes de cada peça e os números da central |
 | `muimport_att` (novo) | o alvo de fuzzing do leitor novo |
 | `tests/visual` | a cena `visual_proof_0008_map_tool` |
@@ -91,7 +91,7 @@ O visualizador de modelos (`Mu/Viewer`) só troca os textos "um / vários" pelo 
 
 ## Os atributos no `muimport`
 
-- **O que é aberto:** só o `World{N}/EncTerrain{M}.att` logo abaixo da pasta de dados, sem diferenciar maiúsculas, com N e M em decimal, sem zero na frente. O M costuma ser o N; as variantes de estado de alguns mapas usam N × 10 + 1 e N × 10 + 2. Qualquer outro `.att` não é aberto e entra na contagem por extensão.
+- **O que é aberto:** só o `World{N}/EncTerrain{M}.att` logo abaixo da pasta de dados, sem diferenciar maiúsculas, com N e M em decimal, sem zero na frente. O M costuma ser o N; as variantes de estado de alguns mapas usam N × 10 + 1 e N × 10 + 2. Qualquer outro `.att` não é aberto e entra na contagem por extensão. Um N ou um M que não cabe em 32 bits não é o número de um mapa: o arquivo também não é aberto e só é contado (regra nossa, T09).
 - **A leitura** (`Formats/Attributes/AttributeFile.hpp`):
   1. o tamanho: 65.540 ou 131.076 bytes, conferido antes de qualquer conta;
   2. a cifra de mapa, que já existe (`Formats/Crypto`), no arquivo inteiro;
@@ -101,7 +101,7 @@ O visualizador de modelos (`Mu/Viewer`) só troca os textos "um / vários" pelo 
   6. o número do mapa e a célula de controle, só com aviso. A célula de controle é comparada com o valor inteiro, de 16 bits, no `EncTerrain` das pastas 1 a 5.
 - **Falha ou aviso:** o tamanho, o cabeçalho e um byte baixo de 128 para cima são falhas, porque dizem que o arquivo não é o que o nome promete, e a grade seria lixo. O número do mapa e a célula de controle são avisos, porque só dizem que o mapa foi editado. A central recomenda avisos para todos, como opinião; a diferença é uma regra nossa, mais rígida. Pelas medições dela, nenhum arquivo real cai nas falhas.
 - **O nome no cache:** `attributes/world{N}/terrain{M}.nxcells`, dado por uma função de `Mu/Assets/CacheNames.hpp` que recebe os dois números, para o jogo pedir o mesmo nome. O nome do arquivo original não aparece fora de `Tools` (checagem `terms`).
-- **A entrada no índice:** "convertido", com o resultado "células" e as contagens `bytes per cell` (1 ou 2), `client walks` e `server walks`. O relatório calcula "só o cliente" pela terceira contagem, `only the client walks`.
+- **A entrada no índice:** "convertido", com o resultado "células" e as contagens `bytes per cell` (1 ou 2), `client walks` e `server walks`. O relatório calcula "só o cliente" pela terceira contagem, `only the client walks`. O `bytes per cell` entra na T09; as contagens de andar, na T12, com a regra do módulo MU.
 - **A regra de andar vem do módulo MU** (`Mu/World/MapAttributes.hpp`), a mesma da ferramenta do mapa: o `muimport_tool` já liga o `MuOnline`.
 - **O relatório** ganha a parte dos atributos depois da das alturas: os totais por tamanho de célula, uma linha por mapa com as três contagens, e os avisos.
 
@@ -340,7 +340,7 @@ Perguntas abertas para a central: nenhuma
 
 | Dado | Conferência do Nexum | Alvo de fuzzing |
 |---|---|---|
-| O `EncTerrain{M}.att` da instalação | o tamanho exato antes de qualquer conta (o arquivo inteiro já tem no máximo 128 MiB); o cabeçalho; cada byte baixo menor que 128 | `muimport_att` |
+| O `EncTerrain{M}.att` da instalação | o N e o M do caminho, que têm de caber em 32 bits (T09); o tamanho exato antes de qualquer conta (o arquivo inteiro já tem no máximo 128 MiB); o cabeçalho; cada byte baixo menor que 128 | `muimport_att` |
 | A grade de células do cache (`.nxcells`) | `ParseCellField`: a marca, as versões, as colunas e as linhas de 1 a 4.096 e o tamanho exato | `nexum_assets_cell_field` |
 | O índice do cache, com o resultado novo | `ParseCacheIndex`, com sementes novas para o resultado "células" | `nexum_assets_cache_index` |
 | As leituras antigas do `muimport` que a P-0055 e a BUX em `Formats/Crypto` mudam | as mesmas de hoje, com os mesmos motivos | `muimport_ozb`, `muimport_ozt`, `muimport_ozj`, `muimport_tables`, `muimport_audio` e `muimport_model` |

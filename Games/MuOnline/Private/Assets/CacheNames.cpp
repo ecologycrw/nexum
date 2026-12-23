@@ -1,6 +1,7 @@
 #include "Mu/Assets/CacheNames.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -20,6 +21,9 @@ constexpr std::string_view kTexturesFolder = "textures/";
 constexpr std::string_view kTextureEnding = ".ktx2";
 constexpr std::string_view kHeightsFolder = "heights/";
 constexpr std::string_view kHeightFieldEnding = ".nxheight";
+constexpr std::string_view kAttributesFolder = "attributes/world";
+constexpr std::string_view kAttributeGridStart = "/terrain";
+constexpr std::string_view kAttributeGridEnding = ".nxcells";
 
 } // namespace
 
@@ -43,6 +47,11 @@ std::string TextureCacheName(std::string_view name) {
 
 std::string HeightFieldCacheName(std::string_view name) {
     return std::string(kHeightsFolder) + SmallAsciiLetters(name) + std::string(kHeightFieldEnding);
+}
+
+std::string AttributeGridCacheName(std::uint32_t folder, std::uint32_t grid) {
+    return std::string(kAttributesFolder) + std::to_string(folder) + std::string(kAttributeGridStart) +
+           std::to_string(grid) + std::string(kAttributeGridEnding);
 }
 
 nexum::core::Result<std::string> ModelPathOf(std::string_view name) {

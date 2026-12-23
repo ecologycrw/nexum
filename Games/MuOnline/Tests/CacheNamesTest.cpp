@@ -4,7 +4,8 @@
 // original file gives each name is tested with the importer (Tools/MuImport/Tests/CacheNamesTest.cpp). Since
 // slice 5, the name that --model takes gives the path of the model, and the path of the index of the cache
 // gives the name back, for the list of models (CA-11). Since slice 7, the height grid of a map has its name
-// too (the plan of slice 7, "As alturas no muimport").
+// too (the plan of slice 7, "As alturas no muimport"), and, since slice 8, so do its attribute grids (the
+// plan of slice 8, "Os atributos no muimport").
 #include <doctest/doctest.h>
 
 #include <optional>
@@ -16,6 +17,7 @@
 
 namespace {
 
+using mu::assets::AttributeGridCacheName;
 using mu::assets::CanLookForTexture;
 using mu::assets::HeightFieldCacheName;
 using mu::assets::ModelCacheName;
@@ -57,6 +59,14 @@ TEST_CASE("the height grid of a map is in the folder of the heights, in small le
     CHECK(HeightFieldCacheName("A\xC3\x87\xC3\xA9/B") == "heights/a\xC3\x87\xC3\xA9/b.nxheight");
     // A model with the same name stays apart.
     CHECK(HeightFieldCacheName("World1/TerrainHeight") != ModelCacheName("World1/TerrainHeight"));
+}
+
+// It serves CA-08 of slice 8, which muimport_tests proves with the names that the importer gives.
+TEST_CASE("an attribute grid of a map is in the folder of its map, with the two numbers in decimal") {
+    // The plan of slice 8, "Os atributos no muimport": attributes/world{N}/terrain{M}.nxcells.
+    CHECK(AttributeGridCacheName(1, 1) == "attributes/world1/terrain1.nxcells");
+    CHECK(AttributeGridCacheName(31, 312) == "attributes/world31/terrain312.nxcells");
+    CHECK(AttributeGridCacheName(0, 4'294'967'295U) == "attributes/world0/terrain4294967295.nxcells");
 }
 
 TEST_CASE("[0003-CA-13] the names of the cache come from the names given, with the ASCII letters in small "

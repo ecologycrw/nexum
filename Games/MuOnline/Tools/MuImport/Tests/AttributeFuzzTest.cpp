@@ -2,7 +2,11 @@
 // (cmake/NexumFuzzing.cmake), [0008-CA-07] and [0008-CA-18]: any bytes, read in folders with and without a
 // control cell, give the attributes or a refusal with a reason, never a crash. The reading keeps its promises
 // (AttributeFile.hpp): it accepts exactly the files whose size, header and cells follow the description, each
-// attribute is the low byte of its cell, and the folder changes only the warnings.
+// attribute is the low byte of its cell, and the folder changes only the warnings. The attributes are
+// converted, written as the cell grid of the engine and read back, which must give the same grid. The
+// conversion of the whole file, as the commands of the importer run it (FileConversion.hpp), gives the same
+// grid with the warnings of the reading and the count of its bytes per cell, or a failure with the reason of
+// the refusal.
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -11,16 +15,26 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <utility>
 #include <vector>
 
+#include "MuImport/Convert/AttributeConversion.hpp"
+#include "MuImport/Convert/ConversionVersion.hpp"
+#include "MuImport/Convert/FileConversion.hpp"
 #include "MuImport/Formats/Attributes/AttributeFile.hpp"
 #include "MuImport/Formats/Crypto/Bux.hpp"
 #include "MuImport/Formats/Crypto/MapCipher.hpp"
+#include "Nexum/Assets/CacheIndex.hpp"
+#include "Nexum/Assets/CellField.hpp"
+#include "Nexum/Core/Sha256.hpp"
 
 namespace {
 
+using muimport::convert::ConvertedFile;
 using muimport::formats::ReadAttributeFile;
 using muimport::formats::SourceAttributes;
+using nexum::assets::CacheOutcome;
+using nexum::assets::CacheResultKind;
 
 // The bytes alone do not say which folder they came from: the first five have a control cell, and the last
 // one does not fit in the byte of the header.
@@ -80,19 +94,58 @@ void RequireReadingPromises(const SourceAttributes& read, const Expected& expect
     Require(read.warnings.size() >= sure && read.warnings.size() <= most);
 }
 
+// The attributes of a reading, converted, written and read back: the bytes of the cell grid of the engine,
+// with the cells that the description gives.
+[[nodiscard]] std::vector<std::byte> WrittenGrid(SourceAttributes read, const Expected& expected,
+                                                 const nexum::core::Sha256Digest& source) {
+    const nexum::assets::CellField grid = muimport::convert::ConvertAttributes(std::move(read), source);
+    Require(grid.conversionVersion == muimport::convert::kConversionVersion && grid.source == source);
+    Require(grid.columns == 256 && grid.rows == 256 && grid.cells == expected.cells);
+    auto written = nexum::assets::WriteCellField(grid);
+    Require(written.has_value());
+    const auto readBack = nexum::assets::ParseCellField(*written);
+    Require(readBack.has_value() && *readBack == grid);
+    return std::move(*written);
+}
+
+// The conversion of the whole file in a folder whose reading gave `warnings`: the bytes of the same grid and
+// the count of its bytes per cell.
+void RequireConverted(const ConvertedFile& whole, const std::vector<std::byte>& grid,
+                      const std::vector<std::string>& warnings, std::uint8_t bytesPerCell) {
+    Require(whole.outcome == CacheOutcome::Converted && whole.resultKind == CacheResultKind::CellField);
+    Require(whole.result == grid && whole.messages == warnings);
+    Require(whole.counts.size() == 1 && whole.counts[0].name == "bytes per cell" &&
+            whole.counts[0].value == bytesPerCell);
+}
+
+// The conversion of a file that the reading refuses with `reason`: a failure, without a result.
+void RequireFailed(const ConvertedFile& whole, const std::string& reason) {
+    Require(!reason.empty());
+    Require(whole.outcome == CacheOutcome::Failed && whole.resultKind == CacheResultKind::None);
+    Require(whole.result.empty() && whole.counts.empty() && whole.messages == std::vector{reason});
+}
+
 } // namespace
 
 extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size) {
     const auto file = std::as_bytes(std::span<const std::uint8_t>(data, size));
+    const nexum::core::Sha256Digest source = nexum::core::Sha256Of(file);
     const std::optional<Expected> expected = ExpectedOf(file);
+    // The grid does not depend on the folder, so it is converted apart only once.
+    std::optional<std::vector<std::byte>> grid;
     for (const std::uint32_t folder : kFolders) {
         const auto read = ReadAttributeFile(file, folder);
+        const ConvertedFile whole = muimport::convert::ConvertAttributeFile(file, folder, source);
         Require(read.has_value() == expected.has_value());
-        if (read) {
-            RequireReadingPromises(*read, *expected, folder);
-        } else {
-            Require(!read.error().message.empty());
+        if (!read) {
+            RequireFailed(whole, read.error().message);
+            continue;
         }
+        RequireReadingPromises(*read, *expected, folder);
+        if (!grid) {
+            grid = WrittenGrid(*read, *expected, source);
+        }
+        RequireConverted(whole, *grid, read->warnings, expected->bytesPerCell);
     }
     return 0;
 }
