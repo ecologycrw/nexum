@@ -81,7 +81,7 @@ São vigiadas de três formas:
 
 1. cada módulo é um alvo do CMake, que só expõe a pasta `Public/`;
 2. a checagem `architecture` recusa `#include` e ligações de alvo que cruzem a fronteira;
-3. a checagem `terms` recusa nomes do MU dentro de `Engine/` e `Kit/`. É a regra da "linha vermelha".
+3. a checagem `terms` recusa, dentro de `Engine/` e `Kit/`, os nomes do MU e os números de 1.000 para cima que também estão no código de `Games/`. É a regra da "linha vermelha". O que ela não vê está no [guia do dev](setup/DEV.md#as-checagens-do-repositório).
 
 A checagem `architecture` acha os jogos e as ferramentas pelas pastas, sem uma lista escrita à mão, e confere as duas colunas da direita desta tabela ([ADR 0043](adr/0043-ferramentas-de-cada-jogo.md)). Só a pasta exata `Games/<Jogo>/Tools/` conta como ferramenta: `Games/<Jogo>/Private/Tools/`, por exemplo, é código do jogo. A checagem `structure` exige que o `CMakeLists.txt` principal junte cada ferramenta, das duas pastas, só dentro do bloco `if(NEXUM_AUTHORING)`.
 

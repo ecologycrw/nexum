@@ -1,10 +1,15 @@
-# The binary spellings of the packet headers that mean something else (P-0031). This file is a protected "trava".
+# The numbers of the game that mean something else in the engine and in the kit. This file is a protected "trava".
 #
-# The terms check refuses a hexadecimal term of forbidden_terms.txt, such as 0xc2, also written in binary.
-# Format: "path:line ; term ; reason". Each line frees the binary spelling of one term on one line of one file, and
-# nothing else: the hexadecimal spelling stays refused there. An exception that no longer matches its line is
-# refused too, so when the code moves, the line number here moves with it.
+# Format: "path:line ; term ; reason". Each line frees one number on one line of one file, and nothing else. An
+# exception that no longer matches its line is refused too, so when the code moves, the line number here moves with it.
 
+# The packet headers (P-0031): the terms check refuses a hexadecimal term of forbidden_terms.txt, such as 0xc2, also
+# written in binary. Only the binary spelling is freed: the hexadecimal one stays refused on the same line.
 Engine/Assets/Tests/CacheIndexTest.cpp:333 ; 0xc4 ; the third byte of the SHA-256 of nothing (FIPS 180-4)
 Engine/Assets/Tests/ModelTest.cpp:464 ; 0xc3 ; a two-byte UTF-8 lead byte without its second byte, in a bone name
 Engine/Assets/Tests/ModelTest.cpp:471 ; 0xc2 ; the UTF-8 lead byte of U+0085, a C1 control character, in a bone name
+
+# The numbers of 1,000 or more that are also in the code of Games/ (P-0056), in decimal or in hexadecimal.
+Engine/Assets/Tests/HeightFieldTest.cpp:170 ; 262196 ; the size of a grid of 256 by 256 in the format of the engine
+Engine/Core/Tests/ByteReaderTest.cpp:45 ; 0x0123456789ABCDEF ; a common value to see the order of the bytes
+Engine/Core/Tests/ByteWriterTest.cpp:36 ; 0x0123456789ABCDEF ; a common value to see the order of the bytes

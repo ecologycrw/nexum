@@ -228,6 +228,169 @@ class BinarySpellingTests(TempRepositoryTest):
                           f"(in '{self.CODE}:1 ; 0xC2 ; second')"])
 
 
+class NumbersOfTheGameTests(TempRepositoryTest):
+    """[0008-CA-03] A number of the game in the engine or in the kit, tests included (P-0056)."""
+
+    CODE = "Engine/Assets/Private/A.cpp"
+    GAME = "Games/AcmeGame/Private/Table.cpp"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write(terms_check.TERMS_FILE, "acmegame\n0xc2\n")
+
+    def refusal(self, where: str, line: int, written: str, game: str) -> str:
+        return (f"[terms] {where}: line {line}: the number {written} is also in the code of the game, at {game}; use a "
+                "number of the engine's own, and a use with another meaning needs an exception in "
+                f"{terms_check.EXCEPTIONS_FILE} (INV-03, P-0056)")
+
+    def exceptions(self, *lines: str) -> None:
+        self.write(terms_check.EXCEPTIONS_FILE, "".join(line + "\n" for line in lines))
+
+    def messages_of_run(self) -> list[str]:
+        return [str(finding) for finding in terms_check.run(self.root)]
+
+    def test_a_number_of_the_game_is_refused_in_the_engine_and_in_the_kit_also_in_the_tests(self) -> None:
+        """[0008-CA-03] The refusal names the file, the line, the number and its first place in the game."""
+        self.write(self.GAME, "// table\nauto size = 7168;\nauto again = 7168;\n")
+        for path in (self.CODE, "Engine/Assets/Tests/ATest.cpp", "Kit/GridRpg/Public/Nexum/GridRpg/A.hpp",
+                     "Kit/GridRpg/Tests/ATest.cpp", "Engine/Render/Shaders/A.hlsl"):
+            with self.subTest(path=path):
+                self.write(path, "\nauto size = 7168;\n")
+                self.assertEqual(self.messages_of_run(), [self.refusal(path, 2, "7168", f"{self.GAME}:2")])
+                (self.root / path).unlink()
+
+    def test_the_whole_code_of_the_games_counts(self) -> None:
+        """[0008-CA-03] The tools and the tests of a game know its numbers as well."""
+        self.write(self.CODE, "auto size = 7168;\n")
+        for game in (self.GAME, "Games/AcmeGame/Tests/ATest.cpp", "Games/AcmeGame/Tools/Importer/Private/A.hpp"):
+            with self.subTest(game=game):
+                self.write(game, "auto size = 7168;\n")
+                self.assertEqual(self.messages_of_run(), [self.refusal(self.CODE, 1, "7168", f"{game}:1")])
+                (self.root / game).unlink()
+
+    def test_the_value_counts_and_not_the_spelling(self) -> None:
+        """[0008-CA-03] Decimal or hexadecimal, with separators, leading zeros or a suffix, on both sides."""
+        spellings = ("66620", "66'620", "66620U", "66'620ull", "66620uz", "0x1043C", "0X0001'043c", "0x1043CUL")
+        for written in spellings:
+            with self.subTest(written=written):
+                self.write(self.GAME, "auto size = 66'620;\n")
+                self.write(self.CODE, f"auto size = std::size_t{{{written}}};\n")
+                self.assertEqual(self.messages_of_run(), [self.refusal(self.CODE, 1, written, f"{self.GAME}:1")])
+                self.write(self.GAME, f"auto size = {written};\n")
+                self.write(self.CODE, "auto size = 66620;\n")
+                self.assertEqual(self.messages_of_run(), [self.refusal(self.CODE, 1, "66620", f"{self.GAME}:1")])
+
+    def test_a_number_that_is_only_in_the_engine_is_allowed(self) -> None:
+        """[0008-CA-03] The number has to be in Games/ as well: the tools and the docs do not count."""
+        self.write(self.CODE, "auto size = 7168;\n")
+        self.write(self.GAME, "auto size = 7169;\n")
+        self.write("Tools/Packer/Private/A.cpp", "auto size = 7168;\n")
+        self.write("tests/visual/A.cpp", "auto size = 7168;\n")
+        self.write("docs/VISION.md", "7168\n")
+        self.assertEqual(self.messages_of_run(), [])
+
+    def test_a_number_below_one_thousand_is_allowed(self) -> None:
+        """[0008-CA-03] The first number that counts is 1,001: 1,000 is round."""
+        for number, refused in ((997, False), (999, False), (1000, False), (1001, True)):
+            with self.subTest(number=number):
+                self.write(self.GAME, f"auto a = {number};\n")
+                self.write(self.CODE, f"auto a = {number};\n")
+                self.assertEqual(self.messages_of_run(),
+                                 [self.refusal(self.CODE, 1, str(number), f"{self.GAME}:1")] if refused else [])
+
+    def test_powers_of_two_and_their_neighbors_are_allowed(self) -> None:
+        """[0008-CA-03] One more and one less, and no further."""
+        for power in (1024, 65536, 2**32, 2**63):
+            for number in (power - 2, power - 1, power, power + 1, power + 2):
+                with self.subTest(number=number):
+                    self.write(self.GAME, f"auto a = {number};\n")
+                    self.write(self.CODE, f"auto a = {number};\n")
+                    self.assertEqual(self.messages_of_run(),
+                                     [self.refusal(self.CODE, 1, str(number), f"{self.GAME}:1")]
+                                     if abs(number - power) == 2 else [])
+
+    def test_the_multiples_of_one_thousand_are_allowed(self) -> None:
+        """[0008-CA-03] 40'000 is round, and 1'500 is not."""
+        for written, refused in (("40'000", False), ("1'234'000", False), ("0x9C40", False), ("1'500", True)):
+            with self.subTest(written=written):
+                self.write(self.GAME, f"auto a = {written};\n")
+                self.write(self.CODE, f"auto a = {written};\n")
+                self.assertEqual(self.messages_of_run(),
+                                 [self.refusal(self.CODE, 1, written, f"{self.GAME}:1")] if refused else [])
+
+    def test_only_the_whole_numbers_of_the_code_count(self) -> None:
+        """[0008-CA-03] Not a comment, a text, a fraction or a part of a word, on any of the two sides."""
+        number = "auto a = 7168;\n"
+        for other in ("// 7168\n", "/* a\n 7168 */\n", 'auto a = "7168 bytes";\n', 'auto a = R"(" 7168)";\n',
+                      "auto a = 7168.5F;\n", "auto a = 7168.0;\n", "auto a = 0.7168;\n", "auto a = 7168e2;\n",
+                      "auto a7168 = kSize_7168;\n", "auto a = 17168;\n"):
+            with self.subTest(other=other):
+                self.write(self.GAME, number)
+                self.write(self.CODE, other)
+                self.assertEqual(self.messages_of_run(), [])
+                self.write(self.GAME, other)
+                self.write(self.CODE, number)
+                self.assertEqual(self.messages_of_run(), [])
+
+    def test_a_separator_or_a_quote_hides_no_number_after_it(self) -> None:
+        """[0008-CA-03] The ' of 40'000 opens no character, and a quote in a comment opens no text."""
+        self.write(self.GAME, "auto a = 7168;\n")
+        self.write(self.CODE, "// it's \"\nauto t = 40'000; auto q = '\"'; auto n = -7168; auto u = 1'0;\n")
+        self.assertEqual(self.messages_of_run(), [self.refusal(self.CODE, 2, "7168", f"{self.GAME}:1")])
+
+    def test_each_number_is_refused_once_per_file_at_its_first_line(self) -> None:
+        """[0008-CA-03] Like the terms."""
+        self.write(self.GAME, "auto a = 7168;\nauto b = 66620;\n")
+        self.write(self.CODE, "\nauto b = 66'620;\nauto a = 7168;\nauto c = 7168;\n")
+        self.assertEqual(self.messages_of_run(), [self.refusal(self.CODE, 2, "66'620", f"{self.GAME}:2"),
+                                                  self.refusal(self.CODE, 3, "7168", f"{self.GAME}:1")])
+
+    def test_an_exception_frees_only_its_number_on_its_line_of_its_file(self) -> None:
+        """[0008-CA-03] Another line, another number on the same line and another file stay refused."""
+        other = "Engine/Assets/Private/B.cpp"
+        content = "auto a = 7168;\nauto b = 66620, c = 7168;\n"
+        self.write(self.GAME, "auto a = 7168;\nauto b = 66620;\n")
+        self.write(self.CODE, content)
+        self.write(other, content)
+        for written in ("7168", "7'168", "0x1C00"):
+            with self.subTest(written=written):
+                self.exceptions(f"{self.CODE}:1 ; {written} ; the size of something else")
+                self.assertEqual(self.messages_of_run(), [self.refusal(self.CODE, 2, "66620", f"{self.GAME}:2"),
+                                                          self.refusal(self.CODE, 2, "7168", f"{self.GAME}:1"),
+                                                          self.refusal(other, 1, "7168", f"{self.GAME}:1"),
+                                                          self.refusal(other, 2, "66620", f"{self.GAME}:2")])
+
+    def test_an_exception_of_a_number_that_matches_nothing_is_refused(self) -> None:
+        """[0008-CA-03] The line moved, the number left the engine, the file or the game."""
+        self.write(self.GAME, "auto a = 7168;\n")
+        self.write(self.CODE, "\nauto a = 7169; // 7168\nauto b = 9999;\n")
+        for place, number in ((f"{self.CODE}:1", "7168"), (f"{self.CODE}:2", "7168"), (f"{self.CODE}:3", "9999"),
+                              ("Engine/Assets/Private/Missing.cpp:1", "7168"), (f"{self.GAME}:1", "7168")):
+            with self.subTest(place=place, number=number):
+                self.exceptions(f"{place} ; {number} ; the size of something else")
+                self.assertEqual(self.messages_of_run(),
+                                 [f"[terms] {terms_check.EXCEPTIONS_FILE}: line 1: the exception matches nothing: "
+                                  f"{place} has no number {number} that is also in the code of Games/; remove it or "
+                                  "fix its line"])
+
+    def test_an_exception_of_a_number_that_cannot_be_read_is_reported(self) -> None:
+        """[0008-CA-03] Without the reason, with a number the check never refuses, or twice for the same place."""
+        self.write(self.GAME, "auto a = 7168;\n")
+        self.write(self.CODE, "auto a = 7168;\n")
+        for line, expected in ((f"{self.CODE}:1 ; 7168 ;", "the reason is missing"),
+                               (f"{self.CODE}:1 ; 4096 ; reason", "the check never refuses the number '4096'"),
+                               (f"{self.CODE}:1 ; 40'000 ; reason", "the check never refuses the number '40'000'")):
+            with self.subTest(line=line):
+                self.exceptions(line)
+                self.assertEqual(self.messages_of_run(),
+                                 [f"[terms] {terms_check.EXCEPTIONS_FILE}: line 1: {expected} (in '{line}')",
+                                  self.refusal(self.CODE, 1, "7168", f"{self.GAME}:1")])
+        self.exceptions(f"{self.CODE}:1 ; 7168 ; first", f"{self.CODE}:1 ; 0x1c00 ; second")
+        self.assertEqual(self.messages_of_run(),
+                         [f"[terms] {terms_check.EXCEPTIONS_FILE}: line 2: the same exception is on line 1 "
+                          f"(in '{self.CODE}:1 ; 0x1c00 ; second')"])
+
+
 class RealTermsTests(TempRepositoryTest):
     """The real list of the repository: the red line of the Nexum (INV-03 and INV-08)."""
 
@@ -263,10 +426,20 @@ class RealTermsTests(TempRepositoryTest):
         terms, _ = terms_check.load_terms(support_root())
         exceptions, problems = terms_check.load_exceptions(real.read_text(encoding="utf-8"), terms)
         self.assertEqual(problems, [])
-        self.assertEqual(sorted((exception.path, exception.term) for exception in exceptions),
+        self.assertEqual(sorted((exception.path, exception.term) for exception in exceptions if not exception.is_number),
                          [("Engine/Assets/Tests/CacheIndexTest.cpp", "0xc4"),
                           ("Engine/Assets/Tests/ModelTest.cpp", "0xc2"), ("Engine/Assets/Tests/ModelTest.cpp", "0xc3")])
         self.assertTrue(all(exception.reason for exception in exceptions))
+
+    def test_the_real_exceptions_of_numbers_are_todays_three_uses(self) -> None:
+        """[0008-CA-03] Two numbers in three tests of the engine, the ones that the owner approved (P-0056)."""
+        real = support_root() / terms_check.EXCEPTIONS_FILE
+        terms, _ = terms_check.load_terms(support_root())
+        exceptions, _ = terms_check.load_exceptions(real.read_text(encoding="utf-8"), terms)
+        self.assertEqual(sorted((exception.path, int(exception.term)) for exception in exceptions if exception.is_number),
+                         [("Engine/Assets/Tests/HeightFieldTest.cpp", 262196),
+                          ("Engine/Core/Tests/ByteReaderTest.cpp", 0x0123456789ABCDEF),
+                          ("Engine/Core/Tests/ByteWriterTest.cpp", 0x0123456789ABCDEF)])
 
     def test_words_that_only_contain_the_name_are_allowed(self) -> None:
         self.write("Engine/Core/Private/A.cpp", "std::mutex mutex; // mutable, multiply\n")
