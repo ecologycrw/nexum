@@ -61,7 +61,7 @@ Cabeçalhos públicos em `Engine/Authoring/Public/Nexum/Authoring/`: `ToolShell.
 
 ## Como usar
 
-O `MuClient` usa a casca no modo de autoria, nas ferramentas do visualizador ([MU: Viewer](mu-viewer.md), `ViewerTools`): cadastra os tipos "Modelo" e "Animação", com os inspetores deles, e os painéis Modelos, Animações e Controles; lê a arrumação antes do primeiro quadro e a grava depois do último, na pasta de usuário do programa (`UserFolder("Nexum", "MuClient")` do [Platform](platform.md)); dá cada evento da janela primeiro à casca; e, a cada quadro, roda a casca antes das cargas e dos ticks do visualizador e desenha a cena com a lista 2D por cima (`Games/MuOnline/App/Private/ViewerApp.cpp`).
+O `MuClient` usa a casca no modo de autoria, nas ferramentas do visualizador ([MU: Viewer](mu-viewer.md), `ViewerTools`): cadastra os tipos "Modelo" e "Animação", com os inspetores deles, e os painéis Modelos, Animações e Controles; lê a arrumação antes do primeiro quadro e a grava depois do último, na pasta de usuário do programa (`UserFolder("Nexum", "MuClient")` do [Platform](platform.md)); dá cada evento da janela primeiro à casca; e, a cada quadro, roda a casca antes das cargas e dos ticks do visualizador e desenha a cena com a lista 2D por cima (`Games/MuOnline/App/Private/ViewerApp.cpp`). A arrumação, a digitação e os eventos da janela ficam numa classe que serve a qualquer ferramenta, a `ToolWindow` (`Games/MuOnline/App/Private/ToolWindow.hpp`).
 
 Um painel de um jogo, em resumo:
 

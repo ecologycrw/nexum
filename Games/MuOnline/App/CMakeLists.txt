@@ -29,10 +29,11 @@ add_dependencies(MuClient muonline_data)
 # The player build never carries the authoring mode (INV-19). NEXUM_AUTHORING comes from the preset. The capture
 # of the proof scene (--capture, CA-07), the recording and the replay of a session (--record and --replay, CA-08
 # of slice 2), and the model viewer (--authoring, CA-15 of slice 4) with its capture (--capture --authoring, CA-18)
-# are compiled only into the development build.
+# and the window of the authoring tools (ToolWindow, slice 8) are compiled only into the development build.
 target_compile_definitions(MuClient PRIVATE NEXUM_AUTHORING_ENABLED=$<BOOL:${NEXUM_AUTHORING}>)
 if(NEXUM_AUTHORING)
-    target_sources(MuClient PRIVATE Private/ProofCapture.cpp Private/RecordingTools.cpp Private/ViewerApp.cpp)
+    target_sources(MuClient PRIVATE Private/ProofCapture.cpp Private/RecordingTools.cpp Private/ToolWindow.cpp
+        Private/ViewerApp.cpp)
 endif()
 
 string(REPLACE "." "\\." version_pattern "${PROJECT_VERSION}")

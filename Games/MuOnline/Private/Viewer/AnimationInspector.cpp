@@ -7,6 +7,7 @@
 
 #include "Mu/Assets/CacheNames.hpp"
 #include "Mu/Characters/CharactersData.hpp"
+#include "Mu/CountText.hpp"
 #include "Mu/Viewer/FigureOpening.hpp"
 #include "Nexum/Animation/FrameAdvance.hpp"
 #include "Nexum/Assets/Model.hpp"
@@ -72,10 +73,9 @@ void AnimationInspector::Draw(std::uint64_t value) {
     }
     if (chosen.keyCount == 0) {
         ImGui::TextUnformatted("Sem chaves: a pose de referência");
-    } else if (chosen.keyCount == 1) {
-        ImGui::TextUnformatted("1 chave");
     } else {
-        ImGui::Text("%u chaves", static_cast<unsigned>(chosen.keyCount));
+        ImGui::Text("%u %s", static_cast<unsigned>(chosen.keyCount),
+                    NameOfCount(chosen.keyCount, "chave", "chaves"));
     }
     ImGui::Text("Fim da animação: %s", EndName(m_viewer->End()));
     ImGui::Text("Trava da raiz (X e Y): %s", chosen.lockRootXY ? "sim" : "não");

@@ -11,6 +11,7 @@
 #include "Mu/Assets/CacheNames.hpp"
 #include "Mu/Assets/MeshDrawing.hpp"
 #include "Mu/Characters/CharactersData.hpp"
+#include "Mu/CountText.hpp"
 #include "Mu/Viewer/CharacterFigure.hpp"
 #include "Mu/Viewer/ItemMiddle.hpp"
 #include "Nexum/Assets/Model.hpp"
@@ -95,11 +96,6 @@ constexpr const char* kNotInTheCache = " (não está no cache)";
     return "Botas";
 }
 
-// "1 malha", "2 malhas".
-[[nodiscard]] const char* MeshesWord(std::size_t count) noexcept {
-    return count == 1 ? "malha" : "malhas";
-}
-
 // How many things of a kind a model of a figure has, such as its meshes or its textures.
 using CountOfModel = std::size_t (*)(const LoadedModel& model) noexcept;
 
@@ -178,13 +174,8 @@ void MeshText(const LoadedModel& model, std::size_t line, std::size_t mesh, asse
         return;
     }
     const std::size_t triangles = data.indices.size() / 3;
-    if (triangles == 1) {
-        ImGui::Text("%zu. %.*s%s%s%s: %s, 1 triângulo", line + 1, partSize, partName, part.separator, texture,
-                    whereabouts, StateText(state));
-    } else {
-        ImGui::Text("%zu. %.*s%s%s%s: %s, %zu triângulos", line + 1, partSize, partName, part.separator,
-                    texture, whereabouts, StateText(state), triangles);
-    }
+    ImGui::Text("%zu. %.*s%s%s%s: %s, %zu %s", line + 1, partSize, partName, part.separator, texture,
+                whereabouts, StateText(state), triangles, NameOfCount(triangles, "triângulo", "triângulos"));
 }
 
 // The name in the cache of a texture sent for the model, which a material found.
@@ -292,10 +283,11 @@ void ModelInspector::DrawParts(std::span<const LoadedModel> parts, FigureKind ki
             const std::size_t meshes = MeshCount(parts[part]);
             if (ofForm) {
                 ImGui::Text("%zu. %s: %.*s (%zu %s)", part + 1, PartPlaceText(kPartDrawingOrder[part]),
-                            static_cast<int>(name.size()), name.data(), meshes, MeshesWord(meshes));
+                            static_cast<int>(name.size()), name.data(), meshes,
+                            NameOfCount(meshes, "malha", "malhas"));
             } else {
                 ImGui::Text("%zu. %.*s (%zu %s)", part + 1, static_cast<int>(name.size()), name.data(),
-                            meshes, MeshesWord(meshes));
+                            meshes, NameOfCount(meshes, "malha", "malhas"));
             }
             ++m_linesDrawn;
         }

@@ -151,6 +151,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aberta
 - Registrada na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para o `/planejar` da próxima fatia que mexer no visualizador, e no máximo antes do M4.
 - Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): a fatia 7 não mexeu no visualizador. Continua aberta, para o `/planejar` da próxima fatia que mexer nele, e no máximo antes do M4.
+- A parte dos textos "um / vários" foi aceita na aprovação da spec da fatia 8 (2026-12-23, decisão 10) e está feita, na T15 dela: o `Counted` e o `NameOfCount`, em `Games/MuOnline/Public/Mu/CountText.hpp`, no lugar das cópias do `Mu/Viewer`. Continuam abertos o estado que toca numa classe própria e a lista "a, b e c", que tem duas cópias, no máximo antes do M4.
 
 ## Processadas
 

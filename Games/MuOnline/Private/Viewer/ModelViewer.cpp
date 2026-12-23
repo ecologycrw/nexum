@@ -14,6 +14,7 @@
 
 #include "Mu/Assets/CacheNames.hpp"
 #include "Mu/Assets/ModelAnimation.hpp"
+#include "Mu/CountText.hpp"
 #include "Mu/Viewer/CharacterFigure.hpp"
 #include "Mu/Viewer/MonsterFigure.hpp"
 #include "Nexum/Animation/DisplayedPose.hpp"
@@ -73,11 +74,6 @@ void WarnAboutMaterial(nexum::debug::Logger& log, const std::string& model,
                                          " asks for a second copy of its meshes (DC or DT), which the viewer "
                                          "does not draw");
     }
-}
-
-// "1 part", "5 parts".
-[[nodiscard]] std::string PartsOf(std::size_t count) {
-    return std::to_string(count) + (count == 1 ? " part" : " parts");
 }
 
 // The states of a figure, with their texts kept by the viewer.
@@ -458,7 +454,8 @@ void ModelViewer::ReportShown(const nexum::assets::LoadedModel& posed,
     const double milliseconds = m_opening.LoadingTime().count() * kMillisecondsPerSecond;
     const std::string counts =
         std::to_string(m_meshes.size()) + " of " + std::to_string(meshes) +
-        (partsOverPose ? " meshes of its " + PartsOf(drawn.size()) + " drawn, " : " meshes drawn, ") +
+        (partsOverPose ? " meshes of its " + Counted(drawn.size(), "part", "parts") + " drawn, "
+                       : " meshes drawn, ") +
         std::to_string(textures) + " textures, " + std::to_string(model.clips.size()) + " clips" +
         (loose ? "" : " of the model " + name);
     m_log->Info(kViewerCategory,

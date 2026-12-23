@@ -88,15 +88,6 @@ core::Result<void> ViewerTools::Frame(nexum::platform::PixelSize target, nexum::
     return drawn;
 }
 
-core::Result<void> ViewerTools::FollowTextInput(nexum::platform::Window& window) {
-    const bool wanted = m_shell.WantsText();
-    if (wanted == m_textAsked) {
-        return {};
-    }
-    m_textAsked = wanted;
-    return wanted ? window.StartTextInput() : window.StopTextInput();
-}
-
 void ViewerTools::ChooseModelOfViewer() noexcept {
     m_shell.Choice().Choose(*m_modelKind, kNotListed);
 }

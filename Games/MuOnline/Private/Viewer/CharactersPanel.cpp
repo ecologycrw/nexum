@@ -5,21 +5,13 @@
 #include <optional>
 #include <string>
 
+#include "Mu/CountText.hpp"
 #include "Mu/Viewer/FigureOpening.hpp"
 #include "Mu/Viewer/ItemMiddle.hpp"
 #include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Core/Assert.hpp"
 
 namespace mu::viewer {
-
-namespace {
-
-// "1 forma", "3 formas".
-[[nodiscard]] const char* Forms(std::size_t count) noexcept {
-    return count == 1 ? "forma" : "formas";
-}
-
-} // namespace
 
 CharactersPanel::CharactersPanel(const nexum::core::Result<characters::CharactersData>& data, bool cacheOpen,
                                  ModelViewer& viewer, nexum::authoring::Selection& choice,
@@ -51,8 +43,8 @@ void CharactersPanel::Draw() {
     }
     const characters::CharactersData& data = **m_data;
     const std::size_t classes = data.classes.size();
-    ImGui::Text("%zu %s, %zu %s", classes, classes == 1 ? "classe" : "classes", m_middles.size(),
-                Forms(m_middles.size()));
+    ImGui::Text("%zu %s, %zu %s", classes, NameOfCount(classes, "classe", "classes"), m_middles.size(),
+                NameOfCount(m_middles.size(), "forma", "formas"));
     const std::optional<FormPlace> marked = Marked();
     if (marked) {
         ImGui::TextWrapped("Fonte: %s", data.classes[marked->characterClass].source.c_str());
@@ -77,7 +69,8 @@ void CharactersPanel::DrawForms(const characters::CharactersData& data,
         // A class is known by its first form (the spec of the animations of the knowledge center, section 9);
         // the reader gives each class at least one.
         const std::string& title = read.forms.empty() ? read.id : read.forms.front().name;
-        ImGui::Text("%s (%zu %s)", title.c_str(), read.forms.size(), Forms(read.forms.size()));
+        ImGui::Text("%s (%zu %s)", title.c_str(), read.forms.size(),
+                    NameOfCount(read.forms.size(), "forma", "formas"));
         ImGui::Indent();
         for (std::size_t form = 0; form < read.forms.size(); ++form) {
             const FormPlace place{.characterClass = characterClass, .form = form};

@@ -46,7 +46,14 @@ nexum_add_tests(muonline_tests
 # the cache of the tests, and the monsters, a monster model or the body of the Skeleton, with the monsters of the
 # cache of the tests; the panels Characters and Monsters, clicked as the platform would click them; with CA-08 and
 # CA-09, the states of the figures in the panels Animations and Controls; and, with CA-08, the inspectors of a figure.
+#
+# The window of the authoring tools (slice 8) belongs to MuClient, a program, which no test links: the tests compile
+# its sources, with the start of the video and of the GPU that it shares with the rest of MuClient.
 if(NEXUM_AUTHORING)
+    set(tool_window_folder "${CMAKE_CURRENT_SOURCE_DIR}/../App/Private")
+    set(tool_window_sources "${tool_window_folder}/ClientStart.cpp" "${tool_window_folder}/ToolWindow.cpp")
+    target_sources(muonline_tests PRIVATE CountTextTest.cpp ToolWindowTest.cpp ${tool_window_sources})
+    target_include_directories(muonline_tests PRIVATE "${tool_window_folder}")
     target_sources(muonline_tests PRIVATE FigureOpeningTest.cpp ModelListTest.cpp ModelViewerTest.cpp
         ViewerCameraTest.cpp ViewerCaptureTest.cpp ViewerCharacterTest.cpp ViewerCharactersFileTest.cpp
         ViewerFigureInspectorsTest.cpp ViewerFigurePanelsTest.cpp ViewerFigureStatesTest.cpp
@@ -97,8 +104,11 @@ nexum_add_direct3d12_run(muonline_frame_allocation_tests)
 # 5: nor do those of MuClient with the tools of the viewer, which click the panels as the tests of the panels do
 # (ViewerShell.hpp); and CA-12 of slice 6: nor with the data of the characters, the six panels and a character or a
 # monster of the cache of the tests of the viewer (ViewerTestCache.hpp). The viewer is only in the development build.
+# INV-13, since slice 8: nor does what the window of the authoring tools does at every frame around the drawing.
 if(NEXUM_AUTHORING)
-    target_sources(muonline_frame_allocation_tests PRIVATE ViewerFrameAllocationTest.cpp)
+    target_sources(muonline_frame_allocation_tests PRIVATE ToolWindowFrameAllocationTest.cpp
+        ViewerFrameAllocationTest.cpp ${tool_window_sources})
+    target_include_directories(muonline_frame_allocation_tests PRIVATE "${tool_window_folder}")
     target_link_libraries(muonline_frame_allocation_tests PRIVATE nexum_test_log)
 endif()
 

@@ -41,6 +41,7 @@
 #include "Nexum/Render/TextureStore.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "Nexum/Time/MonotonicClock.hpp"
+#include "ToolWindow.hpp"
 #include "ViewerSetup.hpp"
 #include "ViewerShell.hpp"
 #include "ViewerTestCache.hpp"
@@ -321,8 +322,12 @@ TEST_CASE("[0005-CA-10] with the search of the panel Models active, the keys typ
         platform::WindowOptions{.title = "Nexum tools test", .width = 320, .height = 240, .hidden = true});
     REQUIRE_MESSAGE(window.has_value(), (window ? "" : window.error().message));
 
+    // The window of MuClient follows the field of text of the tools with this piece
+    // (App/Private/ToolWindow.hpp).
+    mu::app::TextInputFollower textInput;
+
     // No field of text is active: the window takes no text, and the keys run the shortcuts.
-    REQUIRE(fixture.tools->FollowTextInput(*window).has_value());
+    REQUIRE(textInput.Follow(fixture.tools->Shell(), *window).has_value());
     CHECK_FALSE(window->IsTakingText());
     fixture.Press(Key::E);
     CHECK(fixture.Viewer().End() == ClipEnd::StopAtEnd);
@@ -331,7 +336,7 @@ TEST_CASE("[0005-CA-10] with the search of the panel Models active, the keys typ
     const std::optional<core::Vec2> search = fixture.tools->Models().SearchMiddle();
     REQUIRE(search.has_value());
     fixture.Click(*search);
-    REQUIRE(fixture.tools->FollowTextInput(*window).has_value());
+    REQUIRE(textInput.Follow(fixture.tools->Shell(), *window).has_value());
     CHECK(window->IsTakingText());
 
     // The keys of the shortcuts reach the search, and not the viewer.
@@ -350,7 +355,7 @@ TEST_CASE("[0005-CA-10] with the search of the panel Models active, the keys typ
     // Esc leaves the search, and does not close the viewer; the window stops taking text.
     CHECK(fixture.Give(viewer_setup::KeyEvent(Key::Escape)) == ViewerAnswer::Continue);
     CHECK(fixture.Give(KeyUp(Key::Escape)) == ViewerAnswer::Continue);
-    REQUIRE(fixture.tools->FollowTextInput(*window).has_value());
+    REQUIRE(textInput.Follow(fixture.tools->Shell(), *window).has_value());
     CHECK_FALSE(window->IsTakingText());
 
     // Outside the field, the keys run the shortcuts again, as in slice 4.

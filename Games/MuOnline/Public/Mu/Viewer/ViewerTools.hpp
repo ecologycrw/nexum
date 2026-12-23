@@ -92,13 +92,6 @@ public:
     // (nexum::render::WindowTarget::PresentScene).
     [[nodiscard]] const nexum::render::OverlayList& Overlay() const noexcept { return m_overlay; }
 
-    // Makes `window` take text when a field of text of the shell becomes active, and stop when none is
-    // (nexum::authoring::ToolShell::WantsText), after a frame of the tools. The window opens without taking
-    // text, and a field of text is active only after a frame, so the first call finds the window as it
-    // opened. A change that the window refuses is returned once, with the reason, and asked again only when
-    // the field changes again.
-    [[nodiscard]] nexum::core::Result<void> FollowTextInput(nexum::platform::Window& window);
-
     // Chooses the model of the viewer for the Inspector, as a click on its line of the panel Models does, but
     // for a model that is in no list, such as the puppet of the proof scene (CA-15 of slice 5): the inspector
     // of a model shows the model of the viewer, whatever the value of the choice (ModelInspector), and the
@@ -107,8 +100,9 @@ public:
     // The value of the choice of a model that is in no list: no place of a list.
     static constexpr std::uint64_t kNotListed = std::numeric_limits<std::uint64_t>::max();
 
-    // The shell, for its arrangement: read (ReadLayout) before the first frame, and written (WriteLayout)
-    // after the last.
+    // The shell, for the window that shows the tools: its arrangement, read (ReadLayout) before the first
+    // frame and written (WriteLayout) after the last, and whether a field of text waits for the keyboard
+    // (WantsText).
     [[nodiscard]] nexum::authoring::ToolShell& Shell() noexcept { return m_shell; }
     // The list of the models and the panels, for the tests.
     [[nodiscard]] const ModelList& List() const noexcept { return m_list; }
@@ -137,8 +131,6 @@ private:
     AnimationsPanel* m_animations = nullptr;
     ControlsPanel* m_controls = nullptr;
     nexum::render::OverlayList m_overlay;
-    // Whether the last change asked of the window was to take text.
-    bool m_textAsked = false;
 };
 
 } // namespace mu::viewer
