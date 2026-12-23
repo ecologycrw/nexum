@@ -59,6 +59,11 @@ No Linux, `--compiler gcc` troca o Clang pelo GCC: `python3 scripts/dev.py --com
 
 Fora da CI, os comandos mostram só um resumo de cada passo: os testes que passaram, os passos de compilação e as linhas com aviso. A saída completa fica em `build/dev-last.log`, e um comando que falha aparece inteiro na tela. Para ver tudo, como a CI sempre mostra, use `--full`: `py scripts/dev.py --full verify`.
 
+**O que deixa o `verify` mais rápido** ([P-0060](../PROPOSALS.md)), só fora da CI, que continua rodando tudo, um programa de teste por vez:
+
+- **Os testes em paralelo:** 4 programas de teste rodam ao mesmo tempo (`TEST_JOBS`, no `scripts/dev.py`). Se um teste falhar só às vezes, rode o programa dele sozinho para comparar, e procure a causa: um arquivo, uma porta ou um tempo que ele divide com outro.
+- **O commit logo depois do `verify`:** o `verify` que passa inteiro anota em `build/verified-content.txt` o conteúdo exato que aprovou. O `quick` do commit compara: se nada mudou, roda só as checagens do repositório. Qualquer diferença, mesmo num documento, roda tudo. Por isso, atualize os documentos e o `tasks.md` antes do `verify`, e não depois.
+
 O `scripts/dev.py` encontra o Visual Studio sozinho, então os comandos funcionam em qualquer terminal.
 
 ### Profiler
@@ -254,7 +259,7 @@ Os dois valores ficam no `CMakePresets.json`, que é uma trava.
 
 | Quando | O quê | Onde |
 |---|---|---|
-| Antes de cada commit | busca de segredos; com código: `quick`; só com docs: checagens de docs e de termos | `.githooks/pre-commit` |
+| Antes de cada commit | busca de segredos; com código: `quick`, que só repete as checagens quando o `verify` acabou de aprovar o mesmo conteúdo; só com docs: checagens de docs e de termos | `.githooks/pre-commit` |
 | Ao escrever a mensagem de commit | formato `tipo(escopo): descrição` | `.githooks/commit-msg` |
 | Antes de cada push | bloqueia envio para `main` e `master` | `.githooks/pre-push` |
 | A cada PR e a cada push na `main` | tudo de novo, em Windows, Linux (Clang e GCC) e macOS, mais o build de jogador, a análise estática, os diagramas e o resumo de segurança do PR | `.github/workflows/ci.yml` |

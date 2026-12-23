@@ -13,6 +13,9 @@ nexum_add_tests(nexum_assets_tests
 nexum_add_tests(nexum_assets_loading_tests
     SOURCES ModelLoaderTest.cpp
     DEPS Nexum::Assets Nexum::Platform)
+# It limits the time of a frame while a worker reads, so it runs alone (P-0060): a computer busy with the other test
+# programs could make a frame late.
+set_tests_properties(nexum_assets_loading_tests PROPERTIES RUN_SERIAL TRUE)
 
 # CA-08, CA-10 and CA-11 of slice 3, and CA-03 of slice 7: the reading never asks memory for more data than the
 # bytes that are left can hold. It is a test program of its own, because the allocation counter replaces the global

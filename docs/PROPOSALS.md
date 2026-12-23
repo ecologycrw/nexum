@@ -178,6 +178,8 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Registrada na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para o `/planejar` da primeira fatia com uma ferramenta que peça outra arrumação.
 - Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): a visão do mapa em 2D da fatia 8 é a primeira ferramenta que pode pedir outra arrumação, e a spec dela decide.
 
+## Processadas
+
 ### P-0060: o `verify` mais rápido, sem retirar testes
 - Origem: feedback do dono, depois da T02 da fatia 8 (2026-12-23)
 - Tipo: trava (`CMakePresets.json`, `scripts/dev.py` e `.githooks/`)
@@ -197,9 +199,12 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
     - várias rodadas seguidas antes de adotar. Um teste que falhar às vezes volta a rodar sozinho, e a causa é investigada;
     - medir o tempo e a memória antes e depois. Se o ganho for pequeno, a mudança não entra.
 - Prioridade sugerida: média (o tempo se repete em cada tarefa)
-- Status: aberta
-
-## Processadas
+- Status: aceita em 2026-12-23, com o dono pedindo "quero que a proposta seja consolidada agora e já fique funcionando", e aplicada na branch da fatia 8, entre a T03 e a T04.
+- O limite da placa de vídeo mudou, por decisão do dono ("Placa em paralelo (Recomendado)"): com os testes da placa e os de tempo rodando sozinhos, o ganho seria de uns 40 segundos por `verify`, porque eles são cerca de 85% do tempo. A placa roda em paralelo, e só os programas que falhariam num PC ocupado, por limitarem um tempo, rodam sozinhos: o `nexum_assets_loading_tests` e o `nexum_platform_tests`.
+- Medido em 2026-12-23, com 4 programas por vez, em rodadas com a ordem sorteada, sem nenhuma falha: no build de desenvolvimento, de 177 s para 62 a 102 s, em 5 rodadas (e mais uma com 6 por vez); com os sanitizers, de 407 s para 121 a 154 s, em 2; no de jogador, de 59 s para 21 a 26 s, em 2. A memória do PC subiu de 2 a 13 pontos, com o pico de 91% nos sanitizers.
+- O que foi feito: o `scripts/dev.py` roda 4 programas por vez fora da CI, e a CI continua com um; o `verify` anota o conteúdo exato que aprovou, e o commit desse mesmo conteúdo só repete as checagens. O `CMakePresets.json` e o `.githooks/` não precisaram mudar.
+- O que ficou de fora: dividir os programas longos (o passo 3). O ganho máximo seria de uns 40 segundos, nos sanitizers, e a divisão mudaria os programas que os planos das fatias citam como prova.
+- Destino: o `scripts/dev.py`, o [guia de desenvolvimento](setup/DEV.md#comandos-do-dia-a-dia) e a [CONVENTIONS](CONVENTIONS.md#testes).
 
 ### P-0059: os documentos não copiam contagens, e um tempo prometido vem da última medição
 - Origem: escada de erros, na retrospectiva da fatia 7 (o erro voltou com as regras valendo)

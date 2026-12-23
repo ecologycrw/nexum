@@ -203,5 +203,110 @@ class TidyTests(unittest.TestCase):
         self.assertFalse(dev.is_test_file("Games/MuOnline/Tools/MuImport/Private/Tests.cpp"))
 
 
+class ParallelTests(unittest.TestCase):
+    """The test programs at the same time on a developer's computer, and one at a time in the CI (P-0060)."""
+
+    def test_only_a_developer_computer_runs_tests_at_the_same_time(self) -> None:
+        self.assertEqual(dev.ctest_command("windows-dev", ci=False),
+                         ["ctest", "--preset", "windows-dev", "--parallel", str(dev.TEST_JOBS)])
+        self.assertEqual(dev.ctest_command("windows-dev", ci=True), ["ctest", "--preset", "windows-dev"])
+
+    def test_the_programs_that_limit_a_time_run_alone(self) -> None:
+        for path, program in (("Engine/Assets/Tests", "nexum_assets_loading_tests"),
+                              ("Engine/Platform/Tests", "nexum_platform_tests")):
+            with self.subTest(program=program):
+                text = (ROOT / path / "CMakeLists.txt").read_text(encoding="utf-8")
+                self.assertRegex(text, rf"set_tests_properties\({program} PROPERTIES\s+RUN_SERIAL TRUE")
+
+
+class VerifiedContentTests(unittest.TestCase):
+    """The commit right after a verify does not prove the same content again; any difference runs everything (P-0060)."""
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name) / "repository"
+        self.root.mkdir()
+        self.record = Path(folder.name) / "build" / "verified-content.txt"
+        self.git("init", "--quiet")
+        self.write("a.cpp", "int a;\n")
+        self.write(".gitignore", "build/\n")
+
+    def git(self, *arguments: str) -> str:
+        return subprocess.run(["git", *arguments], cwd=self.root, capture_output=True, text=True, check=True,
+                              env=dev.without_git_variables(dict(dev.os.environ))).stdout
+
+    def write(self, name: str, text: str) -> None:
+        path = self.root / name
+        path.parent.mkdir(exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="\n")
+
+    def tree(self) -> str | None:
+        return dev.content_tree(self.root)
+
+    def verify(self, result: int = 0, during=lambda: None) -> int:
+        def run_all() -> int:
+            during()
+            return result
+        return dev.verified_whole(run_all, self.tree, self.record)
+
+    def verified(self) -> bool:
+        return dev.already_verified(self.tree, self.record)
+
+    def test_without_a_verify_nothing_is_verified(self) -> None:
+        self.assertFalse(self.verified())
+
+    def test_the_same_content_is_verified_also_after_it_is_staged(self) -> None:
+        self.assertEqual(self.verify(), 0)
+        self.assertTrue(self.verified())
+        self.git("add", "a.cpp")
+        self.assertTrue(self.verified())
+
+    def test_any_difference_is_not_verified(self) -> None:
+        changes = {
+            "a changed file": lambda: self.write("a.cpp", "int b;\n"),
+            "a new file": lambda: self.write("new.md", "text\n"),
+            "a removed file": lambda: (self.root / "a.cpp").unlink(),
+        }
+        for name, change in changes.items():
+            with self.subTest(change=name):
+                self.write("a.cpp", "int a;\n")
+                (self.root / "new.md").unlink(missing_ok=True)
+                self.verify()
+                self.assertTrue(self.verified())
+                change()
+                self.assertFalse(self.verified())
+
+    def test_an_ignored_file_is_not_content(self) -> None:
+        self.verify()
+        self.write("build/a.obj", "x")
+        self.assertTrue(self.verified())
+
+    def test_a_verify_that_fails_removes_the_record_of_the_one_before(self) -> None:
+        self.verify()
+        self.assertEqual(self.verify(result=1), 1)
+        self.assertFalse(self.verified())
+
+    def test_a_file_that_changes_during_the_verify_leaves_no_record(self) -> None:
+        self.assertEqual(self.verify(during=lambda: self.write("a.cpp", "int c;\n")), 0)
+        self.assertFalse(self.record.exists())
+
+    def test_the_index_of_the_repository_does_not_change(self) -> None:
+        self.verify()
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "")
+
+    def test_a_folder_without_git_is_never_verified(self) -> None:
+        self.assertEqual(dev.verified_whole(lambda: 0, lambda: None, self.record), 0)
+        self.assertFalse(dev.already_verified(lambda: None, self.record))
+
+    def test_quick_runs_everything_without_a_verify_and_only_the_checks_after_one(self) -> None:
+        builder = dev.Builder("default")
+        self.assertEqual([name for name, _ in dev.quick_steps(builder)],
+                         ["Formatting", "Build and tests", "Repository checks", "Tests of the checks and hooks"])
+        self.assertEqual([name for name, _ in dev.quick_steps(builder, verified=True)], ["Repository checks"])
+        names = [name for name, _ in dev.verify_steps(builder)]
+        self.assertTrue(all(name in names for name, _ in dev.quick_steps(builder)))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -21,6 +21,9 @@ Usage: py scripts/dev.py [--compiler gcc] <command>  (use python3 on Linux and m
 Outside the CI, each command's output goes to build/dev-last.log and only its numbers are shown: tests passed, build
 steps, lines with warnings. A command that fails is shown in full. --full shows everything, as the CI always does.
 
+Outside the CI, some test programs run at the same time (TEST_JOBS), and quick runs only the repository checks when the
+last whole verify approved exactly the same content (P-0060). Any difference, even in a document, runs everything.
+
 This file is a protected "trava" (see AGENTS.md).
 """
 
@@ -35,6 +38,7 @@ import re
 import shutil
 import subprocess
 import sys
+import tempfile
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
@@ -51,6 +55,11 @@ LINUX_WARNINGS = ("-Wextra", "-Wpedantic", "-Wconversion", "-Wsign-conversion", 
 # of .clang-tidy that never fires in the tests stays on with them.
 SOURCE_CHECKS = "clang-diagnostic-*"
 TEST_CHECKS = "-*,clang-diagnostic-*,misc-unconventional-assign-operator"
+# How many test programs run at the same time on a developer's computer (P-0060), measured for the time and the memory.
+# A program that fails on a busy computer, because it limits a time, runs alone (RUN_SERIAL, in its CMakeLists.txt).
+TEST_JOBS = 4
+# The content that the last whole verify approved, so that the commit right after it does not prove the same again.
+VERIFIED_PATH = ROOT / "build" / "verified-content.txt"
 
 
 def system_name(platform_name: str) -> str:
@@ -82,6 +91,49 @@ def has_sanitizers(system: str, compiler: str) -> bool:
 def without_git_variables(environment: dict[str, str]) -> dict[str, str]:
     """Git hooks export variables that would redirect the Git commands of the tests to this repository."""
     return {name: value for name, value in environment.items() if not name.upper().startswith("GIT_")}
+
+
+def in_ci() -> bool:
+    return bool(os.environ.get("CI"))
+
+
+def ctest_command(preset: str, ci: bool) -> list[str]:
+    """The CI runs one test program at a time, as a second look at what passed in parallel on the computer."""
+    return ["ctest", "--preset", preset, *([] if ci else ["--parallel", str(TEST_JOBS)])]
+
+
+def content_tree(root: Path = ROOT) -> str | None:
+    """The Git tree of every file of the folder, the new ones included and the ignored ones not: the same tree means
+    the same content. It uses an index of its own, so what is staged does not change. None when Git cannot tell."""
+    environment = without_git_variables(dict(os.environ))
+    with tempfile.TemporaryDirectory() as folder:
+        environment["GIT_INDEX_FILE"] = str(Path(folder) / "index")
+        for command in (["git", "add", "--all"], ["git", "write-tree"]):
+            completed = subprocess.run(command, cwd=root, env=environment, capture_output=True, text=True, check=False)
+            if completed.returncode != 0:
+                return None
+    return completed.stdout.strip() or None
+
+
+def verified_whole(run_all: Callable[[], int], tree: Callable[[], str | None] = content_tree,
+                   record: Path = VERIFIED_PATH) -> int:
+    """Runs the whole verify and records the content it approved. A failure, or a file that changed while it ran,
+    leaves no record."""
+    record.unlink(missing_ok=True)
+    before = tree()
+    result = run_all()
+    if result == 0 and before is not None and tree() == before:
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text(before + "\n", encoding="utf-8")
+    return result
+
+
+def already_verified(tree: Callable[[], str | None] = content_tree, record: Path = VERIFIED_PATH) -> bool:
+    """Whether the last whole verify approved exactly the content of now."""
+    if not record.exists():
+        return False
+    now = tree()
+    return now is not None and record.read_text(encoding="utf-8").strip() == now
 
 
 def visual_studio_path() -> Path:
@@ -250,7 +302,7 @@ class Builder:
 
     def test(self, kind: str = "dev") -> None:
         self.build(kind)
-        run(["ctest", "--preset", self.preset(kind)], build_environment())
+        run(ctest_command(self.preset(kind), in_ci()), build_environment())
 
     def sanitize(self) -> None:
         if not has_sanitizers(SYSTEM, self.compiler):
@@ -341,7 +393,10 @@ def run_steps(steps: Sequence[tuple[str, Callable[[], None]]]) -> int:
     return 0
 
 
-def quick_steps(builder: Builder) -> list[tuple[str, Callable[[], None]]]:
+def quick_steps(builder: Builder, verified: bool = False) -> list[tuple[str, Callable[[], None]]]:
+    """All of them are also steps of verify. After a verify of exactly this content, only the fast checks run again."""
+    if verified:
+        return [("Repository checks", checks)]
     return [
         ("Formatting", format_code),
         ("Build and tests", builder.test),
@@ -395,9 +450,16 @@ def main(arguments: Sequence[str]) -> int:
         "release": builder.release, "tidy": builder.tidy, "pytests": pytests,
     }
     if options.command == "verify":
-        return run_steps(build_only_steps(builder) if options.no_static else verify_steps(builder))
+        if options.no_static:
+            return run_steps(build_only_steps(builder))
+        if in_ci() or options.compiler != "default":
+            return run_steps(verify_steps(builder))
+        return verified_whole(lambda: run_steps(verify_steps(builder)))
     if options.command == "quick":
-        return run_steps(quick_steps(builder))
+        verified = not in_ci() and options.compiler == "default" and already_verified()
+        if verified:
+            print("The last verify approved exactly this content: only the repository checks run again.")
+        return run_steps(quick_steps(builder, verified))
     if options.command == "vcpkg-baseline":
         vcpkg_baseline()
         return 0
