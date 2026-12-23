@@ -5,8 +5,8 @@
 // in T19); the index that is missing and the one that was cut, in the panel; and only the lines in sight
 // drawn. Since slice 6 (CA-08), the panel marks and says the failure only of a loose model, and not of a
 // character or a monster, which have their own panels. Since slice 7 (CA-04), the list leaves out the checked
-// entries and the height fields of the index. The viewer, its list and the shell are those of
-// ViewerShell.hpp, which reads what the panel shows.
+// entries and the height fields of the index, and since slice 8 (CA-06), the cell fields. The viewer, its
+// list and the shell are those of ViewerShell.hpp, which reads what the panel shows.
 #include <doctest/doctest.h>
 
 #include <atomic>
@@ -175,6 +175,34 @@ struct PanelFixture : viewer_shell::ViewerShell {
     auto bytes = assets::WriteCacheIndex(index);
     REQUIRE_MESSAGE(bytes.has_value(), (bytes ? "" : bytes.error().message));
     return CacheFile{.name = std::string(assets::kCacheIndexName), .bytes = std::move(*bytes)};
+}
+
+// The list of a cache with this index has only the model test/model, and gives no warning of the others.
+void CheckOnlyTheTestModelIsListed(const assets::CacheIndex& index) {
+    MemoryLogSink sink;
+    nexum::debug::Logger log(sink);
+    auto bytes = assets::WriteCacheIndex(index);
+    REQUIRE_MESSAGE(bytes.has_value(), (bytes ? "" : bytes.error().message));
+    assets::Vfs vfs;
+    REQUIRE(vfs.Mount(std::make_unique<MemorySource>(
+                          std::vector<CacheFile>{CacheFile{.name = std::string(assets::kCacheIndexName),
+                                                           .bytes = std::move(*bytes)}},
+                          std::chrono::milliseconds{0}),
+                      0)
+                .has_value());
+    auto workers = nexum::jobs::JobSystem::Start(nexum::jobs::JobSystemOptions{});
+    REQUIRE_MESSAGE(workers.has_value(), (workers ? "" : workers.error().message));
+
+    const ModelList list(**workers, &vfs, log);
+    WaitForTheList(list, **workers);
+    REQUIRE(list.State() == ModelListState::Listed);
+    CHECK(std::vector<std::string>(list.Names().begin(), list.Names().end()) ==
+          std::vector<std::string>{"test/model"});
+    CHECK(HasLine(sink, LogLevel::Info, "the list of models has 1 model, read from cache.nxindex"));
+    // The other entries are not models that the list leaves out: they are not models at all.
+    for (const auto& entry : sink.Entries()) {
+        CHECK_MESSAGE(entry.level != LogLevel::Warning, entry.message);
+    }
 }
 
 } // namespace
@@ -470,8 +498,6 @@ TEST_CASE("[0006-CA-08] the panel Models neither marks nor says the failure of a
 }
 
 TEST_CASE("[0007-CA-04] the list leaves out the checked entries and the height fields, without a warning") {
-    MemoryLogSink sink;
-    nexum::debug::Logger log(sink);
     assets::CacheIndex index;
     index.conversionVersion = 2;
     assets::CacheEntry sound =
@@ -486,26 +512,22 @@ TEST_CASE("[0007-CA-04] the list leaves out the checked entries and the height f
                      viewer_test_cache::ConvertedEntry("sources/test/model", assets::CacheResultKind::Model,
                                                        viewer_test_cache::kModelPath, 100),
                      std::move(sound), std::move(table)};
-    auto bytes = assets::WriteCacheIndex(index);
-    REQUIRE_MESSAGE(bytes.has_value(), (bytes ? "" : bytes.error().message));
-    assets::Vfs vfs;
-    REQUIRE(vfs.Mount(std::make_unique<MemorySource>(
-                          std::vector<CacheFile>{CacheFile{.name = std::string(assets::kCacheIndexName),
-                                                           .bytes = std::move(*bytes)}},
-                          std::chrono::milliseconds{0}),
-                      0)
-                .has_value());
-    auto workers = nexum::jobs::JobSystem::Start(nexum::jobs::JobSystemOptions{});
-    REQUIRE_MESSAGE(workers.has_value(), (workers ? "" : workers.error().message));
+    CheckOnlyTheTestModelIsListed(index);
+}
 
-    const ModelList list(**workers, &vfs, log);
-    WaitForTheList(list, **workers);
-    REQUIRE(list.State() == ModelListState::Listed);
-    CHECK(std::vector<std::string>(list.Names().begin(), list.Names().end()) ==
-          std::vector<std::string>{"test/model"});
-    CHECK(HasLine(sink, LogLevel::Info, "the list of models has 1 model, read from cache.nxindex"));
-    // A height field is not a model the list leaves out: it is not a model at all.
-    for (const auto& entry : sink.Entries()) {
-        CHECK_MESSAGE(entry.level != LogLevel::Warning, entry.message);
-    }
+TEST_CASE("[0008-CA-06] the list leaves out the cell fields, without a warning") {
+    assets::CacheIndex index;
+    index.conversionVersion = 2;
+    // The second cell field has the path of a model: the kind of the result decides, and not its path.
+    index.entries = {
+        viewer_test_cache::ConvertedEntry("sources/test/cells", assets::CacheResultKind::CellField,
+                                          "attributes/test/cells.nxcells", 65'588),
+        viewer_test_cache::ConvertedEntry("sources/test/cells named as a model",
+                                          assets::CacheResultKind::CellField, "models/test/cells.nxmodel",
+                                          58),
+        viewer_test_cache::ConvertedEntry("sources/test/heights", assets::CacheResultKind::HeightField,
+                                          "heights/test/heights.nxheight", 262'196),
+        viewer_test_cache::ConvertedEntry("sources/test/model", assets::CacheResultKind::Model,
+                                          viewer_test_cache::kModelPath, 100)};
+    CheckOnlyTheTestModelIsListed(index);
 }

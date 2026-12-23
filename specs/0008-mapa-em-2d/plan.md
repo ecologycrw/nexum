@@ -57,7 +57,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova |
 | `muimport_formats` | os ajudantes comuns (o `Private/Formats/ByteAt.hpp` e, na T02, o `Public/MuImport/Text/MessageText.hpp`, que os três alvos usam) e a área nova `Formats/Attributes` |
 | `muimport_output` | o aviso das normais aproximadas passa a usar o `Counted` comum (T02) |
-| `muimport_tool` | `Convert/AttributeConversion`, o tipo novo de arquivo e o relatório em partes |
+| `muimport_tool` | `Convert/AttributeConversion`, o tipo novo de arquivo, o relatório em partes e, na T07, a origem de uma grade de células conferida pelo cabeçalho antes de reaproveitá-la |
 | `muimport_tests`, `muimport_real_data_tests` | os testes de cada peça e os números da central |
 | `muimport_att` (novo) | o alvo de fuzzing do leitor novo |
 | `tests/visual` | a cena `visual_proof_0008_map_tool` |
