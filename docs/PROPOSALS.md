@@ -193,8 +193,8 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   O computador do dono desenha com o Vulkan, e o `verify` nunca roda esses testes com o Direct3D 12, que é o que a CI do Windows usa. O Metal do macOS não roda no Windows e continua só na CI.
   - **A proposta:** os programas de teste de memória que usam a placa ganham, no Windows, uma segunda rodada no CTest com o Vulkan escondido, como faz o teste do `MuClient` que cai no Direct3D 12, para o `verify` pegar aqui o que hoje só a CI do Windows pega. É uma tarefa pequena da próxima fatia, provavelmente sem trava: muda o CMake das pastas de testes.
 - Prioridade sugerida: média
-- Status: aceita na retrospectiva da fatia 6 (2026-12-20), com o dono escolhendo "Aceitar as quatro (Recomendado)", para a fatia 7.
-- Destino: uma tarefa pequena da fatia 7. O plano dela diz quais programas de teste de memória usam a placa e como o Vulkan é escondido na segunda rodada.
+- Status: aceita na retrospectiva da fatia 6 (2026-12-20), com o dono escolhendo "Aceitar as quatro (Recomendado)", e aplicada na fatia 7 (T02, `3e3d6dd`).
+- Destino: a fatia 7 ([spec](../specs/0007-fim-do-m1/spec.md), CA-02), sem trava. No Windows, o `nexum_render_allocation_tests`, o `nexum_authoring_allocation_tests` e o `muonline_frame_allocation_tests` rodam de novo no CTest como `<programa>_direct3d12`, com o Vulkan escondido, e um caso de cada um falha se o dispositivo não abriu no Direct3D 12. A regra para um programa novo está na seção "Testes" da [CONVENTIONS](CONVENTIONS.md#testes). No `verify` da T02, a segunda rodada somou 71 segundos nos três builds.
 
 ### P-0050: a etiqueta de um critério só nos testes que o plano lista como prova dele
 - Origem: escada de erros, na retrospectiva da fatia 6 (segunda ocorrência)
@@ -206,8 +206,8 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   A [CONVENTIONS](CONVENTIONS.md) diz que leva a etiqueta "um teste que prova um critério", e o uso dela nos testes ligados deixou a dúvida. A correção da fatia 6 já seguiu o caminho certo: a etiqueta saiu, e um comentário diz a que critério cada caso serve.
   - **A proposta:** a etiqueta `[NNNN-CA-xx]` vai só nos testes dos programas (ou dos arquivos, nos testes em Python) que o quadro "Testes" do plano lista para o critério, como o `muonline_real_cache_tests` no CA-14 da fatia 6; um teste que só ajuda o critério leva um comentário, sem a etiqueta. A regra vai para a seção "Testes" da CONVENTIONS e para o modelo do plano. Como a escada pede, a parte que uma máquina vê vira checagem: o CMake diz de que programa é cada arquivo de teste (`nexum_add_tests(... SOURCES ...)`), e a `docs` recusa, numa fatia concluída, a etiqueta de um critério num programa que o quadro do plano não cita para ele. A checagem vale a partir da fatia que a trouxer, porque os planos antigos não foram escritos com essa regra.
 - Prioridade sugerida: média
-- Status: aceita na retrospectiva da fatia 6 (2026-12-20), com o dono escolhendo "Aceitar as quatro (Recomendado)". A regra foi aplicada na retrospectiva, e a checagem fica para a fatia 7.
-- Destino: a regra na seção "Testes" da [CONVENTIONS](CONVENTIONS.md) e no quadro "Testes" do modelo do plano (`templates/plan.md`), aplicada na retrospectiva; e a checagem, uma tarefa pequena da fatia 7, com a trava `scripts/checks/` aprovada junto com a spec dela.
+- Status: aceita na retrospectiva da fatia 6 (2026-12-20), com o dono escolhendo "Aceitar as quatro (Recomendado)". A regra foi aplicada na retrospectiva, e a checagem, na fatia 7 (T01, `26963de`), com a trava `scripts/checks/` aprovada na spec da fatia 7 (decisão 5).
+- Destino: a regra na seção "Testes" da [CONVENTIONS](CONVENTIONS.md) e no quadro "Testes" do modelo do plano (`templates/plan.md`), aplicada na retrospectiva; e a checagem `docs`, que recusa, no plano de uma fatia concluída a partir da 7, a etiqueta de um critério num teste cujo programa a linha dele no quadro "Testes" não cita, e também o teste cujo programa ela não acha (CA-01 da [fatia 7](../specs/0007-fim-do-m1/spec.md)). As fatias 0 a 6 ficam de fora.
 
 ### P-0049: o PR da fatia fica em rascunho até a retrospectiva
 - Origem: retrospectiva da fatia 6 (2026-12-20), depois do merge do PR #21 feito antes dela

@@ -1,12 +1,12 @@
 // The files that the importer opens and the names of their results in the cache (CA-11 of slice 3, the plan
-// of slice 3, "Os nomes no cache"): only the three extensions, without case; the ASCII letters in small
-// letters; and the names that two sources would give, which make both fail. Since slice 7, the heights of a
-// map have their name in the cache, in every mode of their folder, and only World{N}/TerrainHeight.OZB right
-// below the data folder is opened, with the kind of the mode of its folder (CA-06). And a .bmd or the .cws
-// at the path of a profile is a data table, with no name in the cache; every other .bmd goes on as a model,
-// every other .cws is opened without a profile, and the text files and the files that the spec of the tables
-// leaves out are not opened (CA-07). Each .wav, .mp3 and .ogg is opened in any folder, with the kind of its
-// extension and no name in the cache (CA-09).
+// of slice 3, "Os nomes no cache"): the models and the textures, by their extensions without case; the ASCII
+// letters in small letters; and the names that two sources would give, which make both fail. Since slice 7,
+// the heights of a map have their name in the cache, in every mode of their folder, and only
+// World{N}/TerrainHeight.OZB right below the data folder is opened, with the kind of the mode of its folder
+// (CA-06). And a .bmd or the .cws at the path of a profile is a data table, with no name in the cache; every
+// other .bmd goes on as a model, every other .cws is opened without a profile, and the text files and the
+// files that the spec of the tables leaves out are not opened (CA-07). Each .wav, .mp3 and .ogg is opened in
+// any folder, with the kind of its extension and no name in the cache (CA-09).
 #include <cstddef>
 #include <optional>
 #include <string>
