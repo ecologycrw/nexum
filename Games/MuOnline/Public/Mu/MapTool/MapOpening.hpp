@@ -35,6 +35,10 @@ struct AskedMap {
     AskedMapState state = AskedMapState::None;
     // Which map it is; it says nothing while no map was asked for.
     assets::AttributeGridNumbers numbers;
+    // Which opening of the tool this is, counted from 1; 0 while no map was asked for. A map that is opened
+    // again after another one is read again, and may have other cells, so what is made from a grid, such as
+    // its image, is known by this number, and not by those of the map.
+    std::uint64_t opening = 0;
     // The attributes of its cells; nothing unless Open.
     std::optional<nexum::gridrpg::AttributeGrid> grid;
     // Why it did not open; empty unless Refused.
@@ -67,6 +71,8 @@ private:
     nexum::jobs::JobSystem* m_jobs;
     const nexum::assets::Vfs* m_cache;
     nexum::debug::Logger* m_log;
+    // How many maps were asked for, without the times that the map was already there.
+    std::uint64_t m_openings = 0;
     // Never null, and a new one for each map asked for. Only the opening keeps it. The job looks at it
     // without keeping it (CacheReading.hpp), so a map that is no longer wanted has nowhere to arrive.
     std::shared_ptr<AskedMap> m_asked;

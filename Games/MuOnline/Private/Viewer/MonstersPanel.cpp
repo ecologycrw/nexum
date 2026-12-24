@@ -6,8 +6,8 @@
 #include <optional>
 
 #include "Mu/CountText.hpp"
+#include "Mu/ItemMiddle.hpp"
 #include "Mu/Viewer/FigureOpening.hpp"
-#include "Mu/Viewer/ItemMiddle.hpp"
 #include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Core/Assert.hpp"
 

@@ -53,9 +53,9 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `nexum_authoring`, `nexum_authoring_tests` | a arrumação de cada ferramenta |
 | `nexum_gridrpg`, `nexum_gridrpg_tests` | a área `Grid`, a primeira do Kit |
 | `other_game`, `other_game_tests` | uma regra de andar diferente sobre a mesma grade |
-| `MuOnline` | `Mu/Assets` (o nome da grade no cache, nos dois sentidos desde a T16), `Mu/World` (os atributos e as regras em `MapAttributes.hpp` e a pasta de cada mapa em `MapFolders.hpp`, com o `MapFolders.cpp`) e, só no build de desenvolvimento, a área nova `Mu/MapTool` e o ajudante dos textos "um / vários" (`Mu/CountText.hpp`, na raiz do módulo, sem usar nenhuma área, T15) |
+| `MuOnline` | `Mu/Assets` (o nome da grade no cache, nos dois sentidos desde a T16), `Mu/World` (os atributos e as regras em `MapAttributes.hpp` e a pasta de cada mapa em `MapFolders.hpp`, com o `MapFolders.cpp`) e, só no build de desenvolvimento, a área nova `Mu/MapTool` e, na raiz do módulo, sem usar nenhuma área, o ajudante dos textos "um / vários" (`Mu/CountText.hpp`, T15) e o que diz aos testes onde clicar (`Mu/ItemMiddle.hpp`, que saiu do `Mu/Viewer` na T17) |
 | `MuClient` | a opção `--map`, o `MapApp`, a janela das ferramentas numa peça só (`App/Private/ToolWindow.hpp`, T15) e a captura da cena de prova |
-| `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova; os dois compilam também as fontes da janela das ferramentas, que são do `MuClient`, para testá-la sozinha (T15) |
+| `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova; os dois compilam também as fontes da janela das ferramentas, que são do `MuClient`, para testá-la sozinha (T15); o da memória mede também os quadros do painel Mapa sozinho (T17), antes da ferramenta inteira da T23 |
 | `muimport_formats` | os ajudantes comuns (o `Private/Formats/ByteAt.hpp` e, na T02, o `Public/MuImport/Text/MessageText.hpp`, que os três alvos usam) e a área nova `Formats/Attributes` |
 | `muimport_output` | o aviso das normais aproximadas passa a usar o `Counted` comum (T02) |
 | `muimport_tool` | `Convert/AttributeConversion`, o tipo novo de arquivo, com o N e o M tirados do caminho em `App/CacheNames.hpp` (T09), o relatório em partes, com a dos atributos em `Report/AttributesPart` (T10), e, na T07, a origem de uma grade de células conferida pelo cabeçalho antes de reaproveitá-la; na T12, as contagens de andar em `Convert/AttributeConversion`, com as regras de `Mu/World` sobre a grade do Kit, que ele já alcança pelo `MuOnline` |
@@ -167,6 +167,7 @@ A área nova `Mu/MapTool`, só no build de desenvolvimento, com o mesmo desenho 
 | `MapList` | lê o índice do cache num worker e lista as grades de células, na ordem dos números |
 | `MapOpening` (T16) | lê a grade do mapa pedido num worker e a entrega como a grade do Kit; só o último mapa pedido chega à tela, e uma leitura que ninguém mais espera se perde |
 | `MapView` | o estado sem o ImGui: o mapa aberto, o zoom, o centro, as camadas ligadas, a escolha, e as contas entre célula e tela |
+| `MapLayers` (T17) | as cores e a ordem delas, os nomes dos atributos em português e a cor de uma célula, num lugar só |
 | `MapImage` | a imagem da grade, um pixel por célula, nas cores das camadas ligadas, enviada à placa só quando o mapa ou as camadas mudam |
 | `MapPanel` (centro) | a imagem, as marcas e as linhas, o zoom, o arrasto e a linha de baixo |
 | `MapsPanel` (esquerda) e `LayersPanel` (embaixo dela) | a lista; as cores, as contagens e as chaves |

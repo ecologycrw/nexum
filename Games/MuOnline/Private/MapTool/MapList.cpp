@@ -14,14 +14,13 @@
 #include "Nexum/Core/Result.hpp"
 
 #include "CacheReading.hpp"
+#include "MapLog.hpp"
 
 namespace mu::maptool {
 
 namespace core = nexum::core;
 
 namespace {
-
-constexpr nexum::debug::LogCategory kMapCategory{"map"};
 
 // What a worker read of the index: the maps, and the paths of the cell grids that are not the ones of a map,
 // which the list leaves out.

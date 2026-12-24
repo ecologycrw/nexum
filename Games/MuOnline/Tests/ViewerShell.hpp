@@ -63,6 +63,29 @@ inline constexpr int kSettledFrames = 3;
     return event;
 }
 
+// The text that ImGui shows in one frame of the tools of `shell`, through its log to the clipboard. The test
+// keeps the text in the place of the clipboard of the system, and gives the clipboard back at the end of the
+// frame.
+[[nodiscard]] inline std::string TextShownBy(nexum::authoring::ToolShell& shell,
+                                             nexum::platform::PixelSize target) {
+    std::string shown;
+    shell.BeginFrame(target, kShellFrame);
+    ImGuiPlatformIO& platform = ImGui::GetPlatformIO();
+    const auto systemClipboard = platform.Platform_SetClipboardTextFn;
+    void* const systemClipboardData = platform.Platform_ClipboardUserData;
+    platform.Platform_ClipboardUserData = &shown;
+    platform.Platform_SetClipboardTextFn = [](ImGuiContext* /*context*/, const char* text) {
+        *static_cast<std::string*>(ImGui::GetPlatformIO().Platform_ClipboardUserData) = text;
+    };
+    ImGui::LogToClipboard();
+    shell.DrawTools();
+    ImGui::LogFinish();
+    platform.Platform_SetClipboardTextFn = systemClipboard;
+    platform.Platform_ClipboardUserData = systemClipboardData;
+    shell.EndFrame();
+    return shown;
+}
+
 // A viewer without a model, with a cache in memory that has `files`, the list of its models, and a shell
 // whose target has `target` pixels.
 struct ViewerShell {
@@ -121,27 +144,10 @@ struct ViewerShell {
         REQUIRE_FALSE(setup->viewer->Loading());
     }
 
-    // The text that ImGui shows in one frame of the tools, through its log to the clipboard. The test keeps
-    // the text in the place of the clipboard of the system, and gives the clipboard back at the end of the
-    // frame.
+    // The text that ImGui shows in one frame of the viewer and of the tools.
     [[nodiscard]] std::string ShownText() {
-        std::string shown;
         viewer_setup::RunFrame(*setup, viewer_setup::kNoTime);
-        shell.BeginFrame(target, kShellFrame);
-        ImGuiPlatformIO& platform = ImGui::GetPlatformIO();
-        const auto systemClipboard = platform.Platform_SetClipboardTextFn;
-        void* const systemClipboardData = platform.Platform_ClipboardUserData;
-        platform.Platform_ClipboardUserData = &shown;
-        platform.Platform_SetClipboardTextFn = [](ImGuiContext* /*context*/, const char* text) {
-            *static_cast<std::string*>(ImGui::GetPlatformIO().Platform_ClipboardUserData) = text;
-        };
-        ImGui::LogToClipboard();
-        shell.DrawTools();
-        ImGui::LogFinish();
-        platform.Platform_SetClipboardTextFn = systemClipboard;
-        platform.Platform_ClipboardUserData = systemClipboardData;
-        shell.EndFrame();
-        return shown;
+        return TextShownBy(shell, target);
     }
 
     // A click of the left button at `place`, in pixels of the target, as the platform would send it, given to

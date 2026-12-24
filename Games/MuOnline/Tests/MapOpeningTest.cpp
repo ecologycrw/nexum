@@ -93,6 +93,7 @@ TEST_CASE("[0008-CA-13] a map is read on a worker, without the frame waiting for
     OpenCache cache({GridFile(kFirst, 3, 2, {0, 1, 4, 5, 32, 127})}, PathOf(kFirst));
     MapOpening opening(*cache.workers, &cache.vfs, cache.log);
     CHECK(opening.Asked().state == AskedMapState::None);
+    CHECK(opening.Asked().opening == 0);
     CHECK_FALSE(opening.Asked().grid.has_value());
     CHECK(opening.Asked().refusal.empty());
 
@@ -120,9 +121,10 @@ TEST_CASE("[0008-CA-13] a map is read on a worker, without the frame waiting for
     CHECK(grid.At({.x = 1, .y = 1}) == std::optional<std::uint8_t>{32});
     CHECK(grid.At({.x = 2, .y = 1}) == std::optional<std::uint8_t>{127});
 
-    // Nor is the map that is open.
+    // Nor is the map that is open: all of them are one opening.
     opening.Open(kFirst);
     CHECK(opening.Asked().state == AskedMapState::Open);
+    CHECK(opening.Asked().opening == 1);
     CHECK(cache.gate.reads == 1);
     CHECK(cache.Lines() == Lines{OpenLine(kFirst, "3 x 2")});
 }
@@ -249,6 +251,8 @@ TEST_CASE("[0008-CA-13] the first map asked for again, while its first reading r
     opening.Open(kSecond);
     opening.Open(kFirst);
     CheckIsReading(opening, kFirst);
+    // The same map, but the third opening: what was made from the first one is not of this one.
+    CHECK(opening.Asked().opening == 3);
     cache.gate.open = true;
     cache.CompleteJobs(3);
     CheckIsOpen(opening, kFirst, 1);

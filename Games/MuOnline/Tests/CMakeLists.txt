@@ -54,8 +54,11 @@ if(NEXUM_AUTHORING)
     set(tool_window_sources "${tool_window_folder}/ClientStart.cpp" "${tool_window_folder}/ToolWindow.cpp")
     target_sources(muonline_tests PRIVATE CountTextTest.cpp ToolWindowTest.cpp ${tool_window_sources})
     target_include_directories(muonline_tests PRIVATE "${tool_window_folder}")
-    # CA-13 of slice 8: the maps of a cache that the tests write, and the opening of one, read on a worker.
-    target_sources(muonline_tests PRIVATE MapListTest.cpp MapOpeningTest.cpp)
+    # CA-13 of slice 8: the maps of a cache that the tests write, and the opening of one, read on a worker; and
+    # CA-12: the colors of the attributes, the view of a map and the panel that shows it, drawn by the GPU and
+    # used as the platform would use it.
+    target_sources(muonline_tests PRIVATE MapLayersTest.cpp MapListTest.cpp MapOpeningTest.cpp MapPanelTest.cpp
+        MapViewTest.cpp)
     target_sources(muonline_tests PRIVATE FigureOpeningTest.cpp ModelListTest.cpp ModelViewerTest.cpp
         ViewerCameraTest.cpp ViewerCaptureTest.cpp ViewerCharacterTest.cpp ViewerCharactersFileTest.cpp
         ViewerFigureInspectorsTest.cpp ViewerFigurePanelsTest.cpp ViewerFigureStatesTest.cpp
@@ -106,10 +109,11 @@ nexum_add_direct3d12_run(muonline_frame_allocation_tests)
 # 5: nor do those of MuClient with the tools of the viewer, which click the panels as the tests of the panels do
 # (ViewerShell.hpp); and CA-12 of slice 6: nor with the data of the characters, the six panels and a character or a
 # monster of the cache of the tests of the viewer (ViewerTestCache.hpp). The viewer is only in the development build.
-# INV-13, since slice 8: nor does what the window of the authoring tools does at every frame around the drawing.
+# INV-13, since slice 8: nor does what the window of the authoring tools does at every frame around the drawing, nor
+# the panel that shows a map.
 if(NEXUM_AUTHORING)
-    target_sources(muonline_frame_allocation_tests PRIVATE ToolWindowFrameAllocationTest.cpp
-        ViewerFrameAllocationTest.cpp ${tool_window_sources})
+    target_sources(muonline_frame_allocation_tests PRIVATE MapPanelFrameAllocationTest.cpp
+        ToolWindowFrameAllocationTest.cpp ViewerFrameAllocationTest.cpp ${tool_window_sources})
     target_include_directories(muonline_frame_allocation_tests PRIVATE "${tool_window_folder}")
     target_link_libraries(muonline_frame_allocation_tests PRIVATE nexum_test_log)
 endif()

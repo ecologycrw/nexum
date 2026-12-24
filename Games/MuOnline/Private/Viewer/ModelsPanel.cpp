@@ -9,7 +9,7 @@
 #include <string>
 #include <string_view>
 
-#include "Mu/Viewer/ItemMiddle.hpp"
+#include "Mu/ItemMiddle.hpp"
 #include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Core/Assert.hpp"
 

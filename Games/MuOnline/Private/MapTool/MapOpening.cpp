@@ -9,6 +9,7 @@
 #include "Nexum/Core/Result.hpp"
 
 #include "CacheReading.hpp"
+#include "MapLog.hpp"
 
 namespace mu::maptool {
 
@@ -16,8 +17,6 @@ namespace core = nexum::core;
 using nexum::gridrpg::AttributeGrid;
 
 namespace {
-
-constexpr nexum::debug::LogCategory kMapCategory{"map"};
 
 // The largest file of a cell grid: its header and one byte for each cell of the largest grid.
 constexpr std::size_t kLargestGridFile =
@@ -75,6 +74,7 @@ void MapOpening::Open(assets::AttributeGridNumbers map) {
     m_asked = std::make_shared<AskedMap>();
     m_asked->state = AskedMapState::Reading;
     m_asked->numbers = map;
+    m_asked->opening = ++m_openings;
     if (m_cache == nullptr) {
         Refuse(*m_asked, "no cache is open", *m_log);
         return;
