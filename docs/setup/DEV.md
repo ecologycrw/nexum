@@ -138,7 +138,7 @@ Para ver a mesma sessão de novo, sem o servidor:
 .\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu --replay build\mapa.mucap
 ```
 
-Serve qualquer gravação, também a de referência do repositório (`Games\MuOnline\Tests\Recordings\openmu-two-players.mucap`). Quando a sessão termina, cai ou é recusada, a janela continua aberta, e o Em volta diz o estado e o motivo. O programa fecha quando você quiser, com 1 se a sessão falhou. A gravação só vai para o arquivo quando a janela fecha ([TD-0039](../TECH_DEBT.md)). Com `--frames` ou `--world-seconds`, o programa termina sozinho junto com a sessão.
+Serve qualquer gravação, também a de referência do repositório (`Games\MuOnline\Tests\Recordings\openmu-two-players.mucap`). Quando a sessão termina, cai ou é recusada, a janela continua aberta, e o Em volta diz o estado e o motivo. O programa fecha quando você quiser, com 1 se a sessão falhou. A gravação só vai para o arquivo quando a janela fecha ([TD-0039](../TECH_DEBT.md)). Com `--frames` ou `--world-seconds`, o programa termina sozinho junto com a sessão. A cada 5 segundos, o log diz os ticks por segundo, os perdidos e o tempo médio, o do pior 1% e o do maior quadro, na linha que começa com "time:", também sem uma sessão.
 
 Um cache importado antes da fatia 8 não tem nenhum mapa: a janela abre, e o painel Mapas diz isso e o que fazer, que é [importar a pasta do jogo de novo](#o-importador-muimport) para o mesmo cache. O mesmo vale para um cache sem o índice ou com um índice inválido. Só uma pasta que não existe termina com 1, antes da janela.
 
@@ -166,7 +166,7 @@ docker compose -f tests/integration/openmu/compose.yaml logs
 docker compose -f tests/integration/openmu/compose.yaml down
 ```
 
-O servidor fica pronto em poucos segundos, quando o log mostra "Client Listener started, Port 44406". Os testes com a etiqueta `openmu` só rodam quando a variável `NEXUM_OPENMU_ADDRESS` diz o endereço do Connect Server. Sem ela, como no `verify` e na CI, o CTest os marca como pulados ([TD-0034](../TECH_DEBT.md)). Com o servidor no ar, os três levam cerca de 5 minutos: 3 minutos no mundo, a senha errada, e 20 segundos gravados e reproduzidos (`openmu_muclient_records_and_replays`, só no build de desenvolvimento):
+O servidor fica pronto em poucos segundos, quando o log mostra "Client Listener started, Port 44406". Os testes com a etiqueta `openmu` só rodam quando a variável `NEXUM_OPENMU_ADDRESS` diz o endereço do Connect Server. Sem ela, como no `verify` e na CI, o CTest os marca como pulados ([TD-0034](../TECH_DEBT.md)). Com o servidor no ar, eles rodam um de cada vez, porque usam a mesma conta, e levam cerca de 4 minutos: 3 minutos no mundo, a senha errada, 10 segundos na ferramenta do mapa (`openmu_muclient_map_tool`, com o cache de teste) e 20 segundos gravados e reproduzidos (`openmu_muclient_records_and_replays`). Os dois últimos só existem no build de desenvolvimento:
 
 ```powershell
 $env:NEXUM_OPENMU_ADDRESS = "127.0.0.1:44406"

@@ -1,14 +1,17 @@
 // The panel Maps of the map tool (CA-13 of slice 8, the part of the list), in a shell with the panels Map,
 // Maps and Layers, drawn by the GPU (MapShell.hpp) over a cache that the tests write: the maps in the order
 // of their numbers; a click on one, as the platform would send it, which opens it without a frame waiting for
-// the worker, and the mark on its line; each cache with a problem, with the reason; and only the lines in
-// sight drawn. What the panels show is read from the text of ImGui and from the pixels that the GPU drew.
+// the worker, and the mark on its line; that nothing else that a person does opens one; each cache with a
+// problem, with the reason; and only the lines in sight drawn. What the panels show is read from the text of
+// ImGui and from the pixels that the GPU drew.
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -21,9 +24,12 @@
 #include "Nexum/Core/Image.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Rgba8.hpp"
+#include "Nexum/Platform/Application.hpp"
+#include "Nexum/Platform/Input.hpp"
 
 #include "MapShell.hpp"
 #include "MapTestCache.hpp"
+#include "ViewerSetup.hpp"
 #include "ViewerShell.hpp"
 
 namespace {
@@ -39,6 +45,9 @@ using mu::maptool::AskedMapState;
 using nexum::assets::CacheResultKind;
 using nexum::core::Rgba8;
 using nexum::core::Vec2;
+using nexum::platform::EventKind;
+using nexum::platform::Key;
+using nexum::platform::MouseButton;
 using viewer_shell::Shows;
 
 [[nodiscard]] CacheFile IndexOf(const std::vector<AttributeGridNumbers>& maps) {
@@ -97,6 +106,35 @@ using Places = std::vector<std::size_t>;
 
 [[nodiscard]] Rgba8 ColorOf(std::uint8_t value) {
     return mu::maptool::ColorOfCell(value, mu::maptool::LayersOn{});
+}
+
+// Presses a key and lets it go, with a frame for each.
+void Strike(MapShell& tool, Key key) {
+    nexum::platform::Event event = viewer_setup::KeyEvent(key);
+    tool.Give(event);
+    event.kind = EventKind::KeyReleased;
+    tool.Give(event);
+}
+
+void Type(MapShell& tool, std::string_view text) {
+    nexum::platform::Event event;
+    event.kind = EventKind::TextTyped;
+    REQUIRE(text.size() <= event.text.bytes.size());
+    std::ranges::copy(text, event.text.bytes.begin());
+    event.text.size = static_cast<std::uint8_t>(text.size());
+    tool.Give(event);
+}
+
+// A button that goes down at one place and up at another one.
+void PressAndRelease(MapShell& tool, MouseButton button, Vec2 down, Vec2 up) {
+    tool.PointAt(down);
+    nexum::platform::Event event = viewer_shell::ButtonAt(EventKind::MouseButtonPressed, down);
+    event.button = button;
+    tool.Give(event);
+    tool.PointAt(up);
+    event = viewer_shell::ButtonAt(EventKind::MouseButtonReleased, up);
+    event.button = button;
+    tool.Give(event);
 }
 
 } // namespace
@@ -263,6 +301,72 @@ TEST_CASE("[0008-CA-13] while the index is read, and without a map in the list, 
               "mark NXCACHE",
               true);
     }
+}
+
+TEST_CASE("[0008-CA-13] only a click of the left button on a line opens a map: no key, typed text, turn of "
+          "the wheel or pointer that passes does") {
+    constexpr AttributeGridNumbers kFirst{.folder = 1, .grid = 1};
+    constexpr AttributeGridNumbers kSecond{.folder = 2, .grid = 2};
+    constexpr AttributeGridNumbers kThird{.folder = 3, .grid = 3};
+    MapShell tool({IndexOf({kFirst, kSecond, kThird}), OneCell(kFirst, mu::world::kWater),
+                   OneCell(kSecond, mu::world::kAction), OneCell(kThird, mu::world::kSafeZone)},
+                  ListOfMaps::OfTheCache);
+    tool.WaitForTheList();
+    // The click gives the list the focus of the keys, too.
+    tool.Click(MiddleOfLine(tool, 0));
+    tool.WaitForTheMap();
+    const auto stays = [&tool, kFirst] {
+        return tool.opening.Asked().opening == 1 && tool.opening.Asked().numbers == kFirst;
+    };
+    REQUIRE(stays());
+    const Vec2 second = MiddleOfLine(tool, 1);
+    const Vec2 third = MiddleOfLine(tool, 2);
+    constexpr Vec2 kOverTheMap{900.0F, 400.0F};
+
+    SUBCASE("the keys, each one after an arrow, which would move a mark along the list") {
+        for (unsigned value = 1; value < 256; ++value) {
+            CAPTURE(value);
+            Strike(tool, Key::Down);
+            Strike(tool, static_cast<Key>(value));
+            REQUIRE(stays());
+        }
+    }
+    SUBCASE("the typed text") {
+        Type(tool, "World2, grade 2");
+        Strike(tool, Key::Return);
+        CHECK(stays());
+    }
+    SUBCASE("the pointer that passes over the lines, and the wheel") {
+        tool.PointAt(second);
+        tool.PointAt(third);
+        tool.TurnWheel(third, -3.0F);
+        tool.TurnWheel(second, 3.0F);
+        CHECK(stays());
+    }
+    SUBCASE("a button that goes down on a line and up elsewhere, or the other way around") {
+        PressAndRelease(tool, MouseButton::Left, second, kOverTheMap);
+        CHECK(stays());
+        PressAndRelease(tool, MouseButton::Left, kOverTheMap, second);
+        CHECK(stays());
+        PressAndRelease(tool, MouseButton::Left, second, third);
+        CHECK(stays());
+        // What a window gets of the click that brings it to the front: the platform leaves the press out.
+        tool.PointAt(second);
+        tool.Give(viewer_shell::ButtonAt(EventKind::MouseButtonReleased, second));
+        CHECK(stays());
+    }
+    SUBCASE("the other buttons") {
+        for (const MouseButton button :
+             {MouseButton::Right, MouseButton::Middle, MouseButton::Back, MouseButton::Forward}) {
+            CAPTURE(static_cast<int>(button));
+            PressAndRelease(tool, button, second, second);
+            CHECK(stays());
+        }
+    }
+    // The list still answers the click.
+    tool.Click(MiddleOfLine(tool, 1));
+    CHECK(tool.opening.Asked().opening == 2);
+    CHECK(tool.opening.Asked().numbers == kSecond);
 }
 
 TEST_CASE("[0008-CA-13] a long list draws only the lines in sight, and the wheel reaches the last one") {
