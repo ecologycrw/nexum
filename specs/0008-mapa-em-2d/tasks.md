@@ -159,7 +159,7 @@ A revisão de 2026-12-24, sobre o `c0f3154`: **nenhum achado crítico, 3 importa
 - **O fuzzing dos leitores:** nenhuma correção mudou um leitor. No `muimport_tables`, só um `#include` mudou de lugar, e a hora dele continua valendo.
 - **O `nexum_authoring_layout`: sim, ele roda a hora.** A leitura da arrumação não mudou, e o CA-18 não o pede. Mas o alvo também desenha as ferramentas depois da leitura, e esse desenho, desde a T14, olha as janelas que o texto pôs no centro. A falha que a hora da fatia 7 achou foi desse tipo, e só apareceu aos 42 minutos: os 60 segundos da CI não a mostrariam. O pedido, só com ele, está no `tests/fuzz/one-hour.txt`.
 - **Os testes `openmu`** não rodaram de novo: nenhuma correção até aqui muda o que a sessão ou a ferramenta do mapa fazem, só comentários e testes. A do I-1, se vier, os pede.
-- **A CI do `c0f3154`:** nove dos dez jobs verdes. O `release (macos)` foi cancelado aos 15 minutos sem rodar nenhum passo, por falta de máquina no GitHub.
+- **A CI do `c0f3154`:** os dez jobs verdes, na [rodada 51675627869](https://github.com/ecologycrw/nexum/actions/runs/51675627869). O `release (macos)` não achou máquina no GitHub na primeira tentativa e passou na segunda.
 
 ## A hora de fuzzing (T27)
 
