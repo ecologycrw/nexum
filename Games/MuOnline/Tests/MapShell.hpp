@@ -89,8 +89,8 @@ struct MapShell {
 
     // The files of the cache, of which the reading of `held` waits for the gate of the cache.
     explicit MapShell(std::vector<map_test_cache::CacheFile> files, std::string_view held = {},
-                      std::uint32_t storeRoom = kStoreRoom, nexum::platform::PixelSize target = kTarget)
-        : cache(std::move(files), held), targetSize(target),
+                      std::uint32_t storeRoom = kStoreRoom, nexum::platform::PixelSize pixels = kTarget)
+        : cache(std::move(files), held), targetSize(pixels),
           textures(Require(nexum::render::TextureStore::Create(device, storeRoom))) {
         Add(std::make_unique<mu::maptool::MapPanel>(opening, view, textures, cache.log));
     }
