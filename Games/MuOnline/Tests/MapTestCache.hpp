@@ -82,8 +82,7 @@ inline constexpr mu::assets::AttributeGridNumbers kLargeMap{.folder = 1, .grid =
     return GridFile(kLargeMap, 256, 256, std::move(cells));
 }
 
-// The index of as many maps as the knowledge center measured in a client, the large one first, so the list
-// does not fit in its panel.
+// The index of more maps than the panel of the list has room for, the large one first.
 [[nodiscard]] inline CacheFile IndexOfManyMaps() {
     constexpr std::uint32_t kMaps = 60;
     std::vector<std::pair<nexum::assets::CacheResultKind, std::string>> maps;

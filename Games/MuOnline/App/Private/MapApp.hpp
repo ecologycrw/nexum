@@ -138,7 +138,8 @@ private:
     nexum::render::SceneList m_scene{viewer::kBackground};
     // The opening of the last map whose first frame the log has (maptool::AskedMap::opening).
     std::uint64_t m_openingInLog = 0;
-    // Started last, so the first frame does not count the time the client took to start.
+    // Started after the window and the GPU, so the first frame counts only the end of the start (Start): the
+    // data, the workers and the tools.
     nexum::time::MonotonicClock m_clock;
 };
 

@@ -94,12 +94,12 @@ public:
 
     // The shell, for the window that shows the tools: its arrangement and its fields of text.
     [[nodiscard]] nexum::authoring::ToolShell& Shell() noexcept { return m_shell; }
-    // The list of the maps, its panel, the one of the objects of the session and the map asked for, for the
-    // tests.
+    // The list of the maps and the map asked for: the capture of the proof scene waits for both.
     [[nodiscard]] const MapList& List() const noexcept { return m_list; }
+    [[nodiscard]] const MapOpening& Opening() const noexcept { return m_opening; }
+    // The panel of the list and the one of the objects of the session, for the tests.
     [[nodiscard]] const MapsPanel& Maps() const noexcept { return *m_maps; }
     [[nodiscard]] const AroundPanel& Around() const noexcept { return *m_around; }
-    [[nodiscard]] const MapOpening& Opening() const noexcept { return m_opening; }
 
 private:
     void OpenFirstMap();

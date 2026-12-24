@@ -104,8 +104,8 @@ public:
     return {};
 }
 
-// Draws the last frame of the tools without a window, over the empty scene of the window of the map tool,
-// writes to the log what was drawn, and reads the image back.
+// Draws the last frame of the tools without a window, over a black scene with nothing in it, which the panels
+// cover whole, writes to the log what was drawn, and reads the image back.
 [[nodiscard]] core::Result<core::Image> DrawTheCapture(render::GpuDevice& device, const MapTools& tools,
                                                        const render::MeshStore& meshes,
                                                        const render::TextureStore& textures,

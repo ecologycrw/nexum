@@ -5,7 +5,6 @@
 // plan of slice 7).
 
 #include "MuImport/Formats/Table/TableCheck.hpp"
-#include "MuImport/Formats/Crypto/Bux.hpp"
 
 #include <algorithm>
 #include <array>
@@ -18,6 +17,7 @@
 #include <string_view>
 #include <utility>
 
+#include "MuImport/Formats/Crypto/Bux.hpp"
 #include "MuImport/Formats/Table/TableChecksum.hpp"
 #include "MuImport/Formats/Table/TableProfile.hpp"
 #include "MuImport/Text/MessageText.hpp"

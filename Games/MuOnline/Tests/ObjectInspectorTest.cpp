@@ -3,8 +3,8 @@
 // events, without packets and without a network: the character of the session, another player and a monster,
 // each with what the server said of it; the names, that of a monster from the data file of the repository;
 // the walk and the correction; and the object that left the view. The test chooses the object with the
-// command of the tool, because the marks on the map and the panel of the objects do not exist yet. What the
-// Inspector shows is read from the text of ImGui.
+// command of the tool; the clicks that choose one are in MapMarksTest.cpp, on its mark, and in
+// AroundPanelTest.cpp, on the list. What the Inspector shows is read from the text of ImGui.
 #include <doctest/doctest.h>
 
 #include <cstddef>

@@ -126,8 +126,7 @@ public:
     // `frameTime` the time since the frame before, and `target` the size in pixels of what the frame is drawn
     // into. A model that could not be opened leaves the viewer without a model, as it was before Open asked
     // for it, and Failure says which model and why (the decision of the owner in slice 5, T19). Once the
-    // model is shown, a frame never asks for memory (INV-13), but for the report of the ticks every
-    // foundation::TickReports::kPeriod.
+    // model is shown, a frame never asks for memory (INV-13).
     [[nodiscard]] nexum::core::Result<void> Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime,
                                                   nexum::render::TargetSize target);
 

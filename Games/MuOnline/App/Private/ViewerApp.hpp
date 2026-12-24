@@ -100,7 +100,8 @@ private:
     std::unique_ptr<viewer::ViewerTools> m_tools;
     // Whether a frame drew the model, so the log says it once.
     bool m_modelDrawn = false;
-    // Started last, so the first frame does not count the time the client took to start.
+    // Started after the window and the GPU, so the first frame counts only the end of the start (Start): the
+    // data, the workers and the tools.
     nexum::time::MonotonicClock m_clock;
 };
 

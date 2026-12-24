@@ -27,10 +27,12 @@ public:
     // `world` is the view of the session, or an empty one without a session. All three must outlive this one.
     SessionMap(const world::WorldView& world, MapOpening& opening, MapView& view) noexcept;
 
-    // Opens the map of the character when it enters the world or goes to another map: the base grid of the
-    // folder of the map (world::MapFolderOf), never one of a state of it. The tool calls it at every frame,
-    // after the ticks and before the panels draw. A map of another folder, which somebody opened from the
-    // list, stays open, and the tool no longer follows the character.
+    // Opens the map of the character when the view of the world gets it, or gets another one: the base grid
+    // of the folder of the map (world::MapFolderOf), never one of a state of it. Today a server only says the
+    // map at the entry in the world, because the translation does not have the packet of the change of map
+    // yet (TD-0078). The tool calls it at every frame, after the ticks and before the panels draw. A map of
+    // another folder, which somebody opened from the list, stays open, and the tool no longer follows the
+    // character.
     void FollowWorld();
 
     // Whether the map that was asked for last is the one where the character is, in any of its states, so the
