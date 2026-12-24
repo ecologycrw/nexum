@@ -63,6 +63,7 @@ constexpr std::string_view kDevelopmentUsage =
     "       MuClient --capture FILE.png [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--authoring [--cache FOLDER --model NAME [--textures NAME]... | --tools]]\n"
     "       MuClient --capture FILE.png --authoring --parts [--gpu-driver vulkan|direct3d12|metal]\n"
+    "       MuClient --capture FILE.png --authoring --map [--gpu-driver vulkan|direct3d12|metal]\n"
     "       MuClient --version\n"
     "With --connect, the password of the account is typed in the terminal, and it does not show.\n"
     "With --authoring, NAME is a path in the cache without its first folder, such as monster/monster01 for\n"
@@ -78,7 +79,8 @@ constexpr std::string_view kDevelopmentUsage =
     "the proof scene of the model viewer, with --tools under the tools of the viewer, or the model of "
     "--model\n"
     "as the viewer starts showing it; with --parts, the puppet of the proof scene in parts over a "
-    "skeleton.\n";
+    "skeleton;\n"
+    "with --map, the proof scene of the map tool, without a cache and without a session.\n";
 constexpr std::string_view kPlayerUsage =
     "Usage: MuClient [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--connect HOST:PORT --account NAME [--server ID] [--character NAME]\n"
@@ -411,9 +413,21 @@ constexpr std::array<FlagOption, 4> kFlagOptions{{
     return {};
 }
 
+// The capture draws without a window, so it has no arrangement of windows to read or to keep.
+[[nodiscard]] core::Result<void> CheckCaptureKeepsNothing(const ClientOptions& options) {
+    if (options.capturePath && options.userFolder) {
+        return core::MakeError(
+            "--capture draws one scene without a window, which keeps no arrangement, so it comes without " +
+            std::string(kUserFolder));
+    }
+    return {};
+}
+
 // The map tool shows the maps of the cache in a window, in place of the model viewer (CA-15 of slice 8), so
 // it takes neither what the viewer opens nor what its captures draw. It takes the options of a session, whose
-// rules among themselves are those of the client without --authoring (CheckTogether). It has no capture yet.
+// rules among themselves are those of the client without --authoring (CheckTogether). Its capture draws a
+// proof scene with a map and a session of its own (CA-17 of slice 8), so it takes no cache here, and no
+// session there.
 [[nodiscard]] core::Result<void> CheckMap(const ClientOptions& options) {
     const std::array<std::pair<bool, std::string_view>, 4> viewerOptions{{
         {options.model.has_value(), kModel},
@@ -429,8 +443,12 @@ constexpr std::array<FlagOption, 4> kFlagOptions{{
         }
     }
     if (options.capturePath) {
-        return core::MakeError("--map opens the map tool in a window, so it comes without " +
-                               std::string(kCapture));
+        if (options.cachePath) {
+            return core::MakeError("--capture with --map draws the proof scene of the map tool, with a map "
+                                   "of its own, so it comes without " +
+                                   std::string(kCache));
+        }
+        return CheckCaptureKeepsNothing(options);
     }
     if (!options.cachePath) {
         return core::MakeError("--map needs --cache, the folder of the converted cache");
@@ -476,10 +494,8 @@ constexpr std::array<FlagOption, 4> kFlagOptions{{
                 std::string(name));
         }
     }
-    if (options.capturePath && options.userFolder) {
-        return core::MakeError(
-            "--capture draws one scene without a window, which keeps no arrangement, so it comes without " +
-            std::string(kUserFolder));
+    if (auto kept = CheckCaptureKeepsNothing(options); !kept) {
+        return kept;
     }
     if (options.parts) {
         return CheckParts(options);

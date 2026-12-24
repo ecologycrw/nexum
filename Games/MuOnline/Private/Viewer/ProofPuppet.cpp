@@ -18,6 +18,7 @@
 #include "Mu/Assets/CacheNames.hpp"
 #include "Mu/Assets/MaterialTags.hpp"
 #include "Mu/Characters/CharactersData.hpp"
+#include "Mu/ProofFiles.hpp"
 #include "Mu/Viewer/ModelViewer.hpp"
 #include "Mu/Viewer/ViewerCapture.hpp"
 #include "Nexum/Animation/FrameAdvance.hpp"
@@ -345,54 +346,22 @@ void AddFace(nexum::assets::ModelMesh& mesh, const BoxFace& face, const core::Ve
                                                               .source = SourceOf(name)});
 }
 
-// A source of the VFS with its files in memory.
-class MemorySource final : public nexum::assets::VfsSource {
-public:
-    struct File {
-        std::string name;
-        Bytes bytes;
-    };
-
-    explicit MemorySource(std::vector<File> files) : m_files(std::move(files)) {
-        for (const File& file : m_files) {
-            m_names.push_back(file.name);
-        }
-    }
-
-    [[nodiscard]] std::span<const std::string> Files() const override { return m_names; }
-
-    [[nodiscard]] core::Result<Bytes> Read(std::size_t index, std::size_t limit) const override {
-        NEXUM_ASSERT(index < m_files.size());
-        const File& file = m_files[index];
-        if (file.bytes.size() > limit) {
-            return core::MakeError("the file " + file.name + " of the proof scene has " +
-                                   std::to_string(file.bytes.size()) + " bytes, more than the limit of " +
-                                   std::to_string(limit));
-        }
-        return file.bytes;
-    }
-
-private:
-    std::vector<File> m_files;
-    std::vector<std::string> m_names;
-};
-
 // Adds the file of the model `model`, named `name` as --model takes it, where the viewer looks for it, by the
 // rule of the cache. `what` names the model for the reason of a refusal.
-[[nodiscard]] core::Result<void> AddModelFile(std::vector<MemorySource::File>& files, std::string_view name,
+[[nodiscard]] core::Result<void> AddModelFile(std::vector<ProofFile>& files, std::string_view name,
                                               const nexum::assets::Model& model, std::string_view what) {
     auto bytes = nexum::assets::WriteModel(model);
     if (!bytes) {
         return core::MakeError("could not write " + std::string(what) +
                                " of the proof scene: " + bytes.error().message);
     }
-    files.push_back(MemorySource::File{.name = assets::ModelCacheName(name), .bytes = std::move(*bytes)});
+    files.push_back(ProofFile{.name = assets::ModelCacheName(name), .bytes = std::move(*bytes)});
     return {};
 }
 
 // Adds the files of the three textures of the puppet, in its folder, where the viewer looks for them, by the
 // rule of the cache.
-[[nodiscard]] core::Result<void> AddTextureFiles(std::vector<MemorySource::File>& files) {
+[[nodiscard]] core::Result<void> AddTextureFiles(std::vector<ProofFile>& files) {
     struct TextureFile {
         std::string_view name;
         core::Image image;
@@ -408,20 +377,10 @@ private:
             return core::MakeError("could not write the texture " + std::string(texture.name) +
                                    " of the proof scene: " + bytes.error().message);
         }
-        files.push_back(MemorySource::File{.name = assets::TexturePathIn(kTextureFolder, texture.name),
-                                           .bytes = std::move(*bytes)});
+        files.push_back(ProofFile{.name = assets::TexturePathIn(kTextureFolder, texture.name),
+                                  .bytes = std::move(*bytes)});
     }
     return {};
-}
-
-// A VFS with the files, in memory.
-[[nodiscard]] core::Result<std::unique_ptr<nexum::assets::Vfs>>
-MountFiles(std::vector<MemorySource::File> files) {
-    auto vfs = std::make_unique<nexum::assets::Vfs>();
-    if (auto mounted = vfs->Mount(std::make_unique<MemorySource>(std::move(files)), 0); !mounted) {
-        return core::MakeError("could not mount the proof scene: " + mounted.error().message);
-    }
-    return vfs;
 }
 
 // The data of the characters that make the parts of the puppet the body of a monster over its skeleton
@@ -464,14 +423,14 @@ MountFiles(std::vector<MemorySource::File> files) {
 } // namespace
 
 core::Result<CaptureSource> ProofSceneSource() {
-    std::vector<MemorySource::File> files;
+    std::vector<ProofFile> files;
     if (auto added = AddModelFile(files, kProofPuppetName, Puppet(), "the puppet"); !added) {
         return tl::unexpected(added.error());
     }
     if (auto added = AddTextureFiles(files); !added) {
         return tl::unexpected(added.error());
     }
-    auto vfs = MountFiles(std::move(files));
+    auto vfs = MountProofFiles(std::move(files));
     if (!vfs) {
         return tl::unexpected(vfs.error());
     }
@@ -481,7 +440,7 @@ core::Result<CaptureSource> ProofSceneSource() {
 }
 
 core::Result<PartsSource> ProofScenePartsSource() {
-    std::vector<MemorySource::File> files;
+    std::vector<ProofFile> files;
     if (auto added = AddModelFile(files, kProofBonesName, PuppetBones(), "the skeleton of the puppet");
         !added) {
         return tl::unexpected(added.error());
@@ -497,7 +456,7 @@ core::Result<PartsSource> ProofScenePartsSource() {
     if (auto added = AddTextureFiles(files); !added) {
         return tl::unexpected(added.error());
     }
-    auto vfs = MountFiles(std::move(files));
+    auto vfs = MountProofFiles(std::move(files));
     if (!vfs) {
         return tl::unexpected(vfs.error());
     }

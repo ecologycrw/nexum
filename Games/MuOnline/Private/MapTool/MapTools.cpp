@@ -90,6 +90,13 @@ const AskedMap* MapTools::ShownMap() const noexcept {
     return shown ? &asked : nullptr;
 }
 
+void MapTools::ChooseCell(nexum::gridrpg::GridCell cell) noexcept {
+    const AskedMap& asked = m_opening.Asked();
+    if (asked.grid && asked.grid->At(cell)) {
+        m_choice.ChooseCell(asked.opening, cell);
+    }
+}
+
 void MapTools::OpenFirstMap() {
     const bool wanted = !m_hasSession && m_opening.Asked().state == AskedMapState::None;
     if (wanted && m_list.State() == MapListState::Listed) {

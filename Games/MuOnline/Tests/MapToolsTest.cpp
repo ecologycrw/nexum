@@ -2,7 +2,8 @@
 // panels (Mu/MapTool/MapTools.hpp) over a cache that the tests write (MapTestCache.hpp), whose first map
 // opens by itself; each cache with a problem; the tool closed while a worker reads; Esc; and the same tools
 // in the window of MuClient (App/Private/MapApp.hpp). And the arrangement of the map tool beside the one of
-// the model viewer, in the same folder (CA-11).
+// the model viewer, in the same folder (CA-11), and the cell that is chosen without a click, for the capture
+// (CA-17).
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -31,6 +32,7 @@
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
+#include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 #include "Nexum/Platform/Application.hpp"
 #include "Nexum/Platform/FileBytes.hpp"
 #include "Nexum/Platform/Input.hpp"
@@ -396,6 +398,30 @@ TEST_CASE("[0008-CA-15] the tool closed while a worker reads the index, or a map
     tool.cache.gate.open = true;
     tool.cache.workers.reset();
     CHECK(LinesOf(tool.cache.sink, "map") == before);
+}
+
+TEST_CASE("[0008-CA-17] a cell of the open map is chosen for the Inspector without a click, and a cell that "
+          "the map does not have, or one without a map, changes nothing") {
+    ToolOfTest tool(TwoMaps(), PathOf(kFirst));
+    const auto chosen = [&tool] { return tool.tools->Shell().Choice().Current().has_value(); };
+    tool.FramesUntil([&tool] { return tool.tools->Opening().Asked().state == AskedMapState::Reading; });
+    tool.tools->ChooseCell({.x = 0, .y = 0});
+    CHECK_FALSE(chosen());
+    tool.cache.gate.open = true;
+    tool.WaitForTheMap();
+    for (const nexum::gridrpg::GridCell outside :
+         {nexum::gridrpg::GridCell{.x = 3, .y = 0}, nexum::gridrpg::GridCell{.x = 0, .y = -1}}) {
+        tool.tools->ChooseCell(outside);
+        CHECK_FALSE(chosen());
+    }
+    // The values of the map are 0, 1 and 4 in the row of y = 0, and 5, 32 and 127 in the one over it.
+    tool.tools->ChooseCell({.x = 1, .y = 1});
+    tool.Frame();
+    CHECK(Shows(tool.ShownText(), "Célula (1, 1)"));
+    CHECK(Shows(tool.ShownText(), "Valor: 32 (0x20)"));
+    tool.tools->ChooseCell({.x = 3, .y = 0});
+    tool.Frame();
+    CHECK(Shows(tool.ShownText(), "Célula (1, 1)"));
 }
 
 TEST_CASE("[0008-CA-15] Esc closes the map tool, but not while the Tools menu, which it closes, is open") {

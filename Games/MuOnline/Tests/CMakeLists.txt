@@ -69,8 +69,8 @@ if(NEXUM_AUTHORING)
         MapsPanelTest.cpp MapViewTest.cpp ObjectInspectorTest.cpp ObjectMarksTest.cpp ObjectNamesTest.cpp
         SessionMapTest.cpp)
     # CA-15 and CA-11 of slice 8: the map tool whole, without a session and with one, live, recorded and replayed, and
-    # its arrangement beside that of the viewer.
-    target_sources(muonline_tests PRIVATE MapSessionTest.cpp MapToolsTest.cpp ${map_app_sources})
+    # its arrangement beside that of the viewer; and CA-17: its proof scene and the capture of it.
+    target_sources(muonline_tests PRIVATE MapCaptureTest.cpp MapSessionTest.cpp MapToolsTest.cpp ${map_app_sources})
     target_compile_definitions(muonline_tests PRIVATE NEXUM_AUTHORING_ENABLED=1)
     target_sources(muonline_tests PRIVATE FigureOpeningTest.cpp ModelListTest.cpp ModelViewerTest.cpp
         ViewerCameraTest.cpp ViewerCaptureTest.cpp ViewerCharacterTest.cpp ViewerCharactersFileTest.cpp

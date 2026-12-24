@@ -30,8 +30,8 @@ add_dependencies(MuClient muonline_data)
 # The player build never carries the authoring mode (INV-19). NEXUM_AUTHORING comes from the preset. The capture
 # of the proof scene (--capture, CA-07), the recording and the replay of a session (--record and --replay, CA-08
 # of slice 2), the model viewer (--authoring, CA-15 of slice 4) with its capture (--capture --authoring, CA-18), the
-# map tool (--authoring --map, CA-15 of slice 8), and the window and the files of the authoring tools (ToolWindow and
-# ToolFiles, slice 8) are compiled only into the development build.
+# map tool (--authoring --map, CA-15 of slice 8) with its capture (--capture --authoring --map, CA-17), and the window
+# and the files of the authoring tools (ToolWindow and ToolFiles, slice 8) are compiled only into the development build.
 target_compile_definitions(MuClient PRIVATE NEXUM_AUTHORING_ENABLED=$<BOOL:${NEXUM_AUTHORING}>)
 if(NEXUM_AUTHORING)
     target_sources(MuClient PRIVATE Private/MapApp.cpp Private/ProofCapture.cpp Private/RecordingTools.cpp
@@ -559,6 +559,30 @@ if(NEXUM_AUTHORING)
         "--authoring;--map;--cache;${map_cache};--replay;session.mucap;--connect;127.0.0.1:1;--account;tester" 2
         "--replay plays a recording without a server, so it comes without --connect;Usage: MuClient"
         ABSENT "Password of the account")
+
+    # [0008-CA-17]
+    # The capture of the map tool draws, without a window, its proof scene, a map, a session and names of its own, whose
+    # comparison with the approved image is in tests/visual. It reads no file: it runs from a folder with an arrangement
+    # that is not valid, and reads neither that one nor the one of the user folder, and the names of the monsters do not
+    # come from the data file of the characters.
+    set(map_capture_dir "${map_test_dir}/capture")
+    file(MAKE_DIRECTORY "${map_capture_dir}")
+    file(WRITE "${map_capture_dir}/map-layout.ini" "This is not an arrangement.\n")
+    set(map_capture_patterns
+        "render: GPU backend (vulkan|direct3d12|metal) on .*map: the list of maps has 4 maps, read from cache\\.nxindex"
+        "map: the map ${map_grid} is open, with 45 x 41 cells.*map: the capture of the proof scene drew the tools with [1-9][0-9]* commands.*client: wrote the proof scene of the map tool to .*map-proof\\.png")
+    muclient_add_run_test(muclient_captures_the_proof_scene_of_the_map_tool
+        "--capture;${map_capture_dir}/map-proof.png;--authoring;--map" 0 "${map_capture_patterns}"
+        ABSENT "[error];[warning];characters.json;arrangement;viewer:;opened the window")
+    set_tests_properties(muclient_captures_the_proof_scene_of_the_map_tool PROPERTIES
+        WORKING_DIRECTORY "${map_capture_dir}")
+    # The folder "missing" never exists.
+    muclient_add_run_test(muclient_reports_a_capture_of_the_map_tool_it_cannot_write
+        "--capture;${map_capture_dir}/missing/map-proof.png;--authoring;--map" 1
+        "client: could not capture the proof scene of the map tool: could not write the PNG file .*map-proof\\.png")
+    muclient_add_run_test(muclient_capture_of_the_map_tool_comes_without_a_cache
+        "--capture;${map_capture_dir}/cache.png;--authoring;--map;--cache;${map_cache}" 2
+        "--capture with --map draws the proof scene of the map tool, with a map of its own, so it comes without --cache;Usage: MuClient")
 endif()
 
 # CA-04, CA-05 and CA-08 of slice 2: the recording and the replay, only in the development build. A session that

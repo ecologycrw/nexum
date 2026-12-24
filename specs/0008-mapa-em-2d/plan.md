@@ -53,7 +53,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `nexum_authoring`, `nexum_authoring_tests` | a arrumação de cada ferramenta |
 | `nexum_gridrpg`, `nexum_gridrpg_tests` | a área `Grid`, a primeira do Kit |
 | `other_game`, `other_game_tests` | uma regra de andar diferente sobre a mesma grade |
-| `MuOnline` | `Mu/Assets` (o nome da grade no cache, nos dois sentidos desde a T16), `Mu/World` (os atributos, as regras e, na T18, onde só o cliente anda em `MapAttributes.hpp` e a pasta de cada mapa em `MapFolders.hpp`, com o `MapFolders.cpp`, e, na T20, a tabela das direções em `Directions.hpp`) e, só no build de desenvolvimento, a área nova `Mu/MapTool` e, na raiz do módulo, sem usar nenhuma área, o ajudante dos textos "um / vários" (`Mu/CountText.hpp`, T15) e o que diz aos testes onde clicar (`Mu/ItemMiddle.hpp`, que saiu do `Mu/Viewer` na T17) |
+| `MuOnline` | `Mu/Assets` (o nome da grade no cache, nos dois sentidos desde a T16), `Mu/World` (os atributos, as regras e, na T18, onde só o cliente anda em `MapAttributes.hpp` e a pasta de cada mapa em `MapFolders.hpp`, com o `MapFolders.cpp`, e, na T20, a tabela das direções em `Directions.hpp`) e, só no build de desenvolvimento, a área nova `Mu/MapTool` e, na raiz do módulo, sem usar nenhuma área, o ajudante dos textos "um / vários" (`Mu/CountText.hpp`, T15) e o que diz aos testes onde clicar (`Mu/ItemMiddle.hpp`, que saiu do `Mu/Viewer` na T17), e os arquivos em memória das cenas de prova (`Mu/ProofFiles.hpp`, que saíram do boneco do visualizador na T24) |
 | `MuClient` | a opção `--map`, o `MapApp`, a janela das ferramentas numa peça só (`App/Private/ToolWindow.hpp`, T15), os arquivos que elas leem, o cache e o `characters.json`, também numa peça só (`App/Private/ToolFiles.hpp`, T21), a sessão que a tela da fundação e o mapa dividem (`App/Private/ClientSession.hpp`, T22), e a captura da cena de prova |
 | `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova; os dois compilam também as fontes da janela das ferramentas, que são do `MuClient`, para testá-la sozinha (T15), e o primeiro, também as do `MapApp` e dos arquivos das ferramentas (T21) e as da sessão e da gravação (T22); o da memória mede também os quadros do painel Mapa sozinho (T17), com os painéis Mapas e Camadas (T18), com o Inspetor de uma célula e de um objeto (T19) e com as marcas e o painel Em volta (T20), antes da ferramenta inteira, com o `MapApp`, a sessão e os arquivos das ferramentas (T23) |
 | `muonline_map_test_cache` (novo, T21) | grava o cache de teste com mapas, para os testes do programa com o `--map`; divide a gravação com o `muonline_viewer_test_cache` |
@@ -65,7 +65,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `tests/visual` | a cena `visual_proof_0008_map_tool` |
 | `tests/integration/openmu` | uma sessão curta com `--map`, só com o servidor de teste no ar |
 
-O visualizador de modelos (`Mu/Viewer`) só troca os textos "um / vários" pelo ajudante e deixa a digitação da janela com a classe comum (T15). O contrato do adaptador de servidor, os eventos neutros e a visão do mundo não mudam.
+O visualizador de modelos (`Mu/Viewer`) só troca os textos "um / vários" pelo ajudante, deixa a digitação da janela com a classe comum (T15) e divide com o mapa os arquivos em memória da cena de prova (T24). O contrato do adaptador de servidor, os eventos neutros e a visão do mundo não mudam.
 
 ## A grade de células (`.nxcells`), versão 1
 
@@ -180,6 +180,7 @@ A área nova `Mu/MapTool`, só no build de desenvolvimento, com o mesmo desenho 
 | `MapArrangement` (T20) | o nome do arquivo e as proporções da arrumação da ferramenta |
 | `CellInspector`, `ObjectInspector` (direita) | os dados do que está escolhido |
 | `MapTools` (T21) | a casca com esses painéis, para a janela, a captura e os testes; sem uma sessão, abre sozinho o primeiro mapa da lista |
+| `MapCapture` (T24) | a cena de prova, com o mapa num cache em memória, e a captura dela com as `MapTools` |
 
 - **A orientação:** X para a direita e Y para cima. É a mesma do jogo, sem o giro de 45° da câmera: na tela do jogo, +X aponta para baixo-direita e +Y para cima-direita (spec do protocolo, §8.1).
 - **Uma célula com mais de um atributo** usa a cor do primeiro ligado nesta ordem: sem chão, sem passagem, água, altura especial, ação e zona segura. Uma célula sem nenhum ligado fica com a cor do chão. O chão também tem a chave dele (T18): desligado, essas células ficam sem cor, e o fundo do painel aparece. A camada "só o cliente anda" pinta por cima de todas e começa desligada, porque esconderia as outras (T18). O Inspetor mostra sempre todos os atributos. As cores são escolhidas na cena de prova, com a sua aprovação.
@@ -393,7 +394,7 @@ A hora de fuzzing do CA-18 roda os alvos das quatro primeiras linhas. Se uma lei
 | CA-14 | `muonline_tests` (a gravação de referência e eventos escritos no teste) | o lugar das marcas e o texto dos painéis |
 | CA-15 | `muonline_tests` (as opções e cada recusa), `muclient_map_tool_opens_a_map` e `muclient_map_tool_replays_the_reference_recording`, com o programa inteiro | o log e o código de saída |
 | CA-16 | `muonline_frame_allocation_tests`, nas duas rodadas do Windows, com a sabotagem; o que ficou fora da conta está logo abaixo (T23) | a memória contada |
-| CA-17 | `visual_proof_0008_map_tool` | a imagem capturada, comparada com a aprovada |
+| CA-17 | `visual_proof_0008_map_tool` e `muonline_tests` (a cena, a captura, as opções e cada recusa, T24) | a imagem capturada, comparada com a aprovada, e os pixels dela |
 | CA-18 | as sementes do `muimport_att` e do `nexum_assets_cell_field`, nos 3 sistemas, os 60 segundos na CI e a rodada do fluxo `fuzz-hour`, com o link no report | o resultado dos testes e os jobs da rodada |
 | CA-19 | `muimport_real_data_tests`, com a sua pasta, numa rodada à parte | as contagens conferidas |
 | CA-20 | verificação manual minha, com a saída dos comandos copiada no report, e o `openmu_muclient_map_tool`, com o servidor de teste no ar | o resumo do terminal, o log do cliente e o do servidor |

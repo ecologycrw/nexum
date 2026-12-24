@@ -23,6 +23,7 @@
 #include "Nexum/Authoring/ToolShell.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
+#include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 #include "Nexum/Jobs/JobSystem.hpp"
 #include "Nexum/Platform/Application.hpp"
 #include "Nexum/Platform/Window.hpp"
@@ -84,6 +85,12 @@ public:
     // The map that was asked for last, when its image is in the last frame of the tools; null before that,
     // and when another one was asked for since.
     [[nodiscard]] const AskedMap* ShownMap() const noexcept;
+
+    // Chooses a cell of the map that is open for the Inspector, as a click on it does, but without a pointer
+    // and also where the mark of an object, which takes the click, is over the cell: the capture of the proof
+    // scene (MapCapture.hpp) shows the one of the character. Without a map that is open, or for a cell that
+    // it does not have, what was chosen stays.
+    void ChooseCell(nexum::gridrpg::GridCell cell) noexcept;
 
     // The shell, for the window that shows the tools: its arrangement and its fields of text.
     [[nodiscard]] nexum::authoring::ToolShell& Shell() noexcept { return m_shell; }

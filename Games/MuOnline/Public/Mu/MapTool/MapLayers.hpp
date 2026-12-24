@@ -29,19 +29,20 @@ struct AttributeLayer {
 };
 
 // The colors of the map, all of them here. They are a choice of the Nexum, because the original has no such
-// tool, and they are provisional until the owner approves the scene of proof of slice 8 (T24).
+// tool, which the owner approves in the image of the proof scene (MapCapture.hpp), so a change here needs a
+// new approval. No two of them are near for a common eye, nor for one that does not tell some colors apart.
 //
 // The layers, in the order of the plan: a cell with more than one attribute has the color of the first one
 // whose layer is on.
 inline constexpr std::array<AttributeLayer, 6> kAttributeLayers{{
-    {.bit = world::kNoGround, .name = "sem chão", .color = {.r = 58, .g = 38, .b = 92, .a = 255}},
+    {.bit = world::kNoGround, .name = "sem chão", .color = {.r = 78, .g = 56, .b = 116, .a = 255}},
     {.bit = world::kNoPassage, .name = "sem passagem", .color = {.r = 158, .g = 58, .b = 48, .a = 255}},
-    {.bit = world::kWater, .name = "água", .color = {.r = 46, .g = 122, .b = 214, .a = 255}},
+    {.bit = world::kWater, .name = "água", .color = {.r = 33, .g = 126, .b = 239, .a = 255}},
     {.bit = world::kSpecialHeight,
      .name = "altura especial",
      .color = {.r = 240, .g = 150, .b = 40, .a = 255}},
-    {.bit = world::kAction, .name = "ação", .color = {.r = 226, .g = 84, .b = 186, .a = 255}},
-    {.bit = world::kSafeZone, .name = "zona segura", .color = {.r = 82, .g = 176, .b = 92, .a = 255}},
+    {.bit = world::kAction, .name = "ação", .color = {.r = 221, .g = 78, .b = 160, .a = 255}},
+    {.bit = world::kSafeZone, .name = "zona segura", .color = {.r = 83, .g = 167, .b = 110, .a = 255}},
 }};
 // The ground: the color of a cell with no attribute, or with none whose layer is on.
 inline constexpr const char* kGroundName = "chão";
