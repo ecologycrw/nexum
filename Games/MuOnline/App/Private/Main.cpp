@@ -1,23 +1,23 @@
 #include <cstddef>
 #include <cstdio>
+#include <functional>
 #include <memory>
-#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "ClientSession.hpp"
 #include "FoundationApp.hpp"
 #include "Mu/App/ClientOptions.hpp"
 #include "Mu/ModuleIdentity.hpp"
-#include "Mu/Session/Session.hpp"
+#include "Mu/Online/NetworkTransport.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Debug/TerminalLogSink.hpp"
 #include "Nexum/Platform/Application.hpp"
 #include "Nexum/Platform/FailureReports.hpp"
-#include "Nexum/Platform/Terminal.hpp"
 
 #if NEXUM_AUTHORING_ENABLED
 #include "MapApp.hpp"
@@ -48,55 +48,80 @@ constexpr int kRecordingError = 1;
 constexpr int kCacheError = 1;
 #endif
 
-using OptionalSession = std::optional<mu::session::SessionOptions>;
+// Makes the program that shows the session, or that has none, inside the platform.
+using MakeProgram =
+    std::function<nexum::core::Result<std::unique_ptr<nexum::platform::Application>>(mu::app::ClientSession)>;
+
+// Runs a program with the session that the command line asks for, and gives the exit code. The recording to
+// play is read, and the file of a new one started, before the password, the connection and the window (CA-04
+// and CA-08 of slice 2). The password is read before the window opens, and never comes from the command line
+// (CA-12 of slice 1).
+[[nodiscard]] int RunWithSession(int argc, char* argv[], const mu::app::ClientOptions& options,
+                                 nexum::debug::Logger& log, const MakeProgram& make) {
+#if NEXUM_AUTHORING_ENABLED
+    auto recordingTools = mu::app::RecordingTools::Prepare(options, log);
+    if (!recordingTools) {
+        log.Error(kClient, recordingTools.error().message);
+        return kRecordingError;
+    }
+    mu::app::RecordingTools* const tools = &*recordingTools;
+#else
+    mu::app::RecordingTools* const tools = nullptr;
+#endif
+
+    auto session = mu::app::ReadSessionOptions(options);
+    if (!session) {
+        const std::string message = "MuClient: " + session.error().message + "\n";
+        std::fputs(message.c_str(), stderr);
+#if NEXUM_AUTHORING_ENABLED
+        // The file of the recording already has its header: it ends as a session that failed, still valid.
+        return tools->WriteRecording(kPasswordError);
+#else
+        return kPasswordError;
+#endif
+    }
+    const int exitCode = nexum::platform::RunApplication(
+        argc, argv,
+        [&](std::span<const std::string_view> /*arguments*/) {
+            auto parts = mu::app::MakeOnlineParts(
+                options, std::move(*session), std::make_unique<mu::online::NetworkTransport>(), tools, log);
+            return make(mu::app::ClientSession(std::move(parts), tools, log));
+        },
+        log);
+#if NEXUM_AUTHORING_ENABLED
+    // After the last frame, outside the frames (INV-06).
+    return tools->WriteRecording(exitCode);
+#else
+    return exitCode;
+#endif
+}
 
 #if NEXUM_AUTHORING_ENABLED
-// Runs `Tool`, a tool of the authoring mode, with its cache, which was opened before the window: a cache that
-// cannot be opened, or that does not have the model of --model, ends the client without a window (the plan of
-// slice 4, "O visualizador").
-template <typename Tool>
-[[nodiscard]] int RunTool(int argc, char* argv[], const mu::app::ClientOptions& options,
-                          nexum::core::Result<std::unique_ptr<nexum::assets::Vfs>> cache,
-                          nexum::debug::Logger& log) {
+// The tool of --authoring: the map tool with --map, with the session of the command line, and the model
+// viewer without it. The cache is opened before anything else: one that cannot be opened, or that does not
+// have the model of --model, ends the client without a window (the plan of slice 4, "O visualizador"), and
+// without a question of the password and without touching the file of --record.
+[[nodiscard]] int RunAuthoring(int argc, char* argv[], const mu::app::ClientOptions& options,
+                               nexum::debug::Logger& log) {
+    auto cache = options.map ? mu::app::OpenToolCache(options, mu::app::kMapTool, log)
+                             : mu::app::OpenViewerCache(options, log);
     if (!cache) {
         log.Error(kClient, cache.error().message);
         return kCacheError;
     }
+    if (options.map) {
+        return RunWithSession(argc, argv, options, log, [&](mu::app::ClientSession session) {
+            return mu::app::MapApp::Create(options, std::move(*cache), std::move(session), log);
+        });
+    }
     return nexum::platform::RunApplication(
         argc, argv,
-        [&options, &cache, &log](std::span<const std::string_view> /*arguments*/) {
-            return Tool::Create(options, std::move(*cache), log);
+        [&](std::span<const std::string_view> /*arguments*/) {
+            return mu::app::ViewerApp::Create(options, std::move(*cache), log);
         },
         log);
 }
-
-// The tool of --authoring: the map tool with --map, and the model viewer without it.
-[[nodiscard]] int RunAuthoring(int argc, char* argv[], const mu::app::ClientOptions& options,
-                               nexum::debug::Logger& log) {
-    if (options.map) {
-        return RunTool<mu::app::MapApp>(argc, argv, options,
-                                        mu::app::OpenToolCache(options, mu::app::kMapTool, log), log);
-    }
-    return RunTool<mu::app::ViewerApp>(argc, argv, options, mu::app::OpenViewerCache(options, log), log);
-}
 #endif
-
-// The options of the session, with the password typed in the terminal, when the command line goes to the
-// world. The password is read before the window opens, and never comes from the command line (CA-12).
-[[nodiscard]] nexum::core::Result<OptionalSession> ReadSession(const mu::app::ClientOptions& options) {
-    if (!options.Online()) {
-        return OptionalSession{};
-    }
-    auto password = nexum::platform::ReadHiddenLine("Password of the account " + *options.account + ": ");
-    if (!password) {
-        return nexum::core::MakeError("could not read the password: " + password.error().message);
-    }
-    auto session = mu::app::MakeSessionOptions(options, std::move(*password));
-    if (!session) {
-        return tl::unexpected(session.error());
-    }
-    return OptionalSession{std::move(*session)};
-}
 
 } // namespace
 
@@ -127,39 +152,8 @@ int main(int argc, char* argv[]) {
     if (options->authoring) {
         return RunAuthoring(argc, argv, *options, log);
     }
-    // The recording to play is read, and the file of a new one started, before the password, the connection
-    // and the window (CA-04 and CA-08 of slice 2).
-    auto recordingTools = mu::app::RecordingTools::Prepare(*options, log);
-    if (!recordingTools) {
-        log.Error(kClient, recordingTools.error().message);
-        return kRecordingError;
-    }
-    mu::app::RecordingTools* const tools = &*recordingTools;
-#else
-    mu::app::RecordingTools* const tools = nullptr;
 #endif
-
-    auto session = ReadSession(*options);
-    if (!session) {
-        const std::string message = "MuClient: " + session.error().message + "\n";
-        std::fputs(message.c_str(), stderr);
-#if NEXUM_AUTHORING_ENABLED
-        // The file of the recording already has its header: it ends as a session that failed, still valid.
-        return tools->WriteRecording(kPasswordError);
-#else
-        return kPasswordError;
-#endif
-    }
-    const int exitCode = nexum::platform::RunApplication(
-        argc, argv,
-        [&options, &session, tools, &log](std::span<const std::string_view> /*arguments*/) {
-            return mu::app::FoundationApp::Create(*options, std::move(*session), tools, log);
-        },
-        log);
-#if NEXUM_AUTHORING_ENABLED
-    // After the last frame, outside the frames (INV-06).
-    return tools->WriteRecording(exitCode);
-#else
-    return exitCode;
-#endif
+    return RunWithSession(argc, argv, *options, log, [&](mu::app::ClientSession session) {
+        return mu::app::FoundationApp::Create(*options, std::move(session), log);
+    });
 }

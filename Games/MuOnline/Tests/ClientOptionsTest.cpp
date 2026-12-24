@@ -728,26 +728,19 @@ TEST_CASE("[0008-CA-15] --map comes once, without a value, with --authoring and 
     CHECK(ErrorOf(Parse({"--authoring", "--map", "World1", "--cache", "c"})) == "unknown option 'World1'");
 }
 
-TEST_CASE("[0008-CA-15] --map refuses the options of the model viewer, of a session and of a capture, each "
-          "one by its name") {
+TEST_CASE("[0008-CA-15] --map refuses the options of the model viewer and of a capture, each one by its "
+          "name") {
     const std::string viewer = "--map opens the map tool in place of the model viewer, so it comes without ";
-    const std::string session = "--map shows the maps of the cache without a session, so it comes without ";
     const std::vector<std::pair<std::vector<std::string_view>, std::string>> refused{
         {{"--model", "m"}, viewer + "--model"},
         {{"--textures", "t"}, viewer + "--textures"},
         {{"--tools"}, viewer + "--tools"},
         {{"--parts"}, viewer + "--parts"},
-        {{"--connect", "127.0.0.1:44406", "--account", "test0"}, session + "--connect"},
-        {{"--connect", "127.0.0.1:44406", "--account", "test0", "--record", "a.mucap"},
-         session + "--connect"},
-        {{"--replay", "a.mucap"}, session + "--replay"},
-        {{"--record", "a.mucap"}, session + "--record"},
-        {{"--account", "test0"}, session + "--account"},
-        {{"--server", "1"}, session + "--server"},
-        {{"--character", "test0Dk"}, session + "--character"},
-        {{"--world-seconds", "5"}, session + "--world-seconds"},
-        {{"--server-version", "OpenMU"}, session + "--server-version"},
         {{"--capture", "a.png"}, "--map opens the map tool in a window, so it comes without --capture"},
+        // With a session too.
+        {{"--replay", "a.mucap", "--model", "m"}, viewer + "--model"},
+        {{"--capture", "a.png", "--replay", "a.mucap"},
+         "--map opens the map tool in a window, so it comes without --capture"},
     };
     for (const auto& [options, reason] : refused) {
         CAPTURE(options.front());
@@ -764,6 +757,102 @@ TEST_CASE("[0008-CA-15] --map refuses the options of the model viewer, of a sess
     }
 }
 
+TEST_CASE("[0008-CA-15] --map takes a session, live, recorded or replayed, with every option of it") {
+    const auto live =
+        Parse({"--authoring", "--map", "--cache", "c", "--connect", "127.0.0.1:44406", "--account", "test0"});
+    REQUIRE_MESSAGE(live.has_value(), (live ? "" : live.error().message));
+    CHECK(live->map);
+    CHECK(live->Online());
+    CHECK(live->connectServer == ServerAddress{.host = "127.0.0.1", .port = 44406});
+    CHECK(live->account == "test0");
+    CHECK_FALSE(live->recordPath.has_value());
+    CHECK_FALSE(live->replayPath.has_value());
+
+    const auto whole = Parse({"--record",
+                              "a.mucap",
+                              "--connect",
+                              "127.0.0.1:44406",
+                              "--server",
+                              "2",
+                              "--map",
+                              "--character",
+                              "test0Dk",
+                              "--world-seconds",
+                              "60",
+                              "--cache",
+                              "c",
+                              "--server-version",
+                              "OpenMU 0.10.1",
+                              "--account",
+                              "test0",
+                              "--authoring",
+                              "--frames",
+                              "30",
+                              "--user-folder",
+                              "u"});
+    REQUIRE_MESSAGE(whole.has_value(), (whole ? "" : whole.error().message));
+    CHECK(whole->map);
+    CHECK(whole->Online());
+    CHECK(whole->serverId == 2);
+    CHECK(whole->character == "test0Dk");
+    CHECK(whole->worldSeconds == 60U);
+    CHECK(whole->recordPath == "a.mucap");
+    CHECK(whole->serverVersion == "OpenMU 0.10.1");
+    CHECK(whole->frameLimit == 30U);
+    CHECK(whole->userFolder == "u");
+
+    const auto replay = Parse({"--authoring", "--map", "--cache", "c", "--replay", "a.mucap", "--frames",
+                               "30", "--user-folder", "u"});
+    REQUIRE_MESSAGE(replay.has_value(), (replay ? "" : replay.error().message));
+    CHECK(replay->map);
+    CHECK_FALSE(replay->Online());
+    CHECK(replay->replayPath == "a.mucap");
+
+    CHECK(ClientUsage(BuildKind::Development).find("| --replay FILE.mucap]") != std::string_view::npos);
+}
+
+TEST_CASE("[0008-CA-15] with --map, the options of a session keep their rules among themselves, each refusal "
+          "with the reason that it has without the tool") {
+    const std::string replay = "--replay plays a recording without a server, so it comes without ";
+    const std::string connect = " comes with --connect, the Connect Server";
+    const std::string version = "--server-version comes with --record, the file of the recording";
+    const std::vector<std::pair<std::vector<std::string_view>, std::string>> refused{
+        {{"--connect", "127.0.0.1:44406"}, "--connect needs --account, the account of the login"},
+        {{"--account", "test0"}, "--account" + connect},
+        {{"--server", "1"}, "--server" + connect},
+        {{"--character", "test0Dk"}, "--character" + connect},
+        {{"--world-seconds", "5"}, "--world-seconds" + connect},
+        {{"--record", "a.mucap"}, "--record" + connect},
+        {{"--record", "a.mucap", "--server-version", "OpenMU"}, "--record" + connect},
+        {{"--server-version", "OpenMU"}, version},
+        {{"--connect", "127.0.0.1:44406", "--account", "test0", "--server-version", "OpenMU"}, version},
+        {{"--replay", "a.mucap", "--server-version", "OpenMU"}, version},
+        {{"--replay", "a.mucap", "--connect", "127.0.0.1:44406", "--account", "test0"}, replay + "--connect"},
+        {{"--replay", "a.mucap", "--account", "test0"}, replay + "--account"},
+        {{"--replay", "a.mucap", "--server", "1"}, replay + "--server"},
+        {{"--replay", "a.mucap", "--character", "test0Dk"}, replay + "--character"},
+        {{"--replay", "a.mucap", "--world-seconds", "5"}, replay + "--world-seconds"},
+        {{"--replay", "a.mucap", "--record", "b.mucap"}, replay + "--record"},
+        {{"--replay", "a.mucap", "--replay", "b.mucap"}, "--replay was given twice"},
+        {{"--password", "test0"}, "unknown option '--password'"},
+    };
+    for (const auto& [options, reason] : refused) {
+        CAPTURE(reason);
+        for (const bool withMap : {true, false}) {
+            CAPTURE(withMap);
+            std::vector<std::string_view> arguments{"MuClient"};
+            if (withMap) {
+                arguments.insert(arguments.end(), {"--authoring", "--map", "--cache", "c"});
+            }
+            arguments.insert(arguments.end(), options.begin(), options.end());
+            CHECK(ErrorOf(ParseClientOptions(arguments, BuildKind::Development)) == reason);
+        }
+    }
+    // The cache is still needed.
+    CHECK(ErrorOf(Parse({"--authoring", "--map", "--replay", "a.mucap"})) ==
+          "--map needs --cache, the folder of the converted cache");
+}
+
 TEST_CASE("[0008-CA-15] without --map, --authoring refuses a session as before") {
     CHECK(ErrorOf(
               Parse({"--authoring", "--cache", "c", "--connect", "127.0.0.1:44406", "--account", "test0"})) ==
@@ -775,6 +864,8 @@ TEST_CASE("[0008-CA-15] without --map, --authoring refuses a session as before")
 TEST_CASE("[0008-CA-15] the player build refuses --map, and its usage has no word of it") {
     const std::string refusal = "--map exists only in the development build";
     CHECK(ErrorOf(Parse({"--map"}, BuildKind::Player)) == refusal);
+    CHECK(ErrorOf(Parse({"--connect", "127.0.0.1:44406", "--account", "test0", "--map"},
+                        BuildKind::Player)) == refusal);
     CHECK(ErrorOf(Parse({"--map", "--authoring", "--cache", "c"}, BuildKind::Player)) == refusal);
     CHECK(ClientUsage(BuildKind::Player).find("--map") == std::string_view::npos);
 }

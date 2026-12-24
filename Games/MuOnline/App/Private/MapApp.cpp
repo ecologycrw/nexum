@@ -1,6 +1,5 @@
 #include "MapApp.hpp"
 
-#include <chrono>
 #include <cstdint>
 #include <memory>
 #include <string>
@@ -10,7 +9,6 @@
 #include "Mu/CountText.hpp"
 #include "Mu/Viewer/ViewerTools.hpp"
 #include "Nexum/Platform/Wait.hpp"
-#include "Nexum/Time/TickClock.hpp"
 
 namespace mu::app {
 
@@ -33,9 +31,9 @@ constexpr std::uint32_t kTextureCapacity = 1 + viewer::ViewerTools::kGuiTextureR
 
 } // namespace
 
-core::Result<std::unique_ptr<platform::Application>> MapApp::Create(const ClientOptions& options,
-                                                                    std::unique_ptr<nexum::assets::Vfs> cache,
-                                                                    nexum::debug::Logger& log) {
+core::Result<std::unique_ptr<MapApp>> MapApp::Create(const ClientOptions& options,
+                                                     std::unique_ptr<nexum::assets::Vfs> cache,
+                                                     ClientSession session, nexum::debug::Logger& log) {
     auto window = ToolWindow::Open(options,
                                    ToolWindowOptions{.width = kWindowWidth,
                                                      .height = kWindowHeight,
@@ -46,15 +44,19 @@ core::Result<std::unique_ptr<platform::Application>> MapApp::Create(const Client
     if (!window) {
         return tl::unexpected(window.error());
     }
-    auto app = std::make_unique<MapApp>(std::move(*window), std::move(cache), log);
+    const bool endsWithSession = options.frameLimit.has_value() || options.worldSeconds.has_value();
+    auto app = std::make_unique<MapApp>(std::move(*window), std::move(cache), std::move(session),
+                                        endsWithSession, log);
     if (auto started = app->Start(options); !started) {
         return tl::unexpected(started.error());
     }
-    return std::unique_ptr<platform::Application>(std::move(app));
+    return app;
 }
 
-MapApp::MapApp(ToolWindow window, std::unique_ptr<nexum::assets::Vfs> vfs, nexum::debug::Logger& log)
-    : m_log(&log), m_window(std::move(window)), m_vfs(std::move(vfs)), m_world(log) {}
+MapApp::MapApp(ToolWindow window, std::unique_ptr<nexum::assets::Vfs> vfs, ClientSession session,
+               bool endsWithSession, nexum::debug::Logger& log)
+    : m_log(&log), m_window(std::move(window)), m_vfs(std::move(vfs)), m_emptyWorld(log),
+      m_session(std::move(session)), m_endsWithSession(endsWithSession) {}
 
 MapApp::~MapApp() {
     if (m_tools) {
@@ -71,38 +73,67 @@ core::Result<void> MapApp::Start(const ClientOptions& options) {
         return core::MakeError("could not start the workers: " + workers.error().message);
     }
     m_workers = std::move(*workers);
+    const online::OnlineClient* const client = m_session.Client();
     m_tools = std::make_unique<maptool::MapTools>(
-        *m_workers, m_vfs.get(), maptool::SessionInView{.server = nullptr, .world = &m_world}, m_characters,
-        m_window.Textures(), *m_log);
+        *m_workers, m_vfs.get(),
+        maptool::SessionInView{.server = m_session.Server(),
+                               .world = client != nullptr ? &client->View() : &m_emptyWorld},
+        m_characters, m_window.Textures(), *m_log);
     m_window.ReadArrangement(options, m_tools->Shell());
-    m_log->Info(kMap, "the map tool opened without a session");
-    return m_window.PlatformWindow().SetTitle("Nexum: map tool");
+    m_log->Info(kMap, client != nullptr ? "the map tool opened with a session"
+                                        : "the map tool opened without a session");
+    if (auto titled = m_window.PlatformWindow().SetTitle("Nexum: map tool"); !titled) {
+        return titled;
+    }
+    m_session.Start(m_clock.Elapsed());
+    return {};
 }
 
-// The order of the frame of docs/ARCHITECTURE.md. Without a session, there is no network, no wall clock and
-// no tick to run between the tools and the drawing (the steps 2, 3 and 5).
+// The order of the frame of docs/ARCHITECTURE.md.
 AppStatus MapApp::Iterate() {
     const nexum::time::Seconds frameTime = m_clock.Lap();
     const nexum::time::Seconds now = m_clock.Elapsed();
     // 1. Input: the events reached the tools before the frame, through OnEvent, and the panels may ask for
     // another map, which a worker reads.
     m_window.FollowTools(m_tools->Frame(m_window.Size(), frameTime), m_tools->Shell());
+    // 2. Network and 3. wall clocks, of the session.
+    RunNetwork(now);
     // 4. Loads: the list and the map that the workers read, for the tools of the next frame.
     m_workers->Poll();
+    // 5. Fixed ticks, with the events of the session.
+    RunTicks(now, frameTime);
     // 6. Drawing: only reads.
     const core::Result<bool> seen = m_window.ShowFrame([this] { return Draw(); });
     if (!seen) {
         m_log->Error(kRender, seen.error().message);
-        return AppStatus::Failure;
+        return End(AppStatus::Failure);
     }
-    if (m_window.CountFrame()) {
+    const bool last = m_window.CountFrame();
+    if (const AppStatus session = CheckSession(now); session != AppStatus::Continue) {
+        return session;
+    }
+    if (last) {
         m_window.WriteFrameCount();
-        return AppStatus::Success;
+        return End(AppStatus::Success);
     }
     if (!*seen) {
-        WaitForTheRestOfATick(now);
+        WaitForNextTick(now);
     }
     return AppStatus::Continue;
+}
+
+void MapApp::RunNetwork(nexum::time::Seconds now) {
+    if (m_session.IsRunning()) {
+        m_session.Client()->TakeEvents(now);
+        m_session.Client()->AdvanceClock(now);
+    }
+}
+
+void MapApp::RunTicks(nexum::time::Seconds now, nexum::time::Seconds frameTime) {
+    const nexum::time::FrameTicks frame = m_ticks.AdvanceFrame(frameTime);
+    for (std::uint32_t tick = 0; tick < frame.count && m_session.IsRunning(); ++tick) {
+        m_session.Client()->ApplyEvents(now);
+    }
 }
 
 core::Result<render::FrameOutcome> MapApp::Draw() {
@@ -118,21 +149,38 @@ core::Result<render::FrameOutcome> MapApp::Draw() {
     return shown;
 }
 
-// A frame that is not shown waits for nothing, and the loop would spin, as in the viewer. Without a session
-// there is no tick to be due, so the frames go on at the pace of the ticks.
-void MapApp::WaitForTheRestOfATick(nexum::time::Seconds frameStart) {
-    const nexum::time::Seconds spent = m_clock.Elapsed() - frameStart;
-    platform::WaitFor(
-        std::chrono::duration_cast<std::chrono::nanoseconds>(nexum::time::kTickDuration - spent));
+AppStatus MapApp::CheckSession(nexum::time::Seconds now) {
+    const AppStatus answer = m_session.Check(now);
+    if (answer == AppStatus::Continue) {
+        return answer;
+    }
+    // The session ends here, and not when the window closes, so its recording and its summary do not count
+    // the time that the window stays open after it.
+    const AppStatus ended = End(answer);
+    if (m_endsWithSession) {
+        return ended;
+    }
+    m_log->Info(kMap, "the session is over, and the map tool stays open until somebody closes it");
+    return AppStatus::Continue;
+}
+
+AppStatus MapApp::End(AppStatus status) {
+    return m_session.End(status, m_clock.Elapsed());
+}
+
+// As in the foundation screen: a frame that is not shown waits for nothing, so it waits until the next tick
+// is due, never longer than one tick, and the session keeps its pace.
+void MapApp::WaitForNextTick(nexum::time::Seconds frameStart) {
+    platform::WaitFor(m_ticks.UntilNextTick(m_clock.Elapsed() - frameStart));
 }
 
 AppStatus MapApp::OnEvent(const platform::Event& event) {
     const WindowAnswer answer = m_window.OnEvent(event);
     if (answer == WindowAnswer::Input && m_tools->OnEvent(event) == maptool::MapToolAnswer::Close) {
         m_log->Info(kClient, "the map tool was closed with Esc");
-        return AppStatus::Success;
+        return End(AppStatus::Success);
     }
-    return answer == WindowAnswer::Close ? AppStatus::Success : AppStatus::Continue;
+    return answer == WindowAnswer::Close ? End(AppStatus::Success) : AppStatus::Continue;
 }
 
 } // namespace mu::app

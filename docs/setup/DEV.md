@@ -94,7 +94,8 @@ O programa fica na pasta de build do preset, como `build/windows-dev/Games/MuOnl
 | Gravar a sessão no mundo num arquivo `.mucap`, com a versão do servidor no cabeçalho (só no build de desenvolvimento; vem com `--connect`) | `--record ARQUIVO.mucap [--server-version TEXTO]` |
 | Reproduzir uma gravação sem servidor (só no build de desenvolvimento; sem as opções do caminho até o mundo, `--record` e `--capture`) | `--replay ARQUIVO.mucap` |
 | Abrir o visualizador, com um modelo do cache ou sem nenhum (só no build de desenvolvimento; sem `--connect`, `--replay` e `--record`) | `--authoring --cache PASTA [--model NOME] [--textures NOME]... [--user-folder PASTA]` |
-| Abrir a ferramenta do mapa, com os mapas do cache vistos de cima (só no build de desenvolvimento; sem as opções do visualizador, sem uma sessão e sem `--capture`) | `--authoring --map --cache PASTA [--user-folder PASTA]` |
+| Abrir a ferramenta do mapa, com os mapas do cache vistos de cima (só no build de desenvolvimento; sem as opções do visualizador e sem `--capture`) | `--authoring --map --cache PASTA [--user-folder PASTA]` |
+| O mesmo, com uma sessão ao vivo, que também pode ser gravada, ou com uma gravação | as opções acima, com `--connect` e as opções dele, ou com `--replay ARQUIVO.mucap` |
 | Gravar sem janela a cena de prova do visualizador, com as ferramentas por cima ou sem elas, a mesma cena com o boneco em peças, ou um modelo do cache (só no build de desenvolvimento) | `--capture ARQUIVO.png --authoring [--tools \| --parts]` ou `--capture ARQUIVO.png --authoring --cache PASTA --model NOME [--textures NOME]...` |
 
 Os testes `visual_proof_0000_test_card` (o cartão de teste), `visual_proof_0004_model_viewer` (o boneco do visualizador) `visual_proof_0006_authoring_shell` (o boneco com as ferramentas da casca por cima, em 1280 × 768, com os painéis Personagens e Monstros) e `visual_proof_0006_puppet_parts` (o boneco em peças sobre um esqueleto sem malhas, comparado com a imagem da fatia 4) fazem a captura e a comparam com a imagem aprovada da cena, em `tests/visual/approved/`: `ctest --preset windows-dev -R visual_proof`. As capturas ficam em `build/windows-dev/tests/visual/`, com o nome da imagem aprovada; a da cena das peças, que usa a imagem da fatia 4, se chama `0006-puppet-parts.png`. A comparação sozinha é `visualproof CAPTURA.png APROVADA.png --tolerance NÍVEIS [--pixels-beyond QUANTOS]`, que termina com 0 quando aprova, 1 quando recusa e 2 quando a linha de comando está errada. Só o dono põe imagens em `tests/visual/approved/` ([VISUAL](../VISUAL.md#prova-visual)).
@@ -122,7 +123,21 @@ A ferramenta do mapa mostra os mapas do mesmo cache vistos de cima, cada célula
 .\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu
 ```
 
-O primeiro mapa da lista, o `World1`, abre sozinho. No meio fica o Mapa: a roda do mouse aproxima, arrastar move, e um clique escolhe uma célula, que o Inspetor, à direita, descreve. À esquerda ficam os Mapas, que abrem outro, e as Camadas, com as cores, as contagens e as chaves; embaixo do Inspetor, o Em volta, que sem uma sessão só diz isso. O `Esc` fecha. O que cada painel mostra está na página [MU: MapTool](../modules/mu-maptool.md).
+O primeiro mapa da lista, o `World1`, abre sozinho. No meio fica o Mapa: a roda do mouse aproxima, arrastar move, e um clique escolhe uma célula, que o Inspetor, à direita, descreve. À esquerda ficam os Mapas, que abrem outro, e as Camadas, com as cores, as contagens e as chaves; embaixo do Inspetor, o Em volta, que mostra a sessão e, sem uma, só diz isso. O `Esc` fecha. O que cada painel mostra está na página [MU: MapTool](../modules/mu-maptool.md).
+
+**Com uma sessão,** a ferramenta abre o mapa do personagem, com ele no meio e os objetos em volta. Com o [servidor de teste](#o-servidor-de-teste-do-openmu) no ar, entre com a `test0` (a senha é `test0`) e, se quiser, grave a sessão com o `--record`:
+
+```powershell
+.\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu --connect 127.0.0.1:44406 --account test0 --record build\mapa.mucap
+```
+
+Para ver a mesma sessão de novo, sem o servidor:
+
+```powershell
+.\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu --replay build\mapa.mucap
+```
+
+Serve qualquer gravação, também a de referência do repositório (`Games\MuOnline\Tests\Recordings\openmu-two-players.mucap`). Quando a sessão termina, cai ou é recusada, a janela continua aberta, e o Em volta diz o estado e o motivo. O programa fecha quando você quiser, com 1 se a sessão falhou. A gravação só vai para o arquivo quando a janela fecha ([TD-0039](../TECH_DEBT.md)). Com `--frames` ou `--world-seconds`, o programa termina sozinho junto com a sessão.
 
 Um cache importado antes da fatia 8 não tem nenhum mapa: a janela abre, e o painel Mapas diz isso e o que fazer, que é [importar a pasta do jogo de novo](#o-importador-muimport) para o mesmo cache. O mesmo vale para um cache sem o índice ou com um índice inválido. Só uma pasta que não existe termina com 1, antes da janela.
 

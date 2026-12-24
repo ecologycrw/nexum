@@ -57,6 +57,9 @@ constexpr std::string_view kDevelopmentUsage =
     "                [--user-folder FOLDER] [--gpu-driver vulkan|direct3d12|metal]\n"
     "       MuClient --authoring --map --cache FOLDER [--frames N] [--user-folder FOLDER]\n"
     "                [--gpu-driver vulkan|direct3d12|metal]\n"
+    "                [--connect HOST:PORT --account NAME [--server ID] [--character NAME]\n"
+    "                 [--world-seconds N] [--record FILE.mucap [--server-version TEXT]]\n"
+    "                 | --replay FILE.mucap]\n"
     "       MuClient --capture FILE.png [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--authoring [--cache FOLDER --model NAME [--textures NAME]... | --tools]]\n"
     "       MuClient --capture FILE.png --authoring --parts [--gpu-driver vulkan|direct3d12|metal]\n"
@@ -67,7 +70,10 @@ constexpr std::string_view kDevelopmentUsage =
     "--textures, the textures of each model are looked for in the folder of the model. The arrangement of\n"
     "the windows of the tools is kept in the user folder of MuClient, or in the FOLDER of --user-folder.\n"
     "With --map, the map tool opens in place of the model viewer, with the maps of the cache seen from "
-    "above.\n"
+    "above,\n"
+    "and with --connect or --replay also the character and the objects around it. When the session ends, "
+    "the\n"
+    "window stays open, unless --frames or --world-seconds said when to end.\n"
     "With --capture, one scene is drawn without a window into FILE.png: the test card, or with --authoring\n"
     "the proof scene of the model viewer, with --tools under the tools of the viewer, or the model of "
     "--model\n"
@@ -406,8 +412,8 @@ constexpr std::array<FlagOption, 4> kFlagOptions{{
 }
 
 // The map tool shows the maps of the cache in a window, in place of the model viewer (CA-15 of slice 8), so
-// it takes neither what the viewer opens nor what its captures draw. It has no session and no capture yet:
-// the options of both are refused here, each by its name.
+// it takes neither what the viewer opens nor what its captures draw. It takes the options of a session, whose
+// rules among themselves are those of the client without --authoring (CheckTogether). It has no capture yet.
 [[nodiscard]] core::Result<void> CheckMap(const ClientOptions& options) {
     const std::array<std::pair<bool, std::string_view>, 4> viewerOptions{{
         {options.model.has_value(), kModel},
@@ -422,23 +428,6 @@ constexpr std::array<FlagOption, 4> kFlagOptions{{
                 std::string(name));
         }
     }
-    const std::array<std::pair<bool, std::string_view>, 8> sessionOptions{{
-        {options.connectServer.has_value(), kConnect},
-        {options.replayPath.has_value(), kReplay},
-        {options.recordPath.has_value(), kRecord},
-        {options.account.has_value(), kAccount},
-        {options.serverId.has_value(), kServer},
-        {options.character.has_value(), kCharacter},
-        {options.worldSeconds.has_value(), kWorldSeconds},
-        {options.serverVersion.has_value(), kServerVersion},
-    }};
-    for (const auto& [given, name] : sessionOptions) {
-        if (given) {
-            return core::MakeError(
-                "--map shows the maps of the cache without a session, so it comes without " +
-                std::string(name));
-        }
-    }
     if (options.capturePath) {
         return core::MakeError("--map opens the map tool in a window, so it comes without " +
                                std::string(kCapture));
@@ -450,7 +439,7 @@ constexpr std::array<FlagOption, 4> kFlagOptions{{
 }
 
 // The model viewer reads only the cache, without a server, and draws in a window, or into the file of
-// --capture. The map tool, which --map opens in its place, has its own rules.
+// --capture. The map tool, which --map opens in its place, has its own rules, and may have a session.
 [[nodiscard]] core::Result<void> CheckAuthoring(const ClientOptions& options) {
     if (!options.authoring) {
         if (options.map) {

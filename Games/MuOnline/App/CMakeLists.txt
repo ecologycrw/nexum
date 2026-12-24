@@ -2,6 +2,7 @@
 # tick (specs/0000-fundacao/spec.md).
 nexum_add_program(MuClient
     SOURCES
+        Private/ClientSession.cpp
         Private/ClientStart.cpp
         Private/FoundationApp.cpp
         Private/Main.cpp
@@ -453,7 +454,7 @@ else()
     endforeach()
 endif()
 
-# CA-15 of slice 8: the map tool, only in the development build, without a session. A cache of the test, written by
+# CA-15 of slice 8: the map tool, only in the development build, first without a session. A cache of the test, written by
 # muonline_map_test_cache (Tests/MapCacheWriterTest.cpp), has the map of world1, with 48 x 40 cells, and others; the
 # first map of the list opens by itself. The log names the map by its grid in the cache, and never the folder of the
 # cache nor the one of --user-folder. The refusals of the player build are with those of the viewer, above.
@@ -554,9 +555,9 @@ if(NEXUM_AUTHORING)
     muclient_add_run_test(muclient_map_tool_comes_without_a_model
         "--authoring;--map;--cache;${map_cache};--model;test/model" 2
         "--map opens the map tool in place of the model viewer, so it comes without --model;Usage: MuClient")
-    muclient_add_run_test(muclient_map_tool_comes_without_a_session
-        "--authoring;--map;--cache;${map_cache};--connect;127.0.0.1:1;--account;tester" 2
-        "--map shows the maps of the cache without a session, so it comes without --connect;Usage: MuClient"
+    muclient_add_run_test(muclient_map_tool_replays_without_a_server
+        "--authoring;--map;--cache;${map_cache};--replay;session.mucap;--connect;127.0.0.1:1;--account;tester" 2
+        "--replay plays a recording without a server, so it comes without --connect;Usage: MuClient"
         ABSENT "Password of the account")
 endif()
 
@@ -624,6 +625,64 @@ if(NEXUM_AUTHORING)
     muclient_add_run_test(muclient_fails_a_replay_stopped_before_its_end "--replay;${reference_recording};--frames;2"
         1 "${stopped_replay_patterns}"
         ABSENT "every tick and checkpoint matched")
+
+    # CA-15 of slice 8: the same recordings, and the same session, in the map tool, with the lines and the exit codes of
+    # above. --frames, with more frames than any run draws, makes the end of the session end the program, which
+    # otherwise stays open until somebody closes it (Tests/MapSessionTest.cpp).
+    set(map_session_arguments
+        "--authoring;--map;--cache;${map_cache};--user-folder;${map_user_folder};--frames;4294967295")
+    set(map_reference_patterns
+        "map: the map tool opened with a session.*${reference_patterns}"
+        "map: the map ${map_grid} is open, with 48 x 40 cells.*map: the first frame of the map ${map_grid} drew the tools with [1-9][0-9]* commands.*replay: the replay reached the end of the recording.*client: the server ended the session.*authoring: the arrangement of the tools was kept in map-layout\\.ini"
+        "${first_frame_order}")
+    # [0008-CA-15]
+    muclient_add_run_test(muclient_map_tool_replays_the_reference_recording
+        "${map_session_arguments};--replay;${reference_recording}" 0 "${map_reference_patterns}"
+        ABSENT "[error];[warning] map;[warning] authoring;client: drew;stays open;${map_test_dir}")
+    muclient_add_run_test(muclient_map_tool_reports_the_difference_of_a_replay
+        "${map_session_arguments};--replay;${recordings}/tick-difference.bin" 1 "${difference_patterns}"
+        ABSENT "stays open")
+    muclient_add_run_test(muclient_map_tool_fails_a_replay_stopped_before_its_end
+        "--authoring;--map;--cache;${map_cache};--user-folder;${map_user_folder};--frames;2;--replay;${reference_recording}"
+        1 "${stopped_replay_patterns}"
+        ABSENT "every tick and checkpoint matched")
+    # The password is typed in the terminal, as without the tool, after the cache and the file of the recording, and
+    # never reaches the output.
+    set(map_record_patterns
+        "Password of the account tester: "
+        "session: connecting to the Connect Server at 127\\.0\\.0\\.1:1"
+        "client: the session ends: never in the world, pings sent: 0"
+        "client: wrote the recording to .*map-closed\\.mucap: 0 messages, 0 ticks and 0 checkpoints")
+    muclient_add_run_test(muclient_map_tool_records_a_session_that_never_reaches_the_world
+        "${map_session_arguments};${online_arguments};--record;${record_test_dir}/map-closed.mucap" 1
+        "${map_record_patterns}"
+        INPUT "${online_test_dir}/longest-password.txt"
+        ABSENT "${longest_password}")
+    muclient_add_run_test(muclient_map_tool_refuses_an_input_without_a_password
+        "${map_session_arguments};${online_arguments}" 1
+        "MuClient: could not read the password: the input ended before a line was typed"
+        INPUT "${online_test_dir}/no-password.txt"
+        ABSENT "video driver")
+    set_tests_properties(muclient_map_tool_replays_the_reference_recording
+        muclient_map_tool_reports_the_difference_of_a_replay muclient_map_tool_fails_a_replay_stopped_before_its_end
+        muclient_map_tool_records_a_session_that_never_reaches_the_world
+        muclient_map_tool_refuses_an_input_without_a_password PROPERTIES FIXTURES_REQUIRED muclient_map_cache)
+    # A cache that cannot be opened ends the program before the question of the password, and leaves the file of
+    # --record, here one of before, as it was.
+    file(WRITE "${record_test_dir}/kept.mucap" "This is a recording of before.\n")
+    file(WRITE "${record_test_dir}/kept-as-it-was.txt" "This is a recording of before.\n")
+    muclient_add_run_test(muclient_map_tool_opens_the_cache_before_the_session
+        "--authoring;--map;--cache;${map_problem_dir}/missing;${online_arguments};--record;${record_test_dir}/kept.mucap" 1
+        "client: could not open the cache .*missing: it does not exist"
+        INPUT "${online_test_dir}/longest-password.txt"
+        ABSENT "Password of the account;wrote the recording;video driver")
+    set_tests_properties(muclient_map_tool_opens_the_cache_before_the_session PROPERTIES
+        FIXTURES_SETUP muclient_map_kept_recording)
+    add_test(NAME muclient_map_tool_leaves_the_file_of_a_recording_it_did_not_start
+        COMMAND "${CMAKE_COMMAND}" -E compare_files
+            "${record_test_dir}/kept-as-it-was.txt" "${record_test_dir}/kept.mucap")
+    set_tests_properties(muclient_map_tool_leaves_the_file_of_a_recording_it_did_not_start PROPERTIES
+        FIXTURES_REQUIRED muclient_map_kept_recording)
 
     muclient_add_run_test(muclient_refuses_a_recording_it_cannot_write
         "${online_arguments};--record;${record_test_dir}/missing/session.mucap" 1

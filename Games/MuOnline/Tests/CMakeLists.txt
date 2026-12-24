@@ -53,8 +53,10 @@ nexum_add_tests(muonline_tests
 if(NEXUM_AUTHORING)
     set(tool_window_folder "${CMAKE_CURRENT_SOURCE_DIR}/../App/Private")
     set(tool_window_sources "${tool_window_folder}/ClientStart.cpp" "${tool_window_folder}/ToolWindow.cpp")
-    # The map tool in that window, and the files that it reads (CA-15 of slice 8).
-    set(map_app_sources "${tool_window_folder}/MapApp.cpp" "${tool_window_folder}/ToolFiles.cpp")
+    # The map tool in that window, the files that it reads, and its session, with the recording and the replay
+    # (CA-15 of slice 8).
+    set(map_app_sources "${tool_window_folder}/ClientSession.cpp" "${tool_window_folder}/MapApp.cpp"
+        "${tool_window_folder}/RecordingTools.cpp" "${tool_window_folder}/ToolFiles.cpp")
     target_sources(muonline_tests PRIVATE CountTextTest.cpp ToolWindowTest.cpp ${tool_window_sources})
     target_include_directories(muonline_tests PRIVATE "${tool_window_folder}")
     # CA-13 of slice 8: the maps of a cache that the tests write, and the opening of one, read on a worker, the panels
@@ -66,8 +68,10 @@ if(NEXUM_AUTHORING)
         MapChoiceTest.cpp MapLayersTest.cpp MapListTest.cpp MapMarksTest.cpp MapOpeningTest.cpp MapPanelTest.cpp
         MapsPanelTest.cpp MapViewTest.cpp ObjectInspectorTest.cpp ObjectMarksTest.cpp ObjectNamesTest.cpp
         SessionMapTest.cpp)
-    # CA-15 and CA-11 of slice 8: the map tool whole, without a session, and its arrangement beside that of the viewer.
-    target_sources(muonline_tests PRIVATE MapToolsTest.cpp ${map_app_sources})
+    # CA-15 and CA-11 of slice 8: the map tool whole, without a session and with one, live, recorded and replayed, and
+    # its arrangement beside that of the viewer.
+    target_sources(muonline_tests PRIVATE MapSessionTest.cpp MapToolsTest.cpp ${map_app_sources})
+    target_compile_definitions(muonline_tests PRIVATE NEXUM_AUTHORING_ENABLED=1)
     target_sources(muonline_tests PRIVATE FigureOpeningTest.cpp ModelListTest.cpp ModelViewerTest.cpp
         ViewerCameraTest.cpp ViewerCaptureTest.cpp ViewerCharacterTest.cpp ViewerCharactersFileTest.cpp
         ViewerFigureInspectorsTest.cpp ViewerFigurePanelsTest.cpp ViewerFigureStatesTest.cpp

@@ -11,7 +11,7 @@ A gravação de uma sessão no mundo num arquivo `.mucap` e o que o replay usa p
 | Alvo do build | Camada | Papel |
 |---|---|---|
 | `MuOnline` | Games | biblioteca do módulo MU; esta área fica em `Mu/Recording`. Ela é compilada também no build de jogador, mas nada lá a chama |
-| `MuClient` | Games | a ligação com as opções `--record` e `--replay`, em `Games/MuOnline/App/Private/RecordingTools.cpp`, compilada só com `NEXUM_AUTHORING` |
+| `MuClient` | Games | a ligação com as opções `--record` e `--replay`, em `Games/MuOnline/App/Private/RecordingTools.cpp`, compilada só com `NEXUM_AUTHORING`, a mesma na tela da fundação e na [ferramenta do mapa](mu-maptool.md) |
 | `muonline_recording` | Games | o alvo de fuzzing da leitura e do replay |
 
 Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Recording/`.

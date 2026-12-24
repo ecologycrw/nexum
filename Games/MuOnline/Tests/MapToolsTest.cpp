@@ -18,6 +18,7 @@
 #include <utility>
 #include <vector>
 
+#include "ClientSession.hpp"
 #include "MapApp.hpp"
 #include "Mu/App/ClientOptions.hpp"
 #include "Mu/Characters/CharactersData.hpp"
@@ -424,7 +425,8 @@ TEST_CASE("[0008-CA-15] the window of the map tool shows the first map, says it 
         const auto mounted =
             cache->Mount(std::make_unique<gated_source::GatedSource>(TwoMaps(), held, gate), 1);
         REQUIRE(mounted.has_value());
-        return map_shell::Require(mu::app::MapApp::Create(options, std::move(cache), log));
+        mu::app::ClientSession none({}, nullptr, log);
+        return map_shell::Require(mu::app::MapApp::Create(options, std::move(cache), std::move(none), log));
     };
     const auto shown = [&sink] {
         return std::ranges::any_of(LinesOf(sink, "map"), [](const std::string& line) {
