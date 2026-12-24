@@ -82,7 +82,7 @@ O visualizador de modelos (`Mu/Viewer`) só troca os textos "um / vários" pelo 
 | linhas | 2 | de 1 a 4.096 |
 | células | colunas × linhas | um byte por célula, linha por linha: a célula (x, y) fica no índice `y × colunas + x` |
 
-- **O tamanho:** o cabeçalho tem 52 bytes, como o da grade de alturas. Uma grade de 256 × 256 ocupa 65.588 bytes, e as 60 da sua pasta somam cerca de 3,8 MiB.
+- **O tamanho:** o cabeçalho tem 52 bytes, como o da grade de alturas. Uma grade de 256 × 256 ocupa 65.588 bytes, e as 59 da sua pasta somam cerca de 3,7 MiB.
 - **As recusas, cada uma com o motivo exato:** menos bytes que o cabeçalho; a marca; a versão do formato; o reservado; as colunas ou as linhas fora de 1 a 4.096; faltam bytes para as células; sobram bytes. A conta do tamanho é feita antes de pedir memória. A escrita recusa as mesmas coisas.
 - **O exemplo dos testes:** uma grade de 3 colunas e 2 linhas, com as células 0, 1, 4, 5, 32 e 127, num arquivo de 58 bytes, fixado byte a byte e conferido por uma conta à parte em Python.
 - **Sem nada do MU:** a grade não sabe o que cada valor significa.
@@ -93,7 +93,7 @@ O visualizador de modelos (`Mu/Viewer`) só troca os textos "um / vários" pelo 
 
 ## Os atributos no `muimport`
 
-- **O que é aberto:** só o `World{N}/EncTerrain{M}.att` logo abaixo da pasta de dados, sem diferenciar maiúsculas, com N e M em decimal, sem zero na frente. O M costuma ser o N; as variantes de estado de alguns mapas usam N × 10 + 1 e N × 10 + 2. Qualquer outro `.att` não é aberto e entra na contagem por extensão. Um N ou um M que não cabe em 32 bits não é o número de um mapa: o arquivo também não é aberto e só é contado (regra nossa, T09).
+- **O que é aberto:** só o `World{N}/EncTerrain{M}.att` logo abaixo da pasta de dados, sem diferenciar maiúsculas, com N e M em decimal, sem zero na frente. O M costuma ser o N; as variantes de estado de alguns mapas usam N × 10 + 1 e N × 10 + 2. Qualquer outro `.att` não é aberto e entra na contagem por extensão. Um N ou um M que não cabe em 32 bits não é o número de um mapa: o arquivo também não é aberto e só é contado (regra nossa, T09). Na sua pasta, seis arquivos têm outro M, e a central conferiu que o jogo nunca os abre: eles são convertidos do mesmo jeito, com o aviso à vista (decisão do dono na T25).
 - **A leitura** (`Formats/Attributes/AttributeFile.hpp`):
   1. o tamanho: 65.540 ou 131.076 bytes, conferido antes de qualquer conta;
   2. a cifra de mapa, que já existe (`Formats/Crypto`), no arquivo inteiro;
@@ -255,7 +255,8 @@ Base de todas: o cliente `c405ae907` e o servidor `b53c704c6`, as mesmas das out
 | O que cada atributo significa e como cada lado decide se dá para andar | a mesma spec ("Estrutura" e seção 5) e `docs/specs/protocolo/protocolo-106-3-m2.md` (§8.2, "O que o servidor confere" e a linha "Bloqueio" do A\*) | `c405ae907` e `b53c704c6` |
 | O bit de personagem do arquivo, apagado a cada quadro | a mesma spec ("Estrutura") e `knowledge/formatos/2026-11-22-arquivo-encterrain-att.md` ("O que os dados reais mostram") | `c405ae907` |
 | A pasta de cada mapa do servidor | `docs/specs/formatos/heightmap-ozb.md` ("Visão geral", "A pasta de cada mapa") e a linha "N" da spec dos atributos | `c405ae907` |
-| As medições dos `.att` reais: os tamanhos, as células de controle e o byte alto de cada pasta | o achado do `.att` ("O que os dados reais mostram") | `c405ae907` |
+| As medições dos `.att` reais, feitas de novo pela central em 2026-12-24 (T25): os 59 arquivos, os tamanhos, as células de controle, o byte alto e o número do mapa de cada um, a marca de personagem e o maior valor | a spec dos atributos ("Medições nos arquivos reais" e "Visão geral") e o achado do `.att` ("O que os dados reais mostram") | `c405ae907` |
+| Quais `.att` o jogo abre: o M igual a N, N × 10 + 1 ou N × 10 + 2 (T25) | o achado do `.att` ("Quais arquivos o cliente abre") | `c405ae907` |
 | Os eixos na tela e a tabela das direções | a spec do protocolo (§8.1) | `c405ae907` e `b53c704c6` |
 
 Os pacotes que põem os objetos na visão são os da fatia 1, sem mudança. Os números e os nomes dos monstros vêm do `characters.json`, com as fontes dele ([ADR 0050](../../docs/adr/0050-dados-dos-personagens-e-dos-monstros.md)). Nenhum documento novo do OpenMU é usado. As cores, os painéis, o zoom e as marcas são escolhas próprias: a ferramenta não existe no original.

@@ -34,7 +34,7 @@ Os ADRs 0044 e 0052 continuam valendo. Este acrescenta o formato e o valor do í
 ## Consequências
 
 - **Melhor:** a próxima importação acrescenta os mapas novos e reaproveita o resto do cache, sem refazer tudo como na fatia 7.
-- **Melhor:** a grade é pequena. Uma de 256 × 256, o tamanho de um mapa do MU, ocupa 65.588 bytes, e as 60 da pasta de arquivos reais somam cerca de 3,8 MiB.
+- **Melhor:** a grade é pequena. Uma de 256 × 256, o tamanho de um mapa do MU, ocupa 65.588 bytes, e as 59 da pasta de arquivos reais somam cerca de 3,7 MiB.
 - **Melhor:** a engine continua sem saber o que é um atributo, e outro jogo pode usar a mesma grade com outros significados.
 - **Pior:** um Nexum de antes da fatia 8 recusa um índice que tenha o valor novo, pelo resultado desconhecido, e não pela versão do formato, que é a mesma. O dev usa o Nexum novo.
 - **Exigido:** o formato tem um teste com os bytes fixos de um exemplo pequeno (3 × 2 células, 58 bytes), conferidos por uma conta à parte em Python, e o alvo de fuzzing `nexum_assets_cell_field`. O valor novo do índice tem sementes no alvo `nexum_assets_cache_index`.

@@ -12,12 +12,11 @@
 // - the heights: the spec of the heights ("Medições nos arquivos reais") and its finding ("Medições nos 48
 //   arquivos"): the 48 files, the size of each mode, the grids of World11 and of World19, and their headers;
 //   the four grids with one height, World73 and World74 too, are the ones of "Grades com um valor só";
-// - the attributes of the maps: their finding ("O que os dados reais mostram", "Cabeçalho e tamanho" and
-//   "Sentinelas"): the 60 files, the bytes of each cell, the cells with a high byte in each folder, the map
-//   number in the header of each one, also of the two variants that the finding names, and the 5 control
-//   cells. The finding counts 61 files, with EncTerrain1_SERVER.att, a file of the server that the importer
-//   never opens. The other 60 are not the ones that the importer opens, so these cases fail with the folder
-//   until the numbers are corrected (specs/0008-mapa-em-2d/tasks.md, "Bloqueios", T25);
+// - the attributes of the maps: their finding ("O que os dados reais mostram" and "Sentinelas"), measured
+// again
+//   on 2026-12-24 with only the files that the importer opens, World{N}/EncTerrain{M}.att without case: the
+//   59 files by their names, the bytes of each cell, the cells with a high byte, the map number in the
+//   header, the 5 control cells, the mark of a character in each file and the largest attribute;
 // - the data tables: the finding of the tables (2.1 and 2.2, 4.1 and 4.2): each of the 96 .bmd and the .cws
 //   with a profile, with its size, its quantities, its checksum and its SHA-256, where the finding gives
 //   them; and the files without a profile. The spec of the models counts 156 .bmd that are not models: the 96
@@ -294,11 +293,38 @@ TEST_CASE(
 // ---------------------------------------------------------------------------------------------------------
 // The attributes of the maps.
 
-constexpr std::size_t kTwoByteAttributeFiles = 51;
-constexpr std::size_t kOneByteAttributeFiles = 9;
 constexpr std::uint64_t kTwoByteAttributeSize = 131'076;
 constexpr std::uint64_t kOneByteAttributeSize = 65'540;
 constexpr std::size_t kAttributeSide = 256;
+
+// The folders whose attribute file has their own number.
+constexpr std::array<int, 49> kAttributeFolders{
+    1,  2,  3,  4,  5,  6,  7,  8,  9,  10, 11, 12, 19, 25, 31, 32, 34, 35, 38, 39, 40, 41, 42, 43, 47,
+    52, 55, 56, 57, 58, 59, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 78, 79, 80, 81, 82};
+// The files with another number: the four variants of the state of a map, and the six that the original game
+// never opens, whose header has the map number of their name.
+constexpr std::array<std::string_view, 10> kOtherAttributeFiles{
+    "world31/encterrain312.att", "world35/encterrain351.att", "world35/encterrain352.att",
+    "world40/encterrain401.att", "world1/encterrain7.att",    "world31/encterrain9.att",
+    "world32/encterrain9.att",   "world32/encterrain13.att",  "world47/encterrain41.att",
+    "world47/encterrain46.att"};
+// The files with 1 byte for each cell. The other ones have 2.
+constexpr std::array<std::string_view, 12> kOneByteAttributeFiles{
+    "world1/encterrain7.att",   "world10/encterrain10.att", "world12/encterrain12.att",
+    "world19/encterrain19.att", "world2/encterrain2.att",   "world31/encterrain9.att",
+    "world32/encterrain13.att", "world32/encterrain9.att",  "world4/encterrain4.att",
+    "world5/encterrain5.att",   "world6/encterrain6.att",   "world7/encterrain7.att"};
+
+// The paths of the 59 files in small letters, in the order of their bytes.
+[[nodiscard]] std::vector<std::string> AttributePaths() {
+    std::vector<std::string> paths(kOtherAttributeFiles.begin(), kOtherAttributeFiles.end());
+    for (const int folder : kAttributeFolders) {
+        const std::string number = std::to_string(folder);
+        paths.push_back("world" + number + "/encterrain" + number + ".att");
+    }
+    std::ranges::sort(paths);
+    return paths;
+}
 
 // The entries of the attributes of the maps, by their paths in small letters.
 [[nodiscard]] std::map<std::string, const CacheEntry*, std::less<>>
@@ -325,57 +351,70 @@ AttributesByPath(const app::InstallationCheck& check) {
     return std::move(*grid);
 }
 
-TEST_CASE("[0008-CA-19] the 60 real attribute files are converted, 51 with 2 bytes per cell and 9 with 1") {
+TEST_CASE("[0008-CA-19] the 59 real attribute files are converted, 47 with 2 bytes per cell and 12 with 1") {
     const RealData* data = RealDataOrSkip();
     if (data == nullptr) {
         return;
     }
-    const auto attributes = AttributesByPath(data->check);
+    std::vector<std::string> paths;
+    std::vector<std::string> oneByte;
     std::map<std::uint64_t, std::size_t> filesOfSize;
-    for (const auto& [path, entry] : attributes) {
+    for (const auto& [path, entry] : AttributesByPath(data->check)) {
         CAPTURE(path);
+        paths.push_back(path);
         CHECK(entry->outcome == CacheOutcome::Converted);
         CHECK(entry->resultKind == CacheResultKind::CellField);
         ++filesOfSize[entry->sourceSize];
         const std::uint64_t bytesPerCell = entry->sourceSize == kTwoByteAttributeSize ? 2 : 1;
         CHECK(TextOf(CountOf(*entry, convert::kCountAttributeBytesPerCell)) == TextOf(bytesPerCell));
+        if (bytesPerCell == 1) {
+            oneByte.push_back(path);
+        }
     }
-    CHECK(attributes.size() == kTwoByteAttributeFiles + kOneByteAttributeFiles);
+    CHECK(paths == AttributePaths());
     CHECK(filesOfSize ==
-          std::map<std::uint64_t, std::size_t>{{kOneByteAttributeSize, kOneByteAttributeFiles},
-                                               {kTwoByteAttributeSize, kTwoByteAttributeFiles}});
+          std::map<std::uint64_t, std::size_t>{{kOneByteAttributeSize, 12}, {kTwoByteAttributeSize, 47}});
+    CHECK(oneByte == std::vector<std::string>(kOneByteAttributeFiles.begin(), kOneByteAttributeFiles.end()));
 }
 
-TEST_CASE("[0008-CA-19] only the six folders of the knowledge center have cells with a high byte, and no "
-          "real attribute file has another warning") {
+TEST_CASE("[0008-CA-19] the warnings of the real attribute files are the high bytes of 8 files and the map "
+          "number of another folder in 6") {
     const RealData* data = RealDataOrSkip();
     if (data == nullptr) {
         return;
     }
-    const auto attributes = AttributesByPath(data->check);
-    // Each warning after the folder of its file, which is what the finding names.
     std::vector<std::string> warnings;
-    for (const auto& [path, entry] : attributes) {
+    for (const auto& [path, entry] : AttributesByPath(data->check)) {
         for (const std::string& message : entry->messages) {
-            warnings.push_back(path.substr(0, path.find('/')) + ": " + message);
+            warnings.push_back(path + ": " + message);
         }
     }
     std::ranges::sort(warnings);
     const std::string highByte =
         " cells have a high byte other than 0, which the reading leaves out, as the original game does";
-    // Without another warning, the map number in the header of each file is the one of its folder, and the
-    // whole value of each control cell is the one that the original game asks for.
-    CHECK(warnings == std::vector<std::string>{
-                          "world31: 348" + highByte,
-                          "world42: 3" + highByte,
-                          "world43: 3" + highByte,
-                          "world69: 10" + highByte,
-                          "world74: 10" + highByte,
-                          "world78: 45" + highByte,
-                      });
-    // The variants of the state of a map have the map number of their folder, and not of their name.
-    CHECK(attributes.contains("world31/encterrain312.att"));
-    CHECK(attributes.contains("world35/encterrain351.att"));
+    const std::string closes = ": the original game closes on this file";
+    const std::string world1 = "world1/encterrain7.att: ";
+    // Without another warning, the header of each other file has the number of its folder, also in the four
+    // variants, and the whole value of the control cell of the folders 1 to 5 is the one of the finding.
+    CHECK(
+        warnings ==
+        std::vector<std::string>{
+            world1 + "the control cell (135, 123) has the value 8, and the folder 1 asks for 5" + closes,
+            world1 + "the header gives the map number 7, and the folder gives 1" + closes,
+            "world31/encterrain31.att: 348" + highByte,
+            "world31/encterrain312.att: 348" + highByte,
+            "world31/encterrain9.att: the header gives the map number 9, and the folder gives 31" + closes,
+            "world32/encterrain13.att: the header gives the map number 13, and the folder gives 32" + closes,
+            "world32/encterrain9.att: the header gives the map number 9, and the folder gives 32" + closes,
+            "world42/encterrain42.att: 3" + highByte,
+            "world43/encterrain43.att: 3" + highByte,
+            "world47/encterrain41.att: the header gives the map number 41, and the folder gives 47" + closes,
+            "world47/encterrain46.att: the header gives the map number 46, and the folder gives 47" + closes,
+            "world56/encterrain56.att: 337" + highByte,
+            "world69/encterrain69.att: 10" + highByte,
+            "world74/encterrain74.att: 10" + highByte,
+            "world78/encterrain78.att: 45" + highByte,
+        });
 }
 
 // A control cell of the finding ("Sentinelas"): its file, its place in the grid, y × 256 + x, and its value.
@@ -392,15 +431,19 @@ constexpr std::array<RealControlCell, 5> kRealControlCells{{
     {.path = "world5/encterrain5.att", .cell = 19'393, .value = 5},
 }};
 
-TEST_CASE("[0008-CA-19] the grid of each real attribute file is read back with 256 × 256 attributes below "
-          "128, and the 5 control cells have their values") {
+TEST_CASE(
+    "[0008-CA-19] the grid of each real attribute file is read back, with the 5 control cells, the marks "
+    "of a character and the largest attribute of the knowledge center") {
     const RealData* data = RealDataOrSkip();
     if (data == nullptr) {
         return;
     }
-    const auto attributes = AttributesByPath(data->check);
     std::map<std::string, nexum::assets::CellField, std::less<>> grids;
-    for (const auto& [path, entry] : attributes) {
+    // The files with two cells marked with a character (0x02). Every other one has one.
+    std::vector<std::string> twoMarks;
+    int largest = 0;
+    std::vector<std::string> withTheLargest;
+    for (const auto& [path, entry] : AttributesByPath(data->check)) {
         CAPTURE(path);
         nexum::assets::CellField grid = AttributeGridOf(*data, *entry);
         CHECK(grid.conversionVersion == convert::kConversionVersion);
@@ -408,10 +451,27 @@ TEST_CASE("[0008-CA-19] the grid of each real attribute file is read back with 2
         CHECK(grid.columns == kAttributeSide);
         CHECK(grid.rows == kAttributeSide);
         REQUIRE(grid.cells.size() == kAttributeSide * kAttributeSide);
-        CHECK(std::ranges::max(grid.cells) < 128);
+        const auto marks = std::ranges::count_if(
+            grid.cells, [](std::uint8_t attribute) { return (attribute & 0x02U) != 0; });
+        if (marks == 2) {
+            twoMarks.push_back(path);
+        } else {
+            CHECK(marks == 1);
+        }
+        const int greatest = std::ranges::max(grid.cells);
+        if (greatest > largest) {
+            largest = greatest;
+            withTheLargest.clear();
+        }
+        if (greatest == largest) {
+            withTheLargest.push_back(path);
+        }
         grids.emplace(path, std::move(grid));
     }
-    CHECK(grids.size() == kTwoByteAttributeFiles + kOneByteAttributeFiles);
+    CHECK(twoMarks == std::vector<std::string>{"world68/encterrain68.att", "world78/encterrain78.att",
+                                               "world8/encterrain8.att"});
+    CHECK(largest == 92);
+    CHECK(withTheLargest == std::vector<std::string>{"world31/encterrain312.att"});
     for (const RealControlCell& control : kRealControlCells) {
         CAPTURE(control.path);
         const auto grid = grids.find(control.path);
