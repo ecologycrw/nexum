@@ -175,6 +175,17 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa (só acontece ao fechar a janela, ou no último quadro do `--frames`, em menos de um tick, 40 ms, antes de uma diferença, e o log já mostra o erro)
 - Status: aberta
 
+### P-0064: o aviso do `muimport` não dizer que o jogo fecha num arquivo que ele nunca abre
+- Origem: a T25 da fatia 8, em 2026-12-24, ao conferir os `.att` de verdade contra a central
+- Tipo: bug, só no texto (`Games/MuOnline/Tools/MuImport/Private/Formats/Attributes/AttributeFile.cpp`)
+- Evidência: o aviso do número do mapa e o da célula de controle terminam com "the original game closes on this file". A central conferiu que o jogo só abre o `EncTerrain{M}` cujo M é o N da pasta, N × 10 + 1 ou N × 10 + 2 (o achado `knowledge/formatos/2026-11-22-arquivo-encterrain-att.md`, "Quais arquivos o cliente abre").
+  - **Na pasta do dono:** seis arquivos têm outro M, o `EncTerrain7` da pasta 1 e cinco das pastas 31, 32 e 47. São os únicos com esses avisos, sete ao todo, e em todos a frase está errada: o jogo não fecha neles, porque nunca os abre.
+  - **As variantes de estado:** pela central, o jogo só compara o número do cabeçalho ao carregar o mapa, e não quando um evento troca a grade. A frase também precisaria dizer isso, se um dia uma variante tiver outro número.
+  - **A proposta:** num arquivo com outro M, o aviso diz que o jogo não o abre, e não que ele fecha. A leitura recebe hoje só o N da pasta, então ou ela passa a receber o M, ou o comando escreve o fim da frase. Mudam só os textos fixados nos testes, também os do teste dos arquivos reais: nenhuma grade nem contagem muda.
+  - **O que não é a proposta:** abrir só os três tipos de M, como a central sugere. O dono escolheu, na T25, continuar convertendo todos ([decisões da fatia 8](../specs/0008-mapa-em-2d/tasks.md#decisões-do-dono)).
+- Prioridade sugerida: baixa (a grade está certa e o aviso aparece; só a explicação engana). Se mudar a leitura, o alvo `muimport_att` precisa de outra hora de fuzzing
+- Status: aberta
+
 ## Processadas
 
 ### P-0054: as proporções da arrumação padrão escolhidas pela ferramenta, e não pela casca
