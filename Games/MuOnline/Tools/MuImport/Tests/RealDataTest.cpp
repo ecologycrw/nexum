@@ -1,16 +1,23 @@
-// The real files of the game against the knowledge center (CA-11 of slice 7). The test runs only on the
-// computer of the developer, with the data folder of an installation of the game, which NEXUM_REAL_DATA
-// names. Without the variable, as in the verify and in the CI, each test writes that it is skipped, and CTest
-// reports the program as skipped, never as passed (SKIP_REGULAR_EXPRESSION in CMakeLists.txt). The folder is
-// only read, by the check of the importer (CheckInstallation), and no text file in it is opened. Only the
-// numbers that the knowledge center measured are here: nothing of the files of the game, nor the path of the
-// folder, is in the repository (INV-17), and no message of a failure shows that path.
+// The real files of the game against the knowledge center (CA-11 of slice 7, and CA-19 of slice 8 for the
+// attributes of the maps). The test runs only on the computer of the developer, with the data folder of an
+// installation of the game, which NEXUM_REAL_DATA names. Without the variable, as in the verify and in the
+// CI, each test writes that it is skipped, and CTest reports the program as skipped, never as passed
+// (SKIP_REGULAR_EXPRESSION in CMakeLists.txt). The folder is only read, by the check of the importer
+// (CheckInstallation), and no text file in it is opened. Only the numbers that the knowledge center measured
+// are here: nothing of the files of the game, nor the path of the folder, is in the repository (INV-17), and
+// no message of a failure shows that path.
 //
-// What is compared, with the numbers of the copy that the knowledge center analyzed (the plan of slice 7,
-// "Fontes da central usadas"), written here apart from the readers:
+// What is compared, with the numbers of the copy that the knowledge center analyzed (the plans of the slices
+// 7 and 8, "Fontes da central usadas"), written here apart from the readers:
 // - the heights: the spec of the heights ("Medições nos arquivos reais") and its finding ("Medições nos 48
 //   arquivos"): the 48 files, the size of each mode, the grids of World11 and of World19, and their headers;
 //   the four grids with one height, World73 and World74 too, are the ones of "Grades com um valor só";
+// - the attributes of the maps: their finding ("O que os dados reais mostram", "Cabeçalho e tamanho" and
+//   "Sentinelas"): the 60 files, the bytes of each cell, the cells with a high byte in each folder, the map
+//   number in the header of each one, also of the two variants that the finding names, and the 5 control
+//   cells. The finding counts 61 files, with EncTerrain1_SERVER.att, a file of the server that the importer
+//   never opens. The other 60 are not the ones that the importer opens, so these cases fail with the folder
+//   until the numbers are corrected (specs/0008-mapa-em-2d/tasks.md, "Bloqueios", T25);
 // - the data tables: the finding of the tables (2.1 and 2.2, 4.1 and 4.2): each of the 96 .bmd and the .cws
 //   with a profile, with its size, its quantities, its checksum and its SHA-256, where the finding gives
 //   them; and the files without a profile. The spec of the models counts 156 .bmd that are not models: the 96
@@ -41,12 +48,14 @@
 #include "MuImport/App/CacheNames.hpp"
 #include "MuImport/App/Installation.hpp"
 #include "MuImport/App/InstallationCheck.hpp"
+#include "MuImport/Convert/AttributeConversion.hpp"
 #include "MuImport/Convert/ConversionVersion.hpp"
 #include "MuImport/Convert/FileConversion.hpp"
 #include "MuImport/Formats/Audio/AudioIdentity.hpp"
 #include "MuImport/Formats/Height/HeightFile.hpp"
 #include "MuImport/Formats/Table/TableCheck.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
+#include "Nexum/Assets/CellField.hpp"
 #include "Nexum/Assets/HeightField.hpp"
 #include "Nexum/Core/Sha256.hpp"
 #include "Nexum/Platform/EnvironmentPath.hpp"
@@ -80,6 +89,17 @@ constexpr const char* kRealDataVariable = "NEXUM_REAL_DATA";
     return small;
 }
 
+// A number that may be missing, as a failure shows it.
+[[nodiscard]] std::string TextOf(std::optional<std::uint64_t> number) {
+    return number ? std::to_string(*number) : "none";
+}
+
+// The value of a count of an entry, and nothing when the entry does not have it.
+[[nodiscard]] std::optional<std::uint64_t> CountOf(const CacheEntry& entry, std::string_view name) {
+    const auto found = std::ranges::find(entry.counts, name, &nexum::assets::CacheCount::name);
+    return found == entry.counts.end() ? std::nullopt : std::optional<std::uint64_t>(found->value);
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // The real files, checked once for all the tests.
 
@@ -89,8 +109,8 @@ struct RealData {
     // Why the folder could not be checked; empty when it was.
     std::string failure;
     std::filesystem::path folder;
-    // The heights, the data tables, every other .bmd and .cws that is not a model, and the audio files, as
-    // the importer checks them.
+    // The heights, the attributes of the maps, the data tables, every other .bmd and .cws that is not a
+    // model, and the audio files, as the importer checks them.
     app::InstallationCheck check;
 };
 
@@ -153,6 +173,14 @@ struct RealData {
     return &data;
 }
 
+// The bytes of the whole file of an entry, read again from the installation.
+[[nodiscard]] std::vector<char> SourceBytesOf(const RealData& data, const CacheEntry& entry) {
+    auto bytes =
+        app::ReadSourceFile(app::InstallationPath(data.folder, entry.source), app::kLargestSourceFile);
+    REQUIRE_MESSAGE(bytes.has_value(), entry.source, ": ", (bytes ? std::string() : bytes.error().message));
+    return std::move(*bytes);
+}
+
 // ---------------------------------------------------------------------------------------------------------
 // The heights.
 
@@ -168,10 +196,8 @@ constexpr std::uint64_t kTwentyFourBitSize = 196'666;
 
 // The height grid that the importer makes of a height file of the installation, read back from its bytes.
 [[nodiscard]] nexum::assets::HeightField GridOf(const RealData& data, const CacheEntry& entry) {
-    const auto bytes =
-        app::ReadSourceFile(app::InstallationPath(data.folder, entry.source), app::kLargestSourceFile);
-    REQUIRE_MESSAGE(bytes.has_value(), entry.source, ": ", (bytes ? std::string() : bytes.error().message));
-    const auto file = std::as_bytes(std::span<const char>(*bytes));
+    const std::vector<char> bytes = SourceBytesOf(data, entry);
+    const auto file = std::as_bytes(std::span<const char>(bytes));
     const convert::ConvertedFile converted =
         convert::ConvertFile(*app::SourceKindOf(entry.source), file, nexum::core::Sha256Of(file));
     auto grid = nexum::assets::ParseHeightField(converted.result);
@@ -263,6 +289,135 @@ TEST_CASE(
                                                {"world19/terrainheight.ozb", 0.0F},
                                                {"world73/terrainheight.ozb", 169.5F},
                                                {"world74/terrainheight.ozb", 169.5F}});
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The attributes of the maps.
+
+constexpr std::size_t kTwoByteAttributeFiles = 51;
+constexpr std::size_t kOneByteAttributeFiles = 9;
+constexpr std::uint64_t kTwoByteAttributeSize = 131'076;
+constexpr std::uint64_t kOneByteAttributeSize = 65'540;
+constexpr std::size_t kAttributeSide = 256;
+
+// The entries of the attributes of the maps, by their paths in small letters.
+[[nodiscard]] std::map<std::string, const CacheEntry*, std::less<>>
+AttributesByPath(const app::InstallationCheck& check) {
+    std::map<std::string, const CacheEntry*, std::less<>> attributes;
+    for (const CacheEntry& entry : check.entries) {
+        if (app::SourceKindOf(entry.source) == SourceKind::Attributes) {
+            attributes.emplace(InSmallLetters(entry.source), &entry);
+        }
+    }
+    return attributes;
+}
+
+// The cell grid that the importer makes of an attribute file of the installation, read back from its bytes.
+[[nodiscard]] nexum::assets::CellField AttributeGridOf(const RealData& data, const CacheEntry& entry) {
+    const std::vector<char> bytes = SourceBytesOf(data, entry);
+    const auto file = std::as_bytes(std::span<const char>(bytes));
+    const std::optional<app::AttributeFileNumbers> numbers = app::AttributeFileNumbersOf(entry.source);
+    REQUIRE(numbers.has_value());
+    const convert::ConvertedFile converted =
+        convert::ConvertAttributeFile(file, numbers->folder, nexum::core::Sha256Of(file));
+    auto grid = nexum::assets::ParseCellField(converted.result);
+    REQUIRE_MESSAGE(grid.has_value(), entry.source, ": ", (grid ? std::string() : grid.error().message));
+    return std::move(*grid);
+}
+
+TEST_CASE("[0008-CA-19] the 60 real attribute files are converted, 51 with 2 bytes per cell and 9 with 1") {
+    const RealData* data = RealDataOrSkip();
+    if (data == nullptr) {
+        return;
+    }
+    const auto attributes = AttributesByPath(data->check);
+    std::map<std::uint64_t, std::size_t> filesOfSize;
+    for (const auto& [path, entry] : attributes) {
+        CAPTURE(path);
+        CHECK(entry->outcome == CacheOutcome::Converted);
+        CHECK(entry->resultKind == CacheResultKind::CellField);
+        ++filesOfSize[entry->sourceSize];
+        const std::uint64_t bytesPerCell = entry->sourceSize == kTwoByteAttributeSize ? 2 : 1;
+        CHECK(TextOf(CountOf(*entry, convert::kCountAttributeBytesPerCell)) == TextOf(bytesPerCell));
+    }
+    CHECK(attributes.size() == kTwoByteAttributeFiles + kOneByteAttributeFiles);
+    CHECK(filesOfSize ==
+          std::map<std::uint64_t, std::size_t>{{kOneByteAttributeSize, kOneByteAttributeFiles},
+                                               {kTwoByteAttributeSize, kTwoByteAttributeFiles}});
+}
+
+TEST_CASE("[0008-CA-19] only the six folders of the knowledge center have cells with a high byte, and no "
+          "real attribute file has another warning") {
+    const RealData* data = RealDataOrSkip();
+    if (data == nullptr) {
+        return;
+    }
+    const auto attributes = AttributesByPath(data->check);
+    // Each warning after the folder of its file, which is what the finding names.
+    std::vector<std::string> warnings;
+    for (const auto& [path, entry] : attributes) {
+        for (const std::string& message : entry->messages) {
+            warnings.push_back(path.substr(0, path.find('/')) + ": " + message);
+        }
+    }
+    std::ranges::sort(warnings);
+    const std::string highByte =
+        " cells have a high byte other than 0, which the reading leaves out, as the original game does";
+    // Without another warning, the map number in the header of each file is the one of its folder, and the
+    // whole value of each control cell is the one that the original game asks for.
+    CHECK(warnings == std::vector<std::string>{
+                          "world31: 348" + highByte,
+                          "world42: 3" + highByte,
+                          "world43: 3" + highByte,
+                          "world69: 10" + highByte,
+                          "world74: 10" + highByte,
+                          "world78: 45" + highByte,
+                      });
+    // The variants of the state of a map have the map number of their folder, and not of their name.
+    CHECK(attributes.contains("world31/encterrain312.att"));
+    CHECK(attributes.contains("world35/encterrain351.att"));
+}
+
+// A control cell of the finding ("Sentinelas"): its file, its place in the grid, y × 256 + x, and its value.
+struct RealControlCell {
+    std::string_view path{};
+    std::size_t cell = 0;
+    int value = 0;
+};
+constexpr std::array<RealControlCell, 5> kRealControlCells{{
+    {.path = "world1/encterrain1.att", .cell = 31'623, .value = 5},
+    {.path = "world2/encterrain2.att", .cell = 30'947, .value = 4},
+    {.path = "world3/encterrain3.att", .cell = 14'288, .value = 5},
+    {.path = "world4/encterrain4.att", .cell = 30'650, .value = 5},
+    {.path = "world5/encterrain5.att", .cell = 19'393, .value = 5},
+}};
+
+TEST_CASE("[0008-CA-19] the grid of each real attribute file is read back with 256 × 256 attributes below "
+          "128, and the 5 control cells have their values") {
+    const RealData* data = RealDataOrSkip();
+    if (data == nullptr) {
+        return;
+    }
+    const auto attributes = AttributesByPath(data->check);
+    std::map<std::string, nexum::assets::CellField, std::less<>> grids;
+    for (const auto& [path, entry] : attributes) {
+        CAPTURE(path);
+        nexum::assets::CellField grid = AttributeGridOf(*data, *entry);
+        CHECK(grid.conversionVersion == convert::kConversionVersion);
+        CHECK(grid.source == entry->sourceHash);
+        CHECK(grid.columns == kAttributeSide);
+        CHECK(grid.rows == kAttributeSide);
+        REQUIRE(grid.cells.size() == kAttributeSide * kAttributeSide);
+        CHECK(std::ranges::max(grid.cells) < 128);
+        grids.emplace(path, std::move(grid));
+    }
+    CHECK(grids.size() == kTwoByteAttributeFiles + kOneByteAttributeFiles);
+    for (const RealControlCell& control : kRealControlCells) {
+        CAPTURE(control.path);
+        const auto grid = grids.find(control.path);
+        REQUIRE(grid != grids.end());
+        CHECK(int{grid->second.cells[control.cell]} == control.value);
+    }
 }
 
 // ---------------------------------------------------------------------------------------------------------
@@ -445,11 +600,6 @@ TablesByPath(const app::InstallationCheck& check) {
     return tables;
 }
 
-// A number that may be missing, as a failure shows it.
-[[nodiscard]] std::string TextOf(std::optional<std::uint64_t> number) {
-    return number ? std::to_string(*number) : "none";
-}
-
 // A table of the check against the numbers of the finding, and the same as its profile.
 void CheckRealTable(const FoundTable& found, const RealTable& expected) {
     CHECK(found.entry->outcome == CacheOutcome::Checked);
@@ -590,12 +740,6 @@ TEST_CASE(
 
 // ---------------------------------------------------------------------------------------------------------
 // The audio files.
-
-// The value of a count of an entry, and nothing when the entry does not have it.
-[[nodiscard]] std::optional<std::uint64_t> CountOf(const CacheEntry& entry, std::string_view name) {
-    const auto found = std::ranges::find(entry.counts, name, &nexum::assets::CacheCount::name);
-    return found == entry.counts.end() ? std::nullopt : std::optional<std::uint64_t>(found->value);
-}
 
 // The audio files of a folder right below the data folder, summed as the knowledge center measured them.
 struct AudioSummary {
