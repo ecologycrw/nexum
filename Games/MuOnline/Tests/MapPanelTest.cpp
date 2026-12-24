@@ -481,10 +481,21 @@ TEST_CASE("[0008-CA-12] a map of the largest side is whole in the panel, and its
 TEST_CASE("[0008-CA-12] a panel with no room for the map draws nothing, and the tool goes on") {
     MapShell tool({EveryAttributeFile(kFirst)});
     tool.Open(kFirst);
-    for (const std::uint32_t side : {1U, 20U, 40U, 60U}) {
+    const std::uint64_t opening = tool.opening.Asked().opening;
+    CHECK(tool.mapPanel->DrawnOpening() == opening);
+    // Smaller than the menu: ImGui leaves the panels where they were, all of them outside of the target.
+    for (const std::uint32_t side : {1U, 20U}) {
         CAPTURE(side);
         tool.Frame(nexum::platform::PixelSize{.width = side, .height = side});
+        CHECK(tool.view.Area().corner.y > static_cast<float>(side));
+    }
+    // With the menu and the title of the panel, and nothing left for the map.
+    for (const std::uint32_t side : {40U, 60U}) {
+        CAPTURE(side);
+        tool.Frame(nexum::platform::PixelSize{.width = side, .height = side});
+        CHECK(tool.mapPanel->DrawnOpening() == 0);
     }
     tool.Frames(viewer_shell::kSettledFrames);
+    CHECK(tool.mapPanel->DrawnOpening() == opening);
     CHECK(Shows(tool.ShownText(), "4 × 3 células."));
 }

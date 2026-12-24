@@ -268,6 +268,11 @@ struct ToolOfTest {
     }
 };
 
+// A drawing that shows nothing, so a frame does not wait for the screen.
+[[nodiscard]] MapApp::FrameDrawing DrawsNothing() {
+    return [](const auto& /*scene*/, const auto& /*tools*/) { return nexum::render::FrameOutcome::Shown; };
+}
+
 // The character on a map of the server, in view.
 void EnterWorld(ServerInMemory& server, std::uint16_t map) {
     mu::world::HeroLoaded hero = world_events::Hero();
@@ -508,11 +513,9 @@ TEST_CASE("[0008-CA-15] the map tool writes the ticks and the times of the frame
     ToolOfTest tool("reports");
     ServerInMemory& server = tool.OpenWithServer();
     EnterWorld(server, 0);
-    // 11 seconds of frames of 40 ms, one tick each, at the times of the test, without the drawing, which
-    // would wait for the screen. The session ends in the middle.
-    const MapApp::FrameDrawing nothing = [](const auto& /*scene*/, const auto& /*tools*/) {
-        return nexum::render::FrameOutcome::Shown;
-    };
+    // 11 seconds of frames of 40 ms, one tick each, at the times of the test. The session ends in the
+    // middle.
+    const MapApp::FrameDrawing nothing = DrawsNothing();
     for (int frame = 1; frame <= 275; ++frame) {
         if (frame == 200) {
             server.state = ServerState::Ended;
@@ -540,18 +543,13 @@ TEST_CASE("[0008-CA-15] closing the map tool ends the session that runs, with it
     ServerInMemory& server = tool.OpenWithServer();
     EnterWorld(server, 0);
     tool.WaitForTheMap(kFirst);
-    // An object that came in a frame without a tick, so no tick took it yet: the end still applies it. Where
-    // every frame is longer than a tick, there is no such frame, and the attempts end.
-    std::size_t objects = 2;
-    bool pending = false;
-    for (std::uint16_t attempt = 0; attempt < 50 && !pending; ++attempt) {
-        const std::size_t before = server.applied;
-        const mu::world::ObjectId id{static_cast<std::uint16_t>(0x1000 + attempt)};
-        server.given = {world_events::Monster(id, 14, {140, 124})};
-        tool.Frames(1);
-        ++objects;
-        pending = server.applied == before;
-    }
+    // A third object, which comes in a frame that took no time and so has no tick: no tick took it yet, and
+    // the end still applies it.
+    const std::size_t applied = server.applied;
+    server.given = {world_events::Monster({0x1000}, 14, {140, 124})};
+    REQUIRE(tool.app->Frame(Seconds{0.0}, Seconds{0.0}, DrawsNothing()) == AppStatus::Continue);
+    REQUIRE(server.given.empty());
+    REQUIRE(server.applied == applied);
     platform::Event event;
     event.window = tool.app->Window().PlatformWindow().Id();
     SUBCASE("with Esc") {
@@ -567,8 +565,7 @@ TEST_CASE("[0008-CA-15] closing the map tool ends the session that runs, with it
     CHECK(tool.app->OnEvent(event) == AppStatus::Success);
     const Lines summaries = tool.Summaries();
     REQUIRE(summaries.size() == 1);
-    CHECK(summaries.front().ends_with(" s in the world, a server in memory, objects in view: " +
-                                      std::to_string(objects)));
+    CHECK(summaries.front().ends_with(" s in the world, a server in memory, objects in view: 3"));
 }
 
 TEST_CASE("[0008-CA-15] a live session is recorded in the map tool, with the pieces of --record, and its "

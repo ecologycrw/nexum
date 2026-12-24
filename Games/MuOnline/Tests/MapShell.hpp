@@ -172,6 +172,7 @@ struct MapShell {
     // The world that the tool shows: this one, or the one of the session.
     const mu::world::WorldView* seenWorld = &world;
     mu::maptool::SessionMap session;
+    const mu::maptool::MapPanel* mapPanel = nullptr;
     nexum::core::Result<mu::characters::CharactersData> characters;
     // Only with the panels at the left.
     std::unique_ptr<mu::maptool::MapList> list;
@@ -200,7 +201,8 @@ struct MapShell {
             shell->AddSelectionKind(mu::maptool::kObjectKindTitle,
                                     std::make_unique<mu::maptool::ObjectInspector>(*seenWorld, characters)));
         choice.emplace(shell->Choice(), cellKind, objectKind);
-        Add(std::make_unique<mu::maptool::MapPanel>(opening, view, session, *choice, textures, cache.log));
+        mapPanel = Add(
+            std::make_unique<mu::maptool::MapPanel>(opening, view, session, *choice, textures, cache.log));
     }
 
     // The same with the list of the maps, whose reading starts here, and the panels Maps and Layers.
