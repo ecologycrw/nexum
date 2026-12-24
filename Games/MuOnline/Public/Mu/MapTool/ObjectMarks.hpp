@@ -49,7 +49,8 @@ struct ObjectMark {
     nexum::gridrpg::GridCell cell;
     // The cell it walks from; nothing when it stands, or when that cell is not in the map.
     std::optional<nexum::gridrpg::GridCell> from;
-    // Where it is turned to; nothing when the number that came is no direction.
+    // Where it is turned to; nothing when it walks, because the server only says where it was turned to
+    // before the walk, and when the number that came is no direction.
     std::optional<world::CellStep> facing;
 };
 

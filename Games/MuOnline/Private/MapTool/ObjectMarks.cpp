@@ -21,12 +21,14 @@ constexpr float kNpcOrMonsterRadius = 9.0F;
                       .facing = std::nullopt};
 }
 
+// While an object walks, the direction that the server said is the one before the walk
+// (ObjectStartedWalking), and nobody knows the one at the end of it.
 [[nodiscard]] ObjectMark MarkOf(const WorldObject& object, MarkKind kind) noexcept {
     return ObjectMark{.id = object.id,
                       .kind = kind,
                       .cell = CellOfObject(object),
                       .from = object.Walking() ? std::optional(GridCellOf(object.position)) : std::nullopt,
-                      .facing = world::StepOf(object.rotation)};
+                      .facing = object.Walking() ? std::nullopt : world::StepOf(object.rotation)};
 }
 
 } // namespace

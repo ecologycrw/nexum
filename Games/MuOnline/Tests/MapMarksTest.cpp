@@ -222,6 +222,11 @@ TEST_CASE("[0008-CA-14] the short line of a mark goes to where the object is tur
                   (side == direction));
         }
     }
+    // A walk from 5 cells below, whose line comes from there: the direction 5, up, was the one before it.
+    tool.Apply({world::ObjectStartedWalking{
+        .id = kMonster, .source = {133, 123}, .target = {133, 128}, .rotation = 5}});
+    tool.Frame();
+    CHECK_FALSE(HasColor(tool.Picture(), OnTheShortLine(mark, kSteps[5]), kNpcOrMonsterMarkColor));
     // A number that is no direction draws no line.
     const Image picture = pictureOf(8);
     CHECK(Close(PixelAt(picture, mark), kNpcOrMonsterMarkColor));

@@ -128,7 +128,8 @@ TEST_CASE("[0008-CA-14] an object that walks has its mark where it goes and know
     marks.Follow(world.view, view);
     CHECK(MarkOf(marks, kMonster).cell == GridCell{.x = 137, .y = 125});
     CHECK(MarkOf(marks, kMonster).from == GridCell{.x = 135, .y = 124});
-    CHECK(MarkOf(marks, kMonster).facing == world::CellStep{.x = -1, .y = 1});
+    // The direction that came with the walk is the one before it.
+    CHECK_FALSE(MarkOf(marks, kMonster).facing.has_value());
 
     world.Apply({world::PositionCorrected{.id = kMonster, .position = {136, 124}}});
     marks.Follow(world.view, view);
