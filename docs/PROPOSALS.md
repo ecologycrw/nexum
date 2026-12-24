@@ -164,6 +164,17 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (o erro só aparece depois do envio, e cada volta da CI custa de 10 a 50 minutos)
 - Status: aberta
 
+### P-0063: o replay que só acha a diferença no último instante termina com erro
+- Origem: a T22 da fatia 8, em 2026-12-24, ao levar a sessão do `FoundationApp` para um lugar só
+- Tipo: bug (`Games/MuOnline/App/Private/ClientSession.cpp` ou `RecordingTools.cpp`)
+- Evidência: quando a janela fecha, o cliente ainda aplica as mensagens que esperavam um tick. Se é nessa hora que o replay acha uma diferença, o log diz o erro, mas o programa termina com 0, como se tudo tivesse sido conferido. A regra da página [MU: Online](modules/mu-online.md#como-usar) é terminar com erro.
+  - **Conferido:** com a semente `tick-difference.bin`, parada entre a chegada do grupo do tick 2 e o tick, o `End` escreveu "the tick 2 at 340000 us took 3 events in the recording, but 2 in the replay" e devolveu sucesso.
+  - **A causa:** o `RecordingTools::EndSession` supõe que um replay que falhou já terminou o programa. Isso vale no fim de cada quadro, e não nesse caso.
+  - **Desde quando:** já era assim antes da T22, que só mudou o código de lugar. Vale para a tela da fundação e para a ferramenta do mapa.
+  - **A proposta:** a sessão que falhou ao terminar dá sempre o código de erro, com um teste do caso.
+- Prioridade sugerida: baixa (só acontece ao fechar a janela, ou no último quadro do `--frames`, em menos de um tick, 40 ms, antes de uma diferença, e o log já mostra o erro)
+- Status: aberta
+
 ## Processadas
 
 ### P-0054: as proporções da arrumação padrão escolhidas pela ferramenta, e não pela casca
