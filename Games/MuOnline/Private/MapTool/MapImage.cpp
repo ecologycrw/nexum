@@ -15,13 +15,6 @@ namespace render = nexum::render;
 using nexum::gridrpg::AttributeGrid;
 using nexum::gridrpg::GridCell;
 
-namespace {
-
-// Every value of a cell.
-constexpr std::size_t kCellValues = 256;
-
-} // namespace
-
 core::Image PaintCells(const AttributeGrid& grid, LayersOn layers) {
     // Worked out once for each value, and not for each of the cells, which may be 16 million.
     std::array<core::Rgba8, kCellValues> colors{};

@@ -22,7 +22,7 @@ Cabeçalhos públicos em `Games/MuOnline/Public/Mu/World/`.
 - **`EventQueue`** (`EventQueue.hpp`): os eventos que esperam o tick, cada um com a época da sua mensagem (`SessionEpoch`, de `Mu/Session/SessionEpoch.hpp`). O espaço é reservado uma vez. Se passar do espaço, a fila cresce em vez de descartar, porque a ordem importa. O `Drain` entrega cada evento com a época, na ordem. A visão não sabe de época.
 - **`WorldView`** (`WorldView.hpp`): aplica os eventos um a um, dentro do tick. Hoje é uma tabela por id, sem entidades, porque nada é desenhado nem anda ainda. Um id desconhecido é ignorado e registrado. Cada mudança vira uma linha na categoria `world`, como "the NPC or monster of type 257 (0x0212) came into view at (130, 128)", montada no lugar, sem pedir memória.
 - **Os atributos de uma célula** (`MapAttributes.hpp`): os oito bits, com o nome de cada um. O arquivo de um mapa só traz os de `0x01` a `0x40`.
-- **As duas regras de andar** (`kClientWalkRule` e `kServerWalkRule`, no mesmo cabeçalho): dados para a grade do kit ([Kit: Grid](kit-grid.md)), que compara e conta. As duas bloqueiam a partir do valor 2. O servidor olha o valor inteiro, então só aceita 0 e 1. O cliente ignora a ação, a altura especial, a câmera alta e a marca de personagem gravada no arquivo, que ele apaga a cada quadro. Toda célula que o servidor aceita, o cliente também aceita; o contrário não vale, e nessas o servidor recusaria o passo.
+- **As duas regras de andar** (`kClientWalkRule` e `kServerWalkRule`, no mesmo cabeçalho): dados para a grade do kit ([Kit: Grid](kit-grid.md)), que compara e conta. As duas bloqueiam a partir do valor 2. O servidor olha o valor inteiro, então só aceita 0 e 1. O cliente ignora a ação, a altura especial, a câmera alta e a marca de personagem gravada no arquivo, que ele apaga a cada quadro. Toda célula que o servidor aceita, o cliente também aceita; o contrário não vale, e nessas o servidor recusaria o passo: o `OnlyClientWalks` diz se um valor é assim.
 - **A pasta de um mapa** (`MapFolderOf`, em `MapFolders.hpp`): do número do mapa no servidor para o N da pasta `World{N}`: o mapa + 1, menos nos mapas que dividem a pasta de outro. Os números das grades de atributos no cache saem dela ([MU: Assets](mu-assets.md)).
 
 ## Como usar
@@ -52,7 +52,7 @@ Os atributos, as regras e as pastas vêm da central (base `c405ae907` do cliente
 
 ## Testes
 
-Em `Games/MuOnline/Tests/WorldViewTest.cpp` (`muonline_tests`), só com eventos, sem rede: a entrada e a saída da visão, o andar, a correção, os stats, o inventário, o terreno, o id desconhecido e a fila de eventos, com a época de cada um. Em `MapAttributesTest.cpp`, cada bit, as duas regras nos valores da tabela do plano da fatia 8 e nos 256 valores possíveis; em `MapFoldersTest.cpp`, cada mapa que divide uma pasta e os vizinhos deles.
+Em `Games/MuOnline/Tests/WorldViewTest.cpp` (`muonline_tests`), só com eventos, sem rede: a entrada e a saída da visão, o andar, a correção, os stats, o inventário, o terreno, o id desconhecido e a fila de eventos, com a época de cada um. Em `MapAttributesTest.cpp`, cada bit, as duas regras nos valores da tabela do plano da fatia 8 e nos 256 valores possíveis, e os valores da tabela em que só o cliente anda; em `MapFoldersTest.cpp`, cada mapa que divide uma pasta e os vizinhos deles.
 
 ## Itens provisórios
 

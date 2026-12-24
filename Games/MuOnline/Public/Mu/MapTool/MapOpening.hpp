@@ -2,9 +2,10 @@
 
 // The opening of a map in the map tool (the plan of slice 8, "A ferramenta do mapa"), only in the development
 // build. A worker reads the grid of the map from the cache through the VFS, checks it whole
-// (nexum::assets::ParseCellField, INV-12) and makes the grid of the kit with it, so the frame never waits for
-// the disk (INV-06). Only the map that was asked for last is ever there: its grid never shows under the
-// numbers of another one, whatever the order in which the workers end.
+// (nexum::assets::ParseCellField, INV-12), counts the cells of each layer of color and makes the grid of the
+// kit with it, so the frame waits neither for the disk (INV-06) nor for the counting. Only the map that was
+// asked for last is ever there: its grid never shows under the numbers of another one, whatever the order in
+// which the workers end.
 
 #include <cstdint>
 #include <memory>
@@ -12,6 +13,7 @@
 #include <string>
 
 #include "Mu/Assets/CacheNames.hpp"
+#include "Mu/MapTool/MapLayers.hpp"
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
@@ -41,6 +43,8 @@ struct AskedMap {
     std::uint64_t opening = 0;
     // The attributes of its cells; nothing unless Open.
     std::optional<nexum::gridrpg::AttributeGrid> grid;
+    // How many of its cells each layer has, counted once, when it was read; none unless Open.
+    LayerCounts counts;
     // Why it did not open; empty unless Refused.
     std::string refusal;
 };

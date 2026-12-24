@@ -1,8 +1,8 @@
 // The opening of a map in the map tool (CA-13 of slice 8, the part of the opening): a grid of a cache that
 // the test writes (MapTestCache.hpp), read on a worker without the frame waiting for it, and given as the
-// grid of the kit; each map with a problem, with the exact reason; another map asked for while the first one
-// is still being read, which never shows; and the tool closed with a reading that waits, runs or ended. The
-// panels that show the map have their own tests.
+// grid of the kit, with the counts of its layers; each map with a problem, with the exact reason; another map
+// asked for while the first one is still being read, which never shows; and the tool closed with a reading
+// that waits, runs or ended. The panels that show the map have their own tests.
 #include <doctest/doctest.h>
 
 #include <cstddef>
@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "Mu/Assets/CacheNames.hpp"
+#include "Mu/MapTool/MapLayers.hpp"
 #include "Mu/MapTool/MapOpening.hpp"
 #include "Nexum/Assets/CellField.hpp"
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
@@ -29,6 +30,7 @@ using map_test_cache::OpenCache;
 using map_test_cache::PathOf;
 using mu::assets::AttributeGridNumbers;
 using mu::maptool::AskedMapState;
+using mu::maptool::LayerCounts;
 using mu::maptool::MapOpening;
 using Lines = std::vector<std::string>;
 
@@ -56,6 +58,7 @@ void CheckIsReading(const MapOpening& opening, AttributeGridNumbers map) {
     CHECK(opening.Asked().state == AskedMapState::Reading);
     CHECK(opening.Asked().numbers == map);
     CHECK_FALSE(opening.Asked().grid.has_value());
+    CHECK(opening.Asked().counts == LayerCounts{});
     CHECK(opening.Asked().refusal.empty());
 }
 
@@ -120,6 +123,9 @@ TEST_CASE("[0008-CA-13] a map is read on a worker, without the frame waiting for
     CHECK(grid.At({.x = 0, .y = 1}) == std::optional<std::uint8_t>{5});
     CHECK(grid.At({.x = 1, .y = 1}) == std::optional<std::uint8_t>{32});
     CHECK(grid.At({.x = 2, .y = 1}) == std::optional<std::uint8_t>{127});
+    // Of 0, 1, 4, 5, 32 and 127: no ground, no passage, water, special height, action and safe zone.
+    CHECK(opening.Asked().counts ==
+          LayerCounts{.cells = 6, .attributes = {1, 3, 1, 1, 2, 3}, .ground = 1, .onlyClientWalks = 1});
 
     // Nor is the map that is open: all of them are one opening.
     opening.Open(kFirst);
@@ -155,13 +161,14 @@ TEST_CASE("[0008-CA-13] a map that is missing or not valid gives the exact reaso
     }
 }
 
-TEST_CASE("[0008-CA-13] the largest grid of the format opens") {
+TEST_CASE("[0008-CA-13] the largest grid of the format opens, with every cell counted") {
     constexpr std::uint16_t kSide = nexum::assets::kLargestCellFieldSide;
     OpenCache cache({GridFile(kFirst, kSide, kSide, std::vector<std::uint8_t>(std::size_t{kSide} * kSide))});
     MapOpening opening(*cache.workers, &cache.vfs, cache.log);
     opening.Open(kFirst);
     WaitForTheMap(cache, opening);
     CHECK(opening.Asked().state == AskedMapState::Open);
+    CHECK(opening.Asked().counts == LayerCounts{.cells = 16'777'216, .ground = 16'777'216});
     CHECK(cache.Lines() == Lines{OpenLine(kFirst, "4096 x 4096")});
 }
 

@@ -1,8 +1,11 @@
 // How the map tool shows the attributes of a cell (CA-12 of slice 8): the color of each one, the order of the
 // colors in a cell with more than one, which is the one of the plan ("A ferramenta do mapa"), the layers that
-// are off, and the names in Portuguese.
+// are off, and the names in Portuguese; and, for CA-13, the layer of the cells where only the client walks,
+// over all the others, the ground that is off, and how many cells each layer has.
 #include <doctest/doctest.h>
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <cstdlib>
 #include <string>
@@ -74,7 +77,7 @@ TEST_CASE("[0008-CA-12] a layer that is off gives its cells to the next one, or 
 }
 
 TEST_CASE("[0008-CA-12] no two colors of the map look alike, and all of them hide what is under them") {
-    std::vector<Rgba8> colors{kGroundColor};
+    std::vector<Rgba8> colors{kGroundColor, mu::maptool::kOnlyClientWalksColor};
     for (const mu::maptool::AttributeLayer& layer : mu::maptool::kAttributeLayers) {
         colors.push_back(layer.color);
     }
@@ -102,4 +105,57 @@ TEST_CASE("[0008-CA-12] the names of every attribute of a cell, in full, the one
     CHECK(NamesOf(0x44) == "sem passagem, altura especial");
     CHECK(NamesOf(0xFF) == "sem chão, sem passagem, água, altura especial, ação, zona segura, marca de "
                            "personagem, câmera alta");
+}
+
+TEST_CASE("[0008-CA-13] the layer of the cells where only the client walks is off at first, and paints over "
+          "every other color") {
+    constexpr LayersOn kWithOnlyClient{.onlyClientWalks = true};
+    constexpr LayersOn kNothingElse{.attributes = 0, .ground = false, .onlyClientWalks = true};
+    int painted = 0;
+    for (int number = 0; number < 256; ++number) {
+        CAPTURE(number);
+        const auto value = static_cast<std::uint8_t>(number);
+        // By the description of the knowledge center: the client looks only at 0x04, 0x08 and 0x10 of the
+        // bits over the safe zone, and the server lets only 0 and 1 through.
+        const bool onlyClient = (number & 0x1C) == 0 && number > 1;
+        painted += onlyClient ? 1 : 0;
+        CHECK(ColorOfCell(value, kEveryLayer) != mu::maptool::kOnlyClientWalksColor);
+        CHECK(ColorOfCell(value, kWithOnlyClient) ==
+              (onlyClient ? mu::maptool::kOnlyClientWalksColor : ColorOfCell(value, kEveryLayer)));
+        CHECK(ColorOfCell(value, kNothingElse) ==
+              (onlyClient ? mu::maptool::kOnlyClientWalksColor : mu::maptool::kNoColor));
+    }
+    CHECK(painted == 30);
+}
+
+TEST_CASE("[0008-CA-13] with the ground off, a cell without a layer that is on has no color at all") {
+    CHECK(mu::maptool::kNoColor.a == 0);
+    constexpr LayersOn kNoGround{.ground = false};
+    CHECK(ColorOfCell(0x00, kNoGround) == mu::maptool::kNoColor);
+    CHECK(ColorOfCell(0x82, kNoGround) == mu::maptool::kNoColor);
+    CHECK(ColorOfCell(0x01, kNoGround) == ColorOfCell(0x01, kEveryLayer));
+    CHECK(ColorOfCell(0x01, LayersOn{.attributes = 0, .ground = false}) == mu::maptool::kNoColor);
+}
+
+TEST_CASE("[0008-CA-13] a cell is counted in the layer of each of its attributes, and only a cell with none "
+          "of them is ground") {
+    CHECK(mu::maptool::CountLayers({}) == mu::maptool::LayerCounts{});
+
+    // Each count is written here by hand, in the order of the plan: no ground, no passage, water, special
+    // height, action and safe zone.
+    // No passage and safe zone (5) twice, the mark of a character, nothing, and every attribute.
+    const std::vector<std::uint8_t> cells{0x05, 0x05, 0x02, 0x00, 0xFF};
+    CHECK(mu::maptool::CountLayers(cells) ==
+          mu::maptool::LayerCounts{
+              .cells = 5, .attributes = {1, 3, 1, 1, 1, 3}, .ground = 2, .onlyClientWalks = 1});
+
+    // Every value once: each bit is in half of them; 0x00, 0x02, 0x80 and 0x82 have none with a color.
+    std::vector<std::uint8_t> every(mu::maptool::kCellValues);
+    for (std::size_t value = 0; value < every.size(); ++value) {
+        every[value] = static_cast<std::uint8_t>(value);
+    }
+    CHECK(
+        mu::maptool::CountLayers(every) ==
+        mu::maptool::LayerCounts{
+            .cells = 256, .attributes = {128, 128, 128, 128, 128, 128}, .ground = 4, .onlyClientWalks = 30});
 }

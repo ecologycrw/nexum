@@ -85,6 +85,18 @@ TEST_CASE("[0008-CA-10] the client and the server let each value of the table of
     CHECK(grid.CountWalkable(kServerWalkRule) == 2);
 }
 
+TEST_CASE("[0008-CA-13] only the client walks where it lets a value of the table be walked on and the server "
+          "does not") {
+    int onlyTheClient = 0;
+    for (const Answer& answer : kAnswers) {
+        CAPTURE(static_cast<int>(answer.value));
+        CHECK(mu::world::OnlyClientWalks(answer.value) == (answer.client && !answer.server));
+        onlyTheClient += mu::world::OnlyClientWalks(answer.value) ? 1 : 0;
+    }
+    // 2, 3, 32, 33, 64, 65 and 96.
+    CHECK(onlyTheClient == 7);
+}
+
 TEST_CASE("[0008-CA-10] the client lets through every value that the server does, and more") {
     int onlyTheClient = 0;
     for (int value = 0; value < 256; ++value) {

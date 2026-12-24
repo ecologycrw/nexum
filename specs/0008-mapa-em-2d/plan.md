@@ -53,9 +53,9 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `nexum_authoring`, `nexum_authoring_tests` | a arrumação de cada ferramenta |
 | `nexum_gridrpg`, `nexum_gridrpg_tests` | a área `Grid`, a primeira do Kit |
 | `other_game`, `other_game_tests` | uma regra de andar diferente sobre a mesma grade |
-| `MuOnline` | `Mu/Assets` (o nome da grade no cache, nos dois sentidos desde a T16), `Mu/World` (os atributos e as regras em `MapAttributes.hpp` e a pasta de cada mapa em `MapFolders.hpp`, com o `MapFolders.cpp`) e, só no build de desenvolvimento, a área nova `Mu/MapTool` e, na raiz do módulo, sem usar nenhuma área, o ajudante dos textos "um / vários" (`Mu/CountText.hpp`, T15) e o que diz aos testes onde clicar (`Mu/ItemMiddle.hpp`, que saiu do `Mu/Viewer` na T17) |
+| `MuOnline` | `Mu/Assets` (o nome da grade no cache, nos dois sentidos desde a T16), `Mu/World` (os atributos, as regras e, na T18, onde só o cliente anda em `MapAttributes.hpp` e a pasta de cada mapa em `MapFolders.hpp`, com o `MapFolders.cpp`) e, só no build de desenvolvimento, a área nova `Mu/MapTool` e, na raiz do módulo, sem usar nenhuma área, o ajudante dos textos "um / vários" (`Mu/CountText.hpp`, T15) e o que diz aos testes onde clicar (`Mu/ItemMiddle.hpp`, que saiu do `Mu/Viewer` na T17) |
 | `MuClient` | a opção `--map`, o `MapApp`, a janela das ferramentas numa peça só (`App/Private/ToolWindow.hpp`, T15) e a captura da cena de prova |
-| `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova; os dois compilam também as fontes da janela das ferramentas, que são do `MuClient`, para testá-la sozinha (T15); o da memória mede também os quadros do painel Mapa sozinho (T17), antes da ferramenta inteira da T23 |
+| `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova; os dois compilam também as fontes da janela das ferramentas, que são do `MuClient`, para testá-la sozinha (T15); o da memória mede também os quadros do painel Mapa sozinho (T17) e com os painéis Mapas e Camadas (T18), antes da ferramenta inteira da T23 |
 | `muimport_formats` | os ajudantes comuns (o `Private/Formats/ByteAt.hpp` e, na T02, o `Public/MuImport/Text/MessageText.hpp`, que os três alvos usam) e a área nova `Formats/Attributes` |
 | `muimport_output` | o aviso das normais aproximadas passa a usar o `Counted` comum (T02) |
 | `muimport_tool` | `Convert/AttributeConversion`, o tipo novo de arquivo, com o N e o M tirados do caminho em `App/CacheNames.hpp` (T09), o relatório em partes, com a dos atributos em `Report/AttributesPart` (T10), e, na T07, a origem de uma grade de células conferida pelo cabeçalho antes de reaproveitá-la; na T12, as contagens de andar em `Convert/AttributeConversion`, com as regras de `Mu/World` sobre a grade do Kit, que ele já alcança pelo `MuOnline` |
@@ -165,9 +165,9 @@ A área nova `Mu/MapTool`, só no build de desenvolvimento, com o mesmo desenho 
 | Peça | O que faz |
 |---|---|
 | `MapList` | lê o índice do cache num worker e lista as grades de células, na ordem dos números |
-| `MapOpening` (T16) | lê a grade do mapa pedido num worker e a entrega como a grade do Kit; só o último mapa pedido chega à tela, e uma leitura que ninguém mais espera se perde |
+| `MapOpening` (T16) | lê a grade do mapa pedido num worker e a entrega como a grade do Kit; só o último mapa pedido chega à tela, e uma leitura que ninguém mais espera se perde. Desde a T18, o mesmo worker conta as células de cada camada |
 | `MapView` | o estado sem o ImGui: o mapa aberto, o zoom, o centro, as camadas ligadas, a escolha, e as contas entre célula e tela |
-| `MapLayers` (T17) | as cores e a ordem delas, os nomes dos atributos em português e a cor de uma célula, num lugar só |
+| `MapLayers` (T17) | as cores e a ordem delas, os nomes dos atributos em português, a cor de uma célula e, desde a T18, a quantidade de células de cada camada, num lugar só |
 | `MapImage` | a imagem da grade, um pixel por célula, nas cores das camadas ligadas, enviada à placa só quando o mapa ou as camadas mudam |
 | `MapPanel` (centro) | a imagem, as marcas e as linhas, o zoom, o arrasto e a linha de baixo |
 | `MapsPanel` (esquerda) e `LayersPanel` (embaixo dela) | a lista; as cores, as contagens e as chaves |
@@ -176,7 +176,7 @@ A área nova `Mu/MapTool`, só no build de desenvolvimento, com o mesmo desenho 
 | `MapTools` | a casca com esses painéis, para a janela, a captura e os testes |
 
 - **A orientação:** X para a direita e Y para cima. É a mesma do jogo, sem o giro de 45° da câmera: na tela do jogo, +X aponta para baixo-direita e +Y para cima-direita (spec do protocolo, §8.1).
-- **Uma célula com mais de um atributo** usa a cor do primeiro ligado nesta ordem: sem chão, sem passagem, água, altura especial, ação e zona segura. Uma célula sem nenhum ligado fica com a cor do chão. A camada "só o cliente anda" pinta por cima de todas. O Inspetor mostra sempre todos os atributos. As cores são escolhidas na cena de prova, com a sua aprovação.
+- **Uma célula com mais de um atributo** usa a cor do primeiro ligado nesta ordem: sem chão, sem passagem, água, altura especial, ação e zona segura. Uma célula sem nenhum ligado fica com a cor do chão. O chão também tem a chave dele (T18): desligado, essas células ficam sem cor, e o fundo do painel aparece. A camada "só o cliente anda" pinta por cima de todas e começa desligada, porque esconderia as outras (T18). O Inspetor mostra sempre todos os atributos. As cores são escolhidas na cena de prova, com a sua aprovação.
 - **O zoom** vai do mapa inteiro no painel até 32 pixels por célula. A partir de 8 pixels por célula, aparecem as linhas da grade.
 - **As marcas** seguem a visão do mundo (`WorldView`), lida depois dos ticks e nunca mudada (INV-04). O objeto fica na célula de destino, e, se ele está andando, uma linha vem da origem. Um traço curto mostra para onde ele está virado, pela tabela de direções da §8.1.
 - **O nome de um monstro** vem do `characters.json`, quando o número do tipo está lá. Os outros mostram o número. Um nome de jogador que não é UTF-8 válido aparece com `?` no lugar dos bytes ruins, e nenhum nome entra num identificador do ImGui.

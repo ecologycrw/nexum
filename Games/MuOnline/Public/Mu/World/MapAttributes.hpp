@@ -42,4 +42,9 @@ inline constexpr nexum::gridrpg::WalkRule kClientWalkRule{
 // not, and a step on a cell that only the client lets through comes back corrected or cut short.
 inline constexpr nexum::gridrpg::WalkRule kServerWalkRule{.ignoredBits = 0, .firstBlocked = 2};
 
+// Whether only the client lets a cell with this value be walked on.
+[[nodiscard]] constexpr bool OnlyClientWalks(std::uint8_t value) noexcept {
+    return kClientWalkRule.Allows(value) && !kServerWalkRule.Allows(value);
+}
+
 } // namespace mu::world
