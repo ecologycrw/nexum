@@ -51,7 +51,7 @@ Cada tarefa tem a primeira linha no formato abaixo, que o hook do início da ses
 - [x] T22: O `--map` com a sessão ao vivo, a gravação e o replay, com as regras de hoje entre as opções (CA-15). Verificação: testes `[0008-CA-15]` em `muonline_tests` (cada combinação errada, com o motivo) e o `muclient_map_tool_replays_the_reference_recording`, com todos os ticks e pontos de controle.
   - O `--map` aceita a sessão ao vivo, a gravação e o replay, com as regras e os motivos de hoje; a sessão do programa fica num lugar só, para a tela da fundação e o mapa; e, quando ela acaba, a janela do mapa continua aberta, com o motivo no Em volta; 12 testes novos em `muonline_tests` e 7 do programa, 40 sabotagens, e o `verify` passou. Commit: este.
 - [x] T23: Os 1.000 quadros da ferramenta do mapa sem pedir memória, com um replay em andamento e os painéis abertos (CA-16). Verificação: teste `[0008-CA-16]` em `muonline_frame_allocation_tests`, nas duas rodadas do Windows, com a sabotagem.
-  - Os 1.000 quadros do `MapApp` de verdade, com 658 ticks do replay e a pessoa usando os cinco painéis, não pedem memória no Vulkan nem no Direct3D 12, e o código do quadro já estava certo; só o envio à janela ficou fora da conta, com o motivo no [plano](plan.md#testes); 1 teste novo, 27 sabotagens, e o `verify` passou. Commit: este.
+  - Os 1.000 quadros do `MapApp` de verdade, com 658 ticks do replay, os cinco painéis abertos e a pessoa usando o Mapa, o Mapas e o Em volta, não pedem memória no Vulkan nem no Direct3D 12, e o código do quadro já estava certo; só o envio à janela ficou fora da conta, com o motivo no [plano](plan.md#testes); 1 teste novo, 27 sabotagens, e o `verify` passou. Commit: este.
 - [x] T24: A cena de prova `visual_proof_0008_map_tool`, por `MuClient --capture ARQUIVO.png --authoring --map`; a tarefa para e espera o "sim" do dono na imagem, que só ele copia para `tests/visual/approved/0008-map-tool.png` (CA-17). Verificação: a imagem aberta e conferida com a "Prova visual" da spec, e o `visual_proof_0008_map_tool` passando com a imagem aprovada.
   - A captura desenha a ferramenta de verdade sobre um mapa e uma sessão feitos no código, igual, byte a byte, no Vulkan e no Direct3D 12, e o dono aprovou e copiou a imagem, com quatro cores em tons novos; 7 testes `[0008-CA-17]`, 3 do programa e a cena, 20 sabotagens, e o `verify` passou. Commit: este.
 - [x] T25: O teste dos arquivos reais com os `.att` e a importação da pasta liberada por cima do cache da fatia 7 (CA-19 e a primeira parte do CA-20). Verificação: testes `[0008-CA-19]` em `muimport_real_data_tests`, rodados com a pasta e pulados sem ela, e a saída do `import`, sem o caminho da pasta, no corpo do commit.
@@ -89,8 +89,16 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 
 ## Bloqueios
 
-Nenhum aberto.
+Um aberto, da revisão.
 
+- **Revisão, 2026-12-24, aberto: o traço da direção de um objeto que andou (achado I-1).** A pergunta para o dono, completa:
+  - **O que acontece hoje.** No painel Mapa, cada marca tem um traço curto que diz para que lado o objeto está virado. Quem está parado aparece certo. Quem andou aparece na célula de destino, mas com o traço de **antes** de andar: o servidor manda a direção antes do primeiro passo e não manda outra no fim. A central diz isso na spec do protocolo (§8, "O eco sai antes do 1º passo"). Exemplo: um monstro virado para baixo anda para a direita; no mapa, ele aparece no lugar novo ainda virado para baixo, e no servidor ele está virado para a direita. O plano e a página prometem o lado certo.
+  - **A pergunta:** "Até a fatia 9, quem andou deve aparecer sem o traço da direção?"
+  - **A: sim, sem o traço, com a imagem de prova nova (recomendada).** A marca continua no destino, com a linha desde a origem, e o traço volta quando o objeto aparece parado. A ferramenta deixa de mostrar o que não sabe. A fatia 9 calcula o caminho passo a passo e passa a saber o lado certo. **O custo:** o "Monstro andando" da imagem aprovada perde o traço, 60 pixels numa caixa de 6 × 11, e a imagem nova precisa do seu "sim" e da sua cópia.
+  - **B: deixar como está.** Nada muda na tela nem na imagem. A página, os comentários e o TD-0074 passam a dizer que o traço de quem andou é o de antes. **O custo:** até a fatia 9, a ferramenta mostra um lado errado, e quem a usa para achar um erro no andar pode se enganar.
+  - **C: apontar para onde a linha vai, da origem ao destino.** É um palpite: o último passo do caminho pode ir para outro lado. A imagem também muda.
+  - **Para ver:** `build/revisao/traco-antes-e-depois.png` (hoje à esquerda e a opção A à direita, 6 vezes maior) e `build/revisao/0008-map-tool-sem-o-traco.png` (a imagem inteira da opção A). As duas estão só neste computador, fora do Git.
+  - **Depois da resposta A:** em `Games/MuOnline/Private/MapTool/ObjectMarks.cpp`, a marca de quem anda (`Walking`) fica sem o `facing`. Mudam junto o caso do andar no `ObjectMarksTest.cpp`, que hoje espera a direção velha e é o único teste que falha, um caso novo no `MapMarksTest.cpp`, os comentários do `ObjectMarks.hpp` e do `MapPanel.hpp`, a página do módulo, a frase do plano e o TD-0074. Depois, os testes `openmu`, o `verify` e a cópia da imagem pelo dono.
 - **T25, 2026-12-24: o CA-19 pedia 60 grades, e a pasta tem 59 (resolvido no mesmo dia, com a resposta do dono e a medição nova da central).** A central tinha contado os `.att` com um filtro que diferenciava maiúsculas de minúsculas: entravam 8 `EncTerrainTest`, que o `muimport` não abre, e faltavam 7 arquivos com o nome em minúsculas, que ele abre. A pasta é a mesma cópia, e a leitura estava certa. As duas perguntas completas, com as escolhas, estão no commit `8eadeb8`. A central mediu de novo só o que o `muimport` abre e corrigiu a spec e o achado ([fontes do plano](plan.md#fontes-da-central-usadas)); os números dela batem, arquivo por arquivo, com os que o `muimport` mostrou.
 
 ## Prova visual
@@ -109,6 +117,49 @@ Uma linha por imagem da cena de prova: o que a IA viu, inclusive o que ficou rui
 ## Revisão
 
 Achados do revisor e o que foi feito com cada um, uma linha por achado. Preenchido pelo `/revisar`. O `/fechar` move a lista para o report e deixa aqui só o link.
+
+A revisão de 2026-12-24, sobre o `c0f3154`: **nenhum achado crítico, 3 importantes e 23 menores, todos procedentes.** Dois importantes estão corrigidos, e um espera a resposta do dono. Alguns menores estão juntos numa linha só, e a M-4 e a M-17 são observações dos revisores, e não achados. As correções estão nos commits `5370197` (I-3 e M-13), `1f7c0b7` (I-2), `595886a` (M-6, M-8 e M-14) e `b0b7420` (os comentários, as páginas e os itens provisórios), e o pedido de fuzzing, no `a0027be`. O `verify` passou inteiro sobre elas.
+
+**Como a leitura foi dividida.** São 333 arquivos e 24 mil linhas novas, então cinco revisores (`revisor`), com contexto limpo e a lista obrigatória inteira, leram ao mesmo tempo partes que não dependem uma da outra: A, a Engine, o Kit e as checagens (95 arquivos); B, o `muimport` e os nomes do cache (91); C1, o desenho do mapa e a escolha (38); C2, a lista, a abertura, a sessão, o Em volta e a cena de prova (32); e D, o programa, a sessão e o visualizador (77). Um roteiro conferiu que cada arquivo do diff está em uma parte só. Nenhum recebeu a opinião de outra sessão, e o Git estava igual depois deles.
+
+| Achado | Gravidade | O que era | O que foi feito |
+|---|---|---|---|
+| I-1 (C1) | importante | o traço da direção de quem andou mostra o lado de antes da caminhada | **espera o dono** ("Bloqueios"): a correção muda a imagem de prova aprovada |
+| I-2 (C1) | importante | o teste "só a marca escolhida tem a moldura" não via a moldura de um monstro, e passaria com todas emolduradas | corrigido: o teste usa o tamanho de cada marca e confere os dois lados; com todas emolduradas, ele falha |
+| I-3 (D) | importante | dez testes do programa do mapa gravavam a mesma pasta e rodam ao mesmo tempo; dois deles falhariam numa colisão | corrigido: cada teste tem a própria pasta, também os sete do visualizador; restam só os dois pares que gravam e depois leem, em ordem |
+| M-1 (A) | menor | a checagem `terms` manda remover uma exceção certa, quando ela está na segunda linha com o número | é uma trava: [P-0065](../../docs/PROPOSALS.md) |
+| M-2 (A) | menor | o começo do cabeçalho dos formatos do cache está em quatro cópias | muda leitores com fuzzing: P-0066 |
+| M-3 (B) | menor | duas leituras pequenas do `muimport` com três cópias ou mais | a mesma P-0066 |
+| M-4 (B) | menor | a frase errada da P-0064 está em mais dois lugares | anotado na P-0064 |
+| M-5 (B) | menor | dois comentários não citavam os atributos (a cifra) nem a grade de células (a versão da conversão), e um `#include` estava fora do lugar | corrigido |
+| M-6 (A) | menor | o passo 7 do teste do dono promete "nenhum teste removido", e um caso renomeado contava como removido | corrigido: o caso voltou ao nome antigo, e a recusa nova tem um caso próprio. As travas a mais do resumo (`scripts/dev.py`, `tests/architecture/OtherGame/` e `docs/VISUAL.md`), todas com o "sim" do dono, o `/fechar` põe no passo 7 |
+| M-7 (C1) | menor | a imagem do mapa é pintada num quadro só, na thread principal | não se nota num mapa do jogo: [TD-0079](../../docs/TECH_DEBT.md), no M3, e a página o diz |
+| M-8 (C1) | menor | o teste do painel sem espaço não olhava se ele parou de desenhar | corrigido |
+| M-9 (C1) | menor | a linha que mostra um texto tem cinco cópias | a mesma P-0066 |
+| M-10 (C2) | menor | a página promete seguir a troca de mapa, e nenhum servidor chega a isso hoje | corrigido na página e no comentário, com o [TD-0078](../../docs/TECH_DEBT.md), no M4 |
+| M-11 (C2) | menor | a área `MapTool` usa um nome da `Session` que o `areas.txt` não declara | é uma ligação nova: [P-0067](../../docs/PROPOSALS.md); a frase errada da página está corrigida |
+| M-12 (C1, C2 e D) | menor | oito comentários e trechos das páginas diziam outra coisa que o código: os 60 mapas da central, o que é só dos testes, o começo do relógio, a memória do relatório, o fundo da captura, a escolha pelo comando, o arquivo do `ReadDataOfCharacters` e os 658 ticks | corrigido |
+| M-13 (D) | menor | a etiqueta `[0008-CA-17]` num teste que o plano não lista | corrigido: virou um comentário |
+| M-14 (D) | menor | o teste que fecha a ferramenta podia passar sem o evento que queria provar | corrigido: o quadro sem tick é certo, e não uma tentativa; sem o último passo da sessão, ele falha |
+| M-15 (D) | menor | a linha da T23 dizia que a pessoa usa os cinco painéis | corrigido |
+| M-16 (D) | menor | a espera pelo tick e o texto "um / vários" da gravação com três cópias | a mesma P-0066 |
+| M-17 (C2) | menor | o teste da captura aceita de 4 a 14 células com outra cor | fica como está: a cena de prova compara a imagem inteira, sem nenhum pixel de folga |
+
+**O que os revisores conferiram sem achar nada:**
+
+- **as invariantes:** nenhuma violada, nas cinco partes;
+- **a sala limpa:** as constantes do `.att`, os bits, as duas regras de andar, as pastas e as direções batem com as specs da central, uma a uma; os exemplos do plano viraram testes; nada parece vir do MuMain;
+- **a linha vermelha e as portas:** a Engine e o Kit não sabem nada do MU, os `areas.txt` batem com os `#include` reais fora o M-11, e nada fecha uma porta para a visão de destino;
+- **os dados de fora:** cada leitor confere o tamanho antes de pedir memória, cada recusa tem o motivo exato, e nenhum leitor mudou depois da hora de fuzzing;
+- **a memória, o quadro e as threads:** nenhuma referência solta, nada lê o disco no quadro, e uma leitura atrasada nunca aparece no lugar de outro mapa;
+- **a prova visual:** três revisores abriram a imagem. O "F", as células, as cores, as marcas, os textos, as contagens e os passos estão certos, e nada cai no que reprova uma imagem.
+
+**O que conferi à parte:**
+
+- **O fuzzing dos leitores:** nenhuma correção mudou um leitor. No `muimport_tables`, só um `#include` mudou de lugar, e a hora dele continua valendo.
+- **O `nexum_authoring_layout`: sim, ele roda a hora.** A leitura da arrumação não mudou, e o CA-18 não o pede. Mas o alvo também desenha as ferramentas depois da leitura, e esse desenho, desde a T14, olha as janelas que o texto pôs no centro. A falha que a hora da fatia 7 achou foi desse tipo, e só apareceu aos 42 minutos: os 60 segundos da CI não a mostrariam. O pedido, só com ele, está no `tests/fuzz/one-hour.txt`.
+- **Os testes `openmu`** não rodaram de novo: nenhuma correção até aqui muda o que a sessão ou a ferramenta do mapa fazem, só comentários e testes. A do I-1, se vier, os pede.
+- **A CI do `c0f3154`:** nove dos dez jobs verdes. O `release (macos)` foi cancelado aos 15 minutos sem rodar nenhum passo, por falta de máquina no GitHub.
 
 ## A hora de fuzzing (T27)
 
@@ -134,7 +185,7 @@ Contexto que a próxima sessão precisa saber e que não está em outro lugar. Q
 
 Os desvios do plano e as travas alteradas não ficam aqui: vão direto para o report.
 
-- **Onde parou (2026-12-24):** as 28 tarefas estão feitas, com os critérios do CA-01 ao CA-21. O próximo passo é o `/revisar`; depois, o `/fechar`, o teste do dono e a `/retrospectiva`, cada um numa sessão própria.
+- **Onde parou (2026-12-24):** as 28 tarefas estão feitas, com os critérios do CA-01 ao CA-21, e a revisão está feita, menos o achado I-1, que espera a resposta do dono ([Bloqueios](#bloqueios)). Com ela, a mesma sessão da revisão aplica a escolha e marca a etapa. Depois vêm o `/fechar`, o teste do dono e a `/retrospectiva`, cada um numa sessão própria.
 - **A conferência do CA-21 (T28), para o `/fechar`:** o corpo do commit da T28 tem uma linha por documento da lista, com o que estava certo e o que mudou. Uma correção da revisão que mude um comportamento, um texto da tela ou um número pede outra olhada na página do módulo.
 - **O cache do dono (T25) e os 10 minutos (T26):**
   - o `cache\mu` já tem as 59 grades, com as contagens de andar. O mapa de Lorencia é o `attributes/world1/terrain1.nxcells`, que abre sozinho. A lista mostra também o `terrain7` da pasta 1 e outros cinco que o jogo não abre, com o aviso no relatório: é a escolha do dono;
@@ -155,11 +206,11 @@ Os desvios do plano e as travas alteradas não ficam aqui: vão direto para o re
 - **Os testes da ferramenta do mapa (T16):** o `MapTestCache.hpp` monta o cache em memória, os workers e o log, e o `GatedSource.hpp` segura a leitura de um arquivo até o teste deixá-la seguir. Este último juntou as duas cópias que o visualizador já tinha.
 - **A área `MapTool` (T16):** ela usa `Assets`, `Characters`, `Online` e `World`. Uma ligação que o [plano](plan.md#a-vigia-das-áreas-p-0037) não cita, como `Protocol` ou `Viewer`, é uma pergunta antes ([ADR 0053](../../docs/adr/0053-areas-declaradas-e-vigiadas.md)). O `LastItemMiddle`, com que os painéis dizem aos testes onde clicar, está desde a T17 na raiz do módulo (`Mu/ItemMiddle.hpp`), como o `CountText.hpp`.
 - **Os textos "um / vários" (T15):** `Counted` para o log e os motivos, e `NameOfCount` para os painéis, que não pedem memória (`Mu/CountText.hpp`). A checagem das áreas aceita o cabeçalho em qualquer área.
-- **O `nexum_authoring_layout` ficou fora da hora (T27):** a leitura e a conferência da arrumação não mudaram (`SettingsOf`, `CheckDocking` e `TakeLayout`). O desenho depois da leitura, que o alvo também roda, mudou na T14, e só os 60 segundos da CI o cobriram desde então. Quem quiser a hora dele faz um pedido só com ele.
+- **O `nexum_authoring_layout` roda a hora por causa da revisão,** e não do CA-18: o motivo está na [Revisão](#revisão) e no comentário do pedido. O report cita as duas rodadas, a dos nove alvos e a dele.
 - **A textura nítida (T13):** quando a borda de uma célula cai dentro de um pixel, cada placa escolhe um dos dois lados: os testes e a cena de prova comparam longe dela, ou num zoom inteiro.
 - **O tamanho de uma grade nos testes (T06):** o 65.588, o de uma grade de 256 × 256, não está nos testes da engine, e assim os testes de `Games/` o usam sem a `terms` recusar a engine. O formato está na [página do Assets](../../docs/modules/assets.md#a-grade-de-células-nxcells-versão-1).
 - **Os números na Engine e no Kit (T04):** um teste da engine ou do Kit com um tamanho do jogo, como o 65.540 e o 131.076 do `.att`, passa a ser recusado: use números próprios. Quem mudar de linha o `HeightFieldTest.cpp:170`, o `ByteReaderTest.cpp:45` ou o `ByteWriterTest.cpp:36` muda também a lista de exceções, uma trava. O limite da checagem está no [guia do dev](../../docs/setup/DEV.md#as-checagens-do-repositório).
-- **O pedido da hora de fuzzing (T27), para a revisão:** o porquê de cada alvo, dentro e fora, está no comentário do [pedido](../../tests/fuzz/one-hour.txt). Se um leitor mudar depois da rodada, o alvo dele roda a hora de novo, com um pedido só com ele: `muimport_audio`, `muimport_ozb`, `muimport_model`, `muimport_tables`, `muimport_ozj`, `muimport_ozt` e `muimport_att` para as leituras de `Formats`, e os do Assets para a grade e o índice. Uma mudança no `MessageText.hpp` alcança os sete do `muimport`; no `ByteAt.hpp`, só `muimport_att`, `muimport_audio`, `muimport_ozb` e `muimport_ozt`.
+- **O pedido da hora de fuzzing (T27), para a revisão:** o porquê de cada alvo, dentro e fora, está no comentário do pedido do commit `d45fc5e`; o [arquivo](../../tests/fuzz/one-hour.txt) tem hoje o pedido da revisão. Se um leitor mudar depois da rodada, o alvo dele roda a hora de novo, com um pedido só com ele: `muimport_audio`, `muimport_ozb`, `muimport_model`, `muimport_tables`, `muimport_ozj`, `muimport_ozt` e `muimport_att` para as leituras de `Formats`, e os do Assets para a grade e o índice. Uma mudança no `MessageText.hpp` alcança os sete do `muimport`; no `ByteAt.hpp`, só `muimport_att`, `muimport_audio`, `muimport_ozb` e `muimport_ozt`.
 - **Os duplos de hoje (T03, medidos de novo na T15):** 11 funções, sem contar as que só mostram um dado da classe, têm duas cópias num módulo, aceitas pela regra. Quem escrever a terceira do `ByteAt` do `Mu/Protocol`, ou do `IsDigit`, do `SmallAsciiLetter` e do `Numbered` do `muimport` precisa juntar as três. A T09 não precisou de uma terceira.
 - **O `verify` e o commit (P-0060):** atualize o `tasks.md` e os documentos antes do `verify`, e não depois: assim o commit do mesmo conteúdo só repete as checagens ([guia do dev](../../docs/setup/DEV.md#comandos-do-dia-a-dia)).
 - **As travas da fatia (decisão 8):** `scripts/checks/` (T03, T04 e T05) e `tests/visual/approved/` (T24, só o dono copia). O "sim" da `tests/architecture/OtherGame/` valeu só para a T11. Antes de cada edição, explique por que ela é necessária: o hook pede a confirmação do dono. Outra trava é uma pergunta em "Bloqueios".
@@ -168,7 +219,7 @@ Os desvios do plano e as travas alteradas não ficam aqui: vão direto para o re
 - **O ROADMAP, para a `/retrospectiva`:** mudá-lo pede a confirmação do dono, e por isso a T28 o deixou como está. Na linha da fatia 8, na seção "Agora", duas frases ainda dizem "a escrever" de um ADR que já existe, e cada uma precisa virar um link:
   - "num formato novo da engine, a grade de células (ADR 0054, a escrever)": o link é para `adr/0054-grade-de-celulas-e-resultado-novo-do-indice.md`;
   - "a vigia das áreas de cada módulo (P-0037, ADR 0053, a escrever)": o link é para `adr/0053-areas-declaradas-e-vigiadas.md`.
-- **As propostas abertas da fatia, para a `/retrospectiva`:** a [P-0062](../../docs/PROPOSALS.md) (o aviso do GCC), a P-0063 (o replay que termina com 0), a P-0064 (o texto do aviso do `muimport`) e o resto da P-0053 (o estado que toca numa classe própria e a lista "a, b e c"), no máximo antes do M4.
+- **As propostas abertas da fatia, para a `/retrospectiva`:** a [P-0062](../../docs/PROPOSALS.md) (o aviso do GCC), a P-0063 (o replay que termina com 0), a P-0064 (o texto do aviso do `muimport`), as três da revisão (a P-0065, a mensagem da `terms`; a P-0066, as cópias que a checagem não vê; e a P-0067, a área `MapTool`) e o resto da P-0053 (o estado que toca numa classe própria e a lista "a, b e c"), no máximo antes do M4.
 - **Muitas sabotagens num build só (T17):** um roteiro na pasta temporária põe cada sabotagem atrás de um número lido de uma variável de ambiente, compila uma vez, guarda uma cópia do programa, devolve as fontes e roda uma execução por número, quatro por vez. As 34 levaram 1 min 24 s, as 29 da T18, 2 min 1 s, as da T19, 1 min 7 s, e as 55 da T20, 56 s. No filtro do doctest, uma vírgula separa dois filtros: um nome com vírgula não roda nada e sai com 0, como se a sabotagem não fosse pega. O mesmo build serve para um caso provisório que grava a imagem da prova visual.
 - **O que só o GCC do Linux recusa (T19):** um parâmetro de um construtor com o nome de um campo (`-Wshadow`). O `build-test (linux-gcc)` falhou por isso nos commits da T18 (`7af3bd9`) e no `d3bc501`, e o `verify` daqui não vê: o Clang só avisa com o `-Wshadow-all`. A correção está no commit `ed5a657`. A sugestão de ligar esse aviso é a [P-0062](../../docs/PROPOSALS.md).
 - **O jeito de trabalhar:** compilar um alvo só, a sabotagem sem editar a trava, as sementes de fuzzing, a linha fixa do `CacheIndexTest.cpp` na lista de exceções da `terms` e os programas que somem ou caem sem motivo estão nas [notas da fatia 7](../0007-fim-do-m1/tasks.md#notas-para-a-próxima-sessão).

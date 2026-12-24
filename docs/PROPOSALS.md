@@ -185,6 +185,37 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   - **O que não é a proposta:** abrir só os três tipos de M, como a central sugere. O dono escolheu, na T25, continuar convertendo todos ([decisões da fatia 8](../specs/0008-mapa-em-2d/tasks.md#decisões-do-dono)).
 - Prioridade sugerida: baixa (a grade está certa e o aviso aparece; só a explicação engana). Se mudar a leitura, o alvo `muimport_att` precisa de outra hora de fuzzing
 - Status: aberta
+- Na revisão da fatia 8 (2026-12-24, achado M-4), o revisor achou mais dois lugares com a mesma frase, que mudam junto: o comentário do `ReadAttributeFile`, em `Games/MuOnline/Tools/MuImport/Public/MuImport/Formats/Attributes/AttributeFile.hpp`, e "Nos dois últimos, o original fecha o jogo", na página [MuImport](modules/muimport.md).
+
+### P-0065: a checagem `terms` não mandar remover uma exceção que está certa
+- Origem: a revisão da fatia 8 (achado M-1), em 2026-12-24
+- Tipo: trava (`scripts/checks/nexum_checks/terms_check.py`, com um teste novo)
+- Evidência: quando um número do jogo aparece duas vezes no mesmo arquivo da Engine ou do Kit, e a exceção é a da segunda linha, a checagem recusa a primeira, como deve, mas diz também que a exceção "matches nothing" e manda removê-la. O revisor reproduziu o caso numa pasta temporária. Nada passa em silêncio; só a mensagem engana, e quem a seguir apaga uma exceção que o dono aprovou.
+  - **A causa:** a `_number_findings` pergunta se o número já foi recusado no arquivo antes de perguntar se a linha tem exceção. A `_binary_findings`, logo acima, faz na ordem certa.
+  - **A proposta:** trocar a ordem das duas perguntas e acrescentar o teste com a exceção na segunda linha. O que hoje existe só cobre a exceção na primeira.
+- Prioridade sugerida: baixa (hoje, nenhum arquivo tem esse caso)
+- Status: aberta
+
+### P-0066: juntar as cópias escritas com outras palavras, que a checagem não vê
+- Origem: a revisão da fatia 8 (achados M-2, M-3, M-9 e M-16), em 2026-12-24
+- Tipo: fatia (uma tarefa de arrumação)
+- Evidência: a `cpp-rules` só recusa a terceira cópia com o mesmo nome e o mesmo corpo ([P-0057](#p-0057-a-terceira-cópia-de-uma-função-recusada-por-uma-checagem)); as escritas com outras palavras ficam com o revisor, que achou quatro grupos:
+  - **o começo do cabeçalho dos formatos do cache,** em `Engine/Assets/Private/`: a versão, o reservado e a versão da conversão são lidos com as mesmas etapas e os mesmos textos em quatro arquivos (`ModelReading.cpp`, `CacheIndexReading.cpp`, `HeightField.cpp` e `CellField.cpp`), e a sequência da marca até o SHA-256, em três. O corpo do commit da T06 (`c82af78`) a chama de segunda cópia, e era a quarta;
+  - **duas leituras pequenas do `muimport`:** o número de um caminho "como o jogo o escreve" (`HeightFile.cpp`, `TableProfile.cpp` e `App/CacheNames.cpp`) e o inteiro numa posição, com o byte mais baixo primeiro (cinco leituras de `Formats`, fora o `ByteAt.hpp`). As três do número já não são iguais: um `World4294967297` tem as alturas convertidas e os atributos fechados. Nenhuma pasta de verdade tem esse nome;
+  - **no `MuClient`,** a espera pelo próximo tick de uma janela que não aparece (`FoundationApp.cpp`, `ViewerApp.cpp` e `MapApp.cpp`) e o texto "1 message / 2 messages" (`RecordingTools.cpp`, `ReplayServer.cpp` e o `Counted` do `Mu/CountText.hpp`);
+  - **nos painéis do módulo MU,** a linha que mostra um texto sem formato, em cinco lugares (`MapPanel.cpp`, `WrappedLine.hpp`, `AroundPanel.cpp`, `CharactersPanel.cpp` e `ModelsPanel.cpp`).
+  - **O custo:** os dois primeiros mudam leitores de dados de fora, e cada alvo tocado roda a hora de fuzzing de novo: os quatro do Assets e cinco do `muimport`. Por isso a revisão não juntou nada, e a sugestão é fazer tudo numa tarefa só, com um pedido de fuzzing só.
+- Prioridade sugerida: média (antes do próximo formato do cache, que seria a quinta cópia do cabeçalho: no `/planejar` da fatia do M3 que o criar)
+- Status: aberta
+
+### P-0067: a área `MapTool` declarar que usa a época da `Session`
+- Origem: a revisão da fatia 8 (achado M-11), em 2026-12-24
+- Tipo: decisão (`Games/MuOnline/areas.txt` e o plano da fatia 8)
+- Evidência: a cena de prova do mapa tem um servidor próprio, que só diz que está no mundo (`ProofServer`, em `Games/MuOnline/Private/MapTool/MapCapture.cpp`). Ele implementa o contrato do servidor, e uma função dele devolve a `session::SessionEpoch`. O nome chega pelo cabeçalho da `Online`, então a checagem `architecture` não vê, e o [ADR 0053](adr/0053-areas-declaradas-e-vigiadas.md) deixa esse caso com o revisor. A lista de áreas não mostra a ligação, e quem puser o `#include` certo tem o commit recusado.
+  - **A proposta:** acrescentar `Session` à linha da `MapTool`, com o comentário "só a época", como a da `World`, e citar isso no plano ou no report. É uma ligação que o plano aprovado não cita, e por isso espera a decisão do dono.
+  - **A outra opção:** tirar o `ProofServer` da área, para o `App`, que já usa a `Session`. Muda mais código, sem mudar nada na tela.
+- Prioridade sugerida: baixa (nada quebra; a lista só está incompleta)
+- Status: aberta
 
 ## Processadas
 
