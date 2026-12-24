@@ -4,26 +4,13 @@
 # with "#" is a comment. Pushing a change of this file to a fatia/** branch starts a run with the targets listed in it,
 # so to ask again for only some of them, leave only those here and say why below.
 #
-# Why this request: CA-18 of slice 8 asks for the hour of each reader that is new or changed since the end of slice 7
-# (c0937fc).
-# - New: the attributes of the maps (muimport_att) and the cell grid of the cache (nexum_assets_cell_field).
-# - Changed: the index of the cache takes one more result, the cell grid (nexum_assets_cache_index), and the six
-#   older readers of muimport share the helpers they each had a copy of (P-0055), the data tables also with BUX in
-#   another folder.
+# Why this request: the review of slice 8 asks for the hour of nexum_authoring_layout, which the request of CA-18 left
+# out (d45fc5e). The check of the text that it reads (SettingsOf and CheckDocking) did not change since its hour in
+# slice 7, but the target also draws the tools after the reading, and that drawing changed (edf1a1d): it now looks at
+# the windows that the text put in the center. The failure that the hour of slice 7 found was of this kind, a text that
+# ImGui took and then could not draw, and it came after 42 minutes, so the 60 seconds of the CI would not show it.
 #
-# The other 14 targets stay out, because their readers did not change since then:
-# - six had their hour in slice 7: nexum_assets_model, nexum_assets_texture, nexum_assets_height_field, nexum_core_json,
-#   muonline_characters_data and nexum_authoring_layout. The last one also draws the tools after the reading, and only
-#   that drawing changed, not the check of the text it reads (SettingsOf and CheckDocking);
-# - the other eight have theirs before M2 closes (TD-0026): the six of the network and of the recording,
-#   nexum_core_parse_version and nexum_platform_load_png.
+# The other targets stay out: the nine of CA-18 had their hour on d45fc5e, without a failure, and their readers did not
+# change since then (in muimport_tables, only the place of an #include); the other thirteen are as in that request.
 
-muimport_att
-muimport_ozb
-muimport_ozt
-muimport_ozj
-muimport_tables
-muimport_audio
-muimport_model
-nexum_assets_cell_field
-nexum_assets_cache_index
+nexum_authoring_layout
