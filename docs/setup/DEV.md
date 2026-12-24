@@ -257,7 +257,7 @@ Os programas ficam em `build/linux-fuzz/fuzz/`, e o `targets.txt` dessa pasta di
 
 ### A hora de fuzzing
 
-O fluxo `fuzz-hour` (`.github/workflows/fuzz-hour.yml`) roda por 1 hora, no GitHub, cada alvo que o arquivo `tests/fuzz/one-hour.txt` pede. Os 13 alvos do M1 tiveram a hora deles na fatia 7. A dos outros vem antes de o M2 fechar ([TD-0026](../TECH_DEBT.md)), e ainda não há uma rodada toda noite ([TD-0072](../TECH_DEBT.md)).
+O fluxo `fuzz-hour` (`.github/workflows/fuzz-hour.yml`) roda por 1 hora, no GitHub, cada alvo que o arquivo `tests/fuzz/one-hour.txt` pede. Os 13 alvos do M1 tiveram a hora deles na fatia 7, e os dois novos da fatia 8, o `muimport_att` e o `nexum_assets_cell_field`, na própria fatia. A dos outros oito vem antes de o M2 fechar ([TD-0026](../TECH_DEBT.md)), e ainda não há uma rodada toda noite ([TD-0072](../TECH_DEBT.md)).
 
 1. **Pedir.** No `tests/fuzz/one-hour.txt`, deixe só os alvos que vão rodar, um por linha, com o nome do `nexum_add_fuzz_target(`, e diga o motivo no comentário. O envio dessa mudança para uma branch `fatia/**` começa a rodada. Um envio que não muda o arquivo não começa outra nem cancela a que está rodando. Um nome desconhecido ou repetido, ou um pedido vazio, falha antes de compilar. Depois que o fluxo chegar à `main`, ele também pode ser pedido à mão, na aba "Actions".
 2. **Conferir.** Cada alvo tem um job, `fuzz-hour (<alvo>)`, e todos rodam ao mesmo tempo: a rodada dos 13 levou 1 h 3 min. A prova são todos os jobs verdes, e um job cancelado não conta. No fim do registro de cada um, a linha "Done N runs in N second(s)" diz quanto tempo ele rodou.
