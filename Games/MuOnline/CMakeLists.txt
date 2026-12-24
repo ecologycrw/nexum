@@ -48,8 +48,9 @@ nexum_add_library(MuOnline
 # which also exists only in the development build.
 #
 # The map tool (specs/0008-mapa-em-2d/plan.md, "A ferramenta do mapa") is there under the same rules: the maps of the
-# cache and the opening of one, both read on a worker, the panel that shows it from above, the one that lists the maps,
-# the one of the layers of color, and the inspectors of a cell and of an object of the view of the world.
+# cache and the opening of one, both read on a worker, the panel that shows it from above, with the marks of the
+# objects of the session, the one that lists the maps, the one of the layers of color, the one of the objects around
+# the character, and the inspectors of a cell and of an object of the view of the world.
 #
 # The mark of the authoring mode (CA-19 of slice 4): a text that only the code of the authoring mode has. The model
 # viewer writes it in the log when it starts, so the linker keeps it wherever the viewer goes, and a test of MuClient
@@ -58,6 +59,7 @@ nexum_add_library(MuOnline
 set(muonline_authoring_mark "the model viewer of the authoring mode starts")
 if(NEXUM_AUTHORING)
     target_sources(MuOnline PRIVATE
+        Private/MapTool/AroundPanel.cpp
         Private/MapTool/CellInspector.cpp
         Private/MapTool/LayersPanel.cpp
         Private/MapTool/MapChoice.cpp
@@ -68,8 +70,11 @@ if(NEXUM_AUTHORING)
         Private/MapTool/MapPanel.cpp
         Private/MapTool/MapsPanel.cpp
         Private/MapTool/MapView.cpp
+        Private/MapTool/MarkDrawing.cpp
         Private/MapTool/ObjectInspector.cpp
+        Private/MapTool/ObjectMarks.cpp
         Private/MapTool/ObjectNames.cpp
+        Private/MapTool/SessionMap.cpp
         Private/Viewer/AnimationInspector.cpp
         Private/Viewer/AnimationsPanel.cpp
         Private/Viewer/CharacterFigure.cpp

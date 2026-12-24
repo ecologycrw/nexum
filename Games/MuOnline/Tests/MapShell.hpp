@@ -3,9 +3,10 @@
 // The shell of the tests of the panels of the map tool, only in the development build: a cache in memory
 // (MapTestCache.hpp), the opening of its maps, the view of one, a view of the world, which the tests feed
 // with events (WorldEvents.hpp), and a shell with the panel Map in its center, the Inspector at its right
-// and, for the tests that ask for them, the list of the maps and the panels Maps and Layers at its left,
-// drawn by the GPU into a target without a window. The tests give the shell the events that the platform
-// would send, read the text that the panels show (ViewerShell.hpp) and look at the pixels that the GPU drew.
+// and, for the tests that ask for them, the list of the maps and the panels Maps and Layers at its left, and
+// the panel "Em volta" of a session under the Inspector, drawn by the GPU into a target without a window. The
+// tests give the shell the events that the platform would send, read the text that the panels show
+// (ViewerShell.hpp) and look at the pixels that the GPU drew.
 
 #include <doctest/doctest.h>
 
@@ -24,8 +25,10 @@
 #include <vector>
 
 #include "Mu/Characters/CharactersData.hpp"
+#include "Mu/MapTool/AroundPanel.hpp"
 #include "Mu/MapTool/CellInspector.hpp"
 #include "Mu/MapTool/LayersPanel.hpp"
+#include "Mu/MapTool/MapArrangement.hpp"
 #include "Mu/MapTool/MapChoice.hpp"
 #include "Mu/MapTool/MapList.hpp"
 #include "Mu/MapTool/MapOpening.hpp"
@@ -33,8 +36,13 @@
 #include "Mu/MapTool/MapView.hpp"
 #include "Mu/MapTool/MapsPanel.hpp"
 #include "Mu/MapTool/ObjectInspector.hpp"
+#include "Mu/MapTool/SessionMap.hpp"
+#include "Mu/Online/ServerAdapter.hpp"
+#include "Mu/Session/SessionEpoch.hpp"
+#include "Mu/World/EventQueue.hpp"
 #include "Mu/World/WorldEvent.hpp"
 #include "Mu/World/WorldView.hpp"
+#include "Nexum/Authoring/ToolArrangement.hpp"
 #include "Nexum/Authoring/ToolShell.hpp"
 #include "Nexum/Core/Image.hpp"
 #include "Nexum/Core/Math.hpp"
@@ -53,6 +61,7 @@
 #include "Nexum/Render/SceneList.hpp"
 #include "Nexum/Render/TextureStore.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
+#include "Nexum/Time/Seconds.hpp"
 
 #include "MapTestCache.hpp"
 #include "ViewerSetup.hpp"
@@ -112,6 +121,33 @@ template <typename Value>
 // Whether the list of the panel Maps has a cache to read.
 enum class ListOfMaps : std::uint8_t { OfTheCache, WithoutACache };
 
+// A server that only says its state: the tests feed the world themselves.
+class ServerOfTest final : public mu::online::ServerAdapter {
+public:
+    void Start(nexum::time::Seconds /*now*/) override {}
+    void TakeEvents(nexum::time::Seconds /*now*/, mu::world::EventQueue& /*events*/) override {}
+    void AdvanceClock(nexum::time::Seconds /*now*/) override {}
+    void EventsApplied(const mu::world::WorldView& /*view*/, std::size_t /*count*/,
+                       nexum::time::Seconds /*now*/) override {}
+    [[nodiscard]] mu::session::SessionEpoch CurrentEpoch() const noexcept override {
+        return mu::session::SessionEpoch{1};
+    }
+    [[nodiscard]] mu::online::ServerStatus Status() const noexcept override {
+        return {.state = state, .reason = reason};
+    }
+    [[nodiscard]] std::string Summary(nexum::time::Seconds /*now*/) const override { return {}; }
+
+    mu::online::ServerState state = mu::online::ServerState::InWorld;
+    std::string reason;
+};
+
+// The session of the tool: the server, whose state the panel "Em volta" shows, and the view of the world that
+// it fills, or null for the one of the shell, which the test feeds.
+struct SessionOfTool {
+    const mu::online::ServerAdapter* server = nullptr;
+    const mu::world::WorldView* world = nullptr;
+};
+
 struct MapShell {
     map_test_cache::OpenCache cache;
     nexum::platform::PixelSize targetSize;
@@ -133,34 +169,56 @@ struct MapShell {
     nexum::test_support::MemoryLogSink worldSink;
     nexum::debug::Logger worldLog{worldSink};
     mu::world::WorldView world{worldLog};
+    // The world that the tool shows: this one, or the one of the session.
+    const mu::world::WorldView* seenWorld = &world;
+    mu::maptool::SessionMap session;
     nexum::core::Result<mu::characters::CharactersData> characters;
     // Only with the panels at the left.
     std::unique_ptr<mu::maptool::MapList> list;
     const mu::maptool::MapsPanel* maps = nullptr;
     const mu::maptool::LayersPanel* layers = nullptr;
+    // Only with a session.
+    const mu::maptool::AroundPanel* around = nullptr;
     // The panels go with the shell, before what they point to.
-    std::unique_ptr<nexum::authoring::ToolShell> shell =
-        std::make_unique<nexum::authoring::ToolShell>(shellLog);
+    std::unique_ptr<nexum::authoring::ToolShell> shell;
     // The choice of the shell, with the two kinds, which bring the Inspector.
     std::optional<mu::maptool::MapChoice> choice;
 
     // The files of the cache, of which the reading of `held` waits for the gate of the cache.
     explicit MapShell(std::vector<map_test_cache::CacheFile> files, std::string_view held = {},
-                      std::uint32_t storeRoom = kStoreRoom, nexum::platform::PixelSize pixels = kTarget)
+                      std::uint32_t storeRoom = kStoreRoom, nexum::platform::PixelSize pixels = kTarget,
+                      const mu::world::WorldView* worldOfSession = nullptr,
+                      const nexum::authoring::ToolArrangement& arrangement = {})
         : cache(std::move(files), held), targetSize(pixels),
-          textures(Require(nexum::render::TextureStore::Create(device, storeRoom))) {
+          textures(Require(nexum::render::TextureStore::Create(device, storeRoom))),
+          seenWorld(worldOfSession != nullptr ? worldOfSession : &world), session(*seenWorld, opening, view),
+          shell(std::make_unique<nexum::authoring::ToolShell>(
+              Require(nexum::authoring::ToolShell::Create(shellLog, arrangement)))) {
         const auto cellKind = Require(shell->AddSelectionKind(
             mu::maptool::kCellKindTitle, std::make_unique<mu::maptool::CellInspector>(opening)));
         const auto objectKind = Require(
             shell->AddSelectionKind(mu::maptool::kObjectKindTitle,
-                                    std::make_unique<mu::maptool::ObjectInspector>(world, characters)));
+                                    std::make_unique<mu::maptool::ObjectInspector>(*seenWorld, characters)));
         choice.emplace(shell->Choice(), cellKind, objectKind);
-        Add(std::make_unique<mu::maptool::MapPanel>(opening, view, *choice, textures, cache.log));
+        Add(std::make_unique<mu::maptool::MapPanel>(opening, view, session, *choice, textures, cache.log));
     }
 
     // The same with the list of the maps, whose reading starts here, and the panels Maps and Layers.
     MapShell(std::vector<map_test_cache::CacheFile> files, ListOfMaps listed, std::string_view held = {})
         : MapShell(std::move(files), held, kStoreRoom, kTargetOfAllPanels) {
+        AddTheListsOf(listed);
+    }
+
+    // The whole tool, with its five panels, its arrangement and a session.
+    MapShell(std::vector<map_test_cache::CacheFile> files, const SessionOfTool& ofTool)
+        : MapShell(std::move(files), {}, kStoreRoom, kTargetOfAllPanels, ofTool.world,
+                   mu::maptool::kMapToolArrangement) {
+        AddTheListsOf(ListOfMaps::OfTheCache);
+        auto panel = std::make_unique<mu::maptool::AroundPanel>(ofTool.server, session, *choice, characters);
+        around = Add(std::move(panel));
+    }
+
+    void AddTheListsOf(ListOfMaps listed) {
         list = std::make_unique<mu::maptool::MapList>(
             *cache.workers, listed == ListOfMaps::OfTheCache ? &cache.vfs : nullptr, cache.log);
         maps = Add(std::make_unique<mu::maptool::MapsPanel>(*list, opening));
@@ -183,12 +241,13 @@ struct MapShell {
         }
     }
 
-    // A frame of the tools: the readings that ended, what is chosen and gone, and then the panels, into the
-    // overlay.
+    // A frame of the tools: the readings that ended, the map of the session, what is chosen and gone, and
+    // then the panels, into the overlay.
     void Frame() { Frame(targetSize); }
     void Frame(nexum::platform::PixelSize size) {
         static_cast<void>(cache.workers->Poll());
-        choice->DropGone(opening.Asked(), world);
+        session.FollowWorld();
+        choice->DropGone(opening.Asked(), *seenWorld);
         shell->BeginFrame(size, viewer_shell::kShellFrame);
         shell->DrawTools();
         const auto drawn = shell->EndFrame(textures, overlay);
@@ -210,6 +269,12 @@ struct MapShell {
     void WaitForTheMap() {
         cache.PollUntil([this] { return opening.Asked().state != mu::maptool::AskedMapState::Reading; });
         Frames(viewer_shell::kSettledFrames);
+    }
+
+    // Frames until the map that the session asks for was read, or refused, and the shell settled.
+    void WaitForTheSession() {
+        Frame();
+        WaitForTheMap();
     }
 
     void WaitForTheList() {

@@ -57,6 +57,13 @@ inline constexpr nexum::core::Rgba8 kGridLineColor{.r = 0, .g = 0, .b = 0, .a = 
 // they show over every color.
 inline constexpr nexum::core::Rgba8 kChosenCellColor{.r = 255, .g = 255, .b = 255, .a = 255};
 inline constexpr nexum::core::Rgba8 kChosenCellEdgeColor{.r = 0, .g = 0, .b = 0, .a = 255};
+// The marks of the objects over the map (ObjectMarks.hpp): the color of each kind of mark and of its lines,
+// and the light ring and the dark edge around every mark, so they show over every color.
+inline constexpr nexum::core::Rgba8 kHeroMarkColor{.r = 255, .g = 235, .b = 0, .a = 255};
+inline constexpr nexum::core::Rgba8 kOtherPlayerMarkColor{.r = 0, .g = 230, .b = 240, .a = 255};
+inline constexpr nexum::core::Rgba8 kNpcOrMonsterMarkColor{.r = 230, .g = 0, .b = 30, .a = 255};
+inline constexpr nexum::core::Rgba8 kMarkRingColor{.r = 255, .g = 255, .b = 255, .a = 255};
+inline constexpr nexum::core::Rgba8 kMarkEdgeColor{.r = 0, .g = 0, .b = 0, .a = 255};
 
 // The layers that are on: at first, each one but the cells where only the client walks, which would hide the
 // colors under it.

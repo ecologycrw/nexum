@@ -61,6 +61,12 @@ std::optional<CellOfMap> MapChoice::Cell(const AskedMap& asked) const noexcept {
     return chosen && chosen->kind == m_cellKind ? ChosenCellOf(chosen->value, asked) : std::nullopt;
 }
 
+std::optional<world::ObjectId> MapChoice::Object() const noexcept {
+    const std::optional<Selected> chosen = m_choice->Current();
+    return chosen && chosen->kind == m_objectKind ? std::optional(ObjectOfValue(chosen->value))
+                                                  : std::nullopt;
+}
+
 void MapChoice::DropGone(const AskedMap& asked, const world::WorldView& world) noexcept {
     const std::optional<Selected> chosen = m_choice->Current();
     if (!chosen) {

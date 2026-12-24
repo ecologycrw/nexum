@@ -25,15 +25,27 @@ void MapView::Follow(const AskedMap& asked) noexcept {
         m_rows = 0;
         return;
     }
-    if (asked.opening == m_opening) {
+    Show(asked.opening, asked.grid->Columns(), asked.grid->Rows());
+}
+
+void MapView::FollowEmpty(std::uint64_t opening) noexcept {
+    Show(opening, kEmptySide, kEmptySide);
+}
+
+void MapView::Show(std::uint64_t opening, std::int32_t columns, std::int32_t rows) noexcept {
+    if (opening == m_opening) {
         return;
     }
-    m_opening = asked.opening;
-    m_columns = asked.grid->Columns();
-    m_rows = asked.grid->Rows();
+    m_opening = opening;
+    m_columns = columns;
+    m_rows = rows;
     if (HasMap()) {
         ShowWhole();
     }
+}
+
+bool MapView::HasCell(GridCell cell) const noexcept {
+    return cell.x >= 0 && cell.y >= 0 && cell.x < m_columns && cell.y < m_rows;
 }
 
 void MapView::SetArea(ScreenArea area) noexcept {

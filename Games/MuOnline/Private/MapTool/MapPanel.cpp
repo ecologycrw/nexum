@@ -5,8 +5,11 @@
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <ranges>
 #include <string_view>
 
+#include "GuiShapes.hpp"
+#include "MarkDrawing.hpp"
 #include "Mu/CountText.hpp"
 #include "Mu/MapTool/MapLayers.hpp"
 #include "Nexum/Authoring/Gui.hpp"
@@ -14,6 +17,7 @@
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Rgba8.hpp"
 #include "Nexum/Debug/LogLine.hpp"
+#include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 
 namespace mu::maptool {
 
@@ -24,16 +28,8 @@ using nexum::gridrpg::GridCell;
 namespace {
 
 constexpr float kHalfPixel = 0.5F;
-// How far the frames around the chosen cell go from its pixels. The dark one is the last pixel of them.
-constexpr float kChosenCellFrame = 3.0F;
-
-[[nodiscard]] ImVec2 GuiPlace(Vec2 place) noexcept {
-    return ImVec2{place.x, place.y};
-}
-
-[[nodiscard]] ImU32 GuiColor(nexum::core::Rgba8 color) noexcept {
-    return IM_COL32(color.r, color.g, color.b, color.a);
-}
+// How far the frames around what is chosen go from its pixels. The dark one is the last pixel of them.
+constexpr float kChosenFrame = 3.0F;
 
 // The place of the pointer: the middle of the pixel where it is, so the cell under it is the one whose color
 // the pixel has.
@@ -99,7 +95,13 @@ void DrawFrame(Vec2 low, Vec2 high, float width, ImU32 color, ImDrawList& list) 
     list.AddRectFilled(ImVec2{high.x, low.y}, ImVec2{outerHigh.x, high.y}, color);
 }
 
-// The two frames around the chosen cell, which has at least one pixel, however far it is seen.
+// The two frames around what is chosen, whose pixels go from `low` up to `high`, which are already outside.
+void DrawChosen(Vec2 low, Vec2 high, ImDrawList& list) {
+    DrawFrame(low, high, kChosenFrame, GuiColor(kChosenCellEdgeColor), list);
+    DrawFrame(low, high, kChosenFrame - 1.0F, GuiColor(kChosenCellColor), list);
+}
+
+// The frames of the chosen cell, which has at least one pixel, however far it is seen.
 void DrawChosenCell(const MapView& view, GridCell cell, ImDrawList& list) {
     const auto x = static_cast<float>(cell.x);
     const auto y = static_cast<float>(cell.y);
@@ -108,22 +110,47 @@ void DrawChosenCell(const MapView& view, GridCell cell, ImDrawList& list) {
     const Vec2 low{FirstPixelFrom(topLeft.x), FirstPixelFrom(topLeft.y)};
     const Vec2 high{std::max(FirstPixelFrom(bottomRight.x), low.x + 1.0F),
                     std::max(FirstPixelFrom(bottomRight.y), low.y + 1.0F)};
-    DrawFrame(low, high, kChosenCellFrame, GuiColor(kChosenCellEdgeColor), list);
-    DrawFrame(low, high, kChosenCellFrame - 1.0F, GuiColor(kChosenCellColor), list);
+    DrawChosen(low, high, list);
 }
 
-// The line under the map: the cell under the pointer, or the size of the map without one.
-void DrawCellLine(const AttributeGrid& grid, std::optional<GridCell> cell) {
+// The lines of the objects that walk, and then the marks, with the frames of the chosen one.
+void DrawMarks(const MapView& view, const ObjectMarks& marks, std::optional<world::ObjectId> chosen,
+               ImDrawList& list) {
+    for (const ObjectMark& mark : marks.Marks()) {
+        if (mark.from) {
+            DrawWalk(list, view.MiddleOf(*mark.from), view.MiddleOf(mark.cell), mark.kind);
+        }
+    }
+    // The first ones are drawn last, over the others.
+    for (const ObjectMark& mark : std::views::reverse(marks.Marks())) {
+        const Vec2 place = view.MiddleOf(mark.cell);
+        const float radius = RadiusOf(mark.kind);
+        // Under the mark and its short line, which goes over the frames.
+        if (chosen == mark.id) {
+            DrawChosen(Vec2{place.x - radius, place.y - radius}, Vec2{place.x + radius, place.y + radius},
+                       list);
+        }
+        if (mark.facing) {
+            DrawFacing(list, place, mark.kind, *mark.facing);
+        }
+        DrawMark(list, place, mark.kind, radius);
+    }
+}
+
+// The line under the map: the cell under the pointer, with its attributes when the grid is there, or, without
+// a cell, the size of the map.
+void DrawCellLine(const std::optional<AttributeGrid>& grid, std::optional<GridCell> cell) {
     nexum::debug::LogLine line;
-    const std::optional<std::uint8_t> value = cell ? grid.At(*cell) : std::nullopt;
-    if (value) {
+    if (cell) {
         line.Append("Célula (").AppendNumber(static_cast<std::uint64_t>(cell->x)).Append(", ");
-        line.AppendNumber(static_cast<std::uint64_t>(cell->y)).Append("), valor ").AppendNumber(*value);
-        line.Append(": ");
-        AppendAttributeNames(line, *value);
-    } else {
-        const std::size_t cells = std::size_t{grid.Columns()} * grid.Rows();
-        line.AppendNumber(grid.Columns()).Append(" × ").AppendNumber(grid.Rows()).Append(" ");
+        line.AppendNumber(static_cast<std::uint64_t>(cell->y)).Append(")");
+        if (const std::optional<std::uint8_t> value = grid ? grid->At(*cell) : std::nullopt) {
+            line.Append(", valor ").AppendNumber(*value).Append(": ");
+            AppendAttributeNames(line, *value);
+        }
+    } else if (grid) {
+        const std::size_t cells = std::size_t{grid->Columns()} * grid->Rows();
+        line.AppendNumber(grid->Columns()).Append(" × ").AppendNumber(grid->Rows()).Append(" ");
         line.Append(NameOfCount(cells, "célula", "células"));
         line.Append(". Passe o ponteiro sobre uma delas.");
     }
@@ -133,20 +160,33 @@ void DrawCellLine(const AttributeGrid& grid, std::optional<GridCell> cell) {
 
 } // namespace
 
-MapPanel::MapPanel(const MapOpening& opening, MapView& view, const MapChoice& choice,
+MapPanel::MapPanel(const MapOpening& opening, MapView& view, SessionMap& session, const MapChoice& choice,
                    nexum::render::TextureStore& textures, nexum::debug::Logger& log)
-    : m_opening(&opening), m_view(&view), m_choice(choice), m_image(textures, log) {}
+    : m_opening(&opening), m_view(&view), m_session(&session), m_choice(choice), m_image(textures, log) {}
 
 void MapPanel::Draw() {
     const AskedMap& asked = m_opening->Asked();
-    m_view->Follow(asked);
+    const bool showsObjects = m_session->ShowsObjects();
+    if (showsObjects && asked.state == AskedMapState::Refused) {
+        m_view->FollowEmpty(asked.opening);
+    } else {
+        m_view->Follow(asked);
+    }
     m_image.Follow(asked, m_view->Layers());
     const std::optional<nexum::render::TextureHandle> texture = m_image.Texture();
-    if (asked.state != AskedMapState::Open || !asked.grid || !texture) {
+    if (!texture) {
         DrawWithoutMap(asked);
+    }
+    if (!m_view->HasMap() || (!texture && !showsObjects)) {
         return;
     }
-    DrawMap(asked, *asked.grid, *texture);
+    if (showsObjects) {
+        m_marks.Follow(m_session->World(), *m_view);
+        DrawNotices();
+    } else {
+        m_marks.Clear();
+    }
+    DrawMap(asked, texture);
 }
 
 void MapPanel::DrawWithoutMap(const AskedMap& asked) const {
@@ -158,7 +198,13 @@ void MapPanel::DrawWithoutMap(const AskedMap& asked) const {
         ImGui::TextUnformatted("Lendo o mapa...");
         break;
     case AskedMapState::Refused:
-        ImGui::TextWrapped("O mapa não abriu: %s", asked.refusal.c_str());
+        if (m_session->ShowsObjects()) {
+            ImGui::TextWrapped("Falta a grade do mapa do personagem (World%u, grade %u): %s",
+                               static_cast<unsigned>(asked.numbers.folder),
+                               static_cast<unsigned>(asked.numbers.grid), asked.refusal.c_str());
+        } else {
+            ImGui::TextWrapped("O mapa não abriu: %s", asked.refusal.c_str());
+        }
         break;
     case AskedMapState::Open:
         ImGui::TextWrapped("A placa de vídeo recusou a imagem do mapa: %s", m_image.Refusal().c_str());
@@ -166,7 +212,22 @@ void MapPanel::DrawWithoutMap(const AskedMap& asked) const {
     }
 }
 
-void MapPanel::TakePointer(std::uint64_t opening, bool letGo) {
+void MapPanel::DrawNotices() const {
+    if (const auto changes = static_cast<std::size_t>(m_session->World().TerrainChanges()); changes > 0) {
+        ImGui::TextWrapped("Nesta sessão, o servidor mudou células %zu %s. O que mudou não está pintado.",
+                           changes, NameOfCount(changes, "vez", "vezes"));
+    }
+    if (const std::size_t outside = m_marks.OutsideTheMap(); outside > 0) {
+        ImGui::TextWrapped("%zu %s fora deste mapa, sem marca.", outside,
+                           NameOfCount(outside, "objeto", "objetos"));
+    }
+    if (const std::size_t past = m_marks.PastTheMost(); past > 0) {
+        ImGui::TextWrapped("O mapa mostra até %zu marcas: %zu %s sem marca.", ObjectMarks::kMost, past,
+                           NameOfCount(past, "objeto ficou", "objetos ficaram"));
+    }
+}
+
+void MapPanel::TakePointer(const AskedMap& asked, bool letGo) {
     const float wheel = ImGui::GetIO().MouseWheel;
     if (ImGui::IsItemHovered() && wheel != 0.0F) {
         m_view->ZoomAround(PointerPlace(), wheel);
@@ -180,17 +241,28 @@ void MapPanel::TakePointer(std::uint64_t opening, bool letGo) {
         const ImVec2 motion = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left);
         ImGui::ResetMouseDragDelta(ImGuiMouseButton_Left);
         m_view->MoveBy(Vec2{motion.x, motion.y});
+        m_session->SetFollowsHero(false);
         m_dragged = true;
     }
     if (letGo && !m_dragged && !LetGoFarFromThePress()) {
-        if (const std::optional<GridCell> cell = m_view->CellAt(PointerPlace())) {
-            m_choice.ChooseCell(opening, *cell);
-        }
+        ChooseAt(asked, PointerPlace());
     }
 }
 
-void MapPanel::DrawMap(const AskedMap& asked, const AttributeGrid& grid,
-                       nexum::render::TextureHandle texture) {
+void MapPanel::ChooseAt(const AskedMap& asked, Vec2 place) {
+    // The mark of the character may come before its object, which is then not there to be chosen.
+    const std::optional<world::ObjectId> object = m_marks.At(place, *m_view);
+    if (object && m_session->World().Find(*object) != nullptr) {
+        m_choice.ChooseObject(*object);
+        return;
+    }
+    const std::optional<GridCell> cell = m_view->CellAt(place);
+    if (cell && asked.grid) {
+        m_choice.ChooseCell(asked.opening, *cell);
+    }
+}
+
+void MapPanel::DrawMap(const AskedMap& asked, std::optional<nexum::render::TextureHandle> texture) {
     const ImVec2 corner = ImGui::GetCursorScreenPos();
     const ImVec2 room = ImGui::GetContentRegionAvail();
     const Vec2 size{std::floor(room.x), std::floor(room.y - ImGui::GetTextLineHeightWithSpacing())};
@@ -200,19 +272,23 @@ void MapPanel::DrawMap(const AskedMap& asked, const AttributeGrid& grid,
     m_view->SetArea(ScreenArea{.corner = Vec2{corner.x, corner.y}, .size = size});
     // It takes the drag, which would move the window of the panel.
     const bool letGo = ImGui::InvisibleButton("map", GuiPlace(size));
-    TakePointer(asked.opening, letGo);
+    TakePointer(asked, letGo);
+    m_session->PlaceView();
     const bool pointed = ImGui::IsItemHovered();
     ImDrawList& list = *ImGui::GetWindowDrawList();
     list.PushClipRect(corner, ImVec2{corner.x + size.x, corner.y + size.y}, true);
-    DrawImage(*m_view, grid, texture, list);
+    if (asked.grid && texture) {
+        DrawImage(*m_view, *asked.grid, *texture, list);
+    }
     if (m_view->ShowsLines()) {
         DrawLines(*m_view, list);
     }
     if (const std::optional<CellOfMap> chosen = m_choice.Cell(asked)) {
         DrawChosenCell(*m_view, chosen->cell, list);
     }
+    DrawMarks(*m_view, m_marks, m_choice.Object(), list);
     list.PopClipRect();
-    DrawCellLine(grid, pointed ? m_view->CellAt(PointerPlace()) : std::nullopt);
+    DrawCellLine(asked.grid, pointed ? m_view->CellAt(PointerPlace()) : std::nullopt);
 }
 
 } // namespace mu::maptool

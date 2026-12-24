@@ -9,6 +9,7 @@ nexum_add_tests(muonline_tests
         ClientCodecTest.cpp
         ClientOptionsTest.cpp
         DialectTest.cpp
+        DirectionsTest.cpp
         ExtendedAppearanceTest.cpp
         ExtendedItemTest.cpp
         FigureLoopsTest.cpp
@@ -56,11 +57,13 @@ if(NEXUM_AUTHORING)
     target_include_directories(muonline_tests PRIVATE "${tool_window_folder}")
     # CA-13 of slice 8: the maps of a cache that the tests write, and the opening of one, read on a worker, the panels
     # of the list and of the layers of color, and the cell that is chosen, with its inspector; CA-12: the colors of the
-    # attributes, the view of a map and the panel that shows it; and CA-14: the inspector of an object and the names of
-    # the objects. The panels are drawn by the GPU and used as the platform would use them.
-    target_sources(muonline_tests PRIVATE CellInspectorTest.cpp LayersPanelTest.cpp MapChoiceTest.cpp MapLayersTest.cpp
-        MapListTest.cpp MapOpeningTest.cpp MapPanelTest.cpp MapsPanelTest.cpp MapViewTest.cpp ObjectInspectorTest.cpp
-        ObjectNamesTest.cpp)
+    # attributes, the view of a map and the panel that shows it; and CA-14: the inspector of an object, the names of the
+    # objects, their marks on the map, the map of the session and the panel of the objects around the character, also
+    # with the reference recording. The panels are drawn by the GPU and used as the platform would use them.
+    target_sources(muonline_tests PRIVATE AroundPanelTest.cpp CellInspectorTest.cpp LayersPanelTest.cpp
+        MapChoiceTest.cpp MapLayersTest.cpp MapListTest.cpp MapMarksTest.cpp MapOpeningTest.cpp MapPanelTest.cpp
+        MapsPanelTest.cpp MapViewTest.cpp ObjectInspectorTest.cpp ObjectMarksTest.cpp ObjectNamesTest.cpp
+        SessionMapTest.cpp)
     target_sources(muonline_tests PRIVATE FigureOpeningTest.cpp ModelListTest.cpp ModelViewerTest.cpp
         ViewerCameraTest.cpp ViewerCaptureTest.cpp ViewerCharacterTest.cpp ViewerCharactersFileTest.cpp
         ViewerFigureInspectorsTest.cpp ViewerFigurePanelsTest.cpp ViewerFigureStatesTest.cpp

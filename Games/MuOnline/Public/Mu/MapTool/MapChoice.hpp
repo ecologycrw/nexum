@@ -56,6 +56,8 @@ public:
 
     // The cell that is chosen, when it is one of the map that is open now.
     [[nodiscard]] std::optional<CellOfMap> Cell(const AskedMap& asked) const noexcept;
+    // The object that is chosen, which may have left the view since the last DropGone.
+    [[nodiscard]] std::optional<world::ObjectId> Object() const noexcept;
 
     // Leaves nothing chosen when what was chosen is gone: a cell of a map that is no longer the open one, or
     // an object that is no longer in view. The tool calls it at every frame, before the panels draw. An

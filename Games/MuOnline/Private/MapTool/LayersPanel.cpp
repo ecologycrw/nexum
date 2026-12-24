@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "GuiShapes.hpp"
 #include "Mu/CountText.hpp"
 #include "Mu/ItemMiddle.hpp"
 #include "Nexum/Authoring/Gui.hpp"
@@ -23,7 +24,7 @@ void DrawColor(Rgba8 color) {
     const float side = ImGui::GetFrameHeight();
     const ImVec2 corner = ImGui::GetCursorScreenPos();
     ImGui::GetWindowDrawList()->AddRectFilled(corner, ImVec2{corner.x + side, corner.y + side},
-                                              IM_COL32(color.r, color.g, color.b, color.a));
+                                              GuiColor(color));
     ImGui::Dummy(ImVec2{side, side});
 }
 

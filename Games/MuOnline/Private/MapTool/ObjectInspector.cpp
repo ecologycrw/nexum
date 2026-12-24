@@ -5,6 +5,7 @@
 
 #include "Mu/Characters/Appearance.hpp"
 #include "Mu/MapTool/MapChoice.hpp"
+#include "Mu/MapTool/ObjectMarks.hpp"
 #include "Mu/MapTool/ObjectNames.hpp"
 #include "Mu/World/WorldEvent.hpp"
 #include "Nexum/Authoring/Gui.hpp"
@@ -153,7 +154,7 @@ void ObjectInspector::Draw(std::uint64_t value) {
         return;
     }
     const world::Hero& hero = m_world->HeroState();
-    const bool isHero = hero.loaded && object->id == hero.id;
+    const bool isHero = IsHero(hero, object->id);
     DrawIdentity(*object, isHero, *m_characters);
     DrawPlace(*object);
     if (object->kind == world::ObjectKind::Player) {

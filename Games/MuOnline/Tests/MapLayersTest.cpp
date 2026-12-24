@@ -1,7 +1,8 @@
 // How the map tool shows the attributes of a cell (CA-12 of slice 8): the color of each one, the order of the
 // colors in a cell with more than one, which is the one of the plan ("A ferramenta do mapa"), the layers that
 // are off, and the names in Portuguese; and, for CA-13, the layer of the cells where only the client walks,
-// over all the others, the ground that is off, and how many cells each layer has.
+// over all the others, the ground that is off, and how many cells each layer has; and, for CA-14, the colors
+// of the marks of the objects, which are none of those of the map.
 #include <doctest/doctest.h>
 
 #include <array>
@@ -89,6 +90,27 @@ TEST_CASE("[0008-CA-12] no two colors of the map look alike, and all of them hid
             CHECK(Difference(colors[one], colors[other]) >= 100);
         }
     }
+}
+
+TEST_CASE(
+    "[0008-CA-14] no color of a mark looks like that of another kind of mark, nor like one of the map") {
+    const std::array<Rgba8, 3> marks{mu::maptool::kHeroMarkColor, mu::maptool::kOtherPlayerMarkColor,
+                                     mu::maptool::kNpcOrMonsterMarkColor};
+    std::vector<Rgba8> others{kGroundColor, mu::maptool::kOnlyClientWalksColor};
+    for (const mu::maptool::AttributeLayer& layer : mu::maptool::kAttributeLayers) {
+        others.push_back(layer.color);
+    }
+    for (std::size_t mark = 0; mark < marks.size(); ++mark) {
+        CAPTURE(mark);
+        CHECK(marks[mark].a == 255);
+        for (std::size_t other = 0; other < others.size(); ++other) {
+            CAPTURE(other);
+            CHECK(Difference(marks[mark], others[other]) >= 100);
+        }
+        others.push_back(marks[mark]);
+    }
+    // The ring and the edge are as far from each other as two colors may be.
+    CHECK(Difference(mu::maptool::kMarkRingColor, mu::maptool::kMarkEdgeColor) == 3 * 255);
 }
 
 TEST_CASE("[0008-CA-12] the names of every attribute of a cell, in full, the one of its color first") {

@@ -153,8 +153,10 @@ TEST_CASE("[0008-CA-14] the choice of an object stays while it is in view, whate
     }
     Tool tool;
     tool.Apply({world_events::Monster(world_events::kMonster, 14, {135, 124})});
+    CHECK_FALSE(tool.choice.Object().has_value());
     tool.choice.ChooseObject(world_events::kMonster);
     CHECK(tool.StillChosen());
+    CHECK(tool.choice.Object() == world_events::kMonster);
     CHECK_FALSE(tool.choice.Cell(OpenMap(256, 256, 1, {.x = 135, .y = 124})).has_value());
     tool.Apply({world::ObjectStartedWalking{
         .id = world_events::kMonster, .source = {135, 124}, .target = {137, 125}}});
@@ -172,4 +174,8 @@ TEST_CASE("[0008-CA-14] the choice of an object stays while it is in view, whate
     // The choice of another tool is not of the map tool, and stays.
     tool.shell.Choice().Choose(tool.otherKind, mu::maptool::ValueOfObject(world::ObjectId{0x0033}));
     CHECK(tool.StillChosen());
+    CHECK_FALSE(tool.choice.Object().has_value());
+    // Nor is a cell an object, though its value would name one.
+    tool.choice.ChooseCell(1, GridCell{.x = 0x21, .y = 0});
+    CHECK_FALSE(tool.choice.Object().has_value());
 }

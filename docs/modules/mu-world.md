@@ -6,7 +6,7 @@
 
 Os eventos neutros do mundo e o que o cliente sabe do mundo, montado só com eles: o herói, os objetos na visão, o inventário e as mudanças do terreno. Os eventos são o contrato estável entre o protocolo e os sistemas do jogo. A visão não conhece pacote nem rede, e nunca adivinha: um evento é a verdade (INV-01).
 
-Desde a fatia 8, também o que os atributos das células de um mapa significam no MU, as duas regras de andar (a do cliente e a do servidor) e o número da pasta de cada mapa.
+Desde a fatia 8, também o que os atributos das células de um mapa significam no MU, as duas regras de andar (a do cliente e a do servidor), o número da pasta de cada mapa e as oito direções.
 
 ## Onde fica
 
@@ -24,6 +24,7 @@ Cabeçalhos públicos em `Games/MuOnline/Public/Mu/World/`.
 - **Os atributos de uma célula** (`MapAttributes.hpp`): os oito bits, com o nome de cada um. O arquivo de um mapa só traz os de `0x01` a `0x40`.
 - **As duas regras de andar** (`kClientWalkRule` e `kServerWalkRule`, no mesmo cabeçalho): dados para a grade do kit ([Kit: Grid](kit-grid.md)), que compara e conta. As duas bloqueiam a partir do valor 2. O servidor olha o valor inteiro, então só aceita 0 e 1. O cliente ignora a ação, a altura especial, a câmera alta e a marca de personagem gravada no arquivo, que ele apaga a cada quadro. Toda célula que o servidor aceita, o cliente também aceita; o contrário não vale, e nessas o servidor recusaria o passo: o `OnlyClientWalks` diz se um valor é assim.
 - **A pasta de um mapa** (`MapFolderOf`, em `MapFolders.hpp`): do número do mapa no servidor para o N da pasta `World{N}`: o mapa + 1, menos nos mapas que dividem a pasta de outro. Os números das grades de atributos no cache saem dela ([MU: Assets](mu-assets.md)).
+- **As direções** (`Directions.hpp`): para que célula vizinha vai cada um dos oito números, de 0 a 7. O mesmo número diz um passo do andar e para onde um objeto está virado. O `StepOf` não dá nada para um número de fora da tabela. Hoje, só a ferramenta do mapa a usa ([MU: MapTool](mu-maptool.md)); o andar da fatia 9 usa a mesma.
 
 ## Como usar
 
@@ -35,24 +36,25 @@ Para saber se dá para andar numa célula, passe uma das regras à grade do kit:
 
 Os eventos seguem a IV.14.4 da spec de referência. O que cada evento carrega vem dos pacotes descritos na spec de protocolo, §6.11, §6.12 e §8, pela [tradução](mu-translate.md). O herói se vê sempre com o id `0x0200` (§6.5).
 
-Os atributos, as regras e as pastas vêm da central (base `c405ae907` do cliente e `b53c704c6` do servidor), como no [plano da fatia 8](../../specs/0008-mapa-em-2d/plan.md#fontes-da-central-usadas):
+Os atributos, as regras, as pastas e as direções vêm da central (base `c405ae907` do cliente e `b53c704c6` do servidor), como no [plano da fatia 8](../../specs/0008-mapa-em-2d/plan.md#fontes-da-central-usadas):
 
 | Comportamento | Fonte na central |
 |---|---|
 | Os bits e o nome de cada um, e a marca de personagem apagada a cada quadro | `docs/specs/formatos/atributos-de-terreno-att.md` ("Estrutura") |
 | Como cada lado decide se dá para andar | a mesma spec (seção 5) e `docs/specs/protocolo/protocolo-106-3-m2.md` (§8.2, "O que o servidor confere" e a linha "Bloqueio") |
 | A pasta de cada mapa | `docs/specs/formatos/heightmap-ozb.md` ("Visão geral", "A pasta de cada mapa") |
+| A tabela das direções | `docs/specs/protocolo/protocolo-106-3-m2.md` (§8.1) |
 
 ## Invariantes relevantes
 
 - **INV-01:** a visão só aplica o que o servidor disse.
-- **INV-03:** o significado dos bits, as duas regras e as pastas ficam aqui. O kit só recebe dois números por regra.
+- **INV-03:** o significado dos bits, as duas regras, as pastas e as direções ficam aqui. O kit só recebe dois números por regra.
 - **INV-09:** os eventos são aplicados um a um, na ordem de chegada, dentro do tick.
 - **INV-13:** aplicar um evento não pede memória, enquanto o espaço reservado durar.
 
 ## Testes
 
-Em `Games/MuOnline/Tests/WorldViewTest.cpp` (`muonline_tests`), só com eventos (os do `WorldEvents.hpp`, que os testes da ferramenta do mapa também usam), sem rede: a entrada e a saída da visão, o andar, a correção, os stats, o inventário, o terreno, o id desconhecido e a fila de eventos, com a época de cada um. Em `MapAttributesTest.cpp`, cada bit, as duas regras nos valores da tabela do plano da fatia 8 e nos 256 valores possíveis, e os valores da tabela em que só o cliente anda; em `MapFoldersTest.cpp`, cada mapa que divide uma pasta e os vizinhos deles.
+Em `Games/MuOnline/Tests/WorldViewTest.cpp` (`muonline_tests`), só com eventos (os do `WorldEvents.hpp`, que os testes da ferramenta do mapa também usam), sem rede: a entrada e a saída da visão, o andar, a correção, os stats, o inventário, o terreno, o id desconhecido e a fila de eventos, com a época de cada um. Em `MapAttributesTest.cpp`, cada bit, as duas regras nos valores da tabela do plano da fatia 8 e nos 256 valores possíveis, e os valores da tabela em que só o cliente anda; em `MapFoldersTest.cpp`, cada mapa que divide uma pasta e os vizinhos deles; em `DirectionsTest.cpp`, cada direção da tabela, os números que não são uma e quatro caminhos da central, de célula em célula.
 
 ## Itens provisórios
 

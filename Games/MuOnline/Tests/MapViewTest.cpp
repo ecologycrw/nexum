@@ -282,3 +282,33 @@ TEST_CASE("[0008-CA-12] another opening is shown whole, the same one stays as it
     view.Follow(OpenMap(250, 250, 1));
     CHECK(view.PixelsPerCell() == doctest::Approx(2.0F));
 }
+
+TEST_CASE("[0008-CA-14] the place of a map without a grid has every cell that the server may say, and a map "
+          "that opens later takes it") {
+    MapView view;
+    CHECK_FALSE(view.HasCell(GridCell{.x = 0, .y = 0}));
+    view.FollowEmpty(3);
+    view.SetArea(kArea);
+    CHECK(view.HasMap());
+    for (const GridCell cell : {GridCell{.x = 0, .y = 0}, GridCell{.x = 255, .y = 0},
+                                GridCell{.x = 0, .y = 255}, GridCell{.x = 255, .y = 255}}) {
+        CHECK(view.HasCell(cell));
+    }
+    for (const GridCell cell : {GridCell{.x = 256, .y = 0}, GridCell{.x = 0, .y = 256},
+                                GridCell{.x = -1, .y = 0}, GridCell{.x = 0, .y = -1}}) {
+        CHECK_FALSE(view.HasCell(cell));
+    }
+    // Whole at first, and then as somebody left it, for the same opening.
+    CHECK(view.PixelsPerCell() == doctest::Approx(500.0F / 256.0F));
+    view.SetPixelsPerCell(8.0F);
+    view.FollowEmpty(3);
+    CHECK(view.PixelsPerCell() == 8.0F);
+
+    view.Follow(OpenMap(3, 2, 4));
+    CHECK(view.HasCell(GridCell{.x = 2, .y = 1}));
+    CHECK_FALSE(view.HasCell(GridCell{.x = 3, .y = 1}));
+    CHECK_FALSE(view.HasCell(GridCell{.x = 2, .y = 2}));
+    view.Follow(AskedMap{});
+    CHECK_FALSE(view.HasMap());
+    CHECK_FALSE(view.HasCell(GridCell{.x = 0, .y = 0}));
+}

@@ -1,9 +1,10 @@
 // INV-13: the panel that shows a map (Mu/MapTool/MapPanel.hpp) asks for no memory in a frame in which neither
 // the map nor the layers changed, still or with the wheel, a drag, a click and the pointer over the cells,
 // with the Inspector of the cell that is chosen or of an object of each kind (CellInspector.hpp and
-// ObjectInspector.hpp), and with the panels of the list of the maps and of the layers beside it
-// (MapsPanel.hpp and LayersPanel.hpp), also in use. It serves CA-16 of slice 8, whose own test measures the
-// whole map tool, with a replay.
+// ObjectInspector.hpp), with the panels of the list of the maps and of the layers beside it (MapsPanel.hpp
+// and LayersPanel.hpp), and with the marks of the objects of a session and their panel (ObjectMarks.hpp and
+// AroundPanel.hpp), also in use. It serves CA-16 of slice 8, whose own test measures the whole map tool, with
+// a replay.
 #include <doctest/doctest.h>
 
 #include <array>
@@ -94,6 +95,42 @@ void LookAtTheObjects(MapShell& tool) {
     }
 }
 
+// More objects than the panel has lines for, some of them on their way, and one outside the map.
+void PutTheCrowd(MapShell& tool) {
+    constexpr int kCrowd = 200;
+    for (int index = 0; index < kCrowd; ++index) {
+        const mu::world::ObjectId id{static_cast<std::uint16_t>(0x1000 + index)};
+        const mu::world::Cell cell{static_cast<std::uint8_t>(130 + (index % 30)),
+                                   static_cast<std::uint8_t>(110 + (index / 30))};
+        mu::world::ObjectEntered object = index % 4 == 0
+                                              ? world_events::Player(id, "another", cell)
+                                              : world_events::Monster(id, index % 2 == 0 ? 14 : 257, cell);
+        object.target.x = static_cast<std::uint8_t>(cell.x + (index % 3));
+        object.rotation = static_cast<std::uint8_t>(index % 9);
+        tool.Apply({object});
+    }
+    tool.Apply({mu::world::TerrainChanged{.start = {1, 1}, .end = {2, 2}, .attributes = 4}});
+}
+
+// Eighteen frames of the panel of the objects and of their marks: the list to its end and back to its start,
+// a click on the line of an object, which goes to the middle of the map, one on its mark there, and one on
+// the key that follows the character again.
+void UseTheSession(MapShell& tool) {
+    constexpr mu::world::ObjectId kChosen{0x0201};
+    const std::optional<Vec2> line = tool.around->LineMiddle(kChosen);
+    REQUIRE(line.has_value());
+    tool.TurnWheel(*line, -1000.0F);
+    tool.TurnWheel(*line, 1000.0F);
+    tool.Click(*line);
+    tool.Frame();
+    tool.Click(tool.view.MiddleOf({.x = 142, .y = 121}));
+    tool.Frames(2);
+    const std::optional<Vec2> key = tool.around->FollowKeyMiddle();
+    REQUIRE(key.has_value());
+    tool.Click(*key);
+    tool.Frames(2);
+}
+
 [[nodiscard]] map_test_cache::CacheFile LargeMap() {
     std::vector<std::uint8_t> cells(std::size_t{256} * 256);
     for (std::size_t cell = 0; cell < cells.size(); ++cell) {
@@ -128,7 +165,11 @@ TEST_CASE("after their first frames, the panel of the map and the Inspector of a
           "for no memory in 1800 frames") {
     MapShell tool({LargeMap()});
     PutTheObjects(tool);
-    tool.Open(kMap);
+    tool.WaitForTheSession();
+    // The whole map, as one of the list opens, where the clicks fall on a cell far from the marks, which have
+    // a test of their own.
+    tool.session.SetFollowsHero(false);
+    tool.view.SetPixelsPerCell(0.0F);
     CheckAsksForNoMemory([&tool] {
         UseTheMap(tool, Vec2{300.0F, 200.0F});
         LookAtTheObjects(tool);
@@ -160,4 +201,19 @@ TEST_CASE("after their first frames, the panels of the map, of the list and of t
     CHECK(tool.opening.Asked().state == mu::maptool::AskedMapState::Open);
     CHECK(tool.opening.Asked().opening == opening);
     CHECK(tool.view.Layers() == mu::maptool::LayersOn{});
+}
+
+TEST_CASE("after their first frames, the marks of the objects of a session and their panel ask for no memory "
+          "in 1800 frames") {
+    map_shell::ServerOfTest server;
+    MapShell tool({LargeMap()}, {.server = &server});
+    PutTheObjects(tool);
+    PutTheCrowd(tool);
+    tool.WaitForTheSession();
+    REQUIRE(tool.opening.Asked().state == mu::maptool::AskedMapState::Open);
+    CheckAsksForNoMemory([&tool] { UseTheSession(tool); });
+    // The clicks chose the object, and the view follows the character again.
+    CHECK(tool.choice->Object() == mu::world::ObjectId{0x0201});
+    CHECK(tool.session.FollowsHero());
+    CHECK(tool.around->LinesDrawn() < tool.world.Objects().size());
 }

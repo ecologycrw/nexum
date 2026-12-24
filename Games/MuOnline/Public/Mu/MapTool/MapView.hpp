@@ -10,7 +10,7 @@
 // A place of the screen is in pixels of the target, which grow down. With a whole number of pixels for each
 // cell, the corner of the map is at a whole pixel, so the edges of the cells never cut one. The view supposes
 // nothing about the size of the map: a side has from 1 to 4,096 cells (INV-12), and a map without cells is no
-// map.
+// map. Only the place of a map without a grid (FollowEmpty) has a size of its own.
 
 #include <cstdint>
 #include <optional>
@@ -45,12 +45,21 @@ public:
     static constexpr float kPixelsPerCellOfLines = 8.0F;
     // How much nearer one step of the wheel goes.
     static constexpr float kZoomPerStep = 1.25F;
+    // The side of the place without a grid: as many cells as the byte of a cell of the server numbers
+    // (world::Cell).
+    static constexpr std::int32_t kEmptySide = 256;
 
     // Shows the map that was asked for last (MapOpening::Asked): whole, when it is another opening than the
     // one shown, and as it was, when it is the same. A map that is not open is no map, and so nothing of the
     // one before stays.
     void Follow(const AskedMap& asked) noexcept;
+    // Shows the empty place of a map whose grid did not open, with this opening (AskedMap::opening): whole,
+    // when it is another opening than the one shown. It has kEmptySide cells to each side, so every cell that
+    // the server may say has a place in it.
+    void FollowEmpty(std::uint64_t opening) noexcept;
     [[nodiscard]] bool HasMap() const noexcept { return m_columns > 0 && m_rows > 0; }
+    // Whether the map has this cell.
+    [[nodiscard]] bool HasCell(nexum::gridrpg::GridCell cell) const noexcept;
 
     // Where the map is drawn, which the panel gives at every frame. A map that was whole in the middle of the
     // area before is whole in the new one, and so is one that would be farther than the farthest view of it.
@@ -87,6 +96,7 @@ public:
     void SetLayers(LayersOn layers) noexcept { m_layers = layers; }
 
 private:
+    void Show(std::uint64_t opening, std::int32_t columns, std::int32_t rows) noexcept;
     [[nodiscard]] float FarthestPixelsPerCell() const noexcept;
     [[nodiscard]] nexum::core::Vec2 MiddleOfArea() const noexcept;
     // Where the corner of the map is, the point (0, 0): at a whole pixel when a cell has a whole number of
