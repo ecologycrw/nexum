@@ -70,6 +70,30 @@ IndexFile(const std::vector<std::pair<nexum::assets::CacheResultKind, std::strin
     return CacheFile{.name = PathOf(map), .bytes = std::move(*bytes)};
 }
 
+// The map of the tests of the memory of the frames, with as many cells as the server can say and each of the
+// 128 values that a file may have.
+inline constexpr mu::assets::AttributeGridNumbers kLargeMap{.folder = 1, .grid = 1};
+
+[[nodiscard]] inline CacheFile LargeMap() {
+    std::vector<std::uint8_t> cells(std::size_t{256} * 256);
+    for (std::size_t cell = 0; cell < cells.size(); ++cell) {
+        cells[cell] = static_cast<std::uint8_t>(cell % 128);
+    }
+    return GridFile(kLargeMap, 256, 256, std::move(cells));
+}
+
+// The index of as many maps as the knowledge center measured in a client, the large one first, so the list
+// does not fit in its panel.
+[[nodiscard]] inline CacheFile IndexOfManyMaps() {
+    constexpr std::uint32_t kMaps = 60;
+    std::vector<std::pair<nexum::assets::CacheResultKind, std::string>> maps;
+    for (std::uint32_t number = 1; number <= kMaps; ++number) {
+        maps.emplace_back(nexum::assets::CacheResultKind::CellField,
+                          PathOf({.folder = number, .grid = number}));
+    }
+    return IndexFile(maps);
+}
+
 // A cache open in the map tool, with its log and its workers.
 struct OpenCache {
     nexum::test_support::MemoryLogSink sink;

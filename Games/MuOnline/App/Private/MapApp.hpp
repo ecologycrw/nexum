@@ -8,6 +8,7 @@
 // the objects around it; without them, the panels get a view of the world that stays empty.
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 
 #include "ClientSession.hpp"
@@ -21,7 +22,7 @@
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Jobs/JobSystem.hpp"
 #include "Nexum/Platform/Application.hpp"
-#include "Nexum/Platform/Window.hpp"
+#include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/SceneList.hpp"
 #include "Nexum/Render/WindowTarget.hpp"
 #include "Nexum/Time/MonotonicClock.hpp"
@@ -68,13 +69,27 @@ public:
     // writing that fails only writes a warning, and the exit code stays.
     ~MapApp() override;
 
+    // A frame at the time of the clock of the program, drawn into the window.
     [[nodiscard]] nexum::platform::AppStatus Iterate() override;
     [[nodiscard]] nexum::platform::AppStatus OnEvent(const nexum::platform::Event& event) override;
 
-    // The panels and the window, for the tests, which read what the panels show and send events to the
-    // window.
+    // Draws a scene with the tools over it, and says what happened to the frame, as ToolWindow::Draw does.
+    using FrameDrawing = std::function<nexum::core::Result<nexum::render::FrameOutcome>(
+        const nexum::render::SceneList& scene, const nexum::render::OverlayList& tools)>;
+
+    // The whole frame of Iterate, with its time given: at `now`, `frameTime` after the one before. The test
+    // of the memory of the frames (INV-13) runs the frames of the program with it, at the times that it
+    // chooses, and with `draw` in place of the drawing into the window: with the two frames that a window
+    // leaves waiting for the GPU, what SDL asks for depends on the speed of the GPU
+    // (Nexum/Render/OffscreenTarget.hpp).
+    [[nodiscard]] nexum::platform::AppStatus Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime);
+    [[nodiscard]] nexum::platform::AppStatus Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime,
+                                                   const FrameDrawing& draw);
+
+    // The panels and the window, for the tests, which read what the panels show, send events to the window
+    // and draw with its stores.
     [[nodiscard]] maptool::MapTools& Tools() noexcept { return *m_tools; }
-    [[nodiscard]] nexum::platform::WindowId Window() noexcept { return m_window.PlatformWindow().Id(); }
+    [[nodiscard]] ToolWindow& Window() noexcept { return m_window; }
 
 private:
     // Reads the data of the characters, then starts the workers, the tools, which point to the parts of the
@@ -85,8 +100,8 @@ private:
     void RunNetwork(nexum::time::Seconds now);
     // The ticks of the frame, each of which applies the events that came to the view of the world.
     void RunTicks(nexum::time::Seconds now, nexum::time::Seconds frameTime);
-    // Draws the tools into the window, and writes to the log the first frame that shows each map opened.
-    [[nodiscard]] nexum::core::Result<nexum::render::FrameOutcome> Draw();
+    // Draws the tools with `draw`, and writes to the log the first frame that shows each map opened.
+    [[nodiscard]] nexum::core::Result<nexum::render::FrameOutcome> Draw(const FrameDrawing& draw);
     // Ends the session when it is over, and gives what the program does: it ends with the session when the
     // command line said when to end, and stays open when it did not.
     [[nodiscard]] nexum::platform::AppStatus CheckSession(nexum::time::Seconds now);

@@ -55,7 +55,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `other_game`, `other_game_tests` | uma regra de andar diferente sobre a mesma grade |
 | `MuOnline` | `Mu/Assets` (o nome da grade no cache, nos dois sentidos desde a T16), `Mu/World` (os atributos, as regras e, na T18, onde só o cliente anda em `MapAttributes.hpp` e a pasta de cada mapa em `MapFolders.hpp`, com o `MapFolders.cpp`, e, na T20, a tabela das direções em `Directions.hpp`) e, só no build de desenvolvimento, a área nova `Mu/MapTool` e, na raiz do módulo, sem usar nenhuma área, o ajudante dos textos "um / vários" (`Mu/CountText.hpp`, T15) e o que diz aos testes onde clicar (`Mu/ItemMiddle.hpp`, que saiu do `Mu/Viewer` na T17) |
 | `MuClient` | a opção `--map`, o `MapApp`, a janela das ferramentas numa peça só (`App/Private/ToolWindow.hpp`, T15), os arquivos que elas leem, o cache e o `characters.json`, também numa peça só (`App/Private/ToolFiles.hpp`, T21), a sessão que a tela da fundação e o mapa dividem (`App/Private/ClientSession.hpp`, T22), e a captura da cena de prova |
-| `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova; os dois compilam também as fontes da janela das ferramentas, que são do `MuClient`, para testá-la sozinha (T15), e o primeiro, também as do `MapApp` e dos arquivos das ferramentas (T21) e as da sessão e da gravação (T22); o da memória mede também os quadros do painel Mapa sozinho (T17), com os painéis Mapas e Camadas (T18), com o Inspetor de uma célula e de um objeto (T19) e com as marcas e o painel Em volta (T20), antes da ferramenta inteira da T23 |
+| `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova; os dois compilam também as fontes da janela das ferramentas, que são do `MuClient`, para testá-la sozinha (T15), e o primeiro, também as do `MapApp` e dos arquivos das ferramentas (T21) e as da sessão e da gravação (T22); o da memória mede também os quadros do painel Mapa sozinho (T17), com os painéis Mapas e Camadas (T18), com o Inspetor de uma célula e de um objeto (T19) e com as marcas e o painel Em volta (T20), antes da ferramenta inteira, com o `MapApp`, a sessão e os arquivos das ferramentas (T23) |
 | `muonline_map_test_cache` (novo, T21) | grava o cache de teste com mapas, para os testes do programa com o `--map`; divide a gravação com o `muonline_viewer_test_cache` |
 | `muimport_formats` | os ajudantes comuns (o `Private/Formats/ByteAt.hpp` e, na T02, o `Public/MuImport/Text/MessageText.hpp`, que os três alvos usam) e a área nova `Formats/Attributes` |
 | `muimport_output` | o aviso das normais aproximadas passa a usar o `Counted` comum (T02) |
@@ -392,7 +392,7 @@ A hora de fuzzing do CA-18 roda os alvos das quatro primeiras linhas. Se uma lei
 | CA-13 | `muonline_tests` (a lista, as camadas, o Inspetor e cada cache com problema) | o que os painéis desenharam |
 | CA-14 | `muonline_tests` (a gravação de referência e eventos escritos no teste) | o lugar das marcas e o texto dos painéis |
 | CA-15 | `muonline_tests` (as opções e cada recusa), `muclient_map_tool_opens_a_map` e `muclient_map_tool_replays_the_reference_recording`, com o programa inteiro | o log e o código de saída |
-| CA-16 | `muonline_frame_allocation_tests`, nas duas rodadas do Windows, com a sabotagem | a memória contada |
+| CA-16 | `muonline_frame_allocation_tests`, nas duas rodadas do Windows, com a sabotagem; o que ficou fora da conta está logo abaixo (T23) | a memória contada |
 | CA-17 | `visual_proof_0008_map_tool` | a imagem capturada, comparada com a aprovada |
 | CA-18 | as sementes do `muimport_att` e do `nexum_assets_cell_field`, nos 3 sistemas, os 60 segundos na CI e a rodada do fluxo `fuzz-hour`, com o link no report | o resultado dos testes e os jobs da rodada |
 | CA-19 | `muimport_real_data_tests`, com a sua pasta, numa rodada à parte | as contagens conferidas |
@@ -400,6 +400,13 @@ A hora de fuzzing do CA-18 roda os alvos das quatro primeiras linhas. Se uma lei
 | CA-21 | verificação manual no fechamento | os documentos |
 
 A etiqueta `[0008-CA-xx]` vai só nos programas e nos arquivos da coluna "Como é provado" (P-0050).
+
+**O quadro medido no CA-16 (T23)** é o do `MapApp` de verdade, na ordem do `Iterate`: os eventos da pessoa, as ferramentas, a rede e os relógios do replay, as leituras, os ticks e o desenho. O teste troca duas coisas, pelo `MapApp::Frame`:
+
+- **o tempo,** que é o do teste e não o do relógio, para nada depender da velocidade do computador;
+- **o desenho,** que vai para um alvo sem janela da mesma placa. Com a janela, o SDL deixa dois quadros na fila e às vezes precisa de uma terceira lista de comandos, que no Metal pede memória depois do aquecimento: o teste falharia só às vezes ([Render](../../docs/modules/render.md#conceitos)).
+
+Ficou de fora só o que essa troca tira: a leitura do relógio e o envio do quadro à janela (`ToolWindow::Draw`). Medido uma vez neste computador, com a janela de verdade, no Vulkan e no Direct3D 12, ele também não pediu memória em 1.000 quadros. Abrir um mapa, trocar de mapa e ter mais objetos na visão do que antes não são quadros comuns, e a [página do módulo](../../docs/modules/mu-maptool.md#conceitos) diz tudo o que pode pedir memória.
 
 ## Diagramas
 

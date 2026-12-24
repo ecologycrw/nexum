@@ -89,10 +89,19 @@ core::Result<void> MapApp::Start(const ClientOptions& options) {
     return {};
 }
 
-// The order of the frame of docs/ARCHITECTURE.md.
 AppStatus MapApp::Iterate() {
     const nexum::time::Seconds frameTime = m_clock.Lap();
-    const nexum::time::Seconds now = m_clock.Elapsed();
+    return Frame(m_clock.Elapsed(), frameTime);
+}
+
+AppStatus MapApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime) {
+    return Frame(now, frameTime, [this](const render::SceneList& scene, const render::OverlayList& tools) {
+        return m_window.Draw(scene, tools);
+    });
+}
+
+// The order of the frame of docs/ARCHITECTURE.md.
+AppStatus MapApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime, const FrameDrawing& draw) {
     // 1. Input: the events reached the tools before the frame, through OnEvent, and the panels may ask for
     // another map, which a worker reads.
     m_window.FollowTools(m_tools->Frame(m_window.Size(), frameTime), m_tools->Shell());
@@ -103,7 +112,7 @@ AppStatus MapApp::Iterate() {
     // 5. Fixed ticks, with the events of the session.
     RunTicks(now, frameTime);
     // 6. Drawing: only reads.
-    const core::Result<bool> seen = m_window.ShowFrame([this] { return Draw(); });
+    const core::Result<bool> seen = m_window.ShowFrame([this, &draw] { return Draw(draw); });
     if (!seen) {
         m_log->Error(kRender, seen.error().message);
         return End(AppStatus::Failure);
@@ -136,8 +145,8 @@ void MapApp::RunTicks(nexum::time::Seconds now, nexum::time::Seconds frameTime) 
     }
 }
 
-core::Result<render::FrameOutcome> MapApp::Draw() {
-    auto shown = m_window.Draw(m_scene, m_tools->Overlay());
+core::Result<render::FrameOutcome> MapApp::Draw(const FrameDrawing& draw) {
+    auto shown = draw(m_scene, m_tools->Overlay());
     const maptool::AskedMap* const map = m_tools->ShownMap();
     if (shown && *shown == render::FrameOutcome::Shown && map != nullptr && map->opening != m_openingInLog) {
         m_openingInLog = map->opening;

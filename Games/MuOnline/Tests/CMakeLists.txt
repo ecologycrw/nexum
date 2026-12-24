@@ -127,12 +127,15 @@ nexum_add_direct3d12_run(muonline_frame_allocation_tests)
 # (ViewerShell.hpp); and CA-12 of slice 6: nor with the data of the characters, the six panels and a character or a
 # monster of the cache of the tests of the viewer (ViewerTestCache.hpp). The viewer is only in the development build.
 # INV-13, since slice 8: nor does what the window of the authoring tools does at every frame around the drawing, nor
-# the panels of the map tool.
+# the panels of the map tool; and CA-16 of slice 8: nor does the whole frame of MuClient with the map tool, with a
+# replay running in it.
 if(NEXUM_AUTHORING)
-    target_sources(muonline_frame_allocation_tests PRIVATE MapPanelFrameAllocationTest.cpp
-        ToolWindowFrameAllocationTest.cpp ViewerFrameAllocationTest.cpp ${tool_window_sources})
+    target_sources(muonline_frame_allocation_tests PRIVATE MapAppFrameAllocationTest.cpp
+        MapPanelFrameAllocationTest.cpp ToolWindowFrameAllocationTest.cpp ViewerFrameAllocationTest.cpp
+        ${map_app_sources} ${tool_window_sources})
     target_include_directories(muonline_frame_allocation_tests PRIVATE "${tool_window_folder}")
-    target_link_libraries(muonline_frame_allocation_tests PRIVATE nexum_test_log)
+    target_compile_definitions(muonline_frame_allocation_tests PRIVATE NEXUM_AUTHORING_ENABLED=1)
+    target_link_libraries(muonline_frame_allocation_tests PRIVATE nexum_test_log nexum_test_paths)
 endif()
 
 # A fuzz target for each reader of outside data: the frames, the encryption, the item, the appearance and the

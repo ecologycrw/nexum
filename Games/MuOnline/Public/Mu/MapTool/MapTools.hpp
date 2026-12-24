@@ -9,6 +9,7 @@
 #include <cstdint>
 
 #include "Mu/Characters/CharactersData.hpp"
+#include "Mu/MapTool/AroundPanel.hpp"
 #include "Mu/MapTool/MapChoice.hpp"
 #include "Mu/MapTool/MapList.hpp"
 #include "Mu/MapTool/MapOpening.hpp"
@@ -86,9 +87,11 @@ public:
 
     // The shell, for the window that shows the tools: its arrangement and its fields of text.
     [[nodiscard]] nexum::authoring::ToolShell& Shell() noexcept { return m_shell; }
-    // The list of the maps, its panel and the map asked for, for the tests.
+    // The list of the maps, its panel, the one of the objects of the session and the map asked for, for the
+    // tests.
     [[nodiscard]] const MapList& List() const noexcept { return m_list; }
     [[nodiscard]] const MapsPanel& Maps() const noexcept { return *m_maps; }
+    [[nodiscard]] const AroundPanel& Around() const noexcept { return *m_around; }
     [[nodiscard]] const MapOpening& Opening() const noexcept { return m_opening; }
 
 private:
@@ -107,6 +110,7 @@ private:
     // The shell owns the panels.
     const MapPanel* m_map = nullptr;
     const MapsPanel* m_maps = nullptr;
+    const AroundPanel* m_around = nullptr;
     nexum::render::OverlayList m_overlay;
     // Whether the last frame filled the overlay.
     bool m_framed = false;

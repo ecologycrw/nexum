@@ -30,10 +30,18 @@
 #include "Nexum/Render/TextureStore.hpp"
 #include "Nexum/TestSupport/ExpectedGpuBackend.hpp"
 #include "Nexum/Time/Seconds.hpp"
+
+#include "MeasuredFrames.hpp"
 #include "SessionMessages.hpp"
 
 using frame_allocations::AllocationCounter;
 using frame_allocations::AllocationTally;
+using measured_frames::CountingLogSink;
+using measured_frames::kFrameTimes;
+using measured_frames::kMeasuredFrames;
+using measured_frames::MakeRecorder;
+using measured_frames::ReadBack;
+using measured_frames::TestOptions;
 using mu::foundation::FoundationScreen;
 using mu::online::ServerState;
 using mu::recording::EndReason;
@@ -47,12 +55,6 @@ using session_messages::Bytes;
 namespace {
 
 constexpr int kWarmUpFrames = 3;
-constexpr int kMeasuredFrames = 1000;
-
-// Frame times in seconds, repeated in this order: frames with no tick, with one tick and with several, and
-// one of 250 ms whose time above 5 ticks is dropped. 1000 frames are about 60 seconds, with a report of the
-// tick loop in the log every 5 seconds.
-constexpr std::array<double, 8> kFrameTimes{0.016, 0.017, 0.033, 0.008, 0.041, 0.1, 0.25, 0.0167};
 
 // C++ lets the compiler remove a request for memory whose memory is never used, and Clang does it in the
 // optimized builds. Writing the address to a volatile object uses it, so the requests the test makes on
@@ -62,17 +64,6 @@ const void* volatile gKeptAddress = nullptr;
 void KeepAddress(const void* address) noexcept {
     gKeptAddress = address;
 }
-
-// A log output that keeps nothing but the number of messages, so that writing to the log asks for no memory.
-class CountingLogSink final : public nexum::debug::LogSink {
-public:
-    void Write(const nexum::debug::LogRecord& /*record*/) noexcept override { ++m_messages; }
-
-    [[nodiscard]] std::uint64_t Messages() const noexcept { return m_messages; }
-
-private:
-    std::uint64_t m_messages = 0;
-};
 
 // What the test needs, in the order the engine requires: video first, then the device and its store. The
 // tests of the screen (FoundationScreenTest.cpp) have the first copy of this; this is the second.
@@ -211,28 +202,6 @@ private:
     std::uint64_t m_delivered = 0;
     std::uint64_t m_sent = 0;
 };
-
-[[nodiscard]] mu::session::SessionOptions TestOptions() {
-    mu::session::SessionOptions options;
-    options.account = "test0";
-    options.password = "test0";
-    return options;
-}
-
-// The recorder of the MuClient, with its room of 16 MiB, reserved here, before the frames.
-[[nodiscard]] Recorder MakeRecorder(nexum::debug::Logger& log) {
-    auto made =
-        Recorder::Create({.nexumVersion = "0.3.0", .dialectVersion = "20404", .server = "OpenMU 0.10.1"},
-                         mu::recording::kRecorderRoom, log);
-    REQUIRE_MESSAGE(made.has_value(), (made ? "" : made.error().message));
-    return std::move(*made);
-}
-
-[[nodiscard]] Recording ReadBack(std::span<const std::byte> bytes) {
-    auto read = mu::recording::ParseRecording(std::vector<std::byte>(bytes.begin(), bytes.end()));
-    REQUIRE_MESSAGE(read.has_value(), (read ? "" : read.error().message));
-    return std::move(*read);
-}
 
 // A session recorded before the frames are measured, from the transport above: a frame every 40 ms with its
 // tick, so that each frame of the recording brings the messages of the world and ends with the tick that

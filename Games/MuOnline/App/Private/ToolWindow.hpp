@@ -77,6 +77,8 @@ public:
     Open(const ClientOptions& options, const ToolWindowOptions& choices, nexum::debug::Logger& log);
 
     [[nodiscard]] nexum::platform::Window& PlatformWindow() noexcept { return m_parts.window; }
+    // The GPU of the window and of its stores.
+    [[nodiscard]] nexum::render::GpuDevice& Device() noexcept { return m_parts.device; }
     [[nodiscard]] nexum::render::MeshStore& Meshes() noexcept { return m_parts.meshes; }
     [[nodiscard]] nexum::render::TextureStore& Textures() noexcept { return m_parts.textures; }
     // The size in pixels of the drawing area, as the last WindowResized event gave it.

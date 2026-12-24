@@ -17,13 +17,11 @@
 #include <vector>
 
 #include "AllocationCounter.hpp"
-#include "Mu/Assets/CacheNames.hpp"
 #include "Mu/Characters/Appearance.hpp"
 #include "Mu/Characters/CharactersData.hpp"
 #include "Mu/MapTool/LayersPanel.hpp"
 #include "Mu/MapTool/MapOpening.hpp"
 #include "Mu/World/WorldEvent.hpp"
-#include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Core/Math.hpp"
 
 #include "MapShell.hpp"
@@ -34,10 +32,10 @@
 namespace {
 
 using map_shell::MapShell;
+using map_test_cache::LargeMap;
 using nexum::core::Vec2;
 using nexum::platform::EventKind;
 
-constexpr mu::assets::AttributeGridNumbers kMap{.folder = 1, .grid = 1};
 constexpr int kRounds = 100;
 
 // Fourteen frames of a developer who looks at the map: a click on a cell, the wheel nearer, a drag, and the
@@ -131,14 +129,6 @@ void UseTheSession(MapShell& tool) {
     tool.Frames(2);
 }
 
-[[nodiscard]] map_test_cache::CacheFile LargeMap() {
-    std::vector<std::uint8_t> cells(std::size_t{256} * 256);
-    for (std::size_t cell = 0; cell < cells.size(); ++cell) {
-        cells[cell] = static_cast<std::uint8_t>(cell % 128);
-    }
-    return map_test_cache::GridFile(kMap, 256, 256, std::move(cells));
-}
-
 // Uses the tools for some rounds, in which the letters of every text and the lists of ImGui reach their
 // largest, and then for as many rounds more, which ask for no memory.
 void CheckAsksForNoMemory(const std::function<void()>& use) {
@@ -182,16 +172,9 @@ TEST_CASE("after their first frames, the panel of the map and the Inspector of a
 
 TEST_CASE("after their first frames, the panels of the map, of the list and of the layers ask for no memory "
           "in 2400 frames") {
-    // As many maps as the knowledge center measured in a client, so the list does not fit in its panel.
-    constexpr std::uint32_t kMaps = 60;
-    std::vector<std::pair<nexum::assets::CacheResultKind, std::string>> maps;
-    for (std::uint32_t number = 1; number <= kMaps; ++number) {
-        maps.emplace_back(nexum::assets::CacheResultKind::CellField,
-                          map_test_cache::PathOf({.folder = number, .grid = number}));
-    }
-    MapShell tool({map_test_cache::IndexFile(maps), LargeMap()}, map_shell::ListOfMaps::OfTheCache);
+    MapShell tool({map_test_cache::IndexOfManyMaps(), LargeMap()}, map_shell::ListOfMaps::OfTheCache);
     tool.WaitForTheList();
-    tool.Open(kMap);
+    tool.Open(map_test_cache::kLargeMap);
     const std::uint64_t opening = tool.opening.Asked().opening;
     CheckAsksForNoMemory([&tool] {
         UseTheMap(tool, Vec2{900.0F, 400.0F});

@@ -520,7 +520,7 @@ TEST_CASE("[0008-CA-15] closing the map tool ends the session that runs, with it
         pending = server.applied == before;
     }
     platform::Event event;
-    event.window = tool.app->Window();
+    event.window = tool.app->Window().PlatformWindow().Id();
     SUBCASE("with Esc") {
         event.kind = EventKind::KeyPressed;
         event.key = platform::Key::Escape;

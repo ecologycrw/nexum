@@ -3,7 +3,6 @@
 #include <memory>
 #include <utility>
 
-#include "Mu/MapTool/AroundPanel.hpp"
 #include "Mu/MapTool/CellInspector.hpp"
 #include "Mu/MapTool/LayersPanel.hpp"
 #include "Mu/MapTool/MapArrangement.hpp"
@@ -60,7 +59,8 @@ MapTools::MapTools(nexum::jobs::JobSystem& jobs, const nexum::assets::Vfs* cache
         AddPanel(m_shell, std::make_unique<MapPanel>(m_opening, m_view, m_session, m_choice, textures, log));
     m_maps = AddPanel(m_shell, std::make_unique<MapsPanel>(m_list, m_opening));
     AddPanel(m_shell, std::make_unique<LayersPanel>(m_opening, m_view));
-    AddPanel(m_shell, std::make_unique<AroundPanel>(session.server, m_session, m_choice, characters));
+    m_around =
+        AddPanel(m_shell, std::make_unique<AroundPanel>(session.server, m_session, m_choice, characters));
 }
 
 MapTools::~MapTools() {
