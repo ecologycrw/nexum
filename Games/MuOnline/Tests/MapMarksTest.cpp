@@ -333,25 +333,32 @@ TEST_CASE("[0008-CA-14] a click on a mark chooses its object before the cell und
     const Vec2 middle = MiddleOfPanel(tool);
     const Vec2 other = Beside(middle, 96.0F, 0.0F);
     const Vec2 monster = Beside(middle, 0.0F, -96.0F);
-    // The frames go 3 pixels out of the 8 of the mark: two of the light one, and the dark one.
-    const auto framed = [&tool](Vec2 mark) {
+    // How far each mark goes from its middle, which is where its frames start.
+    constexpr float kOfAPlayer = 8.0F;
+    constexpr float kOfAMonster = 9.0F;
+    // The frames go 3 pixels out of the mark: two of the light one, and the dark one.
+    const auto framed = [&tool](Vec2 mark, float radius) {
         const Image picture = tool.Picture();
-        return Close(PixelAt(picture, Beside(mark, -9.0F, -6.0F)), kMarkRingColor) &&
-               Close(PixelAt(picture, Beside(mark, -10.0F, -6.0F)), kMarkRingColor) &&
-               Close(PixelAt(picture, Beside(mark, -11.0F, -6.0F)), kMarkEdgeColor);
+        return Close(PixelAt(picture, Beside(mark, -radius - 1.0F, -6.0F)), kMarkRingColor) &&
+               Close(PixelAt(picture, Beside(mark, -radius - 2.0F, -6.0F)), kMarkRingColor) &&
+               Close(PixelAt(picture, Beside(mark, -radius - 3.0F, -6.0F)), kMarkEdgeColor);
     };
-    CHECK_FALSE(framed(other));
+    CHECK_FALSE(framed(other, kOfAPlayer));
+    CHECK_FALSE(framed(monster, kOfAMonster));
 
     tool.Click(other);
     CHECK(tool.choice->Object() == kOther);
     CHECK_FALSE(tool.choice->Cell(tool.opening.Asked()).has_value());
     CHECK(HasLine(tool.ShownLines(), "Jogador: test1Dk"));
     tool.Frame();
-    CHECK(framed(other));
-    CHECK_FALSE(framed(monster));
+    CHECK(framed(other, kOfAPlayer));
+    CHECK_FALSE(framed(monster, kOfAMonster));
 
     tool.Click(monster);
     CHECK(tool.choice->Object() == kMonster);
+    tool.Frame();
+    CHECK(framed(monster, kOfAMonster));
+    CHECK_FALSE(framed(other, kOfAPlayer));
     tool.Click(middle);
     CHECK(tool.choice->Object() == kHero);
     CHECK(HasLine(tool.ShownLines(), "Seu personagem: test0Dk"));
