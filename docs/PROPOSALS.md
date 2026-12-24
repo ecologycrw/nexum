@@ -153,6 +153,17 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): a fatia 7 não mexeu no visualizador. Continua aberta, para o `/planejar` da próxima fatia que mexer nele, e no máximo antes do M4.
 - A parte dos textos "um / vários" foi aceita na aprovação da spec da fatia 8 (2026-12-23, decisão 10) e está feita, na T15 dela: o `Counted` e o `NameOfCount`, em `Games/MuOnline/Public/Mu/CountText.hpp`, no lugar das cópias do `Mu/Viewer`. Continuam abertos o estado que toca numa classe própria e a lista "a, b e c", que tem duas cópias, no máximo antes do M4.
 
+### P-0062: o `verify` avisar do parâmetro com o nome de um campo, como o GCC da CI
+- Origem: a T19 da fatia 8 (a sugestão da sessão) e a T20 (a medição), em 2026-12-23
+- Tipo: trava (`scripts/dev.py`, e o teste dele em `scripts/checks/tests/test_dev.py`)
+- Evidência: o GCC do Linux recusa um parâmetro de construtor com o nome de um campo da classe, pelo `-Wshadow`, e o `verify` daqui não vê. O `build-test (linux-gcc)` falhou por isso em dois commits da fatia 8, o `7af3bd9` (T18) e o `d3bc501`, e a correção foi um commit à parte, o `ed5a657` ([notas da fatia 8](../specs/0008-mapa-em-2d/tasks.md#notas-para-a-próxima-sessão)). A análise estática já passa as opções do build do Linux ao clang-tidy (P-0040), com o `-Wshadow` entre elas, mas no Clang essa opção não cobre esse caso.
+  - **A proposta:** trocar o `-Wshadow` pelo `-Wshadow-all` na lista `LINUX_WARNINGS` do `dev.py`, só na análise. As opções dos builds não mudam.
+  - **Conferido:** num exemplo mínimo com esse erro, o clang-tidy não diz nada com o `-Wshadow` e o recusa com o `-Wshadow-all` ("constructor parameter 'pixels' shadows the field 'pixels' of 'Shell'").
+  - **O custo, medido no commit `d1d360e`, em 455 arquivos:** o `-Wshadow-all` acharia hoje um lugar só, a linha 145 do `Engine/Platform/Tests/TextInputTest.cpp`, onde a captura de uma lambda tem o nome do parâmetro da função. Mudar esse nome faz parte da proposta. É mais uma opção na mesma análise, sem uma passada nova.
+  - **O limite:** é um pouco mais rígido que o GCC, porque recusa também esse caso da lambda. Os outros avisos que só o GCC dá continuam só na CI.
+- Prioridade sugerida: média (o erro só aparece depois do envio, e cada volta da CI custa de 10 a 50 minutos)
+- Status: aberta
+
 ## Processadas
 
 ### P-0054: as proporções da arrumação padrão escolhidas pela ferramenta, e não pela casca
