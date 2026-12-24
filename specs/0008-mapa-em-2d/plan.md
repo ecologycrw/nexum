@@ -53,7 +53,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `nexum_authoring`, `nexum_authoring_tests` | a arrumação de cada ferramenta |
 | `nexum_gridrpg`, `nexum_gridrpg_tests` | a área `Grid`, a primeira do Kit |
 | `other_game`, `other_game_tests` | uma regra de andar diferente sobre a mesma grade |
-| `MuOnline` | `Mu/Assets` (o nome da grade no cache, nos dois sentidos desde a T16), `Mu/World` (os atributos, as regras e, na T18, onde só o cliente anda em `MapAttributes.hpp` e a pasta de cada mapa em `MapFolders.hpp`, com o `MapFolders.cpp`, e, na T20, a tabela das direções em `Directions.hpp`) e, só no build de desenvolvimento, a área nova `Mu/MapTool` e, na raiz do módulo, sem usar nenhuma área, o ajudante dos textos "um / vários" (`Mu/CountText.hpp`, T15) e o que diz aos testes onde clicar (`Mu/ItemMiddle.hpp`, que saiu do `Mu/Viewer` na T17), e os arquivos em memória das cenas de prova (`Mu/ProofFiles.hpp`, que saíram do boneco do visualizador na T24) |
+| `MuOnline` | `Mu/Assets` (o nome da grade no cache, nos dois sentidos desde a T16), `Mu/World` (os atributos, as regras e, na T18, onde só o cliente anda em `MapAttributes.hpp` e a pasta de cada mapa em `MapFolders.hpp`, com o `MapFolders.cpp`, e, na T20, a tabela das direções em `Directions.hpp`) e, só no build de desenvolvimento, a área nova `Mu/MapTool` e, na raiz do módulo, sem usar nenhuma área, o ajudante dos textos "um / vários" (`Mu/CountText.hpp`, T15) e o que diz aos testes onde clicar (`Mu/ItemMiddle.hpp`, que saiu do `Mu/Viewer` na T17), e os arquivos em memória das cenas de prova (`Mu/ProofFiles.hpp`, que saíram do boneco do visualizador na T24); nos dois builds, o relatório dos ticks e dos tempos de quadro vira uma peça só (`Mu/Foundation/TickReports.hpp`, T26), que a tela da fundação e o visualizador já tinham, cada um com a sua cópia |
 | `MuClient` | a opção `--map`, o `MapApp`, a janela das ferramentas numa peça só (`App/Private/ToolWindow.hpp`, T15), os arquivos que elas leem, o cache e o `characters.json`, também numa peça só (`App/Private/ToolFiles.hpp`, T21), a sessão que a tela da fundação e o mapa dividem (`App/Private/ClientSession.hpp`, T22), e a captura da cena de prova |
 | `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova; os dois compilam também as fontes da janela das ferramentas, que são do `MuClient`, para testá-la sozinha (T15), e o primeiro, também as do `MapApp` e dos arquivos das ferramentas (T21) e as da sessão e da gravação (T22); o da memória mede também os quadros do painel Mapa sozinho (T17), com os painéis Mapas e Camadas (T18), com o Inspetor de uma célula e de um objeto (T19) e com as marcas e o painel Em volta (T20), antes da ferramenta inteira, com o `MapApp`, a sessão e os arquivos das ferramentas (T23) |
 | `muonline_map_test_cache` (novo, T21) | grava o cache de teste com mapas, para os testes do programa com o `--map`; divide a gravação com o `muonline_viewer_test_cache` |
@@ -63,9 +63,9 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `muimport_tests`, `muimport_real_data_tests` | os testes de cada peça e os números da central |
 | `muimport_att` (novo) | o alvo de fuzzing do leitor novo |
 | `tests/visual` | a cena `visual_proof_0008_map_tool` |
-| `tests/integration/openmu` | uma sessão curta com `--map`, só com o servidor de teste no ar |
+| `tests/integration/openmu` | uma sessão curta com `--map`, só com o servidor de teste no ar, sobre o cache que o `muonline_map_test_cache` grava (T26) |
 
-O visualizador de modelos (`Mu/Viewer`) só troca os textos "um / vários" pelo ajudante, deixa a digitação da janela com a classe comum (T15) e divide com o mapa os arquivos em memória da cena de prova (T24). O contrato do adaptador de servidor, os eventos neutros e a visão do mundo não mudam.
+O visualizador de modelos (`Mu/Viewer`) só troca os textos "um / vários" pelo ajudante, deixa a digitação da janela com a classe comum (T15) e divide com o mapa os arquivos em memória da cena de prova (T24) e o relatório dos tempos de quadro (T26). O contrato do adaptador de servidor, os eventos neutros e a visão do mundo não mudam.
 
 ## A grade de células (`.nxcells`), versão 1
 
@@ -211,7 +211,7 @@ A área nova `Mu/MapTool`, só no build de desenvolvimento, com o mesmo desenho 
 - **Por partes (T21):** o `--map` nasce sem a sessão e sem a captura, e recusa as opções das duas, cada uma pelo nome. A T22 passa a aceitar a sessão, e a T24, a captura.
 - **O fim da sessão (T22):** a sessão que cai, é recusada ou chega ao fim da gravação deixa a janela aberta, com o estado e o motivo no Em volta. A gravação e o resumo terminam nessa hora, e o código de saída, quando a pessoa fecha, segue as regras de hoje. Com `--frames` ou `--world-seconds`, que pedem para o programa terminar sozinho, ele termina junto com a sessão, como a tela da fundação.
 - **A ordem do começo (T22):** o cache, a gravação, a senha e a janela. Um cache que não abre não chega a mexer no arquivo do `--record`.
-- O log diz o mapa aberto, a grade usada e, no fim, o resumo da sessão que o cliente já escreve. Os testes do programa leem essas linhas.
+- O log diz o mapa aberto, a grade usada, os ticks e os tempos de quadro a cada 5 segundos, como nas outras duas janelas (T26), e, no fim, o resumo da sessão que o cliente já escreve. Os testes do programa leem essas linhas.
 
 ## Visão de destino
 

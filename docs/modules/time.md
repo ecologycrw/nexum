@@ -32,7 +32,7 @@ Cabeçalhos públicos em `Engine/Time/Public/Nexum/Time/`.
 
 ## Como usar
 
-A tela da fundação (`Games/MuOnline/Private/Foundation/FoundationScreen.cpp`) segue a ordem do quadro do III.4 da spec: relógios de parede, ticks e desenho com o α. Com a janela fora da tela, o `MuClient` (`Games/MuOnline/App/Private/FoundationApp.cpp`) espera o `UntilNextTick` no fim de cada quadro, e as ferramentas de autoria fazem o mesmo com o relógio delas. O "outro jogo" dos testes de arquitetura (`tests/architecture/OtherGame/`) usa o mesmo relógio, sem nada do MU.
+A tela da fundação (`Games/MuOnline/Private/Foundation/FoundationScreen.cpp`) segue a ordem do quadro do III.4 da spec: relógios de parede, ticks e desenho com o α. Com a janela fora da tela, o `MuClient` (`Games/MuOnline/App/Private/FoundationApp.cpp`) espera o `UntilNextTick` no fim de cada quadro, e as ferramentas de autoria fazem o mesmo com o relógio delas. As três escrevem o relatório dos ticks no log a cada 5 segundos, com o `TickReports` (`Mu/Foundation/TickReports.hpp`), que roda os ticks do quadro e mede cada um. O "outro jogo" dos testes de arquitetura (`tests/architecture/OtherGame/`) usa o mesmo relógio, sem nada do MU.
 
 ## Fontes da central
 

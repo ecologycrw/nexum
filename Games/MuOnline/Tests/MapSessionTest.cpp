@@ -42,6 +42,7 @@
 #include "Nexum/Platform/Application.hpp"
 #include "Nexum/Platform/FileBytes.hpp"
 #include "Nexum/Platform/Input.hpp"
+#include "Nexum/Render/WindowTarget.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "Nexum/TestSupport/OutputFolder.hpp"
 #include "Nexum/Time/MonotonicClock.hpp"
@@ -500,6 +501,38 @@ TEST_CASE("[0008-CA-15] the map tool stays in the world as long as --world-secon
     CHECK(recorded.End() == mu::recording::EndReason::Closed);
     CHECK(recorded.Messages() == 3);
     CHECK(LengthOf(recorded) >= Seconds{1.0});
+}
+
+TEST_CASE("[0008-CA-15] the map tool writes the ticks and the times of the frames to the log every 5 "
+          "seconds, with a session and after its end") {
+    ToolOfTest tool("reports");
+    ServerInMemory& server = tool.OpenWithServer();
+    EnterWorld(server, 0);
+    // 11 seconds of frames of 40 ms, one tick each, at the times of the test, without the drawing, which
+    // would wait for the screen. The session ends in the middle.
+    const MapApp::FrameDrawing nothing = [](const auto& /*scene*/, const auto& /*tools*/) {
+        return nexum::render::FrameOutcome::Shown;
+    };
+    for (int frame = 1; frame <= 275; ++frame) {
+        if (frame == 200) {
+            server.state = ServerState::Ended;
+        }
+        REQUIRE(tool.app->Frame(Seconds{0.04 * frame}, Seconds{0.04}, nothing) == AppStatus::Continue);
+    }
+    CHECK(tool.LogHas(kStaysOpen));
+    Lines reports;
+    for (const auto& entry : tool.sink.Entries()) {
+        if (entry.category == "time") {
+            CHECK(entry.level == nexum::debug::LogLevel::Info);
+            reports.push_back(entry.message);
+        }
+    }
+    REQUIRE(reports.size() == 2);
+    for (const std::string& report : reports) {
+        CAPTURE(report);
+        CHECK(report.starts_with("25.0 ticks per second, 0.00 ticks dropped, "));
+        CHECK(Shows(report, " frames, mean frame 40.0 ms, worst 1% 40.0 ms, longest frame 40.0 ms, "));
+    }
 }
 
 TEST_CASE("[0008-CA-15] closing the map tool ends the session that runs, with its summary and success") {

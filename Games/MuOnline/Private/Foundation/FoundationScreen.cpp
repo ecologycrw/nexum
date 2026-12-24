@@ -6,7 +6,6 @@
 #include <limits>
 #include <string>
 
-#include "Mu/Foundation/TickReportText.hpp"
 #include "Mu/Online/OnlineClient.hpp"
 #include "Nexum/Core/Image.hpp"
 #include "Nexum/Debug/Profiler.hpp"
@@ -19,8 +18,6 @@ namespace render = nexum::render;
 using nexum::time::Seconds;
 
 namespace {
-
-constexpr nexum::debug::LogCategory kTimeCategory{"time"};
 
 // Room for what one frame keeps in the arena: today, only the snapshot.
 constexpr std::size_t kArenaCapacity = 4096;
@@ -87,7 +84,7 @@ core::Result<FoundationScreen> FoundationScreen::Create(render::TextureStore& st
 
 FoundationScreen::FoundationScreen(nexum::debug::Logger& log, const FoundationTextures& textures,
                                    Seconds start)
-    : m_log(&log), m_textures(textures), m_reportTimer(start, kReportPeriod), m_arena(kArenaCapacity) {}
+    : m_textures(textures), m_reports(log, start), m_arena(kArenaCapacity) {}
 
 core::Result<void> FoundationScreen::Frame(Seconds now, Seconds frameTime, render::TargetSize target) {
     // 1. Input: the window events reach the program before the frame; keyboard and mouse come with the slice
@@ -100,7 +97,7 @@ core::Result<void> FoundationScreen::Frame(Seconds now, Seconds frameTime, rende
     if (m_online != nullptr) {
         m_online->AdvanceClock(now);
     }
-    ReportTicks(now);
+    m_reports.WriteWhenDue(now);
     // 4. Finished loads go to the GPU here, within their time budget (M1).
     // 5. Fixed ticks.
     RunTicks(now, frameTime);
@@ -108,27 +105,14 @@ core::Result<void> FoundationScreen::Frame(Seconds now, Seconds frameTime, rende
     return Draw(target);
 }
 
-void FoundationScreen::ReportTicks(Seconds now) noexcept {
-    if (!m_reportTimer.Fire(now)) {
-        return;
-    }
-    TickReportText text;
-    m_log->Info(kTimeCategory, text.Format(m_diagnostics.TakeReport()));
-}
-
 void FoundationScreen::RunTicks(Seconds now, Seconds frameTime) {
-    const nexum::time::FrameTicks frame = m_ticks.AdvanceFrame(frameTime);
-    for (std::uint32_t tick = 0; tick < frame.count; ++tick) {
-        NEXUM_PROFILE_SCOPE("tick");
-        const Seconds started = m_tickStopwatch.Elapsed();
+    m_reports.RunTicks(frameTime, m_ticks.AdvanceFrame(frameTime), [this, now] {
         // The events of the server come before the systems, so the tick sees the world already corrected.
         if (m_online != nullptr) {
             m_online->ApplyEvents(now);
         }
         m_scene.Tick();
-        m_diagnostics.RecordTickTime(m_tickStopwatch.Elapsed() - started);
-    }
-    m_diagnostics.RecordFrame(frameTime, frame);
+    });
 }
 
 core::Result<void> FoundationScreen::Draw(render::TargetSize target) {

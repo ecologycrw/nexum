@@ -33,7 +33,6 @@ using nexum::time::Seconds;
 namespace {
 
 constexpr nexum::debug::LogCategory kViewerCategory{"viewer"};
-constexpr nexum::debug::LogCategory kTimeCategory{"time"};
 constexpr double kMillisecondsPerSecond = 1000.0;
 
 // The mark of the authoring mode (CA-19 of slice 4), defined only in the development build (the
@@ -175,7 +174,7 @@ std::unique_ptr<ModelViewer> ModelViewer::Start(nexum::jobs::JobSystem& jobs,
 ModelViewer::ModelViewer(nexum::jobs::JobSystem& jobs, nexum::assets::ModelLoader& loader,
                          std::vector<std::string> textureFolders, nexum::debug::Logger& log, Seconds now)
     : m_jobs(&jobs), m_textureFolders(std::move(textureFolders)), m_log(&log), m_opening(loader, log),
-      m_reportTimer(now, kReportPeriod), m_scene(kBackground) {}
+      m_reports(log, now), m_scene(kBackground) {}
 
 ModelViewer::~ModelViewer() = default;
 
@@ -308,7 +307,7 @@ std::string_view ModelViewer::Title() const noexcept {
 core::Result<void> ModelViewer::Frame(Seconds now, Seconds frameTime, render::TargetSize target) {
     // 1. Input: the events reach the viewer before the frame, through OnEvent.
     // 3. Wall timers: the reports of the ticks.
-    ReportTicks(now);
+    m_reports.WriteWhenDue(now);
     // 4. Finished loads: every job of the program that ended, such as the reading of the list of models, and
     // what was read sent to the GPU within its budget.
     m_jobs->Poll();
@@ -505,18 +504,8 @@ void ModelViewer::PlayState(std::size_t state) noexcept {
     m_endByHand = false;
 }
 
-void ModelViewer::ReportTicks(Seconds now) noexcept {
-    if (!m_reportTimer.Fire(now)) {
-        return;
-    }
-    m_log->Info(kTimeCategory, m_reportText.Format(m_diagnostics.TakeReport()));
-}
-
 void ModelViewer::RunTicks(Seconds frameTime) noexcept {
-    const nexum::time::FrameTicks frame = m_ticks.AdvanceFrame(frameTime);
-    for (std::uint32_t tick = 0; tick < frame.count; ++tick) {
-        NEXUM_PROFILE_SCOPE("tick");
-        const Seconds started = m_tickStopwatch.Elapsed();
+    m_reports.RunTicks(frameTime, m_ticks.AdvanceFrame(frameTime), [this] {
         m_cursorBefore = m_cursor;
         m_lastTickSpeed = 0.0F;
         const nexum::assets::LoadedModel* shown = Shown();
@@ -526,9 +515,7 @@ void ModelViewer::RunTicks(Seconds frameTime) noexcept {
             animation::AdvanceCursor(m_cursor, speed, Timing(shown->model.clips[m_clip]));
             m_lastTickSpeed = speed;
         }
-        m_diagnostics.RecordTickTime(m_tickStopwatch.Elapsed() - started);
-    }
-    m_diagnostics.RecordFrame(frameTime, frame);
+    });
 }
 
 animation::ClipTiming ModelViewer::Timing(const nexum::assets::ModelClip& clip) const noexcept {

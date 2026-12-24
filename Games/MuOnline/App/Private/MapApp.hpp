@@ -14,6 +14,7 @@
 #include "ClientSession.hpp"
 #include "Mu/App/ClientOptions.hpp"
 #include "Mu/Characters/CharactersData.hpp"
+#include "Mu/Foundation/TickReports.hpp"
 #include "Mu/MapTool/MapTools.hpp"
 #include "Mu/Viewer/ModelViewer.hpp"
 #include "Mu/World/WorldView.hpp"
@@ -98,7 +99,8 @@ private:
     // The steps of the frame that belong to the session, while it runs (docs/ARCHITECTURE.md, "O quadro"):
     // its events, without applying them, and its wall clocks.
     void RunNetwork(nexum::time::Seconds now);
-    // The ticks of the frame, each of which applies the events that came to the view of the world.
+    // The ticks of the frame, each of which applies the events that came to the view of the world, while the
+    // session runs.
     void RunTicks(nexum::time::Seconds now, nexum::time::Seconds frameTime);
     // Draws the tools with `draw`, and writes to the log the first frame that shows each map opened.
     [[nodiscard]] nexum::core::Result<nexum::render::FrameOutcome> Draw(const FrameDrawing& draw);
@@ -130,6 +132,8 @@ private:
     // The tools point to all the parts above, so they go first.
     std::unique_ptr<maptool::MapTools> m_tools;
     nexum::time::TickClock m_ticks;
+    // The ticks and the times of the frames in the log. The clock of the program starts with it, at 0.
+    foundation::TickReports m_reports;
     // The panels cover the window: under them there is only the background, the one of the viewer.
     nexum::render::SceneList m_scene{viewer::kBackground};
     // The opening of the last map whose first frame the log has (maptool::AskedMap::opening).

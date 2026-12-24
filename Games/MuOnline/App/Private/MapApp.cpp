@@ -56,7 +56,8 @@ core::Result<std::unique_ptr<MapApp>> MapApp::Create(const ClientOptions& option
 MapApp::MapApp(ToolWindow window, std::unique_ptr<nexum::assets::Vfs> vfs, ClientSession session,
                bool endsWithSession, nexum::debug::Logger& log)
     : m_log(&log), m_window(std::move(window)), m_vfs(std::move(vfs)), m_emptyWorld(log),
-      m_session(std::move(session)), m_endsWithSession(endsWithSession) {}
+      m_session(std::move(session)), m_endsWithSession(endsWithSession),
+      m_reports(log, nexum::time::Seconds{0.0}) {}
 
 MapApp::~MapApp() {
     if (m_tools) {
@@ -105,8 +106,9 @@ AppStatus MapApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime
     // 1. Input: the events reached the tools before the frame, through OnEvent, and the panels may ask for
     // another map, which a worker reads.
     m_window.FollowTools(m_tools->Frame(m_window.Size(), frameTime), m_tools->Shell());
-    // 2. Network and 3. wall clocks, of the session.
+    // 2. Network and 3. wall clocks, of the session and of the reports.
     RunNetwork(now);
+    m_reports.WriteWhenDue(now);
     // 4. Loads: the list and the map that the workers read, for the tools of the next frame.
     m_workers->Poll();
     // 5. Fixed ticks, with the events of the session.
@@ -139,10 +141,11 @@ void MapApp::RunNetwork(nexum::time::Seconds now) {
 }
 
 void MapApp::RunTicks(nexum::time::Seconds now, nexum::time::Seconds frameTime) {
-    const nexum::time::FrameTicks frame = m_ticks.AdvanceFrame(frameTime);
-    for (std::uint32_t tick = 0; tick < frame.count && m_session.IsRunning(); ++tick) {
-        m_session.Client()->ApplyEvents(now);
-    }
+    m_reports.RunTicks(frameTime, m_ticks.AdvanceFrame(frameTime), [this, now] {
+        if (m_session.IsRunning()) {
+            m_session.Client()->ApplyEvents(now);
+        }
+    });
 }
 
 core::Result<render::FrameOutcome> MapApp::Draw(const FrameDrawing& draw) {

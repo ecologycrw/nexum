@@ -14,6 +14,7 @@ nexum_add_library(MuOnline
         Private/Foundation/FoundationScreen.cpp
         Private/Foundation/ProofScene.cpp
         Private/Foundation/TickReportText.cpp
+        Private/Foundation/TickReports.cpp
         Private/ModuleIdentity.cpp
         Private/Online/LiveServer.cpp
         Private/Online/NetworkTransport.cpp
