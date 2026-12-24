@@ -72,17 +72,28 @@ add_test(NAME muclient_has_the_authoring_mark_only_in_the_development_build
 add_test(NAME muclient_refuses_unknown_arguments COMMAND MuClient --unknown)
 set_tests_properties(muclient_refuses_unknown_arguments PROPERTIES WILL_FAIL TRUE)
 
-# muclient_add_run_test(name arguments exit_code patterns [INPUT file] [ABSENT texts...])
+# The folders of OWN_USER_FOLDER, below, one for each test.
+set(muclient_user_folders "${CMAKE_CURRENT_BINARY_DIR}/user_folders")
+
+# muclient_add_run_test(name arguments exit_code patterns [OWN_USER_FOLDER] [INPUT file] [ABSENT texts...])
 #
 # Runs MuClient with the arguments, and checks the exit code and every pattern of the output. With INPUT, MuClient
 # reads that file as its standard input; ABSENT lists texts the output must not have. The lists are joined with
 # $<SEMICOLON>, so each one reaches the script as a single argument.
 #
+# With OWN_USER_FOLDER, the arguments also get --user-folder, with a folder that only this test has. The tools write
+# the file of their arrangement there at their end, and the tests run at the same time (docs/CONVENTIONS.md, "Testes"):
+# in one folder, two programs that end together would write the same file, and one of them would warn about it.
+#
 # CMake puts its test launcher only in front of the programs of the build, never in front of a script. The
 # script gets it here, so MuClient runs with what the launcher sets, such as the leak exceptions of the
 # sanitizer build (cmake/NexumSanitizers.cmake).
 function(muclient_add_run_test name arguments exit_code patterns)
-    cmake_parse_arguments(PARSE_ARGV 4 run "" "INPUT" "ABSENT")
+    cmake_parse_arguments(PARSE_ARGV 4 run "OWN_USER_FOLDER" "INPUT" "ABSENT")
+    if(run_OWN_USER_FOLDER)
+        file(MAKE_DIRECTORY "${muclient_user_folders}/${name}")
+        list(APPEND arguments --user-folder "${muclient_user_folders}/${name}")
+    endif()
     list(JOIN arguments "$<SEMICOLON>" joined_arguments)
     list(JOIN patterns "$<SEMICOLON>" joined_patterns)
     list(JOIN run_ABSENT "$<SEMICOLON>" joined_absent)
@@ -191,15 +202,13 @@ endif()
 if(NEXUM_AUTHORING)
     set(viewer_test_dir "${CMAKE_CURRENT_BINARY_DIR}/viewer_test")
     set(viewer_cache "${viewer_test_dir}/cache")
-    set(viewer_user_folder "${viewer_test_dir}/user")
     file(MAKE_DIRECTORY "${viewer_cache}/models/test" "${viewer_cache}/textures/test" "${viewer_cache}/textures/player"
-        "${viewer_cache}/textures/monster" "${viewer_cache}/textures/skill" "${viewer_user_folder}")
+        "${viewer_cache}/textures/monster" "${viewer_cache}/textures/skill")
     add_test(NAME muclient_viewer_test_cache_is_written
         COMMAND muonline_viewer_test_cache "${viewer_cache}")
     set_tests_properties(muclient_viewer_test_cache_is_written PROPERTIES FIXTURES_SETUP muclient_viewer_cache)
 
-    set(viewer_arguments
-        "--authoring;--cache;${viewer_cache};--model;test/model;--frames;150;--user-folder;${viewer_user_folder}")
+    set(viewer_arguments "--authoring;--cache;${viewer_cache};--model;test/model;--frames;150")
     set(viewer_patterns
         "viewer: loading the model test/model, with its textures looked for in textures/test"
         "viewer: ${muonline_authoring_mark}"
@@ -216,6 +225,7 @@ if(NEXUM_AUTHORING)
         "client: drew 150 frames, as --frames asked"
         "${first_frame_order}")
     muclient_add_run_test(muclient_opens_the_model_viewer "${viewer_arguments}" 0 "${viewer_patterns}"
+        OWN_USER_FOLDER
         ABSENT "[error];the texture hidden")
     set(viewer_folders_patterns
         "viewer: loading the model test/model, with its textures looked for in textures/other, then textures/test"
@@ -224,12 +234,14 @@ if(NEXUM_AUTHORING)
         "client: drew 150 frames, as --frames asked")
     muclient_add_run_test(muclient_viewer_looks_in_the_folders_of_textures_in_their_order
         "${viewer_arguments};--textures;other;--textures;Test" 0 "${viewer_folders_patterns}"
+        OWN_USER_FOLDER
         ABSENT "[error];the texture skin")
     set(viewer_other_patterns
         "viewer: loaded the model test/model in [0-9]+ ms: 3 of 4 meshes drawn, 0 textures, 1 clips"
         "viewer: the texture skin\\.jpg of the model test/model is not in the cache, so its meshes show the checkerboard: looked for textures/other/skin\\.jpg\\.ktx2")
     muclient_add_run_test(muclient_viewer_looks_only_in_the_folders_of_textures_given
         "${viewer_arguments};--textures;other" 0 "${viewer_other_patterns}"
+        OWN_USER_FOLDER
         ABSENT "[error]")
     set_tests_properties(muclient_opens_the_model_viewer muclient_viewer_looks_in_the_folders_of_textures_in_their_order
         muclient_viewer_looks_only_in_the_folders_of_textures_given PROPERTIES FIXTURES_REQUIRED muclient_viewer_cache)
@@ -253,8 +265,9 @@ if(NEXUM_AUTHORING)
         "client: drew 30 frames, as --frames asked"
         "${first_frame_order}")
     muclient_add_run_test(muclient_viewer_opens_without_a_model
-        "--authoring;--cache;${viewer_cache};--textures;test;--frames;30;--user-folder;${viewer_user_folder}" 0
+        "--authoring;--cache;${viewer_cache};--textures;test;--frames;30" 0
         "${viewer_empty_patterns}"
+        OWN_USER_FOLDER
         ABSENT "[error];loading the model;the first frame of the model")
     set_tests_properties(muclient_viewer_opens_without_a_model PROPERTIES FIXTURES_REQUIRED muclient_viewer_cache)
 
@@ -267,16 +280,18 @@ if(NEXUM_AUTHORING)
     # missing and the one too large.
     # [0006-CA-04]
     muclient_add_run_test(muclient_viewer_reads_the_data_file_next_to_it
-        "--authoring;--cache;${viewer_cache};--frames;30;--user-folder;${viewer_user_folder}" 0
+        "--authoring;--cache;${viewer_cache};--frames;30" 0
         "viewer: read the data of the characters from characters\\.json: 16 actions of the player, 7 classes, 17 monster models and 20 monsters;client: drew 30 frames, as --frames asked"
+        OWN_USER_FOLDER
         ABSENT "[error];the viewer has no data")
     set(cut_data_cache "${viewer_test_dir}/cut-data-cache")
     file(MAKE_DIRECTORY "${cut_data_cache}")
     file(WRITE "${cut_data_cache}/characters.json" "{\n  \"format\": 1,\n  \"player\": { \"model\": \"player/pla")
     # [0006-CA-08]
     muclient_add_run_test(muclient_viewer_stays_open_with_a_cut_data_file
-        "--authoring;--cache;${cut_data_cache};--frames;30;--user-folder;${viewer_user_folder}" 0
+        "--authoring;--cache;${cut_data_cache};--frames;30" 0
         "\\[warning\\] viewer: the viewer has no data of the characters and of the monsters: the file characters\\.json is not valid: the text ends in the middle of the value, at line 3, column 35;viewer: the viewer opened without a model;client: drew 30 frames, as --frames asked"
+        OWN_USER_FOLDER
         ABSENT "[error];read the data of the characters")
     set_tests_properties(muclient_viewer_reads_the_data_file_next_to_it muclient_viewer_stays_open_with_a_cut_data_file
         PROPERTIES WORKING_DIRECTORY "${viewer_test_dir}")
@@ -342,8 +357,9 @@ if(NEXUM_AUTHORING)
         "client: drew 30 frames, as --frames asked"
         "${first_frame_order}")
     muclient_add_run_test(muclient_viewer_stays_open_for_a_model_that_cannot_be_opened
-        "--authoring;--cache;${viewer_cache};--model;test/broken;--frames;30;--user-folder;${viewer_user_folder}" 0
+        "--authoring;--cache;${viewer_cache};--model;test/broken;--frames;30" 0
         "${viewer_broken_patterns}"
+        OWN_USER_FOLDER
         ABSENT "[error];the first frame of the model")
     muclient_add_run_test(muclient_capture_ends_for_a_model_that_cannot_be_opened
         "--capture;${CMAKE_CURRENT_BINARY_DIR}/capture_viewer_test/broken.png;--authoring;--cache;${viewer_cache};--model;test/broken"
@@ -424,7 +440,7 @@ if(NEXUM_AUTHORING)
     muclient_add_run_test(muclient_viewer_needs_the_cache "--authoring;--model;test/model" 2
         "--authoring needs --cache, the folder of the converted cache;Usage: MuClient")
     muclient_add_run_test(muclient_capture_comes_without_a_user_folder
-        "--capture;${capture_viewer_dir}/user.png;--authoring;--user-folder;${viewer_user_folder}" 2
+        "--capture;${capture_viewer_dir}/user.png;--authoring;--user-folder;user" 2
         "--capture draws one scene without a window, which keeps no arrangement, so it comes without --user-folder;Usage: MuClient")
     # The window opens without a model (CA-13 of slice 5), but the capture draws the model it was given.
     muclient_add_run_test(muclient_capture_of_the_cache_needs_a_model
@@ -461,9 +477,8 @@ endif()
 if(NEXUM_AUTHORING)
     set(map_test_dir "${CMAKE_CURRENT_BINARY_DIR}/map_test")
     set(map_cache "${map_test_dir}/cache")
-    set(map_user_folder "${map_test_dir}/user")
     file(MAKE_DIRECTORY "${map_cache}/attributes/world1" "${map_cache}/attributes/world10"
-        "${map_cache}/attributes/world31" "${map_cache}/attributes/world40" "${map_user_folder}")
+        "${map_cache}/attributes/world31" "${map_cache}/attributes/world40")
     add_test(NAME muclient_map_test_cache_is_written COMMAND muonline_map_test_cache "${map_cache}")
     set_tests_properties(muclient_map_test_cache_is_written PROPERTIES FIXTURES_SETUP muclient_map_cache)
 
@@ -475,14 +490,16 @@ if(NEXUM_AUTHORING)
         "${first_frame_order}")
     # [0008-CA-15]
     muclient_add_run_test(muclient_map_tool_opens_a_map
-        "--authoring;--map;--cache;${map_cache};--frames;150;--user-folder;${map_user_folder}" 0 "${map_patterns}"
-        ABSENT "[error];[warning] map;[warning] authoring;viewer:;${map_test_dir}")
+        "--authoring;--map;--cache;${map_cache};--frames;150" 0 "${map_patterns}"
+        OWN_USER_FOLDER
+        ABSENT "[error];[warning] map;[warning] authoring;viewer:;${map_test_dir};${muclient_user_folders}")
     set_tests_properties(muclient_map_tool_opens_a_map PROPERTIES FIXTURES_REQUIRED muclient_map_cache)
 
     # The program that ends with its first frame, while a worker may still read the index or the map.
     muclient_add_run_test(muclient_map_tool_ends_while_a_worker_may_read
-        "--authoring;--map;--cache;${map_cache};--frames;1;--user-folder;${map_user_folder}" 0
+        "--authoring;--map;--cache;${map_cache};--frames;1" 0
         "client: drew 1 frames, as --frames asked"
+        OWN_USER_FOLDER
         ABSENT "[error];[warning] map")
     set_tests_properties(muclient_map_tool_ends_while_a_worker_may_read PROPERTIES
         FIXTURES_REQUIRED muclient_map_cache)
@@ -494,22 +511,25 @@ if(NEXUM_AUTHORING)
     set(map_problem_dir "${map_test_dir}/problems")
     file(MAKE_DIRECTORY "${map_problem_dir}/no-index" "${map_problem_dir}/bad-index")
     file(WRITE "${map_problem_dir}/bad-index/cache.nxindex" "This is not an index of a cache.\n")
-    set(map_problem_arguments "--frames;60;--user-folder;${map_user_folder}")
+    set(map_problem_arguments "--frames;60")
     set(map_problem_start "\\[warning\\] map: the list of maps is empty: ")
     set(map_problem_end "client: drew 60 frames, as --frames asked")
     muclient_add_run_test(muclient_map_tool_stays_open_for_a_cache_without_maps
         "--authoring;--map;--cache;${viewer_cache};${map_problem_arguments}" 0
         "${map_problem_start}cache\\.nxindex has no attribute grid of a map;${map_problem_end}"
+        OWN_USER_FOLDER
         ABSENT "[error];is open, with")
     set_tests_properties(muclient_map_tool_stays_open_for_a_cache_without_maps PROPERTIES
         FIXTURES_REQUIRED muclient_viewer_cache)
     muclient_add_run_test(muclient_map_tool_stays_open_for_a_cache_without_an_index
         "--authoring;--map;--cache;${map_problem_dir}/no-index;${map_problem_arguments}" 0
         "${map_problem_start}could not read cache\\.nxindex: the file cache\\.nxindex does not exist;${map_problem_end}"
+        OWN_USER_FOLDER
         ABSENT "[error];is open, with")
     muclient_add_run_test(muclient_map_tool_stays_open_for_an_index_that_is_not_valid
         "--authoring;--map;--cache;${map_problem_dir}/bad-index;${map_problem_arguments}" 0
         "${map_problem_start}cache\\.nxindex is not valid: the data does not start with the mark NXCACHE;${map_problem_end}"
+        OWN_USER_FOLDER
         ABSENT "[error];is open, with")
     muclient_add_run_test(muclient_map_tool_ends_without_a_window_for_a_cache_that_does_not_exist
         "--authoring;--map;--cache;${map_problem_dir}/missing" 1
@@ -560,9 +580,8 @@ if(NEXUM_AUTHORING)
         "--replay plays a recording without a server, so it comes without --connect;Usage: MuClient"
         ABSENT "Password of the account")
 
-    # [0008-CA-17]
-    # The capture of the map tool draws, without a window, its proof scene, a map, a session and names of its own, whose
-    # comparison with the approved image is in tests/visual. It reads no file: it runs from a folder with an arrangement
+    # For CA-17 of slice 8, whose proof is the comparison of tests/visual and the tests of muonline_tests: the capture of
+    # the map tool draws, without a window, its proof scene, a map, a session and names of its own. It reads no file: it runs from a folder with an arrangement
     # that is not valid, and reads neither that one nor the one of the user folder, and the names of the monsters do not
     # come from the data file of the characters.
     set(map_capture_dir "${map_test_dir}/capture")
@@ -653,8 +672,7 @@ if(NEXUM_AUTHORING)
     # CA-15 of slice 8: the same recordings, and the same session, in the map tool, with the lines and the exit codes of
     # above. --frames, with more frames than any run draws, makes the end of the session end the program, which
     # otherwise stays open until somebody closes it (Tests/MapSessionTest.cpp).
-    set(map_session_arguments
-        "--authoring;--map;--cache;${map_cache};--user-folder;${map_user_folder};--frames;4294967295")
+    set(map_session_arguments "--authoring;--map;--cache;${map_cache};--frames;4294967295")
     set(map_reference_patterns
         "map: the map tool opened with a session.*${reference_patterns}"
         "map: the map ${map_grid} is open, with 48 x 40 cells.*map: the first frame of the map ${map_grid} drew the tools with [1-9][0-9]* commands.*replay: the replay reached the end of the recording.*client: the server ended the session.*authoring: the arrangement of the tools was kept in map-layout\\.ini"
@@ -662,13 +680,16 @@ if(NEXUM_AUTHORING)
     # [0008-CA-15]
     muclient_add_run_test(muclient_map_tool_replays_the_reference_recording
         "${map_session_arguments};--replay;${reference_recording}" 0 "${map_reference_patterns}"
-        ABSENT "[error];[warning] map;[warning] authoring;client: drew;stays open;${map_test_dir}")
+        OWN_USER_FOLDER
+        ABSENT "[error];[warning] map;[warning] authoring;client: drew;stays open;${map_test_dir};${muclient_user_folders}")
     muclient_add_run_test(muclient_map_tool_reports_the_difference_of_a_replay
         "${map_session_arguments};--replay;${recordings}/tick-difference.bin" 1 "${difference_patterns}"
+        OWN_USER_FOLDER
         ABSENT "stays open")
     muclient_add_run_test(muclient_map_tool_fails_a_replay_stopped_before_its_end
-        "--authoring;--map;--cache;${map_cache};--user-folder;${map_user_folder};--frames;2;--replay;${reference_recording}"
+        "--authoring;--map;--cache;${map_cache};--frames;2;--replay;${reference_recording}"
         1 "${stopped_replay_patterns}"
+        OWN_USER_FOLDER
         ABSENT "every tick and checkpoint matched")
     # The password is typed in the terminal, as without the tool, after the cache and the file of the recording, and
     # never reaches the output.
@@ -680,11 +701,13 @@ if(NEXUM_AUTHORING)
     muclient_add_run_test(muclient_map_tool_records_a_session_that_never_reaches_the_world
         "${map_session_arguments};${online_arguments};--record;${record_test_dir}/map-closed.mucap" 1
         "${map_record_patterns}"
+        OWN_USER_FOLDER
         INPUT "${online_test_dir}/longest-password.txt"
         ABSENT "${longest_password}")
     muclient_add_run_test(muclient_map_tool_refuses_an_input_without_a_password
         "${map_session_arguments};${online_arguments}" 1
         "MuClient: could not read the password: the input ended before a line was typed"
+        OWN_USER_FOLDER
         INPUT "${online_test_dir}/no-password.txt"
         ABSENT "video driver")
     set_tests_properties(muclient_map_tool_replays_the_reference_recording
