@@ -49,9 +49,12 @@ constexpr ScreenArea kArea{.corner = {100.0F, 50.0F}, .size = {600.0F, 500.0F}};
     return view;
 }
 
+// Whether a place is the expected one, up to the rounding of the sums, which is not the same on every
+// processor: about a thousandth of a pixel at the place 0, where Approx alone has almost no room.
 void CheckPlace(Vec2 place, float x, float y) {
-    CHECK(place.x == doctest::Approx(x));
-    CHECK(place.y == doctest::Approx(y));
+    constexpr double kPixels = 100.0;
+    CHECK(place.x == doctest::Approx(x).scale(kPixels));
+    CHECK(place.y == doctest::Approx(y).scale(kPixels));
 }
 
 // Whether a place is where it was expected, up to the rounding to a whole pixel.
