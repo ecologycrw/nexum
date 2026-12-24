@@ -50,7 +50,7 @@ Termos usados no projeto, em português simples.
 | **Hook** | Um script que roda automaticamente antes ou depois de uma ação (um commit, um comando da IA) e pode bloqueá-la |
 | **ImGui (Dear ImGui)** | A biblioteca das janelas das ferramentas de autoria. Desenha as janelas de novo a cada quadro, dentro do próprio programa, e some do build de jogador. No Nexum, só o `Engine/Authoring` a usa |
 | **Índice do cache** | O arquivo `cache.nxindex`, dentro do cache convertido, que diz o que cada arquivo da instalação virou: convertido, outro conteúdo, recusado ou com falha. Com ele, a importação seguinte refaz só o que mudou |
-| **Inspetor** | O painel da casca que mostra os detalhes do que está escolhido agora: de um modelo, os ossos, as malhas e as texturas; de uma animação, as chaves e o fim |
+| **Inspetor** | O painel da casca que mostra os detalhes do que está escolhido agora: de um modelo, os ossos, as malhas e as texturas; de uma animação, as chaves e o fim; de uma célula do mapa, os atributos e o que cada regra de andar diz; de um objeto do mundo, o que o servidor disse dele |
 | **Interpolação de render** | Com o tick fixo, a tela desenha "entre" dois ticks, misturando o estado anterior e o atual. Assim o movimento fica liso a 144 Hz, com a lógica a 25 Hz |
 | **Invariante** | Uma regra que nenhuma mudança pode violar (`INV-01`…, em [ARCHITECTURE.md](ARCHITECTURE.md#invariantes)) |
 | **KTX2** | Um formato aberto de texturas, da mesma organização que criou o glTF (a Khronos). O cache guarda as texturas num pedaço dele |

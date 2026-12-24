@@ -9,7 +9,6 @@
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <optional>
 #include <string>
 #include <vector>
@@ -35,7 +34,11 @@
 namespace {
 
 namespace world = mu::world;
+using map_shell::Close;
+using map_shell::FirstPixelOf;
 using map_shell::MapShell;
+using map_shell::MiddleOf;
+using map_shell::PixelAt;
 using map_test_cache::GridFile;
 using map_test_cache::PathOf;
 using mu::assets::AttributeGridNumbers;
@@ -62,31 +65,6 @@ constexpr AttributeGridNumbers kSecond{.folder = 2, .grid = 2};
     }
     FAIL("no layer has the bit ", int{bit});
     return {};
-}
-
-// Whether two pixels differ by at most one level in each channel, as the GPUs round.
-[[nodiscard]] bool Close(Rgba8 actual, Rgba8 expected) {
-    return std::abs(int{actual.r} - int{expected.r}) <= 1 && std::abs(int{actual.g} - int{expected.g}) <= 1 &&
-           std::abs(int{actual.b} - int{expected.b}) <= 1 && std::abs(int{actual.a} - int{expected.a}) <= 1;
-}
-
-[[nodiscard]] Rgba8 PixelAt(const Image& picture, Vec2 place) {
-    return picture.At(static_cast<std::uint32_t>(place.x), static_cast<std::uint32_t>(place.y));
-}
-
-// The middle of the panel, where the middle of a map that is whole is, rounded as the corner of the map is.
-[[nodiscard]] Vec2 MiddleOf(const ScreenArea& area) {
-    return Vec2{area.corner.x + (area.size.x / 2.0F), area.corner.y + (area.size.y / 2.0F)};
-}
-
-// The first pixel, at the top left, of a cell of a small map of `columns` by `rows` cells, whole in the
-// middle of the panel at 32 pixels for each cell.
-[[nodiscard]] Vec2 FirstPixelOf(const ScreenArea& area, int columns, int rows, GridCell cell) {
-    const Vec2 middle = MiddleOf(area);
-    const float left = std::floor(middle.x - (16.0F * static_cast<float>(columns)) + 0.5F);
-    const float bottom = std::floor(middle.y + (16.0F * static_cast<float>(rows)) + 0.5F);
-    return Vec2{left + (32.0F * static_cast<float>(cell.x)),
-                bottom - (32.0F * static_cast<float>(cell.y + 1))};
 }
 
 // The texture of the overlay with the size of a map, or nothing when the overlay draws none.
@@ -297,7 +275,9 @@ TEST_CASE("[0008-CA-12] a drag moves the map with the pointer, and a click does 
     tool.Frame();
     const Rgba8 water = ColorOf(world::kWater);
     const Vec2 from = MiddleOf(tool.view.Area());
-    tool.PointAt(from);
+    // The cell is chosen already, so another click on it changes nothing in what the tool shows.
+    tool.Click(from);
+    tool.Frame();
     const Image before = tool.Picture();
     CHECK(Close(PixelAt(before, from), water));
 

@@ -53,6 +53,10 @@ inline constexpr nexum::core::Rgba8 kOnlyClientWalksColor{.r = 190, .g = 255, .b
 inline constexpr nexum::core::Rgba8 kNoColor{.r = 0, .g = 0, .b = 0, .a = 0};
 // The lines between the cells, which let the colors under them show.
 inline constexpr nexum::core::Rgba8 kGridLineColor{.r = 0, .g = 0, .b = 0, .a = 60};
+// The two frames around the cell that is chosen, the light one next to it and the dark one around both, so
+// they show over every color.
+inline constexpr nexum::core::Rgba8 kChosenCellColor{.r = 255, .g = 255, .b = 255, .a = 255};
+inline constexpr nexum::core::Rgba8 kChosenCellEdgeColor{.r = 0, .g = 0, .b = 0, .a = 255};
 
 // The layers that are on: at first, each one but the cells where only the client walks, which would hide the
 // colors under it.

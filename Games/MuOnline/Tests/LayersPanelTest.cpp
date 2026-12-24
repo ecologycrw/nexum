@@ -30,6 +30,7 @@ namespace {
 
 using map_shell::ListOfMaps;
 using map_shell::MapShell;
+using map_shell::PixelAt;
 using map_test_cache::GridFile;
 using mu::assets::AttributeGridNumbers;
 using mu::maptool::LayersPanel;
@@ -41,10 +42,6 @@ using viewer_shell::Shows;
 
 constexpr AttributeGridNumbers kFirst{.folder = 1, .grid = 1};
 constexpr AttributeGridNumbers kSecond{.folder = 2, .grid = 2};
-
-[[nodiscard]] Rgba8 PixelAt(const Image& picture, Vec2 place) {
-    return picture.At(static_cast<std::uint32_t>(place.x), static_cast<std::uint32_t>(place.y));
-}
 
 [[nodiscard]] LayersPanel::LineMiddles MiddlesOf(const MapShell& tool, std::size_t line) {
     const std::optional<LayersPanel::LineMiddles> middles = tool.layers->Middles(line);

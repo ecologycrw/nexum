@@ -30,6 +30,7 @@ namespace {
 
 using map_shell::ListOfMaps;
 using map_shell::MapShell;
+using map_shell::PixelAt;
 using map_test_cache::CacheFile;
 using map_test_cache::GridFile;
 using map_test_cache::PathOf;
@@ -47,10 +48,6 @@ using viewer_shell::Shows;
         results.emplace_back(CacheResultKind::CellField, PathOf(map));
     }
     return map_test_cache::IndexFile(results);
-}
-
-[[nodiscard]] Rgba8 PixelAt(const nexum::core::Image& picture, Vec2 place) {
-    return picture.At(static_cast<std::uint32_t>(place.x), static_cast<std::uint32_t>(place.y));
 }
 
 [[nodiscard]] Vec2 MiddleOfLine(const MapShell& tool, std::size_t place) {

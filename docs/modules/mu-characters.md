@@ -33,7 +33,7 @@ Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Characters/`: `Appearance.hpp
 
 ## Como usar
 
-O visualizador ([MU: Viewer](mu-viewer.md)) lê o arquivo uma vez, antes do primeiro quadro (`Mu/Viewer/CharactersFile.hpp`), e dá os dados aos painéis Personagens e Monstros. Ao abrir uma figura, ele monta o pedido dos modelos pelos dados, guarda os estados dela com o `ClassStates` ou o `MonsterStates` e, num monstro, passa ao desenho o `MeshesOfMonster` e o `GlowStrengthOfMonster`.
+O visualizador ([MU: Viewer](mu-viewer.md)) lê o arquivo uma vez, antes do primeiro quadro (`Mu/Viewer/CharactersFile.hpp`), e dá os dados aos painéis Personagens e Monstros. Ao abrir uma figura, ele monta o pedido dos modelos pelos dados, guarda os estados dela com o `ClassStates` ou o `MonsterStates` e, num monstro, passa ao desenho o `MeshesOfMonster` e o `GlowStrengthOfMonster`. A ferramenta do mapa ([MU: MapTool](mu-maptool.md)) usa dos mesmos dados só o nome de cada monstro, pelo número do tipo.
 
 ## Fontes da central
 

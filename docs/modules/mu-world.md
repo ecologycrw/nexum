@@ -27,7 +27,7 @@ Cabeçalhos públicos em `Games/MuOnline/Public/Mu/World/`.
 
 ## Como usar
 
-No começo de cada tick, o `OnlineClient` chama o `Drain` da fila e entrega cada evento ao `WorldView::Apply` ([MU: Online](mu-online.md)). Um evento de uma época mais velha que a atual do servidor é descartado e contado antes, sem chegar à visão. O resumo do fim da sessão conta os objetos da visão (`WorldView::Objects`). A impressão do estado da gravação e do replay (`StateDigestOf`, do [MU: Recording](mu-recording.md)) lê a visão inteira: o herói, os objetos, o inventário e as duas contagens (`TerrainChanges` e `IgnoredEvents`). Por isso, um campo novo na visão pede uma versão nova da impressão, e não só um valor novo nos testes.
+No começo de cada tick, o `OnlineClient` chama o `Drain` da fila e entrega cada evento ao `WorldView::Apply` ([MU: Online](mu-online.md)). Um evento de uma época mais velha que a atual do servidor é descartado e contado antes, sem chegar à visão. O resumo do fim da sessão conta os objetos da visão (`WorldView::Objects`), e o Inspetor da ferramenta do mapa mostra um deles ([MU: MapTool](mu-maptool.md)). A impressão do estado da gravação e do replay (`StateDigestOf`, do [MU: Recording](mu-recording.md)) lê a visão inteira: o herói, os objetos, o inventário e as duas contagens (`TerrainChanges` e `IgnoredEvents`). Por isso, um campo novo na visão pede uma versão nova da impressão, e não só um valor novo nos testes.
 
 Para saber se dá para andar numa célula, passe uma das regras à grade do kit: `grid.IsWalkable(cell, kServerWalkRule)`, ou `CountWalkable`, que o relatório do [muimport](muimport.md) usa. O módulo MU nunca escreve a comparação de novo.
 
@@ -52,7 +52,7 @@ Os atributos, as regras e as pastas vêm da central (base `c405ae907` do cliente
 
 ## Testes
 
-Em `Games/MuOnline/Tests/WorldViewTest.cpp` (`muonline_tests`), só com eventos, sem rede: a entrada e a saída da visão, o andar, a correção, os stats, o inventário, o terreno, o id desconhecido e a fila de eventos, com a época de cada um. Em `MapAttributesTest.cpp`, cada bit, as duas regras nos valores da tabela do plano da fatia 8 e nos 256 valores possíveis, e os valores da tabela em que só o cliente anda; em `MapFoldersTest.cpp`, cada mapa que divide uma pasta e os vizinhos deles.
+Em `Games/MuOnline/Tests/WorldViewTest.cpp` (`muonline_tests`), só com eventos (os do `WorldEvents.hpp`, que os testes da ferramenta do mapa também usam), sem rede: a entrada e a saída da visão, o andar, a correção, os stats, o inventário, o terreno, o id desconhecido e a fila de eventos, com a época de cada um. Em `MapAttributesTest.cpp`, cada bit, as duas regras nos valores da tabela do plano da fatia 8 e nos 256 valores possíveis, e os valores da tabela em que só o cliente anda; em `MapFoldersTest.cpp`, cada mapa que divide uma pasta e os vizinhos deles.
 
 ## Itens provisórios
 

@@ -1,5 +1,6 @@
 #include "Mu/MapTool/MapPanel.hpp"
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
@@ -23,6 +24,8 @@ using nexum::gridrpg::GridCell;
 namespace {
 
 constexpr float kHalfPixel = 0.5F;
+// How far the frames around the chosen cell go from its pixels. The dark one is the last pixel of them.
+constexpr float kChosenCellFrame = 3.0F;
 
 [[nodiscard]] ImVec2 GuiPlace(Vec2 place) noexcept {
     return ImVec2{place.x, place.y};
@@ -39,19 +42,12 @@ constexpr float kHalfPixel = 0.5F;
     return Vec2{std::floor(pointer.x) + kHalfPixel, std::floor(pointer.y) + kHalfPixel};
 }
 
-// The wheel and the drag over the item that ImGui has just made, the place of the map.
-void TakePointer(MapView& view) {
-    const float wheel = ImGui::GetIO().MouseWheel;
-    if (ImGui::IsItemHovered() && wheel != 0.0F) {
-        view.ZoomAround(PointerPlace(), wheel);
-    }
-    // A press that never went farther than the threshold of ImGui is a click, and does not move the map. The
-    // first motion of a drag has what the pointer moved since the press.
-    if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
-        const ImVec2 motion = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left);
-        ImGui::ResetMouseDragDelta(ImGuiMouseButton_Left);
-        view.MoveBy(Vec2{motion.x, motion.y});
-    }
+// Whether the pointer went as far as a drag in the frame in which the button went up, which ImGui does not
+// count as one: a quick drag may end in the same frame as its motion.
+[[nodiscard]] bool LetGoFarFromThePress() {
+    const ImVec2 motion = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left, 0.0F);
+    const float threshold = ImGui::GetIO().MouseDragThreshold;
+    return (motion.x * motion.x) + (motion.y * motion.y) >= threshold * threshold;
 }
 
 // The part of the image that is in the area.
@@ -93,6 +89,29 @@ void DrawLines(const MapView& view, ImDrawList& list) {
     }
 }
 
+// A frame of `width` pixels around the pixels from `low` up to `high`, which are already outside.
+void DrawFrame(Vec2 low, Vec2 high, float width, ImU32 color, ImDrawList& list) {
+    const ImVec2 outerLow{low.x - width, low.y - width};
+    const ImVec2 outerHigh{high.x + width, high.y + width};
+    list.AddRectFilled(outerLow, ImVec2{outerHigh.x, low.y}, color);
+    list.AddRectFilled(ImVec2{outerLow.x, high.y}, outerHigh, color);
+    list.AddRectFilled(ImVec2{outerLow.x, low.y}, ImVec2{low.x, high.y}, color);
+    list.AddRectFilled(ImVec2{high.x, low.y}, ImVec2{outerHigh.x, high.y}, color);
+}
+
+// The two frames around the chosen cell, which has at least one pixel, however far it is seen.
+void DrawChosenCell(const MapView& view, GridCell cell, ImDrawList& list) {
+    const auto x = static_cast<float>(cell.x);
+    const auto y = static_cast<float>(cell.y);
+    const Vec2 topLeft = view.PlaceOf(Vec2{x, y + 1.0F});
+    const Vec2 bottomRight = view.PlaceOf(Vec2{x + 1.0F, y});
+    const Vec2 low{FirstPixelFrom(topLeft.x), FirstPixelFrom(topLeft.y)};
+    const Vec2 high{std::max(FirstPixelFrom(bottomRight.x), low.x + 1.0F),
+                    std::max(FirstPixelFrom(bottomRight.y), low.y + 1.0F)};
+    DrawFrame(low, high, kChosenCellFrame, GuiColor(kChosenCellEdgeColor), list);
+    DrawFrame(low, high, kChosenCellFrame - 1.0F, GuiColor(kChosenCellColor), list);
+}
+
 // The line under the map: the cell under the pointer, or the size of the map without one.
 void DrawCellLine(const AttributeGrid& grid, std::optional<GridCell> cell) {
     nexum::debug::LogLine line;
@@ -114,9 +133,9 @@ void DrawCellLine(const AttributeGrid& grid, std::optional<GridCell> cell) {
 
 } // namespace
 
-MapPanel::MapPanel(const MapOpening& opening, MapView& view, nexum::render::TextureStore& textures,
-                   nexum::debug::Logger& log)
-    : m_opening(&opening), m_view(&view), m_image(textures, log) {}
+MapPanel::MapPanel(const MapOpening& opening, MapView& view, const MapChoice& choice,
+                   nexum::render::TextureStore& textures, nexum::debug::Logger& log)
+    : m_opening(&opening), m_view(&view), m_choice(choice), m_image(textures, log) {}
 
 void MapPanel::Draw() {
     const AskedMap& asked = m_opening->Asked();
@@ -127,7 +146,7 @@ void MapPanel::Draw() {
         DrawWithoutMap(asked);
         return;
     }
-    DrawMap(*asked.grid, *texture);
+    DrawMap(asked, *asked.grid, *texture);
 }
 
 void MapPanel::DrawWithoutMap(const AskedMap& asked) const {
@@ -147,7 +166,31 @@ void MapPanel::DrawWithoutMap(const AskedMap& asked) const {
     }
 }
 
-void MapPanel::DrawMap(const AttributeGrid& grid, nexum::render::TextureHandle texture) {
+void MapPanel::TakePointer(std::uint64_t opening, bool letGo) {
+    const float wheel = ImGui::GetIO().MouseWheel;
+    if (ImGui::IsItemHovered() && wheel != 0.0F) {
+        m_view->ZoomAround(PointerPlace(), wheel);
+    }
+    if (ImGui::IsItemActivated()) {
+        m_dragged = false;
+    }
+    // A press that never went farther than the threshold of ImGui is a click, and does not move the map. The
+    // first motion of a drag has what the pointer moved since the press.
+    if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
+        const ImVec2 motion = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left);
+        ImGui::ResetMouseDragDelta(ImGuiMouseButton_Left);
+        m_view->MoveBy(Vec2{motion.x, motion.y});
+        m_dragged = true;
+    }
+    if (letGo && !m_dragged && !LetGoFarFromThePress()) {
+        if (const std::optional<GridCell> cell = m_view->CellAt(PointerPlace())) {
+            m_choice.ChooseCell(opening, *cell);
+        }
+    }
+}
+
+void MapPanel::DrawMap(const AskedMap& asked, const AttributeGrid& grid,
+                       nexum::render::TextureHandle texture) {
     const ImVec2 corner = ImGui::GetCursorScreenPos();
     const ImVec2 room = ImGui::GetContentRegionAvail();
     const Vec2 size{std::floor(room.x), std::floor(room.y - ImGui::GetTextLineHeightWithSpacing())};
@@ -156,14 +199,17 @@ void MapPanel::DrawMap(const AttributeGrid& grid, nexum::render::TextureHandle t
     }
     m_view->SetArea(ScreenArea{.corner = Vec2{corner.x, corner.y}, .size = size});
     // It takes the drag, which would move the window of the panel.
-    ImGui::InvisibleButton("map", GuiPlace(size));
-    TakePointer(*m_view);
+    const bool letGo = ImGui::InvisibleButton("map", GuiPlace(size));
+    TakePointer(asked.opening, letGo);
     const bool pointed = ImGui::IsItemHovered();
     ImDrawList& list = *ImGui::GetWindowDrawList();
     list.PushClipRect(corner, ImVec2{corner.x + size.x, corner.y + size.y}, true);
     DrawImage(*m_view, grid, texture, list);
     if (m_view->ShowsLines()) {
         DrawLines(*m_view, list);
+    }
+    if (const std::optional<CellOfMap> chosen = m_choice.Cell(asked)) {
+        DrawChosenCell(*m_view, chosen->cell, list);
     }
     list.PopClipRect();
     DrawCellLine(grid, pointed ? m_view->CellAt(PointerPlace()) : std::nullopt);

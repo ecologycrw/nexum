@@ -1,9 +1,12 @@
 // INV-13: the panel that shows a map (Mu/MapTool/MapPanel.hpp) asks for no memory in a frame in which neither
-// the map nor the layers changed, still or with the wheel, a drag and the pointer over the cells, alone or
-// with the panels of the list of the maps and of the layers beside it (MapsPanel.hpp and LayersPanel.hpp),
-// also in use. It serves CA-16 of slice 8, whose own test measures the whole map tool, with a replay.
+// the map nor the layers changed, still or with the wheel, a drag, a click and the pointer over the cells,
+// with the Inspector of the cell that is chosen or of an object of each kind (CellInspector.hpp and
+// ObjectInspector.hpp), and with the panels of the list of the maps and of the layers beside it
+// (MapsPanel.hpp and LayersPanel.hpp), also in use. It serves CA-16 of slice 8, whose own test measures the
+// whole map tool, with a replay.
 #include <doctest/doctest.h>
 
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -14,14 +17,18 @@
 
 #include "AllocationCounter.hpp"
 #include "Mu/Assets/CacheNames.hpp"
+#include "Mu/Characters/Appearance.hpp"
+#include "Mu/Characters/CharactersData.hpp"
 #include "Mu/MapTool/LayersPanel.hpp"
 #include "Mu/MapTool/MapOpening.hpp"
+#include "Mu/World/WorldEvent.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Core/Math.hpp"
 
 #include "MapShell.hpp"
 #include "MapTestCache.hpp"
 #include "ViewerShell.hpp"
+#include "WorldEvents.hpp"
 
 namespace {
 
@@ -32,8 +39,10 @@ using nexum::platform::EventKind;
 constexpr mu::assets::AttributeGridNumbers kMap{.folder = 1, .grid = 1};
 constexpr int kRounds = 100;
 
-// Eleven frames of a developer who looks at the map: the wheel nearer, a drag, and the wheel farther.
+// Fourteen frames of a developer who looks at the map: a click on a cell, the wheel nearer, a drag, and the
+// wheel farther.
 void UseTheMap(MapShell& tool, Vec2 place) {
+    tool.Click(place);
     tool.TurnWheel(place, 6.0F);
     tool.Drag(place, Vec2{place.x + 50.0F, place.y + 30.0F});
     tool.TurnWheel(place, -6.0F);
@@ -53,6 +62,35 @@ void UseTheLists(MapShell& tool) {
         const auto middles = tool.layers->Middles(key);
         REQUIRE(middles.has_value());
         tool.PointAt(middles->key);
+    }
+}
+
+// The objects of each kind for the Inspector: the character of the session, with items, a player whose name
+// is not UTF-8, a monster whose name is in the data and one whose name is not.
+constexpr std::array<mu::world::ObjectId, 4> kObjects{
+    {world_events::kHero, {0x0201}, world_events::kMonster, {0x0022}}};
+
+void PutTheObjects(MapShell& tool) {
+    mu::characters::Monster monster;
+    monster.number = 14;
+    // Longer than the text that a string keeps without asking for memory.
+    monster.name = "a monster of the test with a long name";
+    tool.characters->monsters.push_back(std::move(monster));
+    mu::world::ObjectEntered hero = world_events::Player(kObjects[0], "test0Dk", {145, 123});
+    hero.appearance.worn.fill({.present = true, .group = 7, .number = 5, .glow = 3, .excellent = true});
+    hero.appearance.pet = {.present = true, .group = 13, .number = 37};
+    hero.appearance.fenrir = mu::characters::FenrirVariant::Blue;
+    mu::world::ObjectEntered walking = world_events::Player(kObjects[1], "Jo\xE3o", {140, 120});
+    walking.target = {142, 121};
+    tool.Apply({world_events::Hero(), hero, walking, world_events::Monster(kObjects[2], 14, {135, 124}),
+                world_events::Monster(kObjects[3], 257, {130, 128})});
+}
+
+// Four frames of the Inspector, one for each object.
+void LookAtTheObjects(MapShell& tool) {
+    for (const mu::world::ObjectId object : kObjects) {
+        tool.choice->ChooseObject(object);
+        tool.Frame();
     }
 }
 
@@ -86,14 +124,23 @@ void CheckAsksForNoMemory(const std::function<void()>& use) {
 
 } // namespace
 
-TEST_CASE("after its first frames, the panel of the map asks for no memory in 1100 frames") {
+TEST_CASE("after their first frames, the panel of the map and the Inspector of a cell and of an object ask "
+          "for no memory in 1800 frames") {
     MapShell tool({LargeMap()});
+    PutTheObjects(tool);
     tool.Open(kMap);
-    CheckAsksForNoMemory([&tool] { UseTheMap(tool, Vec2{300.0F, 200.0F}); });
+    CheckAsksForNoMemory([&tool] {
+        UseTheMap(tool, Vec2{300.0F, 200.0F});
+        LookAtTheObjects(tool);
+    });
+    // The clicks chose a cell, and the objects are all in view.
+    tool.Click(Vec2{300.0F, 200.0F});
+    CHECK(tool.choice->Cell(tool.opening.Asked()).has_value());
+    CHECK(tool.world.Objects().size() == kObjects.size());
 }
 
 TEST_CASE("after their first frames, the panels of the map, of the list and of the layers ask for no memory "
-          "in 2100 frames") {
+          "in 2400 frames") {
     // As many maps as the knowledge center measured in a client, so the list does not fit in its panel.
     constexpr std::uint32_t kMaps = 60;
     std::vector<std::pair<nexum::assets::CacheResultKind, std::string>> maps;

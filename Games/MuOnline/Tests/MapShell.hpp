@@ -1,32 +1,47 @@
 #pragma once
 
 // The shell of the tests of the panels of the map tool, only in the development build: a cache in memory
-// (MapTestCache.hpp), the opening of its maps, the view of one, and a shell with the panel Map in its center,
+// (MapTestCache.hpp), the opening of its maps, the view of one, a view of the world, which the tests feed
+// with events (WorldEvents.hpp), and a shell with the panel Map in its center, the Inspector at its right
 // and, for the tests that ask for them, the list of the maps and the panels Maps and Layers at its left,
 // drawn by the GPU into a target without a window. The tests give the shell the events that the platform
 // would send, read the text that the panels show (ViewerShell.hpp) and look at the pixels that the GPU drew.
 
 #include <doctest/doctest.h>
 
+#include <algorithm>
+#include <cmath>
+#include <cstddef>
 #include <cstdint>
+#include <cstdlib>
+#include <initializer_list>
 #include <memory>
+#include <optional>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "Mu/Characters/CharactersData.hpp"
+#include "Mu/MapTool/CellInspector.hpp"
 #include "Mu/MapTool/LayersPanel.hpp"
+#include "Mu/MapTool/MapChoice.hpp"
 #include "Mu/MapTool/MapList.hpp"
 #include "Mu/MapTool/MapOpening.hpp"
 #include "Mu/MapTool/MapPanel.hpp"
 #include "Mu/MapTool/MapView.hpp"
 #include "Mu/MapTool/MapsPanel.hpp"
+#include "Mu/MapTool/ObjectInspector.hpp"
+#include "Mu/World/WorldEvent.hpp"
+#include "Mu/World/WorldView.hpp"
 #include "Nexum/Authoring/ToolShell.hpp"
 #include "Nexum/Core/Image.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Core/Rgba8.hpp"
 #include "Nexum/Debug/Logger.hpp"
+#include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 #include "Nexum/Platform/Application.hpp"
 #include "Nexum/Platform/Input.hpp"
 #include "Nexum/Platform/VideoSystem.hpp"
@@ -48,9 +63,12 @@ namespace map_shell {
 using nexum::core::Vec2;
 using nexum::platform::EventKind;
 
-inline constexpr nexum::platform::PixelSize kTarget{.width = 640, .height = 480};
+// The panel Map takes more than 600 pixels of it, beside the Inspector.
+inline constexpr nexum::platform::PixelSize kTarget{.width = 900, .height = 480};
 // The target with the panels at the left, as large as the one of the scene of proof of the slice.
 inline constexpr nexum::platform::PixelSize kTargetOfAllPanels{.width = 1280, .height = 768};
+// Over the menu of the shell, beside its one line: over no panel.
+inline constexpr Vec2 kOverTheMenu{300.0F, 5.0F};
 // The atlas of the letters of ImGui, the image of the map, and some room.
 inline constexpr std::uint32_t kStoreRoom = 8;
 
@@ -58,6 +76,37 @@ template <typename Value>
 [[nodiscard]] Value Require(nexum::core::Result<Value> result) {
     REQUIRE_MESSAGE(result.has_value(), (result ? "" : result.error().message));
     return std::move(*result);
+}
+
+[[nodiscard]] inline nexum::core::Rgba8 PixelAt(const nexum::core::Image& picture, Vec2 place) {
+    return picture.At(static_cast<std::uint32_t>(place.x), static_cast<std::uint32_t>(place.y));
+}
+
+// Whether two pixels differ by at most one level in each channel, as the GPUs round.
+[[nodiscard]] inline bool Close(nexum::core::Rgba8 actual, nexum::core::Rgba8 expected) {
+    return std::abs(int{actual.r} - int{expected.r}) <= 1 && std::abs(int{actual.g} - int{expected.g}) <= 1 &&
+           std::abs(int{actual.b} - int{expected.b}) <= 1 && std::abs(int{actual.a} - int{expected.a}) <= 1;
+}
+
+// The middle of the panel, where the middle of a map that is whole is, rounded as the corner of the map is.
+[[nodiscard]] inline Vec2 MiddleOf(const mu::maptool::ScreenArea& area) {
+    return Vec2{area.corner.x + (area.size.x / 2.0F), area.corner.y + (area.size.y / 2.0F)};
+}
+
+// The first pixel, at the top left, of a cell of a small map of `columns` by `rows` cells, whole in the
+// middle of the panel at 32 pixels for each cell.
+[[nodiscard]] inline Vec2 FirstPixelOf(const mu::maptool::ScreenArea& area, int columns, int rows,
+                                       nexum::gridrpg::GridCell cell) {
+    const Vec2 middle = MiddleOf(area);
+    const float left = std::floor(middle.x - (16.0F * static_cast<float>(columns)) + 0.5F);
+    const float bottom = std::floor(middle.y + (16.0F * static_cast<float>(rows)) + 0.5F);
+    return Vec2{left + (32.0F * static_cast<float>(cell.x)),
+                bottom - (32.0F * static_cast<float>(cell.y + 1))};
+}
+
+// Whether one of the lines that the tool shows is this one, whole.
+[[nodiscard]] inline bool HasLine(const std::vector<std::string>& lines, std::string_view line) {
+    return std::ranges::find(lines, line) != lines.end();
 }
 
 // Whether the list of the panel Maps has a cache to read.
@@ -79,6 +128,12 @@ struct MapShell {
     nexum::debug::Logger shellLog{shellSink};
     mu::maptool::MapOpening opening{*cache.workers, &cache.vfs, cache.log};
     mu::maptool::MapView view;
+    // The world that the tests feed, with its log apart too, and the data that name its monsters, which a
+    // test may change.
+    nexum::test_support::MemoryLogSink worldSink;
+    nexum::debug::Logger worldLog{worldSink};
+    mu::world::WorldView world{worldLog};
+    nexum::core::Result<mu::characters::CharactersData> characters;
     // Only with the panels at the left.
     std::unique_ptr<mu::maptool::MapList> list;
     const mu::maptool::MapsPanel* maps = nullptr;
@@ -86,13 +141,21 @@ struct MapShell {
     // The panels go with the shell, before what they point to.
     std::unique_ptr<nexum::authoring::ToolShell> shell =
         std::make_unique<nexum::authoring::ToolShell>(shellLog);
+    // The choice of the shell, with the two kinds, which bring the Inspector.
+    std::optional<mu::maptool::MapChoice> choice;
 
     // The files of the cache, of which the reading of `held` waits for the gate of the cache.
     explicit MapShell(std::vector<map_test_cache::CacheFile> files, std::string_view held = {},
                       std::uint32_t storeRoom = kStoreRoom, nexum::platform::PixelSize pixels = kTarget)
         : cache(std::move(files), held), targetSize(pixels),
           textures(Require(nexum::render::TextureStore::Create(device, storeRoom))) {
-        Add(std::make_unique<mu::maptool::MapPanel>(opening, view, textures, cache.log));
+        const auto cellKind = Require(shell->AddSelectionKind(
+            mu::maptool::kCellKindTitle, std::make_unique<mu::maptool::CellInspector>(opening)));
+        const auto objectKind = Require(
+            shell->AddSelectionKind(mu::maptool::kObjectKindTitle,
+                                    std::make_unique<mu::maptool::ObjectInspector>(world, characters)));
+        choice.emplace(shell->Choice(), cellKind, objectKind);
+        Add(std::make_unique<mu::maptool::MapPanel>(opening, view, *choice, textures, cache.log));
     }
 
     // The same with the list of the maps, whose reading starts here, and the panels Maps and Layers.
@@ -113,10 +176,19 @@ struct MapShell {
         return kept;
     }
 
-    // A frame of the tools: the readings that ended, and then the panels, into the overlay.
+    // What the server said, as the tick gives it to the world.
+    void Apply(std::initializer_list<mu::world::WorldEvent> events) {
+        for (const mu::world::WorldEvent& event : events) {
+            world.Apply(event);
+        }
+    }
+
+    // A frame of the tools: the readings that ended, what is chosen and gone, and then the panels, into the
+    // overlay.
     void Frame() { Frame(targetSize); }
     void Frame(nexum::platform::PixelSize size) {
         static_cast<void>(cache.workers->Poll());
+        choice->DropGone(opening.Asked(), world);
         shell->BeginFrame(size, viewer_shell::kShellFrame);
         shell->DrawTools();
         const auto drawn = shell->EndFrame(textures, overlay);
@@ -146,6 +218,29 @@ struct MapShell {
     }
 
     [[nodiscard]] std::string ShownText() { return viewer_shell::TextShownBy(*shell, targetSize); }
+
+    // The same, line by line, without the spaces around each one, with the pointer over the menu, where the
+    // line under the map says no cell: a line about a cell is then one of the Inspector.
+    [[nodiscard]] std::vector<std::string> ShownLines() {
+        PointAt(kOverTheMenu);
+        std::string text = ShownText();
+        std::erase(text, '\r');
+        // ImGui writes the title of a window right after the last text of the window before it, and the panel
+        // Map comes after the Inspector.
+        if (const std::size_t title = text.find("Mapa\n"); title != std::string::npos) {
+            text.insert(title, "\n");
+        }
+        std::vector<std::string> lines;
+        std::istringstream shown(text);
+        for (std::string line; std::getline(shown, line);) {
+            const std::size_t first = line.find_first_not_of(' ');
+            const std::size_t last = line.find_last_not_of(' ');
+            if (first != std::string::npos) {
+                lines.push_back(line.substr(first, last - first + 1));
+            }
+        }
+        return lines;
+    }
 
     // Gives an event of the window to the shell, and then a frame, in which ImGui takes it.
     void Give(const nexum::platform::Event& event) {

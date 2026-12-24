@@ -54,11 +54,13 @@ if(NEXUM_AUTHORING)
     set(tool_window_sources "${tool_window_folder}/ClientStart.cpp" "${tool_window_folder}/ToolWindow.cpp")
     target_sources(muonline_tests PRIVATE CountTextTest.cpp ToolWindowTest.cpp ${tool_window_sources})
     target_include_directories(muonline_tests PRIVATE "${tool_window_folder}")
-    # CA-13 of slice 8: the maps of a cache that the tests write, and the opening of one, read on a worker, and the
-    # panels of the list and of the layers of color; and CA-12: the colors of the attributes, the view of a map and
-    # the panel that shows it. The panels are drawn by the GPU and used as the platform would use them.
-    target_sources(muonline_tests PRIVATE LayersPanelTest.cpp MapLayersTest.cpp MapListTest.cpp MapOpeningTest.cpp
-        MapPanelTest.cpp MapsPanelTest.cpp MapViewTest.cpp)
+    # CA-13 of slice 8: the maps of a cache that the tests write, and the opening of one, read on a worker, the panels
+    # of the list and of the layers of color, and the cell that is chosen, with its inspector; CA-12: the colors of the
+    # attributes, the view of a map and the panel that shows it; and CA-14: the inspector of an object and the names of
+    # the objects. The panels are drawn by the GPU and used as the platform would use them.
+    target_sources(muonline_tests PRIVATE CellInspectorTest.cpp LayersPanelTest.cpp MapChoiceTest.cpp MapLayersTest.cpp
+        MapListTest.cpp MapOpeningTest.cpp MapPanelTest.cpp MapsPanelTest.cpp MapViewTest.cpp ObjectInspectorTest.cpp
+        ObjectNamesTest.cpp)
     target_sources(muonline_tests PRIVATE FigureOpeningTest.cpp ModelListTest.cpp ModelViewerTest.cpp
         ViewerCameraTest.cpp ViewerCaptureTest.cpp ViewerCharacterTest.cpp ViewerCharactersFileTest.cpp
         ViewerFigureInspectorsTest.cpp ViewerFigurePanelsTest.cpp ViewerFigureStatesTest.cpp
