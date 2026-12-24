@@ -58,6 +58,7 @@ Formato: `tipo(escopo): descrição curta em inglês`
 
 - **O servidor decide.** Ações do jogador são pedidos; o resultado vem de volta como evento neutro.
 - **Significados injetados.** O kit recebe regras do módulo MU (o que bloqueia o andar, o tamanho do inventário). Ele não as conhece.
+- **Cada área declara o que usa.** No Kit e em cada jogo, uma área nova ganha a linha dela no `areas.txt` do módulo no mesmo commit em que nasce, com as áreas que ela usa, e o plano da fatia as cita. A checagem `architecture` recusa o resto ([ARCHITECTURE](ARCHITECTURE.md#regras-de-dependência), [ADR 0053](adr/0053-areas-declaradas-e-vigiadas.md)).
 - **O desenho recebe um retrato** e não tem como escrever no mundo.
 - **Referência por handle ou ID**, e não por ponteiro direto entre objetos de sistemas diferentes.
 - **Dados onde há motivo para ajustar** (itens, monstros, parâmetros de efeitos, sons); código onde não há.
@@ -140,6 +141,7 @@ A IA imita o código que já existe. Por isso, os melhores exemplos de cada padr
 | um quadro em 3D na ordem da ARCHITECTURE: as cargas concluídas dentro do orçamento, os ticks, e o desenho que só lê, com a pose entre dois ticks, sem pedir memória | `Games/MuOnline/Public/Mu/Viewer/ModelViewer.hpp` e `Games/MuOnline/Private/Viewer/ModelViewer.cpp` (o `Frame`, o `RunTicks` e o `Draw`), com os testes em `Games/MuOnline/Tests/ModelViewerTest.cpp` e a medição da memória em `Games/MuOnline/Tests/ViewerFrameAllocationTest.cpp` |
 | um trabalho pesado longe da thread principal: lido e conferido num worker e entregue à principal, que envia à placa um pouco a cada quadro | `Engine/Assets/Public/Nexum/Assets/ModelLoader.hpp` e `Engine/Assets/Private/ModelLoader.cpp`, com os testes em `Engine/Assets/Tests/ModelLoaderTest.cpp` |
 | traduzir uma regra do jogo em escolhas neutras da engine, sem a engine saber de onde vêm | `Games/MuOnline/Public/Mu/Assets/MeshDrawing.hpp`, que dá o `MeshMaterial` e a `MeshLight` do `Engine/Render` |
+| dar ao kit uma regra do jogo como dado, sem o kit saber o que ela significa | `Kit/GridRpg/Public/Nexum/GridRpg/Grid/AttributeGrid.hpp` (a `WalkRule`) e `Games/MuOnline/Public/Mu/World/MapAttributes.hpp`, com os testes em `Kit/GridRpg/Tests/AttributeGridTest.cpp` e a regra de outro jogo em `tests/architecture/OtherGame/OtherGameTest.cpp` |
 | pôr uma biblioteca de leitura atrás de um leitor neutro, que confere o texto antes de entregá-lo a ela e devolve o motivo do Nexum, com a linha e a coluna | `Engine/Core/Public/Nexum/Core/Json.hpp` e `Engine/Core/Private/Json.cpp`, com os testes em `Engine/Core/Tests/JsonTest.cpp` |
 | ler um arquivo de dados próprio, com cada recusa pelo caminho do campo e o motivo | `Games/MuOnline/Private/Characters/CharactersData.cpp`, com uma recusa por caso em `Games/MuOnline/Tests/CharactersDataTest.cpp` |
 | conferir o arquivo de dados do repositório contra as tabelas da central, escritas no teste a partir das seções, à parte do arquivo | `Games/MuOnline/Tests/CharactersFileTest.cpp` |
@@ -197,6 +199,6 @@ A IA imita o código que já existe. Por isso, os melhores exemplos de cada padr
 
 - **Sala limpa:** nada do código do MuMain, nem copiado nem adaptado. Nomes de variáveis, comentários e estruturas dele também não ([WORKFLOW](WORKFLOW.md#sala-limpa)).
 - **OpenMU (MIT):** código, XML de pacotes e documentos podem ser reaproveitados, com o aviso da licença junto do arquivo.
-- **Linha vermelha:** nomes do MU (mapas, classes, itens, códigos de pacote, o namespace `mu`) nunca em `Engine/` nem em `Kit/`. Os nomes dos formatos originais (`.bmd`, `.ozj`...) só nas ferramentas (`Tools/` e `Games/<Jogo>/Tools/`).
+- **Linha vermelha:** nomes do MU (mapas, classes, itens, códigos de pacote, o namespace `mu`) nunca em `Engine/` nem em `Kit/`, e os números do jogo também não, nem nos testes. A checagem `terms` recusa os de 1.000 para cima que também estão no código do jogo; os menores ficam com o plano e com o revisor ([P-0056](PROPOSALS.md)). Os nomes dos formatos originais (`.bmd`, `.ozj`...) só nas ferramentas (`Tools/` e `Games/<Jogo>/Tools/`).
 - **Nada do MuMain no repositório público:** nenhum modelo, textura, som, tabela ou imagem com a arte do jogo. O conteúdo de teste é próprio: hoje ele fica junto dos testes e, a partir do M3, também na pasta `Content/`.
 - Bibliotecas externas ficam registradas, com a licença, em [THIRD_PARTY.md](THIRD_PARTY.md).

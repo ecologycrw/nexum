@@ -184,7 +184,7 @@ O `CAMINHO_DA_PASTA` é a pasta `Data` de uma instalação do jogo. O caminho nu
 
 ## Fontes da central
 
-Todas com a base do cliente `c405ae907`, como nos planos da [fatia 3](../../specs/0003-importador/plan.md#fontes-da-central-usadas), da [fatia 4](../../specs/0004-visualizador/plan.md#fontes-da-central-usadas) e da [fatia 7](../../specs/0007-fim-do-m1/plan.md#fontes-da-central-usadas):
+Todas com a base do cliente `c405ae907`, como nos planos da [fatia 3](../../specs/0003-importador/plan.md#fontes-da-central-usadas), da [fatia 4](../../specs/0004-visualizador/plan.md#fontes-da-central-usadas), da [fatia 7](../../specs/0007-fim-do-m1/plan.md#fontes-da-central-usadas) e da [fatia 8](../../specs/0008-mapa-em-2d/plan.md#fontes-da-central-usadas):
 
 | Comportamento | Fonte na central |
 |---|---|
@@ -223,7 +223,7 @@ Em `Games/MuOnline/Tools/MuImport/Tests/`. Os testes que gravam arquivos criam a
 - **`muimport_link_tests`:** os links simbólicos na instalação e no lugar de um resultado (`InstallationLinkTest.cpp` e `CacheLinkTest.cpp`). Num Windows em que a conta não pode criar links simbólicos, o programa diz que pulou, e o CTest o conta como pulado, nunca como aprovado.
 - **`muimport_allocation_tests`:** a leitura do corpo do modelo e das duas texturas sem pedir memória antes de conferir as contagens e o tamanho, com o contador de memória.
 - **`muimport_real_data_tests`** (`RealDataTest.cpp`, `[0007-CA-11]` e `[0008-CA-19]`): as alturas, os atributos dos mapas, as tabelas e os áudios de uma instalação de verdade contra os números que a central mediu. Só roda com a variável `NEXUM_REAL_DATA`; sem ela, como no `verify` e na CI, o CTest o conta como pulado, nunca como aprovado. Como rodar está no [guia de desenvolvimento](../setup/DEV.md#o-teste-dos-arquivos-reais).
-- **O fuzzing:** um alvo por leitura. Os seis de antes da fatia 8 rodaram 1 hora sem falha no fim do M1 ([como pedir](../setup/DEV.md#a-hora-de-fuzzing)):
+- **O fuzzing:** um alvo por leitura. Todos rodaram 1 hora sem falha na fatia 8, que mudou as leituras antigas e trouxe a dos atributos ([como pedir](../setup/DEV.md#a-hora-de-fuzzing)):
   - `ModelFuzzTest.cpp` abre, lê, converte, grava e lê de novo cada modelo, que tem de voltar igual, e também exporta o glTF. `TgaTextureFuzzTest.cpp` e `JpegTextureFuzzTest.cpp` fazem o mesmo com as texturas (`TextureFuzzChecks.hpp`), e `HeightFuzzTest.cpp`, com as alturas, nos três modos;
   - `TableFuzzTest.cpp` confere quaisquer bytes nos 31 perfis, e `AudioFuzzTest.cpp` os identifica: cada um confere o que o cabeçalho da leitura promete;
   - `AttributeFuzzTest.cpp` lê quaisquer bytes em pastas com e sem célula de controle, e compara o que foi aceito e cada célula com uma conta à parte. Cada leitura aceita também é convertida, gravada como a grade de células e lida de novo, e tem de voltar igual, com as contagens de andar iguais às da conta à parte.

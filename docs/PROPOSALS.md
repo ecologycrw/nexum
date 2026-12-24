@@ -291,8 +291,8 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   Medido em 2026-12-23, com um roteiro que compara o nome e o corpo de cada função fora dos testes: em três ou mais arquivos do mesmo módulo, só o `BytesText` (5 cópias) e o `Counted` (3), os dois no `muimport`. A checagem quase não teria alarme falso. Ela não vê as cópias escritas com palavras diferentes, como parte das do `ByteAt`: essas continuam com o revisor.
   - **A proposta:** a checagem `cpp-rules` recusa uma função com o mesmo nome e o mesmo corpo em três ou mais arquivos de um módulo, fora dos testes, e diz quais são.
 - Prioridade sugerida: média
-- Status: aceita na retrospectiva da fatia 7 (2026-12-23), com o dono escolhendo "Aceitar as quatro (Recomendado)", para a fatia 8.
-- Destino: uma tarefa da fatia 8, junto com a P-0055 ou depois dela, que tira as cópias de hoje. A trava volta ao dono na spec da fatia 8.
+- Status: aceita na retrospectiva da fatia 7 (2026-12-23), com o dono escolhendo "Aceitar as quatro (Recomendado)", e aplicada na fatia 8 (T03, `e0d95bc`), depois da P-0055, com a trava `scripts/checks/` aprovada na spec dela (decisão 8).
+- Destino: a checagem `cpp-rules`, descrita no [guia de desenvolvimento](setup/DEV.md#as-checagens-do-repositório), e a "Régua de qualidade" da [CONVENTIONS](CONVENTIONS.md#régua-de-qualidade). Não conta a função que só mostra um dado da própria classe, por decisão do dono na T03.
 
 ### P-0056: os números do jogo procurados na Engine e no Kit, também nos testes
 - Origem: escada de erros, na retrospectiva da fatia 7 (o erro voltou com as regras valendo)
@@ -305,8 +305,8 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   Medido em 2026-12-23, com um roteiro que procura na Engine e no Kit os números de 1.000 para cima que também aparecem em `Games/`, sem as potências de dois, os vizinhos delas e os números redondos. No arquivo de antes da correção, ele acha o 7.168, o 66.620 e o 262.196, os três do achado. Hoje, só o 262.196 do `HeightFieldTest.cpp`, que é o tamanho de uma grade de 256 × 256 no formato da própria engine. O limite: ele não vê números pequenos nem frações, como os da fatia 4, que continuam com o plano (P-0041) e com o revisor.
   - **A proposta:** a checagem `terms` recusa, na Engine e no Kit, também nos testes, um número desses que também aparece no código do jogo, com a lista de exceções que ela já tem, cada uma com o motivo.
 - Prioridade sugerida: média
-- Status: aceita na retrospectiva da fatia 7 (2026-12-23), com o dono escolhendo "Aceitar as quatro (Recomendado)", para a fatia 8.
-- Destino: uma tarefa da fatia 8, que traz a primeira área do Kit. A trava volta ao dono na spec da fatia 8.
+- Status: aceita na retrospectiva da fatia 7 (2026-12-23), com o dono escolhendo "Aceitar as quatro (Recomendado)", e aplicada na fatia 8 (T04, `24378df`), com a trava `scripts/checks/` aprovada na spec dela (decisão 8).
+- Destino: a checagem `terms`, com os limites dela no [guia de desenvolvimento](setup/DEV.md#as-checagens-do-repositório), e a lista de exceções (`scripts/checks/terms_exceptions.txt`), que passou a aceitar um número. São dois, em três linhas: o 262.196 e o `0x0123456789ABCDEF`, um valor comum para ver a ordem dos bytes, que a medição acima não listava e o dono aceitou na T04.
 
 ### P-0055: os ajudantes repetidos das leituras do `muimport`, e o relatório em partes
 - Origem: revisão da fatia 7 (achados M-1 e M-2 do revisor), em 2026-12-23
@@ -316,8 +316,8 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   - **o `Report/ImportReport.cpp`** passou de 304 para 821 linhas, com os modelos, as alturas, as tabelas e os áudios num arquivo só, e a `AddTables` faz várias etapas em sequência.
   - **A proposta:** um cabeçalho privado de `Formats` com os ajudantes, os testes das tabelas pelo `TableFiles.hpp`, um arquivo por parte do relatório e uma função por etapa na `AddTables`. Os textos do relatório já estão fixados byte a byte nos testes, então a divisão não muda nada do que o dono vê. Os alvos de fuzzing das leituras que mudarem rodam a hora de novo.
 - Prioridade sugerida: média (a próxima fatia que mexer nas leituras do `muimport`, provavelmente a do `.att`, na parte 2 do M2, antes de a leitura nova copiar o padrão)
-- Status: aceita na retrospectiva da fatia 7 (2026-12-23), com o dono escolhendo "Aceito (Recomendado)", para a fatia 8.
-- Destino: uma tarefa da fatia 8, antes da leitura nova do `.att`, para ela não copiar os ajudantes mais uma vez. Os alvos de fuzzing das leituras que mudarem rodam a hora de novo.
+- Status: aceita na retrospectiva da fatia 7 (2026-12-23), com o dono escolhendo "Aceito (Recomendado)", e aplicada na fatia 8 (T01, `3fd8729`, os ajudantes, e T02, `9b52508`, o relatório em partes), antes da leitura nova do `.att`.
+- Destino: o `Text/MessageText.hpp` e o `Private/Formats/ByteAt.hpp` do `muimport`, o `Tests/TableFiles.hpp` nos testes e um arquivo por parte em `Private/Report/` ([muimport](modules/muimport.md#o-relatório)). Os seis alvos de fuzzing das leituras que mudaram rodaram a hora de novo na T27, sem nenhuma falha.
 
 ### P-0052: um comentário diz só o que o código faz, e quem muda um número procura o valor antigo
 - Origem: escada de erros, na retrospectiva da fatia 6 (segunda ocorrência)

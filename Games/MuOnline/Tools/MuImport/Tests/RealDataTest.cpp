@@ -13,10 +13,9 @@
 //   arquivos"): the 48 files, the size of each mode, the grids of World11 and of World19, and their headers;
 //   the four grids with one height, World73 and World74 too, are the ones of "Grades com um valor só";
 // - the attributes of the maps: their finding ("O que os dados reais mostram" and "Sentinelas"), measured
-// again
-//   on 2026-12-24 with only the files that the importer opens, World{N}/EncTerrain{M}.att without case: the
-//   59 files by their names, the bytes of each cell, the cells with a high byte, the map number in the
-//   header, the 5 control cells, the mark of a character in each file and the largest attribute;
+//   again on 2026-12-24 with only the files that the importer opens, World{N}/EncTerrain{M}.att without
+//   case: the 59 files by their names, the bytes of each cell, the cells with a high byte, the map number in
+//   the header, the 5 control cells, the mark of a character in each file and the largest attribute;
 // - the data tables: the finding of the tables (2.1 and 2.2, 4.1 and 4.2): each of the 96 .bmd and the .cws
 //   with a profile, with its size, its quantities, its checksum and its SHA-256, where the finding gives
 //   them; and the files without a profile. The spec of the models counts 156 .bmd that are not models: the 96
