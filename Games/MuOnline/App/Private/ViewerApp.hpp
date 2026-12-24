@@ -8,7 +8,8 @@
 // user folder of the program (CA-08 and CA-10 of slice 5). Since slice 6, the folder data next to the
 // program, which the build copies from Games/MuOnline/Data, is mounted under the cache, and the viewer reads
 // the data file of the characters from it before the first frame (Mu/Viewer/CharactersFile.hpp). Since slice
-// 8, what every tool does with its window is in the window of the tools (ToolWindow.hpp).
+// 8, what every tool does with its window is in the window of the tools (ToolWindow.hpp), and with its files,
+// in the files of the tools (ToolFiles.hpp).
 
 #include <cstdint>
 #include <memory>
@@ -26,27 +27,19 @@
 #include "Nexum/Render/WindowTarget.hpp"
 #include "Nexum/Time/MonotonicClock.hpp"
 #include "Nexum/Time/Seconds.hpp"
+#include "ToolFiles.hpp"
 #include "ToolWindow.hpp"
 
 namespace mu::app {
 
-// Mounts the folder of --cache in a VFS, listing its files once, and, with --model, checks that the model is
-// there, so a name that does not exist ends the client before the window opens (the plan of slice 4, "O
-// visualizador"). Writes to the log what the listing did not follow. Refuses, with the reason: a folder that
-// cannot be listed, a cache that the VFS cannot mount, and a model of --model that it does not have. The
-// options went through ParseClientOptions, with --authoring and --cache.
+// The viewer in the log.
+inline constexpr ToolName kViewerTool{.category = {"viewer"}, .name = "the viewer"};
+
+// Mounts the folder of --cache in a VFS (OpenToolCache) and, with --model, checks that the model is there, so
+// a name that does not exist ends the client before the window opens (the plan of slice 4, "O visualizador").
+// Refuses, with the reason, what OpenToolCache refuses and a model of --model that the cache does not have.
 [[nodiscard]] nexum::core::Result<std::unique_ptr<nexum::assets::Vfs>>
 OpenViewerCache(const ClientOptions& options, nexum::debug::Logger& log);
-
-// Mounts the folder data next to the program in `vfs`, under the cache that `vfs` may have, and reads the
-// data of the characters from it (Mu/Viewer/CharactersFile.hpp), before the first frame (INV-06): the window
-// reads them into the VFS of its cache, and the capture with the tools into a VFS of its own (CA-13 of slice
-// 6). Writes to the log how many actions, classes, monster models and monsters the data have, or, as a
-// warning, why there are none. Returns the data, or why there are none, for the panels Characters and
-// Monsters: a folder of the program that the system cannot give, a folder data that cannot be opened or
-// mounted, and the refusals of ReadCharactersFile.
-[[nodiscard]] nexum::core::Result<characters::CharactersData> ReadDataOfCharacters(nexum::assets::Vfs& vfs,
-                                                                                   nexum::debug::Logger& log);
 
 // The model viewer as the platform runs it: a frame of the tools and of the viewer, drawn into the window,
 // whose title the viewer gives once.

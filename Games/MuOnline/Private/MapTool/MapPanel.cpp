@@ -165,6 +165,7 @@ MapPanel::MapPanel(const MapOpening& opening, MapView& view, SessionMap& session
     : m_opening(&opening), m_view(&view), m_session(&session), m_choice(choice), m_image(textures, log) {}
 
 void MapPanel::Draw() {
+    m_drawnOpening = 0;
     const AskedMap& asked = m_opening->Asked();
     const bool showsObjects = m_session->ShowsObjects();
     if (showsObjects && asked.state == AskedMapState::Refused) {
@@ -192,7 +193,7 @@ void MapPanel::Draw() {
 void MapPanel::DrawWithoutMap(const AskedMap& asked) const {
     switch (asked.state) {
     case AskedMapState::None:
-        ImGui::TextUnformatted("Nenhum mapa aberto.");
+        ImGui::TextWrapped("Nenhum mapa aberto. A lista está no painel Mapas.");
         break;
     case AskedMapState::Reading:
         ImGui::TextUnformatted("Lendo o mapa...");
@@ -279,6 +280,7 @@ void MapPanel::DrawMap(const AskedMap& asked, std::optional<nexum::render::Textu
     list.PushClipRect(corner, ImVec2{corner.x + size.x, corner.y + size.y}, true);
     if (asked.grid && texture) {
         DrawImage(*m_view, *asked.grid, *texture, list);
+        m_drawnOpening = asked.opening;
     }
     if (m_view->ShowsLines()) {
         DrawLines(*m_view, list);

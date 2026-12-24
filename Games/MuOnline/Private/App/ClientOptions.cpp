@@ -35,6 +35,7 @@ constexpr std::string_view kRecord = "--record";
 constexpr std::string_view kServerVersion = "--server-version";
 constexpr std::string_view kReplay = "--replay";
 constexpr std::string_view kAuthoring = "--authoring";
+constexpr std::string_view kMap = "--map";
 constexpr std::string_view kCache = "--cache";
 constexpr std::string_view kModel = "--model";
 constexpr std::string_view kTextures = "--textures";
@@ -43,9 +44,9 @@ constexpr std::string_view kTools = "--tools";
 constexpr std::string_view kParts = "--parts";
 
 // The options the player build refuses (INV-19).
-constexpr std::array<std::string_view, 11> kDevelopmentOnly{kCapture,    kRecord, kServerVersion, kReplay,
-                                                            kAuthoring,  kCache,  kModel,         kTextures,
-                                                            kUserFolder, kTools,  kParts};
+constexpr std::array<std::string_view, 12> kDevelopmentOnly{kCapture,   kRecord,     kServerVersion, kReplay,
+                                                            kAuthoring, kMap,        kCache,         kModel,
+                                                            kTextures,  kUserFolder, kTools,         kParts};
 
 constexpr std::string_view kDevelopmentUsage =
     "Usage: MuClient [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
@@ -54,6 +55,8 @@ constexpr std::string_view kDevelopmentUsage =
     "       MuClient --replay FILE.mucap [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
     "       MuClient --authoring --cache FOLDER [--model NAME] [--textures NAME]... [--frames N]\n"
     "                [--user-folder FOLDER] [--gpu-driver vulkan|direct3d12|metal]\n"
+    "       MuClient --authoring --map --cache FOLDER [--frames N] [--user-folder FOLDER]\n"
+    "                [--gpu-driver vulkan|direct3d12|metal]\n"
     "       MuClient --capture FILE.png [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--authoring [--cache FOLDER --model NAME [--textures NAME]... | --tools]]\n"
     "       MuClient --capture FILE.png --authoring --parts [--gpu-driver vulkan|direct3d12|metal]\n"
@@ -63,6 +66,8 @@ constexpr std::string_view kDevelopmentUsage =
     "the model and monster for the textures. Without --model, the viewer opens without a model; without\n"
     "--textures, the textures of each model are looked for in the folder of the model. The arrangement of\n"
     "the windows of the tools is kept in the user folder of MuClient, or in the FOLDER of --user-folder.\n"
+    "With --map, the map tool opens in place of the model viewer, with the maps of the cache seen from "
+    "above.\n"
     "With --capture, one scene is drawn without a window into FILE.png: the test card, or with --authoring\n"
     "the proof scene of the model viewer, with --tools under the tools of the viewer, or the model of "
     "--model\n"
@@ -301,8 +306,9 @@ struct FlagOption {
     bool ClientOptions::* field;
 };
 
-constexpr std::array<FlagOption, 3> kFlagOptions{{
+constexpr std::array<FlagOption, 4> kFlagOptions{{
     {.name = kAuthoring, .field = &ClientOptions::authoring},
+    {.name = kMap, .field = &ClientOptions::map},
     {.name = kTools, .field = &ClientOptions::tools},
     {.name = kParts, .field = &ClientOptions::parts},
 }};
@@ -399,10 +405,58 @@ constexpr std::array<FlagOption, 3> kFlagOptions{{
     return {};
 }
 
+// The map tool shows the maps of the cache in a window, in place of the model viewer (CA-15 of slice 8), so
+// it takes neither what the viewer opens nor what its captures draw. It has no session and no capture yet:
+// the options of both are refused here, each by its name.
+[[nodiscard]] core::Result<void> CheckMap(const ClientOptions& options) {
+    const std::array<std::pair<bool, std::string_view>, 4> viewerOptions{{
+        {options.model.has_value(), kModel},
+        {!options.textureFolders.empty(), kTextures},
+        {options.tools, kTools},
+        {options.parts, kParts},
+    }};
+    for (const auto& [given, name] : viewerOptions) {
+        if (given) {
+            return core::MakeError(
+                "--map opens the map tool in place of the model viewer, so it comes without " +
+                std::string(name));
+        }
+    }
+    const std::array<std::pair<bool, std::string_view>, 8> sessionOptions{{
+        {options.connectServer.has_value(), kConnect},
+        {options.replayPath.has_value(), kReplay},
+        {options.recordPath.has_value(), kRecord},
+        {options.account.has_value(), kAccount},
+        {options.serverId.has_value(), kServer},
+        {options.character.has_value(), kCharacter},
+        {options.worldSeconds.has_value(), kWorldSeconds},
+        {options.serverVersion.has_value(), kServerVersion},
+    }};
+    for (const auto& [given, name] : sessionOptions) {
+        if (given) {
+            return core::MakeError(
+                "--map shows the maps of the cache without a session, so it comes without " +
+                std::string(name));
+        }
+    }
+    if (options.capturePath) {
+        return core::MakeError("--map opens the map tool in a window, so it comes without " +
+                               std::string(kCapture));
+    }
+    if (!options.cachePath) {
+        return core::MakeError("--map needs --cache, the folder of the converted cache");
+    }
+    return {};
+}
+
 // The model viewer reads only the cache, without a server, and draws in a window, or into the file of
-// --capture. The network of the authoring mode arrives with the second part of M2.
+// --capture. The map tool, which --map opens in its place, has its own rules.
 [[nodiscard]] core::Result<void> CheckAuthoring(const ClientOptions& options) {
     if (!options.authoring) {
+        if (options.map) {
+            return core::MakeError(
+                "--map opens the map tool of the authoring mode, so it comes with --authoring");
+        }
         const std::array<std::pair<bool, std::string_view>, 6> viewerOptions{{
             {options.cachePath.has_value(), kCache},
             {options.model.has_value(), kModel},
@@ -417,6 +471,9 @@ constexpr std::array<FlagOption, 3> kFlagOptions{{
             }
         }
         return {};
+    }
+    if (options.map) {
+        return CheckMap(options);
     }
     const std::array<std::pair<bool, std::string_view>, 3> withoutServer{{
         {options.connectServer.has_value(), kConnect},

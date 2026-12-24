@@ -94,6 +94,7 @@ O programa fica na pasta de build do preset, como `build/windows-dev/Games/MuOnl
 | Gravar a sessão no mundo num arquivo `.mucap`, com a versão do servidor no cabeçalho (só no build de desenvolvimento; vem com `--connect`) | `--record ARQUIVO.mucap [--server-version TEXTO]` |
 | Reproduzir uma gravação sem servidor (só no build de desenvolvimento; sem as opções do caminho até o mundo, `--record` e `--capture`) | `--replay ARQUIVO.mucap` |
 | Abrir o visualizador, com um modelo do cache ou sem nenhum (só no build de desenvolvimento; sem `--connect`, `--replay` e `--record`) | `--authoring --cache PASTA [--model NOME] [--textures NOME]... [--user-folder PASTA]` |
+| Abrir a ferramenta do mapa, com os mapas do cache vistos de cima (só no build de desenvolvimento; sem as opções do visualizador, sem uma sessão e sem `--capture`) | `--authoring --map --cache PASTA [--user-folder PASTA]` |
 | Gravar sem janela a cena de prova do visualizador, com as ferramentas por cima ou sem elas, a mesma cena com o boneco em peças, ou um modelo do cache (só no build de desenvolvimento) | `--capture ARQUIVO.png --authoring [--tools \| --parts]` ou `--capture ARQUIVO.png --authoring --cache PASTA --model NOME [--textures NOME]...` |
 
 Os testes `visual_proof_0000_test_card` (o cartão de teste), `visual_proof_0004_model_viewer` (o boneco do visualizador) `visual_proof_0006_authoring_shell` (o boneco com as ferramentas da casca por cima, em 1280 × 768, com os painéis Personagens e Monstros) e `visual_proof_0006_puppet_parts` (o boneco em peças sobre um esqueleto sem malhas, comparado com a imagem da fatia 4) fazem a captura e a comparam com a imagem aprovada da cena, em `tests/visual/approved/`: `ctest --preset windows-dev -R visual_proof`. As capturas ficam em `build/windows-dev/tests/visual/`, com o nome da imagem aprovada; a da cena das peças, que usa a imagem da fatia 4, se chama `0006-puppet-parts.png`. A comparação sozinha é `visualproof CAPTURA.png APROVADA.png --tolerance NÍVEIS [--pixels-beyond QUANTOS]`, que termina com 0 quando aprova, 1 quando recusa e 2 quando a linha de comando está errada. Só o dono põe imagens em `tests/visual/approved/` ([VISUAL](../VISUAL.md#prova-visual)).
@@ -112,6 +113,20 @@ O `--model` é o caminho do modelo no cache, sem `models/` e sem a terminação,
 A janela tem as ferramentas da casca por cima da cena: o menu "Ferramentas" no alto; à esquerda, as abas Modelos, Personagens e Monstros e, embaixo delas, as Animações; o Inspetor à direita e os Controles embaixo. Os painéis se arrastam, encaixam, empilham em abas ou soltam. Os painéis Personagens e Monstros abrem as figuras com os dados do `characters.json`, que o build copia para a pasta `data` ao lado do programa ([MU: Viewer](../modules/mu-viewer.md)); se o arquivo falta ou é recusado, os dois painéis mostram o motivo, e os modelos soltos continuam abrindo. O teclado e o mouse vão primeiro para os painéis: com o ponteiro sobre um deles, a câmera não se mexe, e com o cursor na busca, as letras vão para a busca, e não para os atalhos. A arrumação das janelas é lida ao abrir e gravada ao fechar, no `authoring-layout.ini` da pasta de usuário do programa (no Windows, `%APPDATA%\Nexum\MuClient`); para voltar à arrumação padrão, apague esse arquivo com o programa fechado. Uma arrumação gravada antes da fatia 6 não tem os painéis Personagens e Monstros, que aparecem soltos até você apagar o arquivo ou encaixá-los. O `--user-folder PASTA` usa outra pasta no lugar dessa, como fazem os testes do `MuClient`, que assim nunca mexem na sua arrumação. Essa pasta precisa existir, porque o programa não a cria: sem ela, as ferramentas abrem na arrumação padrão e, ao fechar, o log só avisa que a arrumação não foi gravada ("the arrangement of the tools was not kept").
 
 Uma captura de um modelo do cache (`--capture ARQUIVO.png --authoring --cache ... --model ...`) é de um modelo do jogo: grave-a fora do repositório e nunca a ponha num commit (INV-17).
+
+### A ferramenta do mapa
+
+A ferramenta do mapa mostra os mapas do mesmo cache vistos de cima, cada célula na cor do atributo dela, sem servidor:
+
+```powershell
+.\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu
+```
+
+O primeiro mapa da lista, o `World1`, abre sozinho. No meio fica o Mapa: a roda do mouse aproxima, arrastar move, e um clique escolhe uma célula, que o Inspetor, à direita, descreve. À esquerda ficam os Mapas, que abrem outro, e as Camadas, com as cores, as contagens e as chaves; embaixo do Inspetor, o Em volta, que sem uma sessão só diz isso. O `Esc` fecha. O que cada painel mostra está na página [MU: MapTool](../modules/mu-maptool.md).
+
+Um cache importado antes da fatia 8 não tem nenhum mapa: a janela abre, e o painel Mapas diz isso e o que fazer, que é [importar a pasta do jogo de novo](#o-importador-muimport) para o mesmo cache. O mesmo vale para um cache sem o índice ou com um índice inválido. Só uma pasta que não existe termina com 1, antes da janela.
+
+A arrumação das janelas fica no `map-layout.ini`, na mesma pasta do `authoring-layout.ini` do visualizador, e uma ferramenta não mexe na da outra. Para voltar à arrumação padrão, apague esse arquivo com o programa fechado.
 
 ### Os shaders
 

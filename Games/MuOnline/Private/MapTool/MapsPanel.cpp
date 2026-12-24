@@ -10,6 +10,18 @@
 
 namespace mu::maptool {
 
+namespace {
+
+// What the user does when the cache does not give the maps: a cache of before slice 8 has none, and an index
+// that is missing or not valid comes from an import that did not end or from another folder.
+void DrawHowToHaveTheMaps() {
+    ImGui::TextWrapped(
+        "Para ter os mapas, importe de novo a pasta do jogo com o muimport, para este mesmo cache, e abra a "
+        "ferramenta outra vez.");
+}
+
+} // namespace
+
 MapsPanel::MapsPanel(const MapList& list, MapOpening& opening) : m_list(&list), m_opening(&opening) {}
 
 void MapsPanel::Draw() {
@@ -24,9 +36,11 @@ void MapsPanel::Draw() {
         break;
     case MapListState::NoMaps:
         ImGui::TextWrapped("O cache não tem nenhum mapa: %s", reason);
+        DrawHowToHaveTheMaps();
         break;
     case MapListState::Refused:
         ImGui::TextWrapped("Sem a lista dos mapas: %s", reason);
+        DrawHowToHaveTheMaps();
         break;
     case MapListState::Listed:
         DrawList();

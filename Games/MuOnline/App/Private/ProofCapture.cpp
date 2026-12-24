@@ -16,6 +16,7 @@
 #include "Nexum/Platform/FileBytes.hpp"
 #include "Nexum/Platform/Png.hpp"
 #include "Nexum/Platform/SdlLogRoute.hpp"
+#include "ToolFiles.hpp"
 #include "ViewerApp.hpp"
 
 namespace mu::app {
@@ -144,7 +145,7 @@ int RunViewerCapture(const ClientOptions& options, nexum::debug::Logger& log) {
     std::optional<core::Result<characters::CharactersData>> toolsData;
     if (options.tools) {
         nexum::assets::Vfs data;
-        toolsData = ReadDataOfCharacters(data, log);
+        toolsData = ReadDataOfCharacters(data, kViewerTool, log);
     }
     if (auto captured =
             CaptureViewerToFile(options, source ? &*source : nullptr, toolsData ? &*toolsData : nullptr, log);

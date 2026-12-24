@@ -28,12 +28,13 @@ add_dependencies(MuClient muonline_data)
 
 # The player build never carries the authoring mode (INV-19). NEXUM_AUTHORING comes from the preset. The capture
 # of the proof scene (--capture, CA-07), the recording and the replay of a session (--record and --replay, CA-08
-# of slice 2), and the model viewer (--authoring, CA-15 of slice 4) with its capture (--capture --authoring, CA-18)
-# and the window of the authoring tools (ToolWindow, slice 8) are compiled only into the development build.
+# of slice 2), the model viewer (--authoring, CA-15 of slice 4) with its capture (--capture --authoring, CA-18), the
+# map tool (--authoring --map, CA-15 of slice 8), and the window and the files of the authoring tools (ToolWindow and
+# ToolFiles, slice 8) are compiled only into the development build.
 target_compile_definitions(MuClient PRIVATE NEXUM_AUTHORING_ENABLED=$<BOOL:${NEXUM_AUTHORING}>)
 if(NEXUM_AUTHORING)
-    target_sources(MuClient PRIVATE Private/ProofCapture.cpp Private/RecordingTools.cpp Private/ToolWindow.cpp
-        Private/ViewerApp.cpp)
+    target_sources(MuClient PRIVATE Private/MapApp.cpp Private/ProofCapture.cpp Private/RecordingTools.cpp
+        Private/ToolFiles.cpp Private/ToolWindow.cpp Private/ViewerApp.cpp)
 endif()
 
 string(REPLACE "." "\\." version_pattern "${PROJECT_VERSION}")
@@ -446,10 +447,117 @@ if(NEXUM_AUTHORING)
             ABSENT "Password of the account")
     endforeach()
 else()
-    foreach(option IN ITEMS authoring cache model textures user-folder tools parts)
+    foreach(option IN ITEMS authoring map cache model textures user-folder tools parts)
         muclient_add_run_test(muclient_player_build_refuses_${option} "--${option};test/model" 2
             "--${option} exists only in the development build;Usage: MuClient")
     endforeach()
+endif()
+
+# CA-15 of slice 8: the map tool, only in the development build, without a session. A cache of the test, written by
+# muonline_map_test_cache (Tests/MapCacheWriterTest.cpp), has the map of world1, with 48 x 40 cells, and others; the
+# first map of the list opens by itself. The log names the map by its grid in the cache, and never the folder of the
+# cache nor the one of --user-folder. The refusals of the player build are with those of the viewer, above.
+if(NEXUM_AUTHORING)
+    set(map_test_dir "${CMAKE_CURRENT_BINARY_DIR}/map_test")
+    set(map_cache "${map_test_dir}/cache")
+    set(map_user_folder "${map_test_dir}/user")
+    file(MAKE_DIRECTORY "${map_cache}/attributes/world1" "${map_cache}/attributes/world10"
+        "${map_cache}/attributes/world31" "${map_cache}/attributes/world40" "${map_user_folder}")
+    add_test(NAME muclient_map_test_cache_is_written COMMAND muonline_map_test_cache "${map_cache}")
+    set_tests_properties(muclient_map_test_cache_is_written PROPERTIES FIXTURES_SETUP muclient_map_cache)
+
+    set(map_grid "attributes/world1/terrain1\\.nxcells")
+    set(map_patterns
+        "authoring: ${nexum_authoring_shell_mark}"
+        "map: read the data of the characters from characters\\.json: 16 actions of the player, 7 classes, 17 monster models and 20 monsters"
+        "map: the map tool opened without a session.*map: the list of maps has 5 maps, read from cache\\.nxindex.*map: the map ${map_grid} is open, with 48 x 40 cells.*map: the first frame of the map ${map_grid} drew the tools with [1-9][0-9]* commands.*client: drew 150 frames, as --frames asked.*authoring: the arrangement of the tools was kept in map-layout\\.ini"
+        "${first_frame_order}")
+    # [0008-CA-15]
+    muclient_add_run_test(muclient_map_tool_opens_a_map
+        "--authoring;--map;--cache;${map_cache};--frames;150;--user-folder;${map_user_folder}" 0 "${map_patterns}"
+        ABSENT "[error];[warning] map;[warning] authoring;viewer:;${map_test_dir}")
+    set_tests_properties(muclient_map_tool_opens_a_map PROPERTIES FIXTURES_REQUIRED muclient_map_cache)
+
+    # The program that ends with its first frame, while a worker may still read the index or the map.
+    muclient_add_run_test(muclient_map_tool_ends_while_a_worker_may_read
+        "--authoring;--map;--cache;${map_cache};--frames;1;--user-folder;${map_user_folder}" 0
+        "client: drew 1 frames, as --frames asked"
+        ABSENT "[error];[warning] map")
+    set_tests_properties(muclient_map_tool_ends_while_a_worker_may_read PROPERTIES
+        FIXTURES_REQUIRED muclient_map_cache)
+
+    # A cache without maps, such as the one of the tests of the viewer, which has models and textures as an import of
+    # before slice 8 left them, one without an index and one whose index is not valid leave the window open, with the
+    # reason in the log and in the panel (Tests/MapToolsTest.cpp). Only a folder that does not exist ends the program,
+    # before the window.
+    set(map_problem_dir "${map_test_dir}/problems")
+    file(MAKE_DIRECTORY "${map_problem_dir}/no-index" "${map_problem_dir}/bad-index")
+    file(WRITE "${map_problem_dir}/bad-index/cache.nxindex" "This is not an index of a cache.\n")
+    set(map_problem_arguments "--frames;60;--user-folder;${map_user_folder}")
+    set(map_problem_start "\\[warning\\] map: the list of maps is empty: ")
+    set(map_problem_end "client: drew 60 frames, as --frames asked")
+    muclient_add_run_test(muclient_map_tool_stays_open_for_a_cache_without_maps
+        "--authoring;--map;--cache;${viewer_cache};${map_problem_arguments}" 0
+        "${map_problem_start}cache\\.nxindex has no attribute grid of a map;${map_problem_end}"
+        ABSENT "[error];is open, with")
+    set_tests_properties(muclient_map_tool_stays_open_for_a_cache_without_maps PROPERTIES
+        FIXTURES_REQUIRED muclient_viewer_cache)
+    muclient_add_run_test(muclient_map_tool_stays_open_for_a_cache_without_an_index
+        "--authoring;--map;--cache;${map_problem_dir}/no-index;${map_problem_arguments}" 0
+        "${map_problem_start}could not read cache\\.nxindex: the file cache\\.nxindex does not exist;${map_problem_end}"
+        ABSENT "[error];is open, with")
+    muclient_add_run_test(muclient_map_tool_stays_open_for_an_index_that_is_not_valid
+        "--authoring;--map;--cache;${map_problem_dir}/bad-index;${map_problem_arguments}" 0
+        "${map_problem_start}cache\\.nxindex is not valid: the data does not start with the mark NXCACHE;${map_problem_end}"
+        ABSENT "[error];is open, with")
+    muclient_add_run_test(muclient_map_tool_ends_without_a_window_for_a_cache_that_does_not_exist
+        "--authoring;--map;--cache;${map_problem_dir}/missing" 1
+        "client: could not open the cache .*missing: it does not exist"
+        ABSENT "video driver")
+
+    # The map tool keeps its arrangement in map-layout.ini, beside the file of the viewer in the same folder, which it
+    # neither reads nor changes: here that file is not even an arrangement, and nothing warns about it. That each tool
+    # leaves the file of the other as it was, both ways, is in Tests/MapToolsTest.cpp (CA-11 of slice 8).
+    set(map_layout "${map_test_dir}/layout")
+    file(MAKE_DIRECTORY "${map_layout}")
+    file(WRITE "${map_test_dir}/file-of-the-viewer.ini" "This is not an arrangement.\n")
+    add_test(NAME muclient_map_layout_folder_starts_without_its_file
+        COMMAND "${CMAKE_COMMAND}" -E rm -f "${map_layout}/map-layout.ini")
+    add_test(NAME muclient_map_layout_folder_gets_the_file_of_the_viewer
+        COMMAND "${CMAKE_COMMAND}" -E copy
+            "${map_test_dir}/file-of-the-viewer.ini" "${map_layout}/authoring-layout.ini")
+    set_tests_properties(muclient_map_layout_folder_starts_without_its_file
+        muclient_map_layout_folder_gets_the_file_of_the_viewer PROPERTIES FIXTURES_SETUP muclient_map_layout_folder)
+    muclient_add_run_test(muclient_map_tool_writes_its_own_arrangement
+        "--authoring;--map;--cache;${map_cache};--frames;30;--user-folder;${map_layout}" 0
+        "authoring: the arrangement of the tools was kept in map-layout\\.ini"
+        ABSENT "[error];[warning] authoring;the tools open in the;authoring-layout")
+    set_tests_properties(muclient_map_tool_writes_its_own_arrangement PROPERTIES
+        FIXTURES_REQUIRED "muclient_map_cache;muclient_map_layout_folder"
+        FIXTURES_SETUP muclient_map_layout_kept)
+    muclient_add_run_test(muclient_map_tool_reads_its_own_arrangement
+        "--authoring;--map;--cache;${map_cache};--frames;30;--user-folder;${map_layout}" 0
+        "authoring: the tools open in the arrangement of map-layout\\.ini"
+        ABSENT "[error];[warning] authoring;authoring-layout")
+    set_tests_properties(muclient_map_tool_reads_its_own_arrangement PROPERTIES
+        FIXTURES_REQUIRED "muclient_map_cache;muclient_map_layout_kept")
+    add_test(NAME muclient_map_tool_leaves_the_file_of_the_viewer
+        COMMAND "${CMAKE_COMMAND}" -E compare_files
+            "${map_test_dir}/file-of-the-viewer.ini" "${map_layout}/authoring-layout.ini")
+    set_tests_properties(muclient_map_tool_leaves_the_file_of_the_viewer PROPERTIES
+        FIXTURES_REQUIRED muclient_map_layout_kept)
+
+    # A command line that the map tool cannot use ends with 2, before any question of a password; every refusal, with
+    # its reason, is in Tests/ClientOptionsTest.cpp.
+    muclient_add_run_test(muclient_map_tool_needs_the_cache "--authoring;--map" 2
+        "--map needs --cache, the folder of the converted cache;Usage: MuClient")
+    muclient_add_run_test(muclient_map_tool_comes_without_a_model
+        "--authoring;--map;--cache;${map_cache};--model;test/model" 2
+        "--map opens the map tool in place of the model viewer, so it comes without --model;Usage: MuClient")
+    muclient_add_run_test(muclient_map_tool_comes_without_a_session
+        "--authoring;--map;--cache;${map_cache};--connect;127.0.0.1:1;--account;tester" 2
+        "--map shows the maps of the cache without a session, so it comes without --connect;Usage: MuClient"
+        ABSENT "Password of the account")
 endif()
 
 # CA-04, CA-05 and CA-08 of slice 2: the recording and the replay, only in the development build. A session that

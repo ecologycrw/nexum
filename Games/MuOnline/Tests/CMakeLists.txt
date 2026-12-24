@@ -53,6 +53,8 @@ nexum_add_tests(muonline_tests
 if(NEXUM_AUTHORING)
     set(tool_window_folder "${CMAKE_CURRENT_SOURCE_DIR}/../App/Private")
     set(tool_window_sources "${tool_window_folder}/ClientStart.cpp" "${tool_window_folder}/ToolWindow.cpp")
+    # The map tool in that window, and the files that it reads (CA-15 of slice 8).
+    set(map_app_sources "${tool_window_folder}/MapApp.cpp" "${tool_window_folder}/ToolFiles.cpp")
     target_sources(muonline_tests PRIVATE CountTextTest.cpp ToolWindowTest.cpp ${tool_window_sources})
     target_include_directories(muonline_tests PRIVATE "${tool_window_folder}")
     # CA-13 of slice 8: the maps of a cache that the tests write, and the opening of one, read on a worker, the panels
@@ -64,12 +66,18 @@ if(NEXUM_AUTHORING)
         MapChoiceTest.cpp MapLayersTest.cpp MapListTest.cpp MapMarksTest.cpp MapOpeningTest.cpp MapPanelTest.cpp
         MapsPanelTest.cpp MapViewTest.cpp ObjectInspectorTest.cpp ObjectMarksTest.cpp ObjectNamesTest.cpp
         SessionMapTest.cpp)
+    # CA-15 and CA-11 of slice 8: the map tool whole, without a session, and its arrangement beside that of the viewer.
+    target_sources(muonline_tests PRIVATE MapToolsTest.cpp ${map_app_sources})
     target_sources(muonline_tests PRIVATE FigureOpeningTest.cpp ModelListTest.cpp ModelViewerTest.cpp
         ViewerCameraTest.cpp ViewerCaptureTest.cpp ViewerCharacterTest.cpp ViewerCharactersFileTest.cpp
         ViewerFigureInspectorsTest.cpp ViewerFigurePanelsTest.cpp ViewerFigureStatesTest.cpp
         ViewerInspectorsTest.cpp ViewerMonsterTest.cpp ViewerPanelsTest.cpp ViewerToolsTest.cpp)
     nexum_add_program(muonline_viewer_test_cache
         SOURCES ViewerCacheWriterTest.cpp
+        DEPS MuOnline Nexum::Assets Nexum::Platform)
+    # The cache with maps that the tests of MuClient --authoring --map read (App/CMakeLists.txt).
+    nexum_add_program(muonline_map_test_cache
+        SOURCES MapCacheWriterTest.cpp
         DEPS MuOnline Nexum::Assets Nexum::Platform)
 endif()
 # CA-07 of slice 2: the reference recording of the local OpenMU 0.10.1, which the replay tests read. CA-04 to

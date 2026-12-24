@@ -62,7 +62,7 @@ Termos usados no projeto, em português simples.
 | **Marcas do material** | O que o nome da textura de uma malha pede ao desenho, como "pode brilhar" ou "fica escondida". O `muimport` as lê do nome e as grava no modelo; a engine só as guarda, e o módulo MU sabe o que cada uma quer dizer |
 | **Marco** | Um objetivo grande do roteiro (M0 a M15), como "rede sem gráficos". Pode virar várias fatias |
 | **Merge (squash)** | Juntar uma branch na `main`. O *squash* transforma todos os commits da branch num commit só |
-| **Modo de autoria (Authoring)** | O modo do build de desenvolvimento com as ferramentas em ImGui: inspetores, visualizadores, editores e console. Hoje ele tem o visualizador de modelos (`MuClient --authoring`), com as ferramentas da casca por cima |
+| **Modo de autoria (Authoring)** | O modo do build de desenvolvimento com as ferramentas em ImGui: inspetores, visualizadores, editores e console. Hoje ele tem o visualizador de modelos (`MuClient --authoring`) e a ferramenta do mapa (`MuClient --authoring --map`), com as ferramentas da casca |
 | **Módulo** | Uma peça da engine com função própria, guardada numa pasta com o código e os testes dela. `Core` e `Platform` são módulos |
 | **Módulo MU** | A camada de cima, em `Games/MuOnline`: tudo o que é específico do MU e do OpenMU |
 | **muimport** | A ferramenta do dev do cliente de MU: lê os arquivos originais da instalação dele e grava o cache convertido. O jogador não a usa |

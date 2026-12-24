@@ -4,18 +4,24 @@
 
 ## Responsabilidade
 
-A ferramenta do mapa do modo de autoria, que mostra um mapa do cache visto de cima. A área nasceu na fatia 8 e é montada por partes. Hoje, ela tem a lista dos mapas do cache e a abertura de um deles, as duas lidas num worker, e quatro painéis: o Mapa, que mostra o mapa aberto, com o zoom, o arrasto e, numa sessão, a marca do personagem e a de cada objeto em volta dele; o Mapas, que lista os mapas e abre um; o Camadas, com as cores, as contagens e as chaves; e o Em volta, com o estado da sessão, o personagem e a lista dos objetos. Um clique no mapa escolhe um objeto ou uma célula, e o Inspetor da casca mostra os dados do que foi escolhido. O `--map` do `MuClient` ainda não existe. Só os painéis e os inspetores usam o ImGui. A área só existe no build de desenvolvimento (INV-19). Ela não lê nenhum arquivo original, só o cache (INV-08), e nunca vê um pacote.
+A ferramenta do mapa do modo de autoria, que mostra um mapa do cache visto de cima. O `MuClient --authoring --map` a abre numa janela, no lugar do visualizador de modelos ([TD-0077](../TECH_DEBT.md)), ainda sem uma sessão. A área nasceu na fatia 8 e tem a lista dos mapas do cache e a abertura de um deles, as duas lidas num worker, e quatro painéis: o Mapa, que mostra o mapa aberto, com o zoom, o arrasto e, numa sessão, a marca do personagem e a de cada objeto em volta dele; o Mapas, que lista os mapas e abre um; o Camadas, com as cores, as contagens e as chaves; e o Em volta, com o estado da sessão, o personagem e a lista dos objetos. Um clique no mapa escolhe um objeto ou uma célula, e o Inspetor da casca mostra os dados do que foi escolhido. Só os painéis e os inspetores usam o ImGui. A área só existe no build de desenvolvimento (INV-19). Ela não lê nenhum arquivo original, só o cache (INV-08), e nunca vê um pacote.
 
 ## Onde fica
 
 | Alvo do build | Camada | Papel |
 |---|---|---|
 | `MuOnline` | Games | biblioteca do módulo MU; esta área fica em `Mu/MapTool`, só no build de desenvolvimento; usa o `Nexum::Jobs`, pelos workers, o `Nexum::Assets`, pelo VFS, pelo índice e pela grade de células, o `Nexum::GridRpg`, pela grade do mapa, o `Nexum::Render`, pela textura da imagem, e o `Nexum::Authoring`, pelos painéis, pela arrumação, pela escolha e pelos inspetores |
+| `MuClient` | Games | o programa: a ferramenta na janela (`App/Private/MapApp.cpp`), com a janela e os arquivos que toda ferramenta de autoria usa (`App/Private/ToolWindow.hpp` e `ToolFiles.hpp`, na página [MU: Viewer](mu-viewer.md#conceitos)) |
 
-Cabeçalhos públicos em `Games/MuOnline/Public/Mu/MapTool/`: `MapList.hpp`, `MapOpening.hpp`, `MapLayers.hpp`, `MapView.hpp`, `MapImage.hpp`, `MapPanel.hpp`, `MapsPanel.hpp`, `LayersPanel.hpp`, `MapChoice.hpp`, `CellInspector.hpp`, `ObjectInspector.hpp`, `ObjectNames.hpp`, `SessionMap.hpp`, `ObjectMarks.hpp`, `AroundPanel.hpp` e `MapArrangement.hpp`. O código fica em `Games/MuOnline/Private/MapTool/`. O `Games/MuOnline/areas.txt` deixa a área usar `Assets`, `Characters`, `Online` e `World`. Da `Online`, ela só usa o estado do servidor (`ServerAdapter`).
+Cabeçalhos públicos em `Games/MuOnline/Public/Mu/MapTool/`: `MapList.hpp`, `MapOpening.hpp`, `MapLayers.hpp`, `MapView.hpp`, `MapImage.hpp`, `MapPanel.hpp`, `MapsPanel.hpp`, `LayersPanel.hpp`, `MapChoice.hpp`, `CellInspector.hpp`, `ObjectInspector.hpp`, `ObjectNames.hpp`, `SessionMap.hpp`, `ObjectMarks.hpp`, `AroundPanel.hpp`, `MapArrangement.hpp` e `MapTools.hpp`. O código fica em `Games/MuOnline/Private/MapTool/`. O `Games/MuOnline/areas.txt` deixa a área usar `Assets`, `Characters`, `Online` e `World`. Da `Online`, ela só usa o estado do servidor (`ServerAdapter`).
 
 ## Conceitos
 
+- **As ferramentas juntas** (`MapTools.hpp`): a casca com os quatro painéis, o Inspetor, os dois tipos de escolha, a lista e a abertura. É o que a janela do `MuClient` mostra, e os testes rodam o mesmo sem janela. Um quadro dela (`Frame`) faz, nesta ordem: abre o primeiro mapa, segue o mapa da sessão (`FollowWorld`), solta a escolha que sumiu (`DropGone`) e desenha os painéis na lista 2D.
+  - **o primeiro mapa da lista abre sozinho,** quando ela chega e ninguém pediu um mapa. Com uma sessão, não: quem diz o mapa é o personagem;
+  - **o `Esc`** fecha a ferramenta, menos quando a casca usa a tecla, como com o menu "Ferramentas" aberto, que ele então fecha (`OnEvent`);
+  - **o mapa na tela** (`ShownMap`) é o último pedido, quando a imagem dele está no último quadro das ferramentas. Ele chega um quadro depois da leitura, porque os painéis desenham antes.
+- **O programa** (`App/Private/MapApp.cpp`): antes da janela, o `MuClient` monta o `--cache`; uma pasta que não existe termina com 1, sem abrir a janela. A janela tem 1.280 × 768 pontos, o tamanho para o qual a arrumação foi escolhida, e o título "Nexum: map tool". O quadro segue a ordem da [ARCHITECTURE](../ARCHITECTURE.md#o-quadro): as ferramentas no passo 1, as leituras dos workers no 4 e o desenho no 6. Sem uma sessão, não há rede, relógio de parede nem tick, a visão do mundo fica vazia, e uma janela fora da tela espera o resto de um tick a cada quadro. No fim, as ferramentas param primeiro, depois os workers, que esperam uma leitura que ainda corre, e só então o cache e a janela.
 - **A lista dos mapas** (`MapList`): ao nascer, ela dá a um worker a leitura do `cache.nxindex`, que é conferido inteiro (`ParseCacheIndex`). Os mapas são as entradas com o resultado "células" cujo caminho o `AttributeGridCacheName` do [MU: Assets](mu-assets.md) dá, cada um pelos dois números desse caminho: o da pasta e o da grade. Uma grade de células com outro nome fica fora, com um aviso no log, e não derruba a lista.
 - **A ordem da lista:** pelo número da pasta, então a 9 vem antes da 10. Dentro da pasta, vem primeiro a grade base, a que tem o número da pasta, e depois as variantes de estado, na ordem dos números delas.
 - **O mapa pedido** (`MapOpening` e `AskedMap`): o `Open` pede um mapa, e o `Asked` mostra o último que foi pedido e em que pé ele está: nenhum, lendo, aberto ou recusado. Um worker lê a grade, confere (`ParseCellField`), conta as células de cada camada (`AskedMap::counts`) e a entrega como a `AttributeGrid` do kit ([Kit: Grid](kit-grid.md)), sem copiar as células. Pedir de novo o mapa aberto, ou o que está sendo lido, não lê nada; pedir de novo um recusado lê outra vez. Cada abertura tem um número (`AskedMap::opening`): o mesmo mapa, aberto de novo depois de outro, é lido de novo e pode ter outras células. Por isso, o que se faz com uma grade, como a imagem dela, se reconhece por esse número, e não pelos do mapa.
@@ -76,48 +82,36 @@ Cabeçalhos públicos em `Games/MuOnline/Public/Mu/MapTool/`: `MapList.hpp`, `Ma
 | os dados dos personagens faltam ou são inválidos | Inspetor de um monstro | o da leitura, no `Result` que o programa dá | o do [MU: Characters](mu-characters.md), depois do número do tipo |
 | a placa ou o depósito de texturas recusa a imagem | painel Mapa | `Open` | o do [Render](render.md); só é pedida de novo quando o mapa ou as camadas mudam |
 
-Os textos dos painéis são em português, pelo estado, com o motivo depois. No Mapa: "O mapa não abriu: ..." e, no mapa da sessão, "Falta a grade do mapa do personagem (World1, grade 1): ...". No Mapas: "Nenhum cache aberto, e a lista dos mapas vem dele: ...", "O cache não tem nenhum mapa: ..." e "Sem a lista dos mapas: ...".
+Os textos dos painéis são em português, pelo estado, com o motivo depois. No Mapa: "Nenhum mapa aberto. A lista está no painel Mapas.", "O mapa não abriu: ..." e, no mapa da sessão, "Falta a grade do mapa do personagem (World1, grade 1): ...". No Mapas: "Nenhum cache aberto, e a lista dos mapas vem dele: ...", "O cache não tem nenhum mapa: ..." e "Sem a lista dos mapas: ...". Os dois últimos dizem também o que fazer: importar de novo a pasta do jogo com o `muimport`, para o mesmo cache.
 
-O log usa a categoria `map`: quantos mapas a lista tem, o mapa que abriu, com o tamanho dele, e cada problema, também o da imagem.
+O log usa a categoria `map`: se a ferramenta abriu sem uma sessão, quantos mapas a lista tem, o mapa que abriu, pela grade dele no cache ("the map attributes/world1/terrain1.nxcells is open, with 256 x 256 cells"), o primeiro quadro que o mostra e cada problema, também o da imagem. A pasta do cache só aparece nas linhas que o visualizador também tem, quando ela não abre ou tem algo que o programa não segue, como um link; a de usuário, nunca.
 
 ## Como usar
 
+No Windows, com um cache feito pelo `muimport` ([guia de desenvolvimento](../setup/DEV.md#a-ferramenta-do-mapa)):
+
+```powershell
+.\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu
+```
+
+No código, quem mostra a ferramenta cria o `MapTools` e o roda a cada quadro. O `SessionInView` diz o que ela mostra de uma sessão: sem uma, o servidor é nulo, e a visão do mundo é uma vazia. O depósito de texturas é o mesmo com que a lista 2D é desenhada:
+
 ```cpp
-mu::maptool::MapList list(jobs, &cache, log);
-mu::maptool::MapOpening opening(jobs, &cache, log);
-// A cada quadro, depois do JobSystem::Poll:
-if (list.State() == mu::maptool::MapListState::Listed && nothingAskedYet) {
-    opening.Open(list.Maps().front());
-}
-if (const auto& grid = opening.Asked().grid) {
-    const auto walkable = grid->CountWalkable(mu::world::kServerWalkRule);
+mu::maptool::MapTools tools(jobs, &cache, {.server = server, .world = &world}, characters, textures, log);
+tools.Shell().ReadLayout(folder);
+// A cada quadro: as ferramentas no passo 1, as leituras no 4 e os ticks no 5. As ferramentas do quadro seguinte
+// veem o que as leituras e os ticks trouxeram.
+const auto drawn = tools.Frame(windowSize, sincePrevious);
+jobs.Poll();
+// No passo 6, por cima de uma cena vazia:
+target.PresentScene(scene, meshes, textures, tools.Overlay());
+// Cada evento da janela:
+if (tools.OnEvent(event) == mu::maptool::MapToolAnswer::Close) {
+    // Esc: fecha.
 }
 ```
 
-Os dois tipos da escolha e os painéis entram na casca antes do primeiro quadro, o Mapa com o depósito de texturas que a casca usa para desenhar. O primeiro tipo traz o Inspetor. A vista e o `SessionMap` são de quem cria os painéis, porque mais de um os usa. Sem uma sessão, a visão do mundo é uma vazia, e o servidor do Em volta é nulo:
-
-```cpp
-auto shell = nexum::authoring::ToolShell::Create(log, mu::maptool::kMapToolArrangement);
-mu::maptool::MapView view;
-mu::maptool::SessionMap session(world, opening, view);
-const auto cellKind = shell->AddSelectionKind(mu::maptool::kCellKindTitle,
-                                             std::make_unique<mu::maptool::CellInspector>(opening));
-const auto objectKind = shell->AddSelectionKind(
-    mu::maptool::kObjectKindTitle, std::make_unique<mu::maptool::ObjectInspector>(world, characters));
-mu::maptool::MapChoice choice(shell->Choice(), *cellKind, *objectKind);
-shell->AddPanel(mu::maptool::MapPanel::kEntry,
-                std::make_unique<mu::maptool::MapPanel>(opening, view, session, choice, textures, log));
-shell->AddPanel(mu::maptool::MapsPanel::kEntry, std::make_unique<mu::maptool::MapsPanel>(list, opening));
-shell->AddPanel(mu::maptool::LayersPanel::kEntry, std::make_unique<mu::maptool::LayersPanel>(opening, view));
-shell->AddPanel(mu::maptool::AroundPanel::kEntry,
-                std::make_unique<mu::maptool::AroundPanel>(server, session, choice, characters));
-// Depois que o painel desenhou o mapa, ou depois de view.Follow(opening.Asked()):
-view.SetPixelsPerCell(8.0F);
-view.CenterOn({.x = 128, .y = 128});
-// A cada quadro, depois do JobSystem::Poll e dos ticks, e antes do BeginFrame da casca, nesta ordem:
-session.FollowWorld();
-choice.DropGone(opening.Asked(), world);
-```
+Os testes de cada painel montam as mesmas peças à mão, no `MapShell.hpp`, para mexer em cada uma. A vista e o `SessionMap` são de quem cria os painéis, porque mais de um os usa, e um zoom ou um centro (`SetPixelsPerCell` e `CenterOn`) só vale depois que o painel desenhou o mapa.
 
 O sistema de workers para antes de o VFS ser destruído, porque um worker ainda pode estar lendo dele. A lista e o `MapOpening` podem sair antes, com uma leitura pendente.
 
@@ -132,7 +126,7 @@ Não se aplica: a ferramenta não existe no original. As cores, o zoom, as marca
 - **INV-12:** o índice e a grade são conferidos inteiros antes de valer, e o caminho de cada grade, que também vem de fora, só conta quando é exatamente o que o `AttributeGridCacheName` dá. Nada supõe o tamanho de um mapa: cada lado vai de 1 a 4.096 células. O nome de um jogador é conferido byte a byte antes de aparecer. A célula, a direção e a quantidade dos objetos e o número do mapa também vêm de fora: cada célula é conferida contra o mapa aberto antes de ter uma marca.
 - **INV-13:** os painéis e os inspetores não pedem memória num quadro em que nem o mapa nem as camadas mudaram, também com as marcas e a lista dos objetos.
 - **INV-14:** cada problema é um valor, com o motivo.
-- **INV-19:** a área não entra no build de jogador.
+- **INV-19:** a área não entra no build de jogador, que recusa o `--map`.
 
 ## Testes
 
@@ -142,9 +136,12 @@ Com a etiqueta `[0008-CA-14]`, com uma visão do mundo alimentada por eventos es
 
 Com a etiqueta `[0008-CA-12]`: em `MapLayersTest.cpp`, a cor e o nome de cada atributo e a ordem das cores; em `MapViewTest.cpp`, as contas da vista, com os números do plano, sem o ImGui e sem a placa; e em `MapPanelTest.cpp`, o painel numa casca de verdade, desenhado pela placa e lido de volta, com cliques, arrastos e giros da roda de mentira (`MapShell.hpp`). Em `MapPanelFrameAllocationTest.cpp` (`muonline_frame_allocation_tests`), os quadros que não pedem memória, do Mapa com o Inspetor de uma célula e de cada tipo de objeto, dos três painéis do mapa juntos e das marcas de 204 objetos com o Em volta em uso.
 
+Com a etiqueta `[0008-CA-15]`, a ferramenta inteira, sem uma sessão, em `MapToolsTest.cpp`: o primeiro mapa que abre sozinho uma vez só, e nunca com uma sessão, cada cache com problema, com o que fazer na tela, o `Esc`, a ferramenta fechada durante uma leitura e a janela de verdade do `MapApp`, com as linhas do log. No mesmo arquivo, com a `[0008-CA-11]`, a ferramenta do mapa e o visualizador na mesma pasta, cada um com a arrumação dele. As opções e cada recusa estão no `ClientOptionsTest.cpp`. Os testes do programa inteiro (`Games/MuOnline/App/CMakeLists.txt`, os `muclient_map_tool_*`) leem o log e o código de saída, com o cache que o `muonline_map_test_cache` grava.
+
 ## Itens provisórios
 
 - [TD-0073](../TECH_DEBT.md): os mapas aparecem pela pasta e pelo número, sem o nome (M4).
 - [TD-0074](../TECH_DEBT.md): um objeto que anda aparece direto no destino, com uma linha desde a origem (fatia 9).
 - [TD-0075](../TECH_DEBT.md): as células que o servidor muda só são contadas, sem repintar (M4).
 - [TD-0076](../TECH_DEBT.md): a sessão abre sempre a grade base da pasta do mapa (M11).
+- [TD-0077](../TECH_DEBT.md): a ferramenta do mapa e o visualizador de modelos são duas telas, escolhidas na linha de comando (M3).

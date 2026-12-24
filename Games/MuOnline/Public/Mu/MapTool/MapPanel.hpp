@@ -11,6 +11,7 @@
 // The texts of the panel are in Portuguese, as the menu of the shell; the reasons come in English from the
 // engine.
 
+#include <cstdint>
 #include <optional>
 
 #include "Mu/MapTool/MapChoice.hpp"
@@ -62,6 +63,9 @@ public:
     // A drag stops the view from following the character.
     void Draw() override;
 
+    // The opening (AskedMap::opening) of the map whose image the last Draw drew; 0 when it drew none.
+    [[nodiscard]] std::uint64_t DrawnOpening() const noexcept { return m_drawnOpening; }
+
 private:
     // Why the map, or its image, is not there.
     void DrawWithoutMap(const AskedMap& asked) const;
@@ -82,6 +86,7 @@ private:
     ObjectMarks m_marks;
     // Whether the press that is held, or that ended last, moved the map.
     bool m_dragged = false;
+    std::uint64_t m_drawnOpening = 0;
     MapImage m_image;
 };
 

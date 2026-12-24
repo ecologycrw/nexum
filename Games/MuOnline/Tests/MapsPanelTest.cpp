@@ -207,10 +207,12 @@ TEST_CASE("[0008-CA-13] a grid that is not valid leaves the reason on the screen
 
 TEST_CASE("[0008-CA-13] while the index is read, and without a map in the list, the panel says so with the "
           "reason, and the tool goes on") {
-    const auto check = [](MapShell& tool, const std::string& text) {
+    const auto check = [](MapShell& tool, const std::string& text, bool importBringsTheMaps) {
         tool.WaitForTheList();
         const std::string shown = tool.ShownText();
         CHECK(Shows(shown, text));
+        CHECK(Shows(shown, "Para ter os mapas, importe de novo a pasta do jogo com o muimport, para este "
+                           "mesmo cache, e abra a ferramenta outra vez.") == importBringsTheMaps);
         CHECK_FALSE(Shows(shown, "World"));
         CHECK_FALSE(Shows(shown, "Lendo a lista"));
         CHECK(tool.maps->LinesDrawn() == 0);
@@ -239,23 +241,27 @@ TEST_CASE("[0008-CA-13] while the index is read, and without a map in the list, 
     }
     SUBCASE("no cache is open") {
         MapShell tool({map}, ListOfMaps::WithoutACache);
-        check(tool, "Nenhum cache aberto, e a lista dos mapas vem dele: no cache is open");
+        check(tool, "Nenhum cache aberto, e a lista dos mapas vem dele: no cache is open", false);
     }
     SUBCASE("the cache has no map") {
         MapShell tool({map, IndexOf({})}, ListOfMaps::OfTheCache);
-        check(tool, "O cache não tem nenhum mapa: cache.nxindex has no attribute grid of a map");
+        check(tool, "O cache não tem nenhum mapa: cache.nxindex has no attribute grid of a map", true);
     }
     SUBCASE("the index is missing") {
         MapShell tool({map}, ListOfMaps::OfTheCache);
-        check(tool, "Sem a lista dos mapas: could not read cache.nxindex: the file cache.nxindex does not "
-                    "exist");
+        check(tool,
+              "Sem a lista dos mapas: could not read cache.nxindex: the file cache.nxindex does not "
+              "exist",
+              true);
     }
     SUBCASE("the index is not valid") {
         CacheFile index = IndexOf({{.folder = 1, .grid = 1}});
         index.bytes.front() = std::byte{0};
         MapShell tool({map, std::move(index)}, ListOfMaps::OfTheCache);
-        check(tool, "Sem a lista dos mapas: cache.nxindex is not valid: the data does not start with the "
-                    "mark NXCACHE");
+        check(tool,
+              "Sem a lista dos mapas: cache.nxindex is not valid: the data does not start with the "
+              "mark NXCACHE",
+              true);
     }
 }
 

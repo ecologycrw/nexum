@@ -53,9 +53,10 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `nexum_authoring`, `nexum_authoring_tests` | a arrumação de cada ferramenta |
 | `nexum_gridrpg`, `nexum_gridrpg_tests` | a área `Grid`, a primeira do Kit |
 | `other_game`, `other_game_tests` | uma regra de andar diferente sobre a mesma grade |
-| `MuOnline` | `Mu/Assets` (o nome da grade no cache, nos dois sentidos desde a T16), `Mu/World` (os atributos, as regras e, na T18, onde só o cliente anda em `MapAttributes.hpp` a pasta de cada mapa em `MapFolders.hpp`, com o `MapFolders.cpp`, e, na T20, a tabela das direções em `Directions.hpp`) e, só no build de desenvolvimento, a área nova `Mu/MapTool` e, na raiz do módulo, sem usar nenhuma área, o ajudante dos textos "um / vários" (`Mu/CountText.hpp`, T15) e o que diz aos testes onde clicar (`Mu/ItemMiddle.hpp`, que saiu do `Mu/Viewer` na T17) |
-| `MuClient` | a opção `--map`, o `MapApp`, a janela das ferramentas numa peça só (`App/Private/ToolWindow.hpp`, T15) e a captura da cena de prova |
-| `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova; os dois compilam também as fontes da janela das ferramentas, que são do `MuClient`, para testá-la sozinha (T15); o da memória mede também os quadros do painel Mapa sozinho (T17), com os painéis Mapas e Camadas (T18), com o Inspetor de uma célula e de um objeto (T19) e com as marcas e o painel Em volta (T20), antes da ferramenta inteira da T23 |
+| `MuOnline` | `Mu/Assets` (o nome da grade no cache, nos dois sentidos desde a T16), `Mu/World` (os atributos, as regras e, na T18, onde só o cliente anda em `MapAttributes.hpp` e a pasta de cada mapa em `MapFolders.hpp`, com o `MapFolders.cpp`, e, na T20, a tabela das direções em `Directions.hpp`) e, só no build de desenvolvimento, a área nova `Mu/MapTool` e, na raiz do módulo, sem usar nenhuma área, o ajudante dos textos "um / vários" (`Mu/CountText.hpp`, T15) e o que diz aos testes onde clicar (`Mu/ItemMiddle.hpp`, que saiu do `Mu/Viewer` na T17) |
+| `MuClient` | a opção `--map`, o `MapApp`, a janela das ferramentas numa peça só (`App/Private/ToolWindow.hpp`, T15), os arquivos que elas leem, o cache e o `characters.json`, também numa peça só (`App/Private/ToolFiles.hpp`, T21), e a captura da cena de prova |
+| `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova; os dois compilam também as fontes da janela das ferramentas, que são do `MuClient`, para testá-la sozinha (T15), e o primeiro, também as do `MapApp` e dos arquivos das ferramentas (T21); o da memória mede também os quadros do painel Mapa sozinho (T17), com os painéis Mapas e Camadas (T18), com o Inspetor de uma célula e de um objeto (T19) e com as marcas e o painel Em volta (T20), antes da ferramenta inteira da T23 |
+| `muonline_map_test_cache` (novo, T21) | grava o cache de teste com mapas, para os testes do programa com o `--map`; divide a gravação com o `muonline_viewer_test_cache` |
 | `muimport_formats` | os ajudantes comuns (o `Private/Formats/ByteAt.hpp` e, na T02, o `Public/MuImport/Text/MessageText.hpp`, que os três alvos usam) e a área nova `Formats/Attributes` |
 | `muimport_output` | o aviso das normais aproximadas passa a usar o `Counted` comum (T02) |
 | `muimport_tool` | `Convert/AttributeConversion`, o tipo novo de arquivo, com o N e o M tirados do caminho em `App/CacheNames.hpp` (T09), o relatório em partes, com a dos atributos em `Report/AttributesPart` (T10), e, na T07, a origem de uma grade de células conferida pelo cabeçalho antes de reaproveitá-la; na T12, as contagens de andar em `Convert/AttributeConversion`, com as regras de `Mu/World` sobre a grade do Kit, que ele já alcança pelo `MuOnline` |
@@ -178,7 +179,7 @@ A área nova `Mu/MapTool`, só no build de desenvolvimento, com o mesmo desenho 
 | `ObjectMarks` (T20) | quem tem marca, de que tipo e em que célula, conferida contra o mapa aberto, e qual está num lugar da tela, sem o ImGui |
 | `MapArrangement` (T20) | o nome do arquivo e as proporções da arrumação da ferramenta |
 | `CellInspector`, `ObjectInspector` (direita) | os dados do que está escolhido |
-| `MapTools` | a casca com esses painéis, para a janela, a captura e os testes |
+| `MapTools` (T21) | a casca com esses painéis, para a janela, a captura e os testes; sem uma sessão, abre sozinho o primeiro mapa da lista |
 
 - **A orientação:** X para a direita e Y para cima. É a mesma do jogo, sem o giro de 45° da câmera: na tela do jogo, +X aponta para baixo-direita e +Y para cima-direita (spec do protocolo, §8.1).
 - **Uma célula com mais de um atributo** usa a cor do primeiro ligado nesta ordem: sem chão, sem passagem, água, altura especial, ação e zona segura. Uma célula sem nenhum ligado fica com a cor do chão. O chão também tem a chave dele (T18): desligado, essas células ficam sem cor, e o fundo do painel aparece. A camada "só o cliente anda" pinta por cima de todas e começa desligada, porque esconderia as outras (T18). O Inspetor mostra sempre todos os atributos. As cores são escolhidas na cena de prova, com a sua aprovação.
@@ -206,6 +207,7 @@ A área nova `Mu/MapTool`, só no build de desenvolvimento, com o mesmo desenho 
 - `--map`, sem valor, vem com `--authoring` e abre a ferramenta do mapa no lugar do visualizador. Pede `--cache`, menos na captura.
 - Com ele, `--authoring` passa a aceitar `--connect`, `--account`, `--server`, `--character`, `--world-seconds`, `--record`, `--server-version` e `--replay`, com as mesmas regras de hoje entre elas. Sem `--map`, `--authoring` continua recusando a sessão.
 - `--map` é recusado com `--model`, `--textures`, `--tools` e `--parts`. Com `--capture`, sai a cena de prova do mapa, sem `--cache` e sem sessão.
+- **Por partes (T21):** o `--map` nasce sem a sessão e sem a captura, e recusa as opções das duas, cada uma pelo nome. A T22 passa a aceitar a sessão, e a T24, a captura.
 - O log diz o mapa aberto, a grade usada e, no fim, o resumo da sessão que o cliente já escreve. Os testes do programa leem essas linhas.
 
 ## Visão de destino
@@ -227,7 +229,7 @@ Nada aqui fecha uma porta: o formato é pequeno e neutro, o contrato da rede e a
 | As células que o servidor muda durante a sessão não são repintadas nem mudam o que dá para andar; o painel só avisa quantas mudanças chegaram ([TD-0075](../../docs/TECH_DEBT.md), T20) | é a camada dinâmica da IV.7.2 da spec de referência. Lorencia não muda células, e guardar as mudanças acrescenta um campo à visão do mundo, que espera a P-0022 | M4 |
 | A sessão abre sempre a grade base da pasta do mapa. As variantes de estado de alguns mapas (as de número N × 10 + 1 e + 2) só abrem pela lista ([TD-0076](../../docs/TECH_DEBT.md), T20) | qual variante vale depende do estado do evento, que chega com eles | M11 |
 | Os mapas aparecem pela pasta e pelo número, sem o nome ([TD-0073](../../docs/TECH_DEBT.md), T16) | os nomes são dados do jogo, que entram num arquivo próprio com a fonte, quando a troca de mapa precisar deles | M4 |
-| A ferramenta do mapa e o visualizador de modelos são duas telas, escolhidas na linha de comando | o centro de cada uma é diferente. No M3, o mundo em 3D ocupa o centro, e os painéis passam para uma tela só | M3 |
+| A ferramenta do mapa e o visualizador de modelos são duas telas, escolhidas na linha de comando ([TD-0077](../../docs/TECH_DEBT.md), T21) | o centro de cada uma é diferente. No M3, o mundo em 3D ocupa o centro, e os painéis passam para uma tela só | M3 |
 
 **Muda de destino:** o [TD-0035](../../docs/TECH_DEBT.md) (os vetores gerados com a biblioteca do OpenMU) vai do M2 para o M4 (decisão 6).
 

@@ -29,10 +29,11 @@ public:
     MapsPanel(const MapList& list, MapOpening& opening);
 
     // Draws, while the list is read, that it is read; without a map in the list, why, by the state of the
-    // list and with its reason; and with maps, how many there are and the line of each one, in the order of
-    // the list, such as "World31, grade 311", marked for the map that was asked for last, open, being read or
-    // refused, about which the panel Map says the rest. Only the lines in sight are drawn. A click on a line
-    // does what Choose does. A frame asks for no memory once the panel drew as many lines before (INV-13).
+    // list and with its reason, and, with a cache open, that a new import brings the maps; and with maps, how
+    // many there are and the line of each one, in the order of the list, such as "World31, grade 311", marked
+    // for the map that was asked for last, open, being read or refused, about which the panel Map says the
+    // rest. Only the lines in sight are drawn. A click on a line does what Choose does. A frame asks for no
+    // memory once the panel drew as many lines before (INV-13).
     void Draw() override;
 
     // Opens the map at `place` of the list (MapOpening::Open): the one that is open, or being read, is not

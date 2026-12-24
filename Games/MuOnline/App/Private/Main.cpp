@@ -1,5 +1,6 @@
 #include <cstddef>
 #include <cstdio>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
@@ -19,8 +20,11 @@
 #include "Nexum/Platform/Terminal.hpp"
 
 #if NEXUM_AUTHORING_ENABLED
+#include "MapApp.hpp"
+#include "Nexum/Assets/Vfs.hpp"
 #include "ProofCapture.hpp"
 #include "RecordingTools.hpp"
+#include "ToolFiles.hpp"
 #include "ViewerApp.hpp"
 #endif
 
@@ -47,12 +51,13 @@ constexpr int kCacheError = 1;
 using OptionalSession = std::optional<mu::session::SessionOptions>;
 
 #if NEXUM_AUTHORING_ENABLED
-// The model viewer of the authoring mode: the cache is mounted, and the model of --model found, before the
-// window opens, so a name that does not exist ends the client without a window (the plan of slice 4, "O
-// visualizador").
-[[nodiscard]] int RunModelViewer(int argc, char* argv[], const mu::app::ClientOptions& options,
-                                 nexum::debug::Logger& log) {
-    auto cache = mu::app::OpenViewerCache(options, log);
+// Runs `Tool`, a tool of the authoring mode, with its cache, which was opened before the window: a cache that
+// cannot be opened, or that does not have the model of --model, ends the client without a window (the plan of
+// slice 4, "O visualizador").
+template <typename Tool>
+[[nodiscard]] int RunTool(int argc, char* argv[], const mu::app::ClientOptions& options,
+                          nexum::core::Result<std::unique_ptr<nexum::assets::Vfs>> cache,
+                          nexum::debug::Logger& log) {
     if (!cache) {
         log.Error(kClient, cache.error().message);
         return kCacheError;
@@ -60,9 +65,19 @@ using OptionalSession = std::optional<mu::session::SessionOptions>;
     return nexum::platform::RunApplication(
         argc, argv,
         [&options, &cache, &log](std::span<const std::string_view> /*arguments*/) {
-            return mu::app::ViewerApp::Create(options, std::move(*cache), log);
+            return Tool::Create(options, std::move(*cache), log);
         },
         log);
+}
+
+// The tool of --authoring: the map tool with --map, and the model viewer without it.
+[[nodiscard]] int RunAuthoring(int argc, char* argv[], const mu::app::ClientOptions& options,
+                               nexum::debug::Logger& log) {
+    if (options.map) {
+        return RunTool<mu::app::MapApp>(argc, argv, options,
+                                        mu::app::OpenToolCache(options, mu::app::kMapTool, log), log);
+    }
+    return RunTool<mu::app::ViewerApp>(argc, argv, options, mu::app::OpenViewerCache(options, log), log);
 }
 #endif
 
@@ -110,7 +125,7 @@ int main(int argc, char* argv[]) {
                                   : mu::app::RunProofCapture(*options, log);
     }
     if (options->authoring) {
-        return RunModelViewer(argc, argv, *options, log);
+        return RunAuthoring(argc, argv, *options, log);
     }
     // The recording to play is read, and the file of a new one started, before the password, the connection
     // and the window (CA-04 and CA-08 of slice 2).
