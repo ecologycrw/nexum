@@ -97,6 +97,12 @@ public:
     // Whether there is something left to walk: the rest of a step or of a path.
     [[nodiscard]] bool IsWalking() const noexcept { return IsBetweenCells() || m_next < m_end; }
 
+    // The cells of the path whose step did not begin, from the next one to the last. They belong to the walk
+    // and last until it changes.
+    [[nodiscard]] std::span<const GridCell> CellsAhead() const noexcept {
+        return std::span(m_cells).subspan(m_next, m_end - m_next);
+    }
+
     // The step they are on, or the last one of whoever stands. Nothing before the first step since they were
     // created or placed: the kit does not know where they look.
     [[nodiscard]] std::optional<GridStep> Direction() const noexcept { return m_direction; }

@@ -8,6 +8,7 @@ nexum_add_library(nexum_gridrpg
         Private/KitIdentity.cpp
         Private/Movement/GridWalk.cpp
         Private/Movement/PathFinder.cpp
+        Private/Movement/PredictedWalk.cpp
     PUBLIC_DEPS Nexum::Core)
 
 add_subdirectory(Tests)

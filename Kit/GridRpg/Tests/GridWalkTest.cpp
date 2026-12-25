@@ -3,23 +3,24 @@
 // either.
 //
 // The expected places were worked out by a script apart from this code, with fractions: after a number of
-// ticks, how far along the whole path someone is. A place is written as "10,20>11,20 3/7": on the way from
-// the cell (10, 20) to the cell (11, 20), with 3 of 7 walked. Whoever stands is only on a cell: "10,20".
+// ticks, how far along the whole path someone is. WalkPlaces.hpp says how a place is written.
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
 #include <limits>
 #include <optional>
-#include <string>
+#include <span>
 #include <string_view>
 #include <vector>
 
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/GridRpg/Grid/GridCell.hpp"
 #include "Nexum/GridRpg/Movement/GridWalk.hpp"
+#include "WalkPlaces.hpp"
 
 namespace {
 
@@ -31,20 +32,21 @@ using nexum::gridrpg::GridWalk;
 using nexum::gridrpg::PointBetweenTicks;
 using nexum::gridrpg::StepLengths;
 using nexum::gridrpg::WalkPosition;
+using walk_test::kEast;
+using walk_test::kLengths;
+using walk_test::kNorth;
+using walk_test::kNorthEast;
+using walk_test::kNorthWest;
+using walk_test::kSouth;
+using walk_test::kSouthEast;
+using walk_test::kSouthWest;
+using walk_test::kStart;
+using walk_test::kTick;
+using walk_test::kWest;
+using walk_test::PathFrom;
+using walk_test::TextOf;
 
-constexpr StepLengths kLengths{.straight = 7, .diagonal = 10};
-constexpr std::uint32_t kTick = 3;
 constexpr std::size_t kRoom = 32;
-constexpr GridCell kStart{.x = 10, .y = 20};
-
-constexpr GridStep kEast{.x = 1, .y = 0};
-constexpr GridStep kNorthEast{.x = 1, .y = 1};
-constexpr GridStep kNorth{.x = 0, .y = 1};
-constexpr GridStep kNorthWest{.x = -1, .y = 1};
-constexpr GridStep kWest{.x = -1, .y = 0};
-constexpr GridStep kSouthWest{.x = -1, .y = -1};
-constexpr GridStep kSouth{.x = 0, .y = -1};
-constexpr GridStep kSouthEast{.x = 1, .y = -1};
 
 static_assert(kLengths.AreComplete());
 static_assert(!StepLengths{}.AreComplete());
@@ -55,32 +57,9 @@ static_assert(!StepLengths{.diagonal = 10}.AreComplete());
     return {kStart, kLengths, kRoom};
 }
 
-// The cells of a path, from `origin`, step by step.
-[[nodiscard]] std::vector<GridCell> PathFrom(GridCell origin, const std::vector<GridStep>& steps) {
-    std::vector<GridCell> cells{origin};
-    for (const GridStep step : steps) {
-        cells.push_back(cells.back() + step);
-    }
-    return cells;
-}
-
 // Gives the path of the steps, from the cell where they are.
 void FollowSteps(GridWalk& walk, const std::vector<GridStep>& steps) {
     REQUIRE(walk.Follow(PathFrom(walk.Cell(), steps)) == FollowOutcome::Following);
-}
-
-[[nodiscard]] std::string TextOf(GridCell cell) {
-    return std::to_string(cell.x) + ',' + std::to_string(cell.y);
-}
-
-[[nodiscard]] std::string TextOf(const WalkPosition& position) {
-    if (position.from == position.to) {
-        // Whoever stands always has the same position, whatever the step that brought them.
-        const bool stands = position == WalkPosition{.from = position.to, .to = position.to};
-        return TextOf(position.to) + (stands ? "" : " with something walked");
-    }
-    return TextOf(position.from) + '>' + TextOf(position.to) + ' ' + std::to_string(position.walked) + '/' +
-           std::to_string(position.length);
 }
 
 // Runs one tick for each place and checks where they are after each one, with the cell and the position of
@@ -337,6 +316,26 @@ TEST_CASE("[0009-CA-09] a path may use the whole room") {
     FollowSteps(walk, std::vector<GridStep>(kRoom - 1, kEast));
     CHECK(TicksOfTheEnds(walk).size() == kRoom - 1);
     CHECK(walk.Cell() == GridCell{.x = 41, .y = 20});
+}
+
+TEST_CASE("[0009-CA-09] the cells ahead are the ones whose step did not begin") {
+    const std::vector<GridCell> path = PathFrom(kStart, {kEast, kNorth, kNorthEast});
+    GridWalk walk = StandingOnStart();
+    CHECK(walk.CellsAhead().empty());
+    REQUIRE(walk.Follow(path) == FollowOutcome::Following);
+    // After each tick, the first cell of the path that is still ahead.
+    constexpr std::array<std::size_t, 8> kFirstAhead{2, 2, 3, 3, 4, 4, 4, 4};
+    CHECK(std::ranges::equal(walk.CellsAhead(), std::span(path).subspan(1)));
+    for (const std::size_t first : kFirstAhead) {
+        walk.Advance(kTick);
+        CHECK(std::ranges::equal(walk.CellsAhead(), std::span(path).subspan(first)));
+    }
+    CHECK_FALSE(walk.IsWalking());
+    // A stop takes them away.
+    FollowSteps(walk, {kEast, kEast});
+    CHECK(walk.CellsAhead().size() == 2);
+    walk.Stop();
+    CHECK(walk.CellsAhead().empty());
 }
 
 TEST_CASE("[0009-CA-09] the walk keeps its own copy of the path") {

@@ -48,7 +48,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`. Na retrospe
 | `nexum_test_main`, `nexum_test_main_tests`, `nexum_unfinished_case_program` (novo, desde a T03) | o filtro do `--case`, lido da variável `NEXUM_TEST_CASE`, porque o CTest não passa argumentos aos programas (P-0072, desde a T01), com o teste `nexum_test_main_takes_the_filter_of_the_environment`; e o nome do caso escrito antes de ele começar (P-0068), com o programa que não chega ao fim, à parte porque ele nunca roda sozinho, e o roteiro `tests/support/CheckUnfinishedCase.cmake`, que o roda nos testes `nexum_test_main_names_the_case_that_stopped` e `nexum_test_main_names_the_case_that_crashed` |
 | `nexum_platform_tests` | o nome trocado no `TextInputTest.cpp` (P-0062) |
 | `nexum_gridrpg`, `nexum_gridrpg_tests` | na área `Grid`, a camada de ocupação e o cabeçalho comum das células (T08); na área nova `Movement`, a busca, os passos e a previsão |
-| `nexum_gridrpg_allocation_tests` (novo) | a busca e os passos sem pedir memória |
+| `nexum_gridrpg_allocation_tests` (novo) | a busca, os passos e a previsão (T10) sem pedir memória |
 | `other_game`, `other_game_tests` (trava) | a mesma busca com outros custos e outra regra |
 | `MuOnline` | `Mu/World` (o comando de andar e o número da direção de um passo); a área nova `Mu/Rules`; `Mu/Translate` (o pacote de andar); `Mu/Online` (o contrato, o servidor ao vivo, o replay e o tick); `Mu/Recording` (a versão 2 e a trava da impressão); `Mu/Foundation` (o resumo dos tempos); e, só no build de desenvolvimento, `Mu/MapTool` |
 | `MuClient` | a opção `--walk`, a grade do mapa do personagem entregue ao cliente online, o código de saída da P-0063 e, para o teste dele, o quadro da tela da fundação com a hora dada (T06), o resumo do andar no log e o pedido do resumo dos tempos no fim de cada janela (T05) |
@@ -79,7 +79,7 @@ Tudo aqui é neutro: os custos, os limites, a ordem das vizinhas e as regras che
 - **`Grid/OccupancyGrid.hpp`:** a camada de ocupação, uma marca por célula, apagada e refeita a cada tick, e nunca gravada. É a terceira camada da IV.7.2 da spec de referência.
 - **`Movement/PathFinder.hpp`:** a busca. Recebe a grade, a ocupação, a regra de andar, se as células ocupadas bloqueiam, a origem, o alvo, quantas células pode examinar e se aceita parar na mais próxima. Devolve as células do caminho, num espaço reservado. A memória é pedida uma vez, quando a grade chega. Os números que não mudam de um pedido para outro entram nessa hora, e a primeira coluna e a primeira linha de onde um caminho pode sair estão entre eles (T08). Sem caminho, ela diz o motivo.
 - **`Movement/GridWalk.hpp`:** quem anda por uma lista de células. A cada tick, avança o que o jogo mandar. Dá a célula, a posição entre as duas células, com a do tick anterior para o desenho interpolar, e a direção do passo. O que ele faz em cada caso de borda (um caminho trocado no meio de um passo, uma parada, uma recusa, um avanço maior que um passo) está na [página do módulo](../../docs/modules/kit-movement.md#os-passos-no-tempo) (T09).
-- **`Movement/PredictedWalk.hpp`:** a previsão, com os trechos pedidos que ainda esperam resposta. Não sabe o que é um pacote.
+- **`Movement/PredictedWalk.hpp`:** a previsão, com os trechos pedidos que ainda esperam resposta. Não sabe o que é um pacote. A busca do andar sem um pedido que combine é de quem chama, que tem a grade: a previsão só recebe as células. O que ela faz em cada caso de borda (dois pedidos que combinam com a mesma resposta, um pedido que o servidor pulou, uma resposta atrasada) está na [página do módulo](../../docs/modules/kit-movement.md#a-previsão) (T10).
 
 **A célula muda no começo do passo,** e a posição desliza até ela. É como o servidor faz: ele põe o personagem na célula nova e só depois espera o tempo do passo. Assim, a origem de um pedido no meio do caminho é a célula em que o servidor também está, ou a vizinha.
 
@@ -119,9 +119,9 @@ Tudo aqui é neutro: os custos, os limites, a ordem das vizinhas e as regras che
 | o andar dele de (100, 100) a (100, 105), com ele em (100, 102) | o servidor encurtou: ele para em (100, 105), sem saltar, e a ordem acaba |
 | o mesmo, com ele já em (100, 107) | ele volta andando até (100, 105) |
 | uma correção para (98, 100) | vai para lá na hora, e o caminho, a ordem e os pedidos pendentes acabam |
-| o andar dele de (98, 100) a (100, 104), sem um pedido que combine | é a verdade do servidor: ele anda de lá até lá, pela busca |
+| o andar dele de (98, 100) a (100, 104), sem um pedido que combine | é a verdade do servidor: ele anda de lá até lá, pela busca, e a ordem e os pedidos pendentes acabam (T10) |
 | a resposta de um pedido que já foi trocado por outro | conta como confirmada, e não muda o caminho novo |
-| nada, por 10 segundos | volta para a última célula confirmada, com um aviso no log e no painel |
+| nada, por 10 segundos | volta na hora para a última célula confirmada, com um aviso no log e no painel, e a ordem e os pedidos pendentes acabam (T10) |
 
 Os 10 segundos são os mesmos das outras esperas da sessão ([TD-0027](../../docs/TECH_DEBT.md)).
 
@@ -273,6 +273,7 @@ Os exemplos foram calculados só com a descrição, num roteiro próprio fora do
 |---|---|---|
 | Entradas e saídas | o pedido; o eco com a origem e o destino, a correção ou nada | §8 e §8.2; fluxo de sessão, §5 |
 | Ordem dos passos | o eco sai antes do 1º passo; os eventos chegam na ordem em que o servidor os mandou | §8; fluxo de sessão, §4 |
+| De qual pedido é uma resposta (T10) | não há número de sequência. O servidor trata um pedido por vez, na ordem, e o eco parte da origem do pedido, que ele adota antes de andar. Um pedido ignorado não para o andar anterior. Conferido só neste commit, e não no da imagem 0.10.1 | fluxo de sessão, §5; §8.2; `PlayerMovement.cs` (`WalkToAsync`) |
 | Tempos | nenhum prazo na descrição: os 10 segundos são regra nossa | este plano |
 | Limites e casos de erro | o 1º passo bloqueado ou a origem longe dão correção; um passo depois dele, um destino menor; congelado, atordoado ou dormindo, nada | §8.2 |
 | Números | a tolerância da origem: 1,5 célula sempre, e até 5 fora de um caminho em andamento | §8.2; `PlayerMovement.cs`, nos dois commits |
@@ -349,7 +350,7 @@ Perguntas abertas para a central: nenhuma
 | CA-07 | verificação manual no fechamento, com `tests/hooks/test_claude_environment.py` e a checagem `architecture` | o texto da skill e o `areas.txt` |
 | CA-08 | `nexum_gridrpg_tests`, `nexum_gridrpg_allocation_tests`, `other_game_tests` e `muonline_tests` (as duas tentativas); a caminhada de Lorencia em `muonline_real_cache_tests`, numa rodada com o cache do dono | as células do caminho e a memória contada |
 | CA-09 | `nexum_gridrpg_tests` (a conta), `nexum_gridrpg_allocation_tests` (sem pedir memória, desde a T09) e `muonline_tests` (com os números do MU) | a célula e a posição em cada tick, e a memória contada |
-| CA-10 | `nexum_gridrpg_tests` (cada linha da tabela) e `muonline_tests` (com as mensagens do servidor em memória) | a célula em cada tick e os pedidos enviados |
+| CA-10 | `nexum_gridrpg_tests` (cada linha da tabela), `nexum_gridrpg_allocation_tests` (sem pedir memória, desde a T10) e `muonline_tests` (com as mensagens do servidor em memória) | a célula em cada tick, a memória contada e os pedidos enviados |
 | CA-11 | `muonline_tests` (os vetores e as propriedades de cada pedido, com a sabotagem) | os bytes que chegam ao transporte |
 | CA-12 | `muonline_tests` (ao vivo, no replay e com um servidor de teste) | os bytes enviados, a gravação e a célula encenada |
 | CA-13 | `muonline_tests` (os bytes fixos, as recusas e a sabotagem), as sementes do `muonline_recording` e o `muclient_replays_the_reference_recording` | o arquivo gravado, o motivo devolvido e o log |
