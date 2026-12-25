@@ -52,6 +52,7 @@
 
 #include "MapShell.hpp"
 #include "MapTestCache.hpp"
+#include "RecordingSeeds.hpp"
 #include "ScriptedTransport.hpp"
 #include "SessionMessages.hpp"
 #include "ViewerSetup.hpp"
@@ -107,6 +108,10 @@ public:
     void EventsApplied(const mu::world::WorldView& /*view*/, std::size_t count, Seconds /*now*/) override {
         steps.emplace_back("applied");
         applied += count;
+        if (failsInTheNextTick) {
+            state = ServerState::Failed;
+            reason = "the tick of the test failed";
+        }
     }
 
     [[nodiscard]] mu::session::SessionEpoch CurrentEpoch() const noexcept override {
@@ -126,14 +131,9 @@ public:
     std::string reason;
     Lines steps;
     std::size_t applied = 0;
+    // The next tick with events ends the session with an error, as in a replay that finds its difference.
+    bool failsInTheNextTick = false;
 };
-
-// The file of the recording of the tests of MuClient with this name (Tests/FuzzSeeds/Recording).
-[[nodiscard]] std::string SeedOfRecording(std::string_view name) {
-    const std::filesystem::path tests =
-        std::filesystem::path(NEXUM_REFERENCE_RECORDING).parent_path().parent_path();
-    return (tests / "FuzzSeeds" / "Recording" / name).string();
-}
 
 [[nodiscard]] mu::session::SessionOptions SessionOptionsOf(const ClientOptions& options) {
     auto session = mu::app::MakeSessionOptions(options, std::string(kPassword));
@@ -464,6 +464,48 @@ TEST_CASE("[0008-CA-15] a server that ends without a failure leaves the map tool
     CHECK(tool.Summaries().size() == 1);
 }
 
+TEST_CASE("[0009-CA-04] a session that fails, whenever it does, ends the map tool with an error") {
+    ToolOfTest tool("fails_at_the_end");
+    ServerInMemory& server = tool.OpenWithServer();
+    // The time of the frames is of the test: a frame that takes no time has no tick.
+    const auto frameWithoutATick = [&tool] {
+        return tool.app->Frame(Seconds{1.0}, Seconds{0.0}, DrawsNothing());
+    };
+    std::string_view summary = "a server in memory, objects in view: 2";
+    SUBCASE("in the end of a session that the server ended, with the window open for longer") {
+        // The server ends with events that wait for a tick: the end applies them, and only they bring the
+        // failure. The window stays open, and still answers with it when it closes.
+        EnterWorld(server, 0);
+        server.failsInTheNextTick = true;
+        REQUIRE(frameWithoutATick() == AppStatus::Continue);
+        CHECK(server.applied == 0);
+        server.state = ServerState::Ended;
+        REQUIRE(frameWithoutATick() == AppStatus::Continue);
+        CHECK(tool.CountOfLog("the server ended the session") == 1);
+        CHECK(tool.CountOfLog(kStaysOpen) == 1);
+        CHECK(server.applied == 3);
+        tool.Frames(3);
+        CHECK(Shows(tool.ShownText(), "Sessão: falhou: the tick of the test failed"));
+    }
+    SUBCASE("in the end that the window asked for") {
+        EnterWorld(server, 0);
+        server.failsInTheNextTick = true;
+        REQUIRE(frameWithoutATick() == AppStatus::Continue);
+        CHECK(server.applied == 0);
+    }
+    SUBCASE("before the first frame, with nothing waiting for a tick") {
+        server.state = ServerState::Failed;
+        summary = "never in the world, a server in memory";
+    }
+    CHECK(tool.Close() == AppStatus::Failure);
+    const Lines summaries = tool.Summaries();
+    REQUIRE(summaries.size() == 1);
+    CHECK_MESSAGE(summaries.front().ends_with(summary), summaries.front());
+    // Whoever asks again gets the same answer.
+    CHECK(tool.Close() == AppStatus::Failure);
+    CHECK(tool.Summaries().size() == 1);
+}
+
 TEST_CASE("[0008-CA-15] with --frames or --world-seconds, the end of the session ends the map tool, with the "
           "exit code of the session") {
     ToolOfTest tool("ends_by_itself");
@@ -762,7 +804,7 @@ TEST_CASE("[0008-CA-15] a replay in the map tool that is closed before its end, 
         CHECK(tool.CountOfLog(kStoppedReplay) == 1);
     }
     SUBCASE("with a difference") {
-        tool.options.replayPath = SeedOfRecording("tick-difference.bin");
+        tool.options.replayPath = recording_seeds::PathOf("tick-difference.bin");
         tool.OpenAsMuClient(nullptr);
         tool.FramesUntil([&] { return tool.LogHas(kStaysOpen); });
         tool.Frames(1);

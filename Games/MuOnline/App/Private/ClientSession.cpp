@@ -109,6 +109,11 @@ AppStatus ClientSession::End(AppStatus status, Seconds now) {
     // The messages that came after the last tick get their tick, so the view, and the recording, end with
     // every message that came (Mu/Recording/Recorder.hpp, Finish).
     m_parts.client->ApplyEvents(now);
+    // Those events may be the ones that a replay finds different from its recording, after the Check of the
+    // last frame, so the state is asked again. The server already said why.
+    if (m_parts.client->Status(now) == online::OnlineStatus::Failed) {
+        status = AppStatus::Failure;
+    }
 #if NEXUM_AUTHORING_ENABLED
     if (m_tools != nullptr && !m_tools->EndSession(*m_parts.client, now)) {
         status = AppStatus::Failure;

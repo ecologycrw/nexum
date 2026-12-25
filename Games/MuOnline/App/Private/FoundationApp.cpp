@@ -36,7 +36,7 @@ constexpr auto kTextureCapacity = static_cast<std::uint32_t>(foundation::Foundat
 
 } // namespace
 
-core::Result<std::unique_ptr<platform::Application>>
+core::Result<std::unique_ptr<FoundationApp>>
 FoundationApp::Create(const ClientOptions& options, ClientSession session, nexum::debug::Logger& log) {
     auto sdlLog = std::make_unique<platform::SdlLogRoute>(log);
     auto video = StartVideo(log);
@@ -82,7 +82,10 @@ FoundationApp::~FoundationApp() {
 
 AppStatus FoundationApp::Iterate() {
     const nexum::time::Seconds frameTime = m_clock.Lap();
-    const nexum::time::Seconds now = m_clock.Elapsed();
+    return Frame(m_clock.Elapsed(), frameTime);
+}
+
+AppStatus FoundationApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime) {
     const render::TargetSize target{.width = m_windowSize.width, .height = m_windowSize.height};
     if (auto framed = m_parts.screen.Frame(now, frameTime, target); !framed) {
         m_log->Error(kClient, "the frame failed: " + framed.error().message);

@@ -76,6 +76,9 @@ if(NEXUM_AUTHORING)
     # foundation screen and the model viewer; the one of the map tool is in MapSessionTest.cpp.
     target_sources(muonline_tests PRIVATE WindowRunSummaryTest.cpp "${tool_window_folder}/FoundationApp.cpp"
         "${tool_window_folder}/ViewerApp.cpp")
+    # CA-04 of slice 9: a replay that finds its difference only when the program ends, in the two windows that can
+    # have a session.
+    target_sources(muonline_tests PRIVATE SessionEndTest.cpp)
     target_compile_definitions(muonline_tests PRIVATE NEXUM_AUTHORING_ENABLED=1)
     target_sources(muonline_tests PRIVATE FigureOpeningTest.cpp ModelListTest.cpp ModelViewerTest.cpp
         ViewerCameraTest.cpp ViewerCaptureTest.cpp ViewerCharacterTest.cpp ViewerCharactersFileTest.cpp

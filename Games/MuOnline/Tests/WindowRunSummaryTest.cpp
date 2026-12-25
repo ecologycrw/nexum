@@ -5,11 +5,9 @@
 #include <doctest/doctest.h>
 
 #include <cstdint>
-#include <filesystem>
 #include <memory>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -28,6 +26,7 @@
 #include "ViewerApp.hpp"
 
 #include "MapShell.hpp"
+#include "RecordingSeeds.hpp"
 #include "ScriptedTransport.hpp"
 #include "ViewerSetup.hpp"
 
@@ -38,13 +37,6 @@ using map_shell::Require;
 using mu::app::RecordingTools;
 using platform::AppStatus;
 using platform::EventKind;
-
-// The path of a recording of the tests of MuClient (Tests/FuzzSeeds/Recording).
-[[nodiscard]] std::string RecordingOfTheTests(std::string_view name) {
-    const std::filesystem::path tests =
-        std::filesystem::path(NEXUM_REFERENCE_RECORDING).parent_path().parent_path();
-    return (tests / "FuzzSeeds" / "Recording" / name).string();
-}
 
 // A program in its window, with the frames that the test ran.
 struct ProgramOfTest {
@@ -134,14 +126,14 @@ TEST_CASE("[0009-CA-05] the foundation screen writes the summary of its frames o
         CHECK(program.frames == 3);
     }
     SUBCASE("by the end of a replay") {
-        program.options.replayPath = RecordingOfTheTests("two-ticks.bin");
+        program.options.replayPath = recording_seeds::PathOf("two-ticks.bin");
         program.recording.emplace(Require(RecordingTools::Prepare(program.options, program.log)));
         OpenTheFoundationScreen(program, mu::app::MakeOnlineParts(program.options, std::nullopt, nullptr,
                                                                   &*program.recording, program.log));
         CHECK(program.FramesUntilTheEnd() == AppStatus::Success);
     }
     SUBCASE("by a replay that differs from its recording") {
-        program.options.replayPath = RecordingOfTheTests("tick-difference.bin");
+        program.options.replayPath = recording_seeds::PathOf("tick-difference.bin");
         program.recording.emplace(Require(RecordingTools::Prepare(program.options, program.log)));
         OpenTheFoundationScreen(program, mu::app::MakeOnlineParts(program.options, std::nullopt, nullptr,
                                                                   &*program.recording, program.log));

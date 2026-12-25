@@ -90,7 +90,7 @@ bool RecordingTools::EndSession(const online::OnlineClient& client, Seconds now)
                            status == online::OnlineStatus::Failed ? recording::EndReason::SessionFailed
                                                                   : recording::EndReason::Closed);
     }
-    // A replay that failed already said why.
+    // A replay that failed already said why, and ClientSession::End answers for it.
     if (m_replay && status != online::OnlineStatus::ServerEnded && status != online::OnlineStatus::Failed) {
         m_log->Error(kClient,
                      "the replay stopped before the end of the recording, so it checked only a part of it");
