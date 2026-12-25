@@ -1,7 +1,7 @@
 ---
 id: 0009
 titulo: O andar, com o clique no mapa, o caminho e a previsão
-status: aprovada
+status: em-andamento
 aprovada-em: 2026-12-25
 marco: M2
 ---
