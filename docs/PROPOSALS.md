@@ -212,6 +212,33 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (a regra já proíbe, e o bloqueio só falha para quem lê o caminho de um arquivo; cabe junto com a próxima mudança em `.claude/hooks/`)
 - Status: aberta
 
+### P-0075: o build do fim do turno só quando a própria sessão mudou o código
+- Origem: a sessão que coordena a fatia 9, em 2026-12-25, durante a T12; o segundo efeito foi achado na T13
+- Tipo: trava (`.claude/hooks/stop-check.ps1` e `scripts/dev.py`, com os testes deles)
+- Evidência: na fatia 9, uma sessão coordena e outra faz a tarefa, as duas na mesma pasta. Durante a T12, cada resposta da coordenadora ao dono disparou o `stop-check.ps1` dela. Ele viu os arquivos ainda não gravados da T12, rodou o build e as checagens na mesma pasta, acusou erros de um trabalho pela metade e reescreveu o `build/dev-last.log` da T12.
+  - **A causa, pela leitura do código:** o hook pergunta ao Git se há alguma mudança na pasta, e não se foi a sessão dele que a fez. Com qualquer `.cpp`, `.hpp` ou `CMakeLists.txt` mudado, ele roda o `py scripts/dev.py build`. O `dev.py` também não sabe se outro já está rodando na mesma pasta.
+  - **O risco:** dois builds ao mesmo tempo na mesma pasta podem estragar um `verify`, e a sessão que coordena recebe de volta erros que não são dela para corrigir.
+  - **O segundo efeito:** o hook liga o UTF-8 no console antes de compilar, e um build assim deixa objetos sem dependências ([P-0076](PROPOSALS.md)).
+  - **A proposta, em duas partes:**
+    1. o hook só roda o build e as checagens se a própria sessão editou algum dos arquivos mudados. O Claude Code entrega ao hook o caminho do histórico da sessão, onde estão as edições dela. Sem conseguir ler o histórico, ele faz o que faz hoje;
+    2. o `dev.py` marca a pasta de build enquanto roda, e um segundo comando que compila espera ou para com um aviso claro. A marca some se o programa cair.
+  - **O cuidado:** a trava não pode enfraquecer para quem trabalha sozinho. Os testes precisam ter a sessão que editou, a que não editou, um arquivo mudado por um comando de terminal e a marca de um `dev.py` que caiu.
+  - **O limite:** uma edição feita por um roteiro no terminal não aparece no histórico como uma edição de arquivo. Na dúvida, o hook roda.
+- Prioridade sugerida: média (acontece em toda fatia com o `/orquestrar`; até lá, a coordenadora não grava arquivos nem roda o build enquanto uma tarefa corre, mas o hook dela roda sozinho)
+- Status: aberta
+
+### P-0076: um build num console em UTF-8 deixa objetos que nunca mais são refeitos
+- Origem: fatia 9, T13, em 2026-12-25, ao procurar por que um teste que ninguém mexeu caiu
+- Tipo: trava (`scripts/dev.py`, com os testes dele)
+- Evidência: o `muonline_tests` caiu com uma falha de memória num teste da fatia 8, e o `dev.py one` dizia que não havia nada a compilar. O objeto desse teste era de antes da mudança num cabeçalho que ele usa. No registro do ninja, 21 objetos do módulo MU, todos feitos entre 16:45:57 e 16:46:26, no meio da T12, estavam com zero dependências, e mais um, o do teste do cache real, das 15:31:57.
+  - **A causa, conferida com um exemplo mínimo:** o Visual Studio daqui fala português, e o ninja descobre os cabeçalhos de cada arquivo por uma linha dele, "Observação: incluindo arquivo:". O CMake guardou essa linha nos bytes da página de código 850. Num console em UTF-8 (65001), o compilador a escreve com outros bytes, o ninja não a reconhece, e o objeto fica sem dependências. Dali em diante, mudar um cabeçalho não o refaz.
+  - **Quem fez esses builds:** não dá para provar. O horário bate com o `stop-check.ps1` da [P-0075](PROPOSALS.md), que liga o UTF-8, e o console do PowerShell das sessões também está em UTF-8.
+  - **O risco:** um objeto velho junto de outros novos cai sem motivo, como aqui, ou passa num teste sem provar o código de agora. A CI não sofre disso, porque compila tudo do zero.
+  - **A proposta:** o `dev.py` compila sempre do mesmo jeito, seja qual for o console. Duas saídas para a tarefa medir: pedir ao compilador os textos em inglês (`VSLANG=1033`), que têm os mesmos bytes nas duas páginas, se o pacote de idioma estiver instalado; ou fixar a página de código do console durante o build. Nos dois casos, depois de compilar, o `dev.py` pergunta ao ninja se algum objeto que inclui um cabeçalho ficou sem dependências, e falha dizendo qual.
+  - **O conserto à mão, até lá:** o `ninja -C build/windows-dev -t deps` mostra os objetos com `#deps 0`. Marcar a fonte de cada um como mudada, sem editá-la, e compilar de novo pelo Bash resolve. Duas fontes não incluem nada e ficam sempre com zero: `FailingSeedTarget.cpp` e `UseAfterFree.cpp`.
+- Prioridade sugerida: alta (o `verify` pode dar um resultado que não é o do código de agora)
+- Status: aberta
+
 ## Processadas
 
 ### P-0072: rodar um alvo ou um teste só pelo `scripts/dev.py`, e o jeito errado bloqueado
