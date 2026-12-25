@@ -290,6 +290,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa (nada quebra; a lista só está incompleta)
 - Status: aceita na retrospectiva da fatia 8 (2026-12-24), com o dono escolhendo "Aceito (Recomendado)", para a fatia 9.
 - Destino: a fatia 9, com a proposta, e não a outra opção: a linha da `MapTool` no `areas.txt` ganha a `Session`, com o comentário "só a época", e o plano dela cita a ligação, junto com as que o clique para andar pedir.
+- Feita na T11 da fatia 9 (2026-12-25): a linha e o comentário estão no `areas.txt`, e o `MapCapture.cpp` inclui o cabeçalho da época direto.
 
 ### P-0065: a checagem `terms` não mandar remover uma exceção que está certa
 - Origem: a revisão da fatia 8 (achado M-1), em 2026-12-24

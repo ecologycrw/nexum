@@ -6,6 +6,7 @@ nexum_add_tests(muonline_tests
         CharactersDataTest.cpp
         CharactersFileTest.cpp
         CipherTest.cpp
+        ClickPathTest.cpp
         ClientCodecTest.cpp
         ClientOptionsTest.cpp
         DialectTest.cpp
@@ -17,6 +18,7 @@ nexum_add_tests(muonline_tests
         FoundationSceneTest.cpp
         FrameReaderTest.cpp
         FoundationScreenTest.cpp
+        HeroWalkTest.cpp
         MapAttributesTest.cpp
         MapFoldersTest.cpp
         MeshDrawingTest.cpp
@@ -36,6 +38,7 @@ nexum_add_tests(muonline_tests
         TickReportTextTest.cpp
         TickReportsTest.cpp
         TranslatorTest.cpp
+        WalkNumbersTest.cpp
         WorldViewTest.cpp
     DEPS MuOnline nexum_test_log nexum_test_paths Nexum::NetTestServer)
 # CA-15 and CA-18 of slice 4, and CA-10 to CA-13 of slice 5: the model viewer, its commands, its capture, its list of
@@ -101,10 +104,10 @@ target_compile_definitions(muonline_tests PRIVATE
 
 # CA-14 of slice 6: the real cache of MU, which muimport made from the files of the game, against the numbers that
 # the knowledge center measured: the 90 parts of the 18 forms of the data file and their bones against player/player,
-# the body of the Skeleton, and the keys of the actions of player/player and of the monster models. It runs only on
-# the computer of the developer, with the folder of the cache in NEXUM_REAL_CACHE (docs/setup/DEV.md); without it, as
-# in the verify and in the CI, the program writes that it is skipped, and CTest reports it as skipped, never as
-# passed.
+# the body of the Skeleton, and the keys of the actions of player/player and of the monster models. CA-08 of slice 9:
+# the walk of 39 cells that it measured in Lorencia, on the attribute grid of that map. It runs only on the computer
+# of the developer, with the folder of the cache in NEXUM_REAL_CACHE (docs/setup/DEV.md); without it, as in the
+# verify and in the CI, the program writes that it is skipped, and CTest reports it as skipped, never as passed.
 nexum_add_tests(muonline_real_cache_tests
     SOURCES RealCacheTest.cpp
     DEPS MuOnline Nexum::Assets Nexum::Platform

@@ -11,6 +11,7 @@
 #include "Mu/MapTool/MapOpening.hpp"
 #include "Mu/MapTool/MapTools.hpp"
 #include "Mu/Online/ServerAdapter.hpp"
+#include "Mu/Session/SessionEpoch.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Jobs/JobSystem.hpp"
 #include "Nexum/Platform/Wait.hpp"

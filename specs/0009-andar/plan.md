@@ -92,14 +92,14 @@ Tudo aqui é neutro: os custos, os limites, a ordem das vizinhas e as regras che
 | Peça | O que faz |
 |---|---|
 | `WalkNumbers` | os números do original, com as fontes: os custos 5 e 7, os limites de 500 e 50 células, a ordem das vizinhas, os 13 passos e o ritmo 12 |
-| `ClickPath` | as duas buscas de um clique: a primeira, até o alvo; se ela falhar, a segunda, até a célula mais próxima |
+| `ClickPath` | as duas buscas de um clique: a primeira, até o alvo; se ela falhar, a segunda, até a célula mais próxima. A grade, a ocupação e a busca, que nascem juntas, ficam num lugar só, o `WalkGround`; e o andar que o servidor contou usa só a primeira busca (T11) |
 | `HeroWalk` | a ordem de andar até uma célula, dividida em trechos de até 13 passos, com a previsão do Kit |
 | `WalksInView` | os outros jogadores e os monstros, que andam da origem ao destino que o servidor disse |
 
 - **A regra das células é a do servidor** (`kServerWalkRule`) em todas as buscas, a mais rígida das duas. É diferente do que o plano da fatia 8 previa, que era calcular com a do cliente e conferir com a do servidor: assim, a busca já desvia das células em que as duas discordam, em vez de parar na frente delas. Nas células em que as duas concordam, o caminho é o do original.
-- **Continuar sozinho:** ao fim de um caminho que não chegou ao alvo, o personagem procura de novo, da célula em que parou. Ele para quando chega ou quando a busca não o leva mais perto. A segunda busca só aceita uma célula mais próxima que a de partida, então isso sempre acaba.
+- **Continuar sozinho:** ao fim de um caminho que não chegou ao alvo, o personagem procura de novo, da célula em que parou. Ele para quando chega ou quando a busca não o leva mais perto. A segunda busca só aceita uma célula mais próxima que a de partida, então isso sempre acaba. Um clique sem caminho com o personagem ainda andando, como na própria célula dele, procura de novo a cada tick, até ele parar (T11).
 - **Um caminho maior que 13 passos** é guardado inteiro e pedido em trechos. Só se anda o que foi pedido. O original anda um passo a mais do que pede, e o servidor tolera; aqui, essa sobra não existe.
-- **Um clique novo** sai no tick seguinte, da célula em que o personagem está. Há no máximo 4 pedidos sem resposta; o quinto clique espera um deles.
+- **Um clique novo** sai no tick seguinte, da célula em que o personagem está. Há no máximo 4 pedidos sem resposta; o quinto clique espera um deles. Um clique que ainda não pediu nada é mais novo que as respostas do servidor: ele não acaba nos casos da tabela abaixo, e sai de onde o servidor pôs o personagem. Só a sessão que cai acaba com ele (T11).
 - **A ocupação** marca a célula de cada objeto na visão, menos a do próprio personagem.
 
 **As áreas** (`areas.txt`), com as ligações novas:
@@ -171,7 +171,7 @@ Vale tudo da [versão 1](../0002-gravacao-e-replay/plan.md#o-formato-mucap), com
 
 | Item provisório | Por que é provisório | Destino |
 |---|---|---|
-| Todos andam no ritmo básico (12). No servidor, quem tem botas +5 ou mais, asas, montaria, ou é Magic Gladiator, Dark Lord ou Rage Fighter anda mais rápido. Num caminho sem clique novo, os dois se encontram no fim de cada trecho; um clique no meio pode ser corrigido, com um aviso no servidor. Os monstros também têm ritmo próprio | o servidor não envia a velocidade, e a conta com itens é uma lacuna da spec de referência, marcada para o M4 | M4 |
+| Todos andam no ritmo básico (12) ([TD-0080](../../docs/TECH_DEBT.md), T11). No servidor, quem tem botas +5 ou mais, asas, montaria, ou é Magic Gladiator, Dark Lord ou Rage Fighter anda mais rápido. Num caminho sem clique novo, os dois se encontram no fim de cada trecho; um clique no meio pode ser corrigido, com um aviso no servidor. Os monstros também têm ritmo próprio | o servidor não envia a velocidade, e a conta com itens é uma lacuna da spec de referência, marcada para o M4 | M4 |
 | Todo objeto na visão conta como obstáculo, também as armadilhas e os mortos, que o original não conta | o cliente ainda não sabe quais tipos são armadilhas nem quem morreu. O servidor não confere personagens no caminho, então só o desvio muda | M4 |
 | Segurar o botão para seguir o ponteiro, a curva suave entre as células, parar no meio e virar sem andar não existem | são do andar em 3D, com a câmera e as animações | M4 |
 | A morte e o renascer não são traduzidos: o personagem que morre só volta a andar entrando de novo | chegam com o combate | M5 |
