@@ -74,7 +74,7 @@ public:
                                                const TextureStore& textures);
 
     // Draws a frame of 3D as above, and then, in the same frame, the overlay over it, with no depth: the
-    // commands in their order, each with its texture (the linear filter, clamped to the edges) times the
+    // commands in their order, each with its texture (by its TextureSampling, clamped to the edges) times the
     // color of each vertex, mixed by their alpha with what the target has, only inside its clip rectangle cut
     // to the target, and without changing the alpha of the target. The textures of the overlay come from
     // `textures`, as those of the scene. Nothing is drawn when the scene is refused or a command draws a

@@ -34,7 +34,9 @@ using muimport::formats::TableCheck;
 using muimport::formats::TableProfile;
 using muimport::formats::TableProfileName;
 using muimport::formats::TableQuantity;
+using muimport::tests::CountingBytes;
 using muimport::tests::kPlanPetChecksum;
+using muimport::tests::Lines;
 using muimport::tests::PlanMixFile;
 using muimport::tests::PlanPetFile;
 using Quantities = std::vector<TableQuantity>;
@@ -42,16 +44,6 @@ using Quantities = std::vector<TableQuantity>;
 constexpr std::int32_t kLargestI32 = std::numeric_limits<std::int32_t>::max();
 constexpr std::int32_t kSmallestI32 = std::numeric_limits<std::int32_t>::min();
 constexpr std::uint32_t kLargestU32 = std::numeric_limits<std::uint32_t>::max();
-
-// 0, 1, 2... as many bytes as asked, going around after 255.
-[[nodiscard]] Bytes Counting(std::size_t count) {
-    Bytes bytes;
-    bytes.reserve(count);
-    for (std::size_t index = 0; index < count; ++index) {
-        bytes.push_back(static_cast<std::byte>(index % 256));
-    }
-    return bytes;
-}
 
 void Append(Bytes& bytes, const Bytes& more) {
     bytes.insert(bytes.end(), more.begin(), more.end());
@@ -83,16 +75,6 @@ void AppendI32(Bytes& bytes, std::int32_t value) {
     return bytes;
 }
 
-// The warnings of a check, one per line, so a failure shows them.
-[[nodiscard]] std::string Lines(const std::vector<std::string>& warnings) {
-    std::string lines;
-    for (const std::string& warning : warnings) {
-        lines += warning;
-        lines += '\n';
-    }
-    return lines;
-}
-
 [[nodiscard]] std::string WarningsOf(const Bytes& file, TableProfile profile) {
     return Lines(CheckTable(file, profile).warnings);
 }
@@ -118,7 +100,7 @@ constexpr std::array<std::int32_t, 14> kPlanMixCounts{80, 1, 1, 1, 2, 2, 1, 1, 4
         AppendI32(header, count);
     }
     Bytes file = Encrypted(header);
-    Append(file, Counting(recordBytes));
+    Append(file, CountingBytes(recordBytes));
     return file;
 }
 
@@ -129,7 +111,7 @@ constexpr std::array<std::int32_t, 14> kPlanMixCounts{80, 1, 1, 1, 2, 2, 1, 1, 4
     AppendI32(file, 100);
     AppendI32(file, places);
     AppendI32(file, count);
-    Append(file, Counting(recordBytes));
+    Append(file, CountingBytes(recordBytes));
     if (checksum) {
         AppendU32(file, *checksum);
     }
@@ -142,7 +124,7 @@ constexpr std::array<std::int32_t, 14> kPlanMixCounts{80, 1, 1, 1, 2, 2, 1, 1, 4
     Bytes file;
     AppendBytes(file, start);
     AppendU32(file, count);
-    Append(file, Counting(recordBytes));
+    Append(file, CountingBytes(recordBytes));
     return file;
 }
 
@@ -176,7 +158,7 @@ constexpr std::uint32_t kBuffEffectChecksum = 0x47AA9693U;
 void AppendText(Bytes& file, std::uint32_t key, std::uint32_t size) {
     AppendU32(file, key);
     AppendU32(file, size);
-    Append(file, Counting(size));
+    Append(file, CountingBytes(size));
 }
 
 // A Text with the mark, the count N and the texts of the keys 0, 1 and 2, of 5, 0 and 3 bytes: 38 bytes.
@@ -217,10 +199,10 @@ void AppendQuestWordsHeader(Bytes& file, int which) {
 [[nodiscard]] Bytes QuestWords() {
     Bytes file;
     AppendQuestWordsHeader(file, 1);
-    Append(file, Counting(145));
+    Append(file, CountingBytes(145));
     AppendQuestWordsHeader(file, 2);
     AppendQuestWordsHeader(file, 3);
-    Append(file, Counting(1'024));
+    Append(file, CountingBytes(1'024));
     return file;
 }
 
@@ -234,7 +216,7 @@ void AppendServerGroup(Bytes& file, std::uint8_t index, std::int16_t description
     group[51] = static_cast<std::byte>(size & 0xFFU);
     group[52] = static_cast<std::byte>(size >> 8U);
     Append(file, Encrypted(group));
-    Append(file, Counting(descriptionBytes));
+    Append(file, CountingBytes(descriptionBytes));
 }
 
 // The ServerList of the history in the finding: 3 groups, each with a description of 2 bytes, 165 bytes.
@@ -505,18 +487,18 @@ TEST_CASE("[0007-CA-07] a file shorter than the header of its profile gives a wa
     CHECK_FALSE(mix.records.has_value());
 
     CHECK(
-        WarningsOf(Counting(11), TableProfile::Pet) ==
+        WarningsOf(CountingBytes(11), TableProfile::Pet) ==
         "the file has 11 bytes, and the header of the profile pet has 12, so its checksum is not checked\n");
-    CHECK(WarningsOf(Counting(3), TableProfile::MoveReq) ==
+    CHECK(WarningsOf(CountingBytes(3), TableProfile::MoveReq) ==
           "the file has 3 bytes, and the header of the profile movereq has 4\n");
-    CHECK(WarningsOf(Counting(7), TableProfile::CwScript) ==
+    CHECK(WarningsOf(CountingBytes(7), TableProfile::CwScript) ==
           "the file has 7 bytes, and the header of the profile CWScript has 8\n");
-    CHECK(WarningsOf(Counting(1), TableProfile::BuffEffect) ==
+    CHECK(WarningsOf(CountingBytes(1), TableProfile::BuffEffect) ==
           "the file has 1 byte, and the header of the profile BuffEffect has 4, so its checksum is not "
           "checked\n");
     CHECK(WarningsOf({}, TableProfile::MonsterSkill) ==
           "the file has 0 bytes, and the header of the profile MonsterSkill has 4\n");
-    const TableCheck text = CheckTable(Counting(5), TableProfile::Text);
+    const TableCheck text = CheckTable(CountingBytes(5), TableProfile::Text);
     CHECK(Lines(text.warnings) == "the file has 5 bytes, and the header of the profile Text has 6\n");
     CHECK(text.quantities.empty());
     CHECK_FALSE(text.records.has_value());
@@ -606,7 +588,7 @@ TEST_CASE("[0007-CA-07] a text of the Text longer than the bytes that remain giv
     AppendU32(file, 1);
     AppendU32(file, 0);
     AppendU32(file, 100);
-    Append(file, Counting(5));
+    Append(file, CountingBytes(5));
     CHECK(WarningsOf(file, TableProfile::Text) ==
           "the text at byte 6 has the size 100, and 5 bytes remain after its header\n");
 
@@ -622,7 +604,7 @@ TEST_CASE("[0007-CA-07] a text of the Text longer than the bytes that remain giv
 TEST_CASE("[0007-CA-07] each size of a text of the QuestWords goes from 0 to 1024 and stays in the file") {
     Bytes above;
     AppendQuestWordsHeader(above, 4);
-    Append(above, Counting(1'025));
+    Append(above, CountingBytes(1'025));
     const TableCheck aboveCheck = CheckTable(above, TableProfile::QuestWords);
     CHECK(Lines(aboveCheck.warnings) ==
           "the text at byte 0 has the size 1025, and the profile QuestWords has the sizes from 0 to 1024\n");
@@ -637,7 +619,7 @@ TEST_CASE("[0007-CA-07] each size of a text of the QuestWords goes from 0 to 102
 
     Bytes longer;
     AppendQuestWordsHeader(longer, 1);
-    Append(longer, Counting(144));
+    Append(longer, CountingBytes(144));
     CHECK(WarningsOf(longer, TableProfile::QuestWords) ==
           "the text at byte 0 has the size 145, and 144 bytes remain after its header\n");
 }
@@ -650,7 +632,7 @@ TEST_CASE("[0007-CA-07] a header of a text of the QuestWords cut at the end give
           "at byte 1187, 3 bytes remain, fewer than the 6 of the header of a text\n");
     CHECK(check.records == 3U);
 
-    CHECK(WarningsOf(Counting(1), TableProfile::QuestWords) ==
+    CHECK(WarningsOf(CountingBytes(1), TableProfile::QuestWords) ==
           "at byte 0, 1 byte remains, fewer than the 6 of the header of a text\n");
 }
 
@@ -673,7 +655,7 @@ TEST_CASE(
 
 TEST_CASE("[0007-CA-07] each group of the ServerList and its description stay in the file") {
     Bytes cut = ServerList();
-    Append(cut, Counting(20));
+    Append(cut, CountingBytes(20));
     const TableCheck cutCheck = CheckTable(cut, TableProfile::ServerList);
     CHECK(Lines(cutCheck.warnings) == "at byte 165, 20 bytes remain, fewer than the 53 of a group\n");
     CHECK(cutCheck.records == 3U);

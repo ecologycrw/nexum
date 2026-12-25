@@ -54,6 +54,8 @@
 #include "Nexum/Render/TextureStore.hpp"
 #include "Nexum/Time/MonotonicClock.hpp"
 #include "Nexum/Time/Seconds.hpp"
+
+#include "MeasuredFrames.hpp"
 #include "ViewerSetup.hpp"
 #include "ViewerShell.hpp"
 #include "ViewerTestCache.hpp"
@@ -64,29 +66,14 @@ namespace assets = nexum::assets;
 namespace platform = nexum::platform;
 using frame_allocations::AllocationCounter;
 using frame_allocations::AllocationTally;
+using measured_frames::CountingLogSink;
+using measured_frames::kFrameTimes;
+using measured_frames::kMeasuredFrames;
 using mu::viewer::ModelViewer;
 using nexum::time::Seconds;
 using viewer_setup::Corner;
 
 constexpr int kWarmUpFrames = 3;
-constexpr int kMeasuredFrames = 1000;
-
-// The frame times of the frame tests of the foundation screen, whose file has the first copy: frames with no
-// tick, with one tick and with several, and one of 250 ms whose time above 5 ticks is dropped. 1000 frames
-// are about 60 seconds, with a report of the ticks in the log every 5 seconds.
-constexpr std::array<double, 8> kFrameTimes{0.016, 0.017, 0.033, 0.008, 0.041, 0.1, 0.25, 0.0167};
-
-// A log output that keeps nothing but the number of messages, so that writing to the log asks for no memory.
-// The frame tests of the foundation screen have the first copy of this; this is the second.
-class CountingLogSink final : public nexum::debug::LogSink {
-public:
-    void Write(const nexum::debug::LogRecord& /*record*/) noexcept override { ++m_messages; }
-
-    [[nodiscard]] std::uint64_t Messages() const noexcept { return m_messages; }
-
-private:
-    std::uint64_t m_messages = 0;
-};
 
 using Setup = viewer_setup::Setup<CountingLogSink>;
 

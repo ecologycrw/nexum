@@ -6,7 +6,8 @@
 # panels with the Tools menu and the default arrangement, the arrangement kept in the memory and in a file of a folder
 # of the tests, the one choice with the Inspector panel, the input bridge and the draw bridge. The tests of the shell
 # share ShellFixture.hpp. The tests of the draw bridge use the real graphics card: a hardware one on the developer's
-# computer and a software one on the CI machines.
+# computer and a software one on the CI machines. CA-11 of slice 8: the arrangement that each tool chooses, with its
+# shares, its panels in the center and on the lower right side and its own file.
 nexum_add_tests(nexum_authoring_tests
     SOURCES DrawBridgeTest.cpp InputBridgeTest.cpp InspectorTest.cpp LayoutTest.cpp ToolPanelsTest.cpp
         ToolShellTest.cpp

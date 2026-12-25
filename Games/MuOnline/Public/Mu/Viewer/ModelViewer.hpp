@@ -50,7 +50,7 @@
 #include "Mu/Assets/MeshDrawing.hpp"
 #include "Mu/Characters/CharactersData.hpp"
 #include "Mu/Characters/FigureStates.hpp"
-#include "Mu/Foundation/TickReportText.hpp"
+#include "Mu/Foundation/TickReports.hpp"
 #include "Mu/Viewer/FigureOpening.hpp"
 #include "Mu/Viewer/ViewerCamera.hpp"
 #include "Nexum/Animation/BonePalette.hpp"
@@ -66,11 +66,8 @@
 #include "Nexum/Render/OffscreenTarget.hpp"
 #include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/SceneList.hpp"
-#include "Nexum/Time/MonotonicClock.hpp"
 #include "Nexum/Time/Seconds.hpp"
 #include "Nexum/Time/TickClock.hpp"
-#include "Nexum/Time/TickDiagnostics.hpp"
-#include "Nexum/Time/WallTimer.hpp"
 
 namespace mu::viewer {
 
@@ -105,9 +102,6 @@ enum class ViewerAnswer : std::uint8_t { Continue, Close };
 
 class ModelViewer {
 public:
-    // The wall time between two reports of the tick loop in the log, with the times of the frames.
-    static constexpr nexum::time::Seconds kReportPeriod{5.0};
-
     // A viewer without a model, which shows only its background until Open asks for one, and writes the mark
     // of the authoring mode to the log. The models it opens look for their textures in `textureFolders`, in
     // their order, as mu::assets::TextureFolderPathOf gives their paths (--textures), or, when it is empty,
@@ -132,8 +126,7 @@ public:
     // `frameTime` the time since the frame before, and `target` the size in pixels of what the frame is drawn
     // into. A model that could not be opened leaves the viewer without a model, as it was before Open asked
     // for it, and Failure says which model and why (the decision of the owner in slice 5, T19). Once the
-    // model is shown, a frame never asks for memory (INV-13), but for the report of the ticks every
-    // kReportPeriod.
+    // model is shown, a frame never asks for memory (INV-13).
     [[nodiscard]] nexum::core::Result<void> Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime,
                                                   nexum::render::TargetSize target);
 
@@ -387,7 +380,6 @@ private:
     void PlayState(std::size_t state) noexcept;
     // The state that plays, or none.
     [[nodiscard]] const StateOfFigure* PlayingState() const noexcept;
-    void ReportTicks(nexum::time::Seconds now) noexcept;
     void RunTicks(nexum::time::Seconds frameTime) noexcept;
     [[nodiscard]] nexum::core::Result<void> Draw(nexum::render::TargetSize target);
     // The light of the meshes in the frame drawn: that of a loose model; that of the own player for a
@@ -451,10 +443,7 @@ private:
     FigureLook m_look;
 
     nexum::time::TickClock m_ticks;
-    nexum::time::TickDiagnostics m_diagnostics;
-    nexum::time::WallTimer m_reportTimer;
-    nexum::time::MonotonicClock m_tickStopwatch;
-    foundation::TickReportText m_reportText;
+    foundation::TickReports m_reports;
     nexum::render::SceneList m_scene;
 };
 

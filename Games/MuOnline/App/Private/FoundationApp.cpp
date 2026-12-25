@@ -7,16 +7,11 @@
 #include <utility>
 
 #include "ClientStart.hpp"
-#include "Mu/Online/LiveServer.hpp"
 #include "Nexum/Debug/Profiler.hpp"
 #include "Nexum/Platform/Wait.hpp"
 #include "Nexum/Render/OffscreenTarget.hpp"
 #include "Nexum/Render/TestCard.hpp"
 #include "Nexum/Time/Seconds.hpp"
-
-#if NEXUM_AUTHORING_ENABLED
-#include "RecordingTools.hpp"
-#endif
 
 namespace mu::app {
 
@@ -39,40 +34,10 @@ constexpr auto kTextureCapacity = static_cast<std::uint32_t>(foundation::Foundat
         .title = "MuClient", .width = render::kTestCardWidth, .height = render::kTestCardHeight};
 }
 
-[[nodiscard]] OnlineParts MakeOnlineParts(const ClientOptions& options,
-                                          std::optional<session::SessionOptions> session,
-                                          [[maybe_unused]] RecordingTools* tools, nexum::debug::Logger& log) {
-    OnlineParts parts;
-    recording::Recorder* recorder = nullptr;
-#if NEXUM_AUTHORING_ENABLED
-    if (tools != nullptr) {
-        // The replay takes the place of the live server, without a transport.
-        if (auto replay = tools->MakeReplayServer()) {
-            parts.server = std::move(replay);
-            parts.client = std::make_unique<online::OnlineClient>(*parts.server, log, std::nullopt);
-            return parts;
-        }
-        recorder = tools->Recorder();
-    }
-#endif
-    if (!session) {
-        return parts;
-    }
-    std::optional<nexum::time::Seconds> stay;
-    if (options.worldSeconds) {
-        stay = nexum::time::Seconds{static_cast<double>(*options.worldSeconds)};
-    }
-    parts.transport = std::make_unique<online::NetworkTransport>();
-    parts.server = std::make_unique<online::LiveServer>(std::move(*session), *parts.transport, log, recorder);
-    parts.client = std::make_unique<online::OnlineClient>(*parts.server, log, stay);
-    return parts;
-}
-
 } // namespace
 
 core::Result<std::unique_ptr<platform::Application>>
-FoundationApp::Create(const ClientOptions& options, std::optional<session::SessionOptions> session,
-                      RecordingTools* tools, nexum::debug::Logger& log) {
+FoundationApp::Create(const ClientOptions& options, ClientSession session, nexum::debug::Logger& log) {
     auto sdlLog = std::make_unique<platform::SdlLogRoute>(log);
     auto video = StartVideo(log);
     if (!video) {
@@ -100,22 +65,15 @@ FoundationApp::Create(const ClientOptions& options, std::optional<session::Sessi
     }
     FoundationParts parts{std::move(sdlLog),    std::move(*video),  std::move(*device), std::move(*window),
                           std::move(*textures), std::move(*target), std::move(*screen)};
-    auto app = std::make_unique<FoundationApp>(
-        std::move(parts), MakeOnlineParts(options, std::move(session), tools, log), log, options.frameLimit);
-#if NEXUM_AUTHORING_ENABLED
-    app->m_tools = tools;
-#endif
-    return std::unique_ptr<platform::Application>(std::move(app));
+    return std::make_unique<FoundationApp>(std::move(parts), std::move(session), log, options.frameLimit);
 }
 
-FoundationApp::FoundationApp(FoundationParts parts, OnlineParts online, nexum::debug::Logger& log,
+FoundationApp::FoundationApp(FoundationParts parts, ClientSession session, nexum::debug::Logger& log,
                              std::optional<std::uint32_t> frameLimit)
-    : m_log(&log), m_online(std::move(online)), m_parts(std::move(parts)),
+    : m_log(&log), m_session(std::move(session)), m_parts(std::move(parts)),
       m_windowSize(m_parts.window.SizeInPixels()), m_frameLimit(frameLimit) {
-    if (m_online.client) {
-        m_parts.screen.Attach(m_online.client.get());
-        m_online.client->Start(m_clock.Elapsed());
-    }
+    m_parts.screen.Attach(m_session.Client());
+    m_session.Start(m_clock.Elapsed());
 }
 
 AppStatus FoundationApp::Iterate() {
@@ -151,8 +109,8 @@ AppStatus FoundationApp::Iterate() {
     }
     NEXUM_PROFILE_FRAME();
     ++m_frames;
-    if (const AppStatus session = CheckSession(now); session != AppStatus::Continue) {
-        return session;
+    if (const AppStatus session = m_session.Check(now); session != AppStatus::Continue) {
+        return End(session);
     }
     if (m_frameLimit && m_frames >= *m_frameLimit) {
         m_log->Info(kClient, "drew " + std::to_string(m_frames) + " frames, as --frames asked");
@@ -171,39 +129,8 @@ void FoundationApp::WaitForNextTick(nexum::time::Seconds frameStart) {
     platform::WaitFor(m_parts.screen.Ticks().UntilNextTick(m_clock.Elapsed() - frameStart));
 }
 
-AppStatus FoundationApp::CheckSession(nexum::time::Seconds now) {
-    if (!m_online.client) {
-        return AppStatus::Continue;
-    }
-    switch (m_online.client->Status(now)) {
-    case online::OnlineStatus::Running:
-        return AppStatus::Continue;
-    case online::OnlineStatus::StayedLongEnough:
-        m_log->Info(kClient, "stayed in the world as long as --world-seconds asked");
-        return End(AppStatus::Success);
-    case online::OnlineStatus::ServerEnded:
-        m_log->Info(kClient, "the server ended the session");
-        return End(AppStatus::Success);
-    case online::OnlineStatus::Failed:
-        return End(AppStatus::Failure);
-    }
-    return AppStatus::Continue;
-}
-
 AppStatus FoundationApp::End(AppStatus status) {
-    if (m_online.client) {
-        const nexum::time::Seconds now = m_clock.Elapsed();
-        // The messages that came after the last tick get their tick, so the view, and the recording, end with
-        // every message that came (Mu/Recording/Recorder.hpp, Finish).
-        m_online.client->ApplyEvents(now);
-#if NEXUM_AUTHORING_ENABLED
-        if (m_tools != nullptr && !m_tools->EndSession(*m_online.client, now)) {
-            status = AppStatus::Failure;
-        }
-#endif
-        m_log->Info(kClient, m_online.client->Summary(now));
-    }
-    return status;
+    return m_session.End(status, m_clock.Elapsed());
 }
 
 AppStatus FoundationApp::OnEvent(const platform::Event& event) {

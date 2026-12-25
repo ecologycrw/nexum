@@ -22,7 +22,9 @@ nexum_add_tests(nexum_platform_tests
 # no path.
 target_compile_definitions(nexum_platform_tests PRIVATE
     NEXUM_TEST_PROGRAM_FILE="$<TARGET_FILE:nexum_platform_tests>")
+# RUN_SERIAL: it limits the time of a wait of zero, so it runs alone (P-0060).
 set_tests_properties(nexum_platform_tests PROPERTIES
+    RUN_SERIAL TRUE
     ENVIRONMENT "NEXUM_TEST_ENVIRONMENT_PATH=$<TARGET_FILE_DIR:nexum_platform_tests>;NEXUM_TEST_ENVIRONMENT_EMPTY=")
 
 # CA-03 of slice 2: a file above the limit is refused before any memory is asked for its content. It is a test

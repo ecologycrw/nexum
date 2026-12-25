@@ -4,6 +4,7 @@
 #include <cstddef>
 
 #include "Mu/Foundation/FoundationScene.hpp"
+#include "Mu/Foundation/TickReports.hpp"
 #include "Nexum/Core/FrameArena.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Core/Rgba8.hpp"
@@ -11,11 +12,8 @@
 #include "Nexum/Render/DrawList.hpp"
 #include "Nexum/Render/OffscreenTarget.hpp"
 #include "Nexum/Render/TextureStore.hpp"
-#include "Nexum/Time/MonotonicClock.hpp"
 #include "Nexum/Time/Seconds.hpp"
 #include "Nexum/Time/TickClock.hpp"
-#include "Nexum/Time/TickDiagnostics.hpp"
-#include "Nexum/Time/WallTimer.hpp"
 
 namespace mu::online {
 class OnlineClient;
@@ -53,8 +51,6 @@ struct FoundationTextures {
 // draws it without one. A frame never asks for memory (INV-13).
 class FoundationScreen {
 public:
-    // The wall time between two reports of the tick loop in the log.
-    static constexpr nexum::time::Seconds kReportPeriod{5.0};
     // The textures the screen keeps in its store.
     static constexpr std::size_t kTextureCount = 1 + kSquareColorCount;
 
@@ -86,18 +82,13 @@ private:
     FoundationScreen(nexum::debug::Logger& log, const FoundationTextures& textures,
                      nexum::time::Seconds start);
 
-    void ReportTicks(nexum::time::Seconds now) noexcept;
     // `now` is the time of the frame, which the ticks give to the client with the events they applied.
     void RunTicks(nexum::time::Seconds now, nexum::time::Seconds frameTime);
     [[nodiscard]] nexum::core::Result<void> Draw(nexum::render::TargetSize target);
 
-    nexum::debug::Logger* m_log;
     FoundationTextures m_textures;
     nexum::time::TickClock m_ticks;
-    nexum::time::TickDiagnostics m_diagnostics;
-    nexum::time::WallTimer m_reportTimer;
-    // Measures how long each tick takes, for the histogram of the reports.
-    nexum::time::MonotonicClock m_tickStopwatch;
+    TickReports m_reports;
     FoundationScene m_scene;
     nexum::core::FrameArena m_arena;
     nexum::render::DrawList m_drawing;

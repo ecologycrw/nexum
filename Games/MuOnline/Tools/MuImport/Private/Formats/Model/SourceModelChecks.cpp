@@ -6,6 +6,8 @@
 #include <optional>
 #include <vector>
 
+#include "MuImport/Text/MessageText.hpp"
+
 namespace muimport::formats {
 
 namespace {
@@ -211,10 +213,6 @@ template <typename Item>
 
 std::string Numbered(std::string_view item, std::size_t index) {
     return std::string(item) + " " + std::to_string(index);
-}
-
-std::string Counted(std::size_t count, std::string_view one, std::string_view many) {
-    return std::to_string(count) + " " + std::string(count == 1 ? one : many);
 }
 
 Result<void> CheckHierarchy(SourceModel& model) {

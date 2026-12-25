@@ -32,6 +32,7 @@ using nexum::render::OverlayVertex;
 using nexum::render::SceneList;
 using nexum::render::TargetSize;
 using nexum::render::TextureHandle;
+using nexum::render::TextureSampling;
 using nexum::render::TextureStore;
 using nexum::render_tests::GpuFixture;
 using nexum::render_tests::StartGpu;
@@ -40,14 +41,14 @@ using nexum::test_support::CheckExpectedGpuBackend;
 namespace {
 
 // What fills a whole list: every vertex, every index and every command, each command with its share of the
-// indices and the same texture.
+// indices, the first half of them with one texture and the second half with another.
 struct FullFrame {
     std::vector<OverlayVertex> vertices;
     std::vector<OverlayIndex> indices;
     std::vector<OverlayCommand> commands;
 };
 
-FullFrame MakeFullFrame(TextureHandle texture) {
+FullFrame MakeFullFrame(TextureHandle firstHalf, TextureHandle secondHalf) {
     FullFrame frame;
     for (std::size_t number = 0; number < OverlayList::kMaxVertices; ++number) {
         const auto value = static_cast<float>(number % 64);
@@ -61,11 +62,12 @@ FullFrame MakeFullFrame(TextureHandle texture) {
     constexpr std::size_t kShare = OverlayList::kMaxIndices / OverlayList::kMaxCommands;
     for (std::size_t number = 0; number < OverlayList::kMaxCommands; ++number) {
         // Half of the commands reach the vertices above 65,535 through the offset.
-        frame.commands.push_back(OverlayCommand{.texture = texture,
-                                                .clip = ClipRect{.x = 0, .y = 0, .width = 64, .height = 64},
-                                                .firstIndex = static_cast<std::uint32_t>(number * kShare),
-                                                .indexCount = static_cast<std::uint32_t>(kShare),
-                                                .vertexOffset = number % 2 == 0 ? 0U : 65'536U});
+        frame.commands.push_back(
+            OverlayCommand{.texture = number < OverlayList::kMaxCommands / 2 ? firstHalf : secondHalf,
+                           .clip = ClipRect{.x = 0, .y = 0, .width = 64, .height = 64},
+                           .firstIndex = static_cast<std::uint32_t>(number * kShare),
+                           .indexCount = static_cast<std::uint32_t>(kShare),
+                           .vertexOffset = number % 2 == 0 ? 0U : 65'536U});
     }
     return frame;
 }
@@ -95,7 +97,8 @@ void KeepAddress(const void* address) noexcept {
 TEST_CASE(
     "[0005-CA-05] filling a full overlay list again for a new frame asks for no memory, and creating one "
     "does") {
-    const FullFrame frame = MakeFullFrame(TextureHandle{.index = 1, .generation = 1});
+    const FullFrame frame =
+        MakeFullFrame(TextureHandle{.index = 1, .generation = 1}, TextureHandle{.index = 2, .generation = 1});
     OverlayList list;
     REQUIRE(Fill(list, frame));
     REQUIRE(list.Vertices().size() == OverlayList::kMaxVertices);
@@ -148,7 +151,7 @@ struct DrawSetup {
 DrawSetup MakeDrawSetup(nexum::render::GpuDevice& device) {
     auto meshes = MeshStore::Create(device, 1);
     REQUIRE_MESSAGE(meshes.has_value(), (meshes ? "" : meshes.error().message));
-    auto textures = TextureStore::Create(device, 1);
+    auto textures = TextureStore::Create(device, 2);
     REQUIRE_MESSAGE(textures.has_value(), (textures ? "" : textures.error().message));
     auto target = OffscreenTarget::Create(device, TargetSize{.width = 64, .height = 64});
     REQUIRE_MESSAGE(target.has_value(), (target ? "" : target.error().message));
@@ -179,9 +182,13 @@ TEST_CASE("[0005-CA-05] after the first frame with a full overlay and the warm-u
     REQUIRE(frame_allocations::CountsSdlRequests());
     GpuFixture gpu = StartGpu();
     DrawSetup setup = MakeDrawSetup(gpu.device);
-    const auto texture = setup.textures.Upload(Image(1, 1, Rgba8{.r = 255, .g = 255, .b = 255, .a = 255}));
-    REQUIRE_MESSAGE(texture.has_value(), (texture ? "" : texture.error().message));
-    const FullFrame frame = MakeFullFrame(*texture);
+    // A smooth texture and a sharp one, so that every frame draws with both samplers of the overlay.
+    const Image white(1, 1, Rgba8{.r = 255, .g = 255, .b = 255, .a = 255});
+    const auto smooth = setup.textures.Upload(white, TextureSampling::Smooth);
+    REQUIRE_MESSAGE(smooth.has_value(), (smooth ? "" : smooth.error().message));
+    const auto sharp = setup.textures.Upload(white, TextureSampling::Sharp);
+    REQUIRE_MESSAGE(sharp.has_value(), (sharp ? "" : sharp.error().message));
+    const FullFrame frame = MakeFullFrame(*smooth, *sharp);
     OverlayList list;
     const SceneList scene(Rgba8{.r = 0, .g = 0, .b = 0, .a = 255});
     // The scene alone first, so that what the scenes need is made before the counter starts.

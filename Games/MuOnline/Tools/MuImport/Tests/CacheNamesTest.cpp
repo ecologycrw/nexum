@@ -6,8 +6,11 @@
 // (CA-06). And a .bmd or the .cws at the path of a profile is a data table, with no name in the cache; every
 // other .bmd goes on as a model, every other .cws is opened without a profile, and the text files and the
 // files that the spec of the tables leaves out are not opened (CA-07). Each .wav, .mp3 and .ogg is opened in
-// any folder, with the kind of its extension and no name in the cache (CA-09).
+// any folder, with the kind of its extension and no name in the cache (CA-09). Since slice 8, only
+// World{N}/EncTerrain{M}.att right below the data folder is opened among the .att, and its two numbers give
+// its name in the cache (CA-08).
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <string>
 #include <vector>
@@ -21,6 +24,8 @@
 
 namespace {
 
+using muimport::app::AttributeFileNumbers;
+using muimport::app::AttributeFileNumbersOf;
 using muimport::app::CacheNameOf;
 using muimport::app::ExtensionOf;
 using muimport::app::SameNames;
@@ -237,13 +242,95 @@ TEST_CASE("[0007-CA-09] the extension of each kind of audio file gives that kind
     CHECK(AudioExtensionOf(SourceKind::OggAudio) == "ogg");
     for (const SourceKind kind :
          {SourceKind::Model, SourceKind::JpegTexture, SourceKind::TgaTexture, SourceKind::EightBitHeights,
-          SourceKind::EightBitHeightsTimesThree, SourceKind::TwentyFourBitHeights, SourceKind::Table,
-          SourceKind::ScriptWithoutProfile}) {
+          SourceKind::EightBitHeightsTimesThree, SourceKind::TwentyFourBitHeights, SourceKind::Attributes,
+          SourceKind::Table, SourceKind::ScriptWithoutProfile}) {
         CHECK(AudioExtensionOf(kind) == std::nullopt);
     }
     // The extension is the one that ExtensionOf gives, in small letters.
     CHECK(AudioKindOfExtension("WAV") == std::nullopt);
     CHECK(AudioKindOfExtension("") == std::nullopt);
+}
+
+TEST_CASE("[0008-CA-08] only the attributes of a map right below the data folder are opened among the .att, "
+          "without case, with the numbers of their folder and of their file") {
+    struct Example {
+        std::string path;
+        std::uint32_t folder;
+        std::uint32_t file;
+    };
+    for (const Example& opened : {
+             Example{.path = "World1/EncTerrain1.att", .folder = 1, .file = 1},
+             Example{.path = "world82/encterrain82.ATT", .folder = 82, .file = 82},
+             Example{.path = "WORLD10/ENCTERRAIN10.Att", .folder = 10, .file = 10},
+             // The grid of a state of a map, whose number is not the one of its folder.
+             Example{.path = "World31/EncTerrain311.att", .folder = 31, .file = 311},
+             Example{.path = "World4294967295/EncTerrain4294967295.att",
+                     .folder = 4'294'967'295U,
+                     .file = 4'294'967'295U},
+         }) {
+        CAPTURE(opened.path);
+        CHECK(AttributeFileNumbersOf(opened.path) ==
+              AttributeFileNumbers{.folder = opened.folder, .file = opened.file});
+        CHECK(SourceKindOf(opened.path) == SourceKind::Attributes);
+    }
+
+    // Every other .att is not opened, the copy of the server and the files that the game does not read
+    // included.
+    for (const std::string other : {"EncTerrain1.att",
+                                    "/EncTerrain1.att",
+                                    "World1/EncTerrain1_SERVER.att",
+                                    "World1/Terrain.att",
+                                    "World1/Terrain1.att",
+                                    "World1/EncTerrain.att",
+                                    "World1/EncTerrain1a.att",
+                                    "World1/EncTerrain1.att.att",
+                                    "World1/EncTerrain1 .att",
+                                    "World1/Sub/EncTerrain1.att",
+                                    "Data/World1/EncTerrain1.att",
+                                    "World/EncTerrain1.att",
+                                    "World1a/EncTerrain1.att",
+                                    "Worlds1/EncTerrain1.att",
+                                    "Object1/EncTerrain1.att",
+                                    "World-1/EncTerrain1.att",
+                                    "World+1/EncTerrain1.att",
+                                    "World 1/EncTerrain1.att",
+                                    "World1/EncTerrain-1.att",
+                                    "a.att",
+                                    ".att"}) {
+        CAPTURE(other);
+        CHECK(AttributeFileNumbersOf(other) == std::nullopt);
+        CHECK(SourceKindOf(other) == std::nullopt);
+    }
+    // Nor is a number with a 0 in front, nor one that does not fit in 32 bits, in the folder or in the file.
+    for (const std::string number :
+         {"0", "01", "001", "4294967296", "4294967297", "18446744073709551617", "99999999999999999999999"}) {
+        CAPTURE(number);
+        CHECK(SourceKindOf("World" + number + "/EncTerrain1.att") == std::nullopt);
+        CHECK(SourceKindOf("World1/EncTerrain" + number + ".att") == std::nullopt);
+    }
+    // The same name with another extension is not opened, or is what its extension says.
+    CHECK(SourceKindOf("World1/EncTerrain1") == std::nullopt);
+    CHECK(SourceKindOf("World1/EncTerrain1.map") == std::nullopt);
+    CHECK(SourceKindOf("World1/EncTerrain1.att.txt") == std::nullopt);
+    CHECK(SourceKindOf("World1/EncTerrain1.OZJ") == SourceKind::JpegTexture);
+}
+
+TEST_CASE("[0008-CA-08] the attributes of a map have their name in the cache from the two numbers, the same "
+          "that the game asks for") {
+    CHECK(CacheNameOf("World1/EncTerrain1.att", SourceKind::Attributes) ==
+          "attributes/world1/terrain1.nxcells");
+    CHECK(CacheNameOf("WORLD31/encterrain311.ATT", SourceKind::Attributes) ==
+          "attributes/world31/terrain311.nxcells");
+    CHECK(CacheNameOf("World31/EncTerrain311.att", SourceKind::Attributes) ==
+          mu::assets::AttributeGridCacheName(31, 311));
+    // Two paths that differ only in the case of their letters give the same name, which the importer refuses,
+    // and the numbers do not run together.
+    CHECK(
+        SameNames(std::vector<std::string>{CacheNameOf("World1/EncTerrain1.att", SourceKind::Attributes),
+                                           CacheNameOf("World1/EncTerrain11.att", SourceKind::Attributes),
+                                           CacheNameOf("world1/encterrain1.att", SourceKind::Attributes),
+                                           CacheNameOf("World11/EncTerrain1.att", SourceKind::Attributes)}) ==
+        std::vector<std::vector<std::size_t>>{{2}, {}, {0}, {}});
 }
 
 } // namespace

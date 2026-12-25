@@ -1,0 +1,198 @@
+#include "MapApp.hpp"
+
+#include <cstdint>
+#include <memory>
+#include <string>
+#include <utility>
+
+#include "Mu/Assets/CacheNames.hpp"
+#include "Mu/CountText.hpp"
+#include "Mu/Viewer/ViewerTools.hpp"
+#include "Nexum/Platform/Wait.hpp"
+
+namespace mu::app {
+
+namespace core = nexum::core;
+namespace platform = nexum::platform;
+namespace render = nexum::render;
+using platform::AppStatus;
+
+namespace {
+
+constexpr nexum::debug::LogCategory kClient{"client"};
+constexpr nexum::debug::LogCategory kRender{"render"};
+constexpr nexum::debug::LogCategory kMap = kMapTool.category;
+
+// The tool draws no mesh, and a store has at least one place.
+constexpr std::uint32_t kMeshCapacity = 1;
+// The image of the map, whose texture goes back to the store before the next one comes, and the room of the
+// textures of ImGui, the same as in the viewer.
+constexpr std::uint32_t kTextureCapacity = 1 + viewer::ViewerTools::kGuiTextureRoom;
+
+} // namespace
+
+core::Result<std::unique_ptr<MapApp>> MapApp::Create(const ClientOptions& options,
+                                                     std::unique_ptr<nexum::assets::Vfs> cache,
+                                                     ClientSession session, nexum::debug::Logger& log) {
+    auto window = ToolWindow::Open(options,
+                                   ToolWindowOptions{.width = kWindowWidth,
+                                                     .height = kWindowHeight,
+                                                     .meshCapacity = kMeshCapacity,
+                                                     .textureCapacity = kTextureCapacity,
+                                                     .category = kMap},
+                                   log);
+    if (!window) {
+        return tl::unexpected(window.error());
+    }
+    const bool endsWithSession = options.frameLimit.has_value() || options.worldSeconds.has_value();
+    auto app = std::make_unique<MapApp>(std::move(*window), std::move(cache), std::move(session),
+                                        endsWithSession, log);
+    if (auto started = app->Start(options); !started) {
+        return tl::unexpected(started.error());
+    }
+    return app;
+}
+
+MapApp::MapApp(ToolWindow window, std::unique_ptr<nexum::assets::Vfs> vfs, ClientSession session,
+               bool endsWithSession, nexum::debug::Logger& log)
+    : m_log(&log), m_window(std::move(window)), m_vfs(std::move(vfs)), m_emptyWorld(log),
+      m_session(std::move(session)), m_endsWithSession(endsWithSession),
+      m_reports(log, nexum::time::Seconds{0.0}) {}
+
+MapApp::~MapApp() {
+    if (m_tools) {
+        m_window.KeepArrangement(m_tools->Shell());
+    }
+}
+
+core::Result<void> MapApp::Start(const ClientOptions& options) {
+    // Before the workers, which read the VFS, and before the first frame (INV-06). Without the data, the
+    // monsters show the numbers of their types, and the Inspector says why.
+    m_characters = ReadDataOfCharacters(*m_vfs, kMapTool, *m_log);
+    auto workers = nexum::jobs::JobSystem::Start(nexum::jobs::JobSystemOptions{});
+    if (!workers) {
+        return core::MakeError("could not start the workers: " + workers.error().message);
+    }
+    m_workers = std::move(*workers);
+    const online::OnlineClient* const client = m_session.Client();
+    m_tools = std::make_unique<maptool::MapTools>(
+        *m_workers, m_vfs.get(),
+        maptool::SessionInView{.server = m_session.Server(),
+                               .world = client != nullptr ? &client->View() : &m_emptyWorld},
+        m_characters, m_window.Textures(), *m_log);
+    m_window.ReadArrangement(options, m_tools->Shell());
+    m_log->Info(kMap, client != nullptr ? "the map tool opened with a session"
+                                        : "the map tool opened without a session");
+    if (auto titled = m_window.PlatformWindow().SetTitle("Nexum: map tool"); !titled) {
+        return titled;
+    }
+    m_session.Start(m_clock.Elapsed());
+    return {};
+}
+
+AppStatus MapApp::Iterate() {
+    const nexum::time::Seconds frameTime = m_clock.Lap();
+    return Frame(m_clock.Elapsed(), frameTime);
+}
+
+AppStatus MapApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime) {
+    return Frame(now, frameTime, [this](const render::SceneList& scene, const render::OverlayList& tools) {
+        return m_window.Draw(scene, tools);
+    });
+}
+
+// The order of the frame of docs/ARCHITECTURE.md.
+AppStatus MapApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime, const FrameDrawing& draw) {
+    // 1. Input: the events reached the tools before the frame, through OnEvent, and the panels may ask for
+    // another map, which a worker reads.
+    m_window.FollowTools(m_tools->Frame(m_window.Size(), frameTime), m_tools->Shell());
+    // 2. Network and 3. wall clocks, of the session and of the reports.
+    RunNetwork(now);
+    m_reports.WriteWhenDue(now);
+    // 4. Loads: the list and the map that the workers read, for the tools of the next frame.
+    m_workers->Poll();
+    // 5. Fixed ticks, with the events of the session.
+    RunTicks(now, frameTime);
+    // 6. Drawing: only reads.
+    const core::Result<bool> seen = m_window.ShowFrame([this, &draw] { return Draw(draw); });
+    if (!seen) {
+        m_log->Error(kRender, seen.error().message);
+        return End(AppStatus::Failure);
+    }
+    const bool last = m_window.CountFrame();
+    if (const AppStatus session = CheckSession(now); session != AppStatus::Continue) {
+        return session;
+    }
+    if (last) {
+        m_window.WriteFrameCount();
+        return End(AppStatus::Success);
+    }
+    if (!*seen) {
+        WaitForNextTick(now);
+    }
+    return AppStatus::Continue;
+}
+
+void MapApp::RunNetwork(nexum::time::Seconds now) {
+    if (m_session.IsRunning()) {
+        m_session.Client()->TakeEvents(now);
+        m_session.Client()->AdvanceClock(now);
+    }
+}
+
+void MapApp::RunTicks(nexum::time::Seconds now, nexum::time::Seconds frameTime) {
+    m_reports.RunTicks(frameTime, m_ticks.AdvanceFrame(frameTime), [this, now] {
+        if (m_session.IsRunning()) {
+            m_session.Client()->ApplyEvents(now);
+        }
+    });
+}
+
+core::Result<render::FrameOutcome> MapApp::Draw(const FrameDrawing& draw) {
+    auto shown = draw(m_scene, m_tools->Overlay());
+    const maptool::AskedMap* const map = m_tools->ShownMap();
+    if (shown && *shown == render::FrameOutcome::Shown && map != nullptr && map->opening != m_openingInLog) {
+        m_openingInLog = map->opening;
+        m_log->Info(kMap, "the first frame of the map " +
+                              assets::AttributeGridCacheName(map->numbers.folder, map->numbers.grid) +
+                              " drew the tools with " +
+                              Counted(m_window.LastFrameStats().overlay.draws, "command", "commands"));
+    }
+    return shown;
+}
+
+AppStatus MapApp::CheckSession(nexum::time::Seconds now) {
+    const AppStatus answer = m_session.Check(now);
+    if (answer == AppStatus::Continue) {
+        return answer;
+    }
+    // The session ends here, and not when the window closes, so its recording and its summary do not count
+    // the time that the window stays open after it.
+    const AppStatus ended = End(answer);
+    if (m_endsWithSession) {
+        return ended;
+    }
+    m_log->Info(kMap, "the session is over, and the map tool stays open until somebody closes it");
+    return AppStatus::Continue;
+}
+
+AppStatus MapApp::End(AppStatus status) {
+    return m_session.End(status, m_clock.Elapsed());
+}
+
+// As in the foundation screen: a frame that is not shown waits for nothing, so it waits until the next tick
+// is due, never longer than one tick, and the session keeps its pace.
+void MapApp::WaitForNextTick(nexum::time::Seconds frameStart) {
+    platform::WaitFor(m_ticks.UntilNextTick(m_clock.Elapsed() - frameStart));
+}
+
+AppStatus MapApp::OnEvent(const platform::Event& event) {
+    const WindowAnswer answer = m_window.OnEvent(event);
+    if (answer == WindowAnswer::Input && m_tools->OnEvent(event) == maptool::MapToolAnswer::Close) {
+        m_log->Info(kClient, "the map tool was closed with Esc");
+        return End(AppStatus::Success);
+    }
+    return answer == WindowAnswer::Close ? End(AppStatus::Success) : AppStatus::Continue;
+}
+
+} // namespace mu::app

@@ -13,7 +13,9 @@
 #include <string_view>
 #include <utility>
 
+#include "../ByteAt.hpp"
 #include "MuImport/Formats/Audio/AudioIdentity.hpp"
+#include "MuImport/Text/MessageText.hpp"
 
 namespace muimport::formats {
 
@@ -78,14 +80,6 @@ struct Frame {
     std::size_t size = 0;
 };
 
-[[nodiscard]] unsigned ByteAt(std::span<const std::byte> bytes, std::size_t at) noexcept {
-    return std::to_integer<unsigned>(bytes[at]);
-}
-
-[[nodiscard]] std::string BytesText(std::uint64_t count) {
-    return std::to_string(count) + (count == 1 ? " byte" : " bytes");
-}
-
 // The header at byte `at` of `file`, which has its 4 bytes, or nothing when a field is not valid.
 [[nodiscard]] std::optional<Frame> ReadFrameHeader(std::span<const std::byte> file, std::size_t at) noexcept {
     const unsigned second = ByteAt(file, at + 1);
@@ -115,7 +109,7 @@ struct Frame {
     } else {
         size = kOtherLayerBytes * bitrate / rate + padding;
     }
-    const unsigned mode = ByteAt(file, at + 3) >> 6U;
+    const unsigned mode = unsigned{ByteAt(file, at + 3)} >> 6U;
     return Frame{.format = Mp3Format{.version = static_cast<std::uint8_t>(version),
                                      .layer = static_cast<std::uint8_t>(layer),
                                      .channels = static_cast<std::uint16_t>(mode == kMonoMode ? 1U : 2U),

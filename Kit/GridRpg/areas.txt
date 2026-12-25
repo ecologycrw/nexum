@@ -1,0 +1,7 @@
+# The areas of the kit and the areas each one uses (docs/adr/0053-areas-declaradas-e-vigiadas.md).
+#
+# An area is a folder of Public/Nexum/GridRpg and Private. Its line has the areas its files may include, as in
+# "Movement: Grid", or nothing after the colon, and the architecture check refuses the others. A new use is a decision
+# of the plan of the slice, never only a word more in this file.
+
+Grid:

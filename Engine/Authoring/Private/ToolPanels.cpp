@@ -22,37 +22,12 @@ constexpr const char* kToolsMenu = "Ferramentas";
 // so a kept arrangement finds it.
 constexpr std::string_view kBackgroundName = "Nexum tools background";
 
-constexpr std::size_t kSideCount = 4;
+constexpr std::size_t kSideCount = 6;
 
 // The lines of the section of the panels. ImGui leaves out a line it does not know in its own sections, and
 // the section of the panels does the same.
 constexpr std::string_view kOpenLine = "Open=1";
 constexpr std::string_view kClosedLine = "Open=0";
-
-// How the default arrangement cuts the background, in this order: the left side takes 0.32 of the width,
-// where the titles of three tabs fit from a width of 960 pixels on (CA-13 of slice 6), the right side
-// 0.2 / 0.68 of what is left, which is a fifth of the width when the left side is cut and about 0.29 of it
-// when it is not, and the bottom a third of the height of the center. A side without panels is not cut, and
-// the left side is cut when it or the lower left side has panels.
-struct SideCut {
-    PanelSide side;
-    ImGuiDir direction;
-    float share;
-};
-
-constexpr float kLeftShare = 0.32F;
-constexpr float kRightShareOfWidth = 0.2F;
-
-constexpr std::array<SideCut, 3> kSideCuts{{
-    {.side = PanelSide::Left, .direction = ImGuiDir_Left, .share = kLeftShare},
-    {.side = PanelSide::Right,
-     .direction = ImGuiDir_Right,
-     .share = kRightShareOfWidth / (1.0F - kLeftShare)},
-    {.side = PanelSide::Bottom, .direction = ImGuiDir_Down, .share = 1.0F / 3.0F},
-}};
-
-// The lower left side takes the lower two fifths of the left side, when the left side has panels too.
-constexpr float kLowerLeftShare = 0.4F;
 
 [[nodiscard]] constexpr std::size_t SideIndex(PanelSide side) noexcept {
     return static_cast<std::size_t>(side);
@@ -137,13 +112,16 @@ void ToolPanels::Draw() {
     if (ImGui::DockBuilderGetNode(background) == nullptr) {
         BuildDefaultArrangement(background);
     }
-    // The center is never a place to dock, so it always shows the scene, and with nothing in it, the pointer
-    // over it goes to the program.
-    ImGui::DockSpaceOverViewport(background, ImGui::GetMainViewport(),
-                                 ImGuiDockNodeFlags_PassthruCentralNode |
-                                     ImGuiDockNodeFlags_NoDockingOverCentralNode);
-    KeepSceneArea(background);
+    // With nothing in it, the center shows the scene, and the pointer over it goes to the program. Without a
+    // panel of the center, it is never a place to dock, so it always shows the scene. A tool with one lets
+    // windows dock there, so a panel dragged out of the center goes back to it.
+    ImGuiDockNodeFlags flags = ImGuiDockNodeFlags_PassthruCentralNode;
+    if (!HasPanelOn(PanelSide::Center)) {
+        flags |= ImGuiDockNodeFlags_NoDockingOverCentralNode;
+    }
+    ImGui::DockSpaceOverViewport(background, ImGui::GetMainViewport(), flags);
     DrawWindows();
+    KeepSceneArea(background);
 }
 
 void ToolPanels::AddSettingsSection() {
@@ -227,30 +205,40 @@ void ToolPanels::DrawMenu() {
 
 // Built by the docking functions of ImGui (imgui_internal.h), before the background is drawn for the first
 // time. Each panel is docked by the identifier of its window, open or not, so a closed panel opens on its
-// side.
+// side. A side without panels is not cut, and the left and the right side are cut when they or their lower
+// part have panels. The order of the cuts gives the nodes their identifiers, which a kept arrangement has.
 void ToolPanels::BuildDefaultArrangement(ImGuiID background) const {
     const ImGuiViewport* const viewport = ImGui::GetMainViewport();
     ImGui::DockBuilderAddNode(background, ImGuiDockNodeFlags_DockSpace);
     ImGui::DockBuilderSetNodePos(background, viewport->WorkPos);
     ImGui::DockBuilderSetNodeSize(background, viewport->WorkSize);
     std::array<ImGuiID, kSideCount> sides{};
-    ImGuiID center = background;
-    const bool hasLower = HasPanelOn(PanelSide::LowerLeft);
-    for (const SideCut& cut : kSideCuts) {
-        if (HasPanelOn(cut.side) || (cut.side == PanelSide::Left && hasLower)) {
-            sides.at(SideIndex(cut.side)) =
-                ImGui::DockBuilderSplitNode(center, cut.direction, cut.share, nullptr, &center);
+    ImGuiID& center = sides.at(SideIndex(PanelSide::Center));
+    center = background;
+    const auto cutSide = [this, &sides, &center](PanelSide side, PanelSide lower, ImGuiDir direction,
+                                                 float share) {
+        if (HasPanelOn(side) || HasPanelOn(lower)) {
+            sides.at(SideIndex(side)) =
+                ImGui::DockBuilderSplitNode(center, direction, share, nullptr, &center);
         }
-    }
-    // The lower left side is cut from the bottom of the left side, or is the whole left side when it has the
-    // only panels there.
-    ImGuiID& left = sides.at(SideIndex(PanelSide::Left));
-    if (hasLower) {
-        sides.at(SideIndex(PanelSide::LowerLeft)) =
-            HasPanelOn(PanelSide::Left)
-                ? ImGui::DockBuilderSplitNode(left, ImGuiDir_Down, kLowerLeftShare, nullptr, &left)
-                : left;
-    }
+    };
+    cutSide(PanelSide::Left, PanelSide::LowerLeft, ImGuiDir_Left, m_shares.left);
+    // The share of the width that the left side leaves, whether it was cut or not (SideShares::right).
+    cutSide(PanelSide::Right, PanelSide::LowerRight, ImGuiDir_Right, m_shares.right / (1.0F - m_shares.left));
+    cutSide(PanelSide::Bottom, PanelSide::Bottom, ImGuiDir_Down, m_shares.bottom);
+    // The lower part of a side is cut from its bottom, or is the whole side when it has the only panels
+    // there.
+    const auto cutLower = [this, &sides](PanelSide side, PanelSide lower, float share) {
+        if (!HasPanelOn(lower)) {
+            return;
+        }
+        ImGuiID& whole = sides.at(SideIndex(side));
+        sides.at(SideIndex(lower)) =
+            HasPanelOn(side) ? ImGui::DockBuilderSplitNode(whole, ImGuiDir_Down, share, nullptr, &whole)
+                             : whole;
+    };
+    cutLower(PanelSide::Left, PanelSide::LowerLeft, m_shares.lowerLeft);
+    cutLower(PanelSide::Right, PanelSide::LowerRight, m_shares.lowerRight);
     for (const Slot& slot : Filled()) {
         ImGui::DockBuilderDockWindow(slot.windowTitle.c_str(), sides.at(SideIndex(slot.side)));
     }
@@ -259,7 +247,8 @@ void ToolPanels::BuildDefaultArrangement(ImGuiID background) const {
 
 // ImGui lays the background out when it is drawn (DockSpaceOverViewport), so its center is the one of this
 // frame: as large as the background under the menu without panels, and larger when a panel closes. The places
-// of the dock come in whole pixels.
+// of the dock come in whole pixels. It comes after the windows, which dock when they are drawn: a window that
+// this frame drew in the center covers it, and one that was closed is still in the node, but not drawn.
 void ToolPanels::KeepSceneArea(ImGuiID background) {
     const ImGuiDockNode* const center = ImGui::DockBuilderGetCentralNode(background);
     if (center == nullptr) {
@@ -267,10 +256,12 @@ void ToolPanels::KeepSceneArea(ImGuiID background) {
         return;
     }
     const auto pixels = [](float value) { return static_cast<std::int32_t>(std::lround(value)); };
+    const bool covered =
+        std::ranges::any_of(center->Windows, [](const ImGuiWindow* window) { return window->Active; });
     m_sceneArea = render::ClipRect{.x = pixels(center->Pos.x),
                                    .y = pixels(center->Pos.y),
-                                   .width = pixels(center->Size.x),
-                                   .height = pixels(center->Size.y)};
+                                   .width = covered ? 0 : pixels(center->Size.x),
+                                   .height = covered ? 0 : pixels(center->Size.y)};
 }
 
 void ToolPanels::DrawWindows() {

@@ -18,6 +18,7 @@
 #include <turbojpeg.h>
 
 #include "MuImport/Formats/Texture/TextureFile.hpp"
+#include "MuImport/Text/MessageText.hpp"
 #include "Nexum/Core/ByteReader.hpp"
 #include "Nexum/Core/Rgba8.hpp"
 #include "TextureRules.hpp"
@@ -68,21 +69,6 @@ using Decoder = std::unique_ptr<void, DecoderDeleter>;
         std::memcpy(copy.data(), bytes.data(), bytes.size());
     }
     return copy;
-}
-
-// The bytes as "FF D8", for the messages.
-[[nodiscard]] std::string HexText(std::span<const std::byte> bytes) {
-    constexpr std::string_view kDigits = "0123456789ABCDEF";
-    std::string text;
-    for (const std::byte value : bytes) {
-        const auto number = std::to_integer<std::size_t>(value);
-        if (!text.empty()) {
-            text += ' ';
-        }
-        text += kDigits[number / 16U];
-        text += kDigits[number % 16U];
-    }
-    return text;
 }
 
 // Why the decoder stopped while reading `what`: a warning, at which it stops, or an error.
@@ -142,7 +128,8 @@ TextureResult<std::span<const std::byte>> JpegOfTexture(std::span<const std::byt
     }
     if (!std::equal(kJpegStart.begin(), kJpegStart.end(), start->begin())) {
         return RefusedLikeOriginal("the bytes after the prefix are not a JPEG: they start with " +
-                                   HexText(*start) + ", and a JPEG starts with " + HexText(kJpegStart));
+                                   BytesHexText(*start) + ", and a JPEG starts with " +
+                                   BytesHexText(kJpegStart));
     }
     return file.subspan(kJpegTexturePrefixSize);
 }

@@ -4,8 +4,13 @@
 # with "#" is a comment. Pushing a change of this file to a fatia/** branch starts a run with the targets listed in it,
 # so to ask again for only some of them, leave only those here and say why below.
 #
-# Why this request: the review of slice 7 found that a QuestWords and a ServerList with no byte were taken as the
-# same as their profiles. The reader of the data tables changed (CheckTable), so its target, muimport_tables, runs its
-# hour again. The other 12 targets of M1 ran theirs without a failure (CA-13), and their readers did not change since.
+# Why this request: the review of slice 8 asks for the hour of nexum_authoring_layout, which the request of CA-18 left
+# out (d45fc5e). The check of the text that it reads (SettingsOf and CheckDocking) did not change since its hour in
+# slice 7, but the target also draws the tools after the reading, and that drawing changed (edf1a1d): it now looks at
+# the windows that the text put in the center. The failure that the hour of slice 7 found was of this kind, a text that
+# ImGui took and then could not draw, and it came after 42 minutes, so the 60 seconds of the CI would not show it.
+#
+# The other targets stay out: the nine of CA-18 had their hour on d45fc5e, without a failure, and their readers did not
+# change since then (in muimport_tables, only the place of an #include); the other thirteen are as in that request.
 
-muimport_tables
+nexum_authoring_layout

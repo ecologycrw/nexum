@@ -11,6 +11,9 @@
 // (CA-07). Each audio file in any folder is identified by its content, with the code of its kind, the numbers
 // of its header and the warning of a content that is not the one of its extension, and adds only its entry to
 // the cache; the check gives the hash of each folder with audio files, the one of the plan included (CA-09).
+// Since slice 8, the attributes of each map right below the data folder are converted too, with the counts of
+// their bytes per cell and of the cells that the client and the server let be walked on, and their grids
+// count in the size of the cache; every other .att is not opened (CA-08).
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -28,6 +31,7 @@
 
 #include "AudioFiles.hpp"
 #include "InstallationFolder.hpp"
+#include "KnowledgeCenterAttributes.hpp"
 #include "KnowledgeCenterHeights.hpp"
 #include "KnowledgeCenterTexture.hpp"
 #include "ModelBodyWriter.hpp"
@@ -342,6 +346,104 @@ TEST_CASE("[0007-CA-06] the check converts the heights of each map right below t
     REQUIRE(index.has_value());
     CHECK(index->size() == 994);
     CHECK(check.cacheSize == (3 * kGridFileSize) + 994);
+}
+
+// The bytes of a cell grid of 256 × 256 in the cache: the header of 52 bytes and 1 for each cell.
+constexpr std::uint64_t kCellGridFileSize = 65'588;
+
+// The entry of a file with the attributes of the synthetic file of the knowledge center, whose two rules of
+// walking give the same count.
+[[nodiscard]] CacheEntry ConvertedAttributes(const std::string& source, const Bytes& file,
+                                             const std::string& result, std::uint64_t bytesPerCell,
+                                             std::vector<std::string> messages) {
+    return CacheEntry{.source = source,
+                      .sourceSize = file.size(),
+                      .sourceHash = Sha256Of(file),
+                      .outcome = CacheOutcome::Converted,
+                      .resultKind = CacheResultKind::CellField,
+                      .result = result,
+                      .resultSize = kCellGridFileSize,
+                      .counts = {{"bytes per cell", bytesPerCell},
+                                 {"client walks", muimport::tests::kVectorWalks},
+                                 {"server walks", muimport::tests::kVectorWalks}},
+                      .messages = std::move(messages)};
+}
+
+TEST_CASE("[0008-CA-08] the check converts the attributes of each map right below the data folder, adds "
+          "their grids to the size of the cache, opens no other .att, and writes nothing") {
+    using muimport::tests::EncryptedAttributes;
+    using muimport::tests::PlainVectorAttributes;
+    const std::filesystem::path root = FreshFolder("check_attributes");
+    const std::filesystem::path data = root / "Data";
+    const Bytes oneByte = EncryptedAttributes(PlainVectorAttributes(1));
+    const Bytes twoBytes = EncryptedAttributes(PlainVectorAttributes(2));
+    Bytes cut = oneByte;
+    cut.pop_back();
+    Bytes plainOfFolder31 = PlainVectorAttributes(2);
+    plainOfFolder31[1] = std::byte{31};
+    const Bytes ofFolder31 = EncryptedAttributes(plainOfFolder31);
+    WriteInstallationFile(data, "World1/EncTerrain1.att", oneByte);
+    // The file of the map 1 in the folder of another map, which has its own control cell.
+    WriteInstallationFile(data, "World2/EncTerrain2.att", twoBytes);
+    WriteInstallationFile(data, "World3/EncTerrain3.att", cut);
+    WriteInstallationFile(data, "World31/EncTerrain311.att", ofFolder31);
+    // The reading of these would fail: they are not opened, and count by their extension. The last two have a
+    // number that does not fit in 32 bits, in the folder and in the file.
+    for (const char* const other :
+         {"EncTerrain1.att", "World1/EncTerrain1_SERVER.att", "World1/Terrain.att",
+          "Maps/World1/EncTerrain1.att", "World01/EncTerrain1.att", "World1/EncTerrain01.att",
+          "World4294967297/EncTerrain1.att", "World1/EncTerrain4294967297.att"}) {
+        WriteInstallationFile(data, other, Make({1, 2, 3}));
+    }
+
+    const auto before = FolderSnapshot(root);
+    const auto listing = ListInstallation(data);
+    REQUIRE(listing.has_value());
+    const InstallationCheck check = Checked(data, *listing);
+    CHECK(FolderSnapshot(root) == before);
+
+    const std::vector<CacheEntry> expected{
+        ConvertedAttributes("World1/EncTerrain1.att", oneByte, "attributes/world1/terrain1.nxcells", 1, {}),
+        ConvertedAttributes("World2/EncTerrain2.att", twoBytes, "attributes/world2/terrain2.nxcells", 2,
+                            {"the header gives the map number 1, and the folder gives 2: the original game "
+                             "closes on this file",
+                             "the control cell (227, 120) has the value 0, and the folder 2 asks for 4: the "
+                             "original game closes on this file"}),
+        Ended("World3/EncTerrain3.att", cut.size(), Sha256Of(cut), CacheOutcome::Failed,
+              {"the file has 65539 bytes, and an attribute file has 65540, with 1 for each cell, or 131076, "
+               "with 2"}),
+        ConvertedAttributes("World31/EncTerrain311.att", ofFolder31, "attributes/world31/terrain311.nxcells",
+                            2, {}),
+    };
+    CHECK(check.entries == expected);
+    CHECK(check.notOpened == std::map<std::string, std::uint64_t>{{"att", 8}});
+
+    // The index of these four entries has 954 bytes, a calculation made apart, as the format of the index
+    // says: 20 of the header and, for each entry, 58 bytes, its two paths, each message with its 2 bytes of
+    // size and each count with 1 byte of size, its name and 8 bytes of value: 179, 390, 180 and 185 bytes.
+    const auto index = nexum::assets::WriteCacheIndex(nexum::assets::CacheIndex{
+        .conversionVersion = muimport::convert::kConversionVersion, .entries = expected});
+    REQUIRE(index.has_value());
+    CHECK(index->size() == 954);
+    CHECK(check.cacheSize == (3 * kCellGridFileSize) + 954);
+}
+
+TEST_CASE("[0008-CA-08] two attribute files that would give the same name in the cache both fail, and are "
+          "not read") {
+    // As for the models, the listing is written here: the files do not exist.
+    const std::filesystem::path data = FreshFolder("same_attributes");
+    const InstallationListing listing{
+        .files = {{.path = "World1/EncTerrain1.att"}, {.path = "world1/encterrain1.ATT"}}, .notFollowed = {}};
+    const nexum::core::Sha256Digest none{};
+    CHECK(Checked(data, listing).entries ==
+          std::vector<CacheEntry>{
+              Ended("World1/EncTerrain1.att", 0, none, CacheOutcome::Failed,
+                    {"gives the same name in the cache, attributes/world1/terrain1.nxcells, as "
+                     "world1/encterrain1.ATT"}),
+              Ended("world1/encterrain1.ATT", 0, none, CacheOutcome::Failed,
+                    {"gives the same name in the cache, attributes/world1/terrain1.nxcells, as "
+                     "World1/EncTerrain1.att"}),
+          });
 }
 
 // A checked file, a table or an audio file, with its counts and its messages.

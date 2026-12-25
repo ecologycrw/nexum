@@ -12,6 +12,7 @@
 using nexum::core::Image;
 using nexum::core::Rgba8;
 using nexum::render::TextureHandle;
+using nexum::render::TextureSampling;
 using nexum::render::TextureSize;
 using nexum::render::TextureStore;
 using nexum::render_tests::GpuFixture;
@@ -96,4 +97,13 @@ TEST_CASE("a texture store refuses an empty or oversized image, and a store with
     const auto empty = TextureStore::Create(gpu.device, 0);
     REQUIRE_FALSE(empty.has_value());
     CHECK(empty.error().message == "a texture store needs room for at least one texture");
+}
+
+TEST_CASE("a texture store refuses an unknown sampling") {
+    GpuFixture gpu = StartGpu();
+    TextureStore store = MakeStore(gpu, 1);
+    const auto unknown = store.Upload(Image(1, 1), static_cast<TextureSampling>(2));
+    REQUIRE_FALSE(unknown.has_value());
+    CHECK(unknown.error().message == "a texture must be smooth or sharp, not the unknown sampling 2");
+    CHECK(store.Count() == 0);
 }

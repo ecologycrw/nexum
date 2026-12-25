@@ -18,6 +18,8 @@
 #include <utility>
 #include <vector>
 
+#include "../ByteAt.hpp"
+#include "MuImport/Text/MessageText.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Core/ByteReader.hpp"
 
@@ -86,14 +88,6 @@ constexpr std::size_t kBmpBitsPerPixelAt = 32;
 
 [[nodiscard]] std::size_t FileSizeOf(HeightMode mode) noexcept {
     return mode == HeightMode::TwentyFourBits ? kTwentyFourBitHeightFileSize : kEightBitHeightFileSize;
-}
-
-[[nodiscard]] std::uint8_t ByteAt(std::span<const std::byte> bytes, std::size_t offset) noexcept {
-    return std::to_integer<std::uint8_t>(bytes[offset]);
-}
-
-[[nodiscard]] std::string BytesText(std::size_t count) {
-    return std::to_string(count) + (count == 1 ? " byte" : " bytes");
 }
 
 // The size of the mode is checked before anything else, also in the mode of 24 bits, whose size the original

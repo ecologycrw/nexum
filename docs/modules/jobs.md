@@ -28,7 +28,7 @@ Cabeçalho público em `Engine/Jobs/Public/Nexum/Jobs/JobSystem.hpp`.
 
 ## Como usar
 
-A carga de um modelo do [Assets](assets.md) é o primeiro uso: o `ModelLoader` escreve uma classe filha de `Job` (`Engine/Assets/Private/ModelLoader.cpp`), cujo `Run` lê e confere o modelo e as texturas pelo VFS e cujo `Complete` entrega o resultado à thread principal. O visualizador ([MU: Viewer](mu-viewer.md)) chama o `Poll` a cada quadro, antes do `Step` da carga. O sistema de workers para antes de o VFS ser destruído, porque um worker ainda pode estar lendo dele.
+A carga de um modelo do [Assets](assets.md) é o primeiro uso: o `ModelLoader` escreve uma classe filha de `Job` (`Engine/Assets/Private/ModelLoader.cpp`), cujo `Run` lê e confere o modelo e as texturas pelo VFS e cujo `Complete` entrega o resultado à thread principal. O visualizador ([MU: Viewer](mu-viewer.md)) chama o `Poll` a cada quadro, antes do `Step` da carga. A leitura do índice do cache, para a lista dos modelos e para a dos mapas, e a abertura de um mapa ([MU: MapTool](mu-maptool.md)) também são tarefas dos workers. O sistema de workers para antes de o VFS ser destruído, porque um worker ainda pode estar lendo dele.
 
 ## Fontes da central
 

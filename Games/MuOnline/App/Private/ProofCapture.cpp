@@ -1,6 +1,7 @@
 #include "ProofCapture.hpp"
 
 #include <filesystem>
+#include <functional>
 #include <optional>
 #include <string>
 #include <utility>
@@ -8,6 +9,7 @@
 #include "ClientStart.hpp"
 #include "Mu/Characters/CharactersData.hpp"
 #include "Mu/Foundation/ProofScene.hpp"
+#include "Mu/MapTool/MapCapture.hpp"
 #include "Mu/Viewer/ViewerCapture.hpp"
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Core/Assert.hpp"
@@ -16,6 +18,8 @@
 #include "Nexum/Platform/FileBytes.hpp"
 #include "Nexum/Platform/Png.hpp"
 #include "Nexum/Platform/SdlLogRoute.hpp"
+#include "Nexum/Render/GpuDevice.hpp"
+#include "ToolFiles.hpp"
 #include "ViewerApp.hpp"
 
 namespace mu::app {
@@ -42,8 +46,13 @@ constexpr int kFailure = 1;
     return {};
 }
 
-// The capture path is set: the command line refuses --capture without one.
-[[nodiscard]] core::Result<void> CaptureToFile(const ClientOptions& options, nexum::debug::Logger& log) {
+// Draws a scene on the GPU, without a window.
+using SceneDrawing = std::function<core::Result<core::Image>(nexum::render::GpuDevice&)>;
+
+// Starts the video and the GPU, draws the scene and writes it to the file of --capture. The capture path is
+// set: the command line refuses --capture without one.
+[[nodiscard]] core::Result<void> CaptureToFile(const ClientOptions& options, const SceneDrawing& draw,
+                                               nexum::debug::Logger& log) {
     // Declared in this order so they end in the reverse one: the device, the video and then the route of the
     // SDL messages.
     const nexum::platform::SdlLogRoute sdlLog(log);
@@ -55,7 +64,7 @@ constexpr int kFailure = 1;
     if (!device) {
         return tl::unexpected(device.error());
     }
-    auto image = foundation::CaptureProofScene(*device, log);
+    auto image = draw(*device);
     if (!image) {
         return tl::unexpected(image.error());
     }
@@ -82,23 +91,14 @@ constexpr int kFailure = 1;
 CaptureViewerToFile(const ClientOptions& options, const viewer::CaptureSource* source,
                     const core::Result<characters::CharactersData>* toolsData, nexum::debug::Logger& log) {
     NEXUM_ASSERT(source != nullptr || options.parts || toolsData != nullptr);
-    // Declared in this order so they end in the reverse one, as in CaptureToFile.
-    const nexum::platform::SdlLogRoute sdlLog(log);
-    auto video = StartVideo(log);
-    if (!video) {
-        return tl::unexpected(video.error());
-    }
-    auto device = CreateDevice(*video, options, log);
-    if (!device) {
-        return tl::unexpected(device.error());
-    }
-    auto image = source != nullptr ? viewer::CaptureModel(*device, *source, log)
-                 : options.parts   ? viewer::CaptureProofSceneInParts(*device, log)
-                                   : viewer::CaptureProofSceneWithTools(*device, *toolsData, log);
-    if (!image) {
-        return tl::unexpected(image.error());
-    }
-    return WriteCapture(*image, *options.capturePath);
+    const SceneDrawing draw = [&](nexum::render::GpuDevice& device) {
+        if (source != nullptr) {
+            return viewer::CaptureModel(device, *source, log);
+        }
+        return options.parts ? viewer::CaptureProofSceneInParts(device, log)
+                             : viewer::CaptureProofSceneWithTools(device, *toolsData, log);
+    };
+    return CaptureToFile(options, draw, log);
 }
 
 // What the capture of the viewer draws, for the log.
@@ -116,7 +116,10 @@ CaptureViewerToFile(const ClientOptions& options, const viewer::CaptureSource* s
 } // namespace
 
 int RunProofCapture(const ClientOptions& options, nexum::debug::Logger& log) {
-    if (auto captured = CaptureToFile(options, log); !captured) {
+    const SceneDrawing draw = [&log](nexum::render::GpuDevice& device) {
+        return foundation::CaptureProofScene(device, log);
+    };
+    if (auto captured = CaptureToFile(options, draw, log); !captured) {
         log.Error(kClient, "could not capture the proof scene: " + captured.error().message);
         return kFailure;
     }
@@ -144,7 +147,7 @@ int RunViewerCapture(const ClientOptions& options, nexum::debug::Logger& log) {
     std::optional<core::Result<characters::CharactersData>> toolsData;
     if (options.tools) {
         nexum::assets::Vfs data;
-        toolsData = ReadDataOfCharacters(data, log);
+        toolsData = ReadDataOfCharacters(data, kViewerTool, log);
     }
     if (auto captured =
             CaptureViewerToFile(options, source ? &*source : nullptr, toolsData ? &*toolsData : nullptr, log);
@@ -153,6 +156,19 @@ int RunViewerCapture(const ClientOptions& options, nexum::debug::Logger& log) {
         return kFailure;
     }
     log.Info(kClient, "wrote " + what + " to " + *options.capturePath);
+    return 0;
+}
+
+int RunMapCapture(const ClientOptions& options, nexum::debug::Logger& log) {
+    NEXUM_ASSERT(options.map && options.capturePath.has_value());
+    const SceneDrawing draw = [&log](nexum::render::GpuDevice& device) {
+        return maptool::CaptureMapProofScene(device, log);
+    };
+    if (auto captured = CaptureToFile(options, draw, log); !captured) {
+        log.Error(kClient, "could not capture the proof scene of the map tool: " + captured.error().message);
+        return kFailure;
+    }
+    log.Info(kClient, "wrote the proof scene of the map tool to " + *options.capturePath);
     return 0;
 }
 

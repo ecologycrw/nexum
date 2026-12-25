@@ -3,13 +3,13 @@
 #include <cstddef>
 #include <optional>
 #include <string>
-#include <string_view>
 #include <utility>
 #include <variant>
 #include <vector>
 
 #include "Mu/Assets/CacheNames.hpp"
 #include "Mu/Characters/MonsterDrawing.hpp"
+#include "Mu/CountText.hpp"
 #include "Nexum/Core/Assert.hpp"
 
 namespace mu::viewer {
@@ -17,11 +17,6 @@ namespace mu::viewer {
 namespace core = nexum::core;
 
 namespace {
-
-// "1 monster", "20 monsters".
-[[nodiscard]] std::string CountOf(std::size_t count, std::string_view one, std::string_view many) {
-    return std::to_string(count) + " " + std::string(count == 1 ? one : many);
-}
 
 // The models of the body of a character that `body` takes: the model of the player, with its textures in the
 // folder of the player, and the parts of the body, with their textures in the folder of the body.
@@ -51,7 +46,7 @@ ModelsOfMonsterModel(const characters::CharactersData& data, const characters::M
     if (model >= data.monsterModels.size()) {
         return core::MakeError("the monster " + monster.name + " takes the monster model " +
                                std::to_string(model) + ", but the data of the characters have " +
-                               CountOf(data.monsterModels.size(), "monster model", "monster models"));
+                               Counted(data.monsterModels.size(), "monster model", "monster models"));
     }
     const characters::ModelInFolder& look = data.monsterModels[model].look;
     auto folder = assets::TextureFolderPathOf(look.textures);
@@ -67,7 +62,7 @@ core::Result<MonsterFigureRequest> MonsterFigure(const characters::CharactersDat
                                                  std::size_t monster) {
     if (monster >= data.monsters.size()) {
         return core::MakeError("the data of the characters have " +
-                               CountOf(data.monsters.size(), "monster", "monsters") +
+                               Counted(data.monsters.size(), "monster", "monsters") +
                                ", so there is no monster " + std::to_string(monster));
     }
     const characters::Monster& chosen = data.monsters[monster];

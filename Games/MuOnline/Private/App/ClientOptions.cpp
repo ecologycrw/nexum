@@ -35,6 +35,7 @@ constexpr std::string_view kRecord = "--record";
 constexpr std::string_view kServerVersion = "--server-version";
 constexpr std::string_view kReplay = "--replay";
 constexpr std::string_view kAuthoring = "--authoring";
+constexpr std::string_view kMap = "--map";
 constexpr std::string_view kCache = "--cache";
 constexpr std::string_view kModel = "--model";
 constexpr std::string_view kTextures = "--textures";
@@ -43,9 +44,9 @@ constexpr std::string_view kTools = "--tools";
 constexpr std::string_view kParts = "--parts";
 
 // The options the player build refuses (INV-19).
-constexpr std::array<std::string_view, 11> kDevelopmentOnly{kCapture,    kRecord, kServerVersion, kReplay,
-                                                            kAuthoring,  kCache,  kModel,         kTextures,
-                                                            kUserFolder, kTools,  kParts};
+constexpr std::array<std::string_view, 12> kDevelopmentOnly{kCapture,   kRecord,     kServerVersion, kReplay,
+                                                            kAuthoring, kMap,        kCache,         kModel,
+                                                            kTextures,  kUserFolder, kTools,         kParts};
 
 constexpr std::string_view kDevelopmentUsage =
     "Usage: MuClient [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
@@ -54,20 +55,32 @@ constexpr std::string_view kDevelopmentUsage =
     "       MuClient --replay FILE.mucap [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
     "       MuClient --authoring --cache FOLDER [--model NAME] [--textures NAME]... [--frames N]\n"
     "                [--user-folder FOLDER] [--gpu-driver vulkan|direct3d12|metal]\n"
+    "       MuClient --authoring --map --cache FOLDER [--frames N] [--user-folder FOLDER]\n"
+    "                [--gpu-driver vulkan|direct3d12|metal]\n"
+    "                [--connect HOST:PORT --account NAME [--server ID] [--character NAME]\n"
+    "                 [--world-seconds N] [--record FILE.mucap [--server-version TEXT]]\n"
+    "                 | --replay FILE.mucap]\n"
     "       MuClient --capture FILE.png [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--authoring [--cache FOLDER --model NAME [--textures NAME]... | --tools]]\n"
     "       MuClient --capture FILE.png --authoring --parts [--gpu-driver vulkan|direct3d12|metal]\n"
+    "       MuClient --capture FILE.png --authoring --map [--gpu-driver vulkan|direct3d12|metal]\n"
     "       MuClient --version\n"
     "With --connect, the password of the account is typed in the terminal, and it does not show.\n"
     "With --authoring, NAME is a path in the cache without its first folder, such as monster/monster01 for\n"
     "the model and monster for the textures. Without --model, the viewer opens without a model; without\n"
     "--textures, the textures of each model are looked for in the folder of the model. The arrangement of\n"
     "the windows of the tools is kept in the user folder of MuClient, or in the FOLDER of --user-folder.\n"
+    "With --map, the map tool opens in place of the model viewer, with the maps of the cache seen from "
+    "above,\n"
+    "and with --connect or --replay also the character and the objects around it. When the session ends, "
+    "the\n"
+    "window stays open, unless --frames or --world-seconds said when to end.\n"
     "With --capture, one scene is drawn without a window into FILE.png: the test card, or with --authoring\n"
     "the proof scene of the model viewer, with --tools under the tools of the viewer, or the model of "
     "--model\n"
     "as the viewer starts showing it; with --parts, the puppet of the proof scene in parts over a "
-    "skeleton.\n";
+    "skeleton;\n"
+    "with --map, the proof scene of the map tool, without a cache and without a session.\n";
 constexpr std::string_view kPlayerUsage =
     "Usage: MuClient [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--connect HOST:PORT --account NAME [--server ID] [--character NAME]\n"
@@ -301,8 +314,9 @@ struct FlagOption {
     bool ClientOptions::* field;
 };
 
-constexpr std::array<FlagOption, 3> kFlagOptions{{
+constexpr std::array<FlagOption, 4> kFlagOptions{{
     {.name = kAuthoring, .field = &ClientOptions::authoring},
+    {.name = kMap, .field = &ClientOptions::map},
     {.name = kTools, .field = &ClientOptions::tools},
     {.name = kParts, .field = &ClientOptions::parts},
 }};
@@ -399,10 +413,57 @@ constexpr std::array<FlagOption, 3> kFlagOptions{{
     return {};
 }
 
+// The capture draws without a window, so it has no arrangement of windows to read or to keep.
+[[nodiscard]] core::Result<void> CheckCaptureKeepsNothing(const ClientOptions& options) {
+    if (options.capturePath && options.userFolder) {
+        return core::MakeError(
+            "--capture draws one scene without a window, which keeps no arrangement, so it comes without " +
+            std::string(kUserFolder));
+    }
+    return {};
+}
+
+// The map tool shows the maps of the cache in a window, in place of the model viewer (CA-15 of slice 8), so
+// it takes neither what the viewer opens nor what its captures draw. It takes the options of a session, whose
+// rules among themselves are those of the client without --authoring (CheckTogether). Its capture draws a
+// proof scene with a map and a session of its own (CA-17 of slice 8), so it takes no cache here, and no
+// session there.
+[[nodiscard]] core::Result<void> CheckMap(const ClientOptions& options) {
+    const std::array<std::pair<bool, std::string_view>, 4> viewerOptions{{
+        {options.model.has_value(), kModel},
+        {!options.textureFolders.empty(), kTextures},
+        {options.tools, kTools},
+        {options.parts, kParts},
+    }};
+    for (const auto& [given, name] : viewerOptions) {
+        if (given) {
+            return core::MakeError(
+                "--map opens the map tool in place of the model viewer, so it comes without " +
+                std::string(name));
+        }
+    }
+    if (options.capturePath) {
+        if (options.cachePath) {
+            return core::MakeError("--capture with --map draws the proof scene of the map tool, with a map "
+                                   "of its own, so it comes without " +
+                                   std::string(kCache));
+        }
+        return CheckCaptureKeepsNothing(options);
+    }
+    if (!options.cachePath) {
+        return core::MakeError("--map needs --cache, the folder of the converted cache");
+    }
+    return {};
+}
+
 // The model viewer reads only the cache, without a server, and draws in a window, or into the file of
-// --capture. The network of the authoring mode arrives with the second part of M2.
+// --capture. The map tool, which --map opens in its place, has its own rules, and may have a session.
 [[nodiscard]] core::Result<void> CheckAuthoring(const ClientOptions& options) {
     if (!options.authoring) {
+        if (options.map) {
+            return core::MakeError(
+                "--map opens the map tool of the authoring mode, so it comes with --authoring");
+        }
         const std::array<std::pair<bool, std::string_view>, 6> viewerOptions{{
             {options.cachePath.has_value(), kCache},
             {options.model.has_value(), kModel},
@@ -418,6 +479,9 @@ constexpr std::array<FlagOption, 3> kFlagOptions{{
         }
         return {};
     }
+    if (options.map) {
+        return CheckMap(options);
+    }
     const std::array<std::pair<bool, std::string_view>, 3> withoutServer{{
         {options.connectServer.has_value(), kConnect},
         {options.replayPath.has_value(), kReplay},
@@ -430,10 +494,8 @@ constexpr std::array<FlagOption, 3> kFlagOptions{{
                 std::string(name));
         }
     }
-    if (options.capturePath && options.userFolder) {
-        return core::MakeError(
-            "--capture draws one scene without a window, which keeps no arrangement, so it comes without " +
-            std::string(kUserFolder));
+    if (auto kept = CheckCaptureKeepsNothing(options); !kept) {
+        return kept;
     }
     if (options.parts) {
         return CheckParts(options);

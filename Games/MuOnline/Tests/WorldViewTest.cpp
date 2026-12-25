@@ -1,6 +1,5 @@
 // The view of the world, fed with neutral events alone, without packets and without a network (CA-09,
-// INV-01). The cells and the ids are those of the examples of the plan of slice 1 ("Comportamento: os pacotes
-// do mundo e os eventos").
+// INV-01). The events are those of WorldEvents.hpp.
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -20,52 +19,18 @@
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 
+#include "WorldEvents.hpp"
+
 namespace {
 
 namespace world = mu::world;
 using mu::session::SessionEpoch;
 using nexum::debug::LogLevel;
-
-constexpr world::ObjectId kHero{0x0200};
-constexpr world::ObjectId kMonster{0x0021};
-
-[[nodiscard]] world::ObjectName Name(std::string_view text) {
-    std::array<std::byte, world::ObjectName::kLongest> bytes{};
-    for (std::size_t index = 0; index < text.size() && index < bytes.size(); ++index) {
-        bytes[index] = static_cast<std::byte>(text[index]);
-    }
-    return world::ObjectName::FromBytes(bytes);
-}
-
-[[nodiscard]] world::HeroLoaded Hero() {
-    return world::HeroLoaded{.id = kHero,
-                             .map = 0,
-                             .position = {145, 123},
-                             .stats = {.health = 110, .mana = 20, .attackSpeed = 29, .magicSpeed = 29},
-                             .maxima = {.health = 120, .mana = 30}};
-}
-
-[[nodiscard]] world::ObjectEntered Player(world::ObjectId id, std::string_view name, world::Cell position) {
-    world::ObjectEntered entered;
-    entered.id = id;
-    entered.kind = world::ObjectKind::Player;
-    entered.position = position;
-    entered.target = position;
-    entered.name = Name(name);
-    return entered;
-}
-
-[[nodiscard]] world::ObjectEntered Monster(world::ObjectId id, std::uint16_t type, world::Cell position) {
-    world::ObjectEntered entered;
-    entered.id = id;
-    entered.kind = world::ObjectKind::NpcOrMonster;
-    entered.justAppeared = true;
-    entered.position = position;
-    entered.target = position;
-    entered.rotation = 3;
-    entered.typeNumber = type;
-    return entered;
-}
+using world_events::Hero;
+using world_events::kHero;
+using world_events::kMonster;
+using world_events::Monster;
+using world_events::Player;
 
 struct View {
     nexum::test_support::MemoryLogSink sink;

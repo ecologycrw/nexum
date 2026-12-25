@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "Mu/Assets/CacheNames.hpp"
+#include "Mu/CountText.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Core/Result.hpp"
 
@@ -28,11 +29,6 @@ struct ReadNames {
     std::vector<std::string> names;
     std::vector<std::string> leftOut;
 };
-
-// "1 model" or "2 models".
-[[nodiscard]] std::string Models(std::size_t count) {
-    return std::to_string(count) + (count == 1 ? " model" : " models");
-}
 
 // The work of the worker: reads the index and checks it, and keeps the names of its models.
 [[nodiscard]] core::Result<ReadNames> ReadModelNames(const nexum::assets::Vfs& vfs) {
@@ -76,15 +72,15 @@ struct ModelList::Shelf {
     }
 
     void List(ReadNames read) {
-        log->Info(kViewerCategory, "the list of models has " + Models(read.names.size()) + ", read from " +
-                                       std::string(nexum::assets::kCacheIndexName));
+        log->Info(kViewerCategory, "the list of models has " + Counted(read.names.size(), "model", "models") +
+                                       ", read from " + std::string(nexum::assets::kCacheIndexName));
         if (!read.leftOut.empty()) {
             const bool one = read.leftOut.size() == 1;
-            log->Warning(kViewerCategory, "the list of models leaves out " + Models(read.leftOut.size()) +
-                                              " of " + std::string(nexum::assets::kCacheIndexName) +
-                                              ", because --model takes no name for " +
-                                              (one ? "its path: " : "their paths, such as ") +
-                                              read.leftOut.front());
+            log->Warning(kViewerCategory,
+                         "the list of models leaves out " + Counted(read.leftOut.size(), "model", "models") +
+                             " of " + std::string(nexum::assets::kCacheIndexName) +
+                             ", because --model takes no name for " +
+                             (one ? "its path: " : "their paths, such as ") + read.leftOut.front());
         }
         names = std::move(read.names);
         state = ModelListState::Listed;

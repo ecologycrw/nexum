@@ -1,7 +1,7 @@
 # CA-14 of specs/0001-rede-ate-o-mundo/spec.md: MuClient against a real OpenMU without modifications, the test
 # server of compose.yaml. The tests run only when NEXUM_OPENMU_ADDRESS names its Connect Server; without it, as in
 # the CI, CTest reports them as skipped (TD-0034). With the server up, the label "openmu" runs only them, in about
-# 5 minutes:
+# 4 minutes, one at a time:
 #
 #   docker compose -f tests/integration/openmu/compose.yaml up -d
 #   $env:NEXUM_OPENMU_ADDRESS = "127.0.0.1:44406"
@@ -66,6 +66,34 @@ openmu_add_session_test(openmu_muclient_reports_a_wrong_password "--account;test
     "session: the login was refused: invalid password;client: the session ends: never in the world"
     "${openmu_test_dir}/wrong-password.txt"
     ABSENT "${wrong_password}")
+
+# The second part of CA-20 of specs/0008-mapa-em-2d/spec.md, for a short time: 10 seconds in the world in the map tool,
+# which opens the map of the character by itself, after the entry in the world, and draws it with the character and
+# the objects in view. The maps are those of the cache of the tests of MuClient --authoring --map, written again here by
+# muonline_map_test_cache (Games/MuOnline/Tests/MapCacheWriterTest.cpp), whose world1 is the folder of Lorencia, the
+# map 0, where test0 starts. The arrangement of the windows goes to a folder of the test, never to the one of the user.
+# Only the development build has the tool (INV-19).
+if(NEXUM_AUTHORING)
+    set(openmu_map_cache "${openmu_test_dir}/map-cache")
+    set(openmu_user_folder "${openmu_test_dir}/user")
+    file(MAKE_DIRECTORY "${openmu_map_cache}/attributes/world1" "${openmu_map_cache}/attributes/world10"
+        "${openmu_map_cache}/attributes/world31" "${openmu_map_cache}/attributes/world40" "${openmu_user_folder}")
+    add_test(NAME openmu_map_test_cache_is_written COMMAND muonline_map_test_cache "${openmu_map_cache}")
+    set_tests_properties(openmu_map_test_cache_is_written PROPERTIES FIXTURES_SETUP openmu_map_cache)
+
+    set(openmu_lorencia "attributes/world1/terrain1\\.nxcells")
+    set(map_tool_patterns
+        "map: the map tool opened with a session.*session: in the world.*world: the hero 0x0200 is on the map 0 at .*map: the map ${openmu_lorencia} is open, with 48 x 40 cells.*map: the first frame of the map ${openmu_lorencia} drew the tools with [1-9][0-9]* commands.*client: stayed in the world as long as --world-seconds asked"
+        "world: the hero 0x0200 is on the map 0 at .* came into view at "
+        "time: [0-9.]+ ticks per second, [0-9.]+ ticks dropped, [1-9][0-9]* frames, mean frame "
+        "client: the session ends: 10 s in the world, pings sent: [0-9]+, objects in view: [1-9][0-9]*"
+        "authoring: the arrangement of the tools was kept in map-layout\\.ini")
+    openmu_add_session_test(openmu_muclient_map_tool
+        "--authoring;--map;--cache;${openmu_map_cache};--user-folder;${openmu_user_folder};--account;test0;--world-seconds;10"
+        0 "${map_tool_patterns}" "${openmu_test_dir}/test0-password.txt"
+        ABSENT "[error];[warning] map;[warning] authoring;stays open")
+    set_tests_properties(openmu_muclient_map_tool PROPERTIES FIXTURES_REQUIRED openmu_map_cache)
+endif()
 
 # CA-12 of specs/0002-gravacao-e-replay/spec.md: 20 seconds in the world recorded with --record, then replayed with
 # --replay and no server, in about 1 minute (RecordAndReplay.cmake has the checks). Only the development build

@@ -6,7 +6,7 @@
 #include <span>
 
 #include "Mu/Characters/CharactersData.hpp"
-#include "Mu/Viewer/ItemMiddle.hpp"
+#include "Mu/ItemMiddle.hpp"
 #include "Nexum/Animation/FrameAdvance.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Authoring/Gui.hpp"

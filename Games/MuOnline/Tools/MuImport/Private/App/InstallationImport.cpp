@@ -14,6 +14,7 @@
 #include "MuImport/App/AudioFolders.hpp"
 #include "MuImport/Convert/ConversionVersion.hpp"
 #include "MuImport/Formats/Table/TableCheck.hpp"
+#include "Nexum/Assets/CellField.hpp"
 #include "Nexum/Assets/HeightField.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Origin.hpp"
@@ -66,6 +67,9 @@ struct OriginReading {
     case CacheResultKind::HeightField:
         return OriginReading{.headerSize = nexum::assets::kHeightFieldHeaderSize,
                              .parse = &nexum::assets::ParseHeightFieldOrigin};
+    case CacheResultKind::CellField:
+        return OriginReading{.headerSize = nexum::assets::kCellFieldHeaderSize,
+                             .parse = &nexum::assets::ParseCellFieldOrigin};
     case CacheResultKind::None:
         break;
     }

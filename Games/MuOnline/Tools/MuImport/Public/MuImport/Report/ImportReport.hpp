@@ -20,7 +20,18 @@
 // keeps, which are not among the counts of the models; and each warning of the heights, with its file. A
 // height that failed is a failure of the command, as every failed file is (Commands.hpp).
 //
-// After the heights comes the part of the data tables (the plan of slice 7, "O relatório", and CA-08): how
+// After the heights comes the part of the attributes of the maps (the plan of slice 8, "Os atributos no
+// muimport", and CA-09): with 1 byte per cell, with 2 and in all, how many were converted, in an import how
+// many in it and how many kept from the previous import, and how many failed, the kept ones included. The
+// size of a file tells its bytes per cell, so a file that failed counts by them too, and one of another size,
+// or that was not read, is not known. The summaries show only these totals. The whole report also shows a
+// line for each map, in the order of the numbers of its folder and of its file, with how it ended, its bytes
+// per cell and how many cells the client walks, the server lets be walked on and only the client walks
+// (Mu/World/MapAttributes.hpp); and each warning of the attributes, with its file. A map kept from a cache of
+// before these counts has its line without them. The counts that the index keeps of the attributes are not
+// among the counts of the models. Attributes that failed are a failure of the command.
+//
+// After the attributes comes the part of the data tables (the plan of slice 7, "O relatório", and CA-08): how
 // many tables were the same as their profiles, how many had differences and how many failed, so were not
 // checked; how many profiles and languages have no file, the minimap aside, which each map has or not; and
 // how many .bmd that are not models and .cws are at a path without a profile. The whole report lists them:

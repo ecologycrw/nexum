@@ -13,6 +13,7 @@ namespace nexum::render {
 struct Texture {
     GpuTexturePointer gpu;
     TextureSize size;
+    TextureSampling sampling = TextureSampling::Smooth;
 };
 
 struct TextureStore::State {

@@ -689,3 +689,252 @@ TEST_CASE("[0006-CA-07] --parts comes with --authoring and --capture, once, with
     CHECK(ClientUsage(BuildKind::Development).find("MuClient --capture FILE.png --authoring --parts") !=
           std::string_view::npos);
 }
+
+TEST_CASE("[0008-CA-15] --map opens the map tool with --authoring and --cache, and takes the options of any "
+          "window of the tools") {
+    const auto map = Parse({"--authoring", "--map", "--cache", "cache/mu"});
+    REQUIRE_MESSAGE(map.has_value(), (map ? "" : map.error().message));
+    CHECK(map->map);
+    CHECK(map->authoring);
+    CHECK(map->cachePath == "cache/mu");
+    CHECK_FALSE(map->userFolder.has_value());
+    CHECK_FALSE(map->Online());
+
+    const auto whole = Parse({"--gpu-driver", "vulkan", "--cache", "c", "--frames", "30", "--map",
+                              "--user-folder", "layout folder", "--authoring"});
+    REQUIRE_MESSAGE(whole.has_value(), (whole ? "" : whole.error().message));
+    CHECK(whole->map);
+    CHECK(whole->frameLimit == 30);
+    CHECK(whole->gpuBackend == GpuBackend::Vulkan);
+    CHECK(whole->userFolder == "layout folder");
+
+    // Without it, --authoring opens the model viewer, as before.
+    const auto viewer = Parse({"--authoring", "--cache", "c"});
+    REQUIRE(viewer.has_value());
+    CHECK_FALSE(viewer->map);
+    CHECK(ClientUsage(BuildKind::Development).find("MuClient --authoring --map --cache FOLDER") !=
+          std::string_view::npos);
+}
+
+TEST_CASE("[0008-CA-15] --map comes once, without a value, with --authoring and with --cache") {
+    CHECK(ErrorOf(Parse({"--map"})) ==
+          "--map opens the map tool of the authoring mode, so it comes with --authoring");
+    // It is named before the other options that --authoring is missing for.
+    CHECK(ErrorOf(Parse({"--cache", "c", "--map"})) ==
+          "--map opens the map tool of the authoring mode, so it comes with --authoring");
+    CHECK(ErrorOf(Parse({"--authoring", "--map"})) ==
+          "--map needs --cache, the folder of the converted cache");
+    CHECK(ErrorOf(Parse({"--authoring", "--map", "--cache", "c", "--map"})) == "--map was given twice");
+    CHECK(ErrorOf(Parse({"--authoring", "--map", "World1", "--cache", "c"})) == "unknown option 'World1'");
+}
+
+TEST_CASE("[0008-CA-15] --map refuses the options of the model viewer, each one by its name") {
+    const std::string viewer = "--map opens the map tool in place of the model viewer, so it comes without ";
+    const std::vector<std::pair<std::vector<std::string_view>, std::string>> refused{
+        {{"--model", "m"}, viewer + "--model"},
+        {{"--textures", "t"}, viewer + "--textures"},
+        {{"--tools"}, viewer + "--tools"},
+        {{"--parts"}, viewer + "--parts"},
+        // With a session and with a capture too.
+        {{"--replay", "a.mucap", "--model", "m"}, viewer + "--model"},
+        {{"--capture", "a.png", "--model", "m"}, viewer + "--model"},
+        {{"--capture", "a.png", "--textures", "t"}, viewer + "--textures"},
+        {{"--capture", "a.png", "--tools"}, viewer + "--tools"},
+        {{"--capture", "a.png", "--parts"}, viewer + "--parts"},
+    };
+    for (const auto& [options, reason] : refused) {
+        CAPTURE(options.front());
+        // The option is named with the cache and without it.
+        for (const bool withCache : {true, false}) {
+            CAPTURE(withCache);
+            std::vector<std::string_view> arguments{"MuClient", "--authoring", "--map"};
+            if (withCache) {
+                arguments.insert(arguments.end(), {"--cache", "c"});
+            }
+            arguments.insert(arguments.end(), options.begin(), options.end());
+            CHECK(ErrorOf(ParseClientOptions(arguments, BuildKind::Development)) == reason);
+        }
+    }
+}
+
+TEST_CASE("[0008-CA-15] --map takes a session, live, recorded or replayed, with every option of it") {
+    const auto live =
+        Parse({"--authoring", "--map", "--cache", "c", "--connect", "127.0.0.1:44406", "--account", "test0"});
+    REQUIRE_MESSAGE(live.has_value(), (live ? "" : live.error().message));
+    CHECK(live->map);
+    CHECK(live->Online());
+    CHECK(live->connectServer == ServerAddress{.host = "127.0.0.1", .port = 44406});
+    CHECK(live->account == "test0");
+    CHECK_FALSE(live->recordPath.has_value());
+    CHECK_FALSE(live->replayPath.has_value());
+
+    const auto whole = Parse({"--record",
+                              "a.mucap",
+                              "--connect",
+                              "127.0.0.1:44406",
+                              "--server",
+                              "2",
+                              "--map",
+                              "--character",
+                              "test0Dk",
+                              "--world-seconds",
+                              "60",
+                              "--cache",
+                              "c",
+                              "--server-version",
+                              "OpenMU 0.10.1",
+                              "--account",
+                              "test0",
+                              "--authoring",
+                              "--frames",
+                              "30",
+                              "--user-folder",
+                              "u"});
+    REQUIRE_MESSAGE(whole.has_value(), (whole ? "" : whole.error().message));
+    CHECK(whole->map);
+    CHECK(whole->Online());
+    CHECK(whole->serverId == 2);
+    CHECK(whole->character == "test0Dk");
+    CHECK(whole->worldSeconds == 60U);
+    CHECK(whole->recordPath == "a.mucap");
+    CHECK(whole->serverVersion == "OpenMU 0.10.1");
+    CHECK(whole->frameLimit == 30U);
+    CHECK(whole->userFolder == "u");
+
+    const auto replay = Parse({"--authoring", "--map", "--cache", "c", "--replay", "a.mucap", "--frames",
+                               "30", "--user-folder", "u"});
+    REQUIRE_MESSAGE(replay.has_value(), (replay ? "" : replay.error().message));
+    CHECK(replay->map);
+    CHECK_FALSE(replay->Online());
+    CHECK(replay->replayPath == "a.mucap");
+
+    CHECK(ClientUsage(BuildKind::Development).find("| --replay FILE.mucap]") != std::string_view::npos);
+}
+
+TEST_CASE("[0008-CA-15] with --map, the options of a session keep their rules among themselves, each refusal "
+          "with the reason that it has without the tool") {
+    const std::string replay = "--replay plays a recording without a server, so it comes without ";
+    const std::string connect = " comes with --connect, the Connect Server";
+    const std::string version = "--server-version comes with --record, the file of the recording";
+    const std::vector<std::pair<std::vector<std::string_view>, std::string>> refused{
+        {{"--connect", "127.0.0.1:44406"}, "--connect needs --account, the account of the login"},
+        {{"--account", "test0"}, "--account" + connect},
+        {{"--server", "1"}, "--server" + connect},
+        {{"--character", "test0Dk"}, "--character" + connect},
+        {{"--world-seconds", "5"}, "--world-seconds" + connect},
+        {{"--record", "a.mucap"}, "--record" + connect},
+        {{"--record", "a.mucap", "--server-version", "OpenMU"}, "--record" + connect},
+        {{"--server-version", "OpenMU"}, version},
+        {{"--connect", "127.0.0.1:44406", "--account", "test0", "--server-version", "OpenMU"}, version},
+        {{"--replay", "a.mucap", "--server-version", "OpenMU"}, version},
+        {{"--replay", "a.mucap", "--connect", "127.0.0.1:44406", "--account", "test0"}, replay + "--connect"},
+        {{"--replay", "a.mucap", "--account", "test0"}, replay + "--account"},
+        {{"--replay", "a.mucap", "--server", "1"}, replay + "--server"},
+        {{"--replay", "a.mucap", "--character", "test0Dk"}, replay + "--character"},
+        {{"--replay", "a.mucap", "--world-seconds", "5"}, replay + "--world-seconds"},
+        {{"--replay", "a.mucap", "--record", "b.mucap"}, replay + "--record"},
+        {{"--replay", "a.mucap", "--replay", "b.mucap"}, "--replay was given twice"},
+        {{"--password", "test0"}, "unknown option '--password'"},
+    };
+    for (const auto& [options, reason] : refused) {
+        CAPTURE(reason);
+        for (const bool withMap : {true, false}) {
+            CAPTURE(withMap);
+            std::vector<std::string_view> arguments{"MuClient"};
+            if (withMap) {
+                arguments.insert(arguments.end(), {"--authoring", "--map", "--cache", "c"});
+            }
+            arguments.insert(arguments.end(), options.begin(), options.end());
+            CHECK(ErrorOf(ParseClientOptions(arguments, BuildKind::Development)) == reason);
+        }
+    }
+    // The cache is still needed.
+    CHECK(ErrorOf(Parse({"--authoring", "--map", "--replay", "a.mucap"})) ==
+          "--map needs --cache, the folder of the converted cache");
+}
+
+TEST_CASE("[0008-CA-15] without --map, --authoring refuses a session as before") {
+    CHECK(ErrorOf(
+              Parse({"--authoring", "--cache", "c", "--connect", "127.0.0.1:44406", "--account", "test0"})) ==
+          "--authoring opens the model viewer without a server, so it comes without --connect");
+    CHECK(ErrorOf(Parse({"--authoring", "--cache", "c", "--replay", "a.mucap"})) ==
+          "--authoring opens the model viewer without a server, so it comes without --replay");
+}
+
+TEST_CASE("[0008-CA-15] the player build refuses --map, and its usage has no word of it") {
+    const std::string refusal = "--map exists only in the development build";
+    CHECK(ErrorOf(Parse({"--map"}, BuildKind::Player)) == refusal);
+    CHECK(ErrorOf(Parse({"--connect", "127.0.0.1:44406", "--account", "test0", "--map"},
+                        BuildKind::Player)) == refusal);
+    CHECK(ErrorOf(Parse({"--map", "--authoring", "--cache", "c"}, BuildKind::Player)) == refusal);
+    CHECK(ClientUsage(BuildKind::Player).find("--map") == std::string_view::npos);
+}
+
+TEST_CASE(
+    "[0008-CA-17] --capture with --authoring and --map takes the proof scene of the map tool, without a "
+    "cache") {
+    const auto map = Parse({"--capture", "map.png", "--authoring", "--map"});
+    REQUIRE_MESSAGE(map.has_value(), (map ? "" : map.error().message));
+    CHECK(map->map);
+    CHECK(map->authoring);
+    CHECK(map->capturePath == "map.png");
+    CHECK_FALSE(map->cachePath.has_value());
+    CHECK_FALSE(map->Online());
+    CHECK_FALSE(map->replayPath.has_value());
+
+    const auto driver = Parse({"--map", "--gpu-driver", "vulkan", "--authoring", "--capture", "map.png"});
+    REQUIRE_MESSAGE(driver.has_value(), (driver ? "" : driver.error().message));
+    CHECK(driver->map);
+    CHECK(driver->gpuBackend == GpuBackend::Vulkan);
+
+    // Without it, the capture is the one of the viewer, as before.
+    const auto viewer = Parse({"--capture", "viewer.png", "--authoring"});
+    REQUIRE(viewer.has_value());
+    CHECK_FALSE(viewer->map);
+    CHECK(ClientUsage(BuildKind::Development).find("MuClient --capture FILE.png --authoring --map") !=
+          std::string_view::npos);
+}
+
+TEST_CASE("[0008-CA-17] the capture of the map tool comes without a cache, a session, a folder of the "
+          "arrangement and a number of frames, each refusal with its reason") {
+    const std::string scene = "--capture draws one scene without a window, so it comes without ";
+    const std::string connect = " comes with --connect, the Connect Server";
+    const std::string cache = "--capture with --map draws the proof scene of the map tool, with a map of its "
+                              "own, so it comes without --cache";
+    const std::vector<std::pair<std::vector<std::string_view>, std::string>> refused{
+        {{"--cache", "c"}, cache},
+        {{"--cache", "c", "--replay", "a.mucap"}, cache},
+        {{"--user-folder", "u"},
+         "--capture draws one scene without a window, which keeps no arrangement, so it comes without "
+         "--user-folder"},
+        {{"--frames", "3"}, scene + "--frames"},
+        {{"--connect", "127.0.0.1:44406", "--account", "test0"}, scene + "--connect"},
+        {{"--connect", "127.0.0.1:44406", "--account", "test0", "--record", "a.mucap"}, scene + "--connect"},
+        {{"--replay", "a.mucap"},
+         "--replay plays a recording without a server, so it comes without --capture"},
+        {{"--account", "test0"}, "--account" + connect},
+        {{"--server", "1"}, "--server" + connect},
+        {{"--character", "test0Dk"}, "--character" + connect},
+        {{"--world-seconds", "5"}, "--world-seconds" + connect},
+        {{"--record", "a.mucap"}, "--record" + connect},
+        {{"--server-version", "OpenMU"}, "--server-version comes with --record, the file of the recording"},
+    };
+    for (const auto& [options, reason] : refused) {
+        CAPTURE(options.front());
+        std::vector<std::string_view> arguments{"MuClient", "--capture", "a.png", "--authoring", "--map"};
+        arguments.insert(arguments.end(), options.begin(), options.end());
+        CHECK(ErrorOf(ParseClientOptions(arguments, BuildKind::Development)) == reason);
+    }
+    CHECK(ErrorOf(Parse({"--capture", "a.png", "--map"})) ==
+          "--map opens the map tool of the authoring mode, so it comes with --authoring");
+    CHECK(ErrorOf(Parse({"--authoring", "--map", "--capture"})) == "--capture needs a value");
+}
+
+TEST_CASE("[0008-CA-17] the player build refuses the capture of the map tool") {
+    CHECK(ErrorOf(Parse({"--capture", "a.png", "--authoring", "--map"}, BuildKind::Player)) ==
+          "--capture exists only in the development build");
+    CHECK(ErrorOf(Parse({"--authoring", "--map", "--capture", "a.png"}, BuildKind::Player)) ==
+          "--authoring exists only in the development build");
+    CHECK(ErrorOf(Parse({"--map", "--authoring", "--capture", "a.png"}, BuildKind::Player)) ==
+          "--map exists only in the development build");
+}

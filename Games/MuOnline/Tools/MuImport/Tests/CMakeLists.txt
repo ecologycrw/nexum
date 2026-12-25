@@ -28,9 +28,19 @@
 # numbers of its header, the warning of a content that is not the one of its extension, and the hash of each folder
 # with audio files, with the folder of the plan; and the part of the audio files in the summaries and in the written
 # report, by kind, by channels and by sample rate, with their warnings, which do not change the exit code.
+# CA-01 of slice 8: the report and the summaries with something in every part, fixed whole, and the text that the
+# messages of every area share. CA-07 of slice 8: the reading of the attributes of the maps, with the two synthetic
+# files of the knowledge center (KnowledgeCenterAttributes.hpp), with 1 and with 2 bytes for each cell, and each refusal
+# and each warning. CA-08 of slice 8: the conversion of the attributes to the cell grid of the engine, read again, and
+# their name in the cache; and the attributes in the check and the import, with the import over a cache of slice 7, the
+# second import and the import cut in the middle, and the exit code of attributes that fail. CA-09 of slice 8: the part
+# of the attributes in the summaries and in the written report, by bytes per cell, with a line for each map, with the
+# cells that the client and the server let be walked on, and their warnings.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp
+        AttributeConversionTest.cpp
+        AttributeFileTest.cpp
         AudioFileTest.cpp
         AudioFoldersTest.cpp
         BuxTest.cpp
@@ -48,6 +58,7 @@ nexum_add_tests(muimport_tests
         JpegTextureTest.cpp
         MapCipherTest.cpp
         MaterialTagReadingTest.cpp
+        MessageTextTest.cpp
         ModelConversionTest.cpp
         ModelCountsTest.cpp
         ModelFileTest.cpp
@@ -139,6 +150,15 @@ nexum_add_fuzz_target(muimport_ozt
 nexum_add_fuzz_target(muimport_ozb
     SOURCES HeightFuzzTest.cpp
     SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/Height"
+    DEPS muimport_formats muimport_tool)
+
+# CA-07 and CA-18 of slice 8: the fuzz target of the attributes of the maps reads any bytes in folders with and without
+# a control cell, and the reading keeps its promises: what it accepts, the low byte of each cell and its warnings. It
+# converts the attributes of each reading it accepts, writes them as the cell grid of the engine and reads them back.
+# Its seeds, all of them content of the Nexum's own, run here as a test on every system.
+nexum_add_fuzz_target(muimport_att
+    SOURCES AttributeFuzzTest.cpp
+    SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/Attributes"
     DEPS muimport_formats muimport_tool)
 
 # CA-07 and CA-10 of slice 7: the fuzz target of the data tables checks any bytes against each of the 31 profiles, and

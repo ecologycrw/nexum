@@ -1,0 +1,709 @@
+// The map tool with a session (CA-15 of slice 8), in the window of MuClient (App/Private/MapApp.hpp), over
+// the session that the program shares with the foundation screen (App/Private/ClientSession.hpp): the steps
+// of the frame; a server in memory whose character enters the world, goes to another map, and whose session
+// falls or ends; the live server over a transport in memory, recorded and then replayed; and the program
+// closed with the network and a reading pending. No test needs a real server. The messages come from
+// SessionMessages.hpp, with their sources.
+#include <doctest/doctest.h>
+
+#include <algorithm>
+#include <chrono>
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <memory>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <thread>
+#include <utility>
+#include <variant>
+#include <vector>
+
+#include "ClientSession.hpp"
+#include "MapApp.hpp"
+#include "Mu/App/ClientOptions.hpp"
+#include "Mu/MapTool/MapTools.hpp"
+#include "Mu/Online/NetworkTransport.hpp"
+#include "Mu/Online/OnlineClient.hpp"
+#include "Mu/Online/ServerAdapter.hpp"
+#include "Mu/Online/Transport.hpp"
+#include "Mu/Recording/Recording.hpp"
+#include "Mu/Session/Session.hpp"
+#include "Mu/Session/SessionEpoch.hpp"
+#include "Mu/World/EventQueue.hpp"
+#include "Mu/World/WorldEvent.hpp"
+#include "Mu/World/WorldView.hpp"
+#include "Nexum/Assets/CacheIndex.hpp"
+#include "Nexum/Assets/Vfs.hpp"
+#include "Nexum/Debug/Logger.hpp"
+#include "Nexum/Net/LoopbackServer.hpp"
+#include "Nexum/Platform/Application.hpp"
+#include "Nexum/Platform/FileBytes.hpp"
+#include "Nexum/Platform/Input.hpp"
+#include "Nexum/Render/WindowTarget.hpp"
+#include "Nexum/TestSupport/MemoryLogSink.hpp"
+#include "Nexum/TestSupport/OutputFolder.hpp"
+#include "Nexum/Time/MonotonicClock.hpp"
+#include "Nexum/Time/Seconds.hpp"
+#include "Nexum/Time/TickClock.hpp"
+#include "RecordingTools.hpp"
+
+#include "MapShell.hpp"
+#include "MapTestCache.hpp"
+#include "ScriptedTransport.hpp"
+#include "SessionMessages.hpp"
+#include "ViewerSetup.hpp"
+#include "ViewerShell.hpp"
+#include "WorldEvents.hpp"
+
+namespace {
+
+namespace platform = nexum::platform;
+using map_test_cache::GridFile;
+using mu::app::ClientOptions;
+using mu::app::ClientSession;
+using mu::app::MapApp;
+using mu::app::OnlineParts;
+using mu::app::RecordingTools;
+using mu::assets::AttributeGridNumbers;
+using mu::online::ServerState;
+using nexum::assets::CacheResultKind;
+using nexum::time::Seconds;
+using platform::AppStatus;
+using platform::EventKind;
+using viewer_shell::Shows;
+using world_events::kHero;
+using world_events::kMonster;
+using Lines = std::vector<std::string>;
+
+constexpr AttributeGridNumbers kFirst{.folder = 1, .grid = 1};
+constexpr AttributeGridNumbers kTenth{.folder = 10, .grid = 10};
+// More frames than any test draws.
+constexpr std::uint32_t kManyFrames = 4'000'000'000U;
+constexpr std::string_view kStaysOpen =
+    "the session is over, and the map tool stays open until somebody closes it";
+constexpr std::string_view kStoppedReplay =
+    "the replay stopped before the end of the recording, so it checked only a part of it";
+constexpr std::string_view kAccount = "tester";
+constexpr std::string_view kPassword = "pw-of-the-test";
+
+// A server in memory: each frame takes the events that the test gave since the one before, and the test sets
+// the state. It keeps the order in which the frame runs its steps.
+class ServerInMemory final : public mu::online::ServerAdapter {
+public:
+    void Start(Seconds /*now*/) override { steps.emplace_back("start"); }
+
+    void TakeEvents(Seconds /*now*/, mu::world::EventQueue& events) override {
+        steps.emplace_back("take");
+        for (const mu::world::WorldEvent& event : std::exchange(given, {})) {
+            events.Push(CurrentEpoch(), event);
+        }
+    }
+
+    void AdvanceClock(Seconds /*now*/) override { steps.emplace_back("clock"); }
+
+    void EventsApplied(const mu::world::WorldView& /*view*/, std::size_t count, Seconds /*now*/) override {
+        steps.emplace_back("applied");
+        applied += count;
+    }
+
+    [[nodiscard]] mu::session::SessionEpoch CurrentEpoch() const noexcept override {
+        return mu::session::SessionEpoch{1};
+    }
+    [[nodiscard]] mu::online::ServerStatus Status() const noexcept override {
+        return {.state = state, .reason = reason};
+    }
+    [[nodiscard]] std::string Summary(Seconds /*now*/) const override { return "a server in memory"; }
+
+    [[nodiscard]] std::size_t Count(std::string_view step) const {
+        return static_cast<std::size_t>(std::ranges::count(steps, step));
+    }
+
+    std::vector<mu::world::WorldEvent> given;
+    ServerState state = ServerState::Connecting;
+    std::string reason;
+    Lines steps;
+    std::size_t applied = 0;
+};
+
+// The file of the recording of the tests of MuClient with this name (Tests/FuzzSeeds/Recording).
+[[nodiscard]] std::string SeedOfRecording(std::string_view name) {
+    const std::filesystem::path tests =
+        std::filesystem::path(NEXUM_REFERENCE_RECORDING).parent_path().parent_path();
+    return (tests / "FuzzSeeds" / "Recording" / name).string();
+}
+
+[[nodiscard]] mu::session::SessionOptions SessionOptionsOf(const ClientOptions& options) {
+    auto session = mu::app::MakeSessionOptions(options, std::string(kPassword));
+    REQUIRE_MESSAGE(session.has_value(), (session ? "" : session.error().message));
+    return std::move(*session);
+}
+
+// The map tool in its window, over the cache of the two maps, with the session that a test gives. The folder
+// of its files has the name of the test.
+struct ToolOfTest {
+    std::filesystem::path folder;
+    nexum::test_support::MemoryLogSink sink;
+    nexum::debug::Logger log{sink};
+    gated_source::Gate gate;
+    ClientOptions options;
+    // The recording and the replay, which outlive the session.
+    std::optional<RecordingTools> recording;
+    std::unique_ptr<MapApp> app;
+
+    explicit ToolOfTest(std::string_view name)
+        : folder(nexum::test_support::FreshFolder("map_session", name)) {
+        options.userFolder = folder.string();
+    }
+
+    // Opens the tool, of whose cache the reading of `held` waits for the gate.
+    void Open(OnlineParts parts, std::string_view held = {}) {
+        auto cache = std::make_unique<nexum::assets::Vfs>();
+        std::vector<map_test_cache::CacheFile> files{
+            map_test_cache::IndexFile({{CacheResultKind::CellField, map_test_cache::PathOf(kFirst)},
+                                       {CacheResultKind::CellField, map_test_cache::PathOf(kTenth)}}),
+            GridFile(kFirst, 3, 2, {0, 1, 4, 5, 32, 127}), GridFile(kTenth, 1, 1, {0})};
+        const auto mounted =
+            cache->Mount(std::make_unique<gated_source::GatedSource>(std::move(files), held, gate), 1);
+        REQUIRE(mounted.has_value());
+        ClientSession session(std::move(parts), recording ? &*recording : nullptr, log);
+        app = map_shell::Require(MapApp::Create(options, std::move(cache), std::move(session), log));
+    }
+
+    // Opens the tool with a server in memory, and gives it.
+    ServerInMemory& OpenWithServer() {
+        OnlineParts parts;
+        auto server = std::make_unique<ServerInMemory>();
+        ServerInMemory& given = *server;
+        parts.server = std::move(server);
+        parts.client = std::make_unique<mu::online::OnlineClient>(*parts.server, log, std::nullopt);
+        Open(std::move(parts));
+        return given;
+    }
+
+    // Opens the tool with the parts that MuClient makes from the options, with the recording and the replay,
+    // over this transport.
+    void OpenAsMuClient(std::unique_ptr<mu::online::Transport> transport, std::string_view held = {}) {
+        recording.emplace(map_shell::Require(RecordingTools::Prepare(options, log)));
+        std::optional<mu::session::SessionOptions> session;
+        if (options.Online()) {
+            session = SessionOptionsOf(options);
+        }
+        Open(mu::app::MakeOnlineParts(options, std::move(session), std::move(transport), &*recording, log),
+             held);
+    }
+
+    // Frames until `done`, all of which leave the program open.
+    void FramesUntil(const std::function<bool()>& done) {
+        const nexum::time::MonotonicClock clock;
+        while (!done() && clock.Elapsed() < viewer_setup::kPatience) {
+            REQUIRE(app->Iterate() == AppStatus::Continue);
+        }
+        REQUIRE(done());
+    }
+
+    void Frames(int count) {
+        for (int frame = 0; frame < count; ++frame) {
+            REQUIRE(app->Iterate() == AppStatus::Continue);
+        }
+    }
+
+    // Frames until the program ends by itself, and its answer.
+    [[nodiscard]] AppStatus FramesUntilTheEnd() {
+        const nexum::time::MonotonicClock clock;
+        AppStatus status = AppStatus::Continue;
+        while (status == AppStatus::Continue && clock.Elapsed() < viewer_setup::kPatience) {
+            status = app->Iterate();
+        }
+        return status;
+    }
+
+    void WaitForTheMap(AttributeGridNumbers map) {
+        FramesUntil([&] {
+            const mu::maptool::AskedMap* const shown = app->Tools().ShownMap();
+            return shown != nullptr && shown->numbers == map;
+        });
+    }
+
+    // Frames until the panels show this text, which a tick after the map may bring.
+    void WaitForTheText(std::string_view text) {
+        FramesUntil([&] { return Shows(ShownText(), text); });
+    }
+
+    // Closes the program, as the system asks for it.
+    [[nodiscard]] AppStatus Close() {
+        platform::Event quit;
+        quit.kind = EventKind::QuitRequested;
+        return app->OnEvent(quit);
+    }
+
+    [[nodiscard]] std::string ShownText() {
+        return viewer_shell::TextShownBy(app->Tools().Shell(), map_shell::kTargetOfAllPanels);
+    }
+
+    [[nodiscard]] std::size_t CountOfLog(std::string_view message) const {
+        return static_cast<std::size_t>(std::ranges::count_if(
+            sink.Entries(), [message](const auto& entry) { return entry.message == message; }));
+    }
+    [[nodiscard]] bool LogHas(std::string_view message) const { return CountOfLog(message) > 0; }
+
+    // The lines of the end of the session in the log.
+    [[nodiscard]] Lines Summaries() const {
+        Lines lines;
+        for (const auto& entry : sink.Entries()) {
+            if (entry.message.starts_with("the session ends: ")) {
+                lines.push_back(entry.message);
+            }
+        }
+        return lines;
+    }
+
+    // Whether a text is in a line of the log, such as the password, which never is.
+    [[nodiscard]] bool LogMentions(std::string_view text) const {
+        return std::ranges::any_of(sink.Entries(), [text](const auto& entry) {
+            return entry.message.find(text) != std::string::npos;
+        });
+    }
+};
+
+// A drawing that shows nothing, so a frame does not wait for the screen.
+[[nodiscard]] MapApp::FrameDrawing DrawsNothing() {
+    return [](const auto& /*scene*/, const auto& /*tools*/) { return nexum::render::FrameOutcome::Shown; };
+}
+
+// The character on a map of the server, in view.
+void EnterWorld(ServerInMemory& server, std::uint16_t map) {
+    mu::world::HeroLoaded hero = world_events::Hero();
+    hero.map = map;
+    server.given = {hero, world_events::Player(kHero, "test0Dk", {145, 123}),
+                    world_events::Monster(kMonster, 14, {140, 123})};
+    server.state = ServerState::InWorld;
+}
+
+// The live server of MuClient over a transport in memory, with the recorder of --record.
+struct LiveTool {
+    ToolOfTest tool;
+    // The tool owns it.
+    test_transport::ScriptedTransport* transport = nullptr;
+
+    explicit LiveTool(std::string_view name, std::optional<std::uint32_t> worldSeconds = std::nullopt)
+        : tool(name) {
+        tool.options.worldSeconds = worldSeconds;
+        tool.options.connectServer = mu::app::ServerAddress{.host = "127.0.0.1", .port = 44406};
+        tool.options.account = std::string(kAccount);
+        tool.options.recordPath = (tool.folder / "live.mucap").string();
+        tool.options.serverVersion = "OpenMU of the test";
+        auto made = std::make_unique<test_transport::ScriptedTransport>();
+        transport = made.get();
+        tool.OpenAsMuClient(std::move(made));
+    }
+
+    // The answers of the server up to the one of the login, one for each frame.
+    void WalkToTheLogin(std::uint8_t result) {
+        using namespace session_messages;
+        transport->Connected();
+        for (const Bytes& answer : {Hello(), ServerList(), ConnectionInfo()}) {
+            Answer(answer);
+        }
+        transport->Connected();
+        Answer(GameServerEntered());
+        Answer(LoginResponse(result));
+    }
+
+    // On to the world, with the character and an NPC in view, on the map 0.
+    void WalkToTheWorld() {
+        using namespace session_messages;
+        WalkToTheLogin(1);
+        for (const Bytes& answer :
+             {CharacterList({"test0Dk"}), CharacterInformation(), HeroEntered(), NpcCameIntoView()}) {
+            Answer(answer);
+        }
+    }
+
+    void Answer(const session_messages::Bytes& message) {
+        transport->Message(message);
+        tool.Frames(1);
+    }
+
+    [[nodiscard]] mu::recording::Recording ReadRecording() const {
+        return map_shell::Require(
+            mu::recording::ReadRecording(std::filesystem::path(*tool.options.recordPath)));
+    }
+};
+
+// How long a recording is, from the entry in the world to its end.
+[[nodiscard]] Seconds LengthOf(const mu::recording::Recording& recording) {
+    std::uint64_t microseconds = 0;
+    for (auto cursor = recording.Records(); !cursor.AtEnd();) {
+        const mu::recording::Record record = cursor.Next();
+        if (const auto* const end = std::get_if<mu::recording::RecordingEnd>(&record)) {
+            microseconds = end->time;
+        }
+    }
+    return Seconds{static_cast<double>(microseconds) / 1.0e6};
+}
+
+// Whether the bytes of a file have this text.
+[[nodiscard]] bool FileHas(const std::filesystem::path& file, std::string_view text) {
+    const std::vector<std::byte> bytes =
+        map_shell::Require(platform::ReadFileBytes(file, std::size_t{1024} * 1024));
+    const auto same = [](std::byte byte, char letter) { return byte == static_cast<std::byte>(letter); };
+    return !std::ranges::search(bytes, text, same).empty();
+}
+
+} // namespace
+
+TEST_CASE(
+    "[0008-CA-15] each frame of the map tool draws the panels, takes the events of the session, runs its "
+    "clocks and applies the events only in a tick") {
+    ToolOfTest tool("steps");
+    ServerInMemory& server = tool.OpenWithServer();
+    // The server starts with the program, before the first frame.
+    CHECK(server.steps == Lines{"start"});
+    CHECK(tool.CountOfLog("the map tool opened with a session") == 1);
+    const auto asked = [&tool] { return tool.app->Tools().Opening().Asked().state; };
+    server.steps.clear();
+    EnterWorld(server, 0);
+
+    // An event for each frame, for some ticks: the frames of a fast screen are more than the ticks.
+    const Lines without{"take", "clock"};
+    const Lines with{"take", "clock", "applied"};
+    std::size_t ticks = 0;
+    const nexum::time::MonotonicClock clock;
+    while (clock.Elapsed() < Seconds{0.6} || (ticks < 2 && clock.Elapsed() < viewer_setup::kPatience)) {
+        tool.Frames(1);
+        // The network, the clocks and then the ticks of this same frame.
+        const Lines steps = std::exchange(server.steps, {});
+        const bool ticked = steps == with;
+        CHECK((ticked || steps == without));
+        ticks += ticked ? 1 : 0;
+        // The panels were drawn before the first tick with the character, so its map opens in the next frame.
+        if (ticks == 1 && ticked) {
+            CHECK(asked() == mu::maptool::AskedMapState::None);
+            tool.Frames(1);
+            CHECK(asked() != mu::maptool::AskedMapState::None);
+            server.steps.clear();
+        }
+        server.given.emplace_back(mu::world::HeroStatsChanged{});
+    }
+    REQUIRE(ticks > 1);
+    // Every tick empties the queue. Beyond the ticks of the time that passed, there are the one that the
+    // first frame owed to the start of the program and the one that was already near.
+    CHECK(static_cast<double>(ticks) <= (clock.Elapsed() / Seconds{nexum::time::kTickDuration}) + 2.0);
+}
+
+TEST_CASE("[0008-CA-15] the map tool shows the map of the character, the next one it goes to, and, when the "
+          "session falls, stays open with the reason and ends with an error") {
+    ToolOfTest tool("falls");
+    ServerInMemory& server = tool.OpenWithServer();
+    tool.Frames(1);
+    CHECK(Shows(tool.ShownText(), "Sessão: entrando no mundo..."));
+
+    EnterWorld(server, 0);
+    tool.WaitForTheMap(kFirst);
+    std::string shown = tool.ShownText();
+    CHECK(Shows(shown, "Sessão: no mundo"));
+    CHECK(Shows(shown, "test0Dk (145, 123)"));
+    CHECK(Shows(shown, "1 objeto em volta"));
+
+    // The map 9 of the server is in the folder 10.
+    EnterWorld(server, 9);
+    tool.WaitForTheMap(kTenth);
+
+    // An event that comes with the fall still reaches the world.
+    server.given = {mu::world::ObjectLeft{.id = kMonster}};
+    server.state = ServerState::Failed;
+    server.reason = "the server of the test went away";
+    tool.FramesUntil([&] { return tool.LogHas(kStaysOpen); });
+    const Lines summaries = tool.Summaries();
+    REQUIRE(summaries.size() == 1);
+    CHECK(summaries.front().ends_with(" s in the world, a server in memory, objects in view: 1"));
+
+    // The session is over: the frames go on without it, and the panels keep what it left.
+    const std::size_t steps = server.steps.size();
+    tool.Frames(5);
+    CHECK(server.steps.size() == steps);
+    CHECK(tool.app->Tools().ShownMap()->numbers == kTenth);
+    shown = tool.ShownText();
+    CHECK(Shows(shown, "Sessão: falhou: the server of the test went away"));
+    CHECK(Shows(shown, "test0Dk (145, 123)"));
+    CHECK(Shows(shown, "0 objetos em volta"));
+
+    CHECK(tool.Close() == AppStatus::Failure);
+    CHECK(tool.CountOfLog(kStaysOpen) == 1);
+    CHECK(tool.Summaries() == summaries);
+}
+
+TEST_CASE("[0008-CA-15] a server that ends without a failure leaves the map tool open, and the tool closes "
+          "with success") {
+    ToolOfTest tool("ends");
+    ServerInMemory& server = tool.OpenWithServer();
+    EnterWorld(server, 0);
+    tool.WaitForTheMap(kFirst);
+    server.state = ServerState::Ended;
+    tool.FramesUntil([&] { return tool.LogHas(kStaysOpen); });
+    tool.Frames(3);
+    CHECK(tool.CountOfLog("the server ended the session") == 1);
+    const std::string shown = tool.ShownText();
+    CHECK(Shows(shown, "Sessão: terminou"));
+    CHECK(Shows(shown, "1 objeto em volta"));
+    CHECK(tool.Close() == AppStatus::Success);
+    CHECK(tool.Summaries().size() == 1);
+}
+
+TEST_CASE("[0008-CA-15] with --frames or --world-seconds, the end of the session ends the map tool, with the "
+          "exit code of the session") {
+    ToolOfTest tool("ends_by_itself");
+    SUBCASE("a session that falls, with --frames") {
+        tool.options.frameLimit = kManyFrames;
+        ServerInMemory& server = tool.OpenWithServer();
+        tool.Frames(2);
+        server.state = ServerState::Failed;
+        CHECK(tool.FramesUntilTheEnd() == AppStatus::Failure);
+        CHECK(tool.Summaries() == Lines{"the session ends: never in the world, a server in memory"});
+    }
+    SUBCASE("a server that ends, with --frames") {
+        tool.options.frameLimit = kManyFrames;
+        ServerInMemory& server = tool.OpenWithServer();
+        EnterWorld(server, 0);
+        tool.Frames(2);
+        server.state = ServerState::Ended;
+        CHECK(tool.FramesUntilTheEnd() == AppStatus::Success);
+    }
+    SUBCASE("a session that falls, with --world-seconds") {
+        tool.options.worldSeconds = 3600;
+        ServerInMemory& server = tool.OpenWithServer();
+        tool.Frames(2);
+        server.state = ServerState::Failed;
+        CHECK(tool.FramesUntilTheEnd() == AppStatus::Failure);
+    }
+    SUBCASE("the frames of --frames, with the session still there") {
+        tool.options.frameLimit = 3;
+        static_cast<void>(tool.OpenWithServer());
+        CHECK(tool.FramesUntilTheEnd() == AppStatus::Success);
+        CHECK(tool.LogHas("drew 3 frames, as --frames asked"));
+    }
+    CHECK_FALSE(tool.LogHas(kStaysOpen));
+    CHECK(tool.Summaries().size() == 1);
+}
+
+TEST_CASE("[0008-CA-15] the map tool stays in the world as long as --world-seconds asks, records it and ends "
+          "with success") {
+    LiveTool live("world_seconds", 1);
+    ToolOfTest& tool = live.tool;
+    live.WalkToTheWorld();
+    CHECK(tool.FramesUntilTheEnd() == AppStatus::Success);
+    CHECK(tool.LogHas("stayed in the world as long as --world-seconds asked"));
+    const Lines summaries = tool.Summaries();
+    REQUIRE(summaries.size() == 1);
+    CHECK(summaries.front().ends_with(" s in the world, pings sent: 0, objects in view: 2"));
+    CHECK_FALSE(tool.LogHas(kStaysOpen));
+    tool.app.reset();
+    CHECK(tool.recording->WriteRecording(0) == 0);
+    const mu::recording::Recording recorded = live.ReadRecording();
+    CHECK(recorded.End() == mu::recording::EndReason::Closed);
+    CHECK(recorded.Messages() == 3);
+    CHECK(LengthOf(recorded) >= Seconds{1.0});
+}
+
+TEST_CASE("[0008-CA-15] the map tool writes the ticks and the times of the frames to the log every 5 "
+          "seconds, with a session and after its end") {
+    ToolOfTest tool("reports");
+    ServerInMemory& server = tool.OpenWithServer();
+    EnterWorld(server, 0);
+    // 11 seconds of frames of 40 ms, one tick each, at the times of the test. The session ends in the
+    // middle.
+    const MapApp::FrameDrawing nothing = DrawsNothing();
+    for (int frame = 1; frame <= 275; ++frame) {
+        if (frame == 200) {
+            server.state = ServerState::Ended;
+        }
+        REQUIRE(tool.app->Frame(Seconds{0.04 * frame}, Seconds{0.04}, nothing) == AppStatus::Continue);
+    }
+    CHECK(tool.LogHas(kStaysOpen));
+    Lines reports;
+    for (const auto& entry : tool.sink.Entries()) {
+        if (entry.category == "time") {
+            CHECK(entry.level == nexum::debug::LogLevel::Info);
+            reports.push_back(entry.message);
+        }
+    }
+    REQUIRE(reports.size() == 2);
+    for (const std::string& report : reports) {
+        CAPTURE(report);
+        CHECK(report.starts_with("25.0 ticks per second, 0.00 ticks dropped, "));
+        CHECK(Shows(report, " frames, mean frame 40.0 ms, worst 1% 40.0 ms, longest frame 40.0 ms, "));
+    }
+}
+
+TEST_CASE("[0008-CA-15] closing the map tool ends the session that runs, with its summary and success") {
+    ToolOfTest tool("closes");
+    ServerInMemory& server = tool.OpenWithServer();
+    EnterWorld(server, 0);
+    tool.WaitForTheMap(kFirst);
+    // A third object, which comes in a frame that took no time and so has no tick: no tick took it yet, and
+    // the end still applies it.
+    const std::size_t applied = server.applied;
+    server.given = {world_events::Monster({0x1000}, 14, {140, 124})};
+    REQUIRE(tool.app->Frame(Seconds{0.0}, Seconds{0.0}, DrawsNothing()) == AppStatus::Continue);
+    REQUIRE(server.given.empty());
+    REQUIRE(server.applied == applied);
+    platform::Event event;
+    event.window = tool.app->Window().PlatformWindow().Id();
+    SUBCASE("with Esc") {
+        event.kind = EventKind::KeyPressed;
+        event.key = platform::Key::Escape;
+    }
+    SUBCASE("with the button of the window") {
+        event.kind = EventKind::WindowCloseRequested;
+    }
+    SUBCASE("by the system") {
+        event.kind = EventKind::QuitRequested;
+    }
+    CHECK(tool.app->OnEvent(event) == AppStatus::Success);
+    const Lines summaries = tool.Summaries();
+    REQUIRE(summaries.size() == 1);
+    CHECK(summaries.front().ends_with(" s in the world, a server in memory, objects in view: 3"));
+}
+
+TEST_CASE("[0008-CA-15] a live session is recorded in the map tool, with the pieces of --record, and its "
+          "recording is replayed in it") {
+    LiveTool live("recorded");
+    ToolOfTest& tool = live.tool;
+    const nexum::time::MonotonicClock clock;
+    live.WalkToTheWorld();
+    const Seconds walked = clock.Elapsed();
+    tool.WaitForTheMap(kFirst);
+    tool.WaitForTheText("1 objeto em volta");
+    std::string shown = tool.ShownText();
+    CHECK(Shows(shown, "Sessão: no mundo"));
+    CHECK(Shows(shown, "test0Dk (145, 123)"));
+
+    // The NPC leaves right before the connection falls: the recording has it too.
+    live.Answer(session_messages::NpcLeftTheView());
+    live.transport->Closed("the server went away");
+    tool.FramesUntil([&] { return tool.LogHas(kStaysOpen); });
+    shown = tool.ShownText();
+    CHECK(Shows(shown, "Sessão: falhou: the connection to the Game Server"));
+    CHECK(Shows(shown, "closed: the server went away"));
+    // The window stays open after the session for longer than it took to get to the world, where the
+    // recording starts, and the recording does not count that time.
+    const Seconds over = clock.Elapsed();
+    std::this_thread::sleep_for(walked + std::chrono::milliseconds(200));
+    tool.Frames(2);
+    CHECK(tool.Close() == AppStatus::Failure);
+    tool.app.reset();
+    CHECK(tool.recording->WriteRecording(1) == 1);
+
+    const mu::recording::Recording recorded = live.ReadRecording();
+    CHECK(recorded.Header().server == "OpenMU of the test");
+    CHECK(recorded.End() == mu::recording::EndReason::SessionFailed);
+    CHECK(LengthOf(recorded) <= over);
+    CHECK(recorded.Messages() == 4);
+    CHECK(recorded.Ticks() >= 1);
+    CHECK(recorded.Checkpoints() >= 1);
+    // The account and the password reach neither the file nor the log (INV-18).
+    for (const std::string_view secret : {kAccount, kPassword}) {
+        CAPTURE(secret);
+        CHECK_FALSE(FileHas(*tool.options.recordPath, secret));
+        CHECK_FALSE(tool.LogMentions(secret));
+    }
+
+    // The same session without the server.
+    ToolOfTest again("replayed");
+    again.options.replayPath = tool.options.recordPath;
+    again.OpenAsMuClient(nullptr);
+    again.FramesUntil([&] { return again.LogHas(kStaysOpen); });
+    CHECK(again.LogHas("the replay reached the end of the recording, where the session failed: every tick "
+                       "and checkpoint matched"));
+    again.WaitForTheMap(kFirst);
+    shown = again.ShownText();
+    CHECK(Shows(shown, "Sessão: terminou"));
+    CHECK(Shows(shown, "0 objetos em volta"));
+    CHECK(again.Close() == AppStatus::Success);
+    const Lines summaries = again.Summaries();
+    REQUIRE(summaries.size() == 1);
+    CHECK(summaries.front().find("the replay checked 4 messages, " + std::to_string(recorded.Ticks()) +
+                                 " tick") != std::string::npos);
+}
+
+TEST_CASE("[0008-CA-15] a login that the server refuses leaves the map tool open with the reason, and never "
+          "shows the password") {
+    LiveTool live("refused");
+    ToolOfTest& tool = live.tool;
+    live.WalkToTheLogin(0);
+    tool.FramesUntil([&] { return tool.LogHas(kStaysOpen); });
+    // The panels show the reason in the frame after the one in which it came.
+    tool.Frames(1);
+    const std::string shown = tool.ShownText();
+    CHECK(Shows(shown, "Sessão: falhou: "));
+    CHECK(Shows(shown, "invalid password"));
+    CHECK_FALSE(Shows(shown, kPassword));
+    CHECK_FALSE(tool.LogMentions(kPassword));
+    CHECK(tool.Summaries() == Lines{"the session ends: never in the world, pings sent: 0"});
+    CHECK(tool.Close() == AppStatus::Failure);
+    tool.app.reset();
+    CHECK(tool.recording->WriteRecording(1) == 1);
+    const mu::recording::Recording recorded = live.ReadRecording();
+    CHECK(recorded.End() == mu::recording::EndReason::SessionFailed);
+    CHECK(recorded.Messages() == 0);
+}
+
+TEST_CASE("[0008-CA-15] a replay in the map tool that is closed before its end, or that differs from its "
+          "recording, ends with an error, as without the tool") {
+    ToolOfTest tool("replays");
+    SUBCASE("closed before its end") {
+        tool.options.replayPath = NEXUM_REFERENCE_RECORDING;
+        tool.OpenAsMuClient(nullptr);
+        tool.WaitForTheMap(kFirst);
+        CHECK(Shows(tool.ShownText(), "Sessão: no mundo"));
+        CHECK(tool.Close() == AppStatus::Failure);
+        CHECK(tool.CountOfLog(kStoppedReplay) == 1);
+        CHECK_FALSE(tool.LogHas(kStaysOpen));
+    }
+    SUBCASE("stopped by --frames") {
+        tool.options.replayPath = NEXUM_REFERENCE_RECORDING;
+        tool.options.frameLimit = 2;
+        tool.OpenAsMuClient(nullptr);
+        CHECK(tool.FramesUntilTheEnd() == AppStatus::Failure);
+        CHECK(tool.CountOfLog(kStoppedReplay) == 1);
+    }
+    SUBCASE("with a difference") {
+        tool.options.replayPath = SeedOfRecording("tick-difference.bin");
+        tool.OpenAsMuClient(nullptr);
+        tool.FramesUntil([&] { return tool.LogHas(kStaysOpen); });
+        tool.Frames(1);
+        CHECK(Shows(tool.ShownText(), "Sessão: falhou: the tick 2 at 340000 us took "));
+        CHECK(tool.Close() == AppStatus::Failure);
+        CHECK_FALSE(tool.LogHas(kStoppedReplay));
+    }
+    CHECK(tool.Summaries().size() == 1);
+}
+
+TEST_CASE("[0008-CA-15] the map tool closes with the connection and a reading of the cache pending, and "
+          "leaves neither behind") {
+    auto server = map_shell::Require(nexum::net::LoopbackServer::Start());
+    ToolOfTest tool("pending");
+    tool.options.connectServer = mu::app::ServerAddress{.host = "127.0.0.1", .port = server->Port()};
+    tool.options.account = std::string(kAccount);
+    tool.OpenAsMuClient(std::make_unique<mu::online::NetworkTransport>(), nexum::assets::kCacheIndexName);
+    REQUIRE(server->Accept(10.0).has_value());
+    // The server never answers, and the worker holds the index: the frames wait for neither (INV-06).
+    tool.FramesUntil([&] { return tool.gate.started.load(); });
+    tool.Frames(3);
+    CHECK(Shows(tool.ShownText(), "Sessão: entrando no mundo..."));
+    CHECK(tool.Close() == AppStatus::Success);
+    std::thread opener([&tool] {
+        std::this_thread::sleep_for(std::chrono::milliseconds(20));
+        tool.gate.open = true;
+    });
+    tool.app.reset();
+    opener.join();
+    CHECK(server->WaitForClientToClose(10.0));
+    CHECK(tool.Summaries() == Lines{"the session ends: never in the world, pings sent: 0"});
+    CHECK_FALSE(tool.LogMentions(kPassword));
+    CHECK(std::ranges::none_of(
+        tool.sink.Entries(), [](const auto& entry) { return entry.level == nexum::debug::LogLevel::Error; }));
+}

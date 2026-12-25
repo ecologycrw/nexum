@@ -5,11 +5,12 @@
 // profiles of the plan of slice 7: the records are the bytes 0, 1, 2... going around after 255, and each
 // stored checksum and the encrypted header of the Mix were computed before the tests by an implementation of
 // the BUX and of the checksum of its own, in Python, from the description alone (the commits of T13 and T14
-// of slice 7).
+// of slice 7). The counting bytes and the text of the warnings serve the tests of the other readings too.
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace muimport::tests {
@@ -22,6 +23,16 @@ namespace muimport::tests {
         bytes.push_back(static_cast<std::byte>(index % 256));
     }
     return bytes;
+}
+
+// The warnings of a reading or of a check, one per line, so a failure shows them.
+[[nodiscard]] inline std::string Lines(const std::vector<std::string>& warnings) {
+    std::string lines;
+    for (const std::string& warning : warnings) {
+        lines += warning;
+        lines += '\n';
+    }
+    return lines;
 }
 
 // An integer of 32 bits, the lowest byte first.

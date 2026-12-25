@@ -2,9 +2,10 @@
 
 #include <algorithm>
 #include <array>
-#include <string_view>
+#include <string>
 
 #include "MuImport/Formats/Crypto/MapCipher.hpp"
+#include "MuImport/Text/MessageText.hpp"
 #include "Nexum/Core/ByteReader.hpp"
 
 namespace muimport::formats {
@@ -20,14 +21,6 @@ constexpr std::array<std::byte, 3> kModelMark{std::byte{'B'}, std::byte{'M'}, st
 
 [[nodiscard]] bool StartsWithModelMark(std::span<const std::byte> file) noexcept {
     return file.size() >= kModelMark.size() && std::equal(kModelMark.begin(), kModelMark.end(), file.begin());
-}
-
-// The version as the knowledge center writes it: "0x0A".
-[[nodiscard]] std::string VersionText(std::uint8_t version) {
-    constexpr std::string_view kDigits = "0123456789ABCDEF";
-    const auto high = static_cast<std::size_t>(version / 16U);
-    const auto low = static_cast<std::size_t>(version % 16U);
-    return std::string("0x") + kDigits[high] + kDigits[low];
 }
 
 [[nodiscard]] ModelFile Model(std::uint8_t version, std::span<const std::byte> body) {
@@ -99,7 +92,7 @@ Result<ModelFile> OpenModelFile(std::span<const std::byte> file) {
             "the model has the version 0x0E, which exists in the original game but the Nexum does not "
             "read yet (ADR 0045)");
     default:
-        return MakeError("the model has the unknown version " + VersionText(*version) +
+        return MakeError("the model has the unknown version " + HexText(*version, 2) +
                          ": the Nexum reads only the versions 0x0A and 0x0C");
     }
 }

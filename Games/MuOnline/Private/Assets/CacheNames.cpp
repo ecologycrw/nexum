@@ -1,10 +1,14 @@
 #include "Mu/Assets/CacheNames.hpp"
 
+#include <charconv>
 #include <cstddef>
+#include <cstdint>
+#include <memory>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
+#include <system_error>
 #include <vector>
 
 #include "Nexum/Assets/CacheIndex.hpp"
@@ -20,6 +24,27 @@ constexpr std::string_view kTexturesFolder = "textures/";
 constexpr std::string_view kTextureEnding = ".ktx2";
 constexpr std::string_view kHeightsFolder = "heights/";
 constexpr std::string_view kHeightFieldEnding = ".nxheight";
+constexpr std::string_view kAttributesFolder = "attributes/world";
+constexpr std::string_view kAttributeGridStart = "/terrain";
+constexpr std::string_view kAttributeGridEnding = ".nxcells";
+
+// The decimal number right after the first `start` of the path. Nothing when the path has no `start`, or no
+// number that fits in 32 bits after it.
+[[nodiscard]] std::optional<std::uint32_t> NumberAfter(std::string_view path,
+                                                       std::string_view start) noexcept {
+    const std::size_t at = path.find(start);
+    if (at == std::string_view::npos) {
+        return std::nullopt;
+    }
+    const std::string_view rest = path.substr(at + start.size());
+    std::uint32_t number = 0;
+    // from_chars reads between two pointers and takes no sign for an unsigned number.
+    const auto read = std::from_chars(std::to_address(rest.begin()), std::to_address(rest.end()), number);
+    if (read.ec != std::errc{}) {
+        return std::nullopt;
+    }
+    return number;
+}
 
 } // namespace
 
@@ -43,6 +68,21 @@ std::string TextureCacheName(std::string_view name) {
 
 std::string HeightFieldCacheName(std::string_view name) {
     return std::string(kHeightsFolder) + SmallAsciiLetters(name) + std::string(kHeightFieldEnding);
+}
+
+std::string AttributeGridCacheName(std::uint32_t folder, std::uint32_t grid) {
+    return std::string(kAttributesFolder) + std::to_string(folder) + std::string(kAttributeGridStart) +
+           std::to_string(grid) + std::string(kAttributeGridEnding);
+}
+
+std::optional<AttributeGridNumbers> AttributeGridNumbersOf(std::string_view path) {
+    const std::optional<std::uint32_t> folder = NumberAfter(path, kAttributesFolder);
+    const std::optional<std::uint32_t> grid = NumberAfter(path, kAttributeGridStart);
+    // The numbers count only when they give the same path back: that leaves out whatever else the path has.
+    if (!folder || !grid || AttributeGridCacheName(*folder, *grid) != path) {
+        return std::nullopt;
+    }
+    return AttributeGridNumbers{.folder = *folder, .grid = *grid};
 }
 
 nexum::core::Result<std::string> ModelPathOf(std::string_view name) {

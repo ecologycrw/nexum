@@ -33,7 +33,8 @@ struct ClientOptions {
     std::optional<nexum::render::GpuBackend> gpuBackend;
     // --capture FILE: write a scene to this PNG file without opening a window, and end: the proof scene of
     // the foundation (CA-07), or, with --authoring, the proof scene of the model viewer or the model of
-    // --model (CA-18 of slice 4). Only the development build has it.
+    // --model (CA-18 of slice 4), or, with --map too, the proof scene of the map tool (CA-17 of slice 8).
+    // Only the development build has it.
     std::optional<std::string> capturePath;
 
     // The way to the world (specs/0001-rede-ate-o-mundo/spec.md). The password is typed in the terminal,
@@ -64,10 +65,18 @@ struct ClientOptions {
     // The model viewer of the authoring mode (specs/0004-visualizador/spec.md, CA-15). Only the development
     // build has them.
     // --authoring, without a value: open the model viewer in place of the foundation screen. It comes with
-    // --cache, and without a server: no --connect, --replay or --record. With --capture, it captures the
-    // model of --cache and --model, or, without them and --textures, the proof scene of the viewer.
+    // --cache, and, without --map, without a server: no --connect, --replay or --record. With --capture, it
+    // captures the model of --cache and --model, or, without them and --textures, the proof scene of the
+    // viewer.
     bool authoring = false;
-    // --cache FOLDER: the folder of the converted cache, the only one the viewer reads. It comes with
+    // --map, without a value: open the map tool in place of the model viewer, with the maps of the cache seen
+    // from above (specs/0008-mapa-em-2d/spec.md, CA-15). It comes with --authoring and --cache, and without
+    // what the viewer opens and draws (--model, --textures, --tools and --parts). It may come with a session,
+    // live or recorded: the options of the way to the world, --record, --server-version and --replay, with
+    // the same rules among them as without --authoring. With --capture, it draws the proof scene of the map
+    // tool, a map and a session of its own (CA-17), so it comes without --cache and without all of those.
+    bool map = false;
+    // --cache FOLDER: the folder of the converted cache, the only one the authoring tools read. It comes with
     // --authoring.
     std::optional<std::string> cachePath;
     // --model NAME: the model to open, by its path in the cache without the folder of the models and without
@@ -80,10 +89,10 @@ struct ClientOptions {
     // with
     // --authoring.
     std::vector<std::string> textureFolders;
-    // --user-folder FOLDER: the folder where the window of the viewer reads and writes the arrangement of its
-    // tools, in place of the user folder of the program that the system gives (nexum::platform::UserFolder),
-    // so the tests never touch the arrangement of the developer (CA-08 of slice 5). It comes with
-    // --authoring, and without --capture, which keeps nothing.
+    // --user-folder FOLDER: the folder where the window of the viewer, or of the map tool, reads and writes
+    // the arrangement of its panels, in place of the user folder of the program that the system gives
+    // (nexum::platform::UserFolder), so the tests never touch the arrangement of the developer (CA-08 of
+    // slice 5). It comes with --authoring, and without --capture, which keeps nothing.
     std::optional<std::string> userFolder;
     // --tools, without a value: the capture draws the proof scene of the viewer with the tools of the viewer
     // over it, as the window shows them (CA-15 of slice 5). It comes with --authoring and --capture, and
@@ -107,12 +116,14 @@ struct ClientOptions {
 // without --connect. --connect comes with --account, and the other options of the way to the world, --record
 // among them, come with --connect. --server-version comes with --record, and --replay without the way to the
 // world, --record and --capture. --authoring comes with --cache, but with --capture, where all three of
-// --cache, --model and --textures may be missing, or none, and without --connect, --replay and --record;
-// --cache, --model, --textures, --user-folder, --tools and --parts come with --authoring, and the names of
-// the model and of the folders of textures must make paths of the cache; --user-folder comes without
-// --capture, and --tools and --parts with --capture, without --cache, --model and --textures, and not
-// together. The player build refuses --capture, --record, --server-version, --replay, --authoring, --cache,
-// --model, --textures, --user-folder, --tools and --parts (INV-19).
+// --cache, --model and --textures may be missing, or none, and, without --map, without --connect, --replay
+// and --record; --cache, --model, --textures, --user-folder, --tools and --parts come with --authoring, and
+// the names of the model and of the folders of textures must make paths of the cache; --user-folder comes
+// without --capture, and --tools and --parts with --capture, without --cache, --model and --textures, and
+// not together. --map comes with --authoring and --cache, or with --capture and without --cache, and always
+// without --model, --textures, --tools and --parts; with it, --authoring takes a session, with the rules
+// above, which leave none to --capture. The player build refuses --capture, --record, --server-version,
+// --replay, --authoring, --map, --cache, --model, --textures, --user-folder, --tools and --parts (INV-19).
 [[nodiscard]] nexum::core::Result<ClientOptions>
 ParseClientOptions(std::span<const std::string_view> arguments, BuildKind build);
 

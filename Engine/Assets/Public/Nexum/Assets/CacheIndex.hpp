@@ -2,11 +2,11 @@
 
 // The index of the cache (cache.nxindex), version 1 (ADR 0044 and the plan of slice 3, "O índice
 // (cache.nxindex), versão 1"; the outcome "checked" and the result "height field" came with the plan of
-// slice 7, "Os valores novos do índice do cache", and do not change the layout): what each source file of an
-// import became, so the next import redoes only what changed and its report stays whole when a file is not
-// redone. An index has a single way to be written, so reading a valid file and writing it again gives the
-// same bytes. The reading checks the whole index before giving it and refuses each invalid case with the
-// exact reason (INV-12).
+// slice 7, "Os valores novos do índice do cache", and the result "cell field" with ADR 0054, without
+// changing the layout): what each source file of an import became, so the next import redoes only what
+// changed and its report stays whole when a file is not redone. An index has a single way to be written, so
+// reading a valid file and writing it again gives the same bytes. The reading checks the whole index before
+// giving it and refuses each invalid case with the exact reason (INV-12).
 //
 // The layout, all in little-endian. A short text is a byte with its size, from 0 to 255, and then the bytes;
 // a long text is 2 bytes with its size, from 0 to 4,096, and then the bytes. Both are UTF-8 without control
@@ -57,6 +57,7 @@ enum class CacheResultKind : std::uint8_t {
     Model = 1,
     Texture = 2,
     HeightField = 3,
+    CellField = 4,
 };
 
 // A number that the conversion of a source counted, for the report.

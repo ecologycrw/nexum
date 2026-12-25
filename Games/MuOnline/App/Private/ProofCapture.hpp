@@ -20,4 +20,10 @@ namespace mu::app {
 // options went through ParseClientOptions, with --capture and --authoring.
 [[nodiscard]] int RunViewerCapture(const ClientOptions& options, nexum::debug::Logger& log);
 
+// MuClient --capture FILE --authoring --map (CA-17 of slice 8): the same, with the map tool over its proof
+// scene (Mu/MapTool/MapCapture.hpp), which has a map, a session and names of its own, so no file is read: not
+// a cache, nor the data of the characters, nor the arrangement of the windows. Returns 0 when the file was
+// written, 1 otherwise, with the reason in the log.
+[[nodiscard]] int RunMapCapture(const ClientOptions& options, nexum::debug::Logger& log);
+
 } // namespace mu::app

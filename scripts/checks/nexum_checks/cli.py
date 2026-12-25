@@ -17,6 +17,7 @@ from . import (
     pr_summary,
     structure_check,
     terms_check,
+    timed_tests_check,
 )
 from .findings import Finding
 from .repository import MARKER_FILE, find_root
@@ -28,6 +29,7 @@ CHECKS: dict[str, Callable[[Path], list[Finding]]] = {
     "cpp-rules": cpp_rules_check.run,
     "cmake-scripts": cmake_scripts_check.run,
     "terms": terms_check.run,
+    "timed-tests": timed_tests_check.run,
 }
 
 

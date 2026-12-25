@@ -26,6 +26,16 @@ namespace {
     return {};
 }
 
+[[nodiscard]] core::Result<void> CheckSampling(TextureSampling sampling) {
+    switch (sampling) {
+    case TextureSampling::Smooth:
+    case TextureSampling::Sharp:
+        return {};
+    }
+    return core::MakeError("a texture must be smooth or sharp, not the unknown sampling " +
+                           std::to_string(static_cast<unsigned>(sampling)));
+}
+
 [[nodiscard]] core::Result<GpuTexturePointer> CreateTexture(SDL_GPUDevice* device, std::uint32_t width,
                                                             std::uint32_t height) {
     SDL_GPUTextureCreateInfo info{};
@@ -115,9 +125,12 @@ TextureStore& TextureStore::operator=(TextureStore&& other) noexcept = default;
 
 TextureStore::~TextureStore() = default;
 
-core::Result<TextureHandle> TextureStore::Upload(const core::Image& image) {
+core::Result<TextureHandle> TextureStore::Upload(const core::Image& image, TextureSampling sampling) {
     if (auto valid = CheckImage(image); !valid) {
         return tl::unexpected(valid.error());
+    }
+    if (auto known = CheckSampling(sampling); !known) {
+        return tl::unexpected(known.error());
     }
     if (Count() == Capacity()) {
         return core::MakeError("the texture store is full (" + std::to_string(Capacity()) + " textures)");
@@ -136,7 +149,7 @@ core::Result<TextureHandle> TextureStore::Upload(const core::Image& image) {
         return tl::unexpected(sent.error());
     }
     const TextureSize size{.width = image.Width(), .height = image.Height()};
-    return m_state->textures.Add(Texture{.gpu = std::move(*texture), .size = size});
+    return m_state->textures.Add(Texture{.gpu = std::move(*texture), .size = size, .sampling = sampling});
 }
 
 bool TextureStore::Release(TextureHandle texture) noexcept {

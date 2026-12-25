@@ -9,11 +9,13 @@
 #include <doctest/doctest.h>
 
 #include "MuImport/Formats/Crypto/MapCipher.hpp"
+#include "TableFiles.hpp"
 
 namespace {
 
 using muimport::formats::DecryptMapCipher;
 using muimport::formats::EncryptMapCipher;
+using muimport::tests::CountingBytes;
 
 [[nodiscard]] std::vector<std::byte> Make(std::initializer_list<std::uint8_t> values) {
     std::vector<std::byte> bytes;
@@ -23,17 +25,8 @@ using muimport::formats::EncryptMapCipher;
     return bytes;
 }
 
-// 0, 1, 2... as many bytes as asked, going around after 255.
-[[nodiscard]] std::vector<std::byte> Counting(std::size_t count) {
-    std::vector<std::byte> bytes;
-    for (std::size_t index = 0; index < count; ++index) {
-        bytes.push_back(static_cast<std::byte>(index % 256));
-    }
-    return bytes;
-}
-
 TEST_CASE("[0003-CA-05] the map cipher decrypts the vector of the knowledge center") {
-    std::vector<std::byte> bytes = Counting(16);
+    std::vector<std::byte> bytes = CountingBytes(16);
     DecryptMapCipher(bytes);
     CHECK(bytes == Make({0x73, 0x35, 0x12, 0xB6, 0x96, 0x5E, 0x8B, 0xDD, 0xF2, 0x61, 0x0D, 0xF3, 0xF3, 0x75,
                          0x9F, 0x62}));
@@ -47,7 +40,7 @@ TEST_CASE("[0003-CA-05] the map cipher encrypts the vector of the knowledge cent
 }
 
 TEST_CASE("[0003-CA-05] the map cipher gives back what it encrypted, past the 16 bytes of its fixed key") {
-    const std::vector<std::byte> plain = Counting(600);
+    const std::vector<std::byte> plain = CountingBytes(600);
     std::vector<std::byte> bytes = plain;
     EncryptMapCipher(bytes);
     CHECK(bytes != plain);

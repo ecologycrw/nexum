@@ -9,6 +9,7 @@ nexum_add_tests(muonline_tests
         ClientCodecTest.cpp
         ClientOptionsTest.cpp
         DialectTest.cpp
+        DirectionsTest.cpp
         ExtendedAppearanceTest.cpp
         ExtendedItemTest.cpp
         FigureLoopsTest.cpp
@@ -16,6 +17,8 @@ nexum_add_tests(muonline_tests
         FoundationSceneTest.cpp
         FrameReaderTest.cpp
         FoundationScreenTest.cpp
+        MapAttributesTest.cpp
+        MapFoldersTest.cpp
         MeshDrawingTest.cpp
         MessageQueueTest.cpp
         ModelAnimationTest.cpp
@@ -44,13 +47,41 @@ nexum_add_tests(muonline_tests
 # the cache of the tests, and the monsters, a monster model or the body of the Skeleton, with the monsters of the
 # cache of the tests; the panels Characters and Monsters, clicked as the platform would click them; with CA-08 and
 # CA-09, the states of the figures in the panels Animations and Controls; and, with CA-08, the inspectors of a figure.
+#
+# The window of the authoring tools (slice 8) belongs to MuClient, a program, which no test links: the tests compile
+# its sources, with the start of the video and of the GPU that it shares with the rest of MuClient.
 if(NEXUM_AUTHORING)
+    set(tool_window_folder "${CMAKE_CURRENT_SOURCE_DIR}/../App/Private")
+    set(tool_window_sources "${tool_window_folder}/ClientStart.cpp" "${tool_window_folder}/ToolWindow.cpp")
+    # The map tool in that window, the files that it reads, and its session, with the recording and the replay
+    # (CA-15 of slice 8).
+    set(map_app_sources "${tool_window_folder}/ClientSession.cpp" "${tool_window_folder}/MapApp.cpp"
+        "${tool_window_folder}/RecordingTools.cpp" "${tool_window_folder}/ToolFiles.cpp")
+    target_sources(muonline_tests PRIVATE CountTextTest.cpp ToolWindowTest.cpp ${tool_window_sources})
+    target_include_directories(muonline_tests PRIVATE "${tool_window_folder}")
+    # CA-13 of slice 8: the maps of a cache that the tests write, and the opening of one, read on a worker, the panels
+    # of the list and of the layers of color, and the cell that is chosen, with its inspector; CA-12: the colors of the
+    # attributes, the view of a map and the panel that shows it; and CA-14: the inspector of an object, the names of the
+    # objects, their marks on the map, the map of the session and the panel of the objects around the character, also
+    # with the reference recording. The panels are drawn by the GPU and used as the platform would use them.
+    target_sources(muonline_tests PRIVATE AroundPanelTest.cpp CellInspectorTest.cpp LayersPanelTest.cpp
+        MapChoiceTest.cpp MapLayersTest.cpp MapListTest.cpp MapMarksTest.cpp MapOpeningTest.cpp MapPanelTest.cpp
+        MapsPanelTest.cpp MapViewTest.cpp ObjectInspectorTest.cpp ObjectMarksTest.cpp ObjectNamesTest.cpp
+        SessionMapTest.cpp)
+    # CA-15 and CA-11 of slice 8: the map tool whole, without a session and with one, live, recorded and replayed, and
+    # its arrangement beside that of the viewer; and CA-17: its proof scene and the capture of it.
+    target_sources(muonline_tests PRIVATE MapCaptureTest.cpp MapSessionTest.cpp MapToolsTest.cpp ${map_app_sources})
+    target_compile_definitions(muonline_tests PRIVATE NEXUM_AUTHORING_ENABLED=1)
     target_sources(muonline_tests PRIVATE FigureOpeningTest.cpp ModelListTest.cpp ModelViewerTest.cpp
         ViewerCameraTest.cpp ViewerCaptureTest.cpp ViewerCharacterTest.cpp ViewerCharactersFileTest.cpp
         ViewerFigureInspectorsTest.cpp ViewerFigurePanelsTest.cpp ViewerFigureStatesTest.cpp
         ViewerInspectorsTest.cpp ViewerMonsterTest.cpp ViewerPanelsTest.cpp ViewerToolsTest.cpp)
     nexum_add_program(muonline_viewer_test_cache
         SOURCES ViewerCacheWriterTest.cpp
+        DEPS MuOnline Nexum::Assets Nexum::Platform)
+    # The cache with maps that the tests of MuClient --authoring --map read (App/CMakeLists.txt).
+    nexum_add_program(muonline_map_test_cache
+        SOURCES MapCacheWriterTest.cpp
         DEPS MuOnline Nexum::Assets Nexum::Platform)
 endif()
 # CA-07 of slice 2: the reference recording of the local OpenMU 0.10.1, which the replay tests read. CA-04 to
@@ -95,9 +126,16 @@ nexum_add_direct3d12_run(muonline_frame_allocation_tests)
 # 5: nor do those of MuClient with the tools of the viewer, which click the panels as the tests of the panels do
 # (ViewerShell.hpp); and CA-12 of slice 6: nor with the data of the characters, the six panels and a character or a
 # monster of the cache of the tests of the viewer (ViewerTestCache.hpp). The viewer is only in the development build.
+# INV-13, since slice 8: nor does what the window of the authoring tools does at every frame around the drawing, nor
+# the panels of the map tool; and CA-16 of slice 8: nor does the whole frame of MuClient with the map tool, with a
+# replay running in it.
 if(NEXUM_AUTHORING)
-    target_sources(muonline_frame_allocation_tests PRIVATE ViewerFrameAllocationTest.cpp)
-    target_link_libraries(muonline_frame_allocation_tests PRIVATE nexum_test_log)
+    target_sources(muonline_frame_allocation_tests PRIVATE MapAppFrameAllocationTest.cpp
+        MapPanelFrameAllocationTest.cpp ToolWindowFrameAllocationTest.cpp ViewerFrameAllocationTest.cpp
+        ${map_app_sources} ${tool_window_sources})
+    target_include_directories(muonline_frame_allocation_tests PRIVATE "${tool_window_folder}")
+    target_compile_definitions(muonline_frame_allocation_tests PRIVATE NEXUM_AUTHORING_ENABLED=1)
+    target_link_libraries(muonline_frame_allocation_tests PRIVATE nexum_test_log nexum_test_paths)
 endif()
 
 # A fuzz target for each reader of outside data: the frames, the encryption, the item, the appearance and the

@@ -44,7 +44,7 @@ static_assert(sizeof(TargetConstants) == 16);
 // The slot of the uniform buffer: b0 of the vertex stage.
 constexpr Uint32 kTargetSlot = 0;
 
-// Each texture is bound with the one sampler of the pass, and each command draws a list of triangles.
+// Each texture is bound with the sampler of its sampling, and each command draws a list of triangles.
 constexpr Uint32 kSamplersPerTexture = 1;
 constexpr std::uint32_t kCornersPerTriangle = 3;
 
@@ -144,11 +144,12 @@ constexpr std::array<SDL_GPUVertexAttribute, 3> kVertexAttributes{{
     return pipeline;
 }
 
-// The linear filter between the four nearest texels, with the texture clamped to its edges beyond 0 and 1.
-[[nodiscard]] core::Result<GpuSamplerPointer> CreateSampler(SDL_GPUDevice* device) {
+// The filter for a texture drawn smaller or larger than it is, with the texture clamped to its edges beyond 0
+// and 1.
+[[nodiscard]] core::Result<GpuSamplerPointer> CreateSampler(SDL_GPUDevice* device, SDL_GPUFilter filter) {
     SDL_GPUSamplerCreateInfo info{};
-    info.min_filter = SDL_GPU_FILTER_LINEAR;
-    info.mag_filter = SDL_GPU_FILTER_LINEAR;
+    info.min_filter = filter;
+    info.mag_filter = filter;
     info.mipmap_mode = SDL_GPU_SAMPLERMIPMAPMODE_NEAREST;
     info.address_mode_u = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
     info.address_mode_v = SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
@@ -284,9 +285,13 @@ core::Result<OverlayPass> OverlayPass::Create(SDL_GPUDevice* device, SDL_GPUText
     if (!pipeline) {
         return tl::unexpected(pipeline.error());
     }
-    auto sampler = CreateSampler(device);
-    if (!sampler) {
-        return tl::unexpected(sampler.error());
+    auto smooth = CreateSampler(device, SDL_GPU_FILTER_LINEAR);
+    if (!smooth) {
+        return tl::unexpected(smooth.error());
+    }
+    auto sharp = CreateSampler(device, SDL_GPU_FILTER_NEAREST);
+    if (!sharp) {
+        return tl::unexpected(sharp.error());
     }
     auto vertices =
         CreateGpuBuffer(device, SDL_GPU_BUFFERUSAGE_VERTEX, kVertexBytes, "vertices of the overlay");
@@ -301,15 +306,15 @@ core::Result<OverlayPass> OverlayPass::Create(SDL_GPUDevice* device, SDL_GPUText
     if (!upload) {
         return tl::unexpected(upload.error());
     }
-    return OverlayPass(device, std::move(*pipeline), std::move(*sampler),
-                       Buffers{.vertices = std::move(*vertices),
-                               .indices = std::move(*indices),
-                               .upload = std::move(*upload)});
+    return OverlayPass(
+        device, std::move(*pipeline), Samplers{.smooth = std::move(*smooth), .sharp = std::move(*sharp)},
+        Buffers{
+            .vertices = std::move(*vertices), .indices = std::move(*indices), .upload = std::move(*upload)});
 }
 
-OverlayPass::OverlayPass(SDL_GPUDevice* device, GpuGraphicsPipelinePointer pipeline,
-                         GpuSamplerPointer sampler, Buffers buffers) noexcept
-    : m_device(device), m_pipeline(std::move(pipeline)), m_sampler(std::move(sampler)),
+OverlayPass::OverlayPass(SDL_GPUDevice* device, GpuGraphicsPipelinePointer pipeline, Samplers samplers,
+                         Buffers buffers) noexcept
+    : m_device(device), m_pipeline(std::move(pipeline)), m_samplers(std::move(samplers)),
       m_buffers(std::move(buffers)) {}
 
 core::Result<PassStats> OverlayPass::Record(SDL_GPUCommandBuffer* commands, SDL_GPUTexture* target,
@@ -341,11 +346,16 @@ core::Result<PassStats> OverlayPass::Record(SDL_GPUCommandBuffer* commands, SDL_
     return drawn;
 }
 
+SDL_GPUSampler* OverlayPass::SamplerOf(TextureSampling sampling) const noexcept {
+    return sampling == TextureSampling::Sharp ? m_samplers.sharp.get() : m_samplers.smooth.get();
+}
+
 core::Result<PassStats> OverlayPass::RecordCommands(SDL_GPURenderPass* pass, TextureSize size,
                                                     const OverlayList& list,
                                                     const TextureStore& textures) const {
     PassStats stats;
-    // The texture is bound again only when it changes: the commands of a list often share one.
+    // The texture is bound again, with its sampler, only when it changes: the commands of a list often share
+    // one.
     const Texture* bound = nullptr;
     for (const OverlayCommand& command : list.Commands()) {
         const Texture* const texture = TextureStoreAccess::Find(textures, command.texture);
@@ -359,7 +369,7 @@ core::Result<PassStats> OverlayPass::RecordCommands(SDL_GPURenderPass* pass, Tex
         SDL_SetGPUScissor(pass, &*scissor);
         if (texture != bound) {
             const SDL_GPUTextureSamplerBinding binding{.texture = texture->gpu.get(),
-                                                       .sampler = m_sampler.get()};
+                                                       .sampler = SamplerOf(texture->sampling)};
             SDL_BindGPUFragmentSamplers(pass, 0, &binding, kSamplersPerTexture);
             CountTexture(stats);
             bound = texture;

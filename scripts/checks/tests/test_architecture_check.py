@@ -471,5 +471,149 @@ class OwnerTests(ArchitectureTest):
                          [f"[architecture] {path}: links a forbidden target: this code {reason}"])
 
 
+class AreaTests(TempRepositoryTest):
+    """The areas inside the kit and inside each game, declared in areas.txt (P-0037, ADR 0053).
+
+    The module of these tests, Games/OtherRpg, is not in the repository and is named nowhere in the check.
+    """
+
+    LIST = f"{OTHER_RPG}/areas.txt"
+    WORLD = f"{OTHER_RPG}/Private/World/View.cpp"
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write(f"{OTHER_RPG}/Public/OtherRpg/Identity.hpp", "")
+        self.write(f"{OTHER_RPG}/Public/OtherRpg/Packets/Packet.hpp", "")
+        self.write(f"{OTHER_RPG}/Public/OtherRpg/Session/Epoch.hpp", '#include "OtherRpg/Packets/Packet.hpp"\n')
+        self.write(self.WORLD, '#include "OtherRpg/Session/Epoch.hpp"\n')
+        self.write(self.LIST, "# The areas.\nPackets:\nSession: Packets\nWorld: Session  # only the epoch\n")
+
+    def assert_findings(self, *expected: str) -> None:
+        self.assertEqual([str(finding) for finding in architecture_check.run(self.root)],
+                         [f"[architecture] {message} (ADR 0053)" for message in expected])
+
+    def undeclared(self, line: int, header: str) -> str:
+        return (f"{self.WORLD}: line {line}: includes <{header}>: the area World does not declare the area Packets in "
+                f"{self.LIST}, line 4")
+
+    def test_a_new_module_with_areas_enters_by_its_folder(self) -> None:
+        """[0008-CA-04] A new game and a new kit, with their declared uses, need no change in the check."""
+        self.assert_findings()
+        self.write("Kit/OtherKit/Private/Paths/Path.cpp", '#include "Nexum/OtherKit/Cells/Cell.hpp"\n')
+        self.write("Kit/OtherKit/Public/Nexum/OtherKit/Cells/Cell.hpp", "")
+        self.write("Kit/OtherKit/areas.txt", "Cells:\nPaths:\n")
+        self.assert_findings("Kit/OtherKit/Private/Paths/Path.cpp: line 1: includes <Nexum/OtherKit/Cells/Cell.hpp>: "
+                             "the area Paths does not declare the area Cells in Kit/OtherKit/areas.txt, line 2")
+        self.write("Kit/OtherKit/areas.txt", "Cells:\nPaths: Cells\n")
+        self.assert_findings()
+
+    def test_an_include_of_an_undeclared_area_is_refused(self) -> None:
+        """[0008-CA-04] An area only includes the areas of its line, even when it reaches the other through them."""
+        self.write(self.WORLD, '#include "OtherRpg/Session/Epoch.hpp"\n\n#include "OtherRpg/Packets/Packet.hpp"\n')
+        self.assert_findings(self.undeclared(3, "OtherRpg/Packets/Packet.hpp"))
+
+    def test_the_public_headers_follow_the_list_too(self) -> None:
+        """[0008-CA-04] The area of a public header is its folder below the include folder of the module."""
+        path = f"{OTHER_RPG}/Public/OtherRpg/Packets/Deep/Reader.hpp"
+        self.write(path, '#include "OtherRpg/Packets/Packet.hpp"\n#include "OtherRpg/World/View.hpp"\n')
+        self.assert_findings(f"{path}: line 2: includes <OtherRpg/World/View.hpp>: the area Packets does not declare "
+                             f"the area World in {self.LIST}, line 2")
+
+    def test_other_ways_to_write_an_include_do_not_escape(self) -> None:
+        """[0008-CA-04] Brackets, spaces, the wrong case, a way around and a path from the file reach the same area."""
+        for written, header in (
+            ("#include <OtherRpg/Packets/Packet.hpp>", "OtherRpg/Packets/Packet.hpp"),
+            ('  #  include "OtherRpg/Packets/Packet.hpp"', "OtherRpg/Packets/Packet.hpp"),
+            ('#include "otherrpg/packets/Packet.hpp"', "otherrpg/packets/Packet.hpp"),
+            ('#include "OtherRpg/Session/../Packets/Packet.hpp"', "OtherRpg/Session/../Packets/Packet.hpp"),
+            ('#include "OtherRpg\\Packets\\Packet.hpp"', "OtherRpg\\Packets\\Packet.hpp"),
+            ('#include "../../Public/OtherRpg/Packets/Packet.hpp"', "../../Public/OtherRpg/Packets/Packet.hpp"),
+            # Generated in the build folder, so the file is not in the repository.
+            ('#include "OtherRpg/Packets/Generated/Login.hpp"', "OtherRpg/Packets/Generated/Login.hpp"),
+        ):
+            with self.subTest(written=written):
+                self.write(self.WORLD, f"{written}\n")
+                self.assert_findings(self.undeclared(1, header))
+
+    def test_a_private_header_beside_the_file_is_found(self) -> None:
+        """[0008-CA-04] A path from the folder of the file belongs to the area where the header is."""
+        self.write(f"{OTHER_RPG}/Private/Packets/Bytes.hpp", "")
+        self.write(f"{OTHER_RPG}/Private/World/Cells.hpp", "")
+        self.write(self.WORLD, '#include "Cells.hpp"\n#include "../Packets/Bytes.hpp"\n')
+        self.assert_findings(self.undeclared(2, "../Packets/Bytes.hpp"))
+
+    def test_comments_do_not_count_and_keep_the_lines(self) -> None:
+        """[0008-CA-04] A commented include is no use, and a comment before an include does not move its line."""
+        self.write(self.WORLD, '// #include "OtherRpg/Packets/A.hpp"\n/*\n#include "OtherRpg/Packets/B.hpp"\n*/\n'
+                               '// The folder Packets/*.hpp\n#include "OtherRpg/Packets/Packet.hpp"\n/* The end. */\n')
+        self.assert_findings(self.undeclared(6, "OtherRpg/Packets/Packet.hpp"))
+
+    def test_an_area_missing_from_the_list_is_refused(self) -> None:
+        """[0008-CA-04] A folder of Public or Private with files needs a line; an empty one is no area."""
+        (self.root / OTHER_RPG / "Private" / "Empty").mkdir()
+        for folder in ("Private/Rules", "Public/OtherRpg/Rules"):
+            with self.subTest(folder=folder):
+                file = self.write(f"{OTHER_RPG}/{folder}/Rule.hpp", '#include "OtherRpg/Packets/Packet.hpp"\n')
+                self.assert_findings(f"{self.LIST}: line 4: the list ends without the area Rules, which has files in "
+                                     f"{folder}: add a line for it")
+                file.unlink()
+
+    def test_a_declared_area_that_does_not_exist_is_refused(self) -> None:
+        """[0008-CA-04] A line without a folder, or a use of an area without a line."""
+        self.write(self.LIST, "Packets:\nSession: Packets\nWorld: Session\nRules: World\n")
+        self.assert_findings(f"{self.LIST}: line 4: the area Rules does not exist: no file in Public/OtherRpg/Rules or "
+                             "Private/Rules")
+        self.write(self.LIST, "Packets:\nSession: Packets\nWorld: Session, Rules\n")
+        self.assert_findings(f"{self.LIST}: line 3: the area World uses the area Rules, which has no line in this list")
+
+    def test_a_list_with_a_circle_is_refused(self) -> None:
+        """[0008-CA-04] Two areas, three areas, one area alone, and a circle beside areas that are not in it."""
+        for content, line, circle in (
+            ("Packets: Session\nSession: Packets\nWorld: Session\n", 1, "Packets -> Session -> Packets"),
+            ("Packets: World\nSession: Packets\nWorld: Session\n", 1, "Packets -> World -> Session -> Packets"),
+            ("Packets:\nSession: Packets, Session\nWorld: Session\n", 2, "Session -> Session"),
+            ("World: Session\nPackets: Session\nSession: Packets\n", 2, "Packets -> Session -> Packets"),
+        ):
+            with self.subTest(content=content):
+                self.write(self.LIST, content)
+                self.assert_findings(f"{self.LIST}: line {line}: the areas use each other in a circle: {circle}")
+
+    def test_a_line_that_cannot_be_read_is_refused(self) -> None:
+        """[0008-CA-04] A line in another form, or a second line of the same area, never passes in silence."""
+        good = "Packets:\nSession: Packets\nWorld: Session\n"
+        for written in ("Rules", "Rules: World,", "Rules: World Session", "rules:", ": World"):
+            with self.subTest(written=written):
+                self.write(self.LIST, f"{good}{written}\n")
+                self.assert_findings(f"{self.LIST}: line 4: write 'Area: OtherArea, OtherArea', or 'Area:' when it uses "
+                                     f"no other (in '{written}')")
+        self.write(self.LIST, f"{good}World: Packets\n")
+        self.assert_findings(f"{self.LIST}: line 4: the area World is already on line 3")
+
+    def test_a_module_with_areas_needs_the_list(self) -> None:
+        """[0008-CA-04] Without the file, two areas are refused, and one alone has nothing to keep apart."""
+        (self.root / self.LIST).unlink()
+        self.assert_findings(f"{self.LIST}: this file is missing: the module has the areas Packets, Session, World, and "
+                             "each one needs a line with the areas it uses")
+        self.write("Kit/OtherKit/Private/Cells/Cell.cpp", "")
+        self.write(self.LIST, "Packets:\nSession: Packets\nWorld: Session\n")
+        self.assert_findings()
+
+    def test_a_file_outside_the_areas_is_no_bridge_between_them(self) -> None:
+        """[0008-CA-04] Every area may include a header of the root of the module, so that header uses no area."""
+        self.write(self.WORLD, '#include "OtherRpg/Identity.hpp"\n#include "Nexum/Core/Result.hpp"\n#include <vector>\n')
+        self.assert_findings()
+        path = f"{OTHER_RPG}/Public/OtherRpg/Identity.hpp"
+        self.write(path, '#include "OtherRpg/Packets/Packet.hpp"\n')
+        self.assert_findings(f"{path}: line 1: includes <OtherRpg/Packets/Packet.hpp>: a file outside the areas must "
+                             "not use the area Packets")
+
+    def test_the_tests_the_program_and_the_tools_use_every_area(self) -> None:
+        """[0008-CA-04] Only Public and Private follow the list."""
+        for path in (f"{OTHER_RPG}/Tests/World/ViewTest.cpp", f"{OTHER_RPG}/App/Private/World/Main.cpp",
+                     f"{PACKER}/Private/World/Pack.cpp"):
+            self.write(path, '#include "OtherRpg/Packets/Packet.hpp"\n')
+        self.assert_findings()
+
+
 if __name__ == "__main__":
     unittest.main()

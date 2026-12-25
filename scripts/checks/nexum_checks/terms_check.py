@@ -9,17 +9,23 @@ A hexadecimal term, such as "0xc1", is also refused written in binary, with any 
 (P-0031). A use of the same number with another meaning goes on the list of exceptions, one line of one file each,
 with the reason. The list frees only the binary spelling, and an exception that matches nothing is refused, so the
 list never keeps an old line.
+
+A whole number of 1,000 or more in the code of the engine or of the kit, tests included, is refused when the code of
+Games/ has the same number, in decimal or in hexadecimal (P-0056). Powers of two, their neighbors and the multiples
+of 1,000 mean nothing by themselves and are left out, and so are comments and texts. A use with another meaning goes
+on the same list of exceptions, with the number in place of the term.
 """
 
 from __future__ import annotations
 
 import fnmatch
 import re
+from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 from .findings import Finding
-from .repository import is_game_tool, iter_files, relative
+from .repository import is_game_tool, iter_files, read_text, relative
 
 NAME = "terms"
 TERMS_FILE = "scripts/checks/forbidden_terms.txt"
@@ -31,6 +37,23 @@ _GAME_TOOLS = "Games/<Game>/Tools"
 _HEXADECIMAL = re.compile(r"0x[0-9a-f]+")
 # A binary number of C++ ('), Python (_) and most other languages, not the end of a longer word.
 _BINARY = re.compile(r"(?<![0-9a-z_])0b[01](?:['_]?[01])*", re.IGNORECASE)
+_NUMBER_FOLDERS = ("Engine", "Kit")
+_CODE_FILES = (".cpp", ".hpp", ".h", ".inc", ".hlsl", ".hlsli")
+_SMALLEST_NUMBER = 1000
+_ROUND_NUMBER = 1000
+# Words, texts and comments come before the numbers, so that a digit inside one of them is no number of its own.
+_CODE = re.compile(
+    r"""
+    //[^\n]* | /\*.*?\*/
+    | (?:u8|[uUL])?R"(?P<delimiter>[^()\s\\]{0,16})\(.*?\)(?P=delimiter)"
+    | (?:u8|[uUL])?"(?:\\.|[^"\\\n])*"
+    | (?:u8|[uUL])?'(?:\\.|[^'\\\n])+'
+    | [A-Za-z_]\w*
+    | (?P<number>\.?\d(?:[eEpP][+-]|'?[\w.])*)
+    """,
+    re.DOTALL | re.VERBOSE,
+)
+_WHOLE_NUMBER = re.compile(r"(?P<digits>0x[0-9a-f]+|[1-9][0-9]*)(?:u?(?:ll?|z)?|(?:ll?|z)u)", re.IGNORECASE)
 _PLACE = re.compile(r"(?P<path>[^:]+):(?P<line>[1-9][0-9]*)")
 
 
@@ -45,13 +68,16 @@ class Term:
 
 @dataclass(frozen=True)
 class TermException:
-    """The binary spelling of one hexadecimal term, freed on one line of one file."""
+    """The binary spelling of one hexadecimal term, or one number of the game, freed on one line of one file."""
 
     path: str
     line: int
     term: str
+    """The hexadecimal term, or the number in decimal, without separators."""
     reason: str
     number: int
+    """The line of the exception in its own file."""
+    is_number: bool = False
 
     @property
     def key(self) -> tuple[str, int, str]:
@@ -119,6 +145,21 @@ def load_terms(root: Path) -> tuple[list[Term], list[Finding]]:
     return terms, problems
 
 
+def _whole_number(written: str) -> int | None:
+    """The value of a decimal or hexadecimal number of C++, or None for a fraction and for other bases."""
+    match = _WHOLE_NUMBER.fullmatch(written.replace("'", ""))
+    if match is None:
+        return None
+    digits = match["digits"]
+    return int(digits, 16) if digits[:2] in ("0x", "0X") else int(digits)
+
+
+def _may_name_the_game(value: int) -> bool:
+    if value < _SMALLEST_NUMBER or value % _ROUND_NUMBER == 0:
+        return False
+    return all(near & (near - 1) for near in (value - 1, value, value + 1))
+
+
 def parse_exception(content: str, number: int, hexadecimal_terms: set[str]) -> TermException:
     parts = [part.strip() for part in content.split(";")]
     try:
@@ -126,13 +167,18 @@ def parse_exception(content: str, number: int, hexadecimal_terms: set[str]) -> T
         if place is None:
             raise TermsFileError("write 'path:line ; term ; reason'")
         term = parts[1].lower()
-        if term not in hexadecimal_terms:
+        value = None if term in hexadecimal_terms else _whole_number(term)
+        if value is not None and _may_name_the_game(value):
+            term = str(value)
+        elif value is not None and value >= _SMALLEST_NUMBER:
+            raise TermsFileError(f"the check never refuses the number '{parts[1]}'")
+        elif term not in hexadecimal_terms:
             raise TermsFileError(f"'{parts[1]}' is not a hexadecimal term of {TERMS_FILE}")
         if not parts[2]:
             raise TermsFileError("the reason is missing")
     except TermsFileError as error:
         raise TermsFileError(f"{error} (in '{content}')") from None
-    return TermException(place["path"].strip(), int(place["line"]), term, parts[2], number)
+    return TermException(place["path"].strip(), int(place["line"]), term, parts[2], number, value is not None)
 
 
 def load_exceptions(text: str, terms: list[Term]) -> tuple[list[TermException], list[Finding]]:
@@ -156,7 +202,7 @@ def load_exceptions(text: str, terms: list[Term]) -> tuple[list[TermException], 
 
 
 def _read_exceptions(root: Path, terms: list[Term]) -> tuple[list[TermException], list[Finding]]:
-    # Without the file there is no exception, and every binary spelling is refused.
+    # Without the file there is no exception, and every binary spelling and every number of the game is refused.
     file = root / EXCEPTIONS_FILE
     return load_exceptions(file.read_text(encoding="utf-8"), terms) if file.is_file() else ([], [])
 
@@ -192,6 +238,46 @@ def _binary_findings(where: str, text: str, by_value: dict[int, Term], excepted:
     return findings
 
 
+def _numbers(root: Path, folder: str) -> Iterator[tuple[str, int, int, str]]:
+    """The path, the line, the value and the spelling of each number of a folder that may name the game."""
+    for file in iter_files(root / folder, *_CODE_FILES):
+        text = read_text(file)
+        for match in _CODE.finditer(text):
+            value = _whole_number(match["number"]) if match["number"] else None
+            if value is not None and _may_name_the_game(value):
+                yield relative(root, file), _line_of(text, match.start()), value, match["number"]
+
+
+def _number_findings(root: Path, excepted: set[tuple[str, int, str]],
+                     used: set[tuple[str, int, str]]) -> list[Finding]:
+    in_the_game: dict[int, str] = {}
+    for where, line, value, _ in _numbers(root, "Games"):
+        in_the_game.setdefault(value, f"{where}:{line}")
+    findings: list[Finding] = []
+    refused: set[tuple[str, int]] = set()
+    for folder in _NUMBER_FOLDERS:
+        for where, line, value, written in _numbers(root, folder):
+            key = (where, line, str(value))
+            if value not in in_the_game or (where, value) in refused:
+                continue
+            if key in excepted:
+                used.add(key)
+                continue
+            refused.add((where, value))
+            findings.append(Finding(NAME, where, f"line {line}: the number {written} is also in the code of the game, "
+                                                 f"at {in_the_game[value]}; use a number of the engine's own, and a "
+                                                 f"use with another meaning needs an exception in {EXCEPTIONS_FILE} "
+                                                 "(INV-03, P-0056)"))
+    return findings
+
+
+def _describe_unused(exception: TermException) -> str:
+    missing = (f"no number {exception.term} that is also in the code of Games/" if exception.is_number
+               else f"no '{exception.term}' written in binary")
+    return (f"line {exception.number}: the exception matches nothing: {exception.path}:{exception.line} has "
+            f"{missing}; remove it or fix its line")
+
+
 def run(root: Path) -> list[Finding]:
     terms, findings = load_terms(root)
     exceptions, problems = _read_exceptions(root, terms)
@@ -217,10 +303,7 @@ def run(root: Path) -> list[Finding]:
         by_value = {term.value: term for term in applicable if term.value is not None}
         if by_value:
             findings += _binary_findings(where, text, by_value, excepted, used)
-    for exception in exceptions:
-        if exception.key not in used:
-            findings.append(Finding(NAME, EXCEPTIONS_FILE, f"line {exception.number}: the exception matches nothing: "
-                                                           f"{exception.path}:{exception.line} has no "
-                                                           f"'{exception.term}' written in "
-                                                           "binary; remove it or fix its line"))
+    findings += _number_findings(root, excepted, used)
+    findings += [Finding(NAME, EXCEPTIONS_FILE, _describe_unused(exception))
+                 for exception in exceptions if exception.key not in used]
     return findings

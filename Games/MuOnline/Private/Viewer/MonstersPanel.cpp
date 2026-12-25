@@ -5,8 +5,9 @@
 #include <limits>
 #include <optional>
 
+#include "Mu/CountText.hpp"
+#include "Mu/ItemMiddle.hpp"
 #include "Mu/Viewer/FigureOpening.hpp"
-#include "Mu/Viewer/ItemMiddle.hpp"
 #include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Core/Assert.hpp"
 
@@ -35,7 +36,7 @@ void MonstersPanel::Draw() {
     }
     const characters::CharactersData& data = **m_data;
     const std::size_t count = data.monsters.size();
-    ImGui::Text("%zu %s", count, count == 1 ? "monstro" : "monstros");
+    ImGui::Text("%zu %s", count, NameOfCount(count, "monstro", "monstros"));
     const std::optional<std::size_t> marked = Marked();
     if (marked) {
         ImGui::TextWrapped("Fonte: %s", data.monsters[*marked].source.c_str());

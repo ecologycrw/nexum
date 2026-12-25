@@ -4,14 +4,18 @@ Each rule lists the only folders where the construct is allowed. An empty list m
 The rules that free the tools hold in both of their folders: Tools/ and Games/<Game>/Tools/ (ADR 0043).
 Every NOLINT, NOLINTNEXTLINE and NOLINTBEGIN must name each check it turns off and have the reason in a comment
 on the line above, so that no exception to the static analysis comes in silently (P-0015).
+Outside the tests, a function with the same name and the same body in three files or more of a module is refused: the
+third copy becomes one function that the others call (P-0057).
 """
 
 from __future__ import annotations
 
 import re
+from collections import defaultdict
 from dataclasses import dataclass
 from pathlib import Path
 
+from . import cmake_language, cpp_functions
 from .findings import Finding
 from .repository import is_game_tool, iter_files, read_text, relative
 
@@ -165,6 +169,50 @@ def check_file(where: str, text: str) -> list[Finding]:
     return findings
 
 
+_PRODUCT_FOLDERS = ("Engine", "Kit", "Games", "Tools")
+_MODULE_COMMANDS = frozenset({"nexum_add_library", "nexum_add_program", "add_library", "add_executable"})
+_MOST_COPIES = 2
+# A class that only shows a member of its own is no copy: the member is another one in each class. Any other word in
+# the body makes it count again (decision of the owner in slice 8).
+_SHOWS_ITS_MEMBER = re.compile(r"\{ return m_\w+ ; \}")
+
+
+def _modules(root: Path) -> list[str]:
+    """The folders whose CMakeLists.txt declares a library or a program, the deepest first."""
+    folders = [
+        relative(root, file.parent)
+        for folder in _PRODUCT_FOLDERS
+        for file in iter_files(root / folder, "CMakeLists.txt")
+        if any(command.name in _MODULE_COMMANDS for command in cmake_language.commands(read_text(file)))
+    ]
+    return sorted(folders, key=len, reverse=True)
+
+
+def _is_test(where: str) -> bool:
+    return "Tests" in where.split("/")
+
+
+def _repeated_function_findings(root: Path) -> list[Finding]:
+    modules = _modules(root)
+    copies: defaultdict[tuple[str, str, str], dict[str, int]] = defaultdict(dict)
+    for folder in _PRODUCT_FOLDERS:
+        for file in iter_files(root / folder, ".cpp", ".hpp", ".h"):
+            where = relative(root, file)
+            module = next((module for module in modules if where.startswith(f"{module}/")), None)
+            if module is None or _is_test(where):
+                continue
+            for function in cpp_functions.functions(read_text(file)):
+                if not _SHOWS_ITS_MEMBER.fullmatch(function.body):
+                    copies[module, function.name, function.body].setdefault(where, function.line)
+    return [
+        Finding(NAME, module, f"the function '{name}' has the same body in {len(files)} files: "
+                + ", ".join(f"{where}:{line}" for where, line in files.items())
+                + "; keep one function that the others call (docs/CONVENTIONS.md, P-0057)")
+        for (module, name, _), files in copies.items()
+        if len(files) > _MOST_COPIES
+    ]
+
+
 def run(root: Path) -> list[Finding]:
     findings: list[Finding] = []
     for folder in _SCANNED_FOLDERS:
@@ -172,4 +220,4 @@ def run(root: Path) -> list[Finding]:
             where = relative(root, file)
             if not where.startswith(_EXEMPT_FOLDER):
                 findings.extend(check_file(where, read_text(file)))
-    return findings
+    return findings + _repeated_function_findings(root)

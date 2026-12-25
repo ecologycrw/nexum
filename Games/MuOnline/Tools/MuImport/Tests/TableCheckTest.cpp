@@ -19,6 +19,7 @@
 
 #include "MuImport/Formats/Table/TableCheck.hpp"
 #include "MuImport/Formats/Table/TableProfile.hpp"
+#include "TableFiles.hpp"
 
 namespace {
 
@@ -27,16 +28,8 @@ using muimport::formats::CheckTable;
 using muimport::formats::TableCheck;
 using muimport::formats::TableProfile;
 using muimport::formats::TableProfileName;
-
-// 0, 1, 2... as many bytes as asked, going around after 255.
-[[nodiscard]] Bytes Counting(std::size_t count) {
-    Bytes bytes;
-    bytes.reserve(count);
-    for (std::size_t index = 0; index < count; ++index) {
-        bytes.push_back(static_cast<std::byte>(index % 256));
-    }
-    return bytes;
-}
+using muimport::tests::CountingBytes;
+using muimport::tests::Lines;
 
 // The 4 bytes of a stored checksum, the lowest first.
 void AppendChecksum(Bytes& bytes, std::uint32_t checksum) {
@@ -50,9 +43,9 @@ void AppendChecksum(Bytes& bytes, std::uint32_t checksum) {
 // last ones, which keep it.
 [[nodiscard]] Bytes TableFile(std::size_t size, std::optional<std::uint32_t> checksum) {
     if (!checksum) {
-        return Counting(size);
+        return CountingBytes(size);
     }
-    Bytes bytes = Counting(size - 4);
+    Bytes bytes = CountingBytes(size - 4);
     AppendChecksum(bytes, *checksum);
     return bytes;
 }
@@ -105,16 +98,6 @@ constexpr std::array<ProfileFile, 24> kProfileFiles{{
     {TableProfile::ItemLevelTooltip, 13'060, 0xAFDE1AA7U, std::nullopt},
 }};
 
-// The warnings of a check, one per line, so a failure shows them.
-[[nodiscard]] std::string Lines(const std::vector<std::string>& warnings) {
-    std::string lines;
-    for (const std::string& warning : warnings) {
-        lines += warning;
-        lines += '\n';
-    }
-    return lines;
-}
-
 [[nodiscard]] std::string WarningsOf(const Bytes& file, TableProfile profile) {
     return Lines(CheckTable(file, profile).warnings);
 }
@@ -135,18 +118,18 @@ TEST_CASE(
 
 TEST_CASE("[0007-CA-07] a file of another size than its profile gives a warning with both sizes") {
     for (const std::size_t size : {std::size_t{7'167}, std::size_t{7'169}}) {
-        const TableCheck check = CheckTable(Counting(size), TableProfile::Gate);
+        const TableCheck check = CheckTable(CountingBytes(size), TableProfile::Gate);
         CHECK(Lines(check.warnings) ==
               "the file has " + std::to_string(size) + " bytes, and the profile Gate has 7168\n");
         CHECK(check.size == size);
     }
     CHECK(WarningsOf({}, TableProfile::Credit) == "the file has 0 bytes, and the profile credit has 13200\n");
-    CHECK(WarningsOf(Counting(1), TableProfile::Dialog) ==
+    CHECK(WarningsOf(CountingBytes(1), TableProfile::Dialog) ==
           "the file has 1 byte, and the profile Dialog has 204800\n");
 }
 
 TEST_CASE("[0007-CA-07] after a size that is not the one of its profile, the checksum is not checked") {
-    const TableCheck shorter = CheckTable(Counting(20'003), TableProfile::Filter);
+    const TableCheck shorter = CheckTable(CountingBytes(20'003), TableProfile::Filter);
     CHECK(Lines(shorter.warnings) == "the file has 20003 bytes, and the profile Filter has 20004, so its "
                                      "checksum is not checked\n");
     CHECK_FALSE(shorter.storedChecksum.has_value());
@@ -167,21 +150,21 @@ TEST_CASE("[0007-CA-07] after a size that is not the one of its profile, the che
 }
 
 TEST_CASE("[0007-CA-07] a Skill or an Item of another size gives both sizes of its records") {
-    const TableCheck skill = CheckTable(Counting(57'205), TableProfile::Skill);
+    const TableCheck skill = CheckTable(CountingBytes(57'205), TableProfile::Skill);
     CHECK(Lines(skill.warnings) ==
           "the file has 57205 bytes, and the profile Skill has 57204 (records of 88 "
           "bytes) or 70204 (records of 108 bytes), so its checksum is not checked\n");
     CHECK_FALSE(skill.recordSize.has_value());
     CHECK_FALSE(skill.storedChecksum.has_value());
 
-    CHECK(WarningsOf(Counting(688'128), TableProfile::Item) ==
+    CHECK(WarningsOf(CountingBytes(688'128), TableProfile::Item) ==
           "the file has 688128 bytes, and the profile Item has 688132 (records of 84 bytes) or 851972 "
           "(records of 104 bytes), so its checksum is not checked\n");
 }
 
 TEST_CASE("[0007-CA-07] a stored checksum that is not the computed one gives a warning with both") {
     // The checksum of the file, plus 1.
-    Bytes file = Counting(10'000);
+    Bytes file = CountingBytes(10'000);
     AppendChecksum(file, 0xFBD1B12BU);
     const TableCheck check = CheckTable(file, TableProfile::FilterName);
     CHECK(Lines(check.warnings) ==
@@ -204,7 +187,7 @@ TEST_CASE("[0007-CA-07] a byte changed before the stored checksum gives a warnin
 
 TEST_CASE("[0007-CA-07] the stored checksum is read with its lowest byte first") {
     // The checksum of the Skill of records of 88 bytes, the highest byte first.
-    Bytes file = Counting(57'200);
+    Bytes file = CountingBytes(57'200);
     AppendChecksum(file, 0xC6C55D1AU);
     CHECK(WarningsOf(file, TableProfile::Skill) ==
           "the checksum stored in the 4 last bytes is 0xC6C55D1A, and the one computed with the key "
@@ -212,7 +195,7 @@ TEST_CASE("[0007-CA-07] the stored checksum is read with its lowest byte first")
 }
 
 TEST_CASE("[0007-CA-07] a checksum of the Filter that differs says where its key comes from") {
-    Bytes file = Counting(20'000);
+    Bytes file = CountingBytes(20'000);
     AppendChecksum(file, 0);
     CHECK(WarningsOf(file, TableProfile::Filter) ==
           "the checksum stored in the 4 last bytes is 0x00000000, and the one computed with the key "

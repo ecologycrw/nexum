@@ -11,6 +11,10 @@
 // the report, also of a kept table (CA-08). And the audio files (CA-09): each one checked in the index, with
 // nothing written for it in the cache, kept by a second import and identified again when it changed, and the
 // hash of each folder with audio files the same from kept entries as from files read again.
+// Since slice 8, the attributes of the maps (CA-08 of slice 8): each grid written in the cache, the only new
+// results over a cache of slice 7, kept by a second import, also with the entry of an importer of before the
+// counts of walking, and converted again when an import cut in the middle left another one of the same size,
+// or before its index was written.
 #include <algorithm>
 #include <array>
 #include <chrono>
@@ -27,6 +31,7 @@
 
 #include "AudioFiles.hpp"
 #include "InstallationFolder.hpp"
+#include "KnowledgeCenterAttributes.hpp"
 #include "KnowledgeCenterHeights.hpp"
 #include "KnowledgeCenterTexture.hpp"
 #include "MuImport/App/AudioFolders.hpp"
@@ -40,6 +45,7 @@
 #include "MuImport/Formats/Texture/TextureFile.hpp"
 #include "MuImport/Output/CacheFolder.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
+#include "Nexum/Assets/CellField.hpp"
 #include "Nexum/Assets/HeightField.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Texture.hpp"
@@ -968,6 +974,288 @@ TEST_CASE(
     CHECK(second.check.audioFolders[1].hash.has_value());
     CHECK(HashText(second.check.audioFolders[1]) !=
           "b7430f6b5efd3dc49be40deeb7fcc7001a0a96475667d61d3f60ffd5afca53be");
+}
+
+// The attributes of one map of the scene of the attributes: the file, its grid in the cache, the number of
+// its folder and the bytes of each cell, and the position of its entry.
+struct MapAttributes {
+    std::string_view source;
+    std::string_view result;
+    std::uint32_t folder;
+    std::uint64_t bytesPerCell;
+    std::size_t at;
+};
+
+// In the order of the listing, between the heights of the maps. The last one is a grid of a state of its map.
+constexpr std::array<MapAttributes, 3> kMapAttributes{{
+    {.source = "World1/EncTerrain1.att",
+     .result = "attributes/world1/terrain1.nxcells",
+     .folder = 1,
+     .bytesPerCell = 1,
+     .at = 4},
+    {.source = "World2/EncTerrain2.att",
+     .result = "attributes/world2/terrain2.nxcells",
+     .folder = 2,
+     .bytesPerCell = 2,
+     .at = 6},
+    {.source = "World31/EncTerrain311.att",
+     .result = "attributes/world31/terrain311.nxcells",
+     .folder = 31,
+     .bytesPerCell = 2,
+     .at = 7},
+}};
+
+// The positions, among the entries of the scene of the attributes, of the files that slice 7 opened too: the
+// four files of the scene and the heights of the three maps.
+[[nodiscard]] std::vector<std::size_t> PositionsOfSlice7() {
+    return {0, 1, 2, 3, 5, 8, 9};
+}
+
+// Adds the attributes of three maps to the scene of the heights, with the synthetic files of the knowledge
+// center, all of the map 1, so the reading of the other folders gives its warnings; and two .att that are not
+// opened.
+void AddAttributes(const Scene& scene) {
+    using muimport::tests::EncryptedAttributes;
+    using muimport::tests::PlainVectorAttributes;
+    for (const MapAttributes& attributes : kMapAttributes) {
+        WriteInstallationFile(scene.data, attributes.source,
+                              EncryptedAttributes(PlainVectorAttributes(attributes.bytesPerCell)));
+    }
+    WriteInstallationFile(scene.data, "World1/EncTerrain1_SERVER.att", Bytes{std::byte{1}});
+    WriteInstallationFile(scene.data, "World1/Terrain.att", Bytes{std::byte{1}});
+}
+
+// The conversion of the attributes of a map, as the importer converts them.
+[[nodiscard]] muimport::convert::ConvertedFile ConvertedMap(const MapAttributes& attributes,
+                                                            const Bytes& file) {
+    return muimport::convert::ConvertAttributeFile(file, attributes.folder, nexum::core::Sha256Of(file));
+}
+
+// The grid of each map in the cache and its entry, as the conversion of its file gives them.
+void CheckGrids(const Scene& scene, const std::vector<nexum::assets::CacheEntry>& entries) {
+    REQUIRE(entries.size() == 10);
+    for (const MapAttributes& attributes : kMapAttributes) {
+        CAPTURE(attributes.source);
+        const Bytes file = FileContent(scene.data / muimport::tests::Utf8Path(attributes.source));
+        const Bytes grid = FileContent(CachePath(scene, attributes.result));
+        const muimport::convert::ConvertedFile converted = ConvertedMap(attributes, file);
+        CHECK(SameBytes(grid, converted.result));
+        const auto origin = nexum::assets::ParseCellFieldOrigin(grid);
+        REQUIRE(origin.has_value());
+        CHECK(origin->conversionVersion == muimport::convert::kConversionVersion);
+        CHECK(origin->source == nexum::core::Sha256Of(file));
+
+        const nexum::assets::CacheEntry& entry = entries[attributes.at];
+        CHECK(entry.source == attributes.source);
+        CHECK(entry.outcome == nexum::assets::CacheOutcome::Converted);
+        CHECK(entry.resultKind == nexum::assets::CacheResultKind::CellField);
+        CHECK(entry.result == attributes.result);
+        CHECK(entry.resultSize == grid.size());
+        CHECK(entry.counts == std::vector<nexum::assets::CacheCount>{
+                                  {.name = "bytes per cell", .value = attributes.bytesPerCell},
+                                  {.name = "client walks", .value = muimport::tests::kVectorWalks},
+                                  {.name = "server walks", .value = muimport::tests::kVectorWalks}});
+        CHECK(entry.messages == converted.messages);
+    }
+    // The file of the map 1 has the warnings of the reading only in the folders of the other maps: the number
+    // of the map, and the control cell of the folder 2.
+    CHECK(entries[kMapAttributes[0].at].messages.empty());
+    CHECK(entries[kMapAttributes[1].at].messages.size() == 2);
+    CHECK(entries[kMapAttributes[2].at].messages.size() == 1);
+}
+
+// The entries at `positions`.
+[[nodiscard]] std::vector<nexum::assets::CacheEntry>
+EntriesAt(const std::vector<nexum::assets::CacheEntry>& entries, const std::vector<std::size_t>& positions) {
+    std::vector<nexum::assets::CacheEntry> chosen;
+    for (const std::size_t at : positions) {
+        REQUIRE(at < entries.size());
+        chosen.push_back(entries[at]);
+    }
+    return chosen;
+}
+
+// Every result of slice 7 is as it was in `before`, a snapshot of the cache: none was written again.
+void CheckNotWrittenAgain(const Scene& scene, const std::vector<FolderEntry>& before) {
+    const auto after = FolderSnapshot(scene.cache);
+    for (const std::string_view result : HeightSceneResults()) {
+        CAPTURE(result);
+        CHECK(EntryOf(after, result) == EntryOf(before, result));
+    }
+}
+
+TEST_CASE(
+    "[0008-CA-08] the import writes the grid of the attributes of each map in the cache, with the entry "
+    "that the check finds") {
+    const Scene scene = MakeHeightScene("import_attributes");
+    AddAttributes(scene);
+    const auto before = FolderSnapshot(scene.data);
+    const auto listing = ListInstallation(scene.data);
+    REQUIRE(listing.has_value());
+    const auto check = muimport::app::CheckInstallation(scene.data, *listing);
+    REQUIRE(check.has_value());
+
+    const InstallationImport imported = Imported(scene);
+    CHECK(FolderSnapshot(scene.data) == before);
+    CHECK(imported.check.entries == check->entries);
+    CHECK(imported.check.notOpened == check->notOpened);
+    CHECK(imported.check.notOpened ==
+          std::map<std::string, std::uint64_t>{{"att", 2}, {"ozb", 1}, {"txt", 1}});
+    CHECK(imported.check.cacheSize == check->cacheSize);
+    CHECK(IndexOf(scene) ==
+          CacheIndex{.conversionVersion = muimport::convert::kConversionVersion, .entries = check->entries});
+    CheckGrids(scene, imported.check.entries);
+
+    // The size of the cache is the one of its files.
+    std::uint64_t size = 0;
+    for (const FolderEntry& entry : FolderSnapshot(scene.cache)) {
+        size += entry.size;
+    }
+    CHECK(imported.check.cacheSize == size);
+}
+
+TEST_CASE("[0008-CA-08] the import over a cache of slice 7 converts only the attributes of the maps, and "
+          "keeps the rest") {
+    // Slice 7 did not open the .att, so its index has no entry of them: it is the index of the same
+    // installation without them, with the same version of the format and of the conversion.
+    const Scene scene = MakeHeightScene("import_attributes_over_slice_7");
+    const InstallationImport first = Imported(scene);
+    CHECK(IndexOf(scene).conversionVersion == 2);
+    CHECK(std::ranges::none_of(IndexOf(scene).entries, [](const nexum::assets::CacheEntry& entry) {
+        return entry.resultKind == nexum::assets::CacheResultKind::CellField;
+    }));
+    AddAttributes(scene);
+    AgeCache(scene);
+    const auto before = FolderSnapshot(scene.cache);
+
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept == PositionsOfSlice7());
+    CHECK(second.removed.empty());
+    CHECK(IndexOf(scene).conversionVersion == 2);
+    CHECK(IndexOf(scene).entries == second.check.entries);
+    CheckGrids(scene, second.check.entries);
+    CHECK(EntriesAt(second.check.entries, PositionsOfSlice7()) == first.check.entries);
+    CheckNotWrittenAgain(scene, before);
+}
+
+TEST_CASE("[0008-CA-08] a second import keeps the attributes of every map, and writes no grid again") {
+    const Scene scene = MakeHeightScene("import_attributes_again");
+    AddAttributes(scene);
+    const InstallationImport first = Imported(scene);
+    const Bytes index = IndexBytes(scene);
+    AgeCache(scene);
+    const auto before = FolderSnapshot(scene.cache);
+
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept == std::vector<std::size_t>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9});
+    CHECK(second.removed.empty());
+    CHECK(second.check.entries == first.check.entries);
+    CHECK(second.check.cacheSize == first.check.cacheSize);
+    CHECK(SameBytes(IndexBytes(scene), index));
+    const auto after = FolderSnapshot(scene.cache);
+    for (const MapAttributes& attributes : kMapAttributes) {
+        CAPTURE(attributes.result);
+        CHECK(EntryOf(after, attributes.result) == EntryOf(before, attributes.result));
+    }
+    CheckNotWrittenAgain(scene, before);
+    CheckGrids(scene, second.check.entries);
+}
+
+TEST_CASE("[0008-CA-08] attributes that the index keeps without the counts of walking are kept as they are, "
+          "without converting them again") {
+    // What an importer of before these counts left: the same grids, of the same conversion version, and
+    // entries with only the bytes per cell.
+    const Scene scene = MakeHeightScene("import_attributes_without_walks");
+    AddAttributes(scene);
+    static_cast<void>(Imported(scene));
+    CacheIndex index = IndexOf(scene);
+    for (const MapAttributes& attributes : kMapAttributes) {
+        REQUIRE(index.entries[attributes.at].counts.size() == 3);
+        index.entries[attributes.at].counts.resize(1);
+    }
+    WriteIndex(scene, index);
+    AgeCache(scene);
+    const auto before = FolderSnapshot(scene.cache);
+
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept == std::vector<std::size_t>{0, 1, 2, 3, 4, 5, 6, 7, 8, 9});
+    CHECK(second.check.entries == index.entries);
+    CHECK(IndexOf(scene).entries == index.entries);
+    const auto after = FolderSnapshot(scene.cache);
+    for (const MapAttributes& attributes : kMapAttributes) {
+        CAPTURE(attributes.result);
+        CHECK(second.check.entries[attributes.at].counts ==
+              std::vector<nexum::assets::CacheCount>{
+                  {.name = "bytes per cell", .value = attributes.bytesPerCell}});
+        CHECK(EntryOf(after, attributes.result) == EntryOf(before, attributes.result));
+    }
+}
+
+TEST_CASE("[0008-CA-08] a cell grid of the same size that came from another source or another conversion "
+          "version is converted again") {
+    // What an import cut in the middle leaves: a grid written again, with the same size, and the previous
+    // index, which says the grid came from the attributes as they are now.
+    const Scene scene = MakeHeightScene("import_attributes_over_another");
+    AddAttributes(scene);
+    const InstallationImport first = Imported(scene);
+    const MapAttributes& attributes = kMapAttributes[0];
+    const fs::path place = CachePath(scene, attributes.result);
+    const Bytes grid = FileContent(place);
+    auto parsed = nexum::assets::ParseCellField(grid);
+    REQUIRE(parsed.has_value());
+
+    // Writes `other`, of the same size as the grid and with other bytes, in its place.
+    const auto writeOver = [&place, &grid](const Bytes& other) {
+        REQUIRE(other.size() == grid.size());
+        REQUIRE_FALSE(SameBytes(other, grid));
+        REQUIRE(nexum::platform::WriteFileBytes(place, other));
+    };
+
+    SUBCASE("a grid from another source of the same size") {
+        // The import of attributes that changed was cut before its index, and the file went back.
+        Bytes changed = muimport::tests::PlainVectorAttributes(1);
+        changed[2'000] = std::byte{4};
+        writeOver(ConvertedMap(attributes, muimport::tests::EncryptedAttributes(changed)).result);
+    }
+    SUBCASE("a grid of another conversion version") {
+        // The import of a newer importer was cut before its index, and the older one runs again.
+        parsed->conversionVersion = muimport::convert::kConversionVersion + 1;
+        writeOver(nexum::assets::WriteCellField(*parsed).value());
+    }
+    SUBCASE("a result that is not a grid of the engine") {
+        writeOver(Bytes(grid.size(), std::byte{'X'}));
+    }
+
+    const InstallationImport second = Imported(scene);
+    CHECK(second.kept == std::vector<std::size_t>{0, 1, 2, 3, 5, 6, 7, 8, 9});
+    CHECK(SameBytes(FileContent(place), grid));
+    CHECK(second.check.entries == first.check.entries);
+}
+
+TEST_CASE("[0008-CA-08] an import cut between two grids leaves the previous index whole, and the next one "
+          "converts what is missing") {
+    const Scene scene = MakeHeightScene("import_attributes_cut");
+    static_cast<void>(Imported(scene));
+    const Bytes index = IndexBytes(scene);
+    AddAttributes(scene);
+    AgeCache(scene);
+    const auto before = FolderSnapshot(scene.cache);
+
+    // A folder in the place of the second grid stops the import there.
+    const fs::path obstacle = CachePath(scene, kMapAttributes[1].result);
+    fs::create_directories(obstacle);
+    CHECK(Refusal(scene) == "the result attributes/world2/terrain2.nxcells is a folder, and the importer "
+                            "removes only files");
+    CHECK(fs::exists(CachePath(scene, kMapAttributes[0].result)));
+    CHECK_FALSE(fs::exists(CachePath(scene, kMapAttributes[2].result)));
+    CHECK(SameBytes(IndexBytes(scene), index));
+
+    fs::remove(obstacle);
+    const InstallationImport next = Imported(scene);
+    CHECK(next.kept == PositionsOfSlice7());
+    CHECK(IndexOf(scene).entries == next.check.entries);
+    CheckGrids(scene, next.check.entries);
+    CheckNotWrittenAgain(scene, before);
 }
 
 } // namespace

@@ -21,6 +21,7 @@
 #include "KnowledgeCenterHeights.hpp"
 #include "MuImport/Formats/Height/HeightFile.hpp"
 #include "Nexum/Core/Sha256.hpp"
+#include "TableFiles.hpp"
 
 namespace {
 
@@ -37,6 +38,7 @@ using muimport::tests::kEightBitSize;
 using muimport::tests::kEightBitStart;
 using muimport::tests::kTwentyFourBitSize;
 using muimport::tests::kTwentyFourBitStart;
+using muimport::tests::Lines;
 using muimport::tests::PrefixedFile;
 using muimport::tests::TwentyFourBitVectorFile;
 using muimport::tests::TwentyFourBitVectorValue;
@@ -76,16 +78,6 @@ using muimport::tests::TwentyFourBitVectorValue;
     const auto read = ReadHeightFile(file, mode);
     REQUIRE_FALSE(read.has_value());
     return read.error().message;
-}
-
-// The warnings of a reading, one per line, so a failure shows them.
-[[nodiscard]] std::string Lines(const std::vector<std::string>& warnings) {
-    std::string lines;
-    for (const std::string& warning : warnings) {
-        lines += warning;
-        lines += '\n';
-    }
-    return lines;
 }
 
 [[nodiscard]] std::string Expected(std::initializer_list<std::string_view> warnings) {

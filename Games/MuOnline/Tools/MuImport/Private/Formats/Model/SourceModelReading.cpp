@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "MuImport/Formats/Model/SourceModel.hpp"
+#include "MuImport/Text/MessageText.hpp"
 #include "Nexum/Core/ByteReader.hpp"
 #include "SourceModelChecks.hpp"
 
@@ -648,7 +649,7 @@ void CheckKeyNumbers(std::span<Vec3> keys, const KeyPlace& place, KeyWarnings& w
     // In the real models only the 65 files of one folder have them, from 4 to 16 bytes.
     model.trailingBytes = reader.Remaining();
     if (model.trailingBytes > 0) {
-        model.warnings.push_back("the body has " + Counted(model.trailingBytes, "byte", "bytes") +
+        model.warnings.push_back("the body has " + BytesText(model.trailingBytes) +
                                  " after the last bone, from byte " + std::to_string(reader.Offset()));
     }
     return model;

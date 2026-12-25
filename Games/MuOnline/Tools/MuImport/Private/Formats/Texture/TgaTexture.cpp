@@ -9,7 +9,9 @@
 #include <string_view>
 #include <utility>
 
+#include "../ByteAt.hpp"
 #include "MuImport/Formats/Texture/TextureFile.hpp"
+#include "MuImport/Text/MessageText.hpp"
 #include "Nexum/Core/ByteReader.hpp"
 #include "Nexum/Core/Rgba8.hpp"
 #include "TextureRules.hpp"
@@ -44,11 +46,6 @@ constexpr std::uint8_t kTopToBottomBit = 0x20;
 // The border around the image of the file: black and transparent ("Aumentar até potência de 2").
 constexpr Rgba8 kTransparentBorder{.r = 0, .g = 0, .b = 0, .a = 0};
 
-// The byte at `offset`, which the caller has checked to be in the bytes.
-[[nodiscard]] std::uint8_t ByteAt(std::span<const std::byte> bytes, std::size_t offset) noexcept {
-    return std::to_integer<std::uint8_t>(bytes[offset]);
-}
-
 [[nodiscard]] std::uint16_t Uint16At(std::span<const std::byte> bytes, std::size_t offset) noexcept {
     return static_cast<std::uint16_t>(ByteAt(bytes, offset) | (ByteAt(bytes, offset + 1) << 8U));
 }
@@ -78,8 +75,7 @@ constexpr Rgba8 kTransparentBorder{.r = 0, .g = 0, .b = 0, .a = 0};
 [[nodiscard]] TextureResult<void> CheckIgnoredFields(std::span<const std::byte> file) {
     const std::uint8_t identificationSize = ByteAt(file, kIdentificationSizeAt);
     if (identificationSize != 0) {
-        return Refused("the TGA has an identification of " + std::to_string(identificationSize) +
-                       (identificationSize == 1 ? " byte" : " bytes") +
+        return Refused("the TGA has an identification of " + BytesText(identificationSize) +
                        ", which the files of the original game do not have");
     }
     const std::uint8_t paletteType = ByteAt(file, kPaletteTypeAt);

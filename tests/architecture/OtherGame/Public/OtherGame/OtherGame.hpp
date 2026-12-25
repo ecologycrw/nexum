@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <string>
 
+#include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 #include "Nexum/Time/Seconds.hpp"
 #include "Nexum/Time/TickClock.hpp"
 
@@ -10,6 +11,13 @@ namespace other_game {
 
 // A game written by another developer: it only knows the public interfaces of the engine and of the kit.
 [[nodiscard]] std::string DescribeFoundation();
+
+// What the value of a cell means in that game, which the kit does not know: the depth of the water, from 0
+// for dry land to 7, and tall grass, which may grow at any depth.
+inline constexpr std::uint8_t kTallGrass = 0x80;
+
+// The hero of that game wades up to the depth of 3, and tall grass never stops it.
+[[nodiscard]] nexum::gridrpg::WalkRule HeroWalkRule() noexcept;
 
 // A piece of that game that walks one cell to the east on every tick of the engine's tick clock.
 class Walker {

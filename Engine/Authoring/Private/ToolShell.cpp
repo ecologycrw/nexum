@@ -16,6 +16,7 @@
 
 #include <imgui.h>
 
+#include "ArrangementCheck.hpp"
 #include "DockingText.hpp"
 #include "DrawBridge.hpp"
 #include "GuiMemory.hpp"
@@ -68,7 +69,8 @@ ImGuiIO& MakeCurrent(ImGuiContext* context) noexcept {
 // The reason of a failure to read or write the file of the arrangement, with the file named only by its name.
 // The platform names the file by its whole path, as the system may too, and the folder of the program has the
 // name of the account of the user, which the log of the shell never shows: a log may be copied into a report.
-[[nodiscard]] std::string WithoutFolder(std::string reason, const std::filesystem::path& file) {
+[[nodiscard]] std::string WithoutFolder(std::string reason, const std::filesystem::path& file,
+                                        std::string_view fileName) {
     const std::u8string whole = file.u8string();
     std::string path;
     path.reserve(whole.size());
@@ -78,8 +80,8 @@ ImGuiIO& MakeCurrent(ImGuiContext* context) noexcept {
         return reason;
     }
     for (std::size_t at = reason.find(path); at != std::string::npos;
-         at = reason.find(path, at + ToolShell::kLayoutFileName.size())) {
-        reason.replace(at, path.size(), ToolShell::kLayoutFileName);
+         at = reason.find(path, at + fileName.size())) {
+        reason.replace(at, path.size(), fileName);
     }
     return reason;
 }
@@ -94,9 +96,12 @@ static_assert(ToolShell::kMaxLayoutBytes == kLayoutLimit);
 // The panels come after the context, so they are destroyed before it, and after the choice and the kinds,
 // which the Inspector panel reads.
 struct ToolShell::State {
-    explicit State(debug::Logger& logTo) : log(&logTo) {}
+    State(debug::Logger& logTo, const ToolArrangement& arrangement)
+        : log(&logTo), fileName(arrangement.fileName), panels(arrangement.shares) {}
 
     debug::Logger* log;
+    // The name of the file of the arrangement, which the log says without its folder.
+    std::string fileName;
     std::unique_ptr<ImGuiContext, DestroyGuiContext> context;
     HeldModifiers modifiers;
     Selection choice;
@@ -105,7 +110,17 @@ struct ToolShell::State {
     bool framed = false;
 };
 
-ToolShell::ToolShell(debug::Logger& log) : m_state(std::make_unique<State>(log)) {
+core::Result<ToolShell> ToolShell::Create(debug::Logger& log, const ToolArrangement& arrangement) {
+    if (core::Result<void> checked = CheckArrangement(arrangement); !checked) {
+        return tl::unexpected(checked.error());
+    }
+    return ToolShell(log, arrangement);
+}
+
+ToolShell::ToolShell(debug::Logger& log) : ToolShell(log, ToolArrangement{}) {}
+
+ToolShell::ToolShell(debug::Logger& log, const ToolArrangement& arrangement)
+    : m_state(std::make_unique<State>(log, arrangement)) {
     // The headers this module was compiled with must be those of the library it links.
     const bool sameLibrary = IMGUI_CHECKVERSION();
     NEXUM_ASSERT(sameLibrary);
@@ -217,43 +232,44 @@ core::Result<void> ToolShell::TakeLayout(std::string_view text) {
 
 void ToolShell::ReadLayout(const std::filesystem::path& folder) {
     debug::Logger& log = *m_state->log;
+    const std::string& fileName = m_state->fileName;
     const std::string defaultLayout = "the tools open in the default arrangement: ";
     if (m_state->framed) {
-        log.Warning(kAuthoringCategory, defaultLayout + std::string(kLayoutFileName) +
-                                            " was not read, because " + std::string(kLateLayout));
+        log.Warning(kAuthoringCategory,
+                    defaultLayout + fileName + " was not read, because " + std::string(kLateLayout));
         return;
     }
-    const std::filesystem::path file = folder / kLayoutFileName;
+    const std::filesystem::path file = folder / fileName;
     std::error_code error;
     if (std::filesystem::status(file, error).type() == std::filesystem::file_type::not_found) {
         return;
     }
     const core::Result<std::vector<std::byte>> bytes = platform::ReadFileBytes(file, kMaxLayoutBytes);
     if (!bytes) {
-        log.Warning(kAuthoringCategory, defaultLayout + WithoutFolder(bytes.error().message, file));
+        log.Warning(kAuthoringCategory, defaultLayout + WithoutFolder(bytes.error().message, file, fileName));
         return;
     }
     std::string text(bytes->size(), '\0');
     std::ranges::transform(*bytes, text.begin(), [](std::byte unit) { return static_cast<char>(unit); });
     if (const core::Result<void> taken = TakeLayout(text); !taken) {
-        log.Warning(kAuthoringCategory, defaultLayout + std::string(kLayoutFileName) +
-                                            " was left out, because " + taken.error().message);
+        log.Warning(kAuthoringCategory,
+                    defaultLayout + fileName + " was left out, because " + taken.error().message);
         return;
     }
-    log.Info(kAuthoringCategory, "the tools open in the arrangement of " + std::string(kLayoutFileName));
+    log.Info(kAuthoringCategory, "the tools open in the arrangement of " + fileName);
 }
 
 void ToolShell::WriteLayout(const std::filesystem::path& folder) {
     const std::string text = LayoutText();
-    const std::filesystem::path file = folder / kLayoutFileName;
+    const std::string& fileName = m_state->fileName;
+    const std::filesystem::path file = folder / fileName;
     const core::Result<void> written = platform::ReplaceFileBytes(file, std::as_bytes(std::span(text)));
     if (!written) {
         m_state->log->Warning(kAuthoringCategory, "the arrangement of the tools was not kept: " +
-                                                      WithoutFolder(written.error().message, file));
+                                                      WithoutFolder(written.error().message, file, fileName));
         return;
     }
-    m_state->log->Info(kAuthoringCategory,
-                       "the arrangement of the tools was kept in " + std::string(kLayoutFileName));
+    m_state->log->Info(kAuthoringCategory, "the arrangement of the tools was kept in " + fileName);
 }
 
 EventUse ToolShell::OnEvent(const platform::Event& event) noexcept {

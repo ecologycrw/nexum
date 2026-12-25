@@ -1,0 +1,93 @@
+#include "MarkDrawing.hpp"
+
+#include <cmath>
+
+#include "GuiShapes.hpp"
+#include "Mu/MapTool/MapLayers.hpp"
+#include "Nexum/Core/Rgba8.hpp"
+
+namespace mu::maptool {
+
+using nexum::core::Rgba8;
+using nexum::core::Vec2;
+
+namespace {
+
+// How wide the dark edge and the light ring around the color of a mark are.
+constexpr float kEdgeWidth = 1.5F;
+constexpr float kRingWidth = 1.5F;
+// The point in the mark of the character, as a share of the mark.
+constexpr float kHeroPoint = 0.25F;
+// How far the line of the direction goes out of the mark.
+constexpr float kFacingLength = 7.0F;
+// How wide the lines are, and how far their dark edge goes at each side.
+constexpr float kWalkWidth = 2.0F;
+constexpr float kFacingWidth = 4.0F;
+constexpr float kLineEdge = 1.0F;
+
+[[nodiscard]] Rgba8 ColorOf(MarkKind kind) noexcept {
+    switch (kind) {
+    case MarkKind::Hero:
+        return kHeroMarkColor;
+    case MarkKind::OtherPlayer:
+        return kOtherPlayerMarkColor;
+    case MarkKind::NpcOrMonster:
+        break;
+    }
+    return kNpcOrMonsterMarkColor;
+}
+
+// The shape of a kind, filled, which goes `radius` pixels from its middle.
+void FillShape(ImDrawList& list, Vec2 place, MarkKind kind, float radius, Rgba8 color) {
+    if (kind == MarkKind::NpcOrMonster) {
+        list.AddQuadFilled(ImVec2{place.x, place.y - radius}, ImVec2{place.x + radius, place.y},
+                           ImVec2{place.x, place.y + radius}, ImVec2{place.x - radius, place.y},
+                           GuiColor(color));
+        return;
+    }
+    list.AddCircleFilled(GuiPlace(place), radius, GuiColor(color));
+}
+
+// A line of the color with its dark edge. ImDrawList::AddLine would move it by half a pixel.
+void DrawEdgedLine(ImDrawList& list, Vec2 from, Vec2 to, float width, Rgba8 color) {
+    list.PathLineTo(GuiPlace(from));
+    list.PathLineTo(GuiPlace(to));
+    list.PathStroke(GuiColor(kMarkEdgeColor), ImDrawFlags_None, width + (2.0F * kLineEdge));
+    list.PathLineTo(GuiPlace(from));
+    list.PathLineTo(GuiPlace(to));
+    list.PathStroke(GuiColor(color), ImDrawFlags_None, width);
+}
+
+} // namespace
+
+void DrawMark(ImDrawList& list, Vec2 place, MarkKind kind, float radius) {
+    // The slanted sides of a diamond are nearer to its middle than its corners, so its ring has to be wider
+    // at the corners to look as wide as that of a circle.
+    const float widen = kind == MarkKind::NpcOrMonster ? std::sqrt(2.0F) : 1.0F;
+    FillShape(list, place, kind, radius, kMarkEdgeColor);
+    FillShape(list, place, kind, radius - (kEdgeWidth * widen), kMarkRingColor);
+    FillShape(list, place, kind, radius - ((kEdgeWidth + kRingWidth) * widen), ColorOf(kind));
+    if (kind == MarkKind::Hero) {
+        list.AddCircleFilled(GuiPlace(place), radius * kHeroPoint, GuiColor(kMarkEdgeColor));
+    }
+}
+
+void DrawFacing(ImDrawList& list, Vec2 place, MarkKind kind, world::CellStep facing) {
+    // Y grows up on the map and down on the screen.
+    const auto x = static_cast<float>(facing.x);
+    const auto y = -static_cast<float>(facing.y);
+    const float length = std::sqrt((x * x) + (y * y));
+    const float reach = (RadiusOf(kind) + kFacingLength) / length;
+    // The dark edge goes around the end of the line too.
+    const float edge = reach + (kLineEdge / length);
+    const Vec2 end{place.x + (x * reach), place.y + (y * reach)};
+    DrawEdgedLine(list, place, Vec2{place.x + (x * edge), place.y + (y * edge)}, kFacingWidth,
+                  kMarkEdgeColor);
+    DrawEdgedLine(list, place, end, kFacingWidth, ColorOf(kind));
+}
+
+void DrawWalk(ImDrawList& list, Vec2 from, Vec2 to, MarkKind kind) {
+    DrawEdgedLine(list, from, to, kWalkWidth, ColorOf(kind));
+}
+
+} // namespace mu::maptool

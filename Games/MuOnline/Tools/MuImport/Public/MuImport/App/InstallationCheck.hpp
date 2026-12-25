@@ -41,7 +41,8 @@ struct InstallationCheck {
     std::map<std::string, std::uint64_t> notOpened;
     // The entries of the listing that the importer did not follow.
     std::vector<std::string> notFollowed;
-    // The bytes that the cache would have: the models, the textures, the height grids and the index.
+    // The bytes that the cache would have: the models, the textures, the height grids, the cell grids and the
+    // index.
     std::uint64_t cacheSize = 0;
     // Each data table that was read, in the order of the entries. A table that was not read has failed, and
     // has no check. The import checks a table again also when it keeps its entry: the index keeps only the

@@ -17,9 +17,10 @@
 #include <string_view>
 #include <utility>
 
-#include "MuImport/Formats/Table/Bux.hpp"
+#include "MuImport/Formats/Crypto/Bux.hpp"
 #include "MuImport/Formats/Table/TableChecksum.hpp"
 #include "MuImport/Formats/Table/TableProfile.hpp"
+#include "MuImport/Text/MessageText.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Core/ByteReader.hpp"
 
@@ -184,37 +185,9 @@ constexpr std::string_view kChecksumNotChecked = ", so its checksum is not check
     return std::string(TableProfileName(profile));
 }
 
-// "1 byte" or "N bytes".
-[[nodiscard]] std::string BytesText(std::uint64_t count) {
-    return std::to_string(count) + (count == 1 ? " byte" : " bytes");
-}
-
 // "1 byte remains" or "N bytes remain".
 [[nodiscard]] std::string BytesRemainText(std::uint64_t count) {
     return BytesText(count) + (count == 1 ? " remains" : " remain");
-}
-
-// "0x" and `digits` hexadecimal digits, in capital letters.
-[[nodiscard]] std::string HexText(std::uint32_t value, std::size_t digits) {
-    constexpr std::string_view kHexDigits = "0123456789ABCDEF";
-    std::string text(digits, '0');
-    for (std::size_t index = digits; index > 0; --index) {
-        text[index - 1] = kHexDigits[value % 16U];
-        value /= 16U;
-    }
-    return "0x" + text;
-}
-
-// Each byte as two hexadecimal digits, in capital letters, with a space between two bytes: "43 57 53 00".
-[[nodiscard]] std::string ByteHexText(std::span<const std::byte> bytes) {
-    std::string text;
-    for (const std::byte byte : bytes) {
-        if (!text.empty()) {
-            text += ' ';
-        }
-        text += HexText(std::to_integer<std::uint32_t>(byte), 2).substr(2);
-    }
-    return text;
 }
 
 // The integer at `at` of `bytes`, which hold it, the lowest byte first.
@@ -317,8 +290,8 @@ void CheckFixed(std::span<const std::byte> file, const FixedProfile& fixed, Tabl
 // The warning of a file that does not start with the bytes of its profile: a signature or a mark.
 [[nodiscard]] std::string StartWarning(std::span<const std::byte> file, std::span<const std::byte> expected,
                                        TableProfile profile) {
-    return "the file starts with " + ByteHexText(file.first(expected.size())) + ", and the profile " +
-           ProfileName(profile) + " starts with " + ByteHexText(expected);
+    return "the file starts with " + BytesHexText(file.first(expected.size())) + ", and the profile " +
+           ProfileName(profile) + " starts with " + BytesHexText(expected);
 }
 
 // The warning of counts of a header that are negative where the profile takes none, so the size, which they
@@ -487,8 +460,7 @@ void CheckText(std::span<const std::byte> file, TableCheck& check) {
     const std::uint32_t count = IntegerAt<std::uint32_t>(file, kTextMark.size());
     check.quantities.push_back({.name = "N", .value = count});
     check.records = count;
-    const std::string told =
-        std::to_string(count) + (count == 1 ? " text" : " texts") + " that its header tells";
+    const std::string told = Counted(count, "text", "texts") + " that its header tells";
     // Each text takes at least the 8 bytes of its key and its size, so the file ends after as many texts as
     // it holds, never after more than its bytes.
     std::size_t at = kTextHeaderSize;

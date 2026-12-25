@@ -7,7 +7,8 @@
 #include <optional>
 #include <span>
 
-#include "Mu/Viewer/ItemMiddle.hpp"
+#include "Mu/CountText.hpp"
+#include "Mu/ItemMiddle.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Authoring/Gui.hpp"
 
@@ -19,10 +20,9 @@ namespace {
 void ClipText(std::size_t number, std::uint16_t keys) {
     if (keys == 0) {
         ImGui::Text("Animação %zu (sem chaves)", number);
-    } else if (keys == 1) {
-        ImGui::Text("Animação %zu (1 chave)", number);
     } else {
-        ImGui::Text("Animação %zu (%u chaves)", number, static_cast<unsigned>(keys));
+        ImGui::Text("Animação %zu (%u %s)", number, static_cast<unsigned>(keys),
+                    NameOfCount(keys, "chave", "chaves"));
     }
 }
 
@@ -40,7 +40,7 @@ void AnimationsPanel::Draw() {
         return;
     }
     if (const std::size_t states = m_viewer->States().size(); states > 0) {
-        ImGui::Text("%zu %s", states, states == 1 ? "estado" : "estados");
+        ImGui::Text("%zu %s", states, NameOfCount(states, "estado", "estados"));
         if (ImGui::BeginChild("states")) {
             DrawStates();
         }
@@ -48,11 +48,7 @@ void AnimationsPanel::Draw() {
         return;
     }
     const std::size_t count = m_viewer->Clips().size();
-    if (count == 1) {
-        ImGui::TextUnformatted("1 animação");
-    } else {
-        ImGui::Text("%zu animações", count);
-    }
+    ImGui::Text("%zu %s", count, NameOfCount(count, "animação", "animações"));
     if (ImGui::BeginChild("clips")) {
         DrawLines();
     }

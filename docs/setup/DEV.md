@@ -59,6 +59,12 @@ No Linux, `--compiler gcc` troca o Clang pelo GCC: `python3 scripts/dev.py --com
 
 Fora da CI, os comandos mostram só um resumo de cada passo: os testes que passaram, os passos de compilação e as linhas com aviso. A saída completa fica em `build/dev-last.log`, e um comando que falha aparece inteiro na tela. Para ver tudo, como a CI sempre mostra, use `--full`: `py scripts/dev.py --full verify`.
 
+**O que deixa o `verify` mais rápido** ([P-0060](../PROPOSALS.md)), só fora da CI, que continua rodando tudo, um programa de teste por vez:
+
+- **Os testes em paralelo:** 4 programas de teste rodam ao mesmo tempo (`TEST_JOBS`, no `scripts/dev.py`). Se um teste falhar só às vezes, rode o programa dele sozinho para comparar, e procure a causa: um arquivo, uma porta ou um tempo que ele divide com outro.
+- **A ordem sorteada** ([P-0061](../PROPOSALS.md)): cada rodada começa os testes numa ordem diferente, para dois programas que se atrapalham aparecerem mais cedo. O comando mostra o número do sorteio ("test order: seed N") e como repetir: `py scripts/dev.py --seed N test` (ou `sanitize`, ou `release`) começa os testes na mesma ordem. O momento exato em que cada um termina ainda varia. Um CTest antigo, sem essa opção, roda na ordem de sempre.
+- **O commit logo depois do `verify`:** o `verify` que passa inteiro anota em `build/verified-content.txt` o conteúdo exato que aprovou. O `quick` do commit compara: se nada mudou, roda só as checagens do repositório. Qualquer diferença, mesmo num documento, roda tudo. Por isso, atualize os documentos e o `tasks.md` antes do `verify`, e não depois.
+
 O `scripts/dev.py` encontra o Visual Studio sozinho, então os comandos funcionam em qualquer terminal.
 
 ### Profiler
@@ -88,9 +94,12 @@ O programa fica na pasta de build do preset, como `build/windows-dev/Games/MuOnl
 | Gravar a sessão no mundo num arquivo `.mucap`, com a versão do servidor no cabeçalho (só no build de desenvolvimento; vem com `--connect`) | `--record ARQUIVO.mucap [--server-version TEXTO]` |
 | Reproduzir uma gravação sem servidor (só no build de desenvolvimento; sem as opções do caminho até o mundo, `--record` e `--capture`) | `--replay ARQUIVO.mucap` |
 | Abrir o visualizador, com um modelo do cache ou sem nenhum (só no build de desenvolvimento; sem `--connect`, `--replay` e `--record`) | `--authoring --cache PASTA [--model NOME] [--textures NOME]... [--user-folder PASTA]` |
+| Abrir a ferramenta do mapa, com os mapas do cache vistos de cima (só no build de desenvolvimento; sem as opções do visualizador) | `--authoring --map --cache PASTA [--user-folder PASTA]` |
+| O mesmo, com uma sessão ao vivo, que também pode ser gravada, ou com uma gravação | as opções acima, com `--connect` e as opções dele, ou com `--replay ARQUIVO.mucap` |
 | Gravar sem janela a cena de prova do visualizador, com as ferramentas por cima ou sem elas, a mesma cena com o boneco em peças, ou um modelo do cache (só no build de desenvolvimento) | `--capture ARQUIVO.png --authoring [--tools \| --parts]` ou `--capture ARQUIVO.png --authoring --cache PASTA --model NOME [--textures NOME]...` |
+| Gravar sem janela a cena de prova da ferramenta do mapa, com um mapa e uma sessão próprios (só no build de desenvolvimento; sem `--cache` e sem sessão) | `--capture ARQUIVO.png --authoring --map` |
 
-Os testes `visual_proof_0000_test_card` (o cartão de teste), `visual_proof_0004_model_viewer` (o boneco do visualizador) `visual_proof_0006_authoring_shell` (o boneco com as ferramentas da casca por cima, em 1280 × 768, com os painéis Personagens e Monstros) e `visual_proof_0006_puppet_parts` (o boneco em peças sobre um esqueleto sem malhas, comparado com a imagem da fatia 4) fazem a captura e a comparam com a imagem aprovada da cena, em `tests/visual/approved/`: `ctest --preset windows-dev -R visual_proof`. As capturas ficam em `build/windows-dev/tests/visual/`, com o nome da imagem aprovada; a da cena das peças, que usa a imagem da fatia 4, se chama `0006-puppet-parts.png`. A comparação sozinha é `visualproof CAPTURA.png APROVADA.png --tolerance NÍVEIS [--pixels-beyond QUANTOS]`, que termina com 0 quando aprova, 1 quando recusa e 2 quando a linha de comando está errada. Só o dono põe imagens em `tests/visual/approved/` ([VISUAL](../VISUAL.md#prova-visual)).
+Os testes `visual_proof_0000_test_card` (o cartão de teste), `visual_proof_0004_model_viewer` (o boneco do visualizador), `visual_proof_0006_authoring_shell` (o boneco com as ferramentas da casca por cima, em 1280 × 768, com os painéis Personagens e Monstros), `visual_proof_0006_puppet_parts` (o boneco em peças sobre um esqueleto sem malhas, comparado com a imagem da fatia 4) e `visual_proof_0008_map_tool` (a ferramenta do mapa, em 1280 × 768) fazem a captura e a comparam com a imagem aprovada da cena, em `tests/visual/approved/`: `ctest --preset windows-dev -R visual_proof`. As capturas ficam em `build/windows-dev/tests/visual/`, com o nome da imagem aprovada; a da cena das peças, que usa a imagem da fatia 4, se chama `0006-puppet-parts.png`. A comparação sozinha é `visualproof CAPTURA.png APROVADA.png --tolerance NÍVEIS [--pixels-beyond QUANTOS]`, que termina com 0 quando aprova, 1 quando recusa e 2 quando a linha de comando está errada. Só o dono põe imagens em `tests/visual/approved/` ([VISUAL](../VISUAL.md#prova-visual)).
 
 ### O visualizador de modelos
 
@@ -106,6 +115,34 @@ O `--model` é o caminho do modelo no cache, sem `models/` e sem a terminação,
 A janela tem as ferramentas da casca por cima da cena: o menu "Ferramentas" no alto; à esquerda, as abas Modelos, Personagens e Monstros e, embaixo delas, as Animações; o Inspetor à direita e os Controles embaixo. Os painéis se arrastam, encaixam, empilham em abas ou soltam. Os painéis Personagens e Monstros abrem as figuras com os dados do `characters.json`, que o build copia para a pasta `data` ao lado do programa ([MU: Viewer](../modules/mu-viewer.md)); se o arquivo falta ou é recusado, os dois painéis mostram o motivo, e os modelos soltos continuam abrindo. O teclado e o mouse vão primeiro para os painéis: com o ponteiro sobre um deles, a câmera não se mexe, e com o cursor na busca, as letras vão para a busca, e não para os atalhos. A arrumação das janelas é lida ao abrir e gravada ao fechar, no `authoring-layout.ini` da pasta de usuário do programa (no Windows, `%APPDATA%\Nexum\MuClient`); para voltar à arrumação padrão, apague esse arquivo com o programa fechado. Uma arrumação gravada antes da fatia 6 não tem os painéis Personagens e Monstros, que aparecem soltos até você apagar o arquivo ou encaixá-los. O `--user-folder PASTA` usa outra pasta no lugar dessa, como fazem os testes do `MuClient`, que assim nunca mexem na sua arrumação. Essa pasta precisa existir, porque o programa não a cria: sem ela, as ferramentas abrem na arrumação padrão e, ao fechar, o log só avisa que a arrumação não foi gravada ("the arrangement of the tools was not kept").
 
 Uma captura de um modelo do cache (`--capture ARQUIVO.png --authoring --cache ... --model ...`) é de um modelo do jogo: grave-a fora do repositório e nunca a ponha num commit (INV-17).
+
+### A ferramenta do mapa
+
+A ferramenta do mapa mostra os mapas do mesmo cache vistos de cima, cada célula na cor do atributo dela, sem servidor:
+
+```powershell
+.\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu
+```
+
+O primeiro mapa da lista, o `World1`, abre sozinho. No meio fica o Mapa: a roda do mouse aproxima, arrastar move, e um clique escolhe uma célula, que o Inspetor, à direita, descreve. À esquerda ficam os Mapas, que abrem outro, e as Camadas, com as cores, as contagens e as chaves; embaixo do Inspetor, o Em volta, que mostra a sessão e, sem uma, só diz isso. O `Esc` fecha. O que cada painel mostra está na página [MU: MapTool](../modules/mu-maptool.md).
+
+**Com uma sessão,** a ferramenta abre o mapa do personagem, com ele no meio e os objetos em volta. Com o [servidor de teste](#o-servidor-de-teste-do-openmu) no ar, entre com a `test0` (a senha é `test0`) e, se quiser, grave a sessão com o `--record`:
+
+```powershell
+.\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu --connect 127.0.0.1:44406 --account test0 --record build\mapa.mucap
+```
+
+Para ver a mesma sessão de novo, sem o servidor:
+
+```powershell
+.\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu --replay build\mapa.mucap
+```
+
+Serve qualquer gravação, também a de referência do repositório (`Games\MuOnline\Tests\Recordings\openmu-two-players.mucap`). Quando a sessão termina, cai ou é recusada, a janela continua aberta, e o Em volta diz o estado e o motivo. O programa fecha quando você quiser, com 1 se a sessão falhou. A gravação só vai para o arquivo quando a janela fecha ([TD-0039](../TECH_DEBT.md)). Com `--frames` ou `--world-seconds`, o programa termina sozinho junto com a sessão. A cada 5 segundos, o log diz os ticks por segundo, os perdidos e o tempo médio, o do pior 1% e o do maior quadro, na linha que começa com "time:", também sem uma sessão.
+
+Um cache importado antes da fatia 8 não tem nenhum mapa: a janela abre, e o painel Mapas diz isso e o que fazer, que é [importar a pasta do jogo de novo](#o-importador-muimport) para o mesmo cache. O mesmo vale para um cache sem o índice ou com um índice inválido. Só uma pasta que não existe termina com 1, antes da janela.
+
+A arrumação das janelas fica no `map-layout.ini`, na mesma pasta do `authoring-layout.ini` do visualizador, e uma ferramenta não mexe na da outra. Para voltar à arrumação padrão, apague esse arquivo com o programa fechado.
 
 ### Os shaders
 
@@ -129,7 +166,7 @@ docker compose -f tests/integration/openmu/compose.yaml logs
 docker compose -f tests/integration/openmu/compose.yaml down
 ```
 
-O servidor fica pronto em poucos segundos, quando o log mostra "Client Listener started, Port 44406". Os testes com a etiqueta `openmu` só rodam quando a variável `NEXUM_OPENMU_ADDRESS` diz o endereço do Connect Server. Sem ela, como no `verify` e na CI, o CTest os marca como pulados ([TD-0034](../TECH_DEBT.md)). Com o servidor no ar, os três levam cerca de 5 minutos: 3 minutos no mundo, a senha errada, e 20 segundos gravados e reproduzidos (`openmu_muclient_records_and_replays`, só no build de desenvolvimento):
+O servidor fica pronto em poucos segundos, quando o log mostra "Client Listener started, Port 44406". Os testes com a etiqueta `openmu` só rodam quando a variável `NEXUM_OPENMU_ADDRESS` diz o endereço do Connect Server. Sem ela, como no `verify` e na CI, o CTest os marca como pulados ([TD-0034](../TECH_DEBT.md)). Com o servidor no ar, eles rodam um de cada vez, porque usam a mesma conta, e levam cerca de 4 minutos: 3 minutos no mundo, a senha errada, 10 segundos na ferramenta do mapa (`openmu_muclient_map_tool`, com o cache de teste) e 20 segundos gravados e reproduzidos (`openmu_muclient_records_and_replays`). Os dois últimos só existem no build de desenvolvimento:
 
 ```powershell
 $env:NEXUM_OPENMU_ADDRESS = "127.0.0.1:44406"
@@ -196,7 +233,7 @@ O caminho do cache fica só no terminal, nunca num arquivo do projeto.
 
 ### O teste dos arquivos reais
 
-O teste `muimport_real_data_tests` (etiqueta `real-data`) confere uma instalação do jogo contra os números que a central mediu: as 48 alturas, com os 6 avisos esperados; as 97 tabelas com perfil (96 `.bmd` e o `World74/CWScript74.cws`), com os tamanhos, as quantidades, os checksums e os SHA-256; os 61 arquivos sem perfil; e os 958 áudios, com o hash das pastas `Sound` e `Music` (CA-11 da [fatia 7](../../specs/0007-fim-do-m1/spec.md)). Os modelos e as texturas ficam de fora, porque a conversão deles leva minutos. O teste só lê a pasta e não abre nenhum arquivo de texto dela.
+O teste `muimport_real_data_tests` (etiqueta `real-data`) confere uma instalação do jogo contra os números que a central mediu: as 48 alturas, com os 6 avisos esperados; as 97 tabelas com perfil (96 `.bmd` e o `World74/CWScript74.cws`), com os tamanhos, as quantidades, os checksums e os SHA-256; os 61 arquivos sem perfil; os 958 áudios, com o hash das pastas `Sound` e `Music` (CA-11 da [fatia 7](../../specs/0007-fim-do-m1/spec.md)); e as 59 grades de atributos dos mapas, com os bytes por célula, os avisos de cada arquivo, as 5 células de controle, a marca de personagem e o maior valor (CA-19 da [fatia 8](../../specs/0008-mapa-em-2d/spec.md)). Os modelos e as texturas ficam de fora, porque a conversão deles leva minutos. O teste só lê a pasta e não abre nenhum arquivo de texto dela.
 
 Só roda quando a variável `NEXUM_REAL_DATA` diz a pasta `Data` da instalação, com o caminho completo. Sem ela, como no `verify` e na CI, o CTest o marca como pulado, e pulado nunca conta como aprovado. Uma pasta que não existe faz o teste falhar com o motivo, e uma cópia do jogo diferente da que a central mediu também falha. Com o build de desenvolvimento compilado, ele leva pouco mais de 1 minuto:
 
@@ -220,7 +257,7 @@ Os programas ficam em `build/linux-fuzz/fuzz/`, e o `targets.txt` dessa pasta di
 
 ### A hora de fuzzing
 
-O fluxo `fuzz-hour` (`.github/workflows/fuzz-hour.yml`) roda por 1 hora, no GitHub, cada alvo que o arquivo `tests/fuzz/one-hour.txt` pede. Os 13 alvos do M1 tiveram a hora deles na fatia 7. A dos outros vem antes de o M2 fechar ([TD-0026](../TECH_DEBT.md)), e ainda não há uma rodada toda noite ([TD-0072](../TECH_DEBT.md)).
+O fluxo `fuzz-hour` (`.github/workflows/fuzz-hour.yml`) roda por 1 hora, no GitHub, cada alvo que o arquivo `tests/fuzz/one-hour.txt` pede. Os 13 alvos do M1 tiveram a hora deles na fatia 7, e os dois novos da fatia 8, o `muimport_att` e o `nexum_assets_cell_field`, na própria fatia. A dos outros oito vem antes de o M2 fechar ([TD-0026](../TECH_DEBT.md)), e ainda não há uma rodada toda noite ([TD-0072](../TECH_DEBT.md)).
 
 1. **Pedir.** No `tests/fuzz/one-hour.txt`, deixe só os alvos que vão rodar, um por linha, com o nome do `nexum_add_fuzz_target(`, e diga o motivo no comentário. O envio dessa mudança para uma branch `fatia/**` começa a rodada. Um envio que não muda o arquivo não começa outra nem cancela a que está rodando. Um nome desconhecido ou repetido, ou um pedido vazio, falha antes de compilar. Depois que o fluxo chegar à `main`, ele também pode ser pedido à mão, na aba "Actions".
 2. **Conferir.** Cada alvo tem um job, `fuzz-hour (<alvo>)`, e todos rodam ao mesmo tempo: a rodada dos 13 levou 1 h 3 min. A prova são todos os jobs verdes, e um job cancelado não conta. No fim do registro de cada um, a linha "Done N runs in N second(s)" diz quanto tempo ele rodou.
@@ -254,7 +291,7 @@ Os dois valores ficam no `CMakePresets.json`, que é uma trava.
 
 | Quando | O quê | Onde |
 |---|---|---|
-| Antes de cada commit | busca de segredos; com código: `quick`; só com docs: checagens de docs e de termos | `.githooks/pre-commit` |
+| Antes de cada commit | busca de segredos; com código: `quick`, que só repete as checagens quando o `verify` acabou de aprovar o mesmo conteúdo; só com docs: checagens de docs e de termos | `.githooks/pre-commit` |
 | Ao escrever a mensagem de commit | formato `tipo(escopo): descrição` | `.githooks/commit-msg` |
 | Antes de cada push | bloqueia envio para `main` e `master` | `.githooks/pre-push` |
 | A cada PR e a cada push na `main` | tudo de novo, em Windows, Linux (Clang e GCC) e macOS, mais o build de jogador, a análise estática, os diagramas e o resumo de segurança do PR | `.github/workflows/ci.yml` |
@@ -268,10 +305,11 @@ O `scripts/checks` confere o que o compilador não confere:
 |---|---|
 | `docs` | links quebrados, arquivos citados pelo caminho nas páginas dos módulos e no código de referência da CONVENTIONS que não existem, specs incompletas, critério de aceitação sem prova (a etiqueta do critério é procurada nos testes em C++, em Python e em CMake), a etiqueta de um critério num teste que o quadro "Testes" do plano não lista como prova dele, nas fatias concluídas a partir da 7 ([P-0050](../PROPOSALS.md)), seções "Prova visual", "Fontes da central usadas", "Suficiência das descrições", "Sala limpa" e "Travas alteradas e testes removidos" ausentes (esta última pode estar dividida em duas nos relatórios antigos), plano aprovado com perguntas abertas para a central, alvo de fuzzing citado na tabela "Dados de fora (INV-12)" do plano de uma fatia concluída que não está em nenhum `nexum_add_fuzz_target(` de um `CMakeLists.txt`, ADRs fora de sequência, item provisório sem destino ou com um destino que já passou (uma fatia com a spec concluída, ou um marco já fechado: hoje, o M0 e o M1) |
 | `structure` | arquivos obrigatórios faltando, módulos e ferramentas fora do padrão, uma ferramenta que o `CMakeLists.txt` principal junta fora do bloco `if(NEXUM_AUTHORING)`, nomes de arquivo errados, biblioteca do `vcpkg.json` (das principais ou das opções) sem licença registrada no THIRD_PARTY, ou registrada sem estar nele, arquivos originais do jogo no repositório |
-| `architecture` | dependência proibida entre camadas e ferramentas, e bibliotecas externas ou o sistema operacional fora do módulo dono |
-| `cpp-rules` | `new` e `delete` soltos (o `#include <new>` é aceito), funções perigosas de C, `rand`, relógios do sistema fora de `Engine/Time/Private` e das ferramentas (`Tools/` e `Games/<Jogo>/Tools/`), `reinterpret_cast` fora de `Engine/Platform/Private`, `throw` no runtime. A troca do `operator new` global só é aceita no contador de `tests/architecture/frame_allocations/`. Em todo o código, inclusive nos testes e em `Tools/`, um `NOLINT`, `NOLINTNEXTLINE` ou `NOLINTBEGIN` que não diga entre parênteses cada regra que desliga, sem `*`, ou que não tenha um comentário com o motivo na linha de cima |
+| `architecture` | dependência proibida entre camadas e ferramentas, e bibliotecas externas ou o sistema operacional fora do módulo dono. Também, dentro do Kit e de cada jogo, o que foge do `areas.txt` do módulo: um `#include` de uma área para outra que a linha dela não declara, uma área que existe na pasta e não está no arquivo, uma área declarada que não existe, uma lista com volta, uma linha que não dá para ler, um arquivo da raiz do módulo que usa uma área, e um módulo com mais de uma área sem o arquivo. A mensagem diz o arquivo, a linha e as áreas. Os testes, o programa do jogo e as ferramentas podem usar todas. **O limite:** a checagem não vê um nome que chega por meio de outro cabeçalho, nem uma ligação declarada que ninguém usa mais ([ADR 0053](../adr/0053-areas-declaradas-e-vigiadas.md)) |
+| `cpp-rules` | `new` e `delete` soltos (o `#include <new>` é aceito), funções perigosas de C, `rand`, relógios do sistema fora de `Engine/Time/Private` e das ferramentas (`Tools/` e `Games/<Jogo>/Tools/`), `reinterpret_cast` fora de `Engine/Platform/Private`, `throw` no runtime. A troca do `operator new` global só é aceita no contador de `tests/architecture/frame_allocations/`. Em todo o código, inclusive nos testes e em `Tools/`, um `NOLINT`, `NOLINTNEXTLINE` ou `NOLINTBEGIN` que não diga entre parênteses cada regra que desliga, sem `*`, ou que não tenha um comentário com o motivo na linha de cima. Fora dos testes, a função com o mesmo nome e o mesmo corpo em três ou mais arquivos de um módulo (a pasta com `CMakeLists.txt` mais próxima que declara uma biblioteca ou um programa), sem contar os espaços e os comentários; a mensagem diz a função e os arquivos. Não conta a função que só mostra um dado da própria classe, como `return m_ticks;` ([P-0057](../PROPOSALS.md)) |
 | `cmake-scripts` | um roteiro do CMake rodado com `-P` cujo primeiro comando não é o `cmake_minimum_required` do `CMakeLists.txt` principal (sem ele, o CMake 3 lê o roteiro com as regras mais antigas, e o CMake 4 não tem mais essas regras: o roteiro passa no Windows e falha na CI do Linux), e um `-P` cujo roteiro a checagem não consegue achar no repositório ([P-0040](../PROPOSALS.md)) |
-| `terms` | a linha vermelha: nomes do MU em `Engine/` e `Kit/`, e nomes dos formatos originais fora das ferramentas (`Tools/` e `Games/<Jogo>/Tools/`) |
+| `terms` | a linha vermelha: nomes do MU em `Engine/` e `Kit/`, e nomes dos formatos originais fora das ferramentas (`Tools/` e `Games/<Jogo>/Tools/`). Também, no código de `Engine/` e `Kit/`, inclusive nos testes, um número inteiro de 1.000 para cima que também está no código de `Games/`, em decimal ou hexadecimal; a mensagem diz o arquivo, a linha, o número e o primeiro lugar dele no jogo. Não contam as potências de dois, os vizinhos delas (mais e menos 1) e os múltiplos de 1.000. Um uso com outro significado vai para `scripts/checks/terms_exceptions.txt` (`caminho:linha ; número ; motivo`), e a linha da lista muda junto com o código. **O limite:** a checagem não vê os números pequenos, as frações nem os que estão em comentários e em textos entre aspas, onde ela recusaria até os números das normas públicas, como a RFC 3629. Esses continuam com o revisor ([P-0056](../PROPOSALS.md)) |
+| `timed-tests` | um teste que falha quando um tempo do relógio real (o `Elapsed()` ou o `Lap()` de um `MonotonicClock`) passa de um máximo, num programa sem `RUN_SERIAL TRUE` no `CMakeLists.txt` da pasta dele. A mensagem diz o arquivo, a linha, o programa e o que fazer. Não conta um tempo mínimo, a paciência de um laço, dois tempos reais comparados entre si nem um tempo inventado pelo teste. O que ela não vê está na [P-0061](../PROPOSALS.md) |
 
 ## Central de conhecimento
 
