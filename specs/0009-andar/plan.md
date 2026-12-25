@@ -45,7 +45,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`. Na retrospe
 | `scripts/checks` (trava) | a `terms`, com a ordem certa das duas perguntas e o teste novo (P-0065) |
 | `.claude/hooks/guard-bash.ps1` e `tests/hooks/` (travas) | as recusas novas, com os casos que passam e os que não passam (P-0072) |
 | `.claude/skills/fechar/SKILL.md` (trava) | o passo do report (P-0070) |
-| `nexum_test_main`, `nexum_test_main_tests` | o filtro do `--case`, lido da variável `NEXUM_TEST_CASE`, porque o CTest não passa argumentos aos programas (P-0072, desde a T01), com o teste `nexum_test_main_takes_the_filter_of_the_environment`; e o nome do caso escrito antes de ele começar (P-0068) |
+| `nexum_test_main`, `nexum_test_main_tests`, `nexum_unfinished_case_program` (novo, desde a T03) | o filtro do `--case`, lido da variável `NEXUM_TEST_CASE`, porque o CTest não passa argumentos aos programas (P-0072, desde a T01), com o teste `nexum_test_main_takes_the_filter_of_the_environment`; e o nome do caso escrito antes de ele começar (P-0068), com o programa que não chega ao fim, à parte porque ele nunca roda sozinho, e o roteiro `tests/support/CheckUnfinishedCase.cmake`, que o roda nos testes `nexum_test_main_names_the_case_that_stopped` e `nexum_test_main_names_the_case_that_crashed` |
 | `nexum_platform_tests` | o nome trocado no `TextInputTest.cpp` (P-0062) |
 | `nexum_gridrpg`, `nexum_gridrpg_tests` | na área `Grid`, a camada de ocupação; na área nova `Movement`, a busca, os passos e a previsão |
 | `nexum_gridrpg_allocation_tests` (novo) | a busca e os passos sem pedir memória |
@@ -340,7 +340,7 @@ Perguntas abertas para a central: nenhuma
 |---|---|---|
 | CA-01 | `scripts/checks/tests/test_dev.py` (o comando, as opções e a repetição) e `tests/hooks/guard-bash.tests.ps1` (cada recusa e cada uso que passa); a etiqueta fica no primeiro | os comandos que o `dev.py` roda e a resposta da guarda |
 | CA-02 | `scripts/checks/tests/test_dev.py` (um exemplo mínimo recusado pela análise) e `scripts/checks/tests/test_terms_check.py`, com a sabotagem | a saída da análise e a da checagem |
-| CA-03 | `nexum_test_main_tests` (um programa parado no meio de um caso e um que cai) | a saída do programa |
+| CA-03 | `nexum_test_main_names_the_case_that_stopped` e `nexum_test_main_names_the_case_that_crashed` (o `nexum_unfinished_case_program`, parado no meio de um caso e caindo em outro), com a sabotagem | a saída do programa |
 | CA-04 | `muonline_tests` (a sessão que falha ao fechar, com a semente, nas duas janelas) | o código de saída e o log |
 | CA-05 | `muonline_tests` (o resumo com tempos escolhidos) e os testes do `MuClient` | a linha do log |
 | CA-06 | `muonline_tests` (os valores fixos de hoje, sem mudar) e `scripts/checks/tests/test_state_digest_values.py`; a sabotagem acrescenta um campo e mostra que não compila | a compilação e os valores |
