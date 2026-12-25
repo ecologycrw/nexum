@@ -61,6 +61,16 @@ class SkillTests(unittest.TestCase):
         self.assertIn("nunca é lido", text)
         self.assertNotRegex(text, r"<path>/Client/(?!`)")
 
+    def test_the_closing_runs_the_steps_of_the_owner_first(self) -> None:
+        """[0009-CA-07] In the item of the report that asks for those steps (P-0070). The architecture check has the
+        other half of the criterion, the uses of the MapTool area."""
+        report = re.search(r"(?ms)^1\. \*\*Report\.\*\*.+?(?=^2\. )", read(".claude/skills/fechar/SKILL.md")).group()
+        steps = re.search(r'(?m)^ +- \*\*"O que você deve testar":\*\* (.+)$', report).group(1)
+        for order in ("Rode cada passo antes de escrevê-lo", "copie do que foi visto o que deve aparecer",
+                      "diga quais passos não deram para rodar, e por quê"):
+            with self.subTest(order=order):
+                self.assertIn(order, steps)
+
 
 class AgentTests(unittest.TestCase):
     def test_the_agents_exist_and_cannot_edit_files(self) -> None:
