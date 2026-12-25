@@ -176,10 +176,13 @@ class TidyTests(unittest.TestCase):
 
     def test_the_warnings_are_those_of_the_linux_build(self) -> None:
         """[0005-CA-01] The options of cmake/NexumModule.cmake, without -Wall, which clang-tidy reads as /Wall with the
-        MSVC commands, and -Werror, which .clang-tidy already does with WarningsAsErrors."""
+        MSVC commands, and -Werror, which .clang-tidy already does with WarningsAsErrors. [0009-CA-02] The -Wshadow of
+        GCC is the -Wshadow-all of Clang, only in the analysis: the builds keep the option that both know."""
         module = (ROOT / "cmake" / "NexumModule.cmake").read_text(encoding="utf-8")
         line = next(line for line in module.splitlines() if "-Wall" in line)
-        self.assertEqual(set(re.findall(r"-W[\w-]+", line)) - {"-Wall", "-Werror"}, set(dev.LINUX_WARNINGS))
+        builds = set(re.findall(r"-W[\w-]+", line)) - {"-Wall", "-Werror"}
+        self.assertIn("-Wshadow", builds)
+        self.assertEqual(builds - {"-Wshadow"} | {"-Wshadow-all"}, set(dev.LINUX_WARNINGS))
 
     def test_every_folder_with_cpp_files_is_analyzed(self) -> None:
         """[0005-CA-01] A C++ file outside the analyzed folders would escape the warnings."""
@@ -202,6 +205,67 @@ class TidyTests(unittest.TestCase):
         self.assertTrue(all(dev.is_test_file(path) for path in self.TESTS))
         self.assertFalse(dev.is_test_file(self.SOURCE))
         self.assertFalse(dev.is_test_file("Games/MuOnline/Tools/MuImport/Private/Tests.cpp"))
+
+
+def has_clang_tidy() -> bool:
+    try:
+        dev.find_llvm_tool("clang-tidy", dict(dev.os.environ))
+    except dev.StepFailed:
+        return False
+    return True
+
+
+@unittest.skipUnless(has_clang_tidy(), "this computer has no clang-tidy, and without it the analysis does not run")
+class ShadowedFieldTests(unittest.TestCase):
+    """The analysis itself, with the rules of the repository, on one small file. GCC refuses in the CI a parameter of a
+    constructor with the name of a field, and the analysis has to refuse it before the push (P-0062)."""
+
+    FILES = ("Engine/Core/Private/Shell.cpp", "Engine/Core/Tests/ShellTest.cpp")
+    COMPILER = ("cl.exe", "/nologo", "/W4", "/c") if dev.IS_WINDOWS else ("clang++", "-c")
+
+    def analyze(self, path: str, parameter: str) -> tuple[str, str]:
+        """The step of verify on a file whose constructor has this parameter: why it failed, and what it shows."""
+        shown = io.StringIO()
+        failure = ""
+        with tempfile.TemporaryDirectory() as folder:
+            root = Path(folder).resolve()
+            (root / ".clang-tidy").write_bytes((ROOT / ".clang-tidy").read_bytes())
+            source = root / path
+            source.parent.mkdir(parents=True)
+            source.write_text(f"struct Shell {{\n    explicit Shell(int {parameter}) : pixels({parameter}) {{}}\n"
+                              "    int pixels;\n};\n", encoding="utf-8")
+            builder = dev.Builder("default")
+            builder.build = lambda kind="dev": None
+            commands = root / "build" / builder.preset("dev") / "compile_commands.json"
+            commands.parent.mkdir(parents=True)
+            commands.write_text(json.dumps([{"directory": str(root), "file": str(source),
+                                             "arguments": [*self.COMPILER, str(source)]}]), encoding="utf-8")
+            with contextlib.redirect_stdout(shown), mock.patch.object(dev, "ROOT", root), \
+                    mock.patch.object(dev, "build_environment", lambda: dict(dev.os.environ)), \
+                    mock.patch.object(dev, "cpp_files", lambda folders, sources_only: [path]):
+                try:
+                    builder.tidy()
+                except dev.StepFailed as refused:
+                    failure = str(refused)
+        return failure, shown.getvalue()
+
+    def test_a_parameter_with_the_name_of_a_field_is_refused(self) -> None:
+        """[0009-CA-02] In a source and in a test, and for no other reason."""
+        for path in self.FILES:
+            with self.subTest(path=path):
+                failure, shown = self.analyze(path, "pixels")
+                self.assertEqual(failure, "Static analysis found problems in 1 file(s).")
+                self.assertEqual(re.findall(r"(?:error|warning): (.*)", shown),
+                                 ["constructor parameter 'pixels' shadows the field 'pixels' of 'Shell' "
+                                  "[clang-diagnostic-shadow-field-in-constructor,-warnings-as-errors]"])
+
+    def test_the_same_constructor_with_another_name_is_accepted(self) -> None:
+        """[0009-CA-02] The name alone makes the difference."""
+        for path in self.FILES:
+            with self.subTest(path=path):
+                failure, shown = self.analyze(path, "wanted")
+                self.assertEqual(failure, "", shown)
+                self.assertIn("analyzed, no problems.", shown)
 
 
 class ParallelTests(unittest.TestCase):

@@ -59,8 +59,9 @@ IS_WINDOWS = platform.system() == "Windows"
 TIDY_FOLDERS = ("Engine", "Kit", "Games", "Tools", "tests")
 # The warning options of the Linux build (cmake/NexumModule.cmake), where they are errors. With the MSVC commands,
 # clang-tidy reads -Wall as /Wall, every warning Clang knows, so it stays out: the /W4 of those commands already
-# matches -Wall -Wextra.
-LINUX_WARNINGS = ("-Wextra", "-Wpedantic", "-Wconversion", "-Wsign-conversion", "-Wshadow")
+# matches -Wall -Wextra. -Wshadow-all takes the place of -Wshadow, which in GCC also refuses a parameter of a
+# constructor with the name of a field of the class, and in Clang does not (P-0062).
+LINUX_WARNINGS = ("-Wextra", "-Wpedantic", "-Wconversion", "-Wsign-conversion", "-Wshadow-all")
 # --checks adds to the Checks of .clang-tidy. The sources keep its rules and get the compiler warnings; the tests get
 # only the warnings. With no rule of its own, clang-tidy answers "No checks enabled" and analyzes nothing, so one rule
 # of .clang-tidy that never fires in the tests stays on with them.
