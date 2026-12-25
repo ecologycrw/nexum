@@ -47,7 +47,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`. Na retrospe
 | `.claude/skills/fechar/SKILL.md` (trava) | o passo do report (P-0070) |
 | `nexum_test_main`, `nexum_test_main_tests`, `nexum_unfinished_case_program` (novo, desde a T03) | o filtro do `--case`, lido da variável `NEXUM_TEST_CASE`, porque o CTest não passa argumentos aos programas (P-0072, desde a T01), com o teste `nexum_test_main_takes_the_filter_of_the_environment`; e o nome do caso escrito antes de ele começar (P-0068), com o programa que não chega ao fim, à parte porque ele nunca roda sozinho, e o roteiro `tests/support/CheckUnfinishedCase.cmake`, que o roda nos testes `nexum_test_main_names_the_case_that_stopped` e `nexum_test_main_names_the_case_that_crashed` |
 | `nexum_platform_tests` | o nome trocado no `TextInputTest.cpp` (P-0062) |
-| `nexum_gridrpg`, `nexum_gridrpg_tests` | na área `Grid`, a camada de ocupação; na área nova `Movement`, a busca, os passos e a previsão |
+| `nexum_gridrpg`, `nexum_gridrpg_tests` | na área `Grid`, a camada de ocupação e o cabeçalho comum das células (T08); na área nova `Movement`, a busca, os passos e a previsão |
 | `nexum_gridrpg_allocation_tests` (novo) | a busca e os passos sem pedir memória |
 | `other_game`, `other_game_tests` (trava) | a mesma busca com outros custos e outra regra |
 | `MuOnline` | `Mu/World` (o comando de andar e o número da direção de um passo); a área nova `Mu/Rules`; `Mu/Translate` (o pacote de andar); `Mu/Online` (o contrato, o servidor ao vivo, o replay e o tick); `Mu/Recording` (a versão 2 e a trava da impressão); `Mu/Foundation` (o resumo dos tempos); e, só no build de desenvolvimento, `Mu/MapTool` |
@@ -75,8 +75,9 @@ A visão do mundo (`WorldView`) não ganha campo nenhum: ela continua sendo o qu
 
 Tudo aqui é neutro: os custos, os limites, a ordem das vizinhas e as regras chegam do jogo, como dados. O exemplo é a `WalkRule` da fatia 8.
 
+- **`Grid/GridCell.hpp`** (T08): a célula, que já existia, o passo até uma vizinha e o tamanho da grade, num cabeçalho só. Sem ele, a ocupação e a busca fariam a segunda e a terceira cópia da conta do lugar de uma célula.
 - **`Grid/OccupancyGrid.hpp`:** a camada de ocupação, uma marca por célula, apagada e refeita a cada tick, e nunca gravada. É a terceira camada da IV.7.2 da spec de referência.
-- **`Movement/PathFinder.hpp`:** a busca. Recebe a grade, a ocupação, a regra de andar, se as células ocupadas bloqueiam, a origem, o alvo, quantas células pode examinar e se aceita parar na mais próxima. Devolve as células do caminho, num espaço reservado. A memória é pedida uma vez, quando a grade chega.
+- **`Movement/PathFinder.hpp`:** a busca. Recebe a grade, a ocupação, a regra de andar, se as células ocupadas bloqueiam, a origem, o alvo, quantas células pode examinar e se aceita parar na mais próxima. Devolve as células do caminho, num espaço reservado. A memória é pedida uma vez, quando a grade chega. Os números que não mudam de um pedido para outro entram nessa hora, e a primeira coluna e a primeira linha de onde um caminho pode sair estão entre eles (T08). Sem caminho, ela diz o motivo.
 - **`Movement/GridWalk.hpp`:** quem anda por uma lista de células. A cada tick, avança o que o jogo mandar. Dá a célula, a posição entre as duas células, com a do tick anterior para o desenho interpolar, e a direção do passo.
 - **`Movement/PredictedWalk.hpp`:** a previsão, com os trechos pedidos que ainda esperam resposta. Não sabe o que é um pacote.
 
@@ -324,7 +325,7 @@ Perguntas abertas para a central: nenhuma
 
 | Dado | Conferência do Nexum | Alvo de fuzzing |
 |---|---|---|
-| O andar e a correção que o servidor manda | a leitura de hoje; antes da busca, a origem e o destino são conferidos contra a grade aberta, e uma célula fora dela leva a marca direto ao destino | `muonline_dialect_packets` |
+| O andar e a correção que o servidor manda | a leitura de hoje; antes da busca, a origem e o destino são conferidos contra a grade aberta, e uma célula fora dela leva a marca direto ao destino. No Kit, a busca a recusa com o motivo, e a ocupação não a marca (T08) | `muonline_dialect_packets` |
 | O `.mucap` versão 2 | as recusas da versão 1 e as novas da seção do formato, tudo antes de entregar o primeiro registro | `muonline_recording` |
 | A grade de células do cache, usada pela busca | a leitura da fatia 8, sem mudança | `nexum_assets_cell_field` |
 | A linha de comando, com o `--walk` | `ParseClientOptions`: cada valor é uma célula de 0 a 255, no máximo 32 pontos, e cada combinação errada é recusada com o motivo | não se aplica |
