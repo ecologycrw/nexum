@@ -45,7 +45,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`. Na retrospe
 | `scripts/checks` (trava) | a `terms`, com a ordem certa das duas perguntas e o teste novo (P-0065) |
 | `.claude/hooks/guard-bash.ps1` e `tests/hooks/` (travas) | as recusas novas, com os casos que passam e os que não passam (P-0072) |
 | `.claude/skills/fechar/SKILL.md` (trava) | o passo do report (P-0070) |
-| `nexum_test_main`, `nexum_test_main_tests` | o nome do caso escrito antes de ele começar (P-0068) |
+| `nexum_test_main`, `nexum_test_main_tests` | o filtro do `--case`, lido da variável `NEXUM_TEST_CASE`, porque o CTest não passa argumentos aos programas (P-0072, desde a T01), com o teste `nexum_test_main_takes_the_filter_of_the_environment`; e o nome do caso escrito antes de ele começar (P-0068) |
 | `nexum_platform_tests` | o nome trocado no `TextInputTest.cpp` (P-0062) |
 | `nexum_gridrpg`, `nexum_gridrpg_tests` | na área `Grid`, a camada de ocupação; na área nova `Movement`, a busca, os passos e a previsão |
 | `nexum_gridrpg_allocation_tests` (novo) | a busca e os passos sem pedir memória |
@@ -55,14 +55,14 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`. Na retrospe
 | `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova |
 | `muonline_real_cache_tests` | a caminhada de 39 células da central sobre a grade de Lorencia do cache do dono, pulada sem ele |
 | `muonline_recording` | o alvo lê a versão 2, com sementes novas e as antigas refeitas; uma da versão 1 fica, como recusa |
-| `tests/visual` | a cena `visual_proof_0009_map_tool`, no lugar da `visual_proof_0008_map_tool` |
+| `tests/visual` | a cena `visual_proof_0009_map_tool`, no lugar da `visual_proof_0008_map_tool`; e a etiqueta `visual-proof` em todas as cenas, para o `one --label` (P-0072, desde a T01) |
 | `tests/integration/openmu` | o teste `openmu_muclient_walks` e o roteiro que lê o log do servidor, com os testes dele |
 
 A visão do mundo (`WorldView`) não ganha campo nenhum: ela continua sendo o que o servidor disse. O que o cliente encena, como a célula de agora e o caminho, fica à parte. Por isso, a impressão do estado continua na versão 1. A P-0022 entra mesmo assim, como você decidiu, para o M4 já nascer com ela.
 
 ## Os consertos e as regras
 
-- **P-0072, o comando:** `py scripts/dev.py one <alvo>` compila o alvo, no ambiente certo, e roda os testes dele. As opções: `--case TEXTO`, para um caso do doctest; `--sanitize`, para o build com sanitizers; `--repeat N`, que para na primeira falha e diz em que volta foi; e `--label NOME`, no lugar do alvo, para os testes que pedem o servidor ou os arquivos reais. A variável que evita as janelas de erro do Windows vai sempre ligada.
+- **P-0072, o comando:** `py scripts/dev.py one <alvo>` compila o alvo, no ambiente certo, e roda os testes dele. As opções: `--case TEXTO`, para um caso do doctest; `--sanitize`, para o build com sanitizers; `--repeat N`, que para na primeira falha e diz em que volta foi; e `--label NOME`, no lugar do alvo, para os testes que pedem o servidor ou os arquivos reais. A variável que evita as janelas de erro do Windows vai sempre ligada. Desde a T01, o nome de um teste do CTest também serve no lugar do alvo, para os que não são um programa, como uma cena da prova visual. Um pedido em que nenhum caso roda, ou em que todos os testes são pulados, é uma falha.
 - **P-0072, a guarda:** ela divide a linha nos comandos separados por `;`, `&&`, `||` e `|` e olha só o começo de cada um. São recusados o `cmake` com `--build`, o `ctest` e um `.exe` de teste de `build/`. O `MuClient`, o `muimport` e o `visualproof` não são testes e passam. O guia do dev troca os comandos dele pelo `dev.py`, menos os do fuzzing no Linux e os do profiler, que continuam como estão e ganham um caso que passa. Os testes têm também uma mensagem de commit, uma busca e um texto entre aspas que citam os nomes.
 - **P-0068:** o `main` comum liga um ouvinte do doctest que escreve o nome do caso, e o arquivo dele, e esvazia a saída antes de o caso começar. O teste para um programa no meio de um caso e derruba outro, e lê o nome na saída.
 - **P-0071:** o `TickReports` soma os próprios relatórios, com o último pedaço que não chegou a 5 segundos, e escreve o resumo quando a janela pede, uma vez só. O texto é montado sem pedir memória, como os relatórios.
@@ -330,6 +330,7 @@ Perguntas abertas para a central: nenhuma
 | A linha de comando, com o `--walk` | `ParseClientOptions`: cada valor é uma célula de 0 a 255, no máximo 32 pontos, e cada combinação errada é recusada com o motivo | não se aplica |
 | O log do servidor, só no teste de integração | lido como texto pelo roteiro, que falha se o arquivo não tiver as linhas do começo do servidor | não se aplica |
 | As variáveis `NEXUM_OPENMU_ADDRESS` e `NEXUM_REAL_CACHE`, só nos testes | as de hoje | não se aplica |
+| A variável `NEXUM_TEST_CASE`, só nos programas de teste (T01) | o `dev.py` a escreve no `one --case`, confere que algum caso rodou e a apaga do ambiente dos outros comandos | não se aplica |
 
 **A hora do CA-21** roda os 8 alvos do TD-0026: `muonline_frame_reader`, `muonline_cipher`, `muonline_extended_item`, `muonline_extended_appearance`, `muonline_dialect_packets`, `muonline_recording`, `nexum_core_parse_version` e `nexum_platform_load_png`.
 

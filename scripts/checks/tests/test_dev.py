@@ -262,6 +262,267 @@ class ParallelTests(unittest.TestCase):
                 self.assertRegex(text, rf"set_tests_properties\({program} PROPERTIES\s+RUN_SERIAL TRUE")
 
 
+class OneTests(unittest.TestCase):
+    """One target or one test, in the environment of the script (P-0072). CTest, CMake and Ninja answer from here."""
+
+    TARGETS = "[1/1] All primary targets available:\n" + "\n".join([
+        "Engine/Core/test: phony", "alpha_tests: phony", "alpha_tests.exe: phony", "alpha: phony", "Client: phony",
+        "cache_writer: phony", "server_tests: phony", "C:/build/CMakeFiles/shaders: CUSTOM_COMMAND", "shaders: phony"])
+    PASSED = "100% tests passed, 0 tests failed out of 1\n"
+
+    @staticmethod
+    def listed(name: str, *command: str, labels: tuple[str, ...] = ()) -> dict:
+        """A test as "ctest --show-only=json-v1" writes it. The one of a program never compiled has no command."""
+        properties = [{"name": "WORKING_DIRECTORY", "value": "C:/The Nexum/build"}]
+        if labels:
+            properties.append({"name": "LABELS", "value": list(labels)})
+        return {"name": name, "properties": properties, **({"command": list(command)} if command else {})}
+
+    def setUp(self) -> None:
+        folder = "C:/The Nexum/build"
+        self.tests = [
+            self.listed("alpha_tests", f"{folder}/alpha_tests.exe"),
+            self.listed("alpha_tests_direct3d12", f"{folder}/alpha_tests.exe"),
+            self.listed("alpha_ends_at_once", "cmake", f"-DPROGRAM={folder}/alpha_tests.exe", "-P", "Check.cmake"),
+            self.listed("client_cache_is_written", f"{folder}/cache_writer.exe", f"{folder}/cache"),
+            self.listed("client_opens_a_map", "cmake", f"-DPROGRAM={folder}/Client.exe", "-DARGUMENTS=--map;a", "-P",
+                        "Check.cmake"),
+            self.listed("server_tests", labels=("server",)),
+        ]
+        # The tests that CTest adds to a selection, because they prepare something for it.
+        self.fixtures = {"client_opens_a_map": "client_cache_is_written"}
+        self.commands: list[tuple[list[str], dict[str, str]]] = []
+        self.outputs: list[str] = []
+        self.configured = True
+
+    def ask(self, command, environment) -> str:
+        if command[0] == "cmake":
+            return self.TARGETS
+        tests = self.tests
+        if "--tests-regex" in command:
+            chosen = [test["name"] for test in tests if re.search(command[-1], test["name"])]
+            chosen += [self.fixtures[name] for name in chosen if name in self.fixtures]
+            tests = [test for test in tests if test["name"] in chosen]
+        return json.dumps({"tests": tests})
+
+    def run_command(self, command, environment=None, capture=False) -> str:
+        self.commands.append((list(command), dict(environment or {})))
+        if command[0] != "ctest":
+            return ""
+        output = self.outputs.pop(0) if self.outputs else self.PASSED
+        if "FAILED" in output:
+            raise dev.StepFailed("Command failed with exit code 8: ctest")
+        return output
+
+    def one(self, *arguments: str, system: str = "windows") -> tuple[int, str]:
+        """The command line, without compiling or running anything: the exit code and what it shows."""
+        shown = io.StringIO()
+        with tempfile.TemporaryDirectory() as folder, contextlib.redirect_stdout(shown), \
+                contextlib.redirect_stderr(shown), \
+                mock.patch.object(dev, "ROOT", Path(folder)), mock.patch.object(dev, "SYSTEM", system), \
+                mock.patch.object(dev, "OUTPUT", dev.Output(summary=False)), \
+                mock.patch.object(dev, "build_environment", lambda: {"PATH": "tools"}), \
+                mock.patch.object(dev, "in_ci", lambda: False), \
+                mock.patch.object(dev, "ask", self.ask), mock.patch.object(dev, "run", self.run_command):
+            if self.configured:
+                for kind in ("dev", "asan"):
+                    ready = Path(folder) / "build" / f"{system}-{kind}" / "build.ninja"
+                    ready.parent.mkdir(parents=True)
+                    ready.touch()
+            try:
+                code = dev.main(["one", *arguments])
+            except SystemExit as refused:
+                code = refused.code
+        return code, shown.getvalue()
+
+    def lines(self) -> list[str]:
+        return [" ".join(command) for command, _ in self.commands]
+
+    def test_a_target_is_compiled_and_every_test_of_its_program_runs(self) -> None:
+        """[0009-CA-01] Also the second run of the program and the script that starts it."""
+        code, shown = self.one("alpha_tests")
+        self.assertEqual(code, 0, shown)
+        self.assertEqual(self.lines(), [
+            "cmake --build --preset windows-dev --target alpha_tests",
+            f"ctest --preset windows-dev --parallel {dev.TEST_JOBS} "
+            "--tests-regex ^(alpha_tests|alpha_tests_direct3d12|alpha_ends_at_once)$",
+        ])
+
+    def test_the_failures_are_always_written_as_text(self) -> None:
+        """[0009-CA-01] The variable that keeps the error windows of Windows closed, with every command."""
+        self.one("alpha_tests")
+        for command, environment in self.commands:
+            with self.subTest(command=command):
+                self.assertEqual(environment, {"PATH": "tools", "NEXUM_FAILURES_AS_TEXT": "1"})
+
+    def test_one_test_of_ctest_compiles_the_programs_it_needs(self) -> None:
+        """[0009-CA-01] Its own program and the one of the test that prepares something for it."""
+        code, shown = self.one("client_opens_a_map")
+        self.assertEqual(code, 0, shown)
+        self.assertEqual(self.lines(), [
+            "cmake --build --preset windows-dev --target Client cache_writer",
+            f"ctest --preset windows-dev --parallel {dev.TEST_JOBS} --tests-regex ^(client_opens_a_map)$",
+        ])
+
+    def test_a_label_runs_its_tests_in_place_of_a_target(self) -> None:
+        """[0009-CA-01] The program of this one was never compiled, so CTest lists it without a command."""
+        code, shown = self.one("--label", "server")
+        self.assertEqual(code, 0, shown)
+        self.assertEqual(self.lines(), [
+            "cmake --build --preset windows-dev --target server_tests",
+            f"ctest --preset windows-dev --parallel {dev.TEST_JOBS} --tests-regex ^(server_tests)$",
+        ])
+
+    def test_sanitize_uses_the_build_with_the_sanitizers(self) -> None:
+        """[0009-CA-01] And a system without them refuses it, instead of running the usual build."""
+        code, shown = self.one("alpha_tests", "--sanitize")
+        self.assertEqual(code, 0, shown)
+        self.assertTrue(all("--preset windows-asan" in line for line in self.lines()), self.lines())
+        self.commands.clear()
+        code, shown = self.one("alpha_tests", "--sanitize", system="macos")
+        self.assertEqual((code, self.commands), (1, []))
+        self.assertIn("The sanitizers do not run with this system and compiler.", shown)
+
+    def test_a_case_reaches_the_program_as_a_filter_of_doctest(self) -> None:
+        """[0009-CA-01] Only the tests get it, never the build."""
+        self.outputs = ["1: [doctest] test cases:   1 |   1 passed | 0 failed | 80 skipped\n" + self.PASSED]
+        code, shown = self.one("alpha_tests", "--case", "copied, and skipped")
+        self.assertEqual(code, 0, shown)
+        (_, build), (command, environment) = self.commands
+        self.assertNotIn(dev.TEST_CASE_VARIABLE, build)
+        self.assertEqual(environment[dev.TEST_CASE_VARIABLE], r"*copied\, and skipped*")
+        self.assertIn("--verbose", command)
+
+    def test_the_filter_keeps_the_commas_and_the_backslashes_of_a_name(self) -> None:
+        """[0009-CA-01] A comma separates two filters of doctest: with one, no case would run, with success."""
+        self.assertEqual(dev.doctest_filter("a plain name"), "*a plain name*")
+        self.assertEqual(dev.doctest_filter(r"C:\a, b"), r"*C:\\a\, b*")
+
+    def test_the_main_function_of_the_tests_reads_the_variable_of_the_case(self) -> None:
+        """[0009-CA-01] What it does with the variable is in nexum_test_main_takes_the_filter_of_the_environment."""
+        source = (ROOT / "tests" / "support" / "DoctestMain.cpp").read_text(encoding="utf-8")
+        self.assertIn(f'std::getenv("{dev.TEST_CASE_VARIABLE}")', source)
+
+    def test_a_case_that_no_program_has_is_refused(self) -> None:
+        """[0009-CA-01] doctest ends with success without running any case, and a program of seeds has no filter."""
+        for output in ("1: [doctest] test cases: 0 | 0 passed | 0 failed | 81 skipped\n" + self.PASSED, self.PASSED):
+            with self.subTest(output=output):
+                self.outputs = [output]
+                code, shown = self.one("alpha_tests", "--case", "a wall")
+                self.assertEqual(code, 1)
+                self.assertIn('No case ran: none has "a wall" in its name, or these tests are not programs of doctest.',
+                              shown)
+
+    def test_repeat_stops_at_the_first_failure_and_says_the_round(self) -> None:
+        """[0009-CA-01] The rounds after it do not run."""
+        self.outputs = [self.PASSED, self.PASSED, "1 - alpha_tests (FAILED)", self.PASSED]
+        code, shown = self.one("alpha_tests", "--repeat", "5")
+        self.assertEqual(code, 1)
+        self.assertEqual(sum(1 for line in self.lines() if line.startswith("ctest")), 3)
+        self.assertIn("Round 3 of 5 failed, and it was the last one to run.\nCommand failed with exit code 8", shown)
+
+    def test_repeat_runs_every_round_and_compiles_once(self) -> None:
+        """[0009-CA-01]"""
+        code, shown = self.one("alpha_tests", "--repeat", "4")
+        self.assertEqual(code, 0, shown)
+        self.assertEqual([line.split()[0] for line in self.lines()], ["cmake", "ctest", "ctest", "ctest", "ctest"])
+        self.assertIn("round 4 of 4", shown)
+
+    def test_a_run_with_every_test_skipped_is_refused(self) -> None:
+        """[0009-CA-01] Without the server, CTest ends with success; what prepared the test ran, and proves nothing."""
+        skipped = "The following tests did not run:\n\t  6 - server_tests (Skipped)\n"
+        self.outputs = [self.PASSED + skipped]
+        code, shown = self.one("--label", "server")
+        self.assertEqual(code, 1)
+        self.assertIn("Every test was skipped, and a skipped test proves nothing.", shown)
+        self.outputs = [self.PASSED + skipped.replace("server_tests", "alpha_tests_direct3d12")]
+        code, shown = self.one("alpha_tests")
+        self.assertEqual(code, 0, shown)
+
+    def test_a_target_without_tests_says_that_nothing_was_tested(self) -> None:
+        """[0009-CA-01] As the one that writes the shaders. A case or a repetition of it is refused."""
+        code, shown = self.one("shaders")
+        self.assertEqual((code, self.lines()), (0, ["cmake --build --preset windows-dev --target shaders"]))
+        self.assertIn("shaders was compiled, and no test uses it: nothing was tested", shown)
+        for option in (("--case", "a wall"), ("--repeat", "2")):
+            with self.subTest(option=option):
+                code, shown = self.one("shaders", *option)
+                self.assertEqual(code, 1)
+                self.assertIn("No test uses shaders, so there is nothing to choose or to repeat.", shown)
+
+    def test_an_unknown_name_or_label_is_refused_with_the_known_ones(self) -> None:
+        """[0009-CA-01]"""
+        code, shown = self.one("alpha_test")
+        self.assertEqual((code, self.commands), (1, []))
+        self.assertIn("alpha_test is neither a target of this build nor a test of CTest. Similar names: alpha_tests",
+                      shown)
+        self.assertNotIn("alpha_tests.exe", shown)
+        code, shown = self.one("--label", "servers")
+        self.assertEqual((code, self.commands), (1, []))
+        self.assertIn("No test has the label servers. The labels of this build: server.", shown)
+
+    def test_only_a_folder_that_is_not_ready_is_configured(self) -> None:
+        """[0009-CA-01] CMake notices a change of the CMakeLists.txt files by itself."""
+        self.one("alpha_tests")
+        self.assertNotIn("cmake --preset windows-dev", self.lines())
+        self.commands.clear()
+        self.configured = False
+        self.one("alpha_tests")
+        self.assertEqual(self.lines()[0], "cmake --preset windows-dev")
+
+    def test_a_command_line_that_does_not_say_what_to_run_is_refused(self) -> None:
+        """[0009-CA-01] Nothing runs."""
+        for arguments, reason in (
+            ((), "one takes one target or one test, or --label in place of it"),
+            (("alpha_tests", "Client"), "one takes one target or one test, or --label in place of it"),
+            (("alpha_tests", "--label", "server"), "one takes one target or one test, or --label in place of it"),
+            (("alpha_tests", "--repeat", "0"), "--repeat takes a number from 1 up"),
+        ):
+            with self.subTest(arguments=arguments):
+                code, shown = self.one(*arguments)
+                self.assertEqual((code, self.commands), (2, []))
+                self.assertIn(reason, shown)
+
+    def test_the_target_can_come_after_the_options(self) -> None:
+        """[0009-CA-01] An option before the target never hides it, whatever the version of Python."""
+        code, shown = self.one("--repeat", "2", "alpha_tests")
+        self.assertEqual(code, 0, shown)
+        self.assertEqual(len(self.lines()), 3)
+
+    def test_the_other_commands_refuse_the_options_of_this_one(self) -> None:
+        """[0009-CA-01] "test --repeat 3" would run once, and look like three times."""
+        for option in (("--case", "a wall"), ("--sanitize",), ("--repeat", "3"), ("--label", "server")):
+            with self.subTest(option=option):
+                shown = io.StringIO()
+                with contextlib.redirect_stderr(shown), self.assertRaises(SystemExit) as refused, \
+                        mock.patch.object(dev, "run_steps", lambda steps: self.fail("it ran")):
+                    dev.main(["test", *option])
+                self.assertEqual(refused.exception.code, 2)
+                self.assertIn("--case, --sanitize, --repeat and --label are options of the command one",
+                              shown.getvalue())
+
+
+class EnvironmentTests(unittest.TestCase):
+    def environment(self, own: dict[str, str], loaded: dict[str, str]) -> dict[str, str]:
+        with mock.patch.dict(dev.os.environ, {"VCPKG_ROOT": "vcpkg", **own}, clear=True), \
+                mock.patch.object(dev, "IS_WINDOWS", True), \
+                mock.patch.object(dev.shutil, "which", lambda name, path=None: None), \
+                mock.patch.object(dev, "load_visual_studio_environment", lambda: loaded):
+            return dev.build_environment()
+
+    def test_the_variables_of_the_tests_keep_their_accents(self) -> None:
+        """[0009-CA-01] The output of cmd loses the accents, and the folder of the real files would not be found."""
+        environment = self.environment({"NEXUM_REAL_DATA": "C:/Área/Data"},
+                                       {"VCPKG_ROOT": "vcpkg", "NEXUM_REAL_DATA": "C:/\ufffdrea/Data", "INCLUDE": "x"})
+        self.assertEqual(environment["NEXUM_REAL_DATA"], "C:/Área/Data")
+        self.assertEqual(environment["INCLUDE"], "x")
+
+    def test_a_filter_left_in_the_terminal_never_reaches_the_tests(self) -> None:
+        """[0009-CA-01] The whole verify would run only a few cases, and pass."""
+        left = {dev.TEST_CASE_VARIABLE: "*a wall*"}
+        self.assertNotIn(dev.TEST_CASE_VARIABLE, self.environment(left, {"VCPKG_ROOT": "vcpkg", **left}))
+
+
 class VerifiedContentTests(unittest.TestCase):
     """The commit right after a verify does not prove the same content again; any difference runs everything (P-0060)."""
 

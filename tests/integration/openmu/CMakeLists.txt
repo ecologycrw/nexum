@@ -5,7 +5,7 @@
 #
 #   docker compose -f tests/integration/openmu/compose.yaml up -d
 #   $env:NEXUM_OPENMU_ADDRESS = "127.0.0.1:44406"
-#   ctest --preset windows-dev -L openmu
+#   py scripts/dev.py one --label openmu
 #
 # The accounts are the public test accounts of the -demo mode: the password of each one is its name. MuClient reads
 # the password from a file of test values, as through a pipe, like the other MuClient tests.
