@@ -29,6 +29,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta até o ponto de decisão.
 - Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta até o ponto de decisão.
 - Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta até o ponto de decisão.
+- Revista na retrospectiva da fatia 8 (2026-12-24), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta até o ponto de decisão.
 
 ### P-0008: a prova visual do M3 com as placas de vídeo por software da CI
 - Origem: feedback do dono, depois da revisão da fatia 0 (a pergunta sobre placa de vídeo nas máquinas do GitHub)
@@ -51,6 +52,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 - Na fatia 6, as duas cenas novas do boneco, a da casca em 1280 × 768 (T27) e a das peças (T22), passaram nos 3 sistemas da CI com a mesma tolerância de até 5 pixels, sem falha nova da placa por software. Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): a fatia 7 não mudou nenhuma cena de prova, e a proposta continua aberta até o planejamento do M3.
+- Revista na retrospectiva da fatia 8 (2026-12-24), com o dono aceitando a recomendação ("Aceito (Recomendado)"): a cena da ferramenta do mapa, sem 3D e sem nenhum pixel de folga, passou nos 3 sistemas da CI. Continua aberta até o planejamento do M3, o marco seguinte à fatia 9.
 
 ### P-0009: as opções para a CI ter uma placa de vídeo de verdade
 - Origem: feedback do dono, na mesma conversa da P-0008
@@ -71,6 +73,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta, para rever junto com a P-0008.
 - Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta, para rever junto com a P-0008.
 - Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para rever junto com a P-0008.
+- Revista na retrospectiva da fatia 8 (2026-12-24), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para rever junto com a P-0008.
 
 ### P-0028: a queda intermitente do teste do replay sem memória no Windows da CI
 - Origem: checagem (a CI do PR #17, na fatia 3, execução 47188494824, commit `237ccf2`), durante o aviso automático da CI
@@ -100,6 +103,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: a queda não voltou. Nenhum job do Windows falhou nas 39 rodadas da CI da fatia 5; as que ficaram vermelhas foram o Linux e o macOS. Continua aberta.
 - Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: a queda não voltou. O job `release (windows)` não falhou em nenhuma das 40 rodadas da CI da fatia 6; a única falha de um job do Windows foi o teste de memória do visualizador na T26 (`621226e`), outra causa, corrigida no `a2fe83f`. Continua aberta.
 - Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): a queda não voltou. Nenhum job do Windows falhou nas 38 rodadas da CI da fatia 7, contada a última tentativa de cada uma: as 7 vermelhas foram jobs do macOS que o GitHub cancelou por falta de máquina, e outras 7 foram canceladas. Continua aberta.
+- Revista na retrospectiva da fatia 8 (2026-12-24), com o dono aceitando a recomendação ("Aceito (Recomendado)"): a queda não voltou. Nenhum job do Windows falhou nas 41 rodadas da CI da fatia 8, contada a última tentativa de cada uma: os que não passaram foram cancelados, em geral pelo envio seguinte, e as falhas foram do Linux, do macOS ou da falta de máquina do macOS. Continua aberta. A P-0068, aceita para a fatia 9, faz um teste que trava dizer em qual caso parou; ela não cobre uma queda como esta, que continua com o passo 1 do plano.
 
 ### P-0029: os nomes dos modelos em UTF-8, convertidos de CP949, no `muimport`
 - Origem: fatia 3, T27 (2026-12-04), decisão do dono depois da resposta da central
@@ -113,6 +117,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta, para rever no M7.
 - Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta, para rever no M7.
 - Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para rever no M7.
+- Revista na retrospectiva da fatia 8 (2026-12-24), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para rever no M7.
 
 ### P-0030: o pacote de assets que o dev entrega com o jogo, montado pelo VFS
 - Origem: feedback do dono, em 2026-12-05, depois da T29 da fatia 3
@@ -131,6 +136,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta só com o pacote, com o destino no ponto de decisão depois do M7.
 - Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta só com o pacote, com o destino no ponto de decisão depois do M7.
 - Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta só com o pacote, com o destino no ponto de decisão depois do M7.
+- Revista na retrospectiva da fatia 8 (2026-12-24), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta só com o pacote, com o destino no ponto de decisão depois do M7.
 
 ### P-0038: a carga de modelos num alvo próprio, para os formatos não dependerem da placa de vídeo
 - Origem: revisão da fatia 4 (achado M-3 do revisor), em 2026-12-11
@@ -142,6 +148,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Revista na retrospectiva da fatia 5 (2026-12-16), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação: continua aberta até o planejamento do M3.
 - Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta até o planejamento do M3.
+- Revista na retrospectiva da fatia 8 (2026-12-24), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta até o planejamento do M3, o marco seguinte à fatia 9.
 
 ### P-0053: o visualizador mais leve antes do M4: o estado que toca numa classe própria e um ajudante para os textos
 - Origem: revisão da fatia 6 (achados 7 e 8 do revisor), em 2026-12-20, levada à retrospectiva da fatia 6
@@ -152,28 +159,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Registrada na retrospectiva da fatia 6 (2026-12-20), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para o `/planejar` da próxima fatia que mexer no visualizador, e no máximo antes do M4.
 - Revista na retrospectiva da fatia 7 (2026-12-23), com o dono aceitando a recomendação ("Aceito (Recomendado)"): a fatia 7 não mexeu no visualizador. Continua aberta, para o `/planejar` da próxima fatia que mexer nele, e no máximo antes do M4.
 - A parte dos textos "um / vários" foi aceita na aprovação da spec da fatia 8 (2026-12-23, decisão 10) e está feita, na T15 dela: o `Counted` e o `NameOfCount`, em `Games/MuOnline/Public/Mu/CountText.hpp`, no lugar das cópias do `Mu/Viewer`. Continuam abertos o estado que toca numa classe própria e a lista "a, b e c", que tem duas cópias, no máximo antes do M4.
-
-### P-0062: o `verify` avisar do parâmetro com o nome de um campo, como o GCC da CI
-- Origem: a T19 da fatia 8 (a sugestão da sessão) e a T20 (a medição), em 2026-12-23
-- Tipo: trava (`scripts/dev.py`, e o teste dele em `scripts/checks/tests/test_dev.py`)
-- Evidência: o GCC do Linux recusa um parâmetro de construtor com o nome de um campo da classe, pelo `-Wshadow`, e o `verify` daqui não vê. O `build-test (linux-gcc)` falhou por isso em dois commits da fatia 8, o `7af3bd9` (T18) e o `d3bc501`, e a correção foi um commit à parte, o `ed5a657` ([notas da fatia 8](../specs/0008-mapa-em-2d/tasks.md#notas-para-a-próxima-sessão)). A análise estática já passa as opções do build do Linux ao clang-tidy (P-0040), com o `-Wshadow` entre elas, mas no Clang essa opção não cobre esse caso.
-  - **A proposta:** trocar o `-Wshadow` pelo `-Wshadow-all` na lista `LINUX_WARNINGS` do `dev.py`, só na análise. As opções dos builds não mudam.
-  - **Conferido:** num exemplo mínimo com esse erro, o clang-tidy não diz nada com o `-Wshadow` e o recusa com o `-Wshadow-all` ("constructor parameter 'pixels' shadows the field 'pixels' of 'Shell'").
-  - **O custo, medido no commit `d1d360e`, em 455 arquivos:** o `-Wshadow-all` acharia hoje um lugar só, a linha 145 do `Engine/Platform/Tests/TextInputTest.cpp`, onde a captura de uma lambda tem o nome do parâmetro da função. Mudar esse nome faz parte da proposta. É mais uma opção na mesma análise, sem uma passada nova.
-  - **O limite:** é um pouco mais rígido que o GCC, porque recusa também esse caso da lambda. Os outros avisos que só o GCC dá continuam só na CI.
-- Prioridade sugerida: média (o erro só aparece depois do envio, e cada volta da CI custa de 10 a 50 minutos)
-- Status: aberta
-
-### P-0063: o replay que só acha a diferença no último instante termina com erro
-- Origem: a T22 da fatia 8, em 2026-12-24, ao levar a sessão do `FoundationApp` para um lugar só
-- Tipo: bug (`Games/MuOnline/App/Private/ClientSession.cpp` ou `RecordingTools.cpp`)
-- Evidência: quando a janela fecha, o cliente ainda aplica as mensagens que esperavam um tick. Se é nessa hora que o replay acha uma diferença, o log diz o erro, mas o programa termina com 0, como se tudo tivesse sido conferido. A regra da página [MU: Online](modules/mu-online.md#como-usar) é terminar com erro.
-  - **Conferido:** com a semente `tick-difference.bin`, parada entre a chegada do grupo do tick 2 e o tick, o `End` escreveu "the tick 2 at 340000 us took 3 events in the recording, but 2 in the replay" e devolveu sucesso.
-  - **A causa:** o `RecordingTools::EndSession` supõe que um replay que falhou já terminou o programa. Isso vale no fim de cada quadro, e não nesse caso.
-  - **Desde quando:** já era assim antes da T22, que só mudou o código de lugar. Vale para a tela da fundação e para a ferramenta do mapa.
-  - **A proposta:** a sessão que falhou ao terminar dá sempre o código de erro, com um teste do caso.
-- Prioridade sugerida: baixa (só acontece ao fechar a janela, ou no último quadro do `--frames`, em menos de um tick, 40 ms, antes de uma diferença, e o log já mostra o erro)
-- Status: aberta
+- Revista na retrospectiva da fatia 8 (2026-12-24), com o dono aceitando a recomendação ("Aceito (Recomendado)"): a fatia 9 não mexe no visualizador de modelos. Continua aberta, com o estado que toca e a lista "a, b e c", para o `/planejar` da próxima fatia que mexer nele, e no máximo antes do M4.
 
 ### P-0064: o aviso do `muimport` não dizer que o jogo fecha num arquivo que ele nunca abre
 - Origem: a T25 da fatia 8, em 2026-12-24, ao conferir os `.att` de verdade contra a central
@@ -186,15 +172,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa (a grade está certa e o aviso aparece; só a explicação engana). Se mudar a leitura, o alvo `muimport_att` precisa de outra hora de fuzzing
 - Status: aberta
 - Na revisão da fatia 8 (2026-12-24, achado M-4), o revisor achou mais dois lugares com a mesma frase, que mudam junto: o comentário do `ReadAttributeFile`, em `Games/MuOnline/Tools/MuImport/Public/MuImport/Formats/Attributes/AttributeFile.hpp`, e "Nos dois últimos, o original fecha o jogo", na página [MuImport](modules/muimport.md).
-
-### P-0065: a checagem `terms` não mandar remover uma exceção que está certa
-- Origem: a revisão da fatia 8 (achado M-1), em 2026-12-24
-- Tipo: trava (`scripts/checks/nexum_checks/terms_check.py`, com um teste novo)
-- Evidência: quando um número do jogo aparece duas vezes no mesmo arquivo da Engine ou do Kit, e a exceção é a da segunda linha, a checagem recusa a primeira, como deve, mas diz também que a exceção "matches nothing" e manda removê-la. O revisor reproduziu o caso numa pasta temporária. Nada passa em silêncio; só a mensagem engana, e quem a seguir apaga uma exceção que o dono aprovou.
-  - **A causa:** a `_number_findings` pergunta se o número já foi recusado no arquivo antes de perguntar se a linha tem exceção. A `_binary_findings`, logo acima, faz na ordem certa.
-  - **A proposta:** trocar a ordem das duas perguntas e acrescentar o teste com a exceção na segunda linha. O que hoje existe só cobre a exceção na primeira.
-- Prioridade sugerida: baixa (hoje, nenhum arquivo tem esse caso)
-- Status: aberta
+- Revista na retrospectiva da fatia 8 (2026-12-24), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para o planejamento do M3, junto com a P-0066. As duas podem mudar as mesmas leituras do `muimport`, e assim um pedido só da hora de fuzzing serve às duas.
 
 ### P-0066: juntar as cópias escritas com outras palavras, que a checagem não vê
 - Origem: a revisão da fatia 8 (achados M-2, M-3, M-9 e M-16), em 2026-12-24
@@ -207,15 +185,65 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   - **O custo:** os dois primeiros mudam leitores de dados de fora, e cada alvo tocado roda a hora de fuzzing de novo: os quatro do Assets e cinco do `muimport`. Por isso a revisão não juntou nada, e a sugestão é fazer tudo numa tarefa só, com um pedido de fuzzing só.
 - Prioridade sugerida: média (antes do próximo formato do cache, que seria a quinta cópia do cabeçalho: no `/planejar` da fatia do M3 que o criar)
 - Status: aberta
+- Revista na retrospectiva da fatia 8 (2026-12-24), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para o `/planejar` da fatia do M3 que criar o próximo formato do cache, antes de ele copiar o cabeçalho mais uma vez, junto com a P-0064.
 
-### P-0067: a área `MapTool` declarar que usa a época da `Session`
-- Origem: a revisão da fatia 8 (achado M-11), em 2026-12-24
-- Tipo: decisão (`Games/MuOnline/areas.txt` e o plano da fatia 8)
-- Evidência: a cena de prova do mapa tem um servidor próprio, que só diz que está no mundo (`ProofServer`, em `Games/MuOnline/Private/MapTool/MapCapture.cpp`). Ele implementa o contrato do servidor, e uma função dele devolve a `session::SessionEpoch`. O nome chega pelo cabeçalho da `Online`, então a checagem `architecture` não vê, e o [ADR 0053](adr/0053-areas-declaradas-e-vigiadas.md) deixa esse caso com o revisor. A lista de áreas não mostra a ligação, e quem puser o `#include` certo tem o commit recusado.
-  - **A proposta:** acrescentar `Session` à linha da `MapTool`, com o comentário "só a época", como a da `World`, e citar isso no plano ou no report. É uma ligação que o plano aprovado não cita, e por isso espera a decisão do dono.
-  - **A outra opção:** tirar o `ProofServer` da área, para o `App`, que já usa a `Session`. Muda mais código, sem mudar nada na tela.
-- Prioridade sugerida: baixa (nada quebra; a lista só está incompleta)
-- Status: aberta
+## Processadas
+
+### P-0072: rodar um alvo ou um teste só pelo `scripts/dev.py`, e o jeito errado bloqueado
+- Origem: escada de erros, na retrospectiva da fatia 8 (terceira ocorrência)
+- Tipo: trava (`scripts/dev.py` e `.claude/hooks/guard-bash.ps1`, com os testes deles)
+- Evidência: o `cmake`, o `ctest` ou um programa de teste rodado fora do ambiente que o `scripts/dev.py` prepara, de novo:
+  - na fatia 3, um `cmake --build` direto estragou a pasta de build, como dizem as notas do `tasks.md` dela;
+  - na fatia 6 (T07, erro 5 do report), outro apagou a configuração de `build/windows-dev`;
+  - na fatia 8 (erro 9 do report), os testes com sanitizers rodados à mão abriram uma janela de erro do Windows na tela do dono.
+
+  O `scripts/dev.py` só compila e testa tudo. Para um alvo só, desde a fatia 6 cada sessão escreve de novo um roteiro temporário que importa o `dev.py` ([notas da fatia 7](../specs/0007-fim-do-m1/tasks.md#notas-para-a-próxima-sessão)), e a regra só está nessas notas. A investigação da P-0068, que rodou o mesmo programa 31 vezes, é o tipo de uso que falta.
+  - **A proposta:** o `scripts/dev.py` ganha um jeito de compilar um alvo e rodar os testes dele, no build comum ou no com sanitizers, com uma opção para repetir. O `guard-bash.ps1` recusa o `cmake --build`, o `ctest` e os programas de teste de `build/` chamados direto pela IA e diz o comando certo.
+  - **O cuidado:** o hook olha só o começo de cada comando, para uma mensagem de commit que cite o `ctest` não ser recusada. O [guia do dev](setup/DEV.md) manda usar o `cmake --build` no profiler, nos shaders e no fuzzing do Linux: esses casos passam pelo `dev.py` também ou ficam fora do bloqueio.
+- Prioridade sugerida: média
+- Status: aceita na retrospectiva da fatia 8 (2026-12-24), com o dono escolhendo "Aceitar as quatro (Recomendado)", para a fatia 9.
+- Destino: uma tarefa da fatia 9, uma das primeiras. As duas travas voltam ao dono na spec dela.
+
+### P-0071: o resumo dos tempos de quadro escrito pelo próprio programa
+- Origem: escada de erros, na retrospectiva da fatia 8 (o erro voltou com a regra valendo)
+- Tipo: fatia (uma tarefa pequena)
+- Evidência: números medidos que saíram errados num texto, de novo:
+  - na fatia 3, a contagem das sementes no corpo de um commit (T22) e o tamanho do cache, o que deu a P-0032 (o número copiado da saída do comando);
+  - na fatia 8 (erro 6 do report), o corpo do commit `8157643` diz que o pior 1% dos quadros foi de 17,1 a 18,2 ms, e o log diz 18,6.
+
+  A P-0032 não bastou porque nenhum comando mostra esse número: o programa escreve um relatório a cada 5 segundos, e quem mede junta 120 deles à parte. A sessão de 30 minutos da fatia 9 teria 360.
+  - **A proposta:** no fim, o `MuClient` escreve no log uma linha com o resumo da sessão inteira: os quadros, a média, a faixa do pior 1% entre os relatórios, o maior quadro e os ticks perdidos. O lugar é a peça que as três telas já dividem (`Mu/Foundation/TickReports.hpp`), sem pedir memória no quadro (INV-13).
+- Prioridade sugerida: média (antes dos 30 minutos andando da fatia 9)
+- Status: aceita na retrospectiva da fatia 8 (2026-12-24), com o dono escolhendo "Aceitar as quatro (Recomendado)", para a fatia 9.
+- Destino: uma tarefa da fatia 9, antes da medição dos 30 minutos.
+
+### P-0070: o passo a passo do dono rodado antes pela IA, com o que ela viu
+- Origem: escada de erros, na retrospectiva da fatia 8 (terceira ocorrência)
+- Tipo: skill (trava `.claude/skills/fechar/`)
+- Evidência: o passo a passo do teste, escrito na spec antes do código, prometeu o que não acontece:
+  - na fatia 1 (achado 11 da revisão), uma mensagem em português que o programa escreve em inglês;
+  - na fatia 7 (erro 5 do report), "segundos" para uma importação de cerca de 4 minutos, o que deu a parte da P-0059 sobre os tempos;
+  - na fatia 8 (erro 5 do report), três pontos velhos, entre eles monstros que "mudam de lugar" onde só há NPCs parados.
+
+  Nas fatias 7 e 8, o `/fechar` rodou os passos antes e corrigiu tudo no report, e por isso o dono não viu nenhum desses erros. Mas nenhum texto da skill manda fazer isso: depende da sessão.
+  - **A proposta:** o passo do report no `/fechar` diz que a IA roda antes cada passo de "O que você deve testar", copia do que viu o que deve aparecer e diz quais passos não pôde rodar. O passo a passo do report vale no lugar do da spec.
+- Prioridade sugerida: média
+- Status: aceita na retrospectiva da fatia 8 (2026-12-24), com o dono escolhendo "Aceitar as quatro (Recomendado)", para a fatia 9.
+- Destino: uma tarefa da fatia 9, junto com as outras travas dela e antes do `/fechar` que a usa. A trava volta ao dono na spec.
+
+### P-0069: o teste que diz que algo não acontece mostra antes que sabe vê-lo
+- Origem: escada de erros, na retrospectiva da fatia 8 (o erro voltou com as regras valendo)
+- Tipo: regra
+- Evidência: testes que passavam sem provar o que o nome diz já deram três regras, a P-0020 (o motivo exato), a P-0034 (a sabotagem recompilada) e a P-0045 (o efeito onde o critério diz). Os três da fatia 8 passaram por elas e têm a mesma forma, a de um teste que afirma uma ausência:
+  - o achado I-2: "só a marca escolhida tem a moldura" procurava a moldura de um monstro onde fica a de um jogador, e nunca a veria;
+  - o achado M-8: o painel sem espaço "para de desenhar", mas o teste só via que o programa continuava;
+  - o achado M-14: o objeto "que nenhum tick levou" podia nem existir no caso, e o teste passava do mesmo jeito.
+
+  Quem procura no lugar errado, ou sem a situação criada, também não acha nada.
+  - **A proposta:** o mesmo caso mostra primeiro a mesma conferência vendo a coisa quando ela acontece, ou confere que a situação existe. A sabotagem desse teste faz a coisa acontecer. Uma máquina não consegue conferir isso.
+- Prioridade sugerida: média
+- Status: aceita na retrospectiva da fatia 8 (2026-12-24), com o dono escolhendo "Aceitar as quatro (Recomendado)", e aplicada nela.
+- Destino: a seção "Testes" da [CONVENTIONS](CONVENTIONS.md#testes).
 
 ### P-0068: um teste que trava dizer em qual caso parou
 - Origem: o fechamento da fatia 8, em 2026-12-24
@@ -225,9 +253,52 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   - **Por que não dá para saber mais:** a saída gravada acaba no meio de uma linha, no `FileBytesTest.cpp`. Um programa de teste guarda o texto e só o entrega em blocos, então o que faltava se perdeu quando o CTest o parou, e o caso preso pode ser qualquer um depois daquele.
   - **A proposta:** o `main` comum dos testes entregar o texto a cada caso, com o nome do caso antes de ele começar, como o `FuzzSeedMain.cpp` já faz com o nome de cada semente. Se o teste travar de novo, a saída diz qual caso é, e a causa pode ser procurada.
 - Prioridade sugerida: média (aconteceu uma vez, e cada vez custa um `verify` inteiro)
-- Status: aberta
+- Status: aceita na retrospectiva da fatia 8 (2026-12-24), com o dono escolhendo "Aceito (Recomendado)", para a fatia 9.
+- Destino: uma das primeiras tarefas da fatia 9, para valer já nos testes dela. O `tests/support/` não é uma trava.
 
-## Processadas
+### P-0067: a área `MapTool` declarar que usa a época da `Session`
+- Origem: a revisão da fatia 8 (achado M-11), em 2026-12-24
+- Tipo: decisão (`Games/MuOnline/areas.txt` e o plano da fatia 8)
+- Evidência: a cena de prova do mapa tem um servidor próprio, que só diz que está no mundo (`ProofServer`, em `Games/MuOnline/Private/MapTool/MapCapture.cpp`). Ele implementa o contrato do servidor, e uma função dele devolve a `session::SessionEpoch`. O nome chega pelo cabeçalho da `Online`, então a checagem `architecture` não vê, e o [ADR 0053](adr/0053-areas-declaradas-e-vigiadas.md) deixa esse caso com o revisor. A lista de áreas não mostra a ligação, e quem puser o `#include` certo tem o commit recusado.
+  - **A proposta:** acrescentar `Session` à linha da `MapTool`, com o comentário "só a época", como a da `World`, e citar isso no plano ou no report. É uma ligação que o plano aprovado não cita, e por isso espera a decisão do dono.
+  - **A outra opção:** tirar o `ProofServer` da área, para o `App`, que já usa a `Session`. Muda mais código, sem mudar nada na tela.
+- Prioridade sugerida: baixa (nada quebra; a lista só está incompleta)
+- Status: aceita na retrospectiva da fatia 8 (2026-12-24), com o dono escolhendo "Aceito (Recomendado)", para a fatia 9.
+- Destino: a fatia 9, com a proposta, e não a outra opção: a linha da `MapTool` no `areas.txt` ganha a `Session`, com o comentário "só a época", e o plano dela cita a ligação, junto com as que o clique para andar pedir.
+
+### P-0065: a checagem `terms` não mandar remover uma exceção que está certa
+- Origem: a revisão da fatia 8 (achado M-1), em 2026-12-24
+- Tipo: trava (`scripts/checks/nexum_checks/terms_check.py`, com um teste novo)
+- Evidência: quando um número do jogo aparece duas vezes no mesmo arquivo da Engine ou do Kit, e a exceção é a da segunda linha, a checagem recusa a primeira, como deve, mas diz também que a exceção "matches nothing" e manda removê-la. O revisor reproduziu o caso numa pasta temporária. Nada passa em silêncio; só a mensagem engana, e quem a seguir apaga uma exceção que o dono aprovou.
+  - **A causa:** a `_number_findings` pergunta se o número já foi recusado no arquivo antes de perguntar se a linha tem exceção. A `_binary_findings`, logo acima, faz na ordem certa.
+  - **A proposta:** trocar a ordem das duas perguntas e acrescentar o teste com a exceção na segunda linha. O que hoje existe só cobre a exceção na primeira.
+- Prioridade sugerida: baixa (hoje, nenhum arquivo tem esse caso)
+- Status: aceita na retrospectiva da fatia 8 (2026-12-24), com o dono escolhendo "Aceito (Recomendado)", para a fatia 9.
+- Destino: uma tarefa da fatia 9, junto com as outras travas dela. A trava volta ao dono na spec.
+
+### P-0063: o replay que só acha a diferença no último instante termina com erro
+- Origem: a T22 da fatia 8, em 2026-12-24, ao levar a sessão do `FoundationApp` para um lugar só
+- Tipo: bug (`Games/MuOnline/App/Private/ClientSession.cpp` ou `RecordingTools.cpp`)
+- Evidência: quando a janela fecha, o cliente ainda aplica as mensagens que esperavam um tick. Se é nessa hora que o replay acha uma diferença, o log diz o erro, mas o programa termina com 0, como se tudo tivesse sido conferido. A regra da página [MU: Online](modules/mu-online.md#como-usar) é terminar com erro.
+  - **Conferido:** com a semente `tick-difference.bin`, parada entre a chegada do grupo do tick 2 e o tick, o `End` escreveu "the tick 2 at 340000 us took 3 events in the recording, but 2 in the replay" e devolveu sucesso.
+  - **A causa:** o `RecordingTools::EndSession` supõe que um replay que falhou já terminou o programa. Isso vale no fim de cada quadro, e não nesse caso.
+  - **Desde quando:** já era assim antes da T22, que só mudou o código de lugar. Vale para a tela da fundação e para a ferramenta do mapa.
+  - **A proposta:** a sessão que falhou ao terminar dá sempre o código de erro, com um teste do caso.
+- Prioridade sugerida: baixa (só acontece ao fechar a janela, ou no último quadro do `--frames`, em menos de um tick, 40 ms, antes de uma diferença, e o log já mostra o erro)
+- Status: aceita na retrospectiva da fatia 8 (2026-12-24), com o dono escolhendo "Aceito (Recomendado)", para a fatia 9.
+- Destino: uma tarefa da fatia 9, que já mexe na gravação e no replay por causa dos comandos do jogador ([TD-0038](TECH_DEBT.md)), com um teste que usa a semente `tick-difference.bin`.
+
+### P-0062: o `verify` avisar do parâmetro com o nome de um campo, como o GCC da CI
+- Origem: a T19 da fatia 8 (a sugestão da sessão) e a T20 (a medição), em 2026-12-23
+- Tipo: trava (`scripts/dev.py`, e o teste dele em `scripts/checks/tests/test_dev.py`)
+- Evidência: o GCC do Linux recusa um parâmetro de construtor com o nome de um campo da classe, pelo `-Wshadow`, e o `verify` daqui não vê. O `build-test (linux-gcc)` falhou por isso em dois commits da fatia 8, o `7af3bd9` (T18) e o `d3bc501`, e a correção foi um commit à parte, o `ed5a657` ([notas da fatia 8](../specs/0008-mapa-em-2d/tasks.md#notas-para-a-próxima-sessão)). A análise estática já passa as opções do build do Linux ao clang-tidy (P-0040), com o `-Wshadow` entre elas, mas no Clang essa opção não cobre esse caso.
+  - **A proposta:** trocar o `-Wshadow` pelo `-Wshadow-all` na lista `LINUX_WARNINGS` do `dev.py`, só na análise. As opções dos builds não mudam.
+  - **Conferido:** num exemplo mínimo com esse erro, o clang-tidy não diz nada com o `-Wshadow` e o recusa com o `-Wshadow-all` ("constructor parameter 'pixels' shadows the field 'pixels' of 'Shell'").
+  - **O custo, medido no commit `d1d360e`, em 455 arquivos:** o `-Wshadow-all` acharia hoje um lugar só, a linha 145 do `Engine/Platform/Tests/TextInputTest.cpp`, onde a captura de uma lambda tem o nome do parâmetro da função. Mudar esse nome faz parte da proposta. É mais uma opção na mesma análise, sem uma passada nova.
+  - **O limite:** é um pouco mais rígido que o GCC, porque recusa também esse caso da lambda. Os outros avisos que só o GCC dá continuam só na CI.
+- Prioridade sugerida: média (o erro só aparece depois do envio, e cada volta da CI custa de 10 a 50 minutos)
+- Status: aceita na retrospectiva da fatia 8 (2026-12-24), com o dono escolhendo "Aceito (Recomendado)", para a fatia 9.
+- Destino: uma tarefa da fatia 9, a primeira que mexer no `scripts/dev.py`, com o nome trocado no `TextInputTest.cpp`. A trava volta ao dono na spec dela.
 
 ### P-0054: as proporções da arrumação padrão escolhidas pela ferramenta, e não pela casca
 - Origem: revisão da fatia 6 (achado 4 do revisor, a outra metade), em 2026-12-20, levada à retrospectiva da fatia 6

@@ -28,9 +28,11 @@
 
 - **Fatia 7, o fim do M1** (M1): [spec](../specs/0007-fim-do-m1/spec.md) e [report](../specs/0007-fim-do-m1/report.md). O `muimport` converte as alturas dos 48 mapas para o cache, num formato novo da engine, a grade de alturas ([ADR 0052](adr/0052-grade-de-alturas-e-valores-novos-do-indice.md)), e grava no relatório a conferência das tabelas de dados e a identificação dos sons e das músicas, sem converter nem copiar nada deles ([ADR 0042](adr/0042-conversao-offline-pelo-dev.md)). Na instalação do dono, todos os números bateram com a central, sem nenhuma falha. Cada um dos 13 alvos de fuzzing do M1 rodou 1 hora sem falha, na nuvem do GitHub ([a hora de fuzzing](setup/DEV.md#a-hora-de-fuzzing)). Entraram também a checagem da etiqueta de cada critério ([P-0050](PROPOSALS.md)) e a segunda rodada dos testes de memória com a placa ([P-0051](PROPOSALS.md)). Com ela, o M1 está fechado.
 
+- **Fatia 8, o mapa em 2D** (M2, parte 2): [spec](../specs/0008-mapa-em-2d/spec.md) e [report](../specs/0008-mapa-em-2d/report.md). O `muimport` lê os atributos dos mapas da instalação e os converte para o cache, num formato novo da engine, a grade de células ([ADR 0054](adr/0054-grade-de-celulas-e-resultado-novo-do-indice.md)), e o `MuClient --authoring --map` mostra o mapa visto de cima, com os atributos de cada célula, o personagem e os objetos em volta, ao vivo ou numa gravação. Na instalação do dono, as 59 grades foram convertidas sem falha e bateram com a medição da central, e a ferramenta ficou 10 minutos no OpenMU local sem queda. Entraram também a primeira área do Kit, a grade com a regra de andar; a vigia das áreas do Kit e do módulo MU ([P-0037](PROPOSALS.md), [ADR 0053](adr/0053-areas-declaradas-e-vigiadas.md)); as checagens dos números do jogo ([P-0056](PROPOSALS.md)) e da terceira cópia de uma função ([P-0057](PROPOSALS.md)); as leituras do `muimport` sem código repetido ([P-0055](PROPOSALS.md)); e o `verify` mais rápido, com os testes em paralelo ([P-0060](PROPOSALS.md) e [P-0061](PROPOSALS.md)).
+
 ## Agora
 
-- **Fatia 8, o mapa em 2D** (M2, parte 2): [spec](../specs/0008-mapa-em-2d/spec.md), aprovada em 2026-12-23. O `muimport` lê os atributos dos mapas da instalação e os converte para o cache, num formato novo da engine, a grade de células (ADR 0054, a escrever), e o `MuClient --authoring --map` mostra o mapa visto de cima, com os atributos de cada célula, o personagem e os objetos em volta, ao vivo ou numa gravação. Ela começa pela [P-0055](PROPOSALS.md) e por três checagens: a [P-0057](PROPOSALS.md), a [P-0056](PROPOSALS.md) e a vigia das áreas de cada módulo ([P-0037](PROPOSALS.md), ADR 0053, a escrever).
+Nenhuma fatia em andamento. A próxima é a fatia 9, o andar, que começa pelo `/planejar`.
 
 ## Próximas
 
@@ -40,12 +42,9 @@ A ordem segue o [ADR 0032](adr/0032-rede-antes-do-importador.md): a rede do M2 v
 
 A parte 1 do M2 está feita, com a fatia 1 (a rede até o mundo) e a fatia 2 (a gravação `.mucap` e o replay). O M1 está fechado, com as fatias 3 (o importador de modelos e texturas), 4 (o visualizador), 5 (o ImGui e a casca das ferramentas de autoria), 6 (as classes e os 20 monstros) e 7 (as alturas, as tabelas, os áudios e a hora de fuzzing).
 
-Agora está em andamento a parte 2 do M2, em duas fatias, pela escolha do dono na retrospectiva da fatia 7:
+A parte 2 do M2 tem duas fatias, pela escolha do dono na retrospectiva da fatia 7. A primeira, a fatia 8 (o mapa em 2D), está feita. Ela veio antes porque o andar depende do mapa: o servidor recusa um passo numa célula bloqueada. Falta a segunda, confirmada pelo dono na retrospectiva da fatia 8:
 
-- **a fatia 8, o mapa em 2D:** o `muimport` ganha o leitor do `.att`, com fuzzing, e o modo de autoria mostra o mapa visto de cima, com os atributos de cada célula, o personagem e os objetos em volta. Ela traz também o código repetido das leituras do `muimport` juntado ([P-0055](PROPOSALS.md)) e duas checagens novas ([P-0056](PROPOSALS.md) e [P-0057](PROPOSALS.md));
-- **a fatia 9, o andar:** o clique para andar, com o A\* do kit, os 30 minutos andando sem queda e a hora de fuzzing, que fecham o marco.
-
-O mapa vem primeiro porque o andar depende dele: o servidor recusa um passo numa célula bloqueada.
+- **a fatia 9, o andar:** o clique para andar, com o A\* do kit, os 30 minutos andando sem queda e a hora de fuzzing, que fecham o marco. Ela traz também os consertos pequenos e as regras aceitos na retrospectiva da fatia 8, que estão em "Processadas" nas [propostas](PROPOSALS.md).
 
 | Marco | Tamanho | O que entrega, do ponto de vista de quem testa | Investigar antes (central) |
 |---|---|---|---|

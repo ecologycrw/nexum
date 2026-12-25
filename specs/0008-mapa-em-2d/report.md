@@ -279,13 +279,15 @@ No Windows, com um terminal do PowerShell aberto na pasta do Nexum, na branch `f
 
 7. **No [PR #24](https://github.com/ecologycrw/nexum/pull/24),** confira que os 10 checks estão verdes. Abra o check `pr-summary` e, nele, a página "Summary" da execução, com o "Resumo de segurança do PR":
 
-   - ele lista **20 arquivos** em "Travas alteradas". A spec prometia só os da decisão 8 e o ROADMAP, e são mais, todos com o seu "sim": as checagens (`scripts/checks/`, 13 arquivos) e a imagem de prova, da decisão 8 da spec, com a checagem nova `timed-tests` do seu pedido da P-0061; o `scripts/dev.py`, dos seus pedidos da P-0060 e da P-0061; três arquivos do "outro jogo" (`tests/architecture/OtherGame/`), da T11; o `docs/VISUAL.md`, da T24; e o `docs/ROADMAP.md`, da aprovação da spec. O quadro completo está em "Travas alteradas e testes removidos", abaixo;
+   - ele lista **20 arquivos** em "Travas alteradas", também depois da retrospectiva, que só mudou de novo o `docs/ROADMAP.md`. A spec prometia só os da decisão 8 e o ROADMAP, e são mais, todos com o seu "sim": as checagens (`scripts/checks/`, 13 arquivos) e a imagem de prova, da decisão 8 da spec, com a checagem nova `timed-tests` do seu pedido da P-0061; o `scripts/dev.py`, dos seus pedidos da P-0060 e da P-0061; três arquivos do "outro jogo" (`tests/architecture/OtherGame/`), da T11; o `docs/VISUAL.md`, da T24; e o `docs/ROADMAP.md`, da aprovação da spec. O quadro completo está em "Travas alteradas e testes removidos", abaixo;
    - ele deve dizer `Testes removidos: 0` e nenhum `NOLINT` novo;
    - **se um check estiver vermelho ou cancelado,** me avise: às vezes o GitHub não tem máquina do macOS, e basta pedir de novo.
 
 8. **A hora de fuzzing não aparece nos checks do PR,** porque rodou em outros commits. Abra as duas rodadas: a [primeira](https://github.com/ecologycrw/nexum/actions/runs/51656925854), com 9 alvos, e a [segunda](https://github.com/ecologycrw/nexum/actions/runs/51685197360), com 1. As duas estão verdes.
 
 Você não precisa enviar nenhum arquivo do jogo nem captura de tela dos mapas reais. Basta contar o que viu, principalmente se algo saiu diferente. O PR fica em rascunho até a `/retrospectiva`, e o merge só vem depois dela.
+
+**O resultado (2026-12-24):** você fez o passo a passo sobre o `90c35d0` e escreveu: "Fiz todos os testes, e deu certo. Porém o CI o macos não passou". Nenhum problema no programa. O `release (macos)` da [execução 51702836135](https://github.com/ecologycrw/nexum/actions/runs/51702836135) tinha sido cancelado na fila, sem rodar nenhum passo, porque o GitHub não tinha máquina. Pedido de novo, ele passou na segunda tentativa, no mesmo dia, e os 10 checks desse commit ficaram verdes.
 
 ## Desvios do plano
 
@@ -298,7 +300,7 @@ Você não precisa enviar nenhum arquivo do jogo nem captura de tela dos mapas r
 - **A troca de mapa numa sessão ao vivo não é seguida** ([TD-0078](../../docs/TECH_DEBT.md)): a tradução ainda não lê esse pacote. Com os eventos de mentira dos testes, a ferramenta já abre o mapa novo.
 - **O quadro medido no CA-16** não inclui o envio à janela, que o teste troca por um alvo sem janela (T23). O motivo está no [plano](plan.md#testes).
 - **Peças que o plano não citava** entraram nele no commit da tarefa, como o relatório dos tempos de quadro numa peça só (T26) e a janela das ferramentas dentro dos testes (T15).
-- **A cena de prova usa um nome da área `Session`** que o `areas.txt` da `MapTool` não declara (achado M-11): é a [P-0067](../../docs/PROPOSALS.md), para a sua decisão.
+- **A cena de prova usa um nome da área `Session`** que o `areas.txt` da `MapTool` não declara (achado M-11): é a [P-0067](../../docs/PROPOSALS.md), que você aceitou na retrospectiva, para a fatia 9.
 - **O `nexum_authoring_layout` rodou a hora** sem o CA-18 pedir, por causa da revisão.
 - **O passo a passo da spec ficou velho em três pontos,** corrigidos neste report: o resumo da importação, porque as grades já estão no cache; os monstros que "mudam de lugar", que não existem no ponto de entrada; e a lista das travas do PR.
 - **Nenhum ADR além do 0053 e do 0054.** As outras decisões são detalhes da implementação, registrados aqui, nas páginas dos módulos e no [tasks.md](tasks.md).
@@ -365,7 +367,7 @@ A revisão independente rodou em 2026-12-24, sobre o `c0f3154`: **nenhum achado 
 **Os documentos do dono** que o resumo também lista:
 
 - o `docs/VISUAL.md`: três frases sobre a cena nova (T24, `99ab496`), com o seu "Sim, pode mudar (Recomendado)";
-- o `docs/ROADMAP.md`: a fatia 8 em "Agora", no `/planejar` (`b061c57`), junto com a spec aprovada.
+- o `docs/ROADMAP.md`: a fatia 8 em "Agora", no `/planejar` (`b061c57`), junto com a spec aprovada; e, na retrospectiva, a fatia 8 em "Concluídas" e a fatia 9 como a próxima, com o seu "Fatia 9, o andar (Recomendado)".
 
 O `AGENTS.md`, o `CLAUDE.md`, a pasta `.claude/`, os hooks, o `.github/`, o `cmake/`, o `CMakePresets.json`, o `vcpkg.json` e a `docs/referencia/` não mudaram. Não há nenhum `NOLINT` novo.
 
@@ -424,6 +426,15 @@ Ocorrências para a `/retrospectiva` decidir o degrau da escada do `docs/WORKFLO
 9. **Neste fechamento, rodei à mão os testes da versão com sanitizers,** fora do ambiente do `scripts/dev.py`, e o Windows abriu na sua tela uma janela de erro, "clang_rt.asan_dynamic-x86_64.dll não foi encontrado". Nada estava errado no projeto: parei o comando, e o `verify` roda esses testes do jeito certo.
 10. **Um teste que travou uma vez, sem causa achada,** no primeiro `verify` deste fechamento: [P-0068](../../docs/PROPOSALS.md).
 
+**Decidido na retrospectiva (2026-12-24):** quatro erros repetem um anterior e viraram regra, aceitas por você ("Aceitar as quatro (Recomendado)"):
+
+- o item 1 é o mesmo assunto das fatias 0, 1, 3 e 5, e voltou com três regras valendo, porque os três testes afirmavam uma ausência: virou a [P-0069](../../docs/PROPOSALS.md), aplicada na CONVENTIONS;
+- o item 5 repete a fatia 1 (achado 11) e a fatia 7 (erro 5): virou a [P-0070](../../docs/PROPOSALS.md), uma linha no `/fechar`, para a fatia 9;
+- o item 6 repete os números errados da fatia 3, com a P-0032 valendo: virou a [P-0071](../../docs/PROPOSALS.md), o resumo dos tempos escrito pelo próprio programa, para a fatia 9;
+- o item 9 repete as fatias 3 e 6: virou a [P-0072](../../docs/PROPOSALS.md), um comando para rodar um alvo só e o bloqueio do jeito errado, também para a fatia 9.
+
+Dos outros, três já tinham proposta. A P-0062 (item 7, o aviso do GCC) e a P-0068 (item 10) foram aceitas para a fatia 9, e a P-0066 (item 8) espera o planejamento do M3. O arredondamento do macOS (item 7) e os itens 2 e 3 ficam como primeira ocorrência nesta forma. No item 4, o erro é da central, e é a terceira fatia seguida em que uma conferência do Nexum pega um número dela antes de ele virar um teste (o osso 49 na fatia 6, o `movereq` na 7 e os `.att` nesta). A defesa funciona, e nenhuma regra muda.
+
 **O que funcionou:** os arquivos reais acharam de novo um número errado antes de ele virar um teste; a divisão da revisão em cinco partes cobriu os 333 arquivos numa rodada; e o `verify` ficou mais curto, de 18 min 45 s na T02 para 12 min 22 s na medição da P-0060.
 
 ## Propostas geradas
@@ -432,5 +443,6 @@ Ocorrências para a `/retrospectiva` decidir o degrau da escada do `docs/WORKFLO
 - **Aplicadas nesta fatia:** a P-0037 (T05), a P-0054 (T14), a P-0055 (T01 e T02), a P-0056 (T04), a P-0057 (T03) e, a seu pedido, a P-0060 e a P-0061.
 - **Aplicada em parte:** a P-0053, com os textos "um / vários" (T15). Continuam abertos o estado que toca numa classe própria e a lista "a, b e c", no máximo antes do M4.
 - **Não acionada,** como a decisão 7 da spec previa: a P-0022, que espera a fatia 9.
+- **Da retrospectiva (2026-12-24):** a P-0069, aplicada, e a P-0070, a P-0071 e a P-0072, para a fatia 9. Também foram aceitas para a fatia 9 a P-0062, a P-0063, a P-0065, a P-0067 e a P-0068. A P-0064 e a P-0066 continuam abertas até o planejamento do M3.
 
 **Para levar à central:** nada. A única pergunta da fatia, a dos números dos `.att`, foi respondida em 2026-12-24.
