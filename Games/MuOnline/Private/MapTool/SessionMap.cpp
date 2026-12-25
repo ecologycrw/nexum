@@ -34,6 +34,12 @@ bool SessionMap::ShowsObjects() const noexcept {
            asked.numbers.folder == world::MapFolderOf(hero.map);
 }
 
+const nexum::gridrpg::AttributeGrid* SessionMap::GridOfHero() const noexcept {
+    const AskedMap& asked = m_opening->Asked();
+    const bool isOpen = m_world->HeroState().loaded && asked.numbers == MapOfHero() && asked.grid;
+    return isOpen ? &*asked.grid : nullptr;
+}
+
 void SessionMap::SetFollowsHero(bool follows) {
     m_followsHero = follows;
     if (follows && !ShowsObjects()) {
@@ -70,11 +76,14 @@ void SessionMap::PlaceView() noexcept {
     m_view->CenterOn(*cell);
 }
 
+assets::AttributeGridNumbers SessionMap::MapOfHero() const noexcept {
+    const std::uint32_t folder = world::MapFolderOf(m_world->HeroState().map);
+    return {.folder = folder, .grid = folder};
+}
+
 void SessionMap::OpenMapOfHero() {
-    const world::Hero& hero = m_world->HeroState();
-    if (hero.loaded) {
-        const std::uint32_t folder = world::MapFolderOf(hero.map);
-        m_opening->Open({.folder = folder, .grid = folder});
+    if (m_world->HeroState().loaded) {
+        m_opening->Open(MapOfHero());
     }
 }
 

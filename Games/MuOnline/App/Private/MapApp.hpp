@@ -101,8 +101,10 @@ private:
     // The steps of the frame that belong to the session, while it runs (docs/ARCHITECTURE.md, "O quadro"):
     // its events, without applying them, and its wall clocks.
     void RunNetwork(nexum::time::Seconds now);
-    // The ticks of the frame, each of which applies the events that came to the view of the world, while the
-    // session runs.
+    // Gives the client of the session a copy of the map of the character, once it is open.
+    void GiveMapOfHero();
+    // The ticks of the frame, each of which runs the client of the session. They go on after its end, when no
+    // event comes and no command leaves, so the character ends the step that it was on.
     void RunTicks(nexum::time::Seconds now, nexum::time::Seconds frameTime);
     // Draws the tools with `draw`, and writes to the log the first frame that shows each map opened.
     [[nodiscard]] nexum::core::Result<nexum::render::FrameOutcome> Draw(const FrameDrawing& draw);

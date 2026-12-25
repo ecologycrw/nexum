@@ -5,13 +5,18 @@
 #include <cstdint>
 #include <string>
 #include <utility>
+#include <variant>
 
 #include "Mu/Session/SessionEpoch.hpp"
+#include "Mu/World/WalkCommand.hpp"
 #include "Nexum/Debug/LogLine.hpp"
+#include "Nexum/GridRpg/Movement/PredictedWalk.hpp"
 
 namespace mu::online {
 
+using nexum::gridrpg::GridCell;
 using nexum::time::Seconds;
+using world::GridCellOf;
 
 namespace {
 
@@ -42,8 +47,36 @@ void OnlineClient::AdvanceClock(Seconds now) {
     m_server->AdvanceClock(now);
 }
 
+void OnlineClient::SetMapOfHero(nexum::gridrpg::AttributeGrid cells) {
+    if (!NeedsMapOfHero()) {
+        return;
+    }
+    m_ground.emplace(std::move(cells));
+    m_mapOfGround = m_view.HeroState().map;
+    // An order may come before the end of the next tick, and it goes around whoever is already in view.
+    MarkPeople();
+}
+
+OrderOutcome OnlineClient::OrderWalk(GridCell target) noexcept {
+    if (!m_heroWalk || m_server->Status().state != ServerState::InWorld) {
+        return OrderOutcome::NotInWorld;
+    }
+    if (!m_server->TakesOrders()) {
+        return OrderOutcome::ServerTakesNone;
+    }
+    if (!m_ground) {
+        return OrderOutcome::NoMap;
+    }
+    m_heroWalk->GoTo(target);
+    return OrderOutcome::Taken;
+}
+
+// The order of the tick of docs/ARCHITECTURE.md.
 void OnlineClient::Tick(Seconds now) {
     ApplyEvents();
+    GiveCommands(now);
+    AdvanceWalks();
+    MarkPeople();
     EndTick(now);
 }
 
@@ -57,6 +90,7 @@ void OnlineClient::ApplyEvents() {
                 return;
             }
             m_view.Apply(event);
+            FollowHero(event);
         });
     if (dropped > 0) {
         m_droppedEvents += dropped;
@@ -70,12 +104,93 @@ void OnlineClient::ApplyEvents() {
     }
 }
 
-bool OnlineClient::Walk(const world::WalkCommand& command, Seconds now) {
-    if (!m_server->Walk(command, now)) {
+// What each message about the hero says: a walk is the answer to a request, or one that nobody asked for; a
+// correction puts them on a cell at once; and the hero who comes into view brings where they are and, when
+// they walk, where to (sections 8 and 8.2 of the protocol spec).
+void OnlineClient::FollowHero(const world::WorldEvent& event) {
+    if (const auto* const loaded = std::get_if<world::HeroLoaded>(&event)) {
+        m_heroWalk.emplace(GridCellOf(loaded->position));
+        if (m_mapOfGround != loaded->map) {
+            m_ground.reset();
+        }
+    } else if (const auto* const walked = std::get_if<world::ObjectStartedWalking>(&event)) {
+        if (rules::HeroWalk* const hero = HeroWalkOf(walked->id)) {
+            hero->Obey({.from = GridCellOf(walked->source), .to = GridCellOf(walked->target)}, Ground());
+        }
+    } else if (const auto* const corrected = std::get_if<world::PositionCorrected>(&event)) {
+        if (rules::HeroWalk* const hero = HeroWalkOf(corrected->id)) {
+            hero->Place(GridCellOf(corrected->position));
+        }
+    } else if (const auto* const entered = std::get_if<world::ObjectEntered>(&event)) {
+        rules::HeroWalk* const hero = HeroWalkOf(entered->id);
+        if (hero != nullptr && entered->position == entered->target) {
+            hero->Place(GridCellOf(entered->position));
+        } else if (hero != nullptr) {
+            hero->Obey({.from = GridCellOf(entered->position), .to = GridCellOf(entered->target)}, Ground());
+        }
+    }
+}
+
+rules::HeroWalk* OnlineClient::HeroWalkOf(world::ObjectId id) noexcept {
+    return m_heroWalk && id == m_view.HeroState().id ? &*m_heroWalk : nullptr;
+}
+
+void OnlineClient::GiveCommands(Seconds now) {
+    if (!m_heroWalk) {
+        return;
+    }
+    rules::HeroWalk& hero = *m_heroWalk;
+    if (m_server->Status().state != ServerState::InWorld) {
+        // The session is over, and nobody will answer.
+        hero.Stop();
+        return;
+    }
+    const std::span<const GridCell> request = hero.NextRequest(Ground());
+    if (!request.empty() && !SendWalk(request, now)) {
+        // The hero did not take a step of it yet.
+        hero.Stop();
+    }
+}
+
+bool OnlineClient::SendWalk(std::span<const GridCell> cells, Seconds now) {
+    const auto command = world::WalkCommand::Through(cells);
+    if (!command) {
+        m_log->Error(kOnline, "the walk did not leave: " + command.error().message);
+        return false;
+    }
+    if (!m_server->Walk(*command, now)) {
         return false;
     }
     ++m_tick.commands;
     return true;
+}
+
+void OnlineClient::AdvanceWalks() noexcept {
+    if (!m_heroWalk || m_heroWalk->Advance() != nexum::gridrpg::TickOutcome::GaveUp) {
+        return;
+    }
+    // The server said this cell, so neither number is below 0.
+    const GridCell cell = m_heroWalk->Walk().Cell();
+    nexum::debug::LogLine line;
+    line.Append("the server did not answer a walk in time: the hero is back at (")
+        .AppendNumber(static_cast<std::uint64_t>(cell.x))
+        .Append(", ")
+        .AppendNumber(static_cast<std::uint64_t>(cell.y))
+        .Append("), the last cell that it confirmed");
+    m_log->Warning(kOnline, line.View());
+}
+
+// For now, every object in view is an obstacle, also a trap and whoever died (TD-0081).
+void OnlineClient::MarkPeople() noexcept {
+    if (!m_ground) {
+        return;
+    }
+    m_ground->people.Clear();
+    for (const world::WorldObject& object : m_view.Objects()) {
+        if (object.id != m_view.HeroState().id) {
+            m_ground->people.Mark(GridCellOf(object.target));
+        }
+    }
 }
 
 void OnlineClient::EndTick(Seconds now) {

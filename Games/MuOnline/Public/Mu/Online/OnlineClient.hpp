@@ -1,23 +1,32 @@
 #pragma once
 
 // The client on its way to the world and in it, with the server behind its contract
-// (Mu/Online/ServerAdapter.hpp, ADR 0035): the queue of the events, the view of the world (Mu/World) and the
-// time asked in the world, each in its step of the frame (docs/ARCHITECTURE.md, "O quadro"). Step 2 takes the
-// events of the server, without applying them; step 3 runs the wall clocks of the server; each tick applies
-// the events, in the order they came, before the systems, gives the server the commands of the player and
-// tells it that the tick ended. The client does not know where the events come from or where the commands go,
-// and it never reads a clock: each call brings the monotonic time of the frame.
+// (Mu/Online/ServerAdapter.hpp, ADR 0035): the queue of the events, the view of the world (Mu/World), the
+// walk of the hero (Mu/Rules/HeroWalk.hpp, ADR 0056) and the time asked in the world, each in its step of the
+// frame (docs/ARCHITECTURE.md, "O quadro"). Step 2 takes the events of the server, without applying them;
+// step 3 runs the wall clocks of the server; each tick applies the events, in the order they came, gives the
+// server the commands of the player, walks, and tells the server that it ended. The client does not know
+// where the events come from or where the commands go, and it never reads a clock: each call brings the
+// monotonic time of the frame.
+//
+// The view of the world is only what the server said. What the client shows ahead of it, the cell where the
+// hero is and the way they still have, is in the walk, and never goes to the view (INV-01).
 
 #include <cstddef>
 #include <cstdint>
 #include <optional>
+#include <span>
 #include <string>
 
 #include "Mu/Online/ServerAdapter.hpp"
+#include "Mu/Rules/ClickPath.hpp"
+#include "Mu/Rules/HeroWalk.hpp"
 #include "Mu/World/EventQueue.hpp"
-#include "Mu/World/WalkCommand.hpp"
+#include "Mu/World/WorldEvent.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Debug/Logger.hpp"
+#include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
+#include "Nexum/GridRpg/Grid/GridCell.hpp"
 #include "Nexum/Time/Seconds.hpp"
 
 namespace mu::online {
@@ -30,6 +39,18 @@ enum class OnlineStatus : std::uint8_t {
     ServerEnded,
     // The server ended with an error, which the log already has.
     Failed,
+};
+
+// What became of an order of the player to walk. Only the first one changes anything.
+enum class OrderOutcome : std::uint8_t {
+    // The hero goes from the next tick on.
+    Taken,
+    // The hero is not in the world yet, or the session is over.
+    NotInWorld,
+    // The server takes no order, as a replay (ServerAdapter::TakesOrders).
+    ServerTakesNone,
+    // The client does not have the map of the hero (SetMapOfHero).
+    NoMap,
 };
 
 class OnlineClient {
@@ -48,17 +69,26 @@ public:
     // Step 3 of the frame: the wall clocks of the server.
     void AdvanceClock(nexum::time::Seconds now);
 
-    // Each tick, whole, before the systems: its events and its end. `now` is the time of the frame, here and
-    // in the parts of the tick below.
+    // Whether the hero is in the world and nobody gave the client their map yet. It is asked again after the
+    // hero goes to another map.
+    [[nodiscard]] bool NeedsMapOfHero() const noexcept { return m_heroWalk && !m_ground; }
+
+    // Takes the cells of the map where the hero is, out of the ticks, because it asks for memory. Only the
+    // first ones count, until the hero goes to another map: the map never changes in the middle of an order.
+    void SetMapOfHero(nexum::gridrpg::AttributeGrid cells);
+
+    // The player orders the hero to go to a cell of their map, at any time. The order goes in the next tick,
+    // in place of the one before.
+    [[nodiscard]] OrderOutcome OrderWalk(nexum::gridrpg::GridCell target) noexcept;
+
+    // Each tick, whole: its events, the commands, the steps, who is on each cell, and its end. `now` is the
+    // time of the frame, here and in the parts of the tick below. The ticks may go on after the end of the
+    // session: the hero then only ends the step that already began.
     void Tick(nexum::time::Seconds now);
 
     // The start of the tick: applies the events, in the order they came (INV-01). An event of an epoch older
     // than the one of the server is dropped and counted instead, and the log says so once in the tick.
     void ApplyEvents();
-
-    // Then the commands: gives the server an order to walk, and says whether it left
-    // (ServerAdapter::Walk). Today, the game orders none.
-    [[nodiscard]] bool Walk(const world::WalkCommand& command, nexum::time::Seconds now);
 
     // The end of the tick: when it had events or commands, tells the server how many and how the view ended
     // up. Without it, the last events are neither recorded nor checked by a replay.
@@ -70,16 +100,41 @@ public:
     [[nodiscard]] std::string Summary(nexum::time::Seconds now) const;
 
     [[nodiscard]] const world::WorldView& View() const noexcept { return m_view; }
+    // The walk of the hero, ahead of the server, or null before they are in the world.
+    [[nodiscard]] const rules::HeroWalk* WalkOfHero() const noexcept {
+        return m_heroWalk ? &*m_heroWalk : nullptr;
+    }
     // The events taken and not yet applied.
     [[nodiscard]] std::size_t PendingEvents() const noexcept { return m_events.Count(); }
     // The events that the ticks dropped for an older epoch, since the start.
     [[nodiscard]] std::uint64_t DroppedEvents() const noexcept { return m_droppedEvents; }
 
 private:
+    // What the walk of the hero does with an event that the view already has.
+    void FollowHero(const world::WorldEvent& event);
+    // The walk of the hero, or null when the object is another one.
+    [[nodiscard]] rules::HeroWalk* HeroWalkOf(world::ObjectId id) noexcept;
+    // The map of the hero, or null without it.
+    [[nodiscard]] rules::WalkGround* Ground() noexcept { return m_ground ? &*m_ground : nullptr; }
+
+    // The commands of the tick: the next request of the order of the player, when there is one to send.
+    void GiveCommands(nexum::time::Seconds now);
+    // Whether the walk through these cells left.
+    [[nodiscard]] bool SendWalk(std::span<const nexum::gridrpg::GridCell> cells, nexum::time::Seconds now);
+    // The steps of the tick.
+    void AdvanceWalks() noexcept;
+    // Marks on the map of the hero the cell of each object in view, but not of the hero.
+    void MarkPeople() noexcept;
+
     ServerAdapter* m_server;
     nexum::debug::Logger* m_log;
     world::EventQueue m_events;
     world::WorldView m_view;
+    // Born when the hero enters the world, and again at each entry.
+    std::optional<rules::HeroWalk> m_heroWalk;
+    // The map where the hero walks, and its number on the server.
+    std::optional<rules::WalkGround> m_ground;
+    std::uint16_t m_mapOfGround = 0;
     std::optional<nexum::time::Seconds> m_stay;
     std::optional<nexum::time::Seconds> m_enteredWorld;
     std::uint64_t m_droppedEvents = 0;

@@ -58,7 +58,9 @@ public:
     // The replay has no wall clocks.
     void AdvanceClock(nexum::time::Seconds /*now*/) override {}
 
-    // Nothing leaves a replay: an order of the player during one does nothing.
+    [[nodiscard]] bool TakesOrders() const noexcept override { return false; }
+
+    // Nothing leaves a replay.
     [[nodiscard]] bool Walk(const world::WalkCommand& command, nexum::time::Seconds now) override;
 
     // Compares the tick the replay waits for, and the checkpoint after it. Any other tick, as one after the

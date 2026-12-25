@@ -8,6 +8,7 @@
 #include "Mu/Assets/CacheNames.hpp"
 #include "Mu/CountText.hpp"
 #include "Mu/Viewer/ViewerTools.hpp"
+#include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 #include "Nexum/Platform/Wait.hpp"
 
 namespace mu::app {
@@ -110,8 +111,10 @@ AppStatus MapApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime
     // 2. Network and 3. wall clocks, of the session and of the reports.
     RunNetwork(now);
     m_reports.WriteWhenDue(now);
-    // 4. Loads: the list and the map that the workers read, for the tools of the next frame.
+    // 4. Loads: the list and the map that the workers read, for the tools of the next frame, and the map of
+    // the character, for the ticks of this one.
     m_workers->Poll();
+    GiveMapOfHero();
     // 5. Fixed ticks, with the events of the session.
     RunTicks(now, frameTime);
     // 6. Drawing: only reads.
@@ -141,10 +144,18 @@ void MapApp::RunNetwork(nexum::time::Seconds now) {
     }
 }
 
+void MapApp::GiveMapOfHero() {
+    online::OnlineClient* const client = m_session.Client();
+    const nexum::gridrpg::AttributeGrid* const cells = m_tools->GridOfHero();
+    if (client != nullptr && cells != nullptr && client->NeedsMapOfHero()) {
+        client->SetMapOfHero(*cells);
+    }
+}
+
 void MapApp::RunTicks(nexum::time::Seconds now, nexum::time::Seconds frameTime) {
     m_reports.RunTicks(frameTime, m_ticks.AdvanceFrame(frameTime), [this, now] {
-        if (m_session.IsRunning()) {
-            m_session.Client()->Tick(now);
+        if (online::OnlineClient* const client = m_session.Client()) {
+            client->Tick(now);
         }
     });
 }

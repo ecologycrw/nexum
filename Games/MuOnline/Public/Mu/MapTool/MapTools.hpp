@@ -92,6 +92,12 @@ public:
     // it does not have, what was chosen stays.
     void ChooseCell(nexum::gridrpg::GridCell cell) noexcept;
 
+    // The cells of the map of the character of the session, for the program to give them to the client, whose
+    // walks need them; null while another map is open (SessionMap::GridOfHero).
+    [[nodiscard]] const nexum::gridrpg::AttributeGrid* GridOfHero() const noexcept {
+        return m_session.GridOfHero();
+    }
+
     // The shell, for the window that shows the tools: its arrangement and its fields of text.
     [[nodiscard]] nexum::authoring::ToolShell& Shell() noexcept { return m_shell; }
     // The list of the maps and the map asked for: the capture of the proof scene waits for both.

@@ -11,10 +11,12 @@
 #include <cstdint>
 #include <optional>
 
+#include "Mu/Assets/CacheNames.hpp"
 #include "Mu/MapTool/MapOpening.hpp"
 #include "Mu/MapTool/MapView.hpp"
 #include "Mu/World/WorldEvent.hpp"
 #include "Mu/World/WorldView.hpp"
+#include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 
 namespace mu::maptool {
 
@@ -39,6 +41,11 @@ public:
     // cells of the objects are cells of it.
     [[nodiscard]] bool ShowsObjects() const noexcept;
 
+    // The cells of the map of the character, when it is the one that is open, or null: with another map, and
+    // with one of a state of it, whose cells are not the ones where it walks. The pointer lasts until another
+    // map is asked for.
+    [[nodiscard]] const nexum::gridrpg::AttributeGrid* GridOfHero() const noexcept;
+
     // Whether the view keeps the character in its middle: from the entry in the world on, until a drag of the
     // map, an object that is shown (ShowObject) or a map of another folder.
     [[nodiscard]] bool FollowsHero() const noexcept { return m_followsHero; }
@@ -56,6 +63,8 @@ public:
     [[nodiscard]] const world::WorldView& World() const noexcept { return *m_world; }
 
 private:
+    // The numbers of the base grid of the map of the character, which is in the world.
+    [[nodiscard]] assets::AttributeGridNumbers MapOfHero() const noexcept;
     void OpenMapOfHero();
 
     const world::WorldView* m_world;

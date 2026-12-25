@@ -41,6 +41,8 @@ public:
     // The deadlines of the session and the ping.
     void AdvanceClock(nexum::time::Seconds now) override;
 
+    [[nodiscard]] bool TakesOrders() const noexcept override { return true; }
+
     // Sends the request to walk on the single outgoing queue of the session (INV-09). The recorder does not
     // hear of the command yet: a recording of the version 1 has no commands (TD-0038).
     [[nodiscard]] bool Walk(const world::WalkCommand& command, nexum::time::Seconds now) override;

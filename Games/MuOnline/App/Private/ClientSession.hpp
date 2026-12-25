@@ -62,7 +62,8 @@ public:
     [[nodiscard]] online::OnlineClient* Client() const noexcept { return m_parts.client.get(); }
     [[nodiscard]] const online::ServerAdapter* Server() const noexcept { return m_parts.server.get(); }
 
-    // Whether there is a session that did not end (End): only then do the frames run the steps of the client.
+    // Whether there is a session that did not end (End): only then do the frames take what the server sends
+    // and run its clocks. The ticks may go on after it (OnlineClient::Tick).
     [[nodiscard]] bool IsRunning() const noexcept { return m_parts.client != nullptr && !m_ended; }
 
     // Starts the server, once, before the first frame. Without a session, it does nothing.

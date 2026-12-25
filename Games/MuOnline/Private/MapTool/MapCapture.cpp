@@ -49,6 +49,7 @@ public:
     void Start(Seconds /*now*/) override {}
     void TakeEvents(Seconds /*now*/, world::EventQueue& /*events*/) override {}
     void AdvanceClock(Seconds /*now*/) override {}
+    [[nodiscard]] bool TakesOrders() const noexcept override { return false; }
     [[nodiscard]] bool Walk(const world::WalkCommand& /*command*/, Seconds /*now*/) override { return false; }
     void TickEnded(const world::WorldView& /*view*/, const online::TickCounts& /*counts*/,
                    Seconds /*now*/) override {}

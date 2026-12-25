@@ -61,6 +61,10 @@ public:
     // Step 3 of the frame: the wall clocks of the server, such as the deadlines and the ping.
     virtual void AdvanceClock(nexum::time::Seconds now) = 0;
 
+    // Whether the player orders the hero through this server. A replay takes no order: what the hero does in
+    // it is what the player ordered in the recorded session.
+    [[nodiscard]] virtual bool TakesOrders() const noexcept = 0;
+
     // In a tick, after its events: the player orders the hero to walk. False when the command did not leave:
     // outside the world, when the server ended with an error, which the status then has, and in a server that
     // takes no command, as a replay. `now` is the time of the frame of the tick.

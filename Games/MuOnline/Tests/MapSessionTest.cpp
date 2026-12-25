@@ -3,7 +3,8 @@
 // of the frame; a server in memory whose character enters the world, goes to another map, and whose session
 // falls or ends; the live server over a transport in memory, recorded and then replayed; and the program
 // closed with the network and a reading pending. No test needs a real server. The messages come from
-// SessionMessages.hpp, with their sources.
+// SessionMessages.hpp, with their sources. At the end, the map of the character that the tool gives to the
+// client, whose orders need it, and what becomes of a walk at the end of the session (slice 9).
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -30,6 +31,7 @@
 #include "Mu/Online/ServerAdapter.hpp"
 #include "Mu/Online/Transport.hpp"
 #include "Mu/Recording/Recording.hpp"
+#include "Mu/Rules/HeroWalk.hpp"
 #include "Mu/Session/Session.hpp"
 #include "Mu/Session/SessionEpoch.hpp"
 #include "Mu/World/EventQueue.hpp"
@@ -39,6 +41,7 @@
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Debug/Logger.hpp"
+#include "Nexum/GridRpg/Grid/GridCell.hpp"
 #include "Nexum/Net/LoopbackServer.hpp"
 #include "Nexum/Platform/Application.hpp"
 #include "Nexum/Platform/FileBytes.hpp"
@@ -70,8 +73,10 @@ using mu::app::MapApp;
 using mu::app::OnlineParts;
 using mu::app::RecordingTools;
 using mu::assets::AttributeGridNumbers;
+using mu::online::OrderOutcome;
 using mu::online::ServerState;
 using nexum::assets::CacheResultKind;
+using nexum::gridrpg::GridCell;
 using nexum::time::Seconds;
 using platform::AppStatus;
 using platform::EventKind;
@@ -106,8 +111,11 @@ public:
 
     void AdvanceClock(Seconds /*now*/) override { steps.emplace_back("clock"); }
 
-    [[nodiscard]] bool Walk(const mu::world::WalkCommand& /*command*/, Seconds /*now*/) override {
+    [[nodiscard]] bool TakesOrders() const noexcept override { return true; }
+
+    [[nodiscard]] bool Walk(const mu::world::WalkCommand& command, Seconds /*now*/) override {
         steps.emplace_back("walk");
+        walks.push_back(command);
         return true;
     }
 
@@ -137,6 +145,7 @@ public:
     ServerState state = ServerState::Connecting;
     std::string reason;
     Lines steps;
+    std::vector<mu::world::WalkCommand> walks;
     std::size_t applied = 0;
     // The next tick with events ends the session with an error, as in a replay that finds its difference.
     bool failsInTheNextTick = false;
@@ -146,6 +155,11 @@ public:
     auto session = mu::app::MakeSessionOptions(options, std::string(kPassword));
     REQUIRE_MESSAGE(session.has_value(), (session ? "" : session.error().message));
     return std::move(*session);
+}
+
+// A drawing that shows nothing, so a frame does not wait for the screen.
+[[nodiscard]] MapApp::FrameDrawing DrawsNothing() {
+    return [](const auto& /*scene*/, const auto& /*tools*/) { return nexum::render::FrameOutcome::Shown; };
 }
 
 // The map tool in its window, over the cache of the two maps, with the session that a test gives. The folder
@@ -159,6 +173,12 @@ struct ToolOfTest {
     // The recording and the replay, which outlive the session.
     std::optional<RecordingTools> recording;
     std::unique_ptr<MapApp> app;
+    // The first map of the cache, of a few cells unless the test makes a larger one.
+    map_test_cache::CacheFile firstMap = GridFile(kFirst, 3, 2, {0, 1, 4, 5, 32, 127});
+    // The client of OpenWithServer, which the program owns.
+    mu::online::OnlineClient* client = nullptr;
+    // The time of the frames that the test runs at its own pace (FrameWithATick).
+    double now = 100.0;
 
     explicit ToolOfTest(std::string_view name)
         : folder(nexum::test_support::FreshFolder("map_session", name)) {
@@ -171,7 +191,7 @@ struct ToolOfTest {
         std::vector<map_test_cache::CacheFile> files{
             map_test_cache::IndexFile({{CacheResultKind::CellField, map_test_cache::PathOf(kFirst)},
                                        {CacheResultKind::CellField, map_test_cache::PathOf(kTenth)}}),
-            GridFile(kFirst, 3, 2, {0, 1, 4, 5, 32, 127}), GridFile(kTenth, 1, 1, {0})};
+            firstMap, GridFile(kTenth, 1, 1, {0})};
         const auto mounted =
             cache->Mount(std::make_unique<gated_source::GatedSource>(std::move(files), held, gate), 1);
         REQUIRE(mounted.has_value());
@@ -180,13 +200,14 @@ struct ToolOfTest {
     }
 
     // Opens the tool with a server in memory, and gives it.
-    ServerInMemory& OpenWithServer() {
+    ServerInMemory& OpenWithServer(std::string_view held = {}) {
         OnlineParts parts;
         auto server = std::make_unique<ServerInMemory>();
         ServerInMemory& given = *server;
         parts.server = std::move(server);
         parts.client = std::make_unique<mu::online::OnlineClient>(*parts.server, log, std::nullopt);
-        Open(std::move(parts));
+        client = parts.client.get();
+        Open(std::move(parts), held);
         return given;
     }
 
@@ -215,6 +236,35 @@ struct ToolOfTest {
         for (int frame = 0; frame < count; ++frame) {
             REQUIRE(app->Iterate() == AppStatus::Continue);
         }
+    }
+
+    // A frame with exactly one tick.
+    void FrameWithATick() {
+        now += 0.04;
+        REQUIRE(app->Frame(Seconds{now}, Seconds{nexum::time::kTickDuration}, DrawsNothing()) ==
+                AppStatus::Continue);
+    }
+
+    // Opens this line of the list of the maps, with a click on it.
+    void OpenFromTheList(std::size_t line) {
+        const auto place = app->Tools().Maps().LineMiddle(line);
+        REQUIRE(place.has_value());
+        for (const EventKind kind :
+             {EventKind::PointerMoved, EventKind::MouseButtonPressed, EventKind::MouseButtonReleased}) {
+            platform::Event event;
+            event.kind = kind;
+            event.window = app->Window().PlatformWindow().Id();
+            event.pointer = *place;
+            event.button = platform::MouseButton::Left;
+            REQUIRE(app->OnEvent(event) == AppStatus::Continue);
+            Frames(1);
+        }
+    }
+
+    // The cell of the character in its walk, ahead of the server.
+    [[nodiscard]] GridCell CellOfWalk() const {
+        REQUIRE(client->WalkOfHero() != nullptr);
+        return client->WalkOfHero()->Walk().Cell();
     }
 
     // Frames until the program ends by itself, and its answer.
@@ -285,11 +335,6 @@ struct ToolOfTest {
         });
     }
 };
-
-// A drawing that shows nothing, so a frame does not wait for the screen.
-[[nodiscard]] MapApp::FrameDrawing DrawsNothing() {
-    return [](const auto& /*scene*/, const auto& /*tools*/) { return nexum::render::FrameOutcome::Shown; };
-}
 
 // The character on a map of the server, in view.
 void EnterWorld(ServerInMemory& server, std::uint16_t map) {
@@ -846,4 +891,115 @@ TEST_CASE("[0008-CA-15] the map tool closes with the connection and a reading of
     CHECK_FALSE(tool.LogMentions(kPassword));
     CHECK(std::ranges::none_of(
         tool.sink.Entries(), [](const auto& entry) { return entry.level == nexum::debug::LogLevel::Error; }));
+}
+
+namespace {
+
+// The map tool with the character at (145, 123) on an open map as large as the ones of the game, and its
+// server.
+struct WalkingTool {
+    ToolOfTest tool;
+    ServerInMemory* server = nullptr;
+
+    // `held` is the file of the cache whose reading waits for the gate.
+    explicit WalkingTool(std::string_view name, std::string_view held = {}) : tool(name) {
+        tool.firstMap = GridFile(kFirst, 256, 256, std::vector<std::uint8_t>(std::size_t{256} * 256));
+        server = &tool.OpenWithServer(held);
+        EnterWorld(*server, 0);
+        tool.FramesUntil([this] { return tool.client->WalkOfHero() != nullptr; });
+        REQUIRE(tool.CellOfWalk() == GridCell{.x = 145, .y = 123});
+    }
+
+    // The directions of the only command that left since the last call.
+    [[nodiscard]] std::vector<int> TakeWalk() {
+        const auto walks = std::exchange(server->walks, {});
+        REQUIRE(walks.size() == 1);
+        return {walks.front().Directions().begin(), walks.front().Directions().end()};
+    }
+};
+
+} // namespace
+
+TEST_CASE(
+    "[0009-CA-12] the map tool gives the client the map of the character once it is open, and the one of "
+    "another map that opens later does not take its place") {
+    const std::string firstMap = map_test_cache::PathOf(kFirst);
+    WalkingTool walking("walks", firstMap);
+    ToolOfTest& tool = walking.tool;
+    // The worker holds the map, and no order is taken without it.
+    tool.FramesUntil([&] { return tool.gate.started.load(); });
+    tool.Frames(2);
+    CHECK(tool.client->NeedsMapOfHero());
+    CHECK(tool.client->OrderWalk({.x = 144, .y = 126}) == OrderOutcome::NoMap);
+    tool.gate.open = true;
+    tool.WaitForTheMap(kFirst);
+    CHECK_FALSE(tool.client->NeedsMapOfHero());
+
+    // An order leaves in the next tick, and only then.
+    REQUIRE(tool.client->OrderWalk({.x = 144, .y = 126}) == OrderOutcome::Taken);
+    CHECK(walking.server->walks.empty());
+    tool.FrameWithATick();
+    CHECK(walking.TakeWalk() == std::vector<int>{6, 5, 5});
+
+    // The map of one cell opens in the tool, and the character still walks on its own map.
+    tool.OpenFromTheList(1);
+    tool.WaitForTheMap(kTenth);
+    CHECK_FALSE(tool.client->NeedsMapOfHero());
+    const GridCell cell = tool.CellOfWalk();
+    REQUIRE(tool.client->OrderWalk({.x = cell.x + 3, .y = cell.y}) == OrderOutcome::Taken);
+    tool.FrameWithATick();
+    CHECK(walking.TakeWalk() == std::vector<int>{3, 3, 3});
+}
+
+TEST_CASE(
+    "[0009-CA-10] the session that ends in the middle of a walk leaves the character on its cell in the "
+    "map tool that stays open") {
+    WalkingTool walking("walk_ends");
+    ToolOfTest& tool = walking.tool;
+    ServerState ended = ServerState::Failed;
+    AppStatus answer = AppStatus::Failure;
+    SUBCASE("because it falls") {}
+    SUBCASE("because the server ends it") {
+        ended = ServerState::Ended;
+        answer = AppStatus::Success;
+    }
+    tool.WaitForTheMap(kFirst);
+    REQUIRE(tool.client->OrderWalk({.x = 145, .y = 130}) == OrderOutcome::Taken);
+    for (int tick = 0; tick < 10; ++tick) {
+        tool.FrameWithATick();
+    }
+    CHECK(walking.TakeWalk() == std::vector<int>{5, 5, 5, 5, 5, 5, 5});
+    const GridCell cell{.x = 145, .y = 125};
+    REQUIRE(tool.CellOfWalk() == cell);
+    walking.server->state = ended;
+    tool.FrameWithATick();
+    CHECK(tool.CountOfLog(kStaysOpen) == 1);
+    // The step that began in the tick 9 ends in the tick 17, after the end of the session.
+    const std::size_t steps = walking.server->steps.size();
+    for (int tick = 12; tick <= 40; ++tick) {
+        tool.FrameWithATick();
+        CAPTURE(tick);
+        CHECK(tool.CellOfWalk() == cell);
+        CHECK(tool.client->WalkOfHero()->Walk().IsWalking() == (tick < 17));
+    }
+    CHECK(tool.client->OrderWalk({.x = 145, .y = 130}) == OrderOutcome::NotInWorld);
+    tool.FrameWithATick();
+    // Nothing of it reached the server.
+    CHECK(walking.server->steps.size() == steps);
+    CHECK(tool.Close() == answer);
+}
+
+TEST_CASE("[0009-CA-12] closing the map tool with an order that did not leave yet sends nothing") {
+    WalkingTool walking("walk_closes");
+    ToolOfTest& tool = walking.tool;
+    tool.WaitForTheMap(kFirst);
+    REQUIRE(tool.client->OrderWalk({.x = 145, .y = 130}) == OrderOutcome::Taken);
+    // An event that waits for a tick, which the end of the session takes.
+    walking.server->given = {world_events::Monster({0x1000}, 14, {140, 124})};
+    REQUIRE(tool.app->Frame(Seconds{200.0}, Seconds{0.0}, DrawsNothing()) == AppStatus::Continue);
+    REQUIRE(walking.server->given.empty());
+    const std::size_t applied = walking.server->applied;
+    CHECK(tool.Close() == AppStatus::Success);
+    CHECK(walking.server->applied == applied + 1);
+    CHECK(walking.server->walks.empty());
 }

@@ -35,7 +35,6 @@ enum class MarkKind : std::uint8_t { Hero, OtherPlayer, NpcOrMonster };
 // How far a mark goes from its middle, in pixels, the same at every zoom, so it shows on a map seen from far.
 [[nodiscard]] float RadiusOf(MarkKind kind) noexcept;
 
-[[nodiscard]] nexum::gridrpg::GridCell GridCellOf(world::Cell cell) noexcept;
 // The cell of an object on the map: where it stands, or where it walks to.
 [[nodiscard]] nexum::gridrpg::GridCell CellOfObject(const world::WorldObject& object) noexcept;
 // The same for the object with this id, or nothing when it is not in view. The character of the session has a

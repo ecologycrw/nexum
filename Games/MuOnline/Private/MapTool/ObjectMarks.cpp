@@ -4,6 +4,7 @@ namespace mu::maptool {
 
 using nexum::core::Vec2;
 using nexum::gridrpg::GridCell;
+using world::GridCellOf;
 using world::WorldObject;
 
 namespace {
@@ -54,10 +55,6 @@ float RadiusOf(MarkKind kind) noexcept {
         break;
     }
     return kNpcOrMonsterRadius;
-}
-
-GridCell GridCellOf(world::Cell cell) noexcept {
-    return GridCell{.x = cell.x, .y = cell.y};
 }
 
 GridCell CellOfObject(const WorldObject& object) noexcept {

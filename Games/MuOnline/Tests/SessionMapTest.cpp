@@ -258,3 +258,40 @@ TEST_CASE("[0008-CA-14] a number of a map that does not exist only asks for a gr
     CHECK(tool.opening.Asked().numbers == AttributeGridNumbers{.folder = 65536, .grid = 65536});
     CHECK(tool.session.ShowsObjects());
 }
+
+// It serves CA-12 of slice 9, whose proof is the walk in the window (MapSessionTest.cpp).
+TEST_CASE("the grid of the character is the one of its map, only while that one is open") {
+    Tool tool;
+    const auto isTheOpenOne = [&tool] {
+        const auto& grid = tool.opening.Asked().grid;
+        return grid.has_value() && tool.session.GridOfHero() == &*grid;
+    };
+    // Nobody is in the world, also with the map open.
+    CHECK(tool.session.GridOfHero() == nullptr);
+    tool.OpenFromTheList(kLorencia);
+    CHECK(tool.session.GridOfHero() == nullptr);
+    tool.Apply({Hero()});
+    CHECK(isTheOpenOne());
+    tool.Settle();
+
+    // Another map, which is there, and then is being read again.
+    tool.OpenFromTheList(kSecond);
+    CHECK(tool.session.GridOfHero() == nullptr);
+    tool.opening.Open(kLorencia);
+    REQUIRE(tool.opening.Asked().state == AskedMapState::Reading);
+    CHECK(tool.session.GridOfHero() == nullptr);
+    tool.Settle();
+    CHECK(isTheOpenOne());
+
+    // The character goes to another map, and the one of before is still open.
+    tool.Apply({HeroOn(11, {40, 50})});
+    CHECK(tool.session.GridOfHero() == nullptr);
+    tool.Settle();
+    CHECK(tool.Shown() == kBase);
+    CHECK(isTheOpenOne());
+
+    // A state of its map has other cells.
+    tool.OpenFromTheList(kState);
+    CHECK(tool.session.ShowsObjects());
+    CHECK(tool.session.GridOfHero() == nullptr);
+}

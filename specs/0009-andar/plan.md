@@ -51,7 +51,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`. Na retrospe
 | `nexum_gridrpg_allocation_tests` (novo) | a busca, os passos e a previsão (T10) sem pedir memória |
 | `other_game`, `other_game_tests` (trava) | a mesma busca com outros custos e outra regra |
 | `MuOnline` | `Mu/World` (o comando de andar e o número da direção de um passo); a área nova `Mu/Rules`; `Mu/Translate` (o pacote de andar); `Mu/Session` (o envio de uma mensagem do jogo, só no mundo, desde a T12); `Mu/Online` (o contrato, o servidor ao vivo, o replay e o tick); `Mu/Recording` (a versão 2 e a trava da impressão); `Mu/Foundation` (o resumo dos tempos); e, só no build de desenvolvimento, `Mu/MapTool` |
-| `MuClient` | a opção `--walk`, a grade do mapa do personagem entregue ao cliente online, o código de saída da P-0063 e, para o teste dele, o quadro da tela da fundação com a hora dada (T06), o resumo do andar no log e o pedido do resumo dos tempos no fim de cada janela (T05) |
+| `MuClient` | a opção `--walk`, a grade do mapa do personagem entregue ao cliente online, os ticks depois do fim da sessão, para o personagem acabar o passo começado (T13), o código de saída da P-0063 e, para o teste dele, o quadro da tela da fundação com a hora dada (T06), o resumo do andar no log e o pedido do resumo dos tempos no fim de cada janela (T05) |
 | `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova; o primeiro compila também as fontes da tela da fundação e da janela do visualizador, que são do `MuClient`, para fechá-las de cada jeito (T05) |
 | `muonline_real_cache_tests` | a caminhada de 39 células da central sobre a grade de Lorencia do cache do dono, pulada sem ele |
 | `muonline_recording` | o alvo lê a versão 2, com sementes novas e as antigas refeitas; uma da versão 1 fica, como recusa |
@@ -125,15 +125,16 @@ Tudo aqui é neutro: os custos, os limites, a ordem das vizinhas e as regras che
 
 Os 10 segundos são os mesmos das outras esperas da sessão ([TD-0027](../../docs/TECH_DEBT.md)).
 
-**O contrato do servidor** (`ServerAdapter`) ganha três coisas:
+**O contrato do servidor** (`ServerAdapter`) ganha quatro coisas:
 
 - `Walk(comando, agora)`: o jogo manda andar. O comando tem a célula de origem e até 15 direções, num tamanho fixo. Ele só nasce das células de um caminho, e o que um pedido não consegue levar é recusado ali, com o motivo (T12). O servidor ao vivo monta o pacote, envia pela fila única da sessão e avisa o gravador. A resposta diz se ele saiu, porque o aviso do fim do tick só conta os que saíram (T12);
 - os comandos que vêm da gravação, que o replay entrega no tick em que saíram. Com um servidor assim, o clique não manda nada;
-- o aviso do fim do tick passa a dizer também quantos comandos saíram nele. Ele toma o lugar do aviso de hoje, que só conta os eventos e vem antes dos comandos. O tick do cliente online tem as três partes à vista, os eventos, os comandos e o aviso, e o fim da sessão usa a primeira e a última (T12).
+- o aviso do fim do tick passa a dizer também quantos comandos saíram nele. Ele toma o lugar do aviso de hoje, que só conta os eventos e vem antes dos comandos. O tick do cliente online tem partes separadas, e o fim da sessão usa só os eventos e o aviso (T12);
+- uma pergunta, se o servidor aceita ordens do jogador. No replay, não, e o cliente recusa o clique antes de o personagem dar um passo (T13).
 
 **A ordem do tick,** a da [ARCHITECTURE](../../docs/ARCHITECTURE.md#o-quadro): os eventos, um a um, na visão do mundo e nos andares; os comandos; os passos; a ocupação; e o aviso ao servidor, se houve algo.
 
-**A grade do mapa do personagem** é uma cópia que a ferramenta entrega ao cliente online quando esse mapa abre. Abrir outro mapa pela lista não a troca. Sem ela, ninguém anda passo a passo: o clique diz por quê, e os outros vão direto ao destino, como hoje.
+**A grade do mapa do personagem** é uma cópia que a ferramenta entrega ao cliente online quando esse mapa abre. Abrir outro mapa pela lista não a troca, e só vale a grade base da pasta do mapa, a que a sessão abre (T13). Sem ela, ninguém anda passo a passo: o clique diz por quê, e os outros vão direto ao destino, como hoje.
 
 ## O `.mucap`, versão 2
 
@@ -172,9 +173,9 @@ Vale tudo da [versão 1](../0002-gravacao-e-replay/plan.md#o-formato-mucap), com
 | Item provisório | Por que é provisório | Destino |
 |---|---|---|
 | Todos andam no ritmo básico (12) ([TD-0080](../../docs/TECH_DEBT.md), T11). No servidor, quem tem botas +5 ou mais, asas, montaria, ou é Magic Gladiator, Dark Lord ou Rage Fighter anda mais rápido. Num caminho sem clique novo, os dois se encontram no fim de cada trecho; um clique no meio pode ser corrigido, com um aviso no servidor. Os monstros também têm ritmo próprio | o servidor não envia a velocidade, e a conta com itens é uma lacuna da spec de referência, marcada para o M4 | M4 |
-| Todo objeto na visão conta como obstáculo, também as armadilhas e os mortos, que o original não conta | o cliente ainda não sabe quais tipos são armadilhas nem quem morreu. O servidor não confere personagens no caminho, então só o desvio muda | M4 |
+| Todo objeto na visão conta como obstáculo, também as armadilhas e os mortos, que o original não conta ([TD-0081](../../docs/TECH_DEBT.md), T13) | o cliente ainda não sabe quais tipos são armadilhas nem quem morreu. O servidor não confere personagens no caminho, então só o desvio muda | M4 |
 | Segurar o botão para seguir o ponteiro, a curva suave entre as células, parar no meio e virar sem andar não existem | são do andar em 3D, com a câmera e as animações | M4 |
-| A morte e o renascer não são traduzidos: o personagem que morre só volta a andar entrando de novo | chegam com o combate | M5 |
+| A morte e o renascer não são traduzidos: o personagem que morre só volta a andar entrando de novo ([TD-0082](../../docs/TECH_DEBT.md), T13) | chegam com o combate | M5 |
 
 **Saem do TECH_DEBT:** o TD-0026 (a hora dos 8 alvos), o TD-0038 (os comandos e o `.mucap` 2) e o TD-0074 (o andar passo a passo). **Mudam de destino,** com o seu "sim": o TD-0072, do M2 para o M7, e o TD-0009, do M2 para o M3.
 
@@ -199,6 +200,7 @@ Base: o cliente `c405ae907` e o servidor `b53c704c6`. A imagem 0.10.1 é o `766d
 | O que o servidor confere em cada pedido, e a resposta a cada caso | a mesma spec, §8.2, "O que o servidor confere"; `knowledge/protocolo/2026-11-18-fluxo-de-sessao-cliente-servidor.md`, §4 e §5 | `b53c704c6` |
 | O ritmo de cada passo | a spec de referência, I.13.8; `Server/src/GameLogic/PlayerMovement.cs` (`GetStepDelay`), `Walker.cs` e, para os monstros, `NPC/Monster.cs`, do OpenMU (MIT) | `b53c704c6` |
 | O eco, a correção e o andar dos outros | a spec do protocolo, §8 (`ObjectWalkedExtended` e `ObjectMoved`); o achado das direções, "O eco" | `c405ae907` e `b53c704c6` |
+| O próprio personagem entrando na visão (T13) | a spec do protocolo, §6.12 (o item 8) e §8.2 (`AddCharacterToScopeExtended`); o fluxo de sessão, §6 ("Aparecer traz estado") | `c405ae907` e `b53c704c6` |
 | Os avisos de posição da imagem 0.10.1 | `knowledge/protocolo/2026-11-21-versao-docker-para-testes.md`, §2; `knowledge/protocolo/2026-11-21-capturas-reais-sessao-106-3.md`, §4, item 4 | `766da9a12` e `b53c704c6` |
 | As condições exatas de cada aviso | `PlayerMovement.cs` do OpenMU (MIT), lido no GitHub no commit da imagem, e `PlugIns/WalkSpeedCheck.cs`, na central | `766da9a12` e `b53c704c6` |
 
@@ -273,6 +275,7 @@ Os exemplos foram calculados só com a descrição, num roteiro próprio fora do
 |---|---|---|
 | Entradas e saídas | o pedido; o eco com a origem e o destino, a correção ou nada | §8 e §8.2; fluxo de sessão, §5 |
 | Ordem dos passos | o eco sai antes do 1º passo; os eventos chegam na ordem em que o servidor os mandou | §8; fluxo de sessão, §4 |
+| O próprio personagem entrando na visão (T13) | a mensagem traz a célula em que ele está e, se ele anda, o destino. Parado, vale como uma correção; andando, como um andar que o servidor contou | §6.12 e §8.2 (`AddCharacterToScopeExtended`); fluxo de sessão, §6 |
 | De qual pedido é uma resposta (T10) | não há número de sequência. O servidor trata um pedido por vez, na ordem, e o eco parte da origem do pedido, que ele adota antes de andar. Um pedido ignorado não para o andar anterior. Conferido só neste commit, e não no da imagem 0.10.1 | fluxo de sessão, §5; §8.2; `PlayerMovement.cs` (`WalkToAsync`) |
 | Tempos | nenhum prazo na descrição: os 10 segundos são regra nossa | este plano |
 | Limites e casos de erro | o 1º passo bloqueado ou a origem longe dão correção; um passo depois dele, um destino menor; congelado, atordoado ou dormindo, nada | §8.2 |
@@ -327,9 +330,9 @@ Perguntas abertas para a central: nenhuma
 
 | Dado | Conferência do Nexum | Alvo de fuzzing |
 |---|---|---|
-| O andar e a correção que o servidor manda | a leitura de hoje; antes da busca, a origem e o destino são conferidos contra a grade aberta, e uma célula fora dela leva a marca direto ao destino. No Kit, a busca a recusa com o motivo, e a ocupação não a marca (T08) | `muonline_dialect_packets` |
+| O andar e a correção que o servidor manda | a leitura de hoje; antes da busca, a origem e o destino são conferidos contra a grade aberta, e uma célula fora dela leva a marca direto ao destino. No Kit, a busca a recusa com o motivo, e a ocupação não a marca (T08). Desde a T13, vale para o personagem | `muonline_dialect_packets` |
 | O `.mucap` versão 2 | as recusas da versão 1 e as novas da seção do formato, tudo antes de entregar o primeiro registro | `muonline_recording` |
-| A grade de células do cache, usada pela busca | a leitura da fatia 8, sem mudança | `nexum_assets_cell_field` |
+| A grade de células do cache, usada pela busca | a leitura da fatia 8, sem mudança. Numa grade maior que 256 células de lado, um caminho por uma célula que um pedido não consegue dizer não sai, e a ordem acaba, com o motivo no log (T13) | `nexum_assets_cell_field` |
 | A linha de comando, com o `--walk` | `ParseClientOptions`: cada valor é uma célula de 0 a 255, no máximo 32 pontos, e cada combinação errada é recusada com o motivo | não se aplica |
 | O log do servidor, só no teste de integração | lido como texto pelo roteiro, que falha se o arquivo não tiver as linhas do começo do servidor | não se aplica |
 | As variáveis `NEXUM_OPENMU_ADDRESS` e `NEXUM_REAL_CACHE`, só nos testes | as de hoje | não se aplica |

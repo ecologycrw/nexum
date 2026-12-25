@@ -27,6 +27,7 @@ nexum_add_tests(muonline_tests
         ModuleIdentityTest.cpp
         NetworkTransportTest.cpp
         OnlineClientTest.cpp
+        OnlineWalkTest.cpp
         PacketExamplesTest.cpp
         PacketLogTest.cpp
         PingTest.cpp

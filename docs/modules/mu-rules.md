@@ -24,7 +24,7 @@ Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Rules/`: `WalkNumbers.hpp`, `
 - **`FindWholePath`:** só a primeira busca. É a de um andar que o servidor contou, que precisa terminar onde ele disse.
 - **`HeroWalk`:** a ordem de ir até uma célula, por cima da previsão do kit. O `GoTo` dá a ordem, e o `NextRequest`, chamado uma vez por tick, devolve as células do pedido a mandar agora, ou nenhuma. O personagem já começa a andar por elas.
 
-**A regra das células é a do servidor** em todas as buscas ([decisão 4](../../specs/0009-andar/spec.md#decisões-desta-fatia)): o caminho desvia de uma célula em que só o cliente original andaria.
+**A regra das células é a do servidor** em todas as buscas ([ADR 0056](../adr/0056-andar-do-personagem.md)): o caminho desvia de uma célula em que só o cliente original andaria.
 
 As regras da ordem:
 
@@ -37,7 +37,7 @@ As regras da ordem:
 - **uma ordem que ainda não pediu nada não acaba nesses casos.** Ela é mais nova que a resposta do servidor, e sai de onde ele pôs o personagem. Só o fim da sessão (`Stop`) acaba com ela também;
 - **um andar que ninguém pediu** segue o caminho da `FindWholePath`. Sem um caminho, ou sem o mapa, o personagem vai direto ao destino.
 
-O original pede 13 passos, anda 14 e para no fim do primeiro caminho. Aqui, só se anda o que foi pedido, e o personagem continua. As duas diferenças são de propósito ([plano da fatia 9](../../specs/0009-andar/plan.md#o-andar-no-módulo-mu)).
+O original pede 13 passos, anda 14 e para no fim do primeiro caminho. Aqui, só se anda o que foi pedido, e o personagem continua. As duas diferenças, e a regra das células, são de propósito ([ADR 0056](../adr/0056-andar-do-personagem.md)).
 
 ## Como usar
 
@@ -61,7 +61,7 @@ if (hero.Advance() == TickOutcome::GaveUp) {
 ground.people.Clear();
 ```
 
-O mapa pode ser nulo (`nullptr`) enquanto o jogo não o tem: nenhuma ordem sai. Ele não muda no meio de uma ordem.
+O mapa pode ser nulo (`nullptr`) enquanto o jogo não o tem: nenhuma ordem sai. Ele não muda no meio de uma ordem. No jogo, quem faz tudo isso é o tick do cliente online ([MU: Online](mu-online.md#conceitos)).
 
 ## Fontes da central
 

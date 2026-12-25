@@ -29,6 +29,7 @@
 #include "Mu/Recording/Recorder.hpp"
 #include "Mu/Recording/Recording.hpp"
 #include "Mu/Recording/StateDigest.hpp"
+#include "Mu/Rules/HeroWalk.hpp"
 #include "Mu/Session/Session.hpp"
 #include "Mu/Session/SessionEpoch.hpp"
 #include "Mu/Translate/Translator.hpp"
@@ -41,6 +42,7 @@
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "ScriptedTransport.hpp"
 #include "SessionMessages.hpp"
+#include "WalkTestMap.hpp"
 
 namespace {
 
@@ -48,6 +50,7 @@ namespace recording = mu::recording;
 namespace world = mu::world;
 using mu::online::OnlineClient;
 using mu::online::OnlineStatus;
+using mu::online::OrderOutcome;
 using mu::online::ReplayServer;
 using mu::online::ServerState;
 using mu::session::SessionEpoch;
@@ -456,35 +459,46 @@ TEST_CASE(
 }
 
 TEST_CASE("[0009-CA-12] an order to walk during a replay does nothing, and the replay checks every tick") {
+    constexpr nexum::gridrpg::GridCell kHeroCell{.x = 145, .y = 123};
+    constexpr nexum::gridrpg::GridCell kTarget{.x = 144, .y = 126};
     const TwoTicks recorded;
     const recording::Recording recording = recorded.Read();
     const std::vector<nexum::gridrpg::GridCell> cells{{.x = 145, .y = 123}, {.x = 144, .y = 124}};
     const auto walk = world::WalkCommand::Through(cells);
     REQUIRE(walk.has_value());
     Replay replay(recording);
-    const auto tick = [&](double now) {
+    // The order of the player goes to the client, and the command that it would give, to the server itself.
+    const auto tick = [&](double now, OrderOutcome refusal) {
         replay.Frame(now);
         const std::size_t before = replay.sink.Entries().size();
         const ServerState state = replay.server.Status().state;
-        CHECK_FALSE(replay.client.Walk(*walk, Seconds{now}));
+        CHECK(replay.client.OrderWalk(kTarget) == refusal);
+        CHECK_FALSE(replay.server.Walk(*walk, Seconds{now}));
         CHECK(replay.sink.Entries().size() == before);
         CHECK(replay.server.Status().state == state);
-        replay.client.ApplyEvents();
-        CHECK_FALSE(replay.client.Walk(*walk, Seconds{now}));
-        replay.client.EndTick(Seconds{now});
+        replay.Tick(now);
+        const mu::rules::HeroWalk* const hero = replay.client.WalkOfHero();
+        REQUIRE(hero != nullptr);
+        CHECK(hero->Walk().Cell() == kHeroCell);
+        CHECK_FALSE(hero->Walk().IsWalking());
+        CHECK_FALSE(hero->Target().has_value());
     };
-    CHECK_FALSE(replay.client.Walk(*walk, Seconds{0.0}));
+    CHECK(replay.client.OrderWalk(kTarget) == OrderOutcome::NotInWorld);
+    CHECK_FALSE(replay.server.Walk(*walk, Seconds{0.0}));
     replay.client.Start(Seconds{0.0});
     // The first tick of the recording, one between the two, which takes nothing, the second one and the end.
-    tick(0.0);
+    // With the map of the hero, only the replay is in the way of the order.
+    tick(0.0, OrderOutcome::NotInWorld);
     CHECK(replay.server.Ticks() == 1);
-    tick(0.2);
+    replay.client.SetMapOfHero(walk_test_map::MakeGrid());
+    CHECK_FALSE(replay.client.NeedsMapOfHero());
+    tick(0.2, OrderOutcome::ServerTakesNone);
     CHECK(replay.server.Ticks() == 1);
-    tick(0.34);
+    tick(0.34, OrderOutcome::ServerTakesNone);
     CHECK(replay.server.Ticks() == 2);
     CHECK(replay.server.Checkpoints() == 1);
     CHECK(recording::StateDigestOf(replay.client.View()) == recorded.checkpoint.digest);
-    tick(0.4);
+    tick(0.4, OrderOutcome::NotInWorld);
     CHECK(replay.client.Status(Seconds{0.4}) == OnlineStatus::ServerEnded);
     CHECK(replay.Lines(LogLevel::Error).empty());
 }

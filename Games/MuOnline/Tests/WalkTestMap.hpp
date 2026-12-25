@@ -37,27 +37,39 @@ struct Area {
     std::uint8_t value = kWall;
 };
 
-// The ground of the values, one for each cell, with nobody on it.
-[[nodiscard]] inline mu::rules::WalkGround GroundOf(nexum::gridrpg::GridSize size,
-                                                    std::vector<std::uint8_t> values) {
+// The map of the values, one for each cell.
+[[nodiscard]] inline nexum::gridrpg::AttributeGrid GridOf(nexum::gridrpg::GridSize size,
+                                                          std::vector<std::uint8_t> values) {
     auto grid = nexum::gridrpg::AttributeGrid::FromValues(size.columns, size.rows, std::move(values));
     REQUIRE(grid.has_value());
-    return mu::rules::WalkGround(*std::move(grid));
+    return *std::move(grid);
 }
 
-// An open field with the areas and the people on it.
-[[nodiscard]] inline mu::rules::WalkGround
-MakeGround(std::initializer_list<Area> areas = {},
-           std::initializer_list<nexum::gridrpg::GridCell> people = {}) {
-    std::vector<std::uint8_t> values(kMapSize.CellCount());
+// An open field with the areas on it.
+[[nodiscard]] inline nexum::gridrpg::AttributeGrid MakeGrid(std::initializer_list<Area> areas = {},
+                                                            nexum::gridrpg::GridSize size = kMapSize) {
+    std::vector<std::uint8_t> values(size.CellCount());
     for (const Area& area : areas) {
         for (std::int32_t y = area.top; y <= area.bottom; ++y) {
             for (std::int32_t x = area.left; x <= area.right; ++x) {
-                values.at(kMapSize.PlaceOf({.x = x, .y = y})) = area.value;
+                values.at(size.PlaceOf({.x = x, .y = y})) = area.value;
             }
         }
     }
-    mu::rules::WalkGround ground = GroundOf(kMapSize, std::move(values));
+    return GridOf(size, std::move(values));
+}
+
+// The ground of the values, with nobody on it.
+[[nodiscard]] inline mu::rules::WalkGround GroundOf(nexum::gridrpg::GridSize size,
+                                                    std::vector<std::uint8_t> values) {
+    return mu::rules::WalkGround(GridOf(size, std::move(values)));
+}
+
+// The ground of an open field with the areas and the people on it.
+[[nodiscard]] inline mu::rules::WalkGround
+MakeGround(std::initializer_list<Area> areas = {},
+           std::initializer_list<nexum::gridrpg::GridCell> people = {}) {
+    mu::rules::WalkGround ground(MakeGrid(areas));
     for (const nexum::gridrpg::GridCell cell : people) {
         ground.people.Mark(cell);
     }
