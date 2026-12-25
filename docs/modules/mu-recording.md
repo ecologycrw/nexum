@@ -79,6 +79,24 @@ A leitura confere, nesta ordem, e recusa com o motivo exato:
 
 As somas são módulo 2⁶⁴. Assim, a ordem das tabelas não muda a impressão, e nada precisa ser ordenado. Quando a visão do mundo mudar de forma (as entidades do M4, [TD-0029](../TECH_DEBT.md)), a impressão ganha uma versão 2, e a leitura recusa a versão que não conhece, em vez de o replay acusar uma diferença.
 
+### Um campo novo na visão do mundo
+
+O `StateDigest.cpp` lê cada struct da visão por uma decomposição com o nome de todos os campos: o herói, os valores e os máximos dele, os objetos, a aparência, os itens vestidos, o inventário, os itens, o id e a célula. Com um campo a mais, ou a menos, ele não compila em nenhum dos três compiladores, qualquer que seja o tamanho da struct ([P-0022](../PROPOSALS.md)). O comentário no começo do arquivo diz o que fazer: pôr o campo na decomposição e na conta, subir a `kDigestVersion` e escrevê-lo na seção acima, nos testes e no roteiro.
+
+O que a trava não vê:
+
+- **um campo com nome, mas fora da conta:** ele compila. Quem confere é a revisão, com as listas de campos do `StateDigestTest.cpp`;
+- **as classes:** uma contagem nova dentro da própria `WorldView`, ou um campo novo no `ObjectName`, não aparece em nenhuma decomposição. Também fica com a revisão;
+- **dois campos que trocam de lugar na struct:** a decomposição lê pela posição, e não pelo nome. Quem pega isso são os testes `[0009-CA-06]`, que conferem o lugar de cada campo no formato, um por um.
+
+**Os dois valores fixos do teste** (a visão vazia e a cena cheia) vêm do `Games/MuOnline/Tests/state_digest_values.py`, que os calcula só com a descrição da seção acima, sem ler nenhum arquivo nem dividir código com o cliente:
+
+```bash
+py Games/MuOnline/Tests/state_digest_values.py
+```
+
+O `scripts/checks/tests/test_state_digest_values.py` confere que eles são os do `StateDigestTest.cpp`. Numa versão nova, mude primeiro a descrição, depois o roteiro, e só então copie os valores dele para o teste. Nunca o contrário: um valor que saiu do cliente não prova nada.
+
 ## Como usar
 
 - **Gravar:** `MuClient --connect ... --account ... --record ARQUIVO.mucap [--server-version TEXTO]`, só no build de desenvolvimento. O `MuClient` escreve o cabeçalho antes de pedir a senha, para recusar um caminho ruim antes de conectar, e o arquivo inteiro depois do último quadro, fora do laço ([DEV.md](../setup/DEV.md#gravar-e-reproduzir-uma-sessão)).
@@ -99,7 +117,8 @@ Não se aplica: o `.mucap`, a impressão e o gravador são do próprio Nexum (a 
 
 ## Testes
 
-- Em `Games/MuOnline/Tests/` (`muonline_tests`): `RecordingTest.cpp` (os bytes fixos de uma gravação pequena, a ida e a volta e cada recusa com o motivo exato), `StateDigestTest.cpp` (os valores fixos da visão vazia e de uma cena cheia, a ordem que não importa e cada campo que importa) e `RecorderTest.cpp` (os registros, os pontos de controle a cada 5 s, o espaço cheio e a conta e a senha fora do arquivo).
+- Em `Games/MuOnline/Tests/` (`muonline_tests`): `RecordingTest.cpp` (os bytes fixos de uma gravação pequena, a ida e a volta e cada recusa com o motivo exato), `StateDigestTest.cpp` (os valores fixos da visão vazia e de uma cena cheia, a ordem que não importa, cada campo que importa e o lugar de cada um no formato) e `RecorderTest.cpp` (os registros, os pontos de controle a cada 5 s, o espaço cheio e a conta e a senha fora do arquivo).
+- Em `scripts/checks/tests/test_state_digest_values.py`: os valores fixos da impressão são os que o roteiro calcula sozinho, numa pasta vazia.
 - O alvo de fuzzing `muonline_recording` (`RecordingFuzzTest.cpp`, com as sementes em `FuzzSeeds/Recording`, inclusive uma cópia da gravação de referência) lê os bytes e, quando a gravação vale, a reproduz inteira.
 - O quadro sem alocação gravando: os casos `[0002-CA-10]` de `FrameAllocationTest.cpp` (`muonline_frame_allocation_tests`).
 - A gravação de referência e o teste de integração que grava e reproduz estão no [MU: Online](mu-online.md).
