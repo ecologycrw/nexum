@@ -6,6 +6,7 @@ nexum_add_library(nexum_gridrpg
         Private/Grid/AttributeGrid.cpp
         Private/Grid/OccupancyGrid.cpp
         Private/KitIdentity.cpp
+        Private/Movement/GridWalk.cpp
         Private/Movement/PathFinder.cpp
     PUBLIC_DEPS Nexum::Core)
 

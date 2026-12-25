@@ -78,12 +78,12 @@ Tudo aqui é neutro: os custos, os limites, a ordem das vizinhas e as regras che
 - **`Grid/GridCell.hpp`** (T08): a célula, que já existia, o passo até uma vizinha e o tamanho da grade, num cabeçalho só. Sem ele, a ocupação e a busca fariam a segunda e a terceira cópia da conta do lugar de uma célula.
 - **`Grid/OccupancyGrid.hpp`:** a camada de ocupação, uma marca por célula, apagada e refeita a cada tick, e nunca gravada. É a terceira camada da IV.7.2 da spec de referência.
 - **`Movement/PathFinder.hpp`:** a busca. Recebe a grade, a ocupação, a regra de andar, se as células ocupadas bloqueiam, a origem, o alvo, quantas células pode examinar e se aceita parar na mais próxima. Devolve as células do caminho, num espaço reservado. A memória é pedida uma vez, quando a grade chega. Os números que não mudam de um pedido para outro entram nessa hora, e a primeira coluna e a primeira linha de onde um caminho pode sair estão entre eles (T08). Sem caminho, ela diz o motivo.
-- **`Movement/GridWalk.hpp`:** quem anda por uma lista de células. A cada tick, avança o que o jogo mandar. Dá a célula, a posição entre as duas células, com a do tick anterior para o desenho interpolar, e a direção do passo.
+- **`Movement/GridWalk.hpp`:** quem anda por uma lista de células. A cada tick, avança o que o jogo mandar. Dá a célula, a posição entre as duas células, com a do tick anterior para o desenho interpolar, e a direção do passo. O que ele faz em cada caso de borda (um caminho trocado no meio de um passo, uma parada, uma recusa, um avanço maior que um passo) está na [página do módulo](../../docs/modules/kit-movement.md#os-passos-no-tempo) (T09).
 - **`Movement/PredictedWalk.hpp`:** a previsão, com os trechos pedidos que ainda esperam resposta. Não sabe o que é um pacote.
 
 **A célula muda no começo do passo,** e a posição desliza até ela. É como o servidor faz: ele põe o personagem na célula nova e só depois espera o tempo do passo. Assim, a origem de um pedido no meio do caminho é a célula em que o servidor também está, ou a vizinha.
 
-**A conta do ritmo é em números inteiros,** para o replay dar sempre o mesmo: um passo reto tem 100.000 unidades, um na diagonal tem 141.421, e cada tick anda 12.000. O que sobra de um passo passa para o seguinte, também entre dois trechos.
+**A conta do ritmo é em números inteiros,** para o replay dar sempre o mesmo: um passo reto tem 100.000 unidades, um na diagonal tem 141.421, e cada tick anda 12.000. O que sobra de um passo passa para o seguinte, também entre dois trechos. Quem ficou um tick inteiro parado começa sem sobra, porque os ticks do CA-09 são os de quem sai do zero (T09).
 
 ## O andar no módulo MU
 
@@ -197,7 +197,7 @@ Base: o cliente `c405ae907` e o servidor `b53c704c6`. A imagem 0.10.1 é o `766d
 | A busca do caminho e as duas tentativas | a mesma spec, §8.2; `knowledge/gameplay/2026-11-22-astar-do-cliente-e-checagens-do-servidor.md`, "Cliente: o algoritmo", "o que bloqueia", "as duas tentativas" e "tamanho do caminho" | `c405ae907` |
 | A caminhada de 39 células medida ao vivo | o mesmo achado, "Confirmado ao vivo em 2026-11-22" | `c405ae907` |
 | O que o servidor confere em cada pedido, e a resposta a cada caso | a mesma spec, §8.2, "O que o servidor confere"; `knowledge/protocolo/2026-11-18-fluxo-de-sessao-cliente-servidor.md`, §4 e §5 | `b53c704c6` |
-| O ritmo de cada passo | a spec de referência, I.13.8; `Server/src/GameLogic/PlayerMovement.cs` (`GetStepDelay`) e `Walker.cs`, do OpenMU (MIT) | `b53c704c6` |
+| O ritmo de cada passo | a spec de referência, I.13.8; `Server/src/GameLogic/PlayerMovement.cs` (`GetStepDelay`), `Walker.cs` e, para os monstros, `NPC/Monster.cs`, do OpenMU (MIT) | `b53c704c6` |
 | O eco, a correção e o andar dos outros | a spec do protocolo, §8 (`ObjectWalkedExtended` e `ObjectMoved`); o achado das direções, "O eco" | `c405ae907` e `b53c704c6` |
 | Os avisos de posição da imagem 0.10.1 | `knowledge/protocolo/2026-11-21-versao-docker-para-testes.md`, §2; `knowledge/protocolo/2026-11-21-capturas-reais-sessao-106-3.md`, §4, item 4 | `766da9a12` e `b53c704c6` |
 | As condições exatas de cada aviso | `PlayerMovement.cs` do OpenMU (MIT), lido no GitHub no commit da imagem, e `PlugIns/WalkSpeedCheck.cs`, na central | `766da9a12` e `b53c704c6` |
@@ -255,6 +255,7 @@ Os exemplos foram calculados só com a descrição, num roteiro próprio fora do
 |---|---|---|
 | Entradas e saídas | a direção do passo; o tempo que ele leva | spec de referência, I.13.8; `GetStepDelay` |
 | Ordem dos passos | o servidor muda a célula no começo do passo e espera o tempo dele | `Walker.cs` |
+| Um pedido novo no meio de um passo (T09) | o do jogador não encurta o passo que já começou: o primeiro passo novo espera, desde o último, o tempo dele mesmo. Aqui, o passo começado termina no próprio tempo. As duas esperas só diferem quando um passo é reto e o outro é na diagonal, em 138 ms, menos que o tempo de um passo. O dos monstros começa na hora. Conferido só neste commit, e não no da imagem 0.10.1 | `Walker.cs` (`_paceFirstStepAcrossWalks`), `PlayerMovement.cs` e `NPC/Monster.cs` |
 | Tempos | 100 × a distância ÷ 12 × 40 ms | as mesmas |
 | Limites e casos de erro | a velocidade nunca é menor que 12; acima dela, é a lacuna do M4 | as mesmas |
 | Números | 100, 12, 40 ms e a raiz de 2 | as mesmas |
@@ -347,7 +348,7 @@ Perguntas abertas para a central: nenhuma
 | CA-06 | `muonline_tests` (os valores fixos de hoje, sem mudar, e o lugar de cada campo no formato) e `scripts/checks/tests/test_state_digest_values.py`; a sabotagem acrescenta um campo e mostra que não compila | a compilação e os valores |
 | CA-07 | verificação manual no fechamento, com `tests/hooks/test_claude_environment.py` e a checagem `architecture` | o texto da skill e o `areas.txt` |
 | CA-08 | `nexum_gridrpg_tests`, `nexum_gridrpg_allocation_tests`, `other_game_tests` e `muonline_tests` (as duas tentativas); a caminhada de Lorencia em `muonline_real_cache_tests`, numa rodada com o cache do dono | as células do caminho e a memória contada |
-| CA-09 | `nexum_gridrpg_tests` (a conta) e `muonline_tests` (com os números do MU) | a célula e a posição em cada tick |
+| CA-09 | `nexum_gridrpg_tests` (a conta), `nexum_gridrpg_allocation_tests` (sem pedir memória, desde a T09) e `muonline_tests` (com os números do MU) | a célula e a posição em cada tick, e a memória contada |
 | CA-10 | `nexum_gridrpg_tests` (cada linha da tabela) e `muonline_tests` (com as mensagens do servidor em memória) | a célula em cada tick e os pedidos enviados |
 | CA-11 | `muonline_tests` (os vetores e as propriedades de cada pedido, com a sabotagem) | os bytes que chegam ao transporte |
 | CA-12 | `muonline_tests` (ao vivo, no replay e com um servidor de teste) | os bytes enviados, a gravação e a célula encenada |
