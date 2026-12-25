@@ -51,7 +51,7 @@ hero.GoTo(clicked); // um clique, a qualquer momento
 hero.Obey({.from = origin, .to = target}, &ground);
 // o pedido,
 if (const auto request = hero.NextRequest(&ground); !request.empty()) {
-    // o jogo manda as células ao servidor
+    // as células viram um comando neutro (WalkCommand::Through), que o jogo dá ao servidor
 }
 // o passo,
 if (hero.Advance() == TickOutcome::GaveUp) {

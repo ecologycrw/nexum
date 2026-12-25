@@ -208,13 +208,17 @@ bool ReplayServer::Play(const RecordingEnd& end, world::EventQueue& /*events*/) 
     return true;
 }
 
-void ReplayServer::EventsApplied(const world::WorldView& view, std::size_t count, Seconds /*now*/) {
+bool ReplayServer::Walk(const world::WalkCommand& /*command*/, Seconds /*now*/) {
+    return false;
+}
+
+void ReplayServer::TickEnded(const world::WorldView& view, const TickCounts& counts, Seconds /*now*/) {
     if (!m_waiting || m_phase != Phase::InWorld) {
         return;
     }
     const TickMark mark = *m_waiting;
     m_waiting.reset();
-    if (!CheckTick(mark, count)) {
+    if (!CheckTick(mark, counts.events)) {
         return;
     }
     if (const auto checkpoint = TakeCheckpoint()) {

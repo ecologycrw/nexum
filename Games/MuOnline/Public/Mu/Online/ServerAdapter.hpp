@@ -2,9 +2,10 @@
 
 // The single contract between the online client and the server it plays with (ADR 0035): the OpenMU 106.3
 // live (LiveServer) or, from slice 2 on, the replay of a recording. The client takes the events of the world
-// from it, runs its wall clocks and tells it after each tick how the view of the world ended up, without
-// knowing where the events come from. The contract knows nothing of bytes, connections or files, and never
-// sees the account or the password: they go only to the live implementation, when it is born.
+// from it, runs its wall clocks, gives it the commands of the player and tells it after each tick how the
+// view of the world ended up, without knowing where the events come from or where the commands go. The
+// contract knows nothing of bytes, connections or files, and never sees the account or the password: they go
+// only to the live implementation, when it is born.
 
 #include <cstddef>
 #include <cstdint>
@@ -13,6 +14,7 @@
 
 #include "Mu/Session/SessionEpoch.hpp"
 #include "Mu/World/EventQueue.hpp"
+#include "Mu/World/WalkCommand.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Time/Seconds.hpp"
 
@@ -34,6 +36,16 @@ struct ServerStatus {
     std::string_view reason;
 };
 
+// What a tick of the client had.
+struct TickCounts {
+    // The events it took out of the queue, applied or dropped for their epoch.
+    std::size_t events = 0;
+    // The commands that left.
+    std::size_t commands = 0;
+
+    friend bool operator==(const TickCounts&, const TickCounts&) = default;
+};
+
 class ServerAdapter {
 public:
     virtual ~ServerAdapter() = default;
@@ -49,9 +61,15 @@ public:
     // Step 3 of the frame: the wall clocks of the server, such as the deadlines and the ping.
     virtual void AdvanceClock(nexum::time::Seconds now) = 0;
 
-    // After each tick that took events out of the queue: how many it took, applied or dropped for their
-    // epoch, and the view as they left it. `now` is the time of the frame of the tick.
-    virtual void EventsApplied(const world::WorldView& view, std::size_t count, nexum::time::Seconds now) = 0;
+    // In a tick, after its events: the player orders the hero to walk. False when the command did not leave:
+    // outside the world, when the server ended with an error, which the status then has, and in a server that
+    // takes no command, as a replay. `now` is the time of the frame of the tick.
+    [[nodiscard]] virtual bool Walk(const world::WalkCommand& command, nexum::time::Seconds now) = 0;
+
+    // The end of each tick that had something, after its commands: what it had, and the view as its events
+    // left it. `now` is the time of the frame of the tick.
+    virtual void TickEnded(const world::WorldView& view, const TickCounts& counts,
+                           nexum::time::Seconds now) = 0;
 
     // The epoch of the events the server gives now; the tick drops each event of an older epoch, which is
     // from a session that is over.

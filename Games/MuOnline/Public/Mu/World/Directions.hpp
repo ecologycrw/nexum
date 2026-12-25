@@ -11,6 +11,8 @@
 #include <cstdint>
 #include <optional>
 
+#include "Nexum/GridRpg/Grid/GridCell.hpp"
+
 namespace mu::world {
 
 // How many cells a direction goes along each axis of the map: -1, 0 or 1.
@@ -36,6 +38,16 @@ inline constexpr std::array<CellStep, 8> kDirectionSteps{{
 // The step of a direction that came from outside, or nothing for a number that is no direction (INV-12).
 [[nodiscard]] constexpr std::optional<CellStep> StepOf(std::uint8_t direction) noexcept {
     return direction < kDirectionSteps.size() ? std::optional(kDirectionSteps[direction]) : std::nullopt;
+}
+
+// The number of the direction of a step between two cells, or nothing for one that does not go to a neighbor.
+[[nodiscard]] constexpr std::optional<std::uint8_t> DirectionOf(nexum::gridrpg::GridStep step) noexcept {
+    for (std::size_t direction = 0; direction < kDirectionSteps.size(); ++direction) {
+        if (kDirectionSteps[direction].x == step.x && kDirectionSteps[direction].y == step.y) {
+            return static_cast<std::uint8_t>(direction);
+        }
+    }
+    return std::nullopt;
 }
 
 } // namespace mu::world

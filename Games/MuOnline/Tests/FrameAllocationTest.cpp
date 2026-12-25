@@ -219,7 +219,7 @@ private:
         now += Seconds{0.04};
         client.TakeEvents(now);
         client.AdvanceClock(now);
-        client.ApplyEvents(now);
+        client.Tick(now);
     }
     REQUIRE(server.State() == SessionState::InWorld);
     recorder.Finish(client.View(), now, EndReason::Closed);

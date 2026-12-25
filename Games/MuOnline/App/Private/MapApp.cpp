@@ -144,7 +144,7 @@ void MapApp::RunNetwork(nexum::time::Seconds now) {
 void MapApp::RunTicks(nexum::time::Seconds now, nexum::time::Seconds frameTime) {
     m_reports.RunTicks(frameTime, m_ticks.AdvanceFrame(frameTime), [this, now] {
         if (m_session.IsRunning()) {
-            m_session.Client()->ApplyEvents(now);
+            m_session.Client()->Tick(now);
         }
     });
 }

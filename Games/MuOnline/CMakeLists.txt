@@ -39,8 +39,10 @@ nexum_add_library(MuOnline
         Private/Session/Ping.cpp
         Private/Session/Session.cpp
         Private/Translate/Translator.cpp
+        Private/Translate/WalkMessage.cpp
         Private/World/EventQueue.cpp
         Private/World/MapFolders.cpp
+        Private/World/WalkCommand.cpp
         Private/World/WorldEvent.cpp
         Private/World/WorldView.cpp
     PUBLIC_DEPS Nexum::Animation Nexum::Core Nexum::Debug Nexum::Net Nexum::Render Nexum::Time Nexum::GridRpg

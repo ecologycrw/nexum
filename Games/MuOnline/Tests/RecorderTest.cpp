@@ -24,9 +24,11 @@
 #include "Mu/Recording/StateDigest.hpp"
 #include "Mu/Session/Session.hpp"
 #include "Mu/Session/SessionEpoch.hpp"
+#include "Mu/World/WalkCommand.hpp"
 #include "Mu/World/WorldEvent.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Debug/Logger.hpp"
+#include "Nexum/GridRpg/Grid/GridCell.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "ScriptedTransport.hpp"
 #include "SessionMessages.hpp"
@@ -176,10 +178,10 @@ struct LiveRecording {
         client.AdvanceClock(Seconds{now});
     }
 
-    // The start of a tick; gives how many events it took.
+    // A tick; gives how many events it took.
     std::size_t Tick(double now) {
         const std::size_t pending = client.PendingEvents();
-        client.ApplyEvents(Seconds{now});
+        client.Tick(Seconds{now});
         return pending;
     }
 
@@ -322,6 +324,46 @@ TEST_CASE(
          {ServerList(), ConnectionInfo(), GameServerEntered(), CharacterList({"test0Dk"})}) {
         CHECK_MESSAGE(!Contains(file, before), Hex(before));
     }
+}
+
+// The version 1 of the format has no commands (TD-0038): a walk of the player, in a tick with events or in
+// one of its own, changes not a byte of the recording, which a replay still checks whole.
+TEST_CASE("the walks that the player orders leave nothing in a recording, until its format has them") {
+    const std::vector<nexum::gridrpg::GridCell> cells{{.x = 145, .y = 123}, {.x = 144, .y = 124}};
+    const auto walk = world::WalkCommand::Through(cells);
+    REQUIRE(walk.has_value());
+    const Bytes request = Make({0xC1, 0x07, 0xD4, 0x91, 0x7B, 0x61, 0x60});
+    // The same session twice: the player walks only in the first one.
+    const auto record = [&](bool walks) {
+        LiveRecording run;
+        run.WalkToTheWorld();
+        run.Tick(0.7);
+        const auto tick = [&](double now) {
+            run.Frame(now);
+            run.client.ApplyEvents();
+            if (walks) {
+                CHECK(run.client.Walk(*walk, Seconds{now}));
+            }
+            run.client.EndTick(Seconds{now});
+        };
+        run.transport.Message(HeroEntered());
+        tick(1.0);
+        // Past the 5 s in the world, where the next tick of the recording has a checkpoint: it is the one
+        // with the event, and not the one with only a command.
+        tick(6.0);
+        run.transport.Message(NpcCameIntoView());
+        tick(6.2);
+        tick(6.4);
+        run.Finish(6.5, EndReason::Closed);
+        CHECK(std::ranges::count(run.transport.sent, request) == (walks ? 4 : 0));
+        CHECK(run.recorder.Ticks() == 3);
+        CHECK(run.recorder.Checkpoints() == 1);
+        return Bytes(run.recorder.Bytes().begin(), run.recorder.Bytes().end());
+    };
+    const Bytes withWalks = record(true);
+    CHECK(withWalks == record(false));
+    CHECK_FALSE(Contains(withWalks, request));
+    CHECK_FALSE(RecordsOf(withWalks).empty());
 }
 
 TEST_CASE("[0002-CA-04] control: the search finds the login with its Xor3 when it is in a recording") {

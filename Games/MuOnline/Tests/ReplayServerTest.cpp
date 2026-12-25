@@ -33,9 +33,11 @@
 #include "Mu/Session/SessionEpoch.hpp"
 #include "Mu/Translate/Translator.hpp"
 #include "Mu/World/EventQueue.hpp"
+#include "Mu/World/WalkCommand.hpp"
 #include "Mu/World/WorldEvent.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Debug/Logger.hpp"
+#include "Nexum/GridRpg/Grid/GridCell.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "ScriptedTransport.hpp"
 #include "SessionMessages.hpp"
@@ -142,8 +144,7 @@ struct Replay {
         client.AdvanceClock(Seconds{now});
     }
 
-    // The start of a tick.
-    void Tick(double now) { client.ApplyEvents(Seconds{now}); }
+    void Tick(double now) { client.Tick(Seconds{now}); }
 
     // The lines of the log of the replay, or of another category, at one level.
     [[nodiscard]] std::vector<std::string> Lines(LogLevel level, std::string_view category = "replay") const {
@@ -238,7 +239,7 @@ struct LiveSession {
         client.AdvanceClock(Seconds{now});
     }
 
-    void Tick(double now) { client.ApplyEvents(Seconds{now}); }
+    void Tick(double now) { client.Tick(Seconds{now}); }
 
     // One answer of the server for each frame, 0.1 s apart: the entry in the world is in the frame at 0.7 s.
     void WalkToTheWorld() {
@@ -452,6 +453,40 @@ TEST_CASE(
     CHECK(replay.server.Status().state == ServerState::InWorld);
     replay.Frame(0.4);
     CHECK(replay.server.Status().state == ServerState::Ended);
+}
+
+TEST_CASE("[0009-CA-12] an order to walk during a replay does nothing, and the replay checks every tick") {
+    const TwoTicks recorded;
+    const recording::Recording recording = recorded.Read();
+    const std::vector<nexum::gridrpg::GridCell> cells{{.x = 145, .y = 123}, {.x = 144, .y = 124}};
+    const auto walk = world::WalkCommand::Through(cells);
+    REQUIRE(walk.has_value());
+    Replay replay(recording);
+    const auto tick = [&](double now) {
+        replay.Frame(now);
+        const std::size_t before = replay.sink.Entries().size();
+        const ServerState state = replay.server.Status().state;
+        CHECK_FALSE(replay.client.Walk(*walk, Seconds{now}));
+        CHECK(replay.sink.Entries().size() == before);
+        CHECK(replay.server.Status().state == state);
+        replay.client.ApplyEvents();
+        CHECK_FALSE(replay.client.Walk(*walk, Seconds{now}));
+        replay.client.EndTick(Seconds{now});
+    };
+    CHECK_FALSE(replay.client.Walk(*walk, Seconds{0.0}));
+    replay.client.Start(Seconds{0.0});
+    // The first tick of the recording, one between the two, which takes nothing, the second one and the end.
+    tick(0.0);
+    CHECK(replay.server.Ticks() == 1);
+    tick(0.2);
+    CHECK(replay.server.Ticks() == 1);
+    tick(0.34);
+    CHECK(replay.server.Ticks() == 2);
+    CHECK(replay.server.Checkpoints() == 1);
+    CHECK(recording::StateDigestOf(replay.client.View()) == recorded.checkpoint.digest);
+    tick(0.4);
+    CHECK(replay.client.Status(Seconds{0.4}) == OnlineStatus::ServerEnded);
+    CHECK(replay.Lines(LogLevel::Error).empty());
 }
 
 TEST_CASE(

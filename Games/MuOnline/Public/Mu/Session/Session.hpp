@@ -133,6 +133,11 @@ public:
         });
     }
 
+    // In the world, sends a message of the game, such as the request to walk. False when it did not leave:
+    // outside the world, where nothing is sent, or when the link refused it, which ends the session with the
+    // reason.
+    [[nodiscard]] bool SendWorldMessage(std::span<const std::byte> message);
+
     [[nodiscard]] SessionState State() const noexcept { return m_state; }
     // True when the data of the character came and the session waits for FinishLoading.
     [[nodiscard]] bool WaitsForMap() const noexcept { return m_awaited == Awaited::MapReady; }

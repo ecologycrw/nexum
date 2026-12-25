@@ -295,6 +295,10 @@ Result<void> Session::FinishLoading() {
     return {};
 }
 
+bool Session::SendWorldMessage(std::span<const std::byte> message) {
+    return m_state == SessionState::InWorld && SendMessage(message);
+}
+
 void Session::HandleMessage(std::span<const std::byte> message, Seconds now) {
     LogPacket(protocol::PacketDirection::Received, message);
     switch (m_awaited) {

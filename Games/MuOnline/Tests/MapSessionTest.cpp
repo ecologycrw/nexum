@@ -33,6 +33,7 @@
 #include "Mu/Session/Session.hpp"
 #include "Mu/Session/SessionEpoch.hpp"
 #include "Mu/World/EventQueue.hpp"
+#include "Mu/World/WalkCommand.hpp"
 #include "Mu/World/WorldEvent.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
@@ -105,9 +106,15 @@ public:
 
     void AdvanceClock(Seconds /*now*/) override { steps.emplace_back("clock"); }
 
-    void EventsApplied(const mu::world::WorldView& /*view*/, std::size_t count, Seconds /*now*/) override {
+    [[nodiscard]] bool Walk(const mu::world::WalkCommand& /*command*/, Seconds /*now*/) override {
+        steps.emplace_back("walk");
+        return true;
+    }
+
+    void TickEnded(const mu::world::WorldView& /*view*/, const mu::online::TickCounts& counts,
+                   Seconds /*now*/) override {
         steps.emplace_back("applied");
-        applied += count;
+        applied += counts.events;
         if (failsInTheNextTick) {
             state = ServerState::Failed;
             reason = "the tick of the test failed";

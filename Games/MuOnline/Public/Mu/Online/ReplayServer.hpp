@@ -18,8 +18,8 @@
 // session ended; the events of the messages after the last tick, which no recorded tick applied, are handed
 // over with the end and checked by nothing.
 //
-// A tick of the client that takes nothing never reaches the server, so the recorder never writes a tick
-// without events. A group whose messages give no events is therefore checked at once against 0 events: a
+// A tick of the client that takes no event is neither in a recording nor told to the replay, which takes no
+// command. A group whose messages give no events is therefore checked at once against 0 events: a
 // mark with more is a difference; a mark with 0, which only a recording made by hand has, passes, but a
 // checkpoint after it is a difference, because no tick brings the view to compare.
 //
@@ -36,6 +36,7 @@
 #include "Mu/Session/SessionEpoch.hpp"
 #include "Mu/Translate/Translator.hpp"
 #include "Mu/World/EventQueue.hpp"
+#include "Mu/World/WalkCommand.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Debug/LogLine.hpp"
 #include "Nexum/Debug/Logger.hpp"
@@ -57,9 +58,12 @@ public:
     // The replay has no wall clocks.
     void AdvanceClock(nexum::time::Seconds /*now*/) override {}
 
+    // Nothing leaves a replay: an order of the player during one does nothing.
+    [[nodiscard]] bool Walk(const world::WalkCommand& command, nexum::time::Seconds now) override;
+
     // Compares the tick the replay waits for, and the checkpoint after it. Any other tick, as one after the
     // end, is not in the recording, and is not checked.
-    void EventsApplied(const world::WorldView& view, std::size_t count, nexum::time::Seconds now) override;
+    void TickEnded(const world::WorldView& view, const TickCounts& counts, nexum::time::Seconds now) override;
 
     [[nodiscard]] session::SessionEpoch CurrentEpoch() const noexcept override { return m_epoch; }
 

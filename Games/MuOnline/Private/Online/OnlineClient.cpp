@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <utility>
 
 #include "Mu/Session/SessionEpoch.hpp"
 #include "Nexum/Debug/LogLine.hpp"
@@ -41,10 +42,15 @@ void OnlineClient::AdvanceClock(Seconds now) {
     m_server->AdvanceClock(now);
 }
 
-void OnlineClient::ApplyEvents(Seconds now) {
+void OnlineClient::Tick(Seconds now) {
+    ApplyEvents();
+    EndTick(now);
+}
+
+void OnlineClient::ApplyEvents() {
     const session::SessionEpoch current = m_server->CurrentEpoch();
     std::uint64_t dropped = 0;
-    const std::size_t taken = m_events.Drain(
+    m_tick.events += m_events.Drain(
         [this, current, &dropped](session::SessionEpoch epoch, const world::WorldEvent& event) {
             if (epoch < current) {
                 ++dropped;
@@ -62,8 +68,20 @@ void OnlineClient::ApplyEvents(Seconds now) {
             .AppendNumber(current.value);
         m_log->Info(kOnline, line.View());
     }
-    if (taken > 0) {
-        m_server->EventsApplied(m_view, taken, now);
+}
+
+bool OnlineClient::Walk(const world::WalkCommand& command, Seconds now) {
+    if (!m_server->Walk(command, now)) {
+        return false;
+    }
+    ++m_tick.commands;
+    return true;
+}
+
+void OnlineClient::EndTick(Seconds now) {
+    const TickCounts counts = std::exchange(m_tick, TickCounts{});
+    if (counts != TickCounts{}) {
+        m_server->TickEnded(m_view, counts, now);
     }
 }
 

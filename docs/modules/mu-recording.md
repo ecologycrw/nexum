@@ -125,6 +125,6 @@ Não se aplica: o `.mucap`, a impressão e o gravador são do próprio Nexum (a 
 
 ## Itens provisórios
 
-- [TD-0038](../TECH_DEBT.md): os comandos do jogador não entram na gravação, até o `.mucap` versão 2, com o andar.
+- [TD-0038](../TECH_DEBT.md): os comandos do jogador não entram na gravação, até o `.mucap` versão 2 ([ADR 0055](../adr/0055-comandos-no-contrato-e-mucap-2.md)). Até lá, um tick só com comandos não é gravado, e a gravação de uma sessão com andar é a mesma que seria sem ele.
 - [TD-0039](../TECH_DEBT.md): a gravação fica na memória, com até 16 MiB, e só é escrita quando o cliente termina.
 - [TD-0040](../TECH_DEBT.md): o gravador só recebe a época no passo 2 do quadro, o único em que ela muda hoje. Uma mudança em outro passo seria gravada só depois da marca do tick, e a visão do replay ficaria diferente da sessão gravada.

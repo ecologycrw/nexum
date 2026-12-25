@@ -40,6 +40,7 @@
 #include "Mu/Online/ServerAdapter.hpp"
 #include "Mu/Session/SessionEpoch.hpp"
 #include "Mu/World/EventQueue.hpp"
+#include "Mu/World/WalkCommand.hpp"
 #include "Mu/World/WorldEvent.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Authoring/ToolArrangement.hpp"
@@ -127,8 +128,12 @@ public:
     void Start(nexum::time::Seconds /*now*/) override {}
     void TakeEvents(nexum::time::Seconds /*now*/, mu::world::EventQueue& /*events*/) override {}
     void AdvanceClock(nexum::time::Seconds /*now*/) override {}
-    void EventsApplied(const mu::world::WorldView& /*view*/, std::size_t /*count*/,
-                       nexum::time::Seconds /*now*/) override {}
+    [[nodiscard]] bool Walk(const mu::world::WalkCommand& /*command*/,
+                            nexum::time::Seconds /*now*/) override {
+        return false;
+    }
+    void TickEnded(const mu::world::WorldView& /*view*/, const mu::online::TickCounts& /*counts*/,
+                   nexum::time::Seconds /*now*/) override {}
     [[nodiscard]] mu::session::SessionEpoch CurrentEpoch() const noexcept override {
         return mu::session::SessionEpoch{1};
     }

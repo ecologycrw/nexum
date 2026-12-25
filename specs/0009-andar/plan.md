@@ -50,7 +50,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`. Na retrospe
 | `nexum_gridrpg`, `nexum_gridrpg_tests` | na área `Grid`, a camada de ocupação e o cabeçalho comum das células (T08); na área nova `Movement`, a busca, os passos e a previsão |
 | `nexum_gridrpg_allocation_tests` (novo) | a busca, os passos e a previsão (T10) sem pedir memória |
 | `other_game`, `other_game_tests` (trava) | a mesma busca com outros custos e outra regra |
-| `MuOnline` | `Mu/World` (o comando de andar e o número da direção de um passo); a área nova `Mu/Rules`; `Mu/Translate` (o pacote de andar); `Mu/Online` (o contrato, o servidor ao vivo, o replay e o tick); `Mu/Recording` (a versão 2 e a trava da impressão); `Mu/Foundation` (o resumo dos tempos); e, só no build de desenvolvimento, `Mu/MapTool` |
+| `MuOnline` | `Mu/World` (o comando de andar e o número da direção de um passo); a área nova `Mu/Rules`; `Mu/Translate` (o pacote de andar); `Mu/Session` (o envio de uma mensagem do jogo, só no mundo, desde a T12); `Mu/Online` (o contrato, o servidor ao vivo, o replay e o tick); `Mu/Recording` (a versão 2 e a trava da impressão); `Mu/Foundation` (o resumo dos tempos); e, só no build de desenvolvimento, `Mu/MapTool` |
 | `MuClient` | a opção `--walk`, a grade do mapa do personagem entregue ao cliente online, o código de saída da P-0063 e, para o teste dele, o quadro da tela da fundação com a hora dada (T06), o resumo do andar no log e o pedido do resumo dos tempos no fim de cada janela (T05) |
 | `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova; o primeiro compila também as fontes da tela da fundação e da janela do visualizador, que são do `MuClient`, para fechá-las de cada jeito (T05) |
 | `muonline_real_cache_tests` | a caminhada de 39 células da central sobre a grade de Lorencia do cache do dono, pulada sem ele |
@@ -127,9 +127,9 @@ Os 10 segundos são os mesmos das outras esperas da sessão ([TD-0027](../../doc
 
 **O contrato do servidor** (`ServerAdapter`) ganha três coisas:
 
-- `Walk(comando, agora)`: o jogo manda andar. O comando tem a célula de origem e até 15 direções, num tamanho fixo. O servidor ao vivo monta o pacote, envia pela fila única da sessão e avisa o gravador;
+- `Walk(comando, agora)`: o jogo manda andar. O comando tem a célula de origem e até 15 direções, num tamanho fixo. Ele só nasce das células de um caminho, e o que um pedido não consegue levar é recusado ali, com o motivo (T12). O servidor ao vivo monta o pacote, envia pela fila única da sessão e avisa o gravador. A resposta diz se ele saiu, porque o aviso do fim do tick só conta os que saíram (T12);
 - os comandos que vêm da gravação, que o replay entrega no tick em que saíram. Com um servidor assim, o clique não manda nada;
-- o aviso do fim do tick passa a dizer também quantos comandos saíram nele. Ele toma o lugar do aviso de hoje, que só conta os eventos e vem antes dos comandos.
+- o aviso do fim do tick passa a dizer também quantos comandos saíram nele. Ele toma o lugar do aviso de hoje, que só conta os eventos e vem antes dos comandos. O tick do cliente online tem as três partes à vista, os eventos, os comandos e o aviso, e o fim da sessão usa a primeira e a última (T12).
 
 **A ordem do tick,** a da [ARCHITECTURE](../../docs/ARCHITECTURE.md#o-quadro): os eventos, um a um, na visão do mundo e nos andares; os comandos; os passos; a ocupação; e o aviso ao servidor, se houve algo.
 

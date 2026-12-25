@@ -6,7 +6,7 @@
 
 Os eventos neutros do mundo e o que o cliente sabe do mundo, montado só com eles: o herói, os objetos na visão, o inventário e as mudanças do terreno. Os eventos são o contrato estável entre o protocolo e os sistemas do jogo. A visão não conhece pacote nem rede, e nunca adivinha: um evento é a verdade (INV-01).
 
-Desde a fatia 8, também o que os atributos das células de um mapa significam no MU, as duas regras de andar (a do cliente e a do servidor), o número da pasta de cada mapa e as oito direções.
+Desde a fatia 8, também o que os atributos das células de um mapa significam no MU, as duas regras de andar (a do cliente e a do servidor), o número da pasta de cada mapa e as oito direções. Desde a fatia 9, o comando de andar, que faz o caminho contrário ao dos eventos: do jogo para o servidor.
 
 ## Onde fica
 
@@ -24,7 +24,8 @@ Cabeçalhos públicos em `Games/MuOnline/Public/Mu/World/`.
 - **Os atributos de uma célula** (`MapAttributes.hpp`): os oito bits, com o nome de cada um. O arquivo de um mapa só traz os de `0x01` a `0x40`.
 - **As duas regras de andar** (`kClientWalkRule` e `kServerWalkRule`, no mesmo cabeçalho): dados para a grade do kit ([Kit: Grid](kit-grid.md)), que compara e conta. As duas bloqueiam a partir do valor 2. O servidor olha o valor inteiro, então só aceita 0 e 1. O cliente ignora a ação, a altura especial, a câmera alta e a marca de personagem gravada no arquivo, que ele apaga a cada quadro. Toda célula que o servidor aceita, o cliente também aceita; o contrário não vale, e nessas o servidor recusaria o passo: o `OnlyClientWalks` diz se um valor é assim.
 - **A pasta de um mapa** (`MapFolderOf`, em `MapFolders.hpp`): do número do mapa no servidor para o N da pasta `World{N}`: o mapa + 1, menos nos mapas que dividem a pasta de outro. Os números das grades de atributos no cache saem dela ([MU: Assets](mu-assets.md)).
-- **As direções** (`Directions.hpp`): para que célula vizinha vai cada um dos oito números, de 0 a 7. O mesmo número diz um passo do andar e para onde um objeto está virado. O `StepOf` não dá nada para um número de fora da tabela. Hoje, só a ferramenta do mapa a usa ([MU: MapTool](mu-maptool.md)); o andar da fatia 9 usa a mesma.
+- **As direções** (`Directions.hpp`): para que célula vizinha vai cada um dos oito números, de 0 a 7. O mesmo número diz um passo do andar e para onde um objeto está virado. O `StepOf` não dá nada para um número de fora da tabela. O `DirectionOf` faz o contrário: dá o número de um passo, ou nada para um que não vai a uma vizinha. A ferramenta do mapa ([MU: MapTool](mu-maptool.md)) e o comando de andar usam a mesma tabela.
+- **O comando de andar** (`WalkCommand`, em `WalkCommand.hpp`): a célula de origem e a direção de cada passo, de 1 a 15, num valor de tamanho fixo, sem nada de pacote ([ADR 0055](../adr/0055-comandos-no-contrato-e-mucap-2.md)). O `WalkCommand::Through` o faz das células do caminho, da origem à última, e recusa com o motivo o que um pedido não consegue levar: um caminho sem passos ou com mais de 15, uma célula fora de 0 a 255 e um passo para uma célula que não é vizinha. Não há outro jeito de fazer um, então um comando que existe sempre vira um pacote.
 
 ## Como usar
 
@@ -43,18 +44,19 @@ Os atributos, as regras, as pastas e as direções vêm da central (base `c405ae
 | Os bits e o nome de cada um, e a marca de personagem apagada a cada quadro | `docs/specs/formatos/atributos-de-terreno-att.md` ("Estrutura") |
 | Como cada lado decide se dá para andar | a mesma spec (seção 5) e `docs/specs/protocolo/protocolo-106-3-m2.md` (§8.2, "O que o servidor confere" e a linha "Bloqueio") |
 | A pasta de cada mapa | `docs/specs/formatos/heightmap-ozb.md` ("Visão geral", "A pasta de cada mapa") |
-| A tabela das direções | `docs/specs/protocolo/protocolo-106-3-m2.md` (§8.1) |
+| A tabela das direções e o limite de 15 passos de um pedido | `docs/specs/protocolo/protocolo-106-3-m2.md` (§8 e §8.1) |
 
 ## Invariantes relevantes
 
 - **INV-01:** a visão só aplica o que o servidor disse.
 - **INV-03:** o significado dos bits, as duas regras, as pastas e as direções ficam aqui. O kit só recebe dois números por regra.
 - **INV-09:** os eventos são aplicados um a um, na ordem de chegada, dentro do tick.
-- **INV-13:** aplicar um evento não pede memória, enquanto o espaço reservado durar.
+- **INV-12:** um caminho que um pedido não leva é recusado antes de virar um comando.
+- **INV-13:** aplicar um evento não pede memória, enquanto o espaço reservado durar. Fazer um comando também não: só uma recusa monta o texto dela.
 
 ## Testes
 
-Em `Games/MuOnline/Tests/WorldViewTest.cpp` (`muonline_tests`), só com eventos (os do `WorldEvents.hpp`, que os testes da ferramenta do mapa também usam), sem rede: a entrada e a saída da visão, o andar, a correção, os stats, o inventário, o terreno, o id desconhecido e a fila de eventos, com a época de cada um. Em `MapAttributesTest.cpp`, cada bit, as duas regras nos valores da tabela do plano da fatia 8 e nos 256 valores possíveis, e os valores da tabela em que só o cliente anda; em `MapFoldersTest.cpp`, cada mapa que divide uma pasta e os vizinhos deles; em `DirectionsTest.cpp`, cada direção da tabela, os números que não são uma e quatro caminhos da central, de célula em célula.
+Em `Games/MuOnline/Tests/WorldViewTest.cpp` (`muonline_tests`), só com eventos (os do `WorldEvents.hpp`, que os testes da ferramenta do mapa também usam), sem rede: a entrada e a saída da visão, o andar, a correção, os stats, o inventário, o terreno, o id desconhecido e a fila de eventos, com a época de cada um. Em `MapAttributesTest.cpp`, cada bit, as duas regras nos valores da tabela do plano da fatia 8 e nos 256 valores possíveis, e os valores da tabela em que só o cliente anda; em `MapFoldersTest.cpp`, cada mapa que divide uma pasta e os vizinhos deles; em `DirectionsTest.cpp`, cada direção da tabela, os números que não são uma, quatro caminhos da central, de célula em célula, e o número de cada passo; em `WalkCommandTest.cpp`, o comando de um caminho e cada recusa, com o motivo.
 
 ## Itens provisórios
 

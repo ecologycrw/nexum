@@ -321,7 +321,7 @@ TEST_CASE("[0008-CA-14] the reference recording shows its map, its character and
             now += 1000.0;
             client.TakeEvents(Seconds{now});
             client.AdvanceClock(Seconds{now});
-            client.ApplyEvents(Seconds{now});
+            client.Tick(Seconds{now});
             tool.Frame();
         }
         REQUIRE(done());

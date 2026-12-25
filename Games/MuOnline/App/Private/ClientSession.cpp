@@ -106,9 +106,10 @@ AppStatus ClientSession::End(AppStatus status, Seconds now) {
         return m_failed ? AppStatus::Failure : status;
     }
     m_ended = true;
-    // The messages that came after the last tick get their tick, so the view, and the recording, end with
-    // every message that came (Mu/Recording/Recorder.hpp, Finish).
-    m_parts.client->ApplyEvents(now);
+    // The messages that came after the last tick get their tick, without a command, so the view, and the
+    // recording, end with every message that came (Mu/Recording/Recorder.hpp, Finish).
+    m_parts.client->ApplyEvents();
+    m_parts.client->EndTick(now);
     // Those events may be the ones that a replay finds different from its recording, after the Check of the
     // last frame, so the state is asked again. The server already said why.
     if (m_parts.client->Status(now) == online::OnlineStatus::Failed) {

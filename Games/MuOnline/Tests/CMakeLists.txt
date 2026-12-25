@@ -38,6 +38,7 @@ nexum_add_tests(muonline_tests
         TickReportTextTest.cpp
         TickReportsTest.cpp
         TranslatorTest.cpp
+        WalkCommandTest.cpp
         WalkNumbersTest.cpp
         WorldViewTest.cpp
     DEPS MuOnline nexum_test_log nexum_test_paths Nexum::NetTestServer)

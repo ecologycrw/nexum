@@ -83,7 +83,7 @@ void Replay(const recording::Recording& recorded, Sink& sink) {
         }
         client.TakeEvents(now);
         client.AdvanceClock(now);
-        client.ApplyEvents(now);
+        client.Tick(now);
     }
 
     const auto status = server.Status();

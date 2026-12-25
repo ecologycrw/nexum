@@ -4,8 +4,9 @@
 // (Mu/Online/ServerAdapter.hpp, ADR 0035): the queue of the events, the view of the world (Mu/World) and the
 // time asked in the world, each in its step of the frame (docs/ARCHITECTURE.md, "O quadro"). Step 2 takes the
 // events of the server, without applying them; step 3 runs the wall clocks of the server; each tick applies
-// the events, in the order they came, before the systems, and tells the server. The client does not know
-// where the events come from, and it never reads a clock: each call brings the monotonic time of the frame.
+// the events, in the order they came, before the systems, gives the server the commands of the player and
+// tells it that the tick ended. The client does not know where the events come from or where the commands go,
+// and it never reads a clock: each call brings the monotonic time of the frame.
 
 #include <cstddef>
 #include <cstdint>
@@ -14,6 +15,7 @@
 
 #include "Mu/Online/ServerAdapter.hpp"
 #include "Mu/World/EventQueue.hpp"
+#include "Mu/World/WalkCommand.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Time/Seconds.hpp"
@@ -46,11 +48,21 @@ public:
     // Step 3 of the frame: the wall clocks of the server.
     void AdvanceClock(nexum::time::Seconds now);
 
-    // The start of each tick, before the systems: applies the events, in the order they came (INV-01), and,
-    // when there were any, tells the server how many and how the view ended up. An event of an epoch older
-    // than the one of the server is dropped and counted instead, and the log says so once in the tick. `now`
-    // is the time of the frame.
-    void ApplyEvents(nexum::time::Seconds now);
+    // Each tick, whole, before the systems: its events and its end. `now` is the time of the frame, here and
+    // in the parts of the tick below.
+    void Tick(nexum::time::Seconds now);
+
+    // The start of the tick: applies the events, in the order they came (INV-01). An event of an epoch older
+    // than the one of the server is dropped and counted instead, and the log says so once in the tick.
+    void ApplyEvents();
+
+    // Then the commands: gives the server an order to walk, and says whether it left
+    // (ServerAdapter::Walk). Today, the game orders none.
+    [[nodiscard]] bool Walk(const world::WalkCommand& command, nexum::time::Seconds now);
+
+    // The end of the tick: when it had events or commands, tells the server how many and how the view ended
+    // up. Without it, the last events are neither recorded nor checked by a replay.
+    void EndTick(nexum::time::Seconds now);
 
     [[nodiscard]] OnlineStatus Status(nexum::time::Seconds now) const noexcept;
 
@@ -71,6 +83,8 @@ private:
     std::optional<nexum::time::Seconds> m_stay;
     std::optional<nexum::time::Seconds> m_enteredWorld;
     std::uint64_t m_droppedEvents = 0;
+    // What the tick had so far.
+    TickCounts m_tick;
 };
 
 } // namespace mu::online

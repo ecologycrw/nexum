@@ -12,6 +12,7 @@
 #include "Mu/MapTool/MapTools.hpp"
 #include "Mu/Online/ServerAdapter.hpp"
 #include "Mu/Session/SessionEpoch.hpp"
+#include "Mu/World/WalkCommand.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Jobs/JobSystem.hpp"
 #include "Nexum/Platform/Wait.hpp"
@@ -48,7 +49,9 @@ public:
     void Start(Seconds /*now*/) override {}
     void TakeEvents(Seconds /*now*/, world::EventQueue& /*events*/) override {}
     void AdvanceClock(Seconds /*now*/) override {}
-    void EventsApplied(const world::WorldView& /*view*/, std::size_t /*count*/, Seconds /*now*/) override {}
+    [[nodiscard]] bool Walk(const world::WalkCommand& /*command*/, Seconds /*now*/) override { return false; }
+    void TickEnded(const world::WorldView& /*view*/, const online::TickCounts& /*counts*/,
+                   Seconds /*now*/) override {}
     [[nodiscard]] session::SessionEpoch CurrentEpoch() const noexcept override { return {}; }
     [[nodiscard]] online::ServerStatus Status() const noexcept override {
         return {.state = online::ServerState::InWorld, .reason = {}};
