@@ -217,6 +217,16 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa (nada quebra; a lista só está incompleta)
 - Status: aberta
 
+### P-0068: um teste que trava dizer em qual caso parou
+- Origem: o fechamento da fatia 8, em 2026-12-24
+- Tipo: bug (`tests/support/DoctestMain.cpp`, e o caso que trava, quando ele aparecer)
+- Evidência: no primeiro `verify` do fechamento, o `nexum_platform_tests` com os sanitizers ficou parado até o limite de 300 segundos, e o `verify` falhou. No build comum, minutos antes, ele tinha passado em 1,8 segundo.
+  - **Não se repetiu:** o mesmo programa, no ambiente do `scripts/dev.py`, passou 31 vezes seguidas, de 2,6 a 4,1 segundos nas 6 primeiras. O código do `Engine/Platform` não mudou na fatia 8. O computador estava com 1,9 GB de memória livre logo depois da falha. A causa não foi achada.
+  - **Por que não dá para saber mais:** a saída gravada acaba no meio de uma linha, no `FileBytesTest.cpp`. Um programa de teste guarda o texto e só o entrega em blocos, então o que faltava se perdeu quando o CTest o parou, e o caso preso pode ser qualquer um depois daquele.
+  - **A proposta:** o `main` comum dos testes entregar o texto a cada caso, com o nome do caso antes de ele começar, como o `FuzzSeedMain.cpp` já faz com o nome de cada semente. Se o teste travar de novo, a saída diz qual caso é, e a causa pode ser procurada.
+- Prioridade sugerida: média (aconteceu uma vez, e cada vez custa um `verify` inteiro)
+- Status: aberta
+
 ## Processadas
 
 ### P-0054: as proporções da arrumação padrão escolhidas pela ferramenta, e não pela casca
