@@ -76,6 +76,10 @@ FoundationApp::FoundationApp(FoundationParts parts, ClientSession session, nexum
     m_session.Start(m_clock.Elapsed());
 }
 
+FoundationApp::~FoundationApp() {
+    m_parts.screen.WriteRunSummary();
+}
+
 AppStatus FoundationApp::Iterate() {
     const nexum::time::Seconds frameTime = m_clock.Lap();
     const nexum::time::Seconds now = m_clock.Elapsed();

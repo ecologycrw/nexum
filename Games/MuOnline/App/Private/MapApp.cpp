@@ -61,6 +61,7 @@ MapApp::MapApp(ToolWindow window, std::unique_ptr<nexum::assets::Vfs> vfs, Clien
 
 MapApp::~MapApp() {
     if (m_tools) {
+        m_reports.WriteRunSummary();
         m_window.KeepArrangement(m_tools->Shell());
     }
 }

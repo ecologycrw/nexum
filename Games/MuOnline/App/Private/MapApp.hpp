@@ -66,8 +66,10 @@ public:
     MapApp& operator=(const MapApp&) = delete;
     MapApp(MapApp&&) = delete;
     MapApp& operator=(MapApp&&) = delete;
-    // After the last frame, the window keeps the arrangement of the tools, outside the frames (INV-06); a
-    // writing that fails only writes a warning, and the exit code stays.
+    // After the last frame, however the program ended, the log gets the summary of the times of all the
+    // frames (TickReports::WriteRunSummary), also of those that came after the end of the session, and the
+    // window keeps the arrangement of the tools, outside the frames (INV-06); a writing that fails only
+    // writes a warning, and the exit code stays.
     ~MapApp() override;
 
     // A frame at the time of the clock of the program, drawn into the window.

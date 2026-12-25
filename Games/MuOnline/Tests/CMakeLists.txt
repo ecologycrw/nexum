@@ -34,6 +34,7 @@ nexum_add_tests(muonline_tests
         SessionTest.cpp
         StateDigestTest.cpp
         TickReportTextTest.cpp
+        TickReportsTest.cpp
         TranslatorTest.cpp
         WorldViewTest.cpp
     DEPS MuOnline nexum_test_log nexum_test_paths Nexum::NetTestServer)
@@ -71,6 +72,10 @@ if(NEXUM_AUTHORING)
     # CA-15 and CA-11 of slice 8: the map tool whole, without a session and with one, live, recorded and replayed, and
     # its arrangement beside that of the viewer; and CA-17: its proof scene and the capture of it.
     target_sources(muonline_tests PRIVATE MapCaptureTest.cpp MapSessionTest.cpp MapToolsTest.cpp ${map_app_sources})
+    # CA-05 of slice 9: the summary of the times of the frames at the end of the other two windows of MuClient, the
+    # foundation screen and the model viewer; the one of the map tool is in MapSessionTest.cpp.
+    target_sources(muonline_tests PRIVATE WindowRunSummaryTest.cpp "${tool_window_folder}/FoundationApp.cpp"
+        "${tool_window_folder}/ViewerApp.cpp")
     target_compile_definitions(muonline_tests PRIVATE NEXUM_AUTHORING_ENABLED=1)
     target_sources(muonline_tests PRIVATE FigureOpeningTest.cpp ModelListTest.cpp ModelViewerTest.cpp
         ViewerCameraTest.cpp ViewerCaptureTest.cpp ViewerCharacterTest.cpp ViewerCharactersFileTest.cpp

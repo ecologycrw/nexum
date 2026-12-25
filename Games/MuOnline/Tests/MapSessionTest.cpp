@@ -260,6 +260,17 @@ struct ToolOfTest {
         return lines;
     }
 
+    // The lines of the summary of the times of all the frames in the log.
+    [[nodiscard]] Lines RunSummaries() const {
+        Lines lines;
+        for (const auto& entry : sink.Entries()) {
+            if (entry.category == "time" && entry.message.starts_with("the whole run: ")) {
+                lines.push_back(entry.message);
+            }
+        }
+        return lines;
+    }
+
     // Whether a text is in a line of the log, such as the password, which never is.
     [[nodiscard]] bool LogMentions(std::string_view text) const {
         return std::ranges::any_of(sink.Entries(), [text](const auto& entry) {
@@ -536,6 +547,86 @@ TEST_CASE("[0008-CA-15] the map tool writes the ticks and the times of the frame
         CHECK(report.starts_with("25.0 ticks per second, 0.00 ticks dropped, "));
         CHECK(Shows(report, " frames, mean frame 40.0 ms, worst 1% 40.0 ms, longest frame 40.0 ms, "));
     }
+}
+
+TEST_CASE("[0009-CA-05] the map tool that stays open after its session writes the summary of all its frames "
+          "once, when it closes") {
+    ToolOfTest tool("run_summary");
+    ServerInMemory& server = tool.OpenWithServer();
+    EnterWorld(server, 0);
+    // 130 frames of 40 ms, one tick each, and one of 250 ms, whose 50 ms above 5 ticks are dropped: a report
+    // after 5 seconds, and a piece without one. The session falls in the first report.
+    const MapApp::FrameDrawing nothing = DrawsNothing();
+    for (int frame = 1; frame <= 130; ++frame) {
+        if (frame == 100) {
+            server.state = ServerState::Failed;
+        }
+        REQUIRE(tool.app->Frame(Seconds{0.04 * frame}, Seconds{0.04}, nothing) == AppStatus::Continue);
+    }
+    REQUIRE(tool.app->Frame(Seconds{5.45}, Seconds{0.25}, nothing) == AppStatus::Continue);
+    CHECK(tool.LogHas(kStaysOpen));
+    CHECK(tool.Close() == AppStatus::Failure);
+    // The end of the session and the answer to the close write nothing: the program is still there.
+    CHECK(tool.RunSummaries().empty());
+    tool.app.reset();
+    CHECK(tool.RunSummaries() ==
+          Lines{"the whole run: 131 frames, mean frame 41.6 ms, worst 1% of the reports from 40.0 to "
+                "250.0 ms, longest frame 250.0 ms, 1.25 ticks dropped"});
+}
+
+TEST_CASE("[0009-CA-05] the map tool writes the summary of its frames once, however it ends") {
+    ToolOfTest tool("run_summary_ends");
+    AppStatus expected = AppStatus::Success;
+    AppStatus ended = AppStatus::Continue;
+    std::string frames = "3 frames, ";
+    const auto close = [&tool](EventKind kind) {
+        platform::Event event;
+        event.window = tool.app->Window().PlatformWindow().Id();
+        event.kind = kind;
+        event.key = platform::Key::Escape;
+        return tool.app->OnEvent(event);
+    };
+    SUBCASE("with Esc, without a session") {
+        tool.Open({});
+        tool.Frames(3);
+        ended = close(EventKind::KeyPressed);
+    }
+    SUBCASE("with the button of the window") {
+        static_cast<void>(tool.OpenWithServer());
+        tool.Frames(3);
+        ended = close(EventKind::WindowCloseRequested);
+    }
+    SUBCASE("by the system, before the first frame") {
+        static_cast<void>(tool.OpenWithServer());
+        frames = "no frames";
+        ended = close(EventKind::QuitRequested);
+    }
+    SUBCASE("by --frames") {
+        tool.options.frameLimit = 3;
+        static_cast<void>(tool.OpenWithServer());
+        ended = tool.FramesUntilTheEnd();
+    }
+    SUBCASE("by a session that falls") {
+        tool.options.frameLimit = kManyFrames;
+        ServerInMemory& server = tool.OpenWithServer();
+        tool.Frames(2);
+        server.state = ServerState::Failed;
+        expected = AppStatus::Failure;
+        ended = tool.FramesUntilTheEnd();
+    }
+    SUBCASE("by a replay stopped before its end") {
+        tool.options.replayPath = NEXUM_REFERENCE_RECORDING;
+        tool.options.frameLimit = 3;
+        tool.OpenAsMuClient(nullptr);
+        expected = AppStatus::Failure;
+        ended = tool.FramesUntilTheEnd();
+    }
+    CHECK(ended == expected);
+    CHECK(tool.RunSummaries().empty());
+    tool.app.reset();
+    const Lines summaries = tool.RunSummaries();
+    REQUIRE(summaries.size() == 1);
+    CHECK_MESSAGE(summaries.front().starts_with("the whole run: " + frames), summaries.front());
 }
 
 TEST_CASE("[0008-CA-15] closing the map tool ends the session that runs, with its summary and success") {

@@ -5,10 +5,12 @@
 #include <string>
 #include <string_view>
 
+#include "Mu/Foundation/RunTotals.hpp"
 #include "Mu/Foundation/TickReportText.hpp"
 #include "Nexum/Time/Seconds.hpp"
 #include "Nexum/Time/TickDiagnostics.hpp"
 
+using mu::foundation::RunTotals;
 using mu::foundation::TickReportText;
 using nexum::time::Seconds;
 using nexum::time::TickReport;
@@ -80,4 +82,35 @@ TEST_CASE("the largest numbers still fit in the line, whole") {
                            "worst 1% 1000000000000.0 ms, longest frame 1000000000000.0 ms, "));
     CHECK(line.ends_with(": 18446744073709551615/18446744073709551615/18446744073709551615/"
                          "18446744073709551615/18446744073709551615"));
+}
+
+TEST_CASE("[0009-CA-05] the summary of the whole run is one line, with each number rounded") {
+    TickReportText text;
+    const RunTotals totals{.frames = 107432,
+                           .wallTime = Seconds{107432 * 0.01666},
+                           .lowestWorstOnePercent = Seconds{0.0168},
+                           .highestWorstOnePercent = Seconds{0.0186},
+                           .longestFrame = Seconds{0.12034},
+                           .droppedTicks = 1.25};
+    CHECK(text.Format(totals) ==
+          "the whole run: 107432 frames, mean frame 16.7 ms, worst 1% of the reports from 16.8 to 18.6 ms, "
+          "longest frame 120.3 ms, 1.25 ticks dropped");
+}
+
+TEST_CASE("[0009-CA-05] the summary of a run without frames says so, and gives no times") {
+    TickReportText text;
+    CHECK(text.Format(RunTotals{}) == "the whole run: no frames");
+}
+
+TEST_CASE("[0009-CA-05] the largest numbers of a run still fit in its line, whole") {
+    TickReportText text;
+    const RunTotals totals{.frames = std::numeric_limits<std::uint64_t>::max(),
+                           .wallTime = Seconds{std::numeric_limits<double>::infinity()},
+                           .lowestWorstOnePercent = Seconds{1.0e30},
+                           .highestWorstOnePercent = Seconds{1.0e30},
+                           .longestFrame = Seconds{1.0e30},
+                           .droppedTicks = 1.0e30};
+    CHECK(text.Format(totals) == "the whole run: 18446744073709551615 frames, mean frame 1000000000000.0 ms, "
+                                 "worst 1% of the reports from 1000000000000.0 to 1000000000000.0 ms, "
+                                 "longest frame 1000000000000.0 ms, 1000000000000.00 ticks dropped");
 }

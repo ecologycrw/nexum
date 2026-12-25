@@ -2,6 +2,7 @@
 
 #include <cstdint>
 
+#include "Mu/Foundation/RunTotals.hpp"
 #include "Mu/Foundation/TickReportText.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Debug/Profiler.hpp"
@@ -13,8 +14,9 @@
 
 namespace mu::foundation {
 
-// The reports of the tick loop in the log, every kPeriod, with the times of the frames: what the foundation
-// screen, the model viewer and the map tool share. A report never asks for memory (INV-13).
+// The reports of the tick loop in the log, every kPeriod, with the times of the frames, and the summary of
+// the whole run at its end: what the foundation screen, the model viewer and the map tool share. Neither a
+// report nor the summary asks for memory (INV-13).
 class TickReports {
 public:
     // The wall time between two reports.
@@ -26,6 +28,12 @@ public:
     // Writes the report of what came since the last one, when its time comes; `now` is the monotonic time of
     // the frame. It goes with the other wall timers of the frame (docs/ARCHITECTURE.md, "O quadro").
     void WriteWhenDue(nexum::time::Seconds now) noexcept;
+
+    // Writes the summary of the whole run, once, after its last frame: every report, and what came since the
+    // last one, which is shorter than kPeriod, has no line of its own and counts as one more report. A run
+    // shorter than kPeriod is only that piece, and one without frames says so. After the first call, it does
+    // nothing.
+    void WriteRunSummary() noexcept;
 
     // Runs the ticks that the clock gave to the frame, one call of `tick` for each, and records their times
     // and the one of the frame, `frameTime`.
@@ -41,11 +49,16 @@ public:
     }
 
 private:
+    // What came since the last report, which also goes to the totals of the run.
+    [[nodiscard]] nexum::time::TickReport TakeReport() noexcept;
+
     nexum::debug::Logger* m_log;
     nexum::time::WallTimer m_timer;
     nexum::time::TickDiagnostics m_diagnostics;
     // Measures how long each tick takes, for the histogram of the reports.
     nexum::time::MonotonicClock m_stopwatch;
+    RunTotals m_run;
+    bool m_summaryWritten = false;
     TickReportText m_text;
 };
 

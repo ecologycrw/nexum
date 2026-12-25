@@ -71,6 +71,9 @@ public:
     [[nodiscard]] nexum::core::Result<void> Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime,
                                                   nexum::render::TargetSize target);
 
+    // Writes to the log the summary of the times of all the frames, once, after the last one.
+    void WriteRunSummary() noexcept { m_reports.WriteRunSummary(); }
+
     // What the last frame draws, for WindowTarget::Present or OffscreenTarget::Draw.
     [[nodiscard]] const nexum::render::DrawList& Drawing() const noexcept { return m_drawing; }
 

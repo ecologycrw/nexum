@@ -47,12 +47,19 @@ public:
 
     FoundationApp(FoundationParts parts, ClientSession session, nexum::debug::Logger& log,
                   std::optional<std::uint32_t> frameLimit);
+    FoundationApp(const FoundationApp&) = delete;
+    FoundationApp& operator=(const FoundationApp&) = delete;
+    FoundationApp(FoundationApp&&) = delete;
+    FoundationApp& operator=(FoundationApp&&) = delete;
+    // After the last frame, however the client ended, the log gets the summary of the times of all the frames
+    // (FoundationScreen::WriteRunSummary).
+    ~FoundationApp() override;
 
     [[nodiscard]] nexum::platform::AppStatus Iterate() override;
     [[nodiscard]] nexum::platform::AppStatus OnEvent(const nexum::platform::Event& event) override;
 
 private:
-    // Ends the client with this status, and the session with it, whose summary is the last line of the log
+    // Ends the client with this status, and the session with it, whose summary goes to the log
     // (ClientSession::End).
     [[nodiscard]] nexum::platform::AppStatus End(nexum::platform::AppStatus status);
     // Waits until the next tick is due, after a frame the window did not show; `frameStart` is the monotonic

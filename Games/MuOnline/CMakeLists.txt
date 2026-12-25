@@ -13,6 +13,7 @@ nexum_add_library(MuOnline
         Private/Foundation/FoundationScene.cpp
         Private/Foundation/FoundationScreen.cpp
         Private/Foundation/ProofScene.cpp
+        Private/Foundation/RunTotals.cpp
         Private/Foundation/TickReportText.cpp
         Private/Foundation/TickReports.cpp
         Private/ModuleIdentity.cpp
