@@ -187,6 +187,31 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aberta
 - Revista na retrospectiva da fatia 8 (2026-12-24), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para o `/planejar` da fatia do M3 que criar o próximo formato do cache, antes de ele copiar o cabeçalho mais uma vez, junto com a P-0064.
 
+### P-0073: trocar a cópia da spec de referência pela versão da central de 2026-12-24
+- Origem: o hook do início da sessão, em 2026-12-25, na fatia 9 antes da T01 ("a spec de referencia mudou na central")
+- Tipo: doc (a cópia em `docs/referencia/` é uma trava)
+- Evidência: a central corrigiu 6 linhas da spec, com as respostas de 2026-12-24 sobre os atributos do terreno. A conta vem da comparação inteira que a sessão que coordena fez (P-0074), e as 6 linhas foram conferidas uma a uma com as ferramentas de leitura. As duas versões têm 3.232 linhas:
+  - **I.3.2, a tabela das flags (linhas 321 a 323):** o `TW_CAMERA_UP` afasta a câmera cerca de 2 células, em vez de subi-la, e ninguém o liga; o `TW_NOATTACKZONE` é uma barreira de projétil nas muralhas do cerco e nunca é ligado; e o `TW_ATT1` a `TW_ATT7` não têm uso no jogo;
+  - **I.3.2, a contagem dos arquivos (linha 326):** 47 de 59 com 2 bytes por célula, no lugar de 51 de 61. É a medição nova que a fatia 8 pediu e já usa;
+  - **Parte VIII, a tabela das lacunas (linhas 2957 e 2968):** a pergunta sobre essas flags e a do `ChangeTerrainAttributes` no S6 original estão respondidas; do `TW_ACTION`, só uma parte é conhecida.
+
+  **Nada disso muda o andar:** as seções dele (I.13.8, IV.15.1 e IV.15.2) são iguais nas duas versões. As flags que mudaram não vêm do arquivo do mapa, e a busca usa a regra do servidor, em que só os valores 0 e 1 deixam passar. Nenhuma decisão da Parte II está entre as 6 linhas.
+  - **A proposta:** trocar a cópia inteira no `/consolidar` que vem depois da fatia 9, antes do M3, com o hash, a data e a linha nova no [README da referência](referencia/README.md). O front matter da central ainda diz `atualizado: 2026-12-09`: antes da troca, o dono confirma na central que a versão está num commit, que o README registra.
+- Prioridade sugerida: baixa (até a troca, o hook repete o aviso em cada sessão, e a fatia 9 segue sem ela)
+- Status: aberta
+
+### P-0074: a guarda da central ver também o acesso pelo terminal com o caminho numa variável
+- Origem: a sessão que coordena a fatia 9, em 2026-12-25, ao conferir o aviso da P-0073
+- Tipo: trava (`.claude/hooks/guard-central.ps1`, com os casos em `tests/hooks/guard-central.tests.ps1`)
+- Evidência: todo acesso à central pelo terminal é proibido ([ADR 0027](adr/0027-central-de-conhecimento-e-sala-limpa.md)), e um passou. A sessão comparou a cópia da spec de referência com a da central por um comando do PowerShell (`git diff --no-index`), com o caminho lido do `.claude/central.local.json` para uma variável. O mesmo acesso, com o caminho escrito no comando, foi bloqueado logo depois. Foi só leitura, e só da pasta `docs/specs/` da central; o acesso não foi repetido para testar.
+  - **A causa, pela leitura do código:** para o terminal, a guarda só procura o nome da pasta da central no texto do comando, e as buscas recursivas a partir de uma pasta acima dela. Um caminho que o próprio comando lê de um arquivo não aparece no texto. Nenhum caso dos testes cobre isso.
+  - **O risco:** do mesmo jeito, um comando chegaria à pasta do código do MuMain (INV-16), que a guarda existe para fechar.
+  - **A proposta:** recusar também o comando de terminal que lê o `.claude/central.local.json`, com o mesmo aviso de hoje, que manda usar o Read, o Grep ou o `/consultar-central`. As skills já leem esse arquivo com o Read, e nenhum uso do guia do dev o lê pelo terminal.
+  - **O cuidado:** uma mensagem de commit ou uma busca que só cite o nome do arquivo continua passando, como na guarda da [P-0072](PROPOSALS.md), e os testes têm esses casos.
+  - **O limite:** um roteiro gravado num arquivo, que leia o caminho por conta própria, continua fora da vista do hook. A regra escrita vale também para ele.
+- Prioridade sugerida: média (a regra já proíbe, e o bloqueio só falha para quem lê o caminho de um arquivo; cabe junto com a próxima mudança em `.claude/hooks/`)
+- Status: aberta
+
 ## Processadas
 
 ### P-0072: rodar um alvo ou um teste só pelo `scripts/dev.py`, e o jeito errado bloqueado
