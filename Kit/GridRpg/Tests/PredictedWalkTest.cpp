@@ -131,6 +131,9 @@ TEST_CASE("[0009-CA-10] they walk back to an end that they already passed") {
     // The step that began goes to its end, and then they turn.
     CheckTicks(walk, {"10,26>10,27 6/7", "10,27>10,26 2/7", "10,27>10,26 5/7", "10,26>10,25 1/7",
                       "10,26>10,25 4/7", "10,25", "10,25"});
+    // The server goes the whole way to that end, from the answer on: it is on the last step in the tick 10.
+    CHECK_FALSE(walk.IsSettled());
+    CheckTicks(walk, {"10,25", "10,25", "10,25"});
     CHECK(walk.IsSettled());
 }
 
@@ -353,15 +356,16 @@ TEST_CASE("[0009-CA-10] each request waits from the tick in which it was asked")
 TEST_CASE("[0009-CA-10] the next piece of a way waits for the end of the last one and for its answer") {
     // A way of two pieces, (10, 20) to (10, 22) and on to (11, 24), asked for as a game does: in each tick,
     // the answer, the next piece if it may go, and the step. The first piece goes in the first tick and ends
-    // in the fifth one.
+    // in the fifth one. The server walks it from the answer on, and it is on the last step three ticks later.
     struct Order {
         int answeredAt;
         int nextAskedAt;
     };
     for (const Order order :
-         {Order{.answeredAt = 2, .nextAskedAt = 6}, Order{.answeredAt = 5, .nextAskedAt = 6},
-          Order{.answeredAt = 6, .nextAskedAt = 6}, Order{.answeredAt = 7, .nextAskedAt = 7},
-          Order{.answeredAt = 12, .nextAskedAt = 12}}) {
+         {Order{.answeredAt = 2, .nextAskedAt = 6}, Order{.answeredAt = 3, .nextAskedAt = 6},
+          Order{.answeredAt = 4, .nextAskedAt = 7}, Order{.answeredAt = 5, .nextAskedAt = 8},
+          Order{.answeredAt = 6, .nextAskedAt = 9}, Order{.answeredAt = 7, .nextAskedAt = 10},
+          Order{.answeredAt = 12, .nextAskedAt = 15}}) {
         CAPTURE(order.answeredAt);
         PredictedWalk walk = StandingOnStart();
         int askedAt = 0;
@@ -385,11 +389,11 @@ TEST_CASE("[0009-CA-10] the next piece of a way waits for the end of the last on
 TEST_CASE("[0009-CA-10] a piece answered before its end goes on as if the way were one") {
     PredictedWalk walk = StandingOnStart();
     AskSteps(walk, {kNorth, kNorth});
-    CheckTicks(walk, {"10,20>10,21 3/7", "10,20>10,21 6/7", "10,21>10,22 2/7"});
+    CheckTicks(walk, {"10,20>10,21 3/7", "10,20>10,21 6/7"});
     CHECK(walk.Answer({.from = kStart, .to = {.x = 10, .y = 22}}) == AnswerOutcome::Confirmed);
     // Answered, but not at the end yet.
     CHECK_FALSE(walk.IsSettled());
-    CheckTicks(walk, {"10,21>10,22 5/7"});
+    CheckTicks(walk, {"10,21>10,22 2/7", "10,21>10,22 5/7"});
     CHECK_FALSE(walk.IsSettled());
     CheckTicks(walk, {"10,22"});
     CHECK(walk.IsSettled());
@@ -398,7 +402,7 @@ TEST_CASE("[0009-CA-10] a piece answered before its end goes on as if the way we
                       "10,23>11,24 9/10", "11,24"});
 }
 
-TEST_CASE("[0009-CA-10] a piece answered after its end lets them stand until then") {
+TEST_CASE("[0009-CA-10] a piece answered after its end lets them stand until the server gets there too") {
     PredictedWalk walk = StandingOnStart();
     AskSteps(walk, {kNorth, kNorth});
     CheckTicks(walk, {"10,20>10,21 3/7", "10,20>10,21 6/7", "10,21>10,22 2/7", "10,21>10,22 5/7", "10,22"});
@@ -407,10 +411,113 @@ TEST_CASE("[0009-CA-10] a piece answered after its end lets them stand until the
     CheckTicks(walk, {"10,22", "10,22"});
     CHECK_FALSE(walk.IsSettled());
     CHECK(walk.Answer({.from = kStart, .to = {.x = 10, .y = 22}}) == AnswerOutcome::Confirmed);
+    // The server only begins now, and it is on the last step after three ticks.
+    CHECK_FALSE(walk.IsSettled());
+    CheckTicks(walk, {"10,22", "10,22"});
+    CHECK_FALSE(walk.IsSettled());
+    CheckTicks(walk, {"10,22"});
     CHECK(walk.IsSettled());
     AskSteps(walk, {kNorth, kNorthEast});
     CheckTicks(walk, {"10,22>10,23 3/7", "10,22>10,23 6/7", "10,23>11,24 2/10", "10,23>11,24 5/10",
                       "10,23>11,24 8/10", "11,24"});
+}
+
+TEST_CASE("[0009-CA-10] the server is behind while they stand and it may have them on another cell") {
+    PredictedWalk walk = StandingOnStart();
+    CHECK_FALSE(walk.IsServerBehind());
+    AskSteps(walk, {kNorth, kNorthEast, kNorth});
+    // On the way, a new target does not wait, with an answer or without it. The walk is 24 long and ends in
+    // the tick 8, and the server is on its last step after 17 of it, which are 6 ticks.
+    CHECK_FALSE(walk.IsServerBehind());
+    CHECK(PlaceAfter(walk, 5) == "10,21>11,22 8/10");
+    CHECK(walk.Answer({.from = kStart, .to = {.x = 11, .y = 23}}) == AnswerOutcome::Confirmed);
+    CHECK_FALSE(walk.IsServerBehind());
+    CHECK(PlaceAfter(walk, 3) == "11,23");
+    // At the end, with three of the six ticks gone.
+    for (int tick = 4; tick <= 6; ++tick) {
+        CAPTURE(tick);
+        CHECK(walk.IsServerBehind());
+        CHECK_FALSE(walk.IsSettled());
+        CHECK(PlaceAfter(walk, 1) == "11,23");
+    }
+    CHECK_FALSE(walk.IsServerBehind());
+    CHECK(walk.IsSettled());
+
+    // One step alone is the last one, so the server has them there as soon as it answers.
+    AskSteps(walk, {kNorth});
+    CHECK(PlaceAfter(walk, 8) == "11,24");
+    CHECK_FALSE(walk.IsServerBehind());
+    CHECK_FALSE(walk.IsSettled());
+    CHECK(walk.Answer({.from = {.x = 11, .y = 23}, .to = {.x = 11, .y = 24}}) == AnswerOutcome::Confirmed);
+    CHECK(walk.IsSettled());
+}
+
+TEST_CASE("[0009-CA-10] a late answer with an earlier end counts the way of the server only to that end") {
+    // They are on the end of the eight steps, and the server ends on the fifth one: five steps, of which four
+    // come before the last, 28 of the way, in 10 ticks. They walk back 21, in 7.
+    PredictedWalk walk = StandingOnStart();
+    AskSteps(walk, EightSteps());
+    CHECK(PlaceAfter(walk, 19) == TextOf(kEnd));
+    CHECK(walk.Answer({.from = kStart, .to = kEarlierEnd}) == AnswerOutcome::Shortened);
+    CHECK(PlaceAfter(walk, 7) == TextOf(kEarlierEnd));
+    CHECK(walk.IsServerBehind());
+    CHECK(PlaceAfter(walk, 2) == TextOf(kEarlierEnd));
+    CHECK(walk.IsServerBehind());
+    CHECK(PlaceAfter(walk, 1) == TextOf(kEarlierEnd));
+    CHECK_FALSE(walk.IsServerBehind());
+
+    // An end on the first cell has no step at all.
+    PredictedWalk stopped = StandingOnStart();
+    AskSteps(stopped, {kNorth});
+    CHECK(PlaceAfter(stopped, 3) == "10,21");
+    CHECK(stopped.Answer({.from = kStart, .to = kStart}) == AnswerOutcome::Shortened);
+    CHECK(PlaceAfter(stopped, 3) == TextOf(kStart));
+    CHECK(stopped.IsSettled());
+}
+
+TEST_CASE("[0009-CA-10] the answer to a request that was replaced says nothing of where the server ends") {
+    PredictedWalk walk = StandingOnStart();
+    AskSteps(walk, EightSteps());
+    CHECK(PlaceAfter(walk, 1) == "10,20>10,21 3/7");
+    AskSteps(walk, {kEast});
+    CHECK(PlaceAfter(walk, 6) == "11,21");
+    CHECK(walk.Answer({.from = kStart, .to = kEnd}) == AnswerOutcome::Confirmed);
+    CHECK_FALSE(walk.IsServerBehind());
+    CHECK_FALSE(walk.IsSettled());
+}
+
+TEST_CASE("[0009-CA-10] when the server says where they are, nobody waits for it") {
+    struct Told {
+        std::string_view what;
+        void (*tell)(PredictedWalk& walk);
+    };
+    constexpr GridCell kPieceEnd{.x = 10, .y = 23};
+    for (const Told& one :
+         {Told{.what = "a correction", .tell = [](PredictedWalk& walk) { walk.Place(kStart); }},
+          Told{.what = "a walk that nobody asked for",
+               .tell = [](PredictedWalk& walk) { walk.Obey({.from = kStart, .to = kStart}, {}); }},
+          Told{.what = "the end of the session", .tell = [](PredictedWalk& walk) { walk.Stop(); }}}) {
+        CAPTURE(one.what);
+        PredictedWalk walk = StandingOnStart();
+        AskSteps(walk, {kNorth, kNorth, kNorth});
+        CHECK(PlaceAfter(walk, 10) == "10,23");
+        CHECK(walk.Answer({.from = kStart, .to = kPieceEnd}) == AnswerOutcome::Confirmed);
+        CHECK(walk.IsServerBehind());
+        one.tell(walk);
+        CHECK_FALSE(walk.IsServerBehind());
+        CHECK(walk.IsSettled());
+    }
+
+    // A new request forgets the walk before it too.
+    PredictedWalk walk = StandingOnStart();
+    AskSteps(walk, {kNorth, kNorth, kNorth});
+    CHECK(PlaceAfter(walk, 10) == "10,23");
+    CHECK(walk.Answer({.from = kStart, .to = kPieceEnd}) == AnswerOutcome::Confirmed);
+    AskSteps(walk, {kNorth});
+    CHECK(PlaceAfter(walk, 3) == "10,24");
+    CHECK_FALSE(walk.IsServerBehind());
+    CHECK(walk.Answer({.from = kPieceEnd, .to = {.x = 10, .y = 24}}) == AnswerOutcome::Confirmed);
+    CHECK(walk.IsSettled());
 }
 
 TEST_CASE("[0009-CA-10] of two requests that fit an answer, it is the one of the first") {
@@ -509,7 +616,8 @@ TEST_CASE("[0009-CA-10] a request that cannot be asked says why and changes noth
         CheckTicks(walk, {"10,20>10,21 6/7", "10,21>10,22 2/7"});
         // The request before it still waits, and it is the only one.
         CHECK(walk.Answer({.from = kStart, .to = {.x = 10, .y = 22}}) == AnswerOutcome::Confirmed);
-        CheckTicks(walk, {"10,21>10,22 5/7", "10,22"});
+        // Its end, and the tick in which the server is on its last step too.
+        CheckTicks(walk, {"10,21>10,22 5/7", "10,22", "10,22"});
         CHECK(walk.IsSettled());
     }
 }

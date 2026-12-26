@@ -214,7 +214,11 @@ TEST_CASE("[0009-CA-15] the character with an order goes to the cell of the orde
     CHECK(goal() == kFar);
     world.Tick({world::ObjectStartedWalking{
         .id = kHero, .source = {100, 100}, .target = {100, 113}, .rotation = 1}});
-    world.Ticks(70);
+    // The server is on the last of the 13 steps 100 ticks after its answer, and the rest goes then.
+    world.Ticks(99);
+    CHECK(PlaceOf(places, kHero).cell == GridCell{.x = 100, .y = 113});
+    CHECK(goal() == kFar);
+    world.Ticks(71);
     // There, before the server answers the last request, whose order still lasts.
     CHECK(PlaceOf(places, kHero).cell == kFar);
     CHECK(world.client.WalkOfHero()->Target() == kFar);
@@ -223,6 +227,8 @@ TEST_CASE("[0009-CA-15] the character with an order goes to the cell of the orde
     // To a wall, the cell of the order is one where the character never is, and the order ends beside it.
     world.Tick({world::ObjectStartedWalking{
         .id = kHero, .source = {100, 113}, .target = {100, 120}, .rotation = 1}});
+    // The answer was late, so the server is on the last of the 7 steps only 50 ticks after it.
+    world.Ticks(50);
     constexpr GridCell kWall{.x = 110, .y = 120};
     REQUIRE(world.client.OrderWalk(kWall) == OrderOutcome::Taken);
     world.Tick();

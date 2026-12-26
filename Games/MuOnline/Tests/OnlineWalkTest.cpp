@@ -259,17 +259,24 @@ TEST_CASE(
     CHECK(world.run.client.View().HeroState().position == mu::world::Cell{.x = 145, .y = 123});
 }
 
-TEST_CASE("[0009-CA-10] the next request waits for the answer of the last one, and goes in the tick that "
-          "brings it") {
+TEST_CASE("[0009-CA-10] the next request waits for the answer of the last one, and then for the server, who "
+          "only began to walk with it") {
     InTheWorld world;
     WalkFar(world, 119);
     CHECK(world.Cell() == kFirstEnd);
     CHECK(world.HasOrder());
+    // From the answer, in the tick 120, to the start of the last of the 13 steps, there are 100 ticks.
     world.Tick(FirstAnswer());
+    world.TicksUntil(219);
+    CHECK(world.Requests() == std::vector<Bytes>{FirstRequest()});
+    CHECK(world.Cell() == kFirstEnd);
+    CHECK(world.Stands());
+    CHECK(world.HasOrder());
+    world.Tick();
     CHECK(world.Requests() == std::vector<Bytes>{FirstRequest(), SecondRequest()});
     // The hero stood for some ticks, so the walk starts again from nothing.
     CHECK(world.Cell() == GridCell{.x = 100, .y = 114});
-    world.CheckWalk(Column(100, 113, 120), 200, -119);
+    world.CheckWalk(Column(100, 113, 120), 300, -219);
     CHECK(world.Cell() == kFarTarget);
 }
 

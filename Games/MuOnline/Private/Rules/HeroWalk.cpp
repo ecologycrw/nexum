@@ -23,7 +23,8 @@ void HeroWalk::GoTo(GridCell target) noexcept {
 }
 
 std::span<const GridCell> HeroWalk::NextRequest(WalkGround* ground) noexcept {
-    const bool mayGo = m_hasAsked ? m_prediction.IsSettled() : m_prediction.MayAsk();
+    const bool mayGo =
+        m_hasAsked ? m_prediction.IsSettled() : m_prediction.MayAsk() && !m_prediction.IsServerBehind();
     if (!m_target || !mayGo || (CellsToAsk().empty() && !FindPath(ground))) {
         return {};
     }

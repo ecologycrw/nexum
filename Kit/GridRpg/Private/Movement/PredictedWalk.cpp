@@ -27,8 +27,9 @@ namespace {
 } // namespace
 
 PredictedWalk::PredictedWalk(GridCell cell, const StepLengths& lengths, const PredictionLimits& limits)
-    : m_limits(limits), m_walk(cell, lengths, limits.mostPathCells), m_requests(limits.mostWaiting),
-      m_cells(limits.mostWaiting * limits.mostRequestCells), m_confirmed(cell) {
+    : m_limits(limits), m_lengths(lengths), m_walk(cell, lengths, limits.mostPathCells),
+      m_requests(limits.mostWaiting), m_cells(limits.mostWaiting * limits.mostRequestCells),
+      m_confirmed(cell) {
     NEXUM_ASSERT(limits.AreComplete());
 }
 
@@ -45,6 +46,7 @@ AskOutcome PredictedWalk::Ask(std::span<const GridCell> cells) noexcept {
     const std::size_t place = PlaceOf(m_waiting);
     m_requests[place] = {.cellCount = cells.size(), .askedAt = m_tick};
     std::ranges::copy(cells, CellsAt(place).begin());
+    m_serverWay = 0;
     ++m_waiting;
     ++m_counts.asked;
     return AskOutcome::Asked;
@@ -73,7 +75,11 @@ AnswerOutcome PredictedWalk::Answer(const ServerWalk& walk) noexcept {
             continue;
         }
         // Only the last request is the path they are on.
-        const bool isShortened = before + 1 == m_waiting && *end + 1 < cells.size();
+        const bool isLast = before + 1 == m_waiting;
+        if (isLast) {
+            m_serverWay = WayToLastStep(cells.first(*end + 1));
+        }
+        const bool isShortened = isLast && *end + 1 < cells.size();
         if (isShortened) {
             EndAt(cells, *end);
         }
@@ -107,7 +113,7 @@ void PredictedWalk::Place(GridCell cell) noexcept {
 
 void PredictedWalk::Stop() noexcept {
     m_walk.Stop();
-    Drop(m_waiting);
+    DropAll();
 }
 
 TickOutcome PredictedWalk::Advance(std::uint32_t distance) noexcept {
@@ -119,6 +125,7 @@ TickOutcome PredictedWalk::Advance(std::uint32_t distance) noexcept {
         m_walk.Place(m_confirmed);
     }
     m_walk.Advance(distance);
+    m_serverWay -= std::min<std::uint64_t>(m_serverWay, distance);
     ++m_tick;
     return waitedTooLong ? TickOutcome::GaveUp : TickOutcome::Walked;
 }
@@ -132,14 +139,29 @@ void PredictedWalk::Drop(std::size_t count) noexcept {
     m_waiting -= count;
 }
 
+void PredictedWalk::DropAll() noexcept {
+    Drop(m_waiting);
+    m_serverWay = 0;
+}
+
+std::uint64_t PredictedWalk::WayToLastStep(std::span<const GridCell> cells) const noexcept {
+    std::uint64_t way = 0;
+    for (std::size_t index = 1; index + 1 < cells.size(); ++index) {
+        const GridCell from = cells[index - 1];
+        const GridCell to = cells[index];
+        way += m_lengths.Of({.x = to.x - from.x, .y = to.y - from.y});
+    }
+    return way;
+}
+
 void PredictedWalk::GiveUpOnAll() noexcept {
     m_counts.unanswered += static_cast<std::uint32_t>(m_waiting);
-    Drop(m_waiting);
+    DropAll();
 }
 
 void PredictedWalk::Overrule() noexcept {
     m_counts.corrected += static_cast<std::uint32_t>(m_waiting);
-    Drop(m_waiting);
+    DropAll();
 }
 
 void PredictedWalk::EndAt(std::span<GridCell> cells, std::size_t end) noexcept {

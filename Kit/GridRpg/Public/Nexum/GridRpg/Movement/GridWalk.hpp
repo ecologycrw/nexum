@@ -26,6 +26,11 @@ struct StepLengths {
 
     // Whether someone can walk with the lengths: a step of length 0 would take no time.
     [[nodiscard]] constexpr bool AreComplete() const noexcept { return straight > 0 && diagonal > 0; }
+
+    // The length of this step, between two neighbors.
+    [[nodiscard]] constexpr std::uint32_t Of(GridStep step) const noexcept {
+        return step.IsDiagonal() ? diagonal : straight;
+    }
 };
 
 // A place on the way between two neighbors: `walked` of the `length` of the step from `from` to `to`. The

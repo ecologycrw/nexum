@@ -106,9 +106,19 @@ public:
     // Whether another request may be asked now, as for a new target in the middle of a path.
     [[nodiscard]] bool MayAsk() const noexcept { return m_waiting < m_requests.size(); }
 
-    // Whether they stand and every request ended. A longer way that goes in pieces only asks for the next one
-    // then. In the tick after they arrive, it still gets what the last step left.
-    [[nodiscard]] bool IsSettled() const noexcept { return m_waiting == 0 && !m_walk.IsWalking(); }
+    // Whether they stand, but the server may still have them on another cell, because its answer to the last
+    // request came late. It tells about a walk when it begins it, so from the answer on it takes at most the
+    // time of the walk, and it has them on the last cell from the start of the last step on. A request from
+    // here, before that, would start far from where the server has them, and it would put them back there.
+    // Never while they walk: a new target in the middle of a path does not wait.
+    [[nodiscard]] bool IsServerBehind() const noexcept { return !m_walk.IsWalking() && m_serverWay > 0; }
+
+    // Whether they stand, every request ended and the server has them there too. A longer way that goes in
+    // pieces only asks for the next one then. In the tick after they arrive, it still gets what the last step
+    // left.
+    [[nodiscard]] bool IsSettled() const noexcept {
+        return m_waiting == 0 && !m_walk.IsWalking() && !IsServerBehind();
+    }
 
     // Walks the path, which starts from the cell of the walk, and remembers it until its answer. The cells
     // are copied.
@@ -161,6 +171,11 @@ private:
     [[nodiscard]] std::span<GridCell> CellsAt(std::size_t place) noexcept;
     // Forgets the first requests that wait.
     void Drop(std::size_t count) noexcept;
+    // Forgets all of them, and the walk that the server was on: from here on, they are where it has them, or
+    // nobody asks any more.
+    void DropAll() noexcept;
+    // How long the way through these cells is until the start of its last step.
+    [[nodiscard]] std::uint64_t WayToLastStep(std::span<const GridCell> cells) const noexcept;
     // No request that waits will have an answer.
     void GiveUpOnAll() noexcept;
     // The server told another place, so it will not answer the requests that wait.
@@ -169,6 +184,7 @@ private:
     void EndAt(std::span<GridCell> cells, std::size_t end) noexcept;
 
     PredictionLimits m_limits;
+    StepLengths m_lengths;
     GridWalk m_walk;
     // The requests that wait: m_waiting of them, in the order they were asked, from m_first on and around the
     // end. All the room is in use from the start.
@@ -181,6 +197,9 @@ private:
     GridCell m_confirmed;
     // How many ticks went by.
     std::uint64_t m_tick = 0;
+    // How much the server may still have to walk, since its answer to the last request, before the last step
+    // of it. 0 without an answer.
+    std::uint64_t m_serverWay = 0;
     RequestCounts m_counts;
 };
 

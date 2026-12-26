@@ -40,7 +40,9 @@ public:
     // Empty when there is nothing to ask. The cells last until the next call that changes the walk.
     //
     // The first request of an order only waits for room among the ones without an answer. Each other one
-    // waits until the hero stands at the end of the last one and the server answered it. At the end of a
+    // waits until the hero stands at the end of the last one and the server answered it. After an answer that
+    // came late, both also wait, with the hero standing, until the server had the time to get there
+    // (PredictedWalk::IsServerBehind): it corrects whoever starts far from where it has them. At the end of a
     // path, the hero looks for another one, and the order is over when there is none.
     [[nodiscard]] std::span<const nexum::gridrpg::GridCell> NextRequest(WalkGround* ground) noexcept;
 

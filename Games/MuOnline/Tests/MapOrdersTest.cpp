@@ -330,8 +330,12 @@ TEST_CASE("[0009-CA-14] the way of a far click has the part that was not asked f
     CHECK(HasColor(waits, shown.PlaceOf({144.0F, 128.5F}, {141.5F, 128.5F}), kHeroMarkColor));
     CHECK(ArmsAt(waits, shown.PlaceOf(MiddleOfCell(kFar), {141.5F, 128.5F})) == 4);
 
-    // The answer brings the rest.
+    // The answer brings the rest, once the server had the time to be on the last of the 13 steps: 100 ticks.
     shown.walks.Tick({Answer({128, 128}, {141, 128})});
+    shown.walks.Ticks(99);
+    CHECK(shown.walks.server.orders.empty());
+    CHECK(shown.WayNow().size() == 5);
+    shown.walks.Tick();
     CHECK(shown.TakeWalk({.x = 141, .y = 128}) == Directions(4, 3));
 }
 

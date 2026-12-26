@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <deque>
@@ -19,6 +20,7 @@
 
 #include "Mu/Rules/ClickPath.hpp"
 #include "Mu/Rules/HeroWalk.hpp"
+#include "Mu/Rules/WalkNumbers.hpp"
 #include "Nexum/GridRpg/Grid/GridCell.hpp"
 #include "Nexum/GridRpg/Movement/GridWalk.hpp"
 #include "Nexum/GridRpg/Movement/PredictedWalk.hpp"
@@ -104,6 +106,52 @@ constexpr GridCell kFirstEnd{.x = 100, .y = 113};
     REQUIRE(SureRequest(hero, ground).back() == kFirstEnd);
     return hero;
 }
+
+// A server that walks the hero in its own time, by the rules that the real one has for a request (section 8.2
+// of the protocol spec of the knowledge center, and PlayerMovement.cs of OpenMU): each request gets there
+// `delay` ticks after it left, never before the one that left earlier, and the server begins to walk it then.
+// The request may start up to 1.5 cells from where the server has the hero on a walk, and up to 5 from where
+// it has them standing. From farther, the server stops and corrects the hero.
+class ServerWithItsOwnPace {
+public:
+    explicit ServerWithItsOwnPace(GridCell cell)
+        : m_walk(cell, mu::rules::kStepLengths, mu::rules::kPredictionLimits.mostRequestCells) {}
+
+    void Take(Request request, int tick, int delay) {
+        const int before = m_coming.empty() ? 0 : m_coming.back().tick;
+        m_coming.push_back({.tick = std::max(before, tick + delay), .cells = std::move(request)});
+    }
+
+    // What it does in this tick, before the hero: the requests that got there, and its own steps.
+    void RunTick(HeroWalk& hero, WalkGround& ground, int tick) {
+        while (!m_coming.empty() && m_coming.front().tick <= tick) {
+            Answer(hero, ground, m_coming.front().cells);
+            m_coming.pop_front();
+        }
+        m_walk.Advance(mu::rules::kWalkedPerTick);
+    }
+
+    [[nodiscard]] int Corrections() const { return m_corrections; }
+
+private:
+    void Answer(HeroWalk& hero, WalkGround& ground, const Request& request) {
+        const GridCell cell = m_walk.Cell();
+        const double away = std::hypot(request.front().x - cell.x, request.front().y - cell.y);
+        if (away > (m_walk.IsWalking() ? 1.5 : 5.0)) {
+            m_walk.Place(cell);
+            hero.Place(cell);
+            ++m_corrections;
+            return;
+        }
+        m_walk.Place(request.front());
+        REQUIRE(m_walk.Follow(request) == nexum::gridrpg::FollowOutcome::Following);
+        hero.Obey(WholeWalk(request), &ground);
+    }
+
+    nexum::gridrpg::GridWalk m_walk;
+    std::deque<Sent> m_coming;
+    int m_corrections = 0;
+};
 
 // What the server does with a request.
 enum class Fate : std::uint8_t {
@@ -323,21 +371,23 @@ TEST_CASE("[0009-CA-11] an order of 20 steps goes in two requests, of 13 and 7")
     CHECK(hero.CellsToAsk().back() == kFarTarget);
     CHECK(NextRequest(hero, field).empty());
 
-    WalkFor(hero, 109);
-    CHECK(hero.Walk().Cell() == kFirstEnd);
+    WalkFor(hero, 1);
     hero.Obey(WholeWalk(first), &field);
+    WalkFor(hero, 108);
+    CHECK(hero.Walk().Cell() == kFirstEnd);
     const Request second = SureRequest(hero, field);
     CHECK(second.front() == kFirstEnd);
     CHECK(StepsOf(second) == "5555555");
     CHECK(hero.CellsToAsk().empty());
     // The two take the ticks of one walk of 20 steps: 20 × 333.3 ms are 166.7 ticks.
-    WalkFor(hero, 57);
+    WalkFor(hero, 1);
+    hero.Obey(WholeWalk(second), &field);
+    WalkFor(hero, 56);
     CHECK_FALSE(Stands(hero));
     WalkFor(hero, 1);
     CHECK(Stands(hero));
     CHECK(hero.Walk().Cell() == kFarTarget);
 
-    hero.Obey(WholeWalk(second), &field);
     CHECK(NextRequest(hero, field).empty());
     CHECK_FALSE(hero.Target().has_value());
     CHECK(hero.Counts() == RequestCounts{.asked = 2, .confirmed = 2});
@@ -388,15 +438,17 @@ TEST_CASE("[0009-CA-09] the hero walks by the corners in the ticks of the plan")
 
 TEST_CASE("[0009-CA-10] the next request waits for the end of the last one and for its answer") {
     WalkGround field = MakeGround();
-    // The first request goes in the tick 1 and ends in the tick 109.
+    // The first request goes in the tick 1 and ends in the tick 109. The server walks it from the answer on,
+    // and has the hero on its end when the last of the 13 steps begins, which is 100 ticks later.
     struct Order {
         int delay;
         int nextAskedAt;
     };
     for (const Order order :
-         {Order{.delay = 1, .nextAskedAt = 110}, Order{.delay = 108, .nextAskedAt = 110},
-          Order{.delay = 109, .nextAskedAt = 110}, Order{.delay = 110, .nextAskedAt = 111},
-          Order{.delay = 130, .nextAskedAt = 131}}) {
+         {Order{.delay = 1, .nextAskedAt = 110}, Order{.delay = 9, .nextAskedAt = 110},
+          Order{.delay = 10, .nextAskedAt = 111}, Order{.delay = 45, .nextAskedAt = 146},
+          Order{.delay = 108, .nextAskedAt = 209}, Order{.delay = 109, .nextAskedAt = 210},
+          Order{.delay = 110, .nextAskedAt = 211}, Order{.delay = 130, .nextAskedAt = 231}}) {
         CAPTURE(order.delay);
         HeroWalk hero(kStart);
         hero.GoTo(kFarTarget);
@@ -405,6 +457,78 @@ TEST_CASE("[0009-CA-10] the next request waits for the end of the last one and f
         CHECK(sent.at(0).tick == 1);
         CHECK(sent.at(1).tick == order.nextAskedAt);
         CHECK(hero.Walk().Cell() == kFarTarget);
+    }
+}
+
+TEST_CASE("[0009-CA-10] a request that gets late to the server is not followed by one that it corrects") {
+    // The round of the 30 minutes (CA-20), on an open field, for 4 minutes. One in three requests is late, as
+    // when the network stops for a while: 45 ticks are the 1.8 s of the rehearsal in which the real server
+    // corrected the hero, who asked for the next walk with the server still four steps behind.
+    constexpr std::array kRound{GridCell{.x = 152, .y = 132}, GridCell{.x = 152, .y = 128},
+                                GridCell{.x = 176, .y = 128}, GridCell{.x = 176, .y = 140},
+                                GridCell{.x = 186, .y = 150}, GridCell{.x = 186, .y = 128}};
+    WalkGround field = MakeGround();
+    // Within a step, a few steps, the whole of a short walk and more than any walk.
+    for (const int late : {0, 7, 12, 23, 45, 110, 200}) {
+        CAPTURE(late);
+        HeroWalk hero(kRound.back());
+        ServerWithItsOwnPace server(kRound.back());
+        std::size_t next = 0;
+        int requests = 0;
+        for (int tick = 1; tick <= 6'000; ++tick) {
+            server.RunTick(hero, field, tick);
+            // The next order goes as soon as the hero stands on the end of the last one, as a person clicks.
+            if (!hero.Target().has_value() && !hero.Walk().IsWalking()) {
+                hero.GoTo(kRound.at(next));
+                next = (next + 1) % kRound.size();
+            }
+            if (Request request = NextRequest(hero, field); !request.empty()) {
+                ++requests;
+                server.Take(std::move(request), tick, requests % 3 == 0 ? late : 0);
+            }
+            REQUIRE(hero.Advance() == TickOutcome::Walked);
+        }
+        CHECK(server.Corrections() == 0);
+        // The waits are only the ones of the late requests: the hero goes on with the round.
+        CHECK(requests >= 30);
+        CHECK(hero.Counts().corrected == 0);
+        CHECK(hero.Counts().unanswered == 0);
+    }
+}
+
+TEST_CASE("[0009-CA-10] a click only waits when the hero stands and the answer came late") {
+    constexpr GridCell kNear{.x = 100, .y = 105};
+    constexpr GridCell kClicked{.x = 104, .y = 105};
+    WalkGround field = MakeGround();
+    HeroWalk hero(kStart);
+    hero.GoTo(kNear);
+    const Request first = SureRequest(hero, field);
+    SUBCASE("on the way, it goes at once after a late answer") {
+        WalkFor(hero, 30);
+        hero.Obey(WholeWalk(first), &field);
+        hero.GoTo(kClicked);
+        CHECK(SureRequest(hero, field).back() == kClicked);
+    }
+    SUBCASE("standing, it goes at once without an answer, because there may never be one") {
+        WalkFor(hero, 60);
+        REQUIRE(Stands(hero));
+        hero.GoTo(kClicked);
+        CHECK(SureRequest(hero, field).back() == kClicked);
+    }
+    SUBCASE("standing, it waits for the server that began late, and is not lost") {
+        WalkFor(hero, 60);
+        hero.Obey(WholeWalk(first), &field);
+        hero.GoTo(kClicked);
+        // Four of the five steps, which are 33.3 ticks.
+        for (int tick = 0; tick < 34; ++tick) {
+            CAPTURE(tick);
+            CHECK(NextRequest(hero, field).empty());
+            CHECK(hero.Target() == kClicked);
+            WalkFor(hero, 1);
+        }
+        const Request second = SureRequest(hero, field);
+        CHECK(second.front() == kNear);
+        CHECK(second.back() == kClicked);
     }
 }
 
