@@ -1,5 +1,6 @@
 #include "Mu/World/WalkCommand.hpp"
 
+#include <array>
 #include <limits>
 #include <optional>
 #include <string>
@@ -11,6 +12,7 @@ namespace mu::world {
 using nexum::core::MakeError;
 using nexum::core::Result;
 using nexum::gridrpg::GridCell;
+using nexum::gridrpg::GridStep;
 
 namespace {
 
@@ -33,6 +35,11 @@ namespace {
                      ", outside the cells from 0 to 255 of a map");
 }
 
+[[nodiscard]] tl::unexpected<nexum::core::Error> TooManySteps(std::size_t steps) {
+    return MakeError("the walk has " + std::to_string(steps) + " steps, and the most is " +
+                     std::to_string(WalkCommand::kMostSteps));
+}
+
 } // namespace
 
 // Every request of the game passes here, so the text of an error is only built when there is one (INV-13).
@@ -42,8 +49,7 @@ Result<WalkCommand> WalkCommand::Through(std::span<const GridCell> cells) {
     }
     const std::size_t steps = cells.size() - 1;
     if (steps > kMostSteps) {
-        return MakeError("the walk has " + std::to_string(steps) + " steps, and the most is " +
-                         std::to_string(kMostSteps));
+        return TooManySteps(steps);
     }
     const std::optional<Cell> source = CellOf(cells.front());
     if (!source) {
@@ -66,6 +72,25 @@ Result<WalkCommand> WalkCommand::Through(std::span<const GridCell> cells) {
         command.m_directions.at(step) = *direction;
     }
     return command;
+}
+
+// Walks the directions into cells, which Through then checks: the rules of a walk are only there.
+Result<WalkCommand> WalkCommand::Along(Cell source, std::span<const std::uint8_t> directions) {
+    if (directions.size() > kMostSteps) {
+        return TooManySteps(directions.size());
+    }
+    std::array<GridCell, kMostSteps + 1> cells{};
+    cells.front() = {.x = source.x, .y = source.y};
+    for (std::size_t step = 0; step < directions.size(); ++step) {
+        const std::optional<CellStep> way = StepOf(directions[step]);
+        if (!way) {
+            return MakeError("the step " + std::to_string(step + 1) + " of the walk has the direction " +
+                             std::to_string(directions[step]) + ", and the last one is " +
+                             std::to_string(kDirectionSteps.size() - 1));
+        }
+        cells.at(step + 1) = cells.at(step) + GridStep{.x = way->x, .y = way->y};
+    }
+    return Through(std::span(cells).first(directions.size() + 1));
 }
 
 } // namespace mu::world

@@ -44,7 +44,7 @@ public:
     [[nodiscard]] bool TakesOrders() const noexcept override { return true; }
 
     // Sends the request to walk on the single outgoing queue of the session (INV-09). The recorder does not
-    // hear of the command yet: a recording of the version 1 has no commands (TD-0038).
+    // hear of the command yet, so the recording of a session has none (TD-0038).
     [[nodiscard]] bool Walk(const world::WalkCommand& command, nexum::time::Seconds now) override;
 
     // Gives the recorder the mark of a tick with events, with its checkpoint when it is due.

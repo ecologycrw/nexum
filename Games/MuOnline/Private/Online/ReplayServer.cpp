@@ -22,6 +22,7 @@ using recording::Microseconds;
 using recording::Record;
 using recording::RecordingEnd;
 using recording::TickMark;
+using recording::WalkOrdered;
 using recording::WorldMessage;
 
 namespace {
@@ -192,6 +193,11 @@ bool ReplayServer::Play(const TickMark& mark, world::EventQueue& /*events*/) {
         Fail(difference);
     }
     return true;
+}
+
+// The client does not hear of the command yet (TD-0038).
+bool ReplayServer::Play(const WalkOrdered& /*command*/, world::EventQueue& /*events*/) {
+    return false;
 }
 
 // A checkpoint comes only right after a tick, which takes it (TakeCheckpoint), so none starts a group.

@@ -1,9 +1,10 @@
-// Fuzz target of the reading of a .mucap recording and of its replay (cmake/NexumFuzzing.cmake, and CA-09 of
-// slice 2): any bytes give a recording or the reason of the refusal, never a crash. A valid recording is then
-// replayed whole by the online client, with a clock that jumps past the end of the recording at once. The
-// replay hands over at most one group with events in each frame, so it ends, with the end or a difference, in
-// at most as many frames as the recording has records, plus 2; a replay that reached the end checked every
-// message, tick and checkpoint of the recording; and a failed one says why.
+// Fuzz target of the reading of a .mucap recording and of its replay (cmake/NexumFuzzing.cmake, CA-09 of
+// slice 2 and CA-13 of slice 9): any bytes give a recording or the reason of the refusal, never a crash. In a
+// valid recording, each command is a walk that the game can give, and comes with its tick. The recording is
+// then replayed whole by the online client, with a clock that jumps past the end of the recording at once.
+// The replay hands over at most one group with events in each frame, so it ends, with the end or a
+// difference, in at most as many frames as the recording has records, plus 2; a replay that reached the end
+// checked every message, tick and checkpoint of the recording; and a failed one says why.
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -18,6 +19,7 @@
 #include "Mu/Online/ReplayServer.hpp"
 #include "Mu/Online/ServerAdapter.hpp"
 #include "Mu/Recording/Recording.hpp"
+#include "Mu/World/WalkCommand.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Time/Seconds.hpp"
 
@@ -28,6 +30,7 @@ using mu::online::OnlineClient;
 using mu::online::OnlineStatus;
 using mu::online::ReplayServer;
 using mu::online::ServerState;
+using mu::world::WalkCommand;
 using nexum::time::Seconds;
 
 // A log output that keeps nothing: the lines are still built, so building them is fuzzed too.
@@ -64,6 +67,34 @@ struct Extent {
         extent.end = std::visit([](const auto& any) { return any.time; }, record);
     }
     return extent;
+}
+
+// The commands as the cursor gives them: each a walk of the game, and as many for each tick as its mark says.
+void CheckCommands(const recording::Recording& recorded, Sink& sink) {
+    std::size_t commands = 0;
+    std::size_t waiting = 0;
+    for (auto cursor = recorded.Records(); !cursor.AtEnd();) {
+        const recording::Record record = cursor.Next();
+        if (const auto* ordered = std::get_if<recording::WalkOrdered>(&record)) {
+            const auto again = WalkCommand::Along(ordered->walk.Source(), ordered->walk.Directions());
+            if (!again || *again != ordered->walk) {
+                Fail("a recording was taken with a walk that the game cannot give");
+            }
+            sink.Take(ordered->walk.Directions().size());
+            ++commands;
+            ++waiting;
+        } else if (const auto* tick = std::get_if<recording::TickMark>(&record)) {
+            if (tick->commands != waiting) {
+                Fail("a recording was taken with a tick that counts other commands than its own");
+            }
+            waiting = 0;
+        } else if (waiting != 0) {
+            Fail("a recording was taken with a command without its tick");
+        }
+    }
+    if (commands != recorded.Commands()) {
+        Fail("the recording counts other commands than the ones it has");
+    }
 }
 
 void Replay(const recording::Recording& recorded, Sink& sink) {
@@ -112,6 +143,7 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
         return 0;
     }
     sink.Take(recorded->Header().nexumVersion.size());
+    CheckCommands(*recorded, sink);
     Replay(*recorded, sink);
     return 0;
 }

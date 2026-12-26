@@ -768,6 +768,12 @@ if(NEXUM_AUTHORING)
     muclient_add_run_test(muclient_refuses_a_file_that_is_not_a_recording
         "--replay;${record_test_dir}/not-a-recording.txt" 1 "${not_a_recording_patterns}"
         ABSENT "video driver")
+    # [0009-CA-13]: a recording of the slice 2, whose reason says what to do.
+    set(previous_recording_patterns
+        "client: could not read the recording .*previous-format-version\\.bin: the recording is of the format version 1, .*: this Nexum reads only the version 2, so record the session again")
+    muclient_add_run_test(muclient_refuses_a_recording_of_the_previous_version
+        "--replay;${recordings}/previous-format-version.bin" 1 "${previous_recording_patterns}"
+        ABSENT "video driver")
 else()
     foreach(option IN ITEMS record server-version replay)
         muclient_add_run_test(muclient_player_build_refuses_${option} "--${option};session.mucap" 2

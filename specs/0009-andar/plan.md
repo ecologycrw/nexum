@@ -149,6 +149,7 @@ Vale tudo da [versão 1](../0002-gravacao-e-replay/plan.md#o-formato-mucap), com
 - **A ordem:** as mensagens e as mudanças de época, os comandos, o tick que os levou e, se for a hora, o ponto de controle. Um tick sem eventos e com um comando também é gravado.
 - **As recusas novas:** a versão 1; um tipo de comando desconhecido; uma quantidade de passos fora de 1 a 15, ou que não bate com o tamanho; uma direção maior que 7; um passo que sai das células de 0 a 255; um comando antes da entrada no mundo; um tick com outra contagem de comandos; e um comando sem o tick dele.
 - **O replay** confere, em cada tick, os eventos e os comandos, e a visão do mundo nos pontos de controle, como hoje. A célula encenada não é conferida: ela depende da grade do mapa, que o computador da CI não tem.
+- **O espaço que enche** entre um comando e a marca do tick dele tira os comandos desse tick da gravação, que continua válida (T14).
 - **A conta e a senha** continuam fora do arquivo: o comando é um valor neutro, e o gravador nunca vê o que a sessão envia.
 
 ## A ferramenta do mapa
@@ -356,7 +357,7 @@ Perguntas abertas para a central: nenhuma
 | CA-10 | `nexum_gridrpg_tests` (cada linha da tabela), `nexum_gridrpg_allocation_tests` (sem pedir memória, desde a T10) e `muonline_tests` (com as mensagens do servidor em memória) | a célula em cada tick, a memória contada e os pedidos enviados |
 | CA-11 | `muonline_tests` (os vetores e as propriedades de cada pedido, com a sabotagem) | os bytes que chegam ao transporte |
 | CA-12 | `muonline_tests` (ao vivo, no replay e com um servidor de teste) | os bytes enviados, a gravação e a célula encenada |
-| CA-13 | `muonline_tests` (os bytes fixos, as recusas e a sabotagem), as sementes do `muonline_recording` e o `muclient_replays_the_reference_recording` | o arquivo gravado, o motivo devolvido e o log |
+| CA-13 | `muonline_tests` (os bytes fixos, as recusas e a sabotagem), as sementes do `muonline_recording`, o `muclient_replays_the_reference_recording` e o `muclient_refuses_a_recording_of_the_previous_version` (T14) | o arquivo gravado, o motivo devolvido e o log |
 | CA-14 | `muonline_tests` (cliques de mentira no painel) | o que o painel desenhou e os bytes enviados |
 | CA-15 | `muonline_tests` (eventos escritos no teste, tick a tick) | o lugar das marcas e o texto dos painéis |
 | CA-16 | `muonline_tests` (as opções, cada recusa e a volta) | a mensagem, o log e os pedidos enviados |

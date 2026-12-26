@@ -18,10 +18,11 @@
 // session ended; the events of the messages after the last tick, which no recorded tick applied, are handed
 // over with the end and checked by nothing.
 //
-// A tick of the client that takes no event is neither in a recording nor told to the replay, which takes no
-// command. A group whose messages give no events is therefore checked at once against 0 events: a
-// mark with more is a difference; a mark with 0, which only a recording made by hand has, passes, but a
-// checkpoint after it is a difference, because no tick brings the view to compare.
+// The replay neither hands over nor compares the commands of a recording yet (TD-0038), and no session
+// records one. A tick of the client that takes no event is neither in a recording nor told to the replay,
+// which takes no command. A group whose messages give no events is therefore checked at once against 0
+// events: a mark with more is a difference; a mark with 0, which only a recording made by hand has, passes,
+// but a checkpoint after it is a difference, because no tick brings the view to compare.
 //
 // Handing over the records and checking them never asks for memory (INV-13); only a difference builds its
 // message, once.
@@ -92,6 +93,7 @@ private:
     [[nodiscard]] bool Play(const recording::EnteredWorld& entry, world::EventQueue& events);
     [[nodiscard]] bool Play(const recording::WorldMessage& message, world::EventQueue& events);
     [[nodiscard]] bool Play(const recording::EpochChanged& change, world::EventQueue& events);
+    [[nodiscard]] bool Play(const recording::WalkOrdered& command, world::EventQueue& events);
     [[nodiscard]] bool Play(const recording::TickMark& mark, world::EventQueue& events);
     [[nodiscard]] bool Play(const recording::Checkpoint& checkpoint, world::EventQueue& events);
     [[nodiscard]] bool Play(const recording::RecordingEnd& end, world::EventQueue& events);

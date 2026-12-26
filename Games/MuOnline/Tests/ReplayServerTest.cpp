@@ -40,6 +40,7 @@
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/GridRpg/Grid/GridCell.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
+#include "RecordingSeeds.hpp"
 #include "ScriptedTransport.hpp"
 #include "SessionMessages.hpp"
 #include "WalkTestMap.hpp"
@@ -801,6 +802,25 @@ TEST_CASE("[0002-CA-07] the reference recording of the local OpenMU replays to i
         CHECK_FALSE(places.empty());
         CHECK(places == PlacesOf(file, std::string(account) + "Dk"));
     }
+}
+
+// The seeds two-ticks-with-walks.bin and two-ticks.bin have the same messages, and the first one also has a
+// walk in its second tick and another in a tick of its own. Nobody hears of the walks yet (TD-0038).
+TEST_CASE("[0009-CA-13] a recording with the commands of the player replays to its end at any pace") {
+    const auto read = recording::ReadRecording(recording_seeds::PathOf("two-ticks-with-walks.bin"));
+    REQUIRE_MESSAGE(read.has_value(), (read ? "" : read.error().message));
+    CHECK(read->Commands() == 2);
+    const auto without = recording::ReadRecording(recording_seeds::PathOf("two-ticks.bin"));
+    REQUIRE_MESSAGE(without.has_value(), (without ? "" : without.error().message));
+
+    constexpr std::array kEveryOtherFrame{1, 0};
+    constexpr std::array kOneTick{1};
+    const Outcome steady = ReplayAtPace(*read, 0.02, kEveryOtherFrame);
+    CHECK(steady.status == OnlineStatus::ServerEnded);
+    CHECK(steady.summary == "the replay checked 3 messages, 3 ticks and 1 checkpoint");
+    CHECK(ReplayAtPace(*read, 1000.0, kOneTick) == steady);
+    // The walks change nothing of what the server said.
+    CHECK(steady.digest == ReplayAtPace(*without, 0.02, kEveryOtherFrame).digest);
 }
 
 TEST_CASE("[0002-CA-09] a clock past the largest time a recording holds replays it to the end") {

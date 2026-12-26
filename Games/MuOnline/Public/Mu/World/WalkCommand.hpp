@@ -28,6 +28,12 @@ public:
     [[nodiscard]] static nexum::core::Result<WalkCommand>
     Through(std::span<const nexum::gridrpg::GridCell> cells);
 
+    // The walk that starts in `source` and takes these directions, as a recording keeps it
+    // (Mu/Recording/Recording.hpp). It refuses what Through refuses, for the same reasons, and a number that
+    // is no direction.
+    [[nodiscard]] static nexum::core::Result<WalkCommand> Along(Cell source,
+                                                                std::span<const std::uint8_t> directions);
+
     // The cell where the first step starts.
     [[nodiscard]] Cell Source() const noexcept { return m_source; }
 

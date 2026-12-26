@@ -48,6 +48,7 @@ using recording::Record;
 using recording::Recorder;
 using recording::RecordingEnd;
 using recording::TickMark;
+using recording::WalkOrdered;
 using recording::WorldMessage;
 using namespace session_messages;
 
@@ -107,7 +108,17 @@ struct Describe {
         return "epoch " + std::to_string(record.epoch.value) + " at " + std::to_string(record.time) + " us";
     }
     [[nodiscard]] std::string operator()(const TickMark& record) const {
-        return "tick at " + std::to_string(record.time) + " us, " + std::to_string(record.events) + " events";
+        return "tick at " + std::to_string(record.time) + " us, " + std::to_string(record.events) +
+               " events, " + std::to_string(record.commands) + " commands";
+    }
+    [[nodiscard]] std::string operator()(const WalkOrdered& record) const {
+        std::string text = "walk at " + std::to_string(record.time) + " us, from (" +
+                           std::to_string(record.walk.Source().x) + ", " +
+                           std::to_string(record.walk.Source().y) + "):";
+        for (const std::uint8_t direction : record.walk.Directions()) {
+            text += " " + std::to_string(direction);
+        }
+        return text;
     }
     [[nodiscard]] std::string operator()(const Checkpoint& record) const {
         return "checkpoint at " + std::to_string(record.time) + " us, " + std::to_string(record.messages) +
@@ -326,9 +337,10 @@ TEST_CASE(
     }
 }
 
-// The version 1 of the format has no commands (TD-0038): a walk of the player, in a tick with events or in
-// one of its own, changes not a byte of the recording, which a replay still checks whole.
-TEST_CASE("the walks that the player orders leave nothing in a recording, until its format has them") {
+// The recorder does not hear of the commands yet, though the format has them (TD-0038): a walk of the player,
+// in a tick with events or in one of its own, changes not a byte of the recording, which a replay still
+// checks whole.
+TEST_CASE("the walks that the player orders leave nothing in a recording, until the recorder hears of them") {
     // One step from (145, 123) to (144, 124), and the way back.
     const Bytes there = Make({0xC1, 0x07, 0xD4, 0x91, 0x7B, 0x61, 0x60});
     const Bytes back = Make({0xC1, 0x07, 0xD4, 0x90, 0x7C, 0x21, 0x20});

@@ -18,14 +18,16 @@ Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Recording/`.
 
 ## Conceitos
 
-- **A gravação** começa na entrada no mundo e guarda só o que chega do servidor: as mensagens do mundo já decifradas, as mudanças de época, a marca de cada tick que tirou eventos da fila, os pontos de controle e o fim. O que o cliente envia nunca entra, nem a lista de servidores, o login ou a lista de personagens. Assim, a conta e a senha nunca chegam ao arquivo (INV-18).
-- **`RecordingWriter`** (`Recording.hpp`): escreve o cabeçalho e os registros num espaço reservado uma vez, que sempre guarda lugar para o fim. Quando um registro não cabe, o escritor fica cheio e só aceita o fim, e a gravação continua válida. Ele só se move, porque uma cópia perderia o espaço.
-- **`ParseRecording` e `ReadRecording`** (`Recording.hpp`): conferem a gravação inteira antes de devolvê-la, na ordem da seção "A leitura", e recusam com o primeiro motivo achado. A `Recording` devolvida guarda os bytes, as contagens (`Messages`, `Ticks`, `Checkpoints` e `End`) e um cursor que lê os registros em ordem sem pedir memória. O `ReadRecording` recusa um arquivo acima de 64 MiB antes de ler o conteúdo. Os motivos não citam o caminho: quem chama o junta.
+- **A gravação** começa na entrada no mundo e guarda o que chega do servidor: as mensagens do mundo já decifradas, as mudanças de época, a marca de cada tick que tirou eventos da fila, os pontos de controle e o fim. O formato guarda também os comandos do jogador, como valores neutros, e o gravador ainda não os escreve ([TD-0038](../TECH_DEBT.md)). Os bytes que o cliente envia nunca entram, nem a lista de servidores, o login ou a lista de personagens. Assim, a conta e a senha nunca chegam ao arquivo (INV-18).
+- **`RecordingWriter`** (`Recording.hpp`): escreve o cabeçalho e os registros num espaço reservado uma vez, que sempre guarda lugar para o fim. Quando um registro não cabe, o escritor fica cheio e só aceita o fim, e a gravação continua válida. Para isso, os comandos que ainda esperavam a marca do tick deles saem da gravação. Ele não confere a ordem dos registros: quem o chama a segue. Ele só se move, porque uma cópia perderia o espaço.
+- **`ParseRecording` e `ReadRecording`** (`Recording.hpp`): conferem a gravação inteira antes de devolvê-la, na ordem da seção "A leitura", e recusam com o primeiro motivo achado. A `Recording` devolvida guarda os bytes, as contagens (`Messages`, `Commands`, `Ticks`, `Checkpoints` e `End`) e um cursor que lê os registros em ordem sem pedir memória. O `ReadRecording` recusa um arquivo acima de 64 MiB antes de ler o conteúdo. Os motivos não citam o caminho: quem chama o junta.
 - **`StateDigestOf`** (`StateDigest.hpp`): a impressão do estado da visão do mundo, na versão 1. Não pede memória, então pode ser calculada dentro do quadro.
 - **`Recorder`** (`Recorder.hpp`): o gravador que o `LiveServer` avisa da entrada no mundo, de cada mensagem do mundo antes da tradução, de cada mudança de época e de cada tick ([MU: Online](mu-online.md)). O relógio da gravação começa na entrada no mundo, com o tempo 0, e cada tempo é arredondado para o microssegundo e nunca volta. O ponto de controle vem no primeiro tick a partir de cada 5 s desde a entrada (5, 10, 15 s...). O `Finish` grava o fim. Antes, quando o último registro é um tick sem ponto de controle, ele grava o ponto de controle do fim. Depois de uma mensagem isso não acontece, porque um ponto de controle só vem logo depois de um tick: por isso o `MuClient` aplica os eventos que esperam antes de terminar. O espaço do `MuClient` é de 16 MiB (`kRecorderRoom`). Quando ele enche, o log avisa uma vez, na categoria `recording`, e o fim fica marcado como "cheio".
 - **Um tick sem eventos não é gravado:** o cliente online só avisa o servidor de um tick que tirou eventos da fila. Por isso, uma sessão parada tem poucos pontos de controle: 60 s no mundo, com um jogador entrando na visão e saindo, deram 6 ticks e 2 pontos de controle.
 
-## O formato `.mucap`, versão 1
+## O formato `.mucap`, versão 2
+
+A versão 2 trouxe os comandos do jogador ([ADR 0055](../adr/0055-comandos-no-contrato-e-mucap-2.md)): o registro 7 e a contagem de comandos no registro 4. Ela é a única que o Nexum lê. Uma gravação da versão 1, da fatia 2, é recusada, com um motivo que manda gravar de novo.
 
 Tudo em little-endian. Um **texto** é 1 byte com o tamanho, de 0 a 64, seguido de tantos bytes em UTF-8 ([RFC 3629](https://www.rfc-editor.org/rfc/rfc3629)), sem caracteres de controle (de `00` a `1F`, o `7F` e os de U+0080 a U+009F). O replay mostra os textos na primeira linha dele, e um caractere de controle chegaria ao terminal. O escritor recusa um texto assim com o mesmo motivo da leitura.
 
@@ -34,7 +36,7 @@ Tudo em little-endian. Um **texto** é 1 byte com o tamanho, de 0 a 64, seguido 
 | Bytes | Campo | Valor |
 |---|---|---|
 | 0 a 7 | marca | `4E 58 4D 55 43 41 50 1A` (`NXMUCAP` e o byte `1A`) |
-| 8 e 9 | versão do formato | `01 00` |
+| 8 e 9 | versão do formato | `02 00` |
 | 10 e 11 | versão da impressão do estado | `01 00` |
 | a partir do 12 | versão do Nexum | texto: a versão do `--version`, como `0.0.0` |
 | em seguida | versão do dialeto | texto: `20404` (`Mu/Protocol/Dialect.hpp`) |
@@ -47,25 +49,31 @@ Tudo em little-endian. Um **texto** é 1 byte com o tamanho, de 0 a 64, seguido 
 | 1 | entrada no mundo | 14 | tempo (8), época (4), id do herói (2) |
 | 2 | mensagem | 15 a 65.547 | tempo (8), época (4), a mensagem do mundo decifrada, como a sessão a entrega à tradução, de 3 a 65.535 bytes |
 | 3 | mudança de época | 12 | tempo (8), época nova (4) |
-| 4 | tick | 12 | tempo (8), quantos eventos o tick tirou da fila, aplicados ou descartados pela época (4) |
+| 4 | tick | 16 | tempo (8), quantos eventos o tick tirou da fila, aplicados ou descartados pela época (4), quantos comandos saíram nele (4) |
 | 5 | ponto de controle | 28 | tempo (8), mensagens desde o começo (4), impressão do estado (8), objetos na visão (4), itens no inventário (4) |
 | 6 | fim | 9 | tempo (8), como acabou (1): `0` o cliente fechou ou o tempo pedido no mundo passou, `1` a sessão falhou, `2` o espaço da gravação encheu |
+| 7 | comando | 13 a 27 | tempo (8), tipo (1): só o `1`, andar; o x e o y da célula de origem (1 cada), quantos passos (1), de 1 a 15, e a direção de cada passo (1 cada), de 0 a 7, na numeração do [MU: World](mu-world.md) |
+
+**A ordem de um tick:** as mensagens e as mudanças de época, os comandos, a marca do tick que os levou e, se for a hora, o ponto de controle. Entre um comando e a marca do tick dele, só outro comando. Um tick só com comandos também tem a sua marca, com 0 eventos.
 
 Por exemplo, o fim de uma gravação que o cliente fechou depois de 20 s no mundo (20.000.000 µs) são os 14 bytes `06 09 00 00 00 00 2D 31 01 00 00 00 00 00`: o tipo 6, o tamanho 9, o tempo e o motivo 0.
 
-Uma sessão que falhou antes do mundo grava só o cabeçalho e o fim. A gravação de referência (`Games/MuOnline/Tests/Recordings/openmu-two-players.mucap`) tem 1.426 bytes: 23 mensagens, 6 ticks e 2 pontos de controle.
+E um comando de andar, de (147, 120) a (151, 122), em 4 passos, aos 40.000 µs, são os 21 bytes `07 10 00 00 00 40 9C 00 00 00 00 00 00 01 93 78 04 03 03 04 04`: o tipo 7, o tamanho 16, o tempo, o tipo do comando, a origem, os 4 passos e as direções.
+
+Uma sessão que falhou antes do mundo grava só o cabeçalho e o fim. A gravação de referência (`Games/MuOnline/Tests/Recordings/openmu-two-players.mucap`) tem 1.450 bytes: 23 mensagens, 6 ticks e 2 pontos de controle, sem nenhum comando.
 
 ### A leitura
 
 A leitura confere, nesta ordem, e recusa com o motivo exato:
 
 1. o tamanho do arquivo, até 64 MiB, antes de ler ("the file ... has N bytes, more than the limit of L");
-2. a marca ("the recording does not start with the mark of a .mucap"), as duas versões ("the format version 2 is unknown: this Nexum reads the version 1") e cada texto do cabeçalho, inteiro, com até 64 bytes e em UTF-8 sem caracteres de controle ("the server in the header has a control character at byte 26", "is not UTF-8 at byte 25");
-3. cada registro inteiro dentro do arquivo ("the record at byte N is cut"), com o tipo conhecido ("has the unknown type 9") e o tamanho exato do tipo ("has 13 bytes of content, not 14"), e o fim com um motivo conhecido;
+2. a marca ("the recording does not start with the mark of a .mucap"), as duas versões ("the format version 3 is unknown: this Nexum reads the version 2" e, para a versão anterior, "the recording is of the format version 1, from before the commands of the player: this Nexum reads only the version 2, so record the session again") e cada texto do cabeçalho, inteiro, com até 64 bytes e em UTF-8 sem caracteres de controle ("the server in the header has a control character at byte 26", "is not UTF-8 at byte 25");
+3. cada registro inteiro dentro do arquivo ("the record at byte N is cut"), com o tipo conhecido ("has the unknown type 9") e o tamanho exato do tipo ("has 13 bytes of content, not 14"), e o fim com um motivo conhecido. Um comando tem o tipo conhecido ("the command at byte N has the unknown type 2"), tantas direções quantos passos ("counts 3 steps, but its directions are 2") e é um andar que o jogo consegue dar: quem confere é o `WalkCommand`, com as mesmas regras de um pedido ("is not valid: the step 2 of the walk has the direction 8, and the last one is 7", "is not valid: the walk goes through the cell (256, 10), outside the cells from 0 to 255 of a map");
 4. o tempo que nunca volta ("goes back in time");
-5. no máximo uma entrada no mundo, antes de qualquer mensagem, mudança de época ou tick ("comes before the entry in the world", "is the second one");
-6. cada ponto de controle logo depois de um tick ("does not come right after a tick") e com a contagem certa das mensagens até ali;
-7. um único fim, como último registro ("comes after the end", "the recording has no end").
+5. no máximo uma entrada no mundo, antes de qualquer mensagem, mudança de época, comando ou tick ("comes before the entry in the world", "is the second one");
+6. cada comando com o tick dele logo depois ("the end at byte 75 comes before the tick of the command at byte 57"), e cada tick com a contagem certa dos comandos ("counts 2 commands, but the recording has 1 for it");
+7. cada ponto de controle logo depois de um tick ("does not come right after a tick") e com a contagem certa das mensagens até ali;
+8. um único fim, como último registro ("comes after the end", "the recording has no end").
 
 ### A impressão do estado, versão 1
 
@@ -117,14 +125,14 @@ Não se aplica: o `.mucap`, a impressão e o gravador são do próprio Nexum (a 
 
 ## Testes
 
-- Em `Games/MuOnline/Tests/` (`muonline_tests`): `RecordingTest.cpp` (os bytes fixos de uma gravação pequena, a ida e a volta e cada recusa com o motivo exato), `StateDigestTest.cpp` (os valores fixos da visão vazia e de uma cena cheia, a ordem que não importa, cada campo que importa e o lugar de cada um no formato) e `RecorderTest.cpp` (os registros, os pontos de controle a cada 5 s, o espaço cheio e a conta e a senha fora do arquivo).
+- Em `Games/MuOnline/Tests/` (`muonline_tests`): `RecordingTest.cpp` (os bytes fixos de uma gravação pequena e de uma com comandos, a ida e a volta, cada recusa com o motivo exato, a gravação cortada em cada byte, o espaço que enche no meio de um tick e o que a leitura diz de cada semente do fuzzing), `StateDigestTest.cpp` (os valores fixos da visão vazia e de uma cena cheia, a ordem que não importa, cada campo que importa e o lugar de cada um no formato) e `RecorderTest.cpp` (os registros, os pontos de controle a cada 5 s, o espaço cheio e a conta e a senha fora do arquivo).
 - Em `scripts/checks/tests/test_state_digest_values.py`: os valores fixos da impressão são os que o roteiro calcula sozinho, numa pasta vazia.
-- O alvo de fuzzing `muonline_recording` (`RecordingFuzzTest.cpp`, com as sementes em `FuzzSeeds/Recording`, inclusive uma cópia da gravação de referência) lê os bytes e, quando a gravação vale, a reproduz inteira.
+- O alvo de fuzzing `muonline_recording` (`RecordingFuzzTest.cpp`, com as sementes em `FuzzSeeds/Recording`, inclusive uma cópia da gravação de referência) lê os bytes e, quando a gravação vale, confere cada comando e o tick dele e a reproduz inteira.
 - O quadro sem alocação gravando: os casos `[0002-CA-10]` de `FrameAllocationTest.cpp` (`muonline_frame_allocation_tests`).
 - A gravação de referência e o teste de integração que grava e reproduz estão no [MU: Online](mu-online.md).
 
 ## Itens provisórios
 
-- [TD-0038](../TECH_DEBT.md): os comandos do jogador não entram na gravação, até o `.mucap` versão 2 ([ADR 0055](../adr/0055-comandos-no-contrato-e-mucap-2.md)). Até lá, um tick só com comandos não é gravado, e a gravação de uma sessão com andar é a mesma que seria sem ele.
+- [TD-0038](../TECH_DEBT.md): o formato guarda os comandos do jogador, mas o gravador ainda não é avisado deles, e o replay não os entrega ([ADR 0055](../adr/0055-comandos-no-contrato-e-mucap-2.md)). Até lá, um tick só com comandos não é gravado, e a gravação de uma sessão com andar é a mesma que seria sem ele.
 - [TD-0039](../TECH_DEBT.md): a gravação fica na memória, com até 16 MiB, e só é escrita quando o cliente termina.
 - [TD-0040](../TECH_DEBT.md): o gravador só recebe a época no passo 2 do quadro, o único em que ela muda hoje. Uma mudança em outro passo seria gravada só depois da marca do tick, e a visão do replay ficaria diferente da sessão gravada.
