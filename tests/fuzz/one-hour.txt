@@ -4,13 +4,19 @@
 # with "#" is a comment. Pushing a change of this file to a fatia/** branch starts a run with the targets listed in it,
 # so to ask again for only some of them, leave only those here and say why below.
 #
-# Why this request: the review of slice 8 asks for the hour of nexum_authoring_layout, which the request of CA-18 left
-# out (d45fc5e). The check of the text that it reads (SettingsOf and CheckDocking) did not change since its hour in
-# slice 7, but the target also draws the tools after the reading, and that drawing changed (edf1a1d): it now looks at
-# the windows that the text put in the center. The failure that the hour of slice 7 found was of this kind, a text that
-# ImGui took and then could not draw, and it came after 42 minutes, so the 60 seconds of the CI would not show it.
+# Why this request: CA-21 of slice 9 asks for the hour of the eight targets that never had one (TD-0026), before M2
+# closes: the six of the network and of the recording, the version text and the PNG reader. It comes after the last
+# change of what they run, 19539e1: muonline_recording also replays each valid recording, with the walk of the
+# character, and that walk changed there.
 #
-# The other targets stay out: the nine of CA-18 had their hour on d45fc5e, without a failure, and their readers did not
-# change since then (in muimport_tables, only the place of an #include); the other thirteen are as in that request.
+# The other fifteen targets stay out: they had their hour in slices 7 and 8, without a failure in the last one of each,
+# and their readers did not change since then.
 
-nexum_authoring_layout
+muonline_frame_reader
+muonline_cipher
+muonline_extended_item
+muonline_extended_appearance
+muonline_dialect_packets
+muonline_recording
+nexum_core_parse_version
+nexum_platform_load_png
