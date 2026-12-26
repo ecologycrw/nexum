@@ -1302,7 +1302,9 @@ struct RoundInTheTool {
     void Tick() {
         walking.tool.FrameWithATick();
         const GridCell now = walking.tool.CellOfWalk();
-        cellsWalked += now == last ? 0 : 1;
+        if (now != last) {
+            ++cellsWalked;
+        }
         last = now;
     }
 
