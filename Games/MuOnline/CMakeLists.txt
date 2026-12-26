@@ -84,6 +84,7 @@ if(NEXUM_AUTHORING)
         Private/MapTool/ObjectInspector.cpp
         Private/MapTool/ObjectMarks.cpp
         Private/MapTool/ObjectNames.cpp
+        Private/MapTool/ObjectPlaces.cpp
         Private/MapTool/ProofMap.cpp
         Private/MapTool/SessionMap.cpp
         Private/ProofFiles.cpp

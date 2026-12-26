@@ -43,7 +43,8 @@ struct WalkPosition {
 
 // The point to draw between two ticks, counted in cells: the cell (x, y) is at the point (x, y), and halfway
 // to its neighbor on the right is (x + 0.5, y). With `alpha` 0 it is the position of the tick before, and
-// with 1, the one of the last tick.
+// with 1, the one of the last tick. Along an axis on which they did not move, it is exactly the same with
+// every `alpha`, so a drawing that rounds it does not shake.
 [[nodiscard]] core::Vec2 PointBetweenTicks(const WalkPosition& before, const WalkPosition& now,
                                            float alpha) noexcept;
 

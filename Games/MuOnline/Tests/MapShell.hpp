@@ -36,7 +36,9 @@
 #include "Mu/MapTool/MapView.hpp"
 #include "Mu/MapTool/MapsPanel.hpp"
 #include "Mu/MapTool/ObjectInspector.hpp"
+#include "Mu/MapTool/ObjectPlaces.hpp"
 #include "Mu/MapTool/SessionMap.hpp"
+#include "Mu/Online/OnlineClient.hpp"
 #include "Mu/Online/ServerAdapter.hpp"
 #include "Mu/Session/SessionEpoch.hpp"
 #include "Mu/World/EventQueue.hpp"
@@ -148,11 +150,12 @@ public:
     std::string reason;
 };
 
-// The session of the tool: the server, whose state the panel "Em volta" shows, and the view of the world that
-// it fills, or null for the one of the shell, which the test feeds.
+// The session of the tool: the server, whose state the panel "Em volta" shows, and the client with the view
+// of the world and the walks, or null for the view of the shell, which the test feeds and where nobody walks
+// from cell to cell.
 struct SessionOfTool {
     const mu::online::ServerAdapter* server = nullptr;
-    const mu::world::WorldView* world = nullptr;
+    const mu::online::OnlineClient* client = nullptr;
 };
 
 struct MapShell {
@@ -178,7 +181,10 @@ struct MapShell {
     mu::world::WorldView world{worldLog};
     // The world that the tool shows: this one, or the one of the session.
     const mu::world::WorldView* seenWorld = &world;
+    mu::maptool::ObjectPlaces places;
     mu::maptool::SessionMap session;
+    // How far each frame is from the last tick to the next one.
+    float alpha = 0.0F;
     const mu::maptool::MapPanel* mapPanel = nullptr;
     nexum::core::Result<mu::characters::CharactersData> characters;
     // Only with the panels at the left.
@@ -195,18 +201,18 @@ struct MapShell {
     // The files of the cache, of which the reading of `held` waits for the gate of the cache.
     explicit MapShell(std::vector<map_test_cache::CacheFile> files, std::string_view held = {},
                       std::uint32_t storeRoom = kStoreRoom, nexum::platform::PixelSize pixels = kTarget,
-                      const mu::world::WorldView* worldOfSession = nullptr,
+                      const mu::online::OnlineClient* client = nullptr,
                       const nexum::authoring::ToolArrangement& arrangement = {})
         : cache(std::move(files), held), targetSize(pixels),
           textures(Require(nexum::render::TextureStore::Create(device, storeRoom))),
-          seenWorld(worldOfSession != nullptr ? worldOfSession : &world), session(*seenWorld, opening, view),
-          shell(std::make_unique<nexum::authoring::ToolShell>(
-              Require(nexum::authoring::ToolShell::Create(shellLog, arrangement)))) {
+          seenWorld(client != nullptr ? &client->View() : &world), places(*seenWorld, client),
+          session(places, opening, view), shell(std::make_unique<nexum::authoring::ToolShell>(Require(
+                                              nexum::authoring::ToolShell::Create(shellLog, arrangement)))) {
         const auto cellKind = Require(shell->AddSelectionKind(
             mu::maptool::kCellKindTitle, std::make_unique<mu::maptool::CellInspector>(opening)));
         const auto objectKind = Require(
             shell->AddSelectionKind(mu::maptool::kObjectKindTitle,
-                                    std::make_unique<mu::maptool::ObjectInspector>(*seenWorld, characters)));
+                                    std::make_unique<mu::maptool::ObjectInspector>(places, characters)));
         choice.emplace(shell->Choice(), cellKind, objectKind);
         mapPanel = Add(
             std::make_unique<mu::maptool::MapPanel>(opening, view, session, *choice, textures, cache.log));
@@ -220,7 +226,7 @@ struct MapShell {
 
     // The whole tool, with its five panels, its arrangement and a session.
     MapShell(std::vector<map_test_cache::CacheFile> files, const SessionOfTool& ofTool)
-        : MapShell(std::move(files), {}, kStoreRoom, kTargetOfAllPanels, ofTool.world,
+        : MapShell(std::move(files), {}, kStoreRoom, kTargetOfAllPanels, ofTool.client,
                    mu::maptool::kMapToolArrangement) {
         AddTheListsOf(ListOfMaps::OfTheCache);
         auto panel = std::make_unique<mu::maptool::AroundPanel>(ofTool.server, session, *choice, characters);
@@ -257,6 +263,7 @@ struct MapShell {
         static_cast<void>(cache.workers->Poll());
         session.FollowWorld();
         choice->DropGone(opening.Asked(), *seenWorld);
+        places.SetAlpha(alpha);
         shell->BeginFrame(size, viewer_shell::kShellFrame);
         shell->DrawTools();
         const auto drawn = shell->EndFrame(textures, overlay);

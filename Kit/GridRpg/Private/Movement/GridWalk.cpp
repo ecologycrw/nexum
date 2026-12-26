@@ -29,7 +29,8 @@ namespace {
 } // namespace
 
 core::Vec2 PointBetweenTicks(const WalkPosition& before, const WalkPosition& now, float alpha) noexcept {
-    return (PointOf(before) * (1.0F - alpha)) + (PointOf(now) * alpha);
+    const core::Vec2 start = PointOf(before);
+    return start + ((PointOf(now) - start) * alpha);
 }
 
 GridWalk::GridWalk(GridCell cell, const StepLengths& lengths, std::size_t mostCells)

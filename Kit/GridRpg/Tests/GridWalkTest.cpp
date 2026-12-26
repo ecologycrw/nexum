@@ -441,3 +441,24 @@ TEST_CASE("[0009-CA-09] the drawing gets a point between the last two ticks") {
     check(PointBetweenTicks(walk.PositionBefore(), walk.Position(), 0.5F), 3.75F, 4.125F);
     check(PointBetweenTicks(walk.PositionBefore(), walk.Position(), 1.0F), 3.75F, 4.0F);
 }
+
+TEST_CASE("[0009-CA-09] the drawing of whoever does not move along an axis is exactly there at every part of "
+          "a tick") {
+    const auto timesAway = [](const GridWalk& walk, const auto& isThere) {
+        int away = 0;
+        for (int part = 0; part <= 100; ++part) {
+            const float alpha = static_cast<float>(part) / 100.0F;
+            away += isThere(PointBetweenTicks(walk.PositionBefore(), walk.Position(), alpha)) ? 0 : 1;
+        }
+        return away;
+    };
+    GridWalk walk({.x = 145, .y = 123}, {.straight = 10, .diagonal = 14}, kRoom);
+    walk.Advance(3);
+    CHECK(timesAway(walk, [](Vec2 point) { return point == Vec2{145.0F, 123.0F}; }) == 0);
+    // To the right: only the column moves.
+    FollowSteps(walk, {kEast});
+    walk.Advance(3);
+    walk.Advance(3);
+    CHECK(timesAway(walk, [](Vec2 point) { return point.y == 123.0F; }) == 0);
+    CHECK(timesAway(walk, [](Vec2 point) { return point.x == 145.0F; }) == 101);
+}

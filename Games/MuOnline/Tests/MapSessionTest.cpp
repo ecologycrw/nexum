@@ -9,6 +9,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -25,6 +26,7 @@
 #include "ClientSession.hpp"
 #include "MapApp.hpp"
 #include "Mu/App/ClientOptions.hpp"
+#include "Mu/MapTool/MapLayers.hpp"
 #include "Mu/MapTool/MapTools.hpp"
 #include "Mu/Online/NetworkTransport.hpp"
 #include "Mu/Online/OnlineClient.hpp"
@@ -40,12 +42,14 @@
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Assets/Vfs.hpp"
+#include "Nexum/Core/Math.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/GridRpg/Grid/GridCell.hpp"
 #include "Nexum/Net/LoopbackServer.hpp"
 #include "Nexum/Platform/Application.hpp"
 #include "Nexum/Platform/FileBytes.hpp"
 #include "Nexum/Platform/Input.hpp"
+#include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/WindowTarget.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "Nexum/TestSupport/OutputFolder.hpp"
@@ -76,6 +80,7 @@ using mu::assets::AttributeGridNumbers;
 using mu::online::OrderOutcome;
 using mu::online::ServerState;
 using nexum::assets::CacheResultKind;
+using nexum::core::Vec2;
 using nexum::gridrpg::GridCell;
 using nexum::time::Seconds;
 using platform::AppStatus;
@@ -1050,6 +1055,59 @@ TEST_CASE("[0009-CA-12] [0009-CA-13] the character of a replay in the map tool w
                        "and checkpoint matched"));
     CHECK(again.Close() == AppStatus::Success);
     CHECK(again.LogMentions("the replay checked " + counts));
+}
+
+namespace {
+
+// The height, on the screen, of the middle of the only mark of a monster that the tools drew last over the
+// map: the one of the leftmost corner of its diamond, between the panels at the two sides, which take a fifth
+// and a quarter of the window. The corner in the list of what is drawn has the exact place, and a pixel would
+// not.
+[[nodiscard]] float HeightOfTheMonster(ToolOfTest& tool) {
+    const auto width = static_cast<float>(tool.app->Window().Size().width);
+    Vec2 leftmost{0.75F * width, 0.0F};
+    for (const nexum::render::OverlayVertex& corner : tool.app->Tools().Overlay().Vertices()) {
+        const bool isOfAMonster = corner.color == mu::maptool::kNpcOrMonsterMarkColor;
+        if (isOfAMonster && corner.position.x > 0.21F * width && corner.position.x < leftmost.x) {
+            leftmost = corner.position;
+        }
+    }
+    REQUIRE(leftmost.y > 0.0F);
+    return leftmost.y;
+}
+
+} // namespace
+
+TEST_CASE("[0009-CA-15] the map tool draws whoever walks between two ticks, at each part of a tick that the "
+          "frames of a fast screen show") {
+    WalkingTool walking("walk_drawn");
+    ToolOfTest& tool = walking.tool;
+    tool.WaitForTheMap(kFirst);
+    REQUIRE_FALSE(tool.client->NeedsMapOfHero());
+    // Eight steps up of the monster, with a tick for each four frames. The frames before left some part of a
+    // tick, which does not matter.
+    walking.server->given = {mu::world::ObjectStartedWalking{
+        .id = kMonster, .source = {140, 123}, .target = {140, 131}, .rotation = 1}};
+    tool.FrameWithATick();
+    tool.FrameWithATick();
+    const auto quarterOfATick = [&tool] {
+        tool.now += 0.01;
+        REQUIRE(tool.app->Frame(Seconds{tool.now}, Seconds{0.01}, DrawsNothing()) == AppStatus::Continue);
+    };
+    // A frame shows what the ticks of the one before left.
+    quarterOfATick();
+    const float first = HeightOfTheMonster(tool);
+    float height = first;
+    int uneven = 0;
+    for (int frame = 0; frame < 80; ++frame) {
+        quarterOfATick();
+        const float next = HeightOfTheMonster(tool);
+        // A straight step has 100,000 units, a tick walks 12,000 and a cell has 16 pixels: 0.48 in a quarter.
+        uneven += std::abs((height - next) - 0.48F) < 0.01F ? 0 : 1;
+        height = next;
+    }
+    CHECK(uneven == 0);
+    CHECK(first - height == doctest::Approx(80 * 0.48).epsilon(0.001));
 }
 
 TEST_CASE("[0009-CA-12] closing the map tool with an order that did not leave yet sends nothing") {

@@ -15,6 +15,7 @@
 #include "Mu/Assets/CacheNames.hpp"
 #include "Mu/MapTool/MapOpening.hpp"
 #include "Mu/MapTool/MapView.hpp"
+#include "Mu/MapTool/ObjectPlaces.hpp"
 #include "Mu/MapTool/SessionMap.hpp"
 #include "Mu/World/WorldEvent.hpp"
 #include "Mu/World/WorldView.hpp"
@@ -65,7 +66,8 @@ struct Tool {
     world::WorldView world{worldLog};
     mu::maptool::MapOpening opening{*cache.workers, &cache.vfs, cache.log};
     mu::maptool::MapView view;
-    SessionMap session{world, opening, view};
+    mu::maptool::ObjectPlaces places{world};
+    SessionMap session{places, opening, view};
 
     void Apply(std::initializer_list<world::WorldEvent> events) {
         for (const world::WorldEvent& event : events) {

@@ -54,13 +54,13 @@ public:
     // seen from far, and its own color is never covered.
     //
     // On the map of the session (SessionMap::ShowsObjects), the objects have their marks over the cells, of
-    // the same size at every zoom (ObjectMarks.hpp): each in the cell the server said, with a line from the
-    // one it walks from, or, when it stands, a short one to where it is turned to. The marks of the players
-    // are over those of the NPCs and of the monsters, and the one of the character over all. A click on a
-    // mark chooses its object, and not the cell under it, and the mark then has the two frames. Without the
-    // grid of that map, the panel says which one is missing, and the marks are over an empty place. Over the
-    // map, the panel says how many times the server changed cells, which are not painted, and how many
-    // objects have no mark. A drag stops the view from following the character.
+    // the same size at every zoom (ObjectMarks.hpp): each where the object is now, between two cells while it
+    // walks, with a short line to where it is turned to. The marks of the players are over those of the NPCs
+    // and of the monsters, and the one of the character over all. A click on a mark chooses its object, and
+    // not the cell under it, and the mark then has the two frames. Without the grid of that map, the panel
+    // says which one is missing, and the marks are over an empty place. Over the map, the panel says how many
+    // times the server changed cells, which are not painted, and how many objects have no mark. A drag stops
+    // the view from following the character.
     void Draw() override;
 
     // The opening (AskedMap::opening) of the map whose image the last Draw drew; 0 when it drew none.

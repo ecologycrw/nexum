@@ -3,7 +3,7 @@
 // The map of the session in the map tool (CA-14 of slice 8; the plan, "A ferramenta do mapa"), only in the
 // development build and with nothing of ImGui: it opens the map where the character is, keeps the character
 // in the middle of the view while the tool follows it, and puts an object there when a panel asks. It reads
-// the view of the world and never changes it (INV-04).
+// the view of the world and the places of the objects (ObjectPlaces.hpp), and never changes them (INV-04).
 //
 // The number of the map and the cells come from the server (INV-12): a map without a grid in the cache is
 // refused by the opening, with the reason, and a cell outside the map puts the nearest one in the middle.
@@ -14,6 +14,7 @@
 #include "Mu/Assets/CacheNames.hpp"
 #include "Mu/MapTool/MapOpening.hpp"
 #include "Mu/MapTool/MapView.hpp"
+#include "Mu/MapTool/ObjectPlaces.hpp"
 #include "Mu/World/WorldEvent.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
@@ -26,8 +27,8 @@ public:
     // more cells to each side than the server puts in view.
     static constexpr float kPixelsPerCell = 16.0F;
 
-    // `world` is the view of the session, or an empty one without a session. All three must outlive this one.
-    SessionMap(const world::WorldView& world, MapOpening& opening, MapView& view) noexcept;
+    // All three must outlive this one.
+    SessionMap(const ObjectPlaces& places, MapOpening& opening, MapView& view) noexcept;
 
     // Opens the map of the character when the view of the world gets it, or gets another one: the base grid
     // of the folder of the map (world::MapFolderOf), never one of a state of it. Today a server only says the
@@ -52,22 +53,26 @@ public:
     // To follow it again also opens its map again, when another one is there.
     void SetFollowsHero(bool follows);
 
-    // Puts an object in the middle of the view, on the map of the character, which opens again when another
-    // one is there. The view then stays there, and no longer follows the character, unless it is the object.
+    // Puts an object in the middle of the view, where it is now, on the map of the character, which opens
+    // again when another one is there. The view then stays there, and no longer follows the character, unless
+    // it is the object.
     void ShowObject(world::ObjectId id);
 
     // Moves the view to where it has to be, once it has the map and its area. The panel of the map calls it
-    // at every frame, after the pointer, so a zoom keeps the character in the middle too.
+    // at every frame, after the pointer, so a zoom keeps the character in the middle too. While the character
+    // walks, the map slides under its mark.
     void PlaceView() noexcept;
 
-    [[nodiscard]] const world::WorldView& World() const noexcept { return *m_world; }
+    // The view of the session, or an empty one without a session, and where each object of it is now.
+    [[nodiscard]] const world::WorldView& World() const noexcept { return m_places->World(); }
+    [[nodiscard]] const ObjectPlaces& Places() const noexcept { return *m_places; }
 
 private:
     // The numbers of the base grid of the map of the character, which is in the world.
     [[nodiscard]] assets::AttributeGridNumbers MapOfHero() const noexcept;
     void OpenMapOfHero();
 
-    const world::WorldView* m_world;
+    const ObjectPlaces* m_places;
     MapOpening* m_opening;
     MapView* m_view;
     // The map of the character that was opened last; nothing before it enters the world.

@@ -34,7 +34,7 @@ Cabeçalhos públicos em `Kit/GridRpg/Public/Nexum/GridRpg/Movement/`: `PathFind
 - **`GridWalk`:** o andar de uma pessoa. O `Follow` dá um caminho, e o `Advance`, chamado a cada tick, anda por ele a distância que o jogo mandar, na mesma unidade.
 - **`WalkPosition`:** onde ela está, em números inteiros: quanto já andou do passo entre duas células. O `Position` dá a do último tick, e o `PositionBefore`, a do tick anterior. Quem está parado tem a mesma célula dos dois lados.
 - **`CellsAhead`:** as células do caminho cujo passo ainda não começou.
-- **`PointBetweenTicks`:** o ponto a desenhar entre dois ticks, contado em células: a célula (x, y) fica no ponto (x, y). É a única conta com fração, e nada aqui a recebe de volta.
+- **`PointBetweenTicks`:** o ponto a desenhar entre dois ticks, contado em células: a célula (x, y) fica no ponto (x, y). É a única conta com fração, e nada aqui a recebe de volta. Num eixo em que a pessoa não se moveu, o número é exato em qualquer parte do tick: um desenho que o arredonda não treme.
 
 As regras do andar:
 

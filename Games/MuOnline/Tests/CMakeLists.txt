@@ -85,6 +85,8 @@ if(NEXUM_AUTHORING)
     # CA-04 of slice 9: a replay that finds its difference only when the program ends, in the two windows that can
     # have a session.
     target_sources(muonline_tests PRIVATE SessionEndTest.cpp)
+    # CA-15 of slice 9: where each object is between two ticks, and what the map tool draws and writes of the walks.
+    target_sources(muonline_tests PRIVATE MapWalkTest.cpp ObjectPlacesTest.cpp)
     target_compile_definitions(muonline_tests PRIVATE NEXUM_AUTHORING_ENABLED=1)
     target_sources(muonline_tests PRIVATE FigureOpeningTest.cpp ModelListTest.cpp ModelViewerTest.cpp
         ViewerCameraTest.cpp ViewerCaptureTest.cpp ViewerCharacterTest.cpp ViewerCharactersFileTest.cpp

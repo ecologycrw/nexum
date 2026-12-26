@@ -113,17 +113,17 @@ void DrawChosenCell(const MapView& view, GridCell cell, ImDrawList& list) {
     DrawChosen(low, high, list);
 }
 
-// The lines of the objects that walk, and then the marks, with the frames of the chosen one.
+// The lines of the walks whose way nobody knows, and then the marks, with the frames of the chosen one.
 void DrawMarks(const MapView& view, const ObjectMarks& marks, std::optional<world::ObjectId> chosen,
                ImDrawList& list) {
     for (const ObjectMark& mark : marks.Marks()) {
         if (mark.from) {
-            DrawWalk(list, view.MiddleOf(*mark.from), view.MiddleOf(mark.cell), mark.kind);
+            DrawWalk(list, view.MiddleOf(*mark.from), view.PlaceOf(mark.middle), mark.kind);
         }
     }
     // The first ones are drawn last, over the others.
     for (const ObjectMark& mark : std::views::reverse(marks.Marks())) {
-        const Vec2 place = view.MiddleOf(mark.cell);
+        const Vec2 place = view.PlaceOf(mark.middle);
         const float radius = RadiusOf(mark.kind);
         // Under the mark and its short line, which goes over the frames.
         if (chosen == mark.id) {
@@ -182,7 +182,7 @@ void MapPanel::Draw() {
         return;
     }
     if (showsObjects) {
-        m_marks.Follow(m_session->World(), *m_view);
+        m_marks.Follow(m_session->Places(), *m_view);
         DrawNotices();
     } else {
         m_marks.Clear();

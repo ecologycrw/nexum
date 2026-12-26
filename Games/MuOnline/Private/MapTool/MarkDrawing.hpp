@@ -21,7 +21,7 @@ void DrawMark(ImDrawList& list, nexum::core::Vec2 place, MarkKind kind, float ra
 // drawn before the mark, which covers its start.
 void DrawFacing(ImDrawList& list, nexum::core::Vec2 place, MarkKind kind, world::CellStep facing);
 
-// The line from the cell an object came from to its mark, in the color of its kind.
+// The line from the cell an object came from to its mark (ObjectMark::from), in the color of its kind.
 void DrawWalk(ImDrawList& list, nexum::core::Vec2 from, nexum::core::Vec2 to, MarkKind kind);
 
 } // namespace mu::maptool

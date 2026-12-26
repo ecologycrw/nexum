@@ -45,11 +45,12 @@ public:
 
     // Draws the state of the session, with the reason of one that failed; the character, with its name and
     // its cell, and the key that makes the map follow it; and, under how many there are, a line for each
-    // other object: its mark, its name (ObjectNames.hpp), its cell, the one of its mark on the map, and how
-    // far it is from the character, in steps (StepsBetween). The players come first, and then the NPCs and
-    // the monsters, each in the order of their ids, so a line does not move when an object walks. The line of
-    // the object that is chosen is marked. Only the lines in sight are drawn. A click on a line does what
-    // Choose does. A frame asks for no memory once the panel drew as many objects before (INV-13).
+    // other object: its mark, its name (ObjectNames.hpp), its cell and how far it is from the character, in
+    // steps (StepsBetween). A cell is the one where the object is now (ObjectPlace::cell), which changes at
+    // each step of whoever walks. The players come first, and then the NPCs and the monsters, each in the
+    // order of their ids, so a line does not move when an object walks. The line of the object that is chosen
+    // is marked. Only the lines in sight are drawn. A click on a line does what Choose does. A frame asks for
+    // no memory once the panel drew as many objects before (INV-13).
     void Draw() override;
 
     // Chooses an object and puts it in the middle of the map (SessionMap::ShowObject). One that is not in

@@ -48,11 +48,11 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`. Na retrospe
 | `CMakePresets.json` (trava, fora da decisão 9) | o limite de tempo de cada teste, de 300 para 600 s, só no build do Windows com os sanitizers (T16, P-0077) |
 | `nexum_test_main`, `nexum_test_main_tests`, `nexum_unfinished_case_program` (novo, desde a T03) | o filtro do `--case`, lido da variável `NEXUM_TEST_CASE`, porque o CTest não passa argumentos aos programas (P-0072, desde a T01), com o teste `nexum_test_main_takes_the_filter_of_the_environment`; e o nome do caso escrito antes de ele começar (P-0068), com o programa que não chega ao fim, à parte porque ele nunca roda sozinho, e o roteiro `tests/support/CheckUnfinishedCase.cmake`, que o roda nos testes `nexum_test_main_names_the_case_that_stopped` e `nexum_test_main_names_the_case_that_crashed` |
 | `nexum_platform_tests` | o nome trocado no `TextInputTest.cpp` (P-0062) |
-| `nexum_gridrpg`, `nexum_gridrpg_tests` | na área `Grid`, a camada de ocupação, que conta quantos há em cada célula (T16), e o cabeçalho comum das células (T08); na área nova `Movement`, a busca, os passos e a previsão |
+| `nexum_gridrpg`, `nexum_gridrpg_tests` | na área `Grid`, a camada de ocupação, que conta quantos há em cada célula (T16), e o cabeçalho comum das células (T08); na área nova `Movement`, a busca, os passos e a previsão, com o ponto entre dois ticks exato num eixo em que ninguém se moveu (T17) |
 | `nexum_gridrpg_allocation_tests` (novo) | a busca, os passos e a previsão (T10) sem pedir memória |
 | `other_game`, `other_game_tests` (trava) | a mesma busca com outros custos e outra regra |
 | `MuOnline` | `Mu/World` (o comando de andar e o número da direção de um passo); a área nova `Mu/Rules`; `Mu/Translate` (o pacote de andar); `Mu/Session` (o envio de uma mensagem do jogo, só no mundo, desde a T12); `Mu/Online` (o contrato, o servidor ao vivo, o replay e o tick); `Mu/Recording` (a versão 2 e a trava da impressão); `Mu/Foundation` (o resumo dos tempos); e, só no build de desenvolvimento, `Mu/MapTool` |
-| `MuClient` | a opção `--walk`, a grade do mapa do personagem entregue ao cliente online, os ticks depois do fim da sessão, para o personagem acabar o passo começado (T13), o código de saída da P-0063 e, para o teste dele, o quadro da tela da fundação com a hora dada (T06), o resumo do andar no log, o pedido do resumo dos tempos no fim de cada janela (T05), e os comandos da gravação no fim da sessão e na linha do `--record` (T15) |
+| `MuClient` | a opção `--walk`, a grade do mapa do personagem entregue ao cliente online, os andares e a parte do tick entregues à ferramenta do mapa (T17), os ticks depois do fim da sessão, para o personagem acabar o passo começado (T13), o código de saída da P-0063 e, para o teste dele, o quadro da tela da fundação com a hora dada (T06), o resumo do andar no log, o pedido do resumo dos tempos no fim de cada janela (T05), e os comandos da gravação no fim da sessão e na linha do `--record` (T15) |
 | `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova; o primeiro compila também as fontes da tela da fundação e da janela do visualizador, que são do `MuClient`, para fechá-las de cada jeito (T05) |
 | `muonline_real_cache_tests` | a caminhada de 39 células da central sobre a grade de Lorencia do cache do dono, pulada sem ele |
 | `muonline_recording` | o alvo lê a versão 2, com sementes novas e as antigas refeitas; uma da versão 1 fica, como recusa |
@@ -160,7 +160,7 @@ Vale tudo da [versão 1](../0002-gravacao-e-replay/plan.md#o-formato-mucap), com
 
 - **O botão direito:** um aperto e uma soltura sem arrastar, sobre uma célula. Sobre a marca de alguém, o alvo é a célula dele, e o personagem para ao lado.
 - **O que aparece:** o caminho que falta, como uma linha por cima das cores e por baixo das marcas, e o destino com uma marca própria.
-- **As marcas** ficam entre as duas células, interpoladas entre dois ticks, com o traço na direção do passo. O número máximo de marcas não muda.
+- **As marcas** ficam entre as duas células, interpoladas entre dois ticks, com o traço na direção do passo. O número máximo de marcas não muda. A vista que segue o personagem desliza com ele, e o Inspetor diz também a célula de destino de quem anda (T17). Sem um cliente online, como na cena de prova até a T21, a marca continua no destino, com a linha desde a origem.
 - **Os avisos do painel Mapa:** por que não dá para andar agora, quantas vezes o servidor corrigiu a posição e quantos pedidos ficaram sem resposta. O Em volta diz para onde o personagem vai.
 - **O `--walk X,Y`:** de 1 a 32 pontos, cada um de 0 a 255. O personagem vai de um ao outro e recomeça. Um ponto a que ele não chega é avisado no log, e a volta segue para o próximo.
 
@@ -182,7 +182,7 @@ Vale tudo da [versão 1](../0002-gravacao-e-replay/plan.md#o-formato-mucap), com
 | Segurar o botão para seguir o ponteiro, a curva suave entre as células, parar no meio e virar sem andar não existem | são do andar em 3D, com a câmera e as animações | M4 |
 | A morte e o renascer não são traduzidos: o personagem que morre só volta a andar entrando de novo ([TD-0082](../../docs/TECH_DEBT.md), T13) | chegam com o combate | M5 |
 
-**Saem do TECH_DEBT:** o TD-0026 (a hora dos 8 alvos), o TD-0038 (os comandos e o `.mucap` 2, na T15) e o TD-0074 (o andar passo a passo). **Mudam de destino,** com o seu "sim": o TD-0072, do M2 para o M7, e o TD-0009, do M2 para o M3.
+**Saem do TECH_DEBT:** o TD-0026 (a hora dos 8 alvos), o TD-0038 (os comandos e o `.mucap` 2, na T15) e o TD-0074 (o andar passo a passo, na T17). **Mudam de destino,** com o seu "sim": o TD-0072, do M2 para o M7, e o TD-0009, do M2 para o M3.
 
 ## Decisões e dependências
 

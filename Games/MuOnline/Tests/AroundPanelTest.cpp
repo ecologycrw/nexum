@@ -310,7 +310,7 @@ TEST_CASE("[0008-CA-14] the reference recording shows its map, its character and
     nexum::debug::Logger log{sink};
     mu::online::ReplayServer server(*recorded, log);
     mu::online::OnlineClient client(server, log, std::nullopt);
-    MapShell tool(TwoMaps(), {.server = &server, .world = &client.View()});
+    MapShell tool(TwoMaps(), {.server = &server, .client = &client});
     CHECK(LinesOfPanel(tool) == Lines{"Sessão: entrando no mundo..."});
 
     // One group of the recording for each frame, with its tick, until `done`.

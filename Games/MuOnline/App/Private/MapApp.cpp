@@ -80,7 +80,8 @@ core::Result<void> MapApp::Start(const ClientOptions& options) {
     m_tools = std::make_unique<maptool::MapTools>(
         *m_workers, m_vfs.get(),
         maptool::SessionInView{.server = m_session.Server(),
-                               .world = client != nullptr ? &client->View() : &m_emptyWorld},
+                               .world = client != nullptr ? &client->View() : &m_emptyWorld,
+                               .client = client},
         m_characters, m_window.Textures(), *m_log);
     m_window.ReadArrangement(options, m_tools->Shell());
     m_log->Info(kMap, client != nullptr ? "the map tool opened with a session"
@@ -106,8 +107,9 @@ AppStatus MapApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime
 // The order of the frame of docs/ARCHITECTURE.md.
 AppStatus MapApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime, const FrameDrawing& draw) {
     // 1. Input: the events reached the tools before the frame, through OnEvent, and the panels may ask for
-    // another map, which a worker reads.
-    m_window.FollowTools(m_tools->Frame(m_window.Size(), frameTime), m_tools->Shell());
+    // another map, which a worker reads. They show the world and the walks as the ticks of the frame before
+    // left them, so the part of a tick is still the one of that frame.
+    m_window.FollowTools(m_tools->Frame(m_window.Size(), frameTime, m_ticks.Alpha()), m_tools->Shell());
     // 2. Network and 3. wall clocks, of the session and of the reports.
     RunNetwork(now);
     m_reports.WriteWhenDue(now);
