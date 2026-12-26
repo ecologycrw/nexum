@@ -69,6 +69,7 @@ if(NEXUM_AUTHORING)
     target_sources(MuOnline PRIVATE
         Private/MapTool/AroundPanel.cpp
         Private/MapTool/CellInspector.cpp
+        Private/MapTool/HeroOrders.cpp
         Private/MapTool/LayersPanel.cpp
         Private/MapTool/MapCapture.cpp
         Private/MapTool/MapChoice.cpp

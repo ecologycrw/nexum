@@ -1,9 +1,10 @@
 // The walks on the map tool (CA-15 of slice 9), in a shell of the authoring tools drawn by the GPU
 // (MapShell.hpp), with the online client and a server of test, to which each tick gives the events that are
-// written here (WalkingWorld.hpp): the marks between two cells, with their short lines; the map that slides
-// under the character; the clicks; and the cells that the panel "Em volta" and the Inspector say. The
-// expected places are worked out here from the numbers of the plan and the place of the panel. Each part of a
-// tick is in ObjectPlacesTest.cpp, and the one that the program gives, in MapSessionTest.cpp.
+// written here (WalkingWorld.hpp and MapWithWalks.hpp): the marks between two cells, with their short lines;
+// the map that slides under the character; the clicks; and the cells that the panel "Em volta" and the
+// Inspector say. The expected places are worked out here from the numbers of the plan and the place of the
+// panel. Each part of a tick is in ObjectPlacesTest.cpp, and the one that the program gives, in
+// MapSessionTest.cpp.
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -15,18 +16,16 @@
 #include <string_view>
 #include <vector>
 
-#include "Mu/Assets/CacheNames.hpp"
 #include "Mu/MapTool/MapLayers.hpp"
 #include "Mu/Online/OnlineClient.hpp"
 #include "Mu/World/WorldEvent.hpp"
-#include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Core/Image.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Rgba8.hpp"
 #include "Nexum/GridRpg/Grid/GridCell.hpp"
 
 #include "MapShell.hpp"
-#include "MapTestCache.hpp"
+#include "MapWithWalks.hpp"
 #include "WalkingWorld.hpp"
 #include "WorldEvents.hpp"
 
@@ -34,9 +33,14 @@ namespace {
 
 namespace world = mu::world;
 using map_shell::Close;
+using map_shell::HasColor;
 using map_shell::HasLine;
 using map_shell::MapShell;
 using map_shell::PixelAt;
+using map_with_walks::Enter;
+using map_with_walks::kMonsterStart;
+using map_with_walks::OpenField;
+using map_with_walks::ToolWithTheMap;
 using mu::maptool::kGroundColor;
 using mu::maptool::kHeroMarkColor;
 using mu::maptool::kNpcOrMonsterMarkColor;
@@ -50,16 +54,7 @@ using walking_world::WalkingWorld;
 using walking_world::Way;
 using world_events::kHero;
 using world_events::kMonster;
-using world_events::Monster;
-using world_events::Player;
 
-constexpr mu::assets::AttributeGridNumbers kLorencia{.folder = 1, .grid = 1};
-// A map of the session opens with this many pixels for each cell.
-constexpr float kPixels = 16.0F;
-
-// The character stands in (128, 128), in the middle of the panel, and the monster, 6 cells to its right.
-constexpr world::Cell kHeroCell{128, 128};
-constexpr world::Cell kMonsterStart{134, 128};
 constexpr world::Cell kMonsterEnd{138, 129};
 
 // The way of the monster, an example of the plan in another place: 3, 3, 3 and 4. The steps end in the ticks
@@ -76,62 +71,6 @@ constexpr world::Cell kMonsterEnd{138, 129};
 // The server walks it, turned up before the walk.
 [[nodiscard]] world::ObjectStartedWalking WalkOfTheMonster() {
     return {.id = kMonster, .source = kMonsterStart, .target = kMonsterEnd, .rotation = 5};
-}
-
-[[nodiscard]] std::vector<map_test_cache::CacheFile> OpenField() {
-    std::vector<map_test_cache::CacheFile> files;
-    files.push_back(map_test_cache::IndexFile(
-        {{nexum::assets::CacheResultKind::CellField, map_test_cache::PathOf(kLorencia)}}));
-    files.push_back(
-        map_test_cache::GridFile(kLorencia, 256, 256, std::vector<std::uint8_t>(std::size_t{256} * 256)));
-    return files;
-}
-
-// Puts the character and the monster in the world.
-void Enter(WalkingWorld& walks) {
-    world::HeroLoaded hero = world_events::Hero();
-    hero.position = kHeroCell;
-    walks.Tick({hero, Player(kHero, "test0Dk", kHeroCell), Monster(kMonster, 14, kMonsterStart)});
-}
-
-// The tool that shows the walks, with only the panel Map and the Inspector.
-struct ToolWithTheMap {
-    WalkingWorld walks;
-    MapShell tool{OpenField(), {}, map_shell::kStoreRoom, map_shell::kTarget, &walks.client};
-
-    ToolWithTheMap() {
-        Enter(walks);
-        tool.WaitForTheSession();
-    }
-
-    // The place of a point of the map on the screen, with a point of it in the middle of the panel, where a
-    // pixel is not cut.
-    [[nodiscard]] Vec2 PlaceOf(Vec2 point, Vec2 middle) const {
-        const Vec2 place = map_shell::MiddleOf(tool.view.Area());
-        return {std::floor(place.x + 0.5F) + ((point.x - middle.x) * kPixels),
-                std::floor(place.y + 0.5F) - ((point.y - middle.y) * kPixels)};
-    }
-    // The same with the character standing in the middle.
-    [[nodiscard]] Vec2 PlaceOf(Vec2 point) const { return PlaceOf(point, Vec2{128.5F, 128.5F}); }
-
-    // What the GPU draws at a part of the tick.
-    [[nodiscard]] Image PictureAt(float alpha) {
-        tool.alpha = alpha;
-        tool.Frame();
-        return tool.Picture();
-    }
-};
-
-// Whether the pixel at a place, or one next to it, has the color: the edges of a shape are blended.
-[[nodiscard]] bool HasColor(const Image& picture, Vec2 place, Rgba8 color) {
-    for (const float down : {-1.0F, 0.0F, 1.0F}) {
-        for (const float right : {-1.0F, 0.0F, 1.0F}) {
-            if (Close(PixelAt(picture, place + Vec2{right, down}), color)) {
-                return true;
-            }
-        }
-    }
-    return false;
 }
 
 // The steps of the directions, by their numbers (section 8.1 of the spec of the protocol), with Y up.
@@ -313,6 +252,7 @@ TEST_CASE("[0009-CA-15] the panel Em volta and the Inspector say the cell where 
     tool.WaitForTheSession();
     walks.GiveTheMap();
     const auto has = [&](std::string_view line) { return HasWords(tool.ShownLines(), line); };
+    CHECK(has("Seu personagem:"));
     CHECK(has("test0Dk (128, 128)"));
     CHECK(has("tipo 14 134, 128 6"));
     tool.choice->ChooseObject(kMonster);
@@ -349,6 +289,9 @@ TEST_CASE("[0009-CA-15] the panel Em volta and the Inspector say the cell where 
                                  : std::vector<world::WorldEvent>{});
         }
         const std::vector<std::string> lines = tool.ShownLines();
+        // The panel says where the character goes over its line, until it is there.
+        CHECK(HasLine(lines, "Seu personagem, indo à (131, 128):") == (expected.tick < 25));
+        CHECK(HasLine(lines, "Seu personagem:") == (expected.tick >= 25));
         for (const char* const line : {expected.hero, expected.monster, expected.place, expected.direction}) {
             CAPTURE(line);
             CHECK(HasWords(lines, line));

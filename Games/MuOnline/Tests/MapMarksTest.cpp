@@ -35,6 +35,7 @@ namespace {
 
 namespace world = mu::world;
 using map_shell::Close;
+using map_shell::HasColor;
 using map_shell::HasLine;
 using map_shell::MapShell;
 using map_shell::PixelAt;
@@ -91,19 +92,6 @@ void EnterAtTheMiddle(MapShell& tool) {
 
 [[nodiscard]] Vec2 Beside(Vec2 place, float right, float down) {
     return Vec2{place.x + right, place.y + down};
-}
-
-// Whether the pixel at a place, or one next to it, has the color: the edges of a shape are blended.
-[[nodiscard]] bool HasColor(const Image& picture, Vec2 place, Rgba8 color) {
-    constexpr std::array<float, 3> kNext{-1.0F, 0.0F, 1.0F};
-    for (const float down : kNext) {
-        for (const float right : kNext) {
-            if (Close(PixelAt(picture, Beside(place, right, down)), color)) {
-                return true;
-            }
-        }
-    }
-    return false;
 }
 
 // How many pixels of the panel have the color.

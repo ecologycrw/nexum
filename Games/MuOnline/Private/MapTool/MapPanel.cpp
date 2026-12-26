@@ -12,6 +12,8 @@
 #include "MarkDrawing.hpp"
 #include "Mu/CountText.hpp"
 #include "Mu/MapTool/MapLayers.hpp"
+#include "Mu/MapTool/ObjectPlaces.hpp"
+#include "Mu/Rules/HeroWalk.hpp"
 #include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Authoring/GuiTexture.hpp"
 #include "Nexum/Core/Math.hpp"
@@ -40,8 +42,8 @@ constexpr float kChosenFrame = 3.0F;
 
 // Whether the pointer went as far as a drag in the frame in which the button went up, which ImGui does not
 // count as one: a quick drag may end in the same frame as its motion.
-[[nodiscard]] bool LetGoFarFromThePress() {
-    const ImVec2 motion = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left, 0.0F);
+[[nodiscard]] bool LetGoFarFromThePress(ImGuiMouseButton button) {
+    const ImVec2 motion = ImGui::GetMouseDragDelta(button, 0.0F);
     const float threshold = ImGui::GetIO().MouseDragThreshold;
     return (motion.x * motion.x) + (motion.y * motion.y) >= threshold * threshold;
 }
@@ -113,6 +115,16 @@ void DrawChosenCell(const MapView& view, GridCell cell, ImDrawList& list) {
     DrawChosen(low, high, list);
 }
 
+// The way that the character still has, and the cell where the player sends it.
+void DrawOrders(const MapView& view, const HeroOrders& orders, ImDrawList& list) {
+    if (!orders.Way().empty()) {
+        DrawWay(list, view, orders.Way());
+    }
+    if (const std::optional<GridCell> target = orders.Target()) {
+        DrawTarget(list, view.MiddleOf(*target));
+    }
+}
+
 // The lines of the walks whose way nobody knows, and then the marks, with the frames of the chosen one.
 void DrawMarks(const MapView& view, const ObjectMarks& marks, std::optional<world::ObjectId> chosen,
                ImDrawList& list) {
@@ -135,6 +147,27 @@ void DrawMarks(const MapView& view, const ObjectMarks& marks, std::optional<worl
         }
         DrawMark(list, place, mark.kind, radius);
     }
+}
+
+// Why a click does not have the character walk.
+[[nodiscard]] const char* TextOf(WalkRefusal refusal) noexcept {
+    switch (refusal) {
+    case WalkRefusal::NoSession:
+        return "O personagem não anda: não há uma sessão.";
+    case WalkRefusal::NotInWorldYet:
+        return "O personagem não anda: ele ainda não entrou no mundo.";
+    case WalkRefusal::SessionOver:
+        return "O personagem não anda: a sessão terminou.";
+    case WalkRefusal::Replay:
+        return "O personagem não anda com o clique num replay: ele repete a gravação.";
+    case WalkRefusal::OtherMap:
+        return "O personagem não anda: o mapa aberto não é o dele.";
+    case WalkRefusal::NoGrid:
+        return "O personagem não anda: falta a grade do mapa dele.";
+    case WalkRefusal::OtherState:
+        break;
+    }
+    return "O personagem não anda: o mapa aberto é outro estado do mapa dele.";
 }
 
 // The line under the map: the cell under the pointer, with its attributes when the grid is there, or, without
@@ -160,9 +193,10 @@ void DrawCellLine(const std::optional<AttributeGrid>& grid, std::optional<GridCe
 
 } // namespace
 
-MapPanel::MapPanel(const MapOpening& opening, MapView& view, SessionMap& session, const MapChoice& choice,
-                   nexum::render::TextureStore& textures, nexum::debug::Logger& log)
-    : m_opening(&opening), m_view(&view), m_session(&session), m_choice(choice), m_image(textures, log) {}
+MapPanel::MapPanel(const MapOpening& opening, MapView& view, const SessionOnMap& session,
+                   const MapChoice& choice, nexum::render::TextureStore& textures, nexum::debug::Logger& log)
+    : m_opening(&opening), m_view(&view), m_session(session.map), m_client(session.client), m_choice(choice),
+      m_orders(session.client, *session.map), m_image(textures, log) {}
 
 void MapPanel::Draw() {
     m_drawnOpening = 0;
@@ -187,6 +221,8 @@ void MapPanel::Draw() {
     } else {
         m_marks.Clear();
     }
+    m_orders.Follow(*m_view);
+    DrawWalkNotices();
     DrawMap(asked, texture);
 }
 
@@ -228,6 +264,24 @@ void MapPanel::DrawNotices() const {
     }
 }
 
+void MapPanel::DrawWalkNotices() const {
+    if (const std::optional<WalkRefusal> refusal = m_orders.Refusal()) {
+        ImGui::TextWrapped("%s", TextOf(*refusal));
+    }
+    const rules::HeroWalk* const hero = m_client != nullptr ? m_client->WalkOfHero() : nullptr;
+    if (hero == nullptr) {
+        return;
+    }
+    if (const std::size_t corrections = m_client->CorrectionsOfHero(); corrections > 0) {
+        ImGui::TextWrapped("O servidor corrigiu a posição do personagem %zu %s.", corrections,
+                           NameOfCount(corrections, "vez", "vezes"));
+    }
+    if (const std::size_t unanswered = hero->Counts().unanswered; unanswered > 0) {
+        ImGui::TextWrapped("O servidor não respondeu a %zu %s de andar.", unanswered,
+                           NameOfCount(unanswered, "pedido", "pedidos"));
+    }
+}
+
 void MapPanel::TakePointer(const AskedMap& asked, bool letGo) {
     const float wheel = ImGui::GetIO().MouseWheel;
     if (ImGui::IsItemHovered() && wheel != 0.0F) {
@@ -235,18 +289,29 @@ void MapPanel::TakePointer(const AskedMap& asked, bool letGo) {
     }
     if (ImGui::IsItemActivated()) {
         m_dragged = false;
+        // ImGui keeps the item for the button that went down first, and gives the left one for both at once.
+        m_button = ImGui::IsMouseClicked(ImGuiMouseButton_Left) ? MapButton::Left : MapButton::Right;
     }
+    const bool isLeft = m_button == MapButton::Left;
+    const ImGuiMouseButton button = isLeft ? ImGuiMouseButton_Left : ImGuiMouseButton_Right;
     // A press that never went farther than the threshold of ImGui is a click, and does not move the map. The
     // first motion of a drag has what the pointer moved since the press.
-    if (ImGui::IsItemActive() && ImGui::IsMouseDragging(ImGuiMouseButton_Left)) {
-        const ImVec2 motion = ImGui::GetMouseDragDelta(ImGuiMouseButton_Left);
-        ImGui::ResetMouseDragDelta(ImGuiMouseButton_Left);
-        m_view->MoveBy(Vec2{motion.x, motion.y});
-        m_session->SetFollowsHero(false);
+    if (ImGui::IsItemActive() && ImGui::IsMouseDragging(button)) {
         m_dragged = true;
+        if (isLeft) {
+            const ImVec2 motion = ImGui::GetMouseDragDelta(button);
+            ImGui::ResetMouseDragDelta(button);
+            m_view->MoveBy(Vec2{motion.x, motion.y});
+            m_session->SetFollowsHero(false);
+        }
     }
-    if (letGo && !m_dragged && !LetGoFarFromThePress()) {
+    if (!letGo || m_dragged || LetGoFarFromThePress(button)) {
+        return;
+    }
+    if (isLeft) {
         ChooseAt(asked, PointerPlace());
+    } else {
+        WalkTo(PointerPlace());
     }
 }
 
@@ -263,6 +328,20 @@ void MapPanel::ChooseAt(const AskedMap& asked, Vec2 place) {
     }
 }
 
+void MapPanel::WalkTo(Vec2 place) {
+    // The mark of the character itself, which may cover many cells of a map seen from far, is no target.
+    const std::optional<world::ObjectId> object = m_marks.At(place, *m_view);
+    if (object && !IsHero(m_session->World().HeroState(), *object)) {
+        if (const std::optional<ObjectPlace> there = m_session->Places().PlaceOf(*object)) {
+            m_orders.WalkTo(there->cell);
+        }
+        return;
+    }
+    if (const std::optional<GridCell> cell = m_view->CellAt(place)) {
+        m_orders.WalkTo(*cell);
+    }
+}
+
 void MapPanel::DrawMap(const AskedMap& asked, std::optional<nexum::render::TextureHandle> texture) {
     const ImVec2 corner = ImGui::GetCursorScreenPos();
     const ImVec2 room = ImGui::GetContentRegionAvail();
@@ -272,7 +351,8 @@ void MapPanel::DrawMap(const AskedMap& asked, std::optional<nexum::render::Textu
     }
     m_view->SetArea(ScreenArea{.corner = Vec2{corner.x, corner.y}, .size = size});
     // It takes the drag, which would move the window of the panel.
-    const bool letGo = ImGui::InvisibleButton("map", GuiPlace(size));
+    const bool letGo = ImGui::InvisibleButton(
+        "map", GuiPlace(size), ImGuiButtonFlags_MouseButtonLeft | ImGuiButtonFlags_MouseButtonRight);
     TakePointer(asked, letGo);
     m_session->PlaceView();
     const bool pointed = ImGui::IsItemHovered();
@@ -287,6 +367,9 @@ void MapPanel::DrawMap(const AskedMap& asked, std::optional<nexum::render::Textu
     }
     if (const std::optional<CellOfMap> chosen = m_choice.Cell(asked)) {
         DrawChosenCell(*m_view, chosen->cell, list);
+    }
+    if (m_session->ShowsObjects()) {
+        DrawOrders(*m_view, m_orders, list);
     }
     DrawMarks(*m_view, m_marks, m_choice.Object(), list);
     list.PopClipRect();

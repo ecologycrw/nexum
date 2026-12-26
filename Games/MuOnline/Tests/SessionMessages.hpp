@@ -172,8 +172,12 @@ using Bytes = std::vector<std::byte>;
 }
 
 // The server putting the hero 0x0200 on a cell (C1 15).
+[[nodiscard]] inline Bytes PlacedAt(std::uint16_t id, std::uint8_t x, std::uint8_t y) {
+    return Make({0xC1, 0x08, 0x15, static_cast<std::uint8_t>(id >> 8U), static_cast<std::uint8_t>(id & 0xFFU),
+                 x, y, 0x00});
+}
 [[nodiscard]] inline Bytes HeroPlacedAt(std::uint8_t x, std::uint8_t y) {
-    return Make({0xC1, 0x08, 0x15, 0x02, 0x00, x, y, 0x00});
+    return PlacedAt(0x0200, x, y);
 }
 
 // The same at (144, 126).

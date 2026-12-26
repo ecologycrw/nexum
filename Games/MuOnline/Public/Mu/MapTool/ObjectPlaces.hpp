@@ -12,6 +12,7 @@
 #include <optional>
 
 #include "Mu/Online/OnlineClient.hpp"
+#include "Mu/Rules/HeroWalk.hpp"
 #include "Mu/World/WorldEvent.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Core/Math.hpp"
@@ -23,13 +24,18 @@ namespace mu::maptool {
 // Whether the object with this id is the character of the session.
 [[nodiscard]] bool IsHero(const world::Hero& hero, world::ObjectId id) noexcept;
 
+// The cell of the order of the player to the character, until the character stands on it or the order ends in
+// another way. The order itself lasts a little longer, until the server answers (rules::HeroWalk::Target).
+[[nodiscard]] std::optional<nexum::gridrpg::GridCell> OrderedCellOf(const rules::HeroWalk& hero) noexcept;
+
 struct ObjectPlace {
     // The cell where the object is for the rules: during a step, the one where the step ends.
     nexum::gridrpg::GridCell cell;
     // The point of the map (MapView.hpp) where its middle is: the middle of the cell, or, during a step, the
     // way between the middles of the two cells.
     nexum::core::Vec2 middle;
-    // The cell where its walk ends, while it has something left to walk.
+    // The cell where it goes, while it is not there yet: the one where its walk ends or, for the character
+    // with an order of the player, the one of the order, which its last request may not reach.
     std::optional<nexum::gridrpg::GridCell> goal;
     // Only without the walks: the cell from which the server walks it to `cell`, by a way that nobody knows.
     std::optional<nexum::gridrpg::GridCell> cameFrom;
@@ -62,6 +68,9 @@ public:
 private:
     // The walk of an object, or null without one. It lasts until the next tick.
     [[nodiscard]] const nexum::gridrpg::GridWalk* WalkOf(world::ObjectId id) const noexcept;
+    // The place of the object with this id on its walk.
+    [[nodiscard]] ObjectPlace PlaceOn(world::ObjectId id,
+                                      const nexum::gridrpg::GridWalk& walk) const noexcept;
 
     const world::WorldView* m_world;
     const online::OnlineClient* m_client;

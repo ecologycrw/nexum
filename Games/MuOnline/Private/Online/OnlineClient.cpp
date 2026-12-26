@@ -60,6 +60,14 @@ void OnlineClient::SetMapOfHero(nexum::gridrpg::AttributeGrid cells) {
 }
 
 OrderOutcome OnlineClient::OrderWalk(GridCell target) noexcept {
+    const OrderOutcome outcome = CheckOrder();
+    if (m_heroWalk && outcome == OrderOutcome::Taken) {
+        m_heroWalk->GoTo(target);
+    }
+    return outcome;
+}
+
+OrderOutcome OnlineClient::CheckOrder() const noexcept {
     if (!m_heroWalk || m_server->Status().state != ServerState::InWorld) {
         return OrderOutcome::NotInWorld;
     }
@@ -69,7 +77,6 @@ OrderOutcome OnlineClient::OrderWalk(GridCell target) noexcept {
     if (!m_ground) {
         return OrderOutcome::NoMap;
     }
-    m_heroWalk->GoTo(target);
     return OrderOutcome::Taken;
 }
 
@@ -113,6 +120,7 @@ void OnlineClient::ApplyEvents() {
 void OnlineClient::FollowEvent(const world::WorldEvent& event) {
     if (const auto* const loaded = std::get_if<world::HeroLoaded>(&event)) {
         m_heroWalk.emplace(GridCellOf(loaded->position));
+        m_correctionsOfHero = 0;
         // Their object may have come before their data.
         m_otherWalks.Leave(loaded->id);
         if (m_mapOfGround != loaded->map) {
@@ -121,6 +129,9 @@ void OnlineClient::FollowEvent(const world::WorldEvent& event) {
     } else if (const auto* const walked = std::get_if<world::ObjectStartedWalking>(&event)) {
         FollowWalk(walked->id, {.from = GridCellOf(walked->source), .to = GridCellOf(walked->target)});
     } else if (const auto* const corrected = std::get_if<world::PositionCorrected>(&event)) {
+        if (HeroWalkOf(corrected->id) != nullptr) {
+            ++m_correctionsOfHero;
+        }
         FollowPlace(corrected->id, GridCellOf(corrected->position));
     } else if (const auto* const entered = std::get_if<world::ObjectEntered>(&event)) {
         if (entered->position == entered->target) {

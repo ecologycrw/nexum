@@ -313,6 +313,55 @@ TEST_CASE("[0009-CA-10] a correction puts the hero on its cell at once, and ends
     CHECK(world.Requests().back() == Make({0xC1, 0x07, 0xD4, 0x62, 0x64, 0x51, 0x50}));
 }
 
+TEST_CASE("[0009-CA-15] the client counts each correction of the hero since they entered the world, and no "
+          "other place that the server says") {
+    InTheWorld world;
+    const OnlineClient& client = world.run.client;
+    // A walk, a walk that ends earlier, what is said of another one and where the hero is when they come into
+    // view are no corrections.
+    WalkFar(world, 10);
+    world.Tick(WalkedBetween(kHeroId, 100, 100, 100, 105));
+    world.Tick(NpcEnteredAt(120, 120, 120, 120));
+    world.Tick(PlacedAt(kNpcId, 121, 120));
+    REQUIRE(world.CellOf(kNpcId) == GridCell{.x = 121, .y = 120});
+    world.TicksUntil(100);
+    world.Tick(HeroEnteredAt(100, 105, 100, 105));
+    REQUIRE(world.Cell() == GridCell{.x = 100, .y = 105});
+    CHECK(client.CorrectionsOfHero() == 0);
+
+    // One that ends two requests, and one while the hero stands, which ends none.
+    world.Order({.x = 100, .y = 110});
+    world.Tick();
+    world.Order({.x = 104, .y = 106});
+    world.Tick();
+    world.Tick(HeroPlacedAt(98, 100));
+    CHECK(client.CorrectionsOfHero() == 1);
+    CHECK(world.Hero().Counts().corrected == 2);
+    world.Tick(HeroPlacedAt(98, 100));
+    CHECK(client.CorrectionsOfHero() == 2);
+    CHECK(world.Hero().Counts().corrected == 2);
+
+    // Another entry is another count, as the one of the requests.
+    world.Tick(CharacterInformationAt(50, 50));
+    CHECK(client.CorrectionsOfHero() == 0);
+    CHECK(world.Hero().Counts() == RequestCounts{});
+}
+
+TEST_CASE("[0009-CA-14] the client says whether it would take an order, without taking one") {
+    online_run::Run before;
+    CHECK(before.client.CheckOrder() == OrderOutcome::NotInWorld);
+    InTheWorld without(kStart, std::nullopt);
+    CHECK(without.run.client.CheckOrder() == OrderOutcome::NoMap);
+    InTheWorld world;
+    CHECK(world.run.client.CheckOrder() == OrderOutcome::Taken);
+    CHECK_FALSE(world.HasOrder());
+    world.TicksUntil(3);
+    CHECK(world.Requests().empty());
+    world.run.transport.Closed("the server went away");
+    world.Tick();
+    CHECK(world.run.client.CheckOrder() == OrderOutcome::NotInWorld);
+}
+
 TEST_CASE("[0009-CA-10] the hero walks what the server tells without a request, from its cell to its end") {
     InTheWorld world;
     WalkFar(world, 10);

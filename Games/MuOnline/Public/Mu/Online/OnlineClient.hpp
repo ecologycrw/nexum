@@ -85,6 +85,9 @@ public:
     // in place of the one before.
     [[nodiscard]] OrderOutcome OrderWalk(nexum::gridrpg::GridCell target) noexcept;
 
+    // What OrderWalk would answer now, without any order, for who says why the hero does not walk.
+    [[nodiscard]] OrderOutcome CheckOrder() const noexcept;
+
     // Each tick, whole: its events, the commands, the steps, who is on each cell, and its end. `now` is the
     // time of the frame, here and in the parts of the tick below. The ticks may go on after the end of the
     // session: the hero then only ends the step that already began, and the others go to where the server had
@@ -113,6 +116,9 @@ public:
     [[nodiscard]] const rules::HeroWalk* WalkOfHero() const noexcept {
         return m_heroWalk ? &*m_heroWalk : nullptr;
     }
+    // How many times the server put the hero on a cell with a correction, since they entered the world, as
+    // the counts of their walk (HeroWalk::Counts). One correction may end several requests, or none.
+    [[nodiscard]] std::uint32_t CorrectionsOfHero() const noexcept { return m_correctionsOfHero; }
     // Where an object in view is now, or the hero, with the way that they still have; null for one that is
     // not in view. It lasts until the next tick.
     [[nodiscard]] const nexum::gridrpg::GridWalk* WalkOf(world::ObjectId id) const noexcept;
@@ -147,6 +153,7 @@ private:
     world::WorldView m_view;
     // Born when the hero enters the world, and again at each entry.
     std::optional<rules::HeroWalk> m_heroWalk;
+    std::uint32_t m_correctionsOfHero = 0;
     // The ones of the other objects in view.
     rules::WalksInView m_otherWalks;
     // The map where the hero walks, and its number on the server.

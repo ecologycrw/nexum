@@ -43,14 +43,15 @@ public:
     AroundPanel(const online::ServerAdapter* server, SessionMap& session, const MapChoice& choice,
                 const nexum::core::Result<characters::CharactersData>& characters);
 
-    // Draws the state of the session, with the reason of one that failed; the character, with its name and
-    // its cell, and the key that makes the map follow it; and, under how many there are, a line for each
-    // other object: its mark, its name (ObjectNames.hpp), its cell and how far it is from the character, in
-    // steps (StepsBetween). A cell is the one where the object is now (ObjectPlace::cell), which changes at
-    // each step of whoever walks. The players come first, and then the NPCs and the monsters, each in the
-    // order of their ids, so a line does not move when an object walks. The line of the object that is chosen
-    // is marked. Only the lines in sight are drawn. A click on a line does what Choose does. A frame asks for
-    // no memory once the panel drew as many objects before (INV-13).
+    // Draws the state of the session, with the reason of one that failed; the character, with its name, its
+    // cell and, while it walks, where it goes (ObjectPlace::goal), and the key that makes the map follow it;
+    // and, under how many there are, a line for each other object: its mark, its name (ObjectNames.hpp), its
+    // cell and how far it is from the character, in steps (StepsBetween). A cell is the one where the object
+    // is now (ObjectPlace::cell), which changes at each step of whoever walks. The players come first, and
+    // then the NPCs and the monsters, each in the order of their ids, so a line does not move when an object
+    // walks. The line of the object that is chosen is marked. Only the lines in sight are drawn. A click on a
+    // line does what Choose does. A frame asks for no memory once the panel drew as many objects before
+    // (INV-13).
     void Draw() override;
 
     // Chooses an object and puts it in the middle of the map (SessionMap::ShowObject). One that is not in

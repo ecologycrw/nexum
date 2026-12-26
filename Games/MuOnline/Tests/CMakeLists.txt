@@ -87,6 +87,9 @@ if(NEXUM_AUTHORING)
     target_sources(muonline_tests PRIVATE SessionEndTest.cpp)
     # CA-15 of slice 9: where each object is between two ticks, and what the map tool draws and writes of the walks.
     target_sources(muonline_tests PRIVATE MapWalkTest.cpp ObjectPlacesTest.cpp)
+    # CA-14 of slice 9: the clicks of the player that have the character walk, and what the map shows of them; and
+    # CA-12: the same clicks in a replay.
+    target_sources(muonline_tests PRIVATE MapOrdersTest.cpp)
     target_compile_definitions(muonline_tests PRIVATE NEXUM_AUTHORING_ENABLED=1)
     target_sources(muonline_tests PRIVATE FigureOpeningTest.cpp ModelListTest.cpp ModelViewerTest.cpp
         ViewerCameraTest.cpp ViewerCaptureTest.cpp ViewerCharacterTest.cpp ViewerCharactersFileTest.cpp

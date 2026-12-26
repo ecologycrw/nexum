@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <optional>
 #include <string>
@@ -270,6 +271,18 @@ struct ToolOfTest {
         }
     }
 
+    // Clicks on a place of the window with the right button, in frames in which no time goes by, so without a
+    // tick.
+    void RightClick(Vec2 place) {
+        for (const EventKind kind :
+             {EventKind::PointerMoved, EventKind::MouseButtonPressed, EventKind::MouseButtonReleased}) {
+            platform::Event event = viewer_shell::ButtonAt(kind, place, platform::MouseButton::Right);
+            event.window = app->Window().PlatformWindow().Id();
+            REQUIRE(app->OnEvent(event) == AppStatus::Continue);
+            REQUIRE(app->Frame(Seconds{now}, Seconds{0.0}, DrawsNothing()) == AppStatus::Continue);
+        }
+    }
+
     // The cell of the character in its walk, ahead of the server.
     [[nodiscard]] GridCell CellOfWalk() const {
         REQUIRE(client->WalkOfHero() != nullptr);
@@ -406,6 +419,16 @@ struct LiveTool {
     void Answer(const session_messages::Bytes& message) {
         transport->Message(message);
         tool.Frames(1);
+    }
+
+    // The requests to walk (C1, the length and D4) that the session sent, without the pings, which leave by
+    // the clock and so in any frame.
+    [[nodiscard]] std::vector<session_messages::Bytes> RequestsToWalk() const {
+        std::vector<session_messages::Bytes> requests;
+        std::ranges::copy_if(transport->sent, std::back_inserter(requests), [](const auto& message) {
+            return message.size() > 2 && message[2] == std::byte{0xD4};
+        });
+        return requests;
     }
 
     [[nodiscard]] mu::recording::Recording ReadRecording() const {
@@ -1077,6 +1100,107 @@ namespace {
 }
 
 } // namespace
+
+namespace {
+
+// The middle of the mark of the character, which stands turned to the lower left, in what the tools drew last
+// over the map: 7 pixels from the end of its color at the right and at the top, inside its ring and its edge.
+[[nodiscard]] Vec2 PlaceOfTheHero(ToolOfTest& tool) {
+    const auto width = static_cast<float>(tool.app->Window().Size().width);
+    Vec2 corner{0.0F, 1.0e6F};
+    for (const nexum::render::OverlayVertex& vertex : tool.app->Tools().Overlay().Vertices()) {
+        const bool isOverTheMap = vertex.position.x > 0.21F * width && vertex.position.x < 0.75F * width;
+        if (vertex.color == mu::maptool::kHeroMarkColor && isOverTheMap) {
+            corner = {std::max(corner.x, vertex.position.x), std::min(corner.y, vertex.position.y)};
+        }
+    }
+    REQUIRE(corner.x > 0.0F);
+    return corner + Vec2{-7.0F, 7.0F};
+}
+
+// How many corners of the color of the character are drawn over the map: with its way, more than with only
+// its mark.
+[[nodiscard]] std::size_t CornersOfTheHero(ToolOfTest& tool) {
+    const auto width = static_cast<float>(tool.app->Window().Size().width);
+    return static_cast<std::size_t>(
+        std::ranges::count_if(tool.app->Tools().Overlay().Vertices(), [width](const auto& vertex) {
+            return vertex.color == mu::maptool::kHeroMarkColor && vertex.position.x > 0.21F * width &&
+                   vertex.position.x < 0.75F * width;
+        }));
+}
+
+} // namespace
+
+TEST_CASE("[0009-CA-14] [0009-CA-12] a click with the right button on the window sends the request to walk "
+          "in the next tick, with its bytes, and in the replay of the session the click does nothing") {
+    constexpr GridCell kEnd{.x = 144, .y = 126};
+    constexpr std::string_view kNotInAReplay =
+        "O personagem não anda com o clique num replay: ele repete a gravação.";
+    LiveTool live("click_recorded", std::nullopt, OpenField());
+    ToolOfTest& tool = live.tool;
+    live.WalkToTheWorld();
+    tool.WaitForTheMap(kFirst);
+    tool.FrameWithATick();
+    tool.FrameWithATick();
+    // One cell to the left of the character and three above it, at 16 pixels for each cell.
+    tool.RightClick(PlaceOfTheHero(tool) + Vec2{-16.0F, -48.0F});
+    CHECK(live.RequestsToWalk().empty());
+    CHECK(tool.client->WalkOfHero()->Target() == kEnd);
+    tool.FrameWithATick();
+    // V2 of the knowledge center, a request of a real session (OnlineClientTest.cpp).
+    const std::vector<session_messages::Bytes> request{
+        session_messages::Make({0xC1, 0x08, 0xD4, 0x91, 0x7B, 0x53, 0x65, 0x50})};
+    CHECK(live.RequestsToWalk() == request);
+    live.transport->Message(session_messages::HeroWalked());
+    for (int tick = 0; tick < 60; ++tick) {
+        tool.FrameWithATick();
+    }
+    CHECK(tool.CellOfWalk() == kEnd);
+    CHECK(live.RequestsToWalk() == request);
+    CHECK_FALSE(Shows(tool.ShownText(), "O personagem não anda"));
+    live.transport->Message(session_messages::NpcLeftTheView());
+    tool.FrameWithATick();
+    CHECK(tool.Close() == AppStatus::Success);
+    tool.app.reset();
+    CHECK(tool.recording->WriteRecording(0) == 0);
+    CHECK(live.ReadRecording().Commands() == 1);
+
+    ToolOfTest again("click_replayed");
+    again.firstMap = OpenField();
+    again.options.replayPath = tool.options.recordPath;
+    again.OpenAsMuClient(nullptr);
+    again.WaitForTheMap(kFirst);
+    // The session has nothing from the entry in the world until the click, 100 s after the start.
+    again.now = 95.0;
+    std::vector<GridCell> cells;
+    std::size_t cornersStanding = 0;
+    std::size_t clicks = 0;
+    while (!again.LogHas(kStaysOpen)) {
+        REQUIRE(again.now < 110.0);
+        again.FrameWithATick();
+        if (cells.empty() || cells.back() != again.CellOfWalk()) {
+            cells.push_back(again.CellOfWalk());
+        }
+        if (cells.size() == 1) {
+            cornersStanding = CornersOfTheHero(again);
+        } else if (cells.size() == 3 && clicks == 0) {
+            // In the second step, its way is on the map, and a click changes nothing of it.
+            ++clicks;
+            CHECK(CornersOfTheHero(again) > cornersStanding);
+            const nexum::platform::PixelSize size = again.app->Window().Size();
+            again.RightClick(
+                Vec2{0.5F * static_cast<float>(size.width), 0.6F * static_cast<float>(size.height)});
+            CHECK(Shows(again.ShownText(), kNotInAReplay));
+            CHECK_FALSE(again.client->WalkOfHero()->Target().has_value());
+        }
+    }
+    CHECK(clicks == 1);
+    CHECK(cells ==
+          std::vector<GridCell>{{.x = 145, .y = 123}, {.x = 144, .y = 124}, {.x = 144, .y = 125}, kEnd});
+    CHECK(again.LogHas("the replay reached the end of the recording, where the client ended it: every tick "
+                       "and checkpoint matched"));
+    CHECK(again.Close() == AppStatus::Success);
+}
 
 TEST_CASE("[0009-CA-15] the map tool draws whoever walks between two ticks, at each part of a tick that the "
           "frames of a fast screen show") {

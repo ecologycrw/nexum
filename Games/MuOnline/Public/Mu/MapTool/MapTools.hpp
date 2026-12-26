@@ -48,9 +48,10 @@ struct SessionInView {
     const online::ServerAdapter* server = nullptr;
     // The view of the world that the session fills, or an empty one without a session; never null.
     const world::WorldView* world = nullptr;
-    // The client that fills it, whose walks say where each object is now; null without a session, and in the
-    // proof scene, where nobody walks from cell to cell (ObjectPlaces.hpp).
-    const online::OnlineClient* client = nullptr;
+    // The client that fills it, whose walks say where each object is now, and that takes the orders of the
+    // player from the clicks on the map (HeroOrders.hpp), the only change that the tools make to it; null
+    // without a session, and in the proof scene, where nobody walks from cell to cell (ObjectPlaces.hpp).
+    online::OnlineClient* client = nullptr;
 };
 
 class MapTools {

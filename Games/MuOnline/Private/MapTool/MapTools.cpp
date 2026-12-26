@@ -56,8 +56,10 @@ MapTools::MapTools(nexum::jobs::JobSystem& jobs, const nexum::assets::Vfs* cache
       m_session(m_places, m_opening, m_view),
       m_shell(Accepted(authoring::ToolShell::Create(log, kMapToolArrangement))),
       m_choice(AddKinds(m_shell, m_opening, m_places, characters)) {
-    m_map =
-        AddPanel(m_shell, std::make_unique<MapPanel>(m_opening, m_view, m_session, m_choice, textures, log));
+    m_map = AddPanel(m_shell,
+                     std::make_unique<MapPanel>(m_opening, m_view,
+                                                SessionOnMap{.map = &m_session, .client = session.client},
+                                                m_choice, textures, log));
     m_maps = AddPanel(m_shell, std::make_unique<MapsPanel>(m_list, m_opening));
     AddPanel(m_shell, std::make_unique<LayersPanel>(m_opening, m_view));
     m_around =

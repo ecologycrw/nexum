@@ -76,7 +76,7 @@ core::Result<void> MapApp::Start(const ClientOptions& options) {
         return core::MakeError("could not start the workers: " + workers.error().message);
     }
     m_workers = std::move(*workers);
-    const online::OnlineClient* const client = m_session.Client();
+    online::OnlineClient* const client = m_session.Client();
     m_tools = std::make_unique<maptool::MapTools>(
         *m_workers, m_vfs.get(),
         maptool::SessionInView{.server = m_session.Server(),

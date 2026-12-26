@@ -89,8 +89,14 @@ void AroundPanel::DrawSession() const {
 }
 
 void AroundPanel::DrawHero(const world::Hero& hero) {
-    ImGui::TextUnformatted("Seu personagem:");
     const world::WorldView& world = m_session->World();
+    const std::optional<ObjectPlace> place = m_session->Places().PlaceOf(hero.id);
+    // Where it goes is in the title, so no line of the panel moves when it starts or ends a walk.
+    if (place && place->goal) {
+        ImGui::Text("Seu personagem, indo à (%d, %d):", place->goal->x, place->goal->y);
+    } else {
+        ImGui::TextUnformatted("Seu personagem:");
+    }
     const WorldObject* const object = world.Find(hero.id);
     LogLine line;
     if (object != nullptr) {
@@ -98,7 +104,7 @@ void AroundPanel::DrawHero(const world::Hero& hero) {
     } else {
         line.Append("ainda fora da visão");
     }
-    if (const std::optional<ObjectPlace> place = m_session->Places().PlaceOf(hero.id)) {
+    if (place) {
         line.Append(" (").AppendNumber(static_cast<std::uint64_t>(place->cell.x)).Append(", ");
         line.AppendNumber(static_cast<std::uint64_t>(place->cell.y)).Append(")");
     }

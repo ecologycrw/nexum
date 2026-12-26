@@ -188,6 +188,52 @@ TEST_CASE("[0009-CA-15] the character is where its own walk has it, ahead of the
     CheckStands(places, kHero, {.x = 104, .y = 101});
 }
 
+TEST_CASE("[0009-CA-15] the character with an order goes to the cell of the order, beyond its last request, "
+          "until it is there or the order ends") {
+    WalkingWorld world;
+    world.Tick({HeroAt({100, 100})});
+    // A wall around the second target.
+    world.GiveTheMap(walk_test_map::MakeGrid({{.left = 109, .right = 111, .top = 119, .bottom = 121}}));
+    const ObjectPlaces places(world.client.View(), &world.client);
+    const auto goal = [&places] { return PlaceOf(places, kHero).goal; };
+    constexpr GridCell kFar{.x = 100, .y = 120};
+    REQUIRE(world.client.OrderWalk(kFar) == OrderOutcome::Taken);
+    CHECK(goal() == kFar);
+    // The first request ends on (100, 113), in the tick 109, where the character waits for the answer.
+    world.Tick();
+    REQUIRE(world.client.WalkOfHero()->Walk().CellsAhead().back() == GridCell{.x = 100, .y = 113});
+    CHECK(goal() == kFar);
+    world.Ticks(114);
+    CHECK(PlaceOf(places, kHero).cell == GridCell{.x = 100, .y = 113});
+    CHECK_FALSE(world.client.WalkOfHero()->Walk().IsWalking());
+    CHECK(goal() == kFar);
+    world.Tick({world::ObjectStartedWalking{
+        .id = kHero, .source = {100, 100}, .target = {100, 113}, .rotation = 1}});
+    world.Ticks(70);
+    // There, before the server answers the last request, whose order still lasts.
+    CHECK(PlaceOf(places, kHero).cell == kFar);
+    CHECK(world.client.WalkOfHero()->Target() == kFar);
+    CHECK_FALSE(goal().has_value());
+
+    // To a wall, the cell of the order is one where the character never is, and the order ends beside it.
+    world.Tick({world::ObjectStartedWalking{
+        .id = kHero, .source = {100, 113}, .target = {100, 120}, .rotation = 1}});
+    constexpr GridCell kWall{.x = 110, .y = 120};
+    REQUIRE(world.client.OrderWalk(kWall) == OrderOutcome::Taken);
+    world.Tick();
+    CHECK(goal() == kWall);
+    world.Tick({world::ObjectStartedWalking{
+        .id = kHero, .source = {100, 120}, .target = {108, 120}, .rotation = 1}});
+    world.Ticks(80);
+    CHECK(PlaceOf(places, kHero).cell == GridCell{.x = 108, .y = 120});
+    CHECK_FALSE(goal().has_value());
+
+    // A walk of the server without an order goes to its own end.
+    world.Tick({world::ObjectStartedWalking{
+        .id = kHero, .source = {108, 120}, .target = {108, 115}, .rotation = 1}});
+    CHECK(goal() == GridCell{.x = 108, .y = 115});
+}
+
 TEST_CASE("[0009-CA-15] whoever the server puts on a cell is there at once, without sliding, turned to where "
           "it said, and whoever leaves has no place") {
     WalkingWorld world;
