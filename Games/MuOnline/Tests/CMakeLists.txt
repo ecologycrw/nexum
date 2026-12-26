@@ -6,6 +6,7 @@ nexum_add_tests(muonline_tests
         CharactersDataTest.cpp
         CharactersFileTest.cpp
         CipherTest.cpp
+        ClickPathTest.cpp
         ClientCodecTest.cpp
         ClientOptionsTest.cpp
         DialectTest.cpp
@@ -17,6 +18,7 @@ nexum_add_tests(muonline_tests
         FoundationSceneTest.cpp
         FrameReaderTest.cpp
         FoundationScreenTest.cpp
+        HeroWalkTest.cpp
         MapAttributesTest.cpp
         MapFoldersTest.cpp
         MeshDrawingTest.cpp
@@ -25,6 +27,7 @@ nexum_add_tests(muonline_tests
         ModuleIdentityTest.cpp
         NetworkTransportTest.cpp
         OnlineClientTest.cpp
+        OnlineWalkTest.cpp
         PacketExamplesTest.cpp
         PacketLogTest.cpp
         PingTest.cpp
@@ -34,7 +37,11 @@ nexum_add_tests(muonline_tests
         SessionTest.cpp
         StateDigestTest.cpp
         TickReportTextTest.cpp
+        TickReportsTest.cpp
         TranslatorTest.cpp
+        WalkCommandTest.cpp
+        WalkNumbersTest.cpp
+        WalksInViewTest.cpp
         WorldViewTest.cpp
     DEPS MuOnline nexum_test_log nexum_test_paths Nexum::NetTestServer)
 # CA-15 and CA-18 of slice 4, and CA-10 to CA-13 of slice 5: the model viewer, its commands, its capture, its list of
@@ -71,6 +78,21 @@ if(NEXUM_AUTHORING)
     # CA-15 and CA-11 of slice 8: the map tool whole, without a session and with one, live, recorded and replayed, and
     # its arrangement beside that of the viewer; and CA-17: its proof scene and the capture of it.
     target_sources(muonline_tests PRIVATE MapCaptureTest.cpp MapSessionTest.cpp MapToolsTest.cpp ${map_app_sources})
+    # CA-05 of slice 9: the summary of the times of the frames at the end of the other two windows of MuClient, the
+    # foundation screen and the model viewer; the one of the map tool is in MapSessionTest.cpp.
+    target_sources(muonline_tests PRIVATE WindowRunSummaryTest.cpp "${tool_window_folder}/FoundationApp.cpp"
+        "${tool_window_folder}/ViewerApp.cpp")
+    # CA-04 of slice 9: a replay that finds its difference only when the program ends, in the two windows that can
+    # have a session.
+    target_sources(muonline_tests PRIVATE SessionEndTest.cpp)
+    # CA-15 of slice 9: where each object is between two ticks, and what the map tool draws and writes of the walks.
+    target_sources(muonline_tests PRIVATE MapWalkTest.cpp ObjectPlacesTest.cpp)
+    # CA-14 of slice 9: the clicks of the player that have the character walk, and what the map shows of them; and
+    # CA-12: the same clicks in a replay.
+    target_sources(muonline_tests PRIVATE MapOrdersTest.cpp)
+    # CA-16 of slice 9: the character that goes around the points of --walk; in the window of MuClient, the case is in
+    # MapSessionTest.cpp.
+    target_sources(muonline_tests PRIVATE WalkRoundTest.cpp)
     target_compile_definitions(muonline_tests PRIVATE NEXUM_AUTHORING_ENABLED=1)
     target_sources(muonline_tests PRIVATE FigureOpeningTest.cpp ModelListTest.cpp ModelViewerTest.cpp
         ViewerCameraTest.cpp ViewerCaptureTest.cpp ViewerCharacterTest.cpp ViewerCharactersFileTest.cpp
@@ -93,10 +115,10 @@ target_compile_definitions(muonline_tests PRIVATE
 
 # CA-14 of slice 6: the real cache of MU, which muimport made from the files of the game, against the numbers that
 # the knowledge center measured: the 90 parts of the 18 forms of the data file and their bones against player/player,
-# the body of the Skeleton, and the keys of the actions of player/player and of the monster models. It runs only on
-# the computer of the developer, with the folder of the cache in NEXUM_REAL_CACHE (docs/setup/DEV.md); without it, as
-# in the verify and in the CI, the program writes that it is skipped, and CTest reports it as skipped, never as
-# passed.
+# the body of the Skeleton, and the keys of the actions of player/player and of the monster models. CA-08 of slice 9:
+# the walk of 39 cells that it measured in Lorencia, on the attribute grid of that map. It runs only on the computer
+# of the developer, with the folder of the cache in NEXUM_REAL_CACHE (docs/setup/DEV.md); without it, as in the
+# verify and in the CI, the program writes that it is skipped, and CTest reports it as skipped, never as passed.
 nexum_add_tests(muonline_real_cache_tests
     SOURCES RealCacheTest.cpp
     DEPS MuOnline Nexum::Assets Nexum::Platform

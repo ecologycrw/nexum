@@ -1,10 +1,12 @@
 // The table of the directions of the MU (Mu/World/Directions.hpp; CA-14 of slice 8), against the table of the
 // knowledge center (docs/specs/protocolo/protocolo-106-3-m2.md, section 8.1), written here apart, and against
-// the walks of the same section, whose cells came from a test of OpenMU and from real captures.
+// the walks of the same section, whose cells came from a test of OpenMU and from real captures. Then the way
+// back, the number of the direction of a step (CA-11 of slice 9).
 #include <doctest/doctest.h>
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <optional>
 #include <vector>
 
@@ -13,6 +15,7 @@
 namespace {
 
 using mu::world::CellStep;
+using mu::world::DirectionOf;
 using mu::world::StepOf;
 
 struct Place {
@@ -63,4 +66,28 @@ TEST_CASE("[0008-CA-14] the directions lead the walks V1 to V4 of the knowledge 
             CHECK(at == walk.cells[step + 1]);
         }
     }
+}
+
+TEST_CASE("[0009-CA-11] each step to a neighbor has the number of the table of the knowledge center, and any "
+          "other step has none") {
+    CHECK(DirectionOf({.x = -1, .y = -1}) == 0);
+    CHECK(DirectionOf({.x = 0, .y = -1}) == 1);
+    CHECK(DirectionOf({.x = 1, .y = -1}) == 2);
+    CHECK(DirectionOf({.x = 1, .y = 0}) == 3);
+    CHECK(DirectionOf({.x = 1, .y = 1}) == 4);
+    CHECK(DirectionOf({.x = 0, .y = 1}) == 5);
+    CHECK(DirectionOf({.x = -1, .y = 1}) == 6);
+    CHECK(DirectionOf({.x = -1, .y = 0}) == 7);
+    int numbered = 0;
+    for (std::int32_t y = -300; y <= 300; ++y) {
+        for (std::int32_t x = -300; x <= 300; ++x) {
+            numbered += DirectionOf({.x = x, .y = y}).has_value() ? 1 : 0;
+        }
+    }
+    // The 8 above, so neither the step that goes nowhere nor a longer one, whose lowest byte is a small
+    // number.
+    CHECK(numbered == 8);
+    constexpr std::int32_t kFar = std::numeric_limits<std::int32_t>::max();
+    CHECK_FALSE(DirectionOf({.x = kFar, .y = 0}).has_value());
+    CHECK_FALSE(DirectionOf({.x = 0, .y = -kFar}).has_value());
 }

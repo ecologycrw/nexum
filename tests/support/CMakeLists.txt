@@ -7,10 +7,32 @@ add_library(nexum_test_main OBJECT DoctestMain.cpp)
 target_link_libraries(nexum_test_main PUBLIC doctest::doctest PRIVATE nexum_test_failures)
 # With the real standard headers, doctest can print std::string_view and other standard types when a check fails.
 target_compile_definitions(nexum_test_main PUBLIC DOCTEST_CONFIG_USE_STD_HEADERS)
+# std::getenv is standard C++, and only MSVC warns about it.
+target_compile_definitions(nexum_test_main PRIVATE _CRT_SECURE_NO_WARNINGS)
 nexum_apply_defaults(nexum_test_main)
 
 nexum_add_tests(nexum_test_main_tests
     SOURCES DoctestMainTest.cpp)
+# The option --case of "scripts/dev.py one" reaches the programs in a variable. With a filter that no case matches, a
+# program that obeys it runs none. One that did not read it would run them all, and --case would choose nothing.
+add_test(NAME nexum_test_main_takes_the_filter_of_the_environment COMMAND nexum_test_main_tests)
+set_tests_properties(nexum_test_main_takes_the_filter_of_the_environment PROPERTIES
+    ENVIRONMENT "NEXUM_TEST_CASE=*no case has this name*"
+    PASS_REGULAR_EXPRESSION "test cases: +0 \\|")
+# [0009-CA-03] A program that is stopped in the middle of a case, or that crashes in one, has already written the name
+# of that case (P-0068). The limit of CTest is longer than all the waits of the script together, so it only keeps the
+# script itself from hanging.
+nexum_add_program(nexum_unfinished_case_program
+    SOURCES UnfinishedCaseTest.cpp
+    DEPS nexum_test_main doctest::doctest)
+foreach(ends stopped crashed)
+    add_test(NAME nexum_test_main_names_the_case_that_${ends}
+        COMMAND "${CMAKE_COMMAND}"
+            -DPROGRAM=$<TARGET_FILE:nexum_unfinished_case_program>
+            -DENDS=${ends}
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckUnfinishedCase.cmake")
+    set_tests_properties(nexum_test_main_names_the_case_that_${ends} PROPERTIES TIMEOUT 120)
+endforeach()
 
 # A log output in memory, for the tests that check what reaches the log (Nexum/TestSupport/MemoryLogSink.hpp).
 # It came from the third copy of the same class in the tests (docs/CONVENTIONS.md, "Regra de três").

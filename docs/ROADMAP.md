@@ -32,7 +32,7 @@
 
 ## Agora
 
-Nenhuma fatia em andamento. A próxima é a fatia 9, o andar, que começa pelo `/planejar`.
+- **Fatia 9, o andar** (M2, parte 2): [spec](../specs/0009-andar/spec.md). O clique para andar na ferramenta do mapa, com o A\* do kit, a previsão e a correção do servidor, e os outros andando passo a passo. Com os 30 minutos andando no OpenMU local e a hora de fuzzing dos 8 alvos que faltam, ela fecha o M2.
 
 ## Próximas
 
@@ -42,7 +42,7 @@ A ordem segue o [ADR 0032](adr/0032-rede-antes-do-importador.md): a rede do M2 v
 
 A parte 1 do M2 está feita, com a fatia 1 (a rede até o mundo) e a fatia 2 (a gravação `.mucap` e o replay). O M1 está fechado, com as fatias 3 (o importador de modelos e texturas), 4 (o visualizador), 5 (o ImGui e a casca das ferramentas de autoria), 6 (as classes e os 20 monstros) e 7 (as alturas, as tabelas, os áudios e a hora de fuzzing).
 
-A parte 2 do M2 tem duas fatias, pela escolha do dono na retrospectiva da fatia 7. A primeira, a fatia 8 (o mapa em 2D), está feita. Ela veio antes porque o andar depende do mapa: o servidor recusa um passo numa célula bloqueada. Falta a segunda, confirmada pelo dono na retrospectiva da fatia 8:
+A parte 2 do M2 tem duas fatias, pela escolha do dono na retrospectiva da fatia 7. A primeira, a fatia 8 (o mapa em 2D), está feita. Ela veio antes porque o andar depende do mapa: o servidor recusa um passo numa célula bloqueada. A segunda, confirmada pelo dono na retrospectiva da fatia 8, está em "Agora":
 
 - **a fatia 9, o andar:** o clique para andar, com o A\* do kit, os 30 minutos andando sem queda e a hora de fuzzing, que fecham o marco. Ela traz também os consertos pequenos e as regras aceitos na retrospectiva da fatia 8, que estão em "Processadas" nas [propostas](PROPOSALS.md).
 

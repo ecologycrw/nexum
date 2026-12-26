@@ -1,12 +1,17 @@
 #include <doctest/doctest.h>
 
 #include <cstdint>
+#include <vector>
 
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
+#include "Nexum/GridRpg/Grid/GridCell.hpp"
+#include "Nexum/GridRpg/Grid/OccupancyGrid.hpp"
+#include "Nexum/GridRpg/Movement/PathFinder.hpp"
 #include "Nexum/Time/Seconds.hpp"
 #include "OtherGame/OtherGame.hpp"
 
 using nexum::gridrpg::AttributeGrid;
+using nexum::gridrpg::GridCell;
 using nexum::time::Seconds;
 
 TEST_CASE("another game of the genre works with the engine and the kit alone") {
@@ -51,4 +56,37 @@ TEST_CASE("[0008-CA-10] another game of the genre walks on the grid of the kit b
 
     // The kit keeps no rule: the same grid answers a stricter one, of someone who never enters the water.
     CHECK(grid->CountWalkable({.ignoredBits = other_game::kTallGrass, .firstBlocked = 1}) == 2);
+}
+
+TEST_CASE("[0009-CA-08] another game of the genre finds paths with the search of the kit and its own costs") {
+    // Dry land but for two cells of the row y = 1: grass at the depth of 3 in (3, 1), which the hero wades
+    // through, and at the depth of 4 in (4, 1), which stops it.
+    std::vector<std::uint8_t> depths(24);
+    depths[9] = other_game::kTallGrass | 3;
+    depths[10] = other_game::kTallGrass | 4;
+    const auto grid = AttributeGrid::FromValues(6, 4, depths);
+    REQUIRE(grid.has_value());
+    nexum::gridrpg::OccupancyGrid occupancy(grid->Size());
+    nexum::gridrpg::PathFinder finder(grid->Size(), other_game::HeroPathRules());
+    nexum::gridrpg::PathQuery query{.origin = {.x = 3, .y = 0},
+                                    .target = {.x = 5, .y = 2},
+                                    .walk = other_game::HeroWalkRule(),
+                                    .mostExamined = 24};
+    const auto findCells = [&] {
+        const nexum::gridrpg::Path path = finder.Find(*grid, occupancy, query);
+        return std::vector<GridCell>(path.cells.begin(), path.cells.end());
+    };
+    // Two paths of the same length go around the deep cell. The costs and the order of this game choose the
+    // one through the grass; with the ones of the tests of the kit, the other one is chosen.
+    const std::vector<GridCell> throughTheGrass{
+        {.x = 3, .y = 0}, {.x = 3, .y = 1}, {.x = 4, .y = 2}, {.x = 5, .y = 2}};
+    const std::vector<GridCell> overDryLand{
+        {.x = 3, .y = 0}, {.x = 4, .y = 0}, {.x = 5, .y = 1}, {.x = 5, .y = 2}};
+    CHECK(findCells() == throughTheGrass);
+
+    // Someone in the grass is in the way, unless the game says that it does not matter.
+    occupancy.Mark({.x = 3, .y = 1});
+    CHECK(findCells() == overDryLand);
+    query.occupiedBlocks = false;
+    CHECK(findCells() == throughTheGrass);
 }

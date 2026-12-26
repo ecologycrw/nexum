@@ -62,7 +62,8 @@ public:
     [[nodiscard]] online::OnlineClient* Client() const noexcept { return m_parts.client.get(); }
     [[nodiscard]] const online::ServerAdapter* Server() const noexcept { return m_parts.server.get(); }
 
-    // Whether there is a session that did not end (End): only then do the frames run the steps of the client.
+    // Whether there is a session that did not end (End): only then do the frames take what the server sends
+    // and run its clocks. The ticks may go on after it (OnlineClient::Tick).
     [[nodiscard]] bool IsRunning() const noexcept { return m_parts.client != nullptr && !m_ended; }
 
     // Starts the server, once, before the first frame. Without a session, it does nothing.
@@ -74,10 +75,12 @@ public:
     [[nodiscard]] nexum::platform::AppStatus Check(nexum::time::Seconds now) const;
 
     // Ends the session with the answer of the program: the events that wait for a tick are applied, the
-    // recording ends, and the summary of the session goes to the log. A replay stopped before the end of its
-    // recording changes the answer to Failure. It happens once: after it, the call only gives the answer
-    // again, Failure when the session ended with it and `status` when it did not. Without a session, it gives
-    // `status`.
+    // recording ends, and the summary of the session goes to the log, with the one of the walk of the hero
+    // when they were in the world (CA-16 of slice 9). The answer changes to Failure for a session that
+    // failed, also when only those last events showed it, as a replay that differs from its recording there
+    // (P-0063), and for a replay stopped before the end of its recording. It happens once: after it, the call
+    // only gives the answer again, Failure when the session ended with it and `status` when it did not.
+    // Without a session, it gives `status`.
     [[nodiscard]] nexum::platform::AppStatus End(nexum::platform::AppStatus status, nexum::time::Seconds now);
 
 private:

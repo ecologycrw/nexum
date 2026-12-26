@@ -3,10 +3,14 @@
 // the character comes, the messages of the world translated in step 2 and applied only at the start of a
 // tick, and the end of the client when the session fails or stayed as long as asked. The messages come from
 // SessionMessages.hpp, with their sources. Then the client with a server of test, which gives the events
-// themselves (CA-01 of slice 2), and the tick that drops the events of an older epoch (CA-02 of slice 2).
+// themselves (CA-01 of slice 2), and the tick that drops the events of an older epoch (CA-02 of slice 2). At
+// the end, the command to walk (slice 9): the bytes of each request as they reach the transport (CA-11), and
+// the command and the end of the tick through the contract, live and with the server of test (CA-12). The
+// orders of the player and the walk of the hero are in OnlineWalkTest.cpp.
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <optional>
 #include <span>
 #include <string>
@@ -16,140 +20,39 @@
 
 #include <doctest/doctest.h>
 
-#include "Mu/Online/LiveServer.hpp"
 #include "Mu/Online/OnlineClient.hpp"
 #include "Mu/Online/ServerAdapter.hpp"
-#include "Mu/Online/Transport.hpp"
 #include "Mu/Protocol/Dialect/World.hpp"
 #include "Mu/Session/Session.hpp"
 #include "Mu/Session/SessionEpoch.hpp"
-#include "Mu/World/EventQueue.hpp"
+#include "Mu/World/WalkCommand.hpp"
 #include "Mu/World/WorldEvent.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Debug/Logger.hpp"
+#include "Nexum/GridRpg/Grid/GridCell.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
-#include "ScriptedTransport.hpp"
+#include "Nexum/Time/Seconds.hpp"
+#include "OnlineRun.hpp"
 #include "SessionMessages.hpp"
+#include "WalkTestMap.hpp"
+#include "WorldEvents.hpp"
 
 namespace {
 
 using mu::online::OnlineClient;
 using mu::online::OnlineStatus;
+using mu::online::OrderOutcome;
 using mu::online::ServerState;
 using mu::session::SessionEpoch;
 using mu::session::SessionState;
+using mu::world::WalkCommand;
+using nexum::gridrpg::GridCell;
 using nexum::time::Seconds;
-using test_transport::ScriptedTransport;
+using online_run::AppliedReport;
+using online_run::Ordered;
+using online_run::Run;
+using online_run::ScriptedServer;
 using namespace session_messages;
-
-[[nodiscard]] mu::session::SessionOptions TestOptions() {
-    mu::session::SessionOptions options;
-    options.connectServerHost = "127.0.0.1";
-    options.connectServerPort = 44406;
-    options.account = "test0";
-    options.password = "test0";
-    return options;
-}
-
-// A client with the live server, its transport and its log, and the steps of the way to the world.
-struct Run {
-    explicit Run(std::optional<Seconds> stay = std::nullopt)
-        : server(TestOptions(), transport, log), client(server, log, stay) {}
-
-    // One frame without ticks: steps 2 and 3.
-    void Frame(double now) {
-        client.TakeEvents(Seconds{now});
-        client.AdvanceClock(Seconds{now});
-    }
-
-    // From the Start to the data of the character, one answer of the server for each frame, 0.1 s apart. The
-    // last frame is at 0.7 s.
-    void WalkToTheWorld() {
-        client.Start(Seconds{0.0});
-        const std::vector<Bytes> answers{Hello(),
-                                         ServerList(),
-                                         ConnectionInfo(),
-                                         GameServerEntered(),
-                                         LoginResponse(1),
-                                         CharacterList({"test0Dk"}),
-                                         CharacterInformation()};
-        for (std::size_t step = 0; step < answers.size(); ++step) {
-            if (step == 0 || step == 3) {
-                transport.Connected();
-            }
-            transport.Message(answers[step]);
-            Frame(0.1 * static_cast<double>(step + 1));
-        }
-    }
-
-    [[nodiscard]] bool LogHas(std::string_view text) const {
-        for (const auto& entry : sink.Entries()) {
-            if (entry.message.find(text) != std::string::npos) {
-                return true;
-            }
-        }
-        return false;
-    }
-
-    nexum::test_support::MemoryLogSink sink;
-    nexum::debug::Logger log{sink};
-    ScriptedTransport transport;
-    mu::online::LiveServer server;
-    OnlineClient client;
-};
-
-// What a server of test was told after a tick.
-struct AppliedReport {
-    std::size_t count = 0;
-    double now = 0.0;
-    std::size_t objectsInView = 0;
-
-    friend bool operator==(const AppliedReport&, const AppliedReport&) = default;
-};
-
-// A server of test, without session, translation or network: each TakeEvents gives the next batch of events
-// that the test wrote, with the epoch of the server at that moment, and the test sets the state and the
-// epoch. It keeps what each tick told it.
-class ScriptedServer final : public mu::online::ServerAdapter {
-public:
-    void Start(Seconds now) override { started = now.count(); }
-
-    void TakeEvents(Seconds /*now*/, mu::world::EventQueue& events) override {
-        ++takes;
-        if (m_next < batches.size()) {
-            for (const mu::world::WorldEvent& event : batches[m_next]) {
-                events.Push(epoch, event);
-            }
-            ++m_next;
-        }
-    }
-
-    void AdvanceClock(Seconds /*now*/) override { ++clocks; }
-
-    void EventsApplied(const mu::world::WorldView& view, std::size_t count, Seconds now) override {
-        applied.push_back({.count = count, .now = now.count(), .objectsInView = view.Objects().size()});
-    }
-
-    [[nodiscard]] SessionEpoch CurrentEpoch() const noexcept override { return epoch; }
-
-    [[nodiscard]] mu::online::ServerStatus Status() const noexcept override {
-        return {.state = state, .reason = reason};
-    }
-
-    [[nodiscard]] std::string Summary(Seconds /*now*/) const override { return "a server of test"; }
-
-    std::vector<std::vector<mu::world::WorldEvent>> batches;
-    SessionEpoch epoch{1};
-    ServerState state = ServerState::Connecting;
-    std::string reason;
-    std::vector<AppliedReport> applied;
-    std::optional<double> started;
-    int takes = 0;
-    int clocks = 0;
-
-private:
-    std::size_t m_next = 0;
-};
 
 [[nodiscard]] mu::world::ObjectEntered EnteredAt(std::uint16_t id, mu::world::Cell cell) {
     mu::world::ObjectEntered entered;
@@ -159,6 +62,27 @@ private:
     entered.target = cell;
     entered.typeNumber = 249;
     return entered;
+}
+
+// The command of the path through these cells.
+[[nodiscard]] WalkCommand WalkThrough(std::span<const GridCell> cells) {
+    const auto command = WalkCommand::Through(cells);
+    REQUIRE_MESSAGE(command.has_value(), (command ? "" : command.error().message));
+    return *command;
+}
+
+[[nodiscard]] WalkCommand WalkThrough(std::initializer_list<GridCell> cells) {
+    return WalkThrough(std::span(cells.begin(), cells.size()));
+}
+
+// A walk of one step.
+[[nodiscard]] WalkCommand OneStep() {
+    return WalkThrough({{.x = 145, .y = 123}, {.x = 144, .y = 124}});
+}
+
+// The bytes of that walk: the count 1 and the rotation 6, and the direction 6.
+[[nodiscard]] Bytes OneStepBytes() {
+    return Make({0xC1, 0x07, 0xD4, 0x91, 0x7B, 0x61, 0x60});
 }
 
 // The lines of the log about events dropped for their epoch.
@@ -228,7 +152,7 @@ TEST_CASE(
     CHECK(run.client.PendingEvents() > 0);
     CHECK_FALSE(run.client.View().HeroState().loaded);
 
-    run.client.ApplyEvents(Seconds{0.7});
+    run.client.Tick(Seconds{0.7});
     CHECK(run.client.PendingEvents() == 0);
     // The events have the epoch of the Game Server, which is the current one: none is dropped.
     CHECK(run.server.CurrentEpoch() == SessionEpoch{2});
@@ -247,14 +171,14 @@ TEST_CASE(
     CHECK(pending > 0);
     run.client.AdvanceClock(Seconds{0.9});
     CHECK(run.client.PendingEvents() == pending);
-    run.client.ApplyEvents(Seconds{0.9});
+    run.client.Tick(Seconds{0.9});
     CHECK(run.client.PendingEvents() == 0);
 }
 
 TEST_CASE("[0001-CA-08] the online client sends the ping in step 3 and counts it in the summary") {
     Run run;
     run.WalkToTheWorld();
-    run.client.ApplyEvents(Seconds{0.7});
+    run.client.Tick(Seconds{0.7});
     const auto pings = [&run] {
         return std::ranges::count_if(run.transport.sent, [](const Bytes& message) {
             return mu::protocol::dialect::Ping::View::Read(message).has_value();
@@ -353,28 +277,28 @@ TEST_CASE(
     CHECK(client.View().Objects().empty());
     CHECK(server.applied.empty());
 
-    client.ApplyEvents(Seconds{0.1});
+    client.Tick(Seconds{0.1});
     CHECK(client.PendingEvents() == 0);
     REQUIRE(client.View().Objects().size() == 1);
     const mu::world::WorldObject* object = client.View().Find(mu::world::ObjectId{0x21});
     REQUIRE(object != nullptr);
     CHECK(object->position == mu::world::Cell{.x = 12, .y = 12});
     CHECK(client.View().IgnoredEvents() == 0);
-    CHECK(server.applied == std::vector<AppliedReport>{{.count = 4, .now = 0.1, .objectsInView = 1}});
+    CHECK(server.applied == std::vector<AppliedReport>{{.events = 4, .now = 0.1, .objectsInView = 1}});
 
     // A second tick of the same frame has no events, and the server hears nothing of it.
-    client.ApplyEvents(Seconds{0.1});
+    client.Tick(Seconds{0.1});
     CHECK(server.applied.size() == 1);
 
     client.TakeEvents(Seconds{0.2});
-    client.ApplyEvents(Seconds{0.2});
+    client.Tick(Seconds{0.2});
     CHECK(client.View().Objects().empty());
-    CHECK(server.applied == std::vector<AppliedReport>{{.count = 4, .now = 0.1, .objectsInView = 1},
-                                                       {.count = 1, .now = 0.2, .objectsInView = 0}});
+    CHECK(server.applied == std::vector<AppliedReport>{{.events = 4, .now = 0.1, .objectsInView = 1},
+                                                       {.events = 1, .now = 0.2, .objectsInView = 0}});
 
     // A frame whose server has nothing new.
     client.TakeEvents(Seconds{0.3});
-    client.ApplyEvents(Seconds{0.3});
+    client.Tick(Seconds{0.3});
     CHECK(server.takes == 3);
     CHECK(server.applied.size() == 2);
 }
@@ -394,7 +318,7 @@ TEST_CASE("[0002-CA-01] the status of the online client follows the state of the
     // The time in the world counts from the frame whose step 2 saw the server in the world.
     server.state = ServerState::InWorld;
     client.TakeEvents(Seconds{0.5});
-    client.ApplyEvents(Seconds{0.5});
+    client.Tick(Seconds{0.5});
     CHECK(client.Status(Seconds{10.4}) == OnlineStatus::Running);
     CHECK(client.Status(Seconds{10.5}) == OnlineStatus::StayedLongEnough);
     CHECK(client.Summary(Seconds{2.9}) ==
@@ -427,7 +351,7 @@ TEST_CASE(
     server.epoch = SessionEpoch{2};
     client.TakeEvents(Seconds{0.2});
     REQUIRE(client.PendingEvents() == 3);
-    client.ApplyEvents(Seconds{0.2});
+    client.Tick(Seconds{0.2});
 
     // The old ones never reach the view, which ignores nothing; the new one does.
     CHECK(client.PendingEvents() == 0);
@@ -438,12 +362,12 @@ TEST_CASE(
     CHECK(client.View().IgnoredEvents() == 0);
     CHECK(client.DroppedEvents() == 2);
     // The server hears of every event the tick took, applied or dropped (the tick of the .mucap).
-    CHECK(server.applied == std::vector<AppliedReport>{{.count = 3, .now = 0.2, .objectsInView = 1}});
+    CHECK(server.applied == std::vector<AppliedReport>{{.events = 3, .now = 0.2, .objectsInView = 1}});
     CHECK(DropLines(sink) == std::vector<std::string>{"the tick dropped 2 events of an epoch older than 2"});
 
     // A tick with only events of the current epoch drops nothing and says nothing.
     client.TakeEvents(Seconds{0.3});
-    client.ApplyEvents(Seconds{0.3});
+    client.Tick(Seconds{0.3});
     CHECK(client.View().Find(mu::world::ObjectId{0x24}) != nullptr);
     CHECK(client.DroppedEvents() == 2);
     CHECK(DropLines(sink).size() == 1);
@@ -452,12 +376,12 @@ TEST_CASE(
     // more.
     client.TakeEvents(Seconds{0.4});
     server.epoch = SessionEpoch{3};
-    client.ApplyEvents(Seconds{0.4});
+    client.Tick(Seconds{0.4});
     CHECK(client.View().Find(mu::world::ObjectId{0x25}) == nullptr);
     CHECK(client.View().Objects().size() == 2);
     CHECK(client.DroppedEvents() == 3);
     CHECK(server.applied.size() == 3);
-    CHECK(server.applied.back() == AppliedReport{.count = 1, .now = 0.4, .objectsInView = 2});
+    CHECK(server.applied.back() == AppliedReport{.events = 1, .now = 0.4, .objectsInView = 2});
     CHECK(DropLines(sink) == std::vector<std::string>{"the tick dropped 2 events of an epoch older than 2",
                                                       "the tick dropped 1 event of an epoch older than 3"});
 }
@@ -475,8 +399,229 @@ TEST_CASE("[0002-CA-02] many old events in one tick give a single line of the lo
     client.Start(Seconds{0.0});
     client.TakeEvents(Seconds{0.1});
     server.epoch = SessionEpoch{2};
-    client.ApplyEvents(Seconds{0.1});
+    client.Tick(Seconds{0.1});
     CHECK(client.View().Objects().empty());
     CHECK(client.DroppedEvents() == 50);
     CHECK(DropLines(sink) == std::vector<std::string>{"the tick dropped 50 events of an epoch older than 2"});
+}
+
+// The bytes and the cells of the walks of the knowledge center (docs/specs/protocolo/protocolo-106-3-m2.md,
+// section 8.1): V1 is of a test of OpenMU, V2 to V4 are of real sessions, and V6 is derived there. The two of
+// 1 and of 15 steps are calculated from the same section, by hand, as the plan of slice 9 does with its own.
+TEST_CASE("[0009-CA-11] each walk leaves once, as soon as the live server gets it, with the exact bytes of "
+          "the knowledge center") {
+    struct Walk {
+        std::string_view name;
+        std::vector<GridCell> cells;
+        Bytes bytes;
+    };
+    std::vector<GridCell> longest;
+    for (std::int32_t y = 0; y <= 15; ++y) {
+        longest.push_back({.x = 255, .y = y});
+    }
+    const std::vector<Walk> walks{
+        {.name = "V1",
+         .cells = {{147, 120}, {148, 120}, {149, 120}, {150, 121}, {151, 122}},
+         .bytes = Make({0xC1, 0x08, 0xD4, 0x93, 0x78, 0x44, 0x33, 0x44})},
+        {.name = "V2",
+         .cells = {{145, 123}, {144, 124}, {144, 125}, {144, 126}},
+         .bytes = Make({0xC1, 0x08, 0xD4, 0x91, 0x7B, 0x53, 0x65, 0x50})},
+        {.name = "V3",
+         .cells = {{138, 116}, {137, 116}, {136, 115}, {135, 115}},
+         .bytes = Make({0xC1, 0x08, 0xD4, 0x8A, 0x74, 0x73, 0x70, 0x70})},
+        {.name = "V4",
+         .cells = {{133, 104}, {133, 103}, {133, 102}, {134, 101}},
+         .bytes = Make({0xC1, 0x08, 0xD4, 0x85, 0x68, 0x23, 0x11, 0x20})},
+        {.name = "V6",
+         .cells = {{100, 100},
+                   {99, 99},
+                   {99, 98},
+                   {100, 97},
+                   {101, 97},
+                   {102, 98},
+                   {102, 99},
+                   {101, 100},
+                   {100, 100},
+                   {99, 99},
+                   {99, 98},
+                   {100, 97},
+                   {101, 97},
+                   {102, 98}},
+         .bytes = Make({0xC1, 0x0D, 0xD4, 0x64, 0x64, 0x4D, 0x01, 0x23, 0x45, 0x67, 0x01, 0x23, 0x40})},
+        {.name = "1 step", .cells = {{145, 123}, {144, 124}}, .bytes = OneStepBytes()},
+        {.name = "15 steps",
+         .cells = longest,
+         .bytes = Make({0xC1, 0x0E, 0xD4, 0xFF, 0x00, 0x5F, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x55, 0x50})},
+    };
+    Run run;
+    run.WalkToTheWorld();
+    double now = 0.7;
+    for (const Walk& walk : walks) {
+        CAPTURE(walk.name);
+        const WalkCommand command = WalkThrough(walk.cells);
+        const std::size_t before = run.transport.sent.size();
+        run.client.ApplyEvents();
+        CHECK(run.transport.sent.size() == before);
+        CHECK(run.server.Walk(command, Seconds{now}));
+        // It is already on the queue of the connection, behind all that was sent, and nothing else goes with
+        // it.
+        REQUIRE(run.transport.sent.size() == before + 1);
+        CHECK(run.transport.sent.back() == walk.bytes);
+        run.client.EndTick(Seconds{now});
+        now += 0.04;
+        run.Frame(now);
+        CHECK(run.transport.sent.size() == before + 1);
+    }
+    CHECK(run.client.Status(Seconds{now}) == OnlineStatus::Running);
+}
+
+TEST_CASE(
+    "[0009-CA-12] the live server sends a walk only in the world: neither on the way to it nor after the "
+    "session") {
+    Run run;
+    const WalkCommand walk = OneStep();
+    CHECK_FALSE(run.server.Walk(walk, Seconds{0.0}));
+    CHECK(run.transport.sent.empty());
+    // An order before each answer of the server changes nothing of the way to the world.
+    run.WalkToTheWorld([&run, &walk] {
+        const std::size_t before = run.transport.sent.size();
+        CHECK_FALSE(run.server.Walk(walk, Seconds{0.0}));
+        CHECK(run.transport.sent.size() == before);
+    });
+    REQUIRE(run.server.Status().state == ServerState::InWorld);
+    CHECK(std::ranges::count(run.transport.sent, OneStepBytes()) == 0);
+
+    // In the world, the same order leaves.
+    run.client.Tick(Seconds{0.7});
+    CHECK(run.server.Walk(walk, Seconds{0.8}));
+    CHECK(std::ranges::count(run.transport.sent, OneStepBytes()) == 1);
+
+    run.transport.Closed("the server went away");
+    run.Frame(0.9);
+    REQUIRE(run.server.Status().state == ServerState::Failed);
+    const std::size_t sent = run.transport.sent.size();
+    CHECK_FALSE(run.server.Walk(walk, Seconds{0.9}));
+    CHECK(run.transport.sent.size() == sent);
+    CHECK(run.server.Status().reason == "the connection to the Game Server closed: the server went away");
+}
+
+TEST_CASE("[0009-CA-12] a walk that the connection refuses did not leave, and ends the session with the "
+          "reason") {
+    Run run;
+    run.WalkToTheWorld();
+    run.client.Tick(Seconds{0.7});
+    const std::size_t sent = run.transport.sent.size();
+    run.transport.refuseSends = true;
+    CHECK_FALSE(run.server.Walk(OneStep(), Seconds{0.8}));
+    CHECK(run.transport.sent.size() == sent);
+    CHECK(run.client.Status(Seconds{0.8}) == OnlineStatus::Failed);
+    CHECK(run.server.Status().reason == "could not send to the Game Server: the outgoing queue is full");
+}
+
+TEST_CASE("[0009-CA-12] the hero repeats the commands that any server gives for a tick, after its events and "
+          "without the map") {
+    nexum::test_support::MemoryLogSink sink;
+    nexum::debug::Logger log{sink};
+    ScriptedServer server;
+    server.state = ServerState::InWorld;
+    server.takesOrders = false;
+    const WalkCommand toEast = WalkThrough({{.x = 100, .y = 100}, {.x = 101, .y = 100}});
+    const WalkCommand toSouth = WalkThrough({{.x = 100, .y = 100}, {.x = 100, .y = 101}});
+    const mu::world::HeroLoaded hero = world_events::Hero();
+    server.batches = {
+        {}, {hero}, {mu::world::PositionCorrected{.id = hero.id, .position = {100, 100}}}, {}, {}};
+    OnlineClient client(server, log, std::nullopt);
+    client.Start(Seconds{0.0});
+    const auto tick = [&client](double now) {
+        client.TakeEvents(Seconds{now});
+        client.Tick(Seconds{now});
+    };
+    // Before the hero is in the world, the tick has the command, and nobody walks it.
+    server.toRepeat = {toEast};
+    tick(0.1);
+    std::vector<AppliedReport> heard{{.events = 0, .now = 0.1, .objectsInView = 0, .commands = 1}};
+    CHECK(server.applied == heard);
+    CHECK(client.WalkOfHero() == nullptr);
+    tick(0.2);
+    heard.push_back({.events = 1, .now = 0.2, .objectsInView = 0, .commands = 0});
+    CHECK(server.applied == heard);
+    REQUIRE(client.WalkOfHero() != nullptr);
+    CHECK(client.WalkOfHero()->Walk().Cell() == GridCell{.x = 145, .y = 123});
+
+    // The correction of the same tick comes first, and would end the walk. Of two commands, the last one is
+    // the way of the hero, who is already on it when the tick ends.
+    server.toRepeat = {toEast, toSouth};
+    tick(0.3);
+    heard.push_back({.events = 1, .now = 0.3, .objectsInView = 0, .commands = 2});
+    CHECK(server.applied == heard);
+    CHECK(client.WalkOfHero()->Walk().Cell() == GridCell{.x = 100, .y = 101});
+    CHECK(client.WalkOfHero()->Walk().IsWalking());
+    CHECK(client.WalkOfHero()->Counts().asked == 2);
+
+    // A tick without any says nothing, and the hero walks on. Nothing was ever given to the server.
+    tick(0.4);
+    CHECK(server.applied == heard);
+    CHECK(client.WalkOfHero()->Walk().Position().walked == 24'000);
+    CHECK(client.NeedsMapOfHero());
+    CHECK(server.orders.empty());
+}
+
+TEST_CASE("[0009-CA-12] any server takes the command of a tick after its events, and then hears how many of "
+          "both the tick had") {
+    nexum::test_support::MemoryLogSink sink;
+    nexum::debug::Logger log{sink};
+    ScriptedServer server;
+    server.state = ServerState::InWorld;
+    const mu::world::HeroLoaded hero = world_events::Hero();
+    server.batches = {{hero},
+                      {mu::world::PositionCorrected{.id = hero.id, .position = {100, 100}},
+                       EnteredAt(0x21, {.x = 10, .y = 10}), EnteredAt(0x22, {.x = 30, .y = 30})},
+                      {},
+                      {},
+                      {EnteredAt(0x23, {.x = 50, .y = 50})}};
+    OnlineClient client(server, log, std::nullopt);
+    client.Start(Seconds{0.0});
+    const auto tick = [&client](double now) {
+        client.TakeEvents(Seconds{now});
+        client.Tick(Seconds{now});
+    };
+    tick(0.1);
+    client.SetMapOfHero(walk_test_map::MakeGrid());
+    std::vector<AppliedReport> heard{{.events = 1, .now = 0.1, .objectsInView = 0, .commands = 0}};
+    CHECK(server.applied == heard);
+
+    // Three events and a command. The order was given before the tick, and leaves in it, after the events:
+    // the walk starts where the correction of the same tick puts the hero. The server gets it before the end
+    // of the tick.
+    REQUIRE(client.OrderWalk({.x = 102, .y = 100}) == OrderOutcome::Taken);
+    CHECK(server.orders.empty());
+    tick(0.2);
+    const WalkCommand first = WalkThrough({{.x = 100, .y = 100}, {.x = 101, .y = 100}, {.x = 102, .y = 100}});
+    std::vector<Ordered> ordered{{.command = first, .now = 0.2, .ticksEnded = 1}};
+    CHECK(server.orders == ordered);
+    heard.push_back({.events = 3, .now = 0.2, .objectsInView = 2, .commands = 1});
+    CHECK(server.applied == heard);
+
+    // A tick with only a command ends too.
+    REQUIRE(client.OrderWalk({.x = 101, .y = 102}) == OrderOutcome::Taken);
+    tick(0.3);
+    const WalkCommand second =
+        WalkThrough({{.x = 101, .y = 100}, {.x = 101, .y = 101}, {.x = 101, .y = 102}});
+    ordered.push_back({.command = second, .now = 0.3, .ticksEnded = 2});
+    CHECK(server.orders == ordered);
+    heard.push_back({.events = 0, .now = 0.3, .objectsInView = 2, .commands = 1});
+    CHECK(server.applied == heard);
+
+    // A command that did not leave does not count, and a tick with nothing else says nothing.
+    server.takesCommands = false;
+    REQUIRE(client.OrderWalk({.x = 101, .y = 98}) == OrderOutcome::Taken);
+    tick(0.4);
+    CHECK(server.orders.size() == 3);
+    CHECK(server.applied == heard);
+
+    // With an event, the tick ends with it alone: neither that command nor the ones before count again.
+    tick(0.5);
+    CHECK(server.orders.size() == 3);
+    heard.push_back({.events = 1, .now = 0.5, .objectsInView = 3, .commands = 0});
+    CHECK(server.applied == heard);
 }

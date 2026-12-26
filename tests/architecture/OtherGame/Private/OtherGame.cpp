@@ -5,12 +5,34 @@
 
 namespace other_game {
 
+namespace {
+
+constexpr nexum::gridrpg::PathRules kHeroPathRules{.straightCost = 2,
+                                                   .diagonalCost = 3,
+                                                   .estimate = {},
+                                                   .neighbors = {{{.x = 0, .y = 1},
+                                                                  {.x = 1, .y = 0},
+                                                                  {.x = 0, .y = -1},
+                                                                  {.x = -1, .y = 0},
+                                                                  {.x = 1, .y = 1},
+                                                                  {.x = 1, .y = -1},
+                                                                  {.x = -1, .y = 1},
+                                                                  {.x = -1, .y = -1}}},
+                                                   .firstOrigin = {}};
+static_assert(kHeroPathRules.AreComplete());
+
+} // namespace
+
 std::string DescribeFoundation() {
     return std::string(nexum::gridrpg::KitName()) + " " + nexum::core::ToString(nexum::gridrpg::KitVersion());
 }
 
 nexum::gridrpg::WalkRule HeroWalkRule() noexcept {
     return {.ignoredBits = kTallGrass, .firstBlocked = 4};
+}
+
+nexum::gridrpg::PathRules HeroPathRules() noexcept {
+    return kHeroPathRules;
 }
 
 std::uint32_t Walker::Frame(nexum::time::Seconds frameTime) noexcept {

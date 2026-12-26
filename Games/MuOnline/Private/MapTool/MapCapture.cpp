@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -11,6 +12,8 @@
 #include "Mu/MapTool/MapOpening.hpp"
 #include "Mu/MapTool/MapTools.hpp"
 #include "Mu/Online/ServerAdapter.hpp"
+#include "Mu/Session/SessionEpoch.hpp"
+#include "Mu/World/WalkCommand.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Jobs/JobSystem.hpp"
 #include "Nexum/Platform/Wait.hpp"
@@ -27,8 +30,9 @@ using nexum::time::Seconds;
 
 namespace {
 
-// The time of every frame of the capture.
+// The time of every frame of the capture, and how far each one is from a tick to the next one.
 constexpr Seconds kFrameTime{0.04};
+constexpr float kAlpha = 0.0F;
 // The frames of the tools with the map open and the cell chosen, the last of which is the capture. ImGui
 // makes the windows of the panels in the first ones; the image is the same from the second on, and the others
 // are room to spare.
@@ -47,7 +51,11 @@ public:
     void Start(Seconds /*now*/) override {}
     void TakeEvents(Seconds /*now*/, world::EventQueue& /*events*/) override {}
     void AdvanceClock(Seconds /*now*/) override {}
-    void EventsApplied(const world::WorldView& /*view*/, std::size_t /*count*/, Seconds /*now*/) override {}
+    [[nodiscard]] bool TakesOrders() const noexcept override { return false; }
+    [[nodiscard]] std::optional<world::WalkCommand> TakeCommand() override { return std::nullopt; }
+    [[nodiscard]] bool Walk(const world::WalkCommand& /*command*/, Seconds /*now*/) override { return false; }
+    void TickEnded(const world::WorldView& /*view*/, const online::TickCounts& /*counts*/,
+                   Seconds /*now*/) override {}
     [[nodiscard]] session::SessionEpoch CurrentEpoch() const noexcept override { return {}; }
     [[nodiscard]] online::ServerStatus Status() const noexcept override {
         return {.state = online::ServerState::InWorld, .reason = {}};
@@ -56,7 +64,8 @@ public:
 };
 
 [[nodiscard]] core::Result<void> FrameOf(MapTools& tools) {
-    return tools.Frame({.width = kMapCaptureSize.width, .height = kMapCaptureSize.height}, kFrameTime);
+    return tools.Frame({.width = kMapCaptureSize.width, .height = kMapCaptureSize.height}, kFrameTime,
+                       kAlpha);
 }
 
 // Waits, without frames, for the workers to read the list and the map that the first frame asked for, so the
@@ -149,8 +158,9 @@ core::Result<core::Image> CaptureMapProofScene(render::GpuDevice& device, nexum:
     if (!workers) {
         return core::MakeError("could not start the workers: " + workers.error().message);
     }
-    MapTools tools(**workers, scene->cache.get(), SessionInView{.server = &server, .world = &view},
-                   characters, *textures, log);
+    MapTools tools(**workers, scene->cache.get(),
+                   SessionInView{.server = &server, .world = &view, .client = nullptr}, characters, *textures,
+                   log);
     if (auto ran = RunToTheCapture(tools, *scene, **workers); !ran) {
         return tl::unexpected(ran.error());
     }

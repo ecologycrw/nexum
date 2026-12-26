@@ -36,10 +36,13 @@
 #include "Mu/MapTool/MapView.hpp"
 #include "Mu/MapTool/MapsPanel.hpp"
 #include "Mu/MapTool/ObjectInspector.hpp"
+#include "Mu/MapTool/ObjectPlaces.hpp"
 #include "Mu/MapTool/SessionMap.hpp"
+#include "Mu/Online/OnlineClient.hpp"
 #include "Mu/Online/ServerAdapter.hpp"
 #include "Mu/Session/SessionEpoch.hpp"
 #include "Mu/World/EventQueue.hpp"
+#include "Mu/World/WalkCommand.hpp"
 #include "Mu/World/WorldEvent.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Authoring/ToolArrangement.hpp"
@@ -71,6 +74,7 @@ namespace map_shell {
 
 using nexum::core::Vec2;
 using nexum::platform::EventKind;
+using nexum::platform::MouseButton;
 
 // The panel Map takes more than 600 pixels of it, beside the Inspector.
 inline constexpr nexum::platform::PixelSize kTarget{.width = 900, .height = 480};
@@ -95,6 +99,18 @@ template <typename Value>
 [[nodiscard]] inline bool Close(nexum::core::Rgba8 actual, nexum::core::Rgba8 expected) {
     return std::abs(int{actual.r} - int{expected.r}) <= 1 && std::abs(int{actual.g} - int{expected.g}) <= 1 &&
            std::abs(int{actual.b} - int{expected.b}) <= 1 && std::abs(int{actual.a} - int{expected.a}) <= 1;
+}
+
+// Whether the pixel at a place, or one next to it, has the color: the edges of a shape are blended.
+[[nodiscard]] inline bool HasColor(const nexum::core::Image& picture, Vec2 place, nexum::core::Rgba8 color) {
+    for (const float down : {-1.0F, 0.0F, 1.0F}) {
+        for (const float right : {-1.0F, 0.0F, 1.0F}) {
+            if (Close(PixelAt(picture, place + Vec2{right, down}), color)) {
+                return true;
+            }
+        }
+    }
+    return false;
 }
 
 // The middle of the panel, where the middle of a map that is whole is, rounded as the corner of the map is.
@@ -127,8 +143,14 @@ public:
     void Start(nexum::time::Seconds /*now*/) override {}
     void TakeEvents(nexum::time::Seconds /*now*/, mu::world::EventQueue& /*events*/) override {}
     void AdvanceClock(nexum::time::Seconds /*now*/) override {}
-    void EventsApplied(const mu::world::WorldView& /*view*/, std::size_t /*count*/,
-                       nexum::time::Seconds /*now*/) override {}
+    [[nodiscard]] bool TakesOrders() const noexcept override { return false; }
+    [[nodiscard]] std::optional<mu::world::WalkCommand> TakeCommand() override { return std::nullopt; }
+    [[nodiscard]] bool Walk(const mu::world::WalkCommand& /*command*/,
+                            nexum::time::Seconds /*now*/) override {
+        return false;
+    }
+    void TickEnded(const mu::world::WorldView& /*view*/, const mu::online::TickCounts& /*counts*/,
+                   nexum::time::Seconds /*now*/) override {}
     [[nodiscard]] mu::session::SessionEpoch CurrentEpoch() const noexcept override {
         return mu::session::SessionEpoch{1};
     }
@@ -141,11 +163,12 @@ public:
     std::string reason;
 };
 
-// The session of the tool: the server, whose state the panel "Em volta" shows, and the view of the world that
-// it fills, or null for the one of the shell, which the test feeds.
+// The session of the tool: the server, whose state the panel "Em volta" shows, and the client with the view
+// of the world and the walks, or null for the view of the shell, which the test feeds and where nobody walks
+// from cell to cell. The client takes the orders of the player.
 struct SessionOfTool {
     const mu::online::ServerAdapter* server = nullptr;
-    const mu::world::WorldView* world = nullptr;
+    mu::online::OnlineClient* client = nullptr;
 };
 
 struct MapShell {
@@ -171,7 +194,10 @@ struct MapShell {
     mu::world::WorldView world{worldLog};
     // The world that the tool shows: this one, or the one of the session.
     const mu::world::WorldView* seenWorld = &world;
+    mu::maptool::ObjectPlaces places;
     mu::maptool::SessionMap session;
+    // How far each frame is from the last tick to the next one.
+    float alpha = 0.0F;
     const mu::maptool::MapPanel* mapPanel = nullptr;
     nexum::core::Result<mu::characters::CharactersData> characters;
     // Only with the panels at the left.
@@ -188,21 +214,22 @@ struct MapShell {
     // The files of the cache, of which the reading of `held` waits for the gate of the cache.
     explicit MapShell(std::vector<map_test_cache::CacheFile> files, std::string_view held = {},
                       std::uint32_t storeRoom = kStoreRoom, nexum::platform::PixelSize pixels = kTarget,
-                      const mu::world::WorldView* worldOfSession = nullptr,
+                      mu::online::OnlineClient* client = nullptr,
                       const nexum::authoring::ToolArrangement& arrangement = {})
         : cache(std::move(files), held), targetSize(pixels),
           textures(Require(nexum::render::TextureStore::Create(device, storeRoom))),
-          seenWorld(worldOfSession != nullptr ? worldOfSession : &world), session(*seenWorld, opening, view),
-          shell(std::make_unique<nexum::authoring::ToolShell>(
-              Require(nexum::authoring::ToolShell::Create(shellLog, arrangement)))) {
+          seenWorld(client != nullptr ? &client->View() : &world), places(*seenWorld, client),
+          session(places, opening, view), shell(std::make_unique<nexum::authoring::ToolShell>(Require(
+                                              nexum::authoring::ToolShell::Create(shellLog, arrangement)))) {
         const auto cellKind = Require(shell->AddSelectionKind(
             mu::maptool::kCellKindTitle, std::make_unique<mu::maptool::CellInspector>(opening)));
         const auto objectKind = Require(
             shell->AddSelectionKind(mu::maptool::kObjectKindTitle,
-                                    std::make_unique<mu::maptool::ObjectInspector>(*seenWorld, characters)));
+                                    std::make_unique<mu::maptool::ObjectInspector>(places, characters)));
         choice.emplace(shell->Choice(), cellKind, objectKind);
-        mapPanel = Add(
-            std::make_unique<mu::maptool::MapPanel>(opening, view, session, *choice, textures, cache.log));
+        mapPanel = Add(std::make_unique<mu::maptool::MapPanel>(
+            opening, view, mu::maptool::SessionOnMap{.map = &session, .client = client}, *choice, textures,
+            cache.log));
     }
 
     // The same with the list of the maps, whose reading starts here, and the panels Maps and Layers.
@@ -213,7 +240,7 @@ struct MapShell {
 
     // The whole tool, with its five panels, its arrangement and a session.
     MapShell(std::vector<map_test_cache::CacheFile> files, const SessionOfTool& ofTool)
-        : MapShell(std::move(files), {}, kStoreRoom, kTargetOfAllPanels, ofTool.world,
+        : MapShell(std::move(files), {}, kStoreRoom, kTargetOfAllPanels, ofTool.client,
                    mu::maptool::kMapToolArrangement) {
         AddTheListsOf(ListOfMaps::OfTheCache);
         auto panel = std::make_unique<mu::maptool::AroundPanel>(ofTool.server, session, *choice, characters);
@@ -250,6 +277,7 @@ struct MapShell {
         static_cast<void>(cache.workers->Poll());
         session.FollowWorld();
         choice->DropGone(opening.Asked(), *seenWorld);
+        places.SetAlpha(alpha);
         shell->BeginFrame(size, viewer_shell::kShellFrame);
         shell->DrawTools();
         const auto drawn = shell->EndFrame(textures, overlay);
@@ -325,21 +353,27 @@ struct MapShell {
         Give(event);
     }
 
-    // Presses the left button at `place`, and lets it go there.
-    void Click(Vec2 place) {
-        PointAt(place);
-        Give(viewer_shell::ButtonAt(EventKind::MouseButtonPressed, place));
-        Give(viewer_shell::ButtonAt(EventKind::MouseButtonReleased, place));
+    void Press(Vec2 place, MouseButton button = MouseButton::Left) {
+        Give(viewer_shell::ButtonAt(EventKind::MouseButtonPressed, place, button));
+    }
+    void LetGo(Vec2 place, MouseButton button = MouseButton::Left) {
+        Give(viewer_shell::ButtonAt(EventKind::MouseButtonReleased, place, button));
     }
 
-    // Presses the left button at `from`, moves the pointer to `to` in two motions and lets the button go
-    // there.
-    void Drag(Vec2 from, Vec2 to) {
+    // Presses the button at `place`, and lets it go there.
+    void Click(Vec2 place, MouseButton button = MouseButton::Left) {
+        PointAt(place);
+        Press(place, button);
+        LetGo(place, button);
+    }
+
+    // Presses the button at `from`, moves the pointer to `to` in two motions and lets the button go there.
+    void Drag(Vec2 from, Vec2 to, MouseButton button = MouseButton::Left) {
         PointAt(from);
-        Give(viewer_shell::ButtonAt(EventKind::MouseButtonPressed, from));
+        Press(from, button);
         PointAt(from + ((to - from) * 0.5F));
         PointAt(to);
-        Give(viewer_shell::ButtonAt(EventKind::MouseButtonReleased, to));
+        LetGo(to, button);
     }
 
     // What the GPU draws of the last frame of the tools, over a black scene.

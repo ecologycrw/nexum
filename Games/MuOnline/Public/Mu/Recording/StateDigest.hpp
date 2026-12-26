@@ -19,7 +19,8 @@
 // The sums are taken modulo 2^64, so the order of the tables does not change the digest, and nothing is
 // sorted: taking a digest never asks for memory (INV-13). The recording keeps the digest at each checkpoint,
 // and the replay compares it. When the view changes shape (the entities of M4, TD-0029), the digest gains a
-// version 2.
+// version 2. A new field in a struct of the view does not compile until the digest reads it
+// (StateDigest.cpp).
 
 #include <cstdint>
 

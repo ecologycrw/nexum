@@ -3,8 +3,12 @@
 // How the marks of the objects look (Mu/MapTool/ObjectMarks.hpp): each kind has its own shape and its own
 // color (Mu/MapTool/MapLayers.hpp), with a light ring and a dark edge around it, so the kinds are told apart
 // and seen over every color of the map. The panel Map draws them over the map, and the panel "Em volta"
-// beside each name.
+// beside each name. Under the marks of the map, the way of the character and the cell where the player sends
+// it are in its color, with the same dark edge.
 
+#include <span>
+
+#include "Mu/MapTool/MapView.hpp"
 #include "Mu/MapTool/ObjectMarks.hpp"
 #include "Mu/World/Directions.hpp"
 #include "Nexum/Authoring/Gui.hpp"
@@ -21,7 +25,15 @@ void DrawMark(ImDrawList& list, nexum::core::Vec2 place, MarkKind kind, float ra
 // drawn before the mark, which covers its start.
 void DrawFacing(ImDrawList& list, nexum::core::Vec2 place, MarkKind kind, world::CellStep facing);
 
-// The line from the cell an object came from to its mark, in the color of its kind.
+// The line from the cell an object came from to its mark (ObjectMark::from), in the color of its kind.
 void DrawWalk(ImDrawList& list, nexum::core::Vec2 from, nexum::core::Vec2 to, MarkKind kind);
+
+// The line of the way that the character still has (HeroOrders::Way), whose points are of the map that `view`
+// shows. Nothing for a way without points.
+void DrawWay(ImDrawList& list, const MapView& view, std::span<const nexum::core::Vec2> way);
+
+// The mark of the cell of the order of the player, with its middle at `place`: a cross, whose arms show
+// around the mark of whoever stands there.
+void DrawTarget(ImDrawList& list, nexum::core::Vec2 place);
 
 } // namespace mu::maptool

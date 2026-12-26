@@ -33,11 +33,11 @@ std::string_view TickReportText::Format(const nexum::time::TickReport& report) n
     Append(" ticks dropped, ");
     AppendCount(report.frames);
     Append(" frames, mean frame ");
-    AppendDecimal(report.meanFrame.count() * 1000.0, 1);
+    AppendMilliseconds(report.meanFrame);
     Append(" ms, worst 1% ");
-    AppendDecimal(report.worstOnePercentFrame.count() * 1000.0, 1);
+    AppendMilliseconds(report.worstOnePercentFrame);
     Append(" ms, longest frame ");
-    AppendDecimal(report.longestFrame.count() * 1000.0, 1);
+    AppendMilliseconds(report.longestFrame);
     Append(" ms, ticks up to 1/2/4/8 ms and above 8 ms: ");
     for (std::size_t band = 0; band < report.tickTimeBands.size(); ++band) {
         if (band > 0) {
@@ -45,6 +45,28 @@ std::string_view TickReportText::Format(const nexum::time::TickReport& report) n
         }
         AppendCount(report.tickTimeBands[band]);
     }
+    return {m_text.data(), m_size};
+}
+
+std::string_view TickReportText::Format(const RunTotals& totals) noexcept {
+    m_size = 0;
+    Append("the whole run: ");
+    if (totals.frames == 0) {
+        Append("no frames");
+        return {m_text.data(), m_size};
+    }
+    AppendCount(totals.frames);
+    Append(" frames, mean frame ");
+    AppendMilliseconds(totals.MeanFrame());
+    Append(" ms, worst 1% of the reports from ");
+    AppendMilliseconds(totals.lowestWorstOnePercent);
+    Append(" to ");
+    AppendMilliseconds(totals.highestWorstOnePercent);
+    Append(" ms, longest frame ");
+    AppendMilliseconds(totals.longestFrame);
+    Append(" ms, ");
+    AppendDecimal(totals.droppedTicks, 2);
+    Append(" ticks dropped");
     return {m_text.data(), m_size};
 }
 
@@ -59,6 +81,10 @@ void TickReportText::AppendCount(std::uint64_t value) noexcept {
     std::array<char, 20> digits{};
     const auto written = std::to_chars(digits.data(), digits.data() + digits.size(), value);
     Append(std::string_view(digits.data(), static_cast<std::size_t>(written.ptr - digits.data())));
+}
+
+void TickReportText::AppendMilliseconds(nexum::time::Seconds time) noexcept {
+    AppendDecimal(time.count() * 1000.0, 1);
 }
 
 void TickReportText::AppendDecimal(double value, std::uint32_t wantedDecimals) noexcept {

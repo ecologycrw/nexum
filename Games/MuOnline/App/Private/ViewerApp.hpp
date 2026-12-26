@@ -52,7 +52,7 @@ public:
     // Opens the window of the tools (ToolWindow::Open), starts the workers, the viewer, its tools, which read
     // their arrangement, and, with --model, the loading of the model. The first frame shows the window.
     // `cache` is the VFS of OpenViewerCache. `log` must outlive the client.
-    [[nodiscard]] static nexum::core::Result<std::unique_ptr<nexum::platform::Application>>
+    [[nodiscard]] static nexum::core::Result<std::unique_ptr<ViewerApp>>
     Create(const ClientOptions& options, std::unique_ptr<nexum::assets::Vfs> cache,
            nexum::debug::Logger& log);
 
@@ -61,12 +61,16 @@ public:
     ViewerApp& operator=(const ViewerApp&) = delete;
     ViewerApp(ViewerApp&&) = delete;
     ViewerApp& operator=(ViewerApp&&) = delete;
-    // After the last frame, the window keeps the arrangement of the tools, outside the frames (INV-06); a
-    // writing that fails only writes a warning, and the exit code stays.
+    // After the last frame, however the program ended, the log gets the summary of the times of all the
+    // frames (ModelViewer::WriteRunSummary), and the window keeps the arrangement of the tools, outside the
+    // frames (INV-06); a writing that fails only writes a warning, and the exit code stays.
     ~ViewerApp() override;
 
     [[nodiscard]] nexum::platform::AppStatus Iterate() override;
     [[nodiscard]] nexum::platform::AppStatus OnEvent(const nexum::platform::Event& event) override;
+
+    // The window, for the tests, which send events to it.
+    [[nodiscard]] ToolWindow& Window() noexcept { return m_window; }
 
 private:
     // Mounts the folder data next to the program and reads the data of the characters, then starts the

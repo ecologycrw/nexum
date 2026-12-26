@@ -6,26 +6,26 @@
 
 namespace nexum::gridrpg {
 
-AttributeGrid::AttributeGrid(std::uint16_t columns, std::uint16_t rows,
-                             std::vector<std::uint8_t> values) noexcept
-    : m_columns(columns), m_rows(rows), m_values(std::move(values)) {}
+AttributeGrid::AttributeGrid(GridSize size, std::vector<std::uint8_t> values) noexcept
+    : m_size(size), m_values(std::move(values)) {}
 
 core::Result<AttributeGrid> AttributeGrid::FromValues(std::uint16_t columns, std::uint16_t rows,
                                                       std::vector<std::uint8_t> values) {
-    const std::size_t cells = std::size_t{columns} * rows;
+    const GridSize size{.columns = columns, .rows = rows};
+    const std::size_t cells = size.CellCount();
     if (values.size() != cells) {
         return core::MakeError("a grid of " + std::to_string(columns) + " x " + std::to_string(rows) +
                                " needs " + std::to_string(cells) + " values, one for each cell, not " +
                                std::to_string(values.size()));
     }
-    return AttributeGrid(columns, rows, std::move(values));
+    return AttributeGrid(size, std::move(values));
 }
 
 std::optional<std::uint8_t> AttributeGrid::At(GridCell cell) const noexcept {
-    if (cell.x < 0 || cell.y < 0 || cell.x >= m_columns || cell.y >= m_rows) {
+    if (!m_size.Contains(cell)) {
         return std::nullopt;
     }
-    return m_values[(static_cast<std::size_t>(cell.y) * m_columns) + static_cast<std::size_t>(cell.x)];
+    return m_values[m_size.PlaceOf(cell)];
 }
 
 bool AttributeGrid::IsWalkable(GridCell cell, WalkRule rule) const noexcept {

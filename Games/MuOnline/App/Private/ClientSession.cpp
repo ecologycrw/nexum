@@ -106,15 +106,26 @@ AppStatus ClientSession::End(AppStatus status, Seconds now) {
         return m_failed ? AppStatus::Failure : status;
     }
     m_ended = true;
-    // The messages that came after the last tick get their tick, so the view, and the recording, end with
-    // every message that came (Mu/Recording/Recorder.hpp, Finish).
-    m_parts.client->ApplyEvents(now);
+    // The messages that came after the last tick get their tick, without an order of the player, so the
+    // view, and the recording, end with every message that came (Mu/Recording/Recorder.hpp, Finish). In a
+    // replay, the tick has its commands too, or it would not be the one of the recording.
+    m_parts.client->ApplyEvents();
+    m_parts.client->RepeatCommands();
+    m_parts.client->EndTick(now);
+    // Those events may be the ones that a replay finds different from its recording, after the Check of the
+    // last frame, so the state is asked again. The server already said why.
+    if (m_parts.client->Status(now) == online::OnlineStatus::Failed) {
+        status = AppStatus::Failure;
+    }
 #if NEXUM_AUTHORING_ENABLED
     if (m_tools != nullptr && !m_tools->EndSession(*m_parts.client, now)) {
         status = AppStatus::Failure;
     }
 #endif
     m_log->Info(kClient, m_parts.client->Summary(now));
+    if (const std::string walk = m_parts.client->WalkSummary(); !walk.empty()) {
+        m_log->Info(kClient, walk);
+    }
     m_failed = status == AppStatus::Failure;
     return status;
 }

@@ -13,9 +13,6 @@ using nexum::debug::LogLine;
 
 constexpr nexum::debug::LogCategory kWorld{"world"};
 
-// The room of the objects in view, reserved once. It is the Nexum's own number: the original sets no limit
-// to the view, and a view that passes it grows, with a warning, instead of losing an object.
-constexpr std::size_t kReservedObjects = 512;
 // One entry for each value of the slot byte (section 6.12 of the protocol spec), so the inventory never
 // grows.
 constexpr std::size_t kInventorySlots = 256;

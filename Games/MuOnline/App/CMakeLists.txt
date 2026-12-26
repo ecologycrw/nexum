@@ -75,11 +75,12 @@ set_tests_properties(muclient_refuses_unknown_arguments PROPERTIES WILL_FAIL TRU
 # The folders of OWN_USER_FOLDER, below, one for each test.
 set(muclient_user_folders "${CMAKE_CURRENT_BINARY_DIR}/user_folders")
 
-# muclient_add_run_test(name arguments exit_code patterns [OWN_USER_FOLDER] [INPUT file] [ABSENT texts...])
+# muclient_add_run_test(name arguments exit_code patterns [OWN_USER_FOLDER] [INPUT file] [ABSENT texts...]
+#                       [ONCE texts...])
 #
 # Runs MuClient with the arguments, and checks the exit code and every pattern of the output. With INPUT, MuClient
-# reads that file as its standard input; ABSENT lists texts the output must not have. The lists are joined with
-# $<SEMICOLON>, so each one reaches the script as a single argument.
+# reads that file as its standard input; ABSENT lists texts the output must not have, and ONCE, texts it must have
+# exactly once. The lists are joined with $<SEMICOLON>, so each one reaches the script as a single argument.
 #
 # With OWN_USER_FOLDER, the arguments also get --user-folder, with a folder that only this test has. The tools write
 # the file of their arrangement there at their end, and the tests run at the same time (docs/CONVENTIONS.md, "Testes"):
@@ -89,7 +90,7 @@ set(muclient_user_folders "${CMAKE_CURRENT_BINARY_DIR}/user_folders")
 # script gets it here, so MuClient runs with what the launcher sets, such as the leak exceptions of the
 # sanitizer build (cmake/NexumSanitizers.cmake).
 function(muclient_add_run_test name arguments exit_code patterns)
-    cmake_parse_arguments(PARSE_ARGV 4 run "OWN_USER_FOLDER" "INPUT" "ABSENT")
+    cmake_parse_arguments(PARSE_ARGV 4 run "OWN_USER_FOLDER" "INPUT" "ABSENT;ONCE")
     if(run_OWN_USER_FOLDER)
         file(MAKE_DIRECTORY "${muclient_user_folders}/${name}")
         list(APPEND arguments --user-folder "${muclient_user_folders}/${name}")
@@ -97,6 +98,7 @@ function(muclient_add_run_test name arguments exit_code patterns)
     list(JOIN arguments "$<SEMICOLON>" joined_arguments)
     list(JOIN patterns "$<SEMICOLON>" joined_patterns)
     list(JOIN run_ABSENT "$<SEMICOLON>" joined_absent)
+    list(JOIN run_ONCE "$<SEMICOLON>" joined_once)
     add_test(NAME ${name}
         COMMAND ${CMAKE_TEST_LAUNCHER} "${CMAKE_COMMAND}"
             -DPROGRAM=$<TARGET_FILE:MuClient>
@@ -105,6 +107,7 @@ function(muclient_add_run_test name arguments exit_code patterns)
             "-DPATTERNS=${joined_patterns}"
             "-DINPUT=${run_INPUT}"
             "-DABSENT=${joined_absent}"
+            "-DONCE=${joined_once}"
             -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckClientRun.cmake")
 endfunction()
 
@@ -114,6 +117,15 @@ endfunction()
 set(first_frame_order
     "render: GPU backend .*platform: opened the window hidden, until its first frame is ready.*(render: drew the first frame into the hidden window.*platform: showed the window with its first frame|render: the GPU backend draws nothing into a hidden window.*platform: showed the window.*render: drew the first frame into the shown window)")
 
+# CA-05 of slice 9: at the end, however the program ends, each of the three windows writes to the log one line, once,
+# with the times of all its frames: here with the frames of --frames, at the end of a replay and after one that differs
+# from its recording. The numbers are checked in muonline_tests (Tests/TickReportsTest.cpp), and Esc and the other ways
+# to end, in Tests/WindowRunSummaryTest.cpp and Tests/MapSessionTest.cpp.
+set(run_summary_start "time: the whole run: ")
+set(run_summary_times
+    "mean frame [0-9.]+ ms, worst 1% of the reports from [0-9.]+ to [0-9.]+ ms, longest frame [0-9.]+ ms, [0-9.]+ ticks dropped")
+set(run_summary "${run_summary_start}[1-9][0-9]* frames, ${run_summary_times}")
+
 # CA-10 and CA-06: the window opens, shows 300 frames and closes by itself with success, and the log names the
 # GPU backend and the graphics card. On Linux, the tests run inside the virtual X11 server (docs/setup/DEV.md),
 # and the window must open on X11.
@@ -121,7 +133,10 @@ set(frames_patterns "render: GPU backend (vulkan|direct3d12|metal) on .;client: 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     list(APPEND frames_patterns "platform: video driver x11")
 endif()
-muclient_add_run_test(muclient_draws_300_frames_and_closes "--frames;300" 0 "${frames_patterns}")
+# [0009-CA-05]
+muclient_add_run_test(muclient_draws_300_frames_and_closes "--frames;300" 0
+    "${frames_patterns};${run_summary_start}300 frames, ${run_summary_times}"
+    ONCE "${run_summary_start}")
 
 # CA-06: on Windows, when Vulkan is missing, the default order falls to Direct3D 12. The Vulkan loader finds no
 # driver when its list of drivers names only a file that does not exist, so Vulkan cannot start in this test.
@@ -224,9 +239,12 @@ if(NEXUM_AUTHORING)
         "viewer: after [1-9][0-9]* ticks, the window has the title 'Nexum: model viewer'"
         "client: drew 150 frames, as --frames asked"
         "${first_frame_order}")
-    muclient_add_run_test(muclient_opens_the_model_viewer "${viewer_arguments}" 0 "${viewer_patterns}"
+    # [0009-CA-05]
+    muclient_add_run_test(muclient_opens_the_model_viewer "${viewer_arguments}" 0
+        "${viewer_patterns};${run_summary_start}150 frames, ${run_summary_times}"
         OWN_USER_FOLDER
-        ABSENT "[error];the texture hidden")
+        ABSENT "[error];the texture hidden"
+        ONCE "${run_summary_start}")
     set(viewer_folders_patterns
         "viewer: loading the model test/model, with its textures looked for in textures/other, then textures/test"
         "viewer: loaded the model test/model in [0-9]+ ms: 3 of 4 meshes drawn, 1 textures, 1 clips"
@@ -464,7 +482,8 @@ if(NEXUM_AUTHORING)
             ABSENT "Password of the account")
     endforeach()
 else()
-    foreach(option IN ITEMS authoring map cache model textures user-folder tools parts)
+    # [0009-CA-16] The one of --walk.
+    foreach(option IN ITEMS authoring map walk cache model textures user-folder tools parts)
         muclient_add_run_test(muclient_player_build_refuses_${option} "--${option};test/model" 2
             "--${option} exists only in the development build;Usage: MuClient")
     endforeach()
@@ -488,11 +507,13 @@ if(NEXUM_AUTHORING)
         "map: read the data of the characters from characters\\.json: 16 actions of the player, 7 classes, 17 monster models and 20 monsters"
         "map: the map tool opened without a session.*map: the list of maps has 5 maps, read from cache\\.nxindex.*map: the map ${map_grid} is open, with 48 x 40 cells.*map: the first frame of the map ${map_grid} drew the tools with [1-9][0-9]* commands.*client: drew 150 frames, as --frames asked.*authoring: the arrangement of the tools was kept in map-layout\\.ini"
         "${first_frame_order}")
-    # [0008-CA-15]
+    # [0008-CA-15] [0009-CA-05]
     muclient_add_run_test(muclient_map_tool_opens_a_map
-        "--authoring;--map;--cache;${map_cache};--frames;150" 0 "${map_patterns}"
+        "--authoring;--map;--cache;${map_cache};--frames;150" 0
+        "${map_patterns};${run_summary_start}150 frames, ${run_summary_times}"
         OWN_USER_FOLDER
-        ABSENT "[error];[warning] map;[warning] authoring;viewer:;${map_test_dir};${muclient_user_folders}")
+        ABSENT "[error];[warning] map;[warning] authoring;viewer:;${map_test_dir};${muclient_user_folders}"
+        ONCE "${run_summary_start}")
     set_tests_properties(muclient_map_tool_opens_a_map PROPERTIES FIXTURES_REQUIRED muclient_map_cache)
 
     # The program that ends with its first frame, while a worker may still read the index or the map.
@@ -579,6 +600,10 @@ if(NEXUM_AUTHORING)
         "--authoring;--map;--cache;${map_cache};--replay;session.mucap;--connect;127.0.0.1:1;--account;tester" 2
         "--replay plays a recording without a server, so it comes without --connect;Usage: MuClient"
         ABSENT "Password of the account")
+    # [0009-CA-16]
+    muclient_add_run_test(muclient_map_tool_walks_only_with_a_live_session
+        "--authoring;--map;--cache;${map_cache};--walk;135,125" 2
+        "--walk needs --connect, the server where the character walks;Usage: MuClient")
 
     # For CA-17 of slice 8, whose proof is the comparison of tests/visual and the tests of muonline_tests: the capture of
     # the map tool draws, without a window, its proof scene, a map, a session and names of its own. It reads no file: it runs from a folder with an arrangement
@@ -617,7 +642,7 @@ if(NEXUM_AUTHORING)
 
     set(record_patterns
         "client: the session ends: never in the world, pings sent: 0"
-        "client: wrote the recording to .*closed\\.mucap: 0 messages, 0 ticks and 0 checkpoints")
+        "client: wrote the recording to .*closed\\.mucap: 0 messages, 0 commands, 0 ticks and 0 checkpoints")
     muclient_add_run_test(muclient_records_a_session_that_never_reaches_the_world
         "${online_arguments};--record;${record_test_dir}/closed.mucap;--server-version;OpenMU test" 1
         "${record_patterns}"
@@ -626,9 +651,9 @@ if(NEXUM_AUTHORING)
     set_tests_properties(muclient_records_a_session_that_never_reaches_the_world PROPERTIES
         FIXTURES_SETUP muclient_closed_recording)
     set(closed_replay_patterns
-        "replay: replaying 0 messages, 0 ticks and 0 checkpoints, recorded by the Nexum ${version_pattern} with the server OpenMU test"
+        "replay: replaying 0 messages, 0 commands, 0 ticks and 0 checkpoints, recorded by the Nexum ${version_pattern} with the server OpenMU test"
         "replay: the replay reached the end of the recording, where the session failed"
-        "client: the session ends: never in the world, the replay checked 0 messages, 0 ticks and 0 checkpoints")
+        "client: the session ends: never in the world, the replay checked 0 messages, 0 commands, 0 ticks and 0 checkpoints")
     muclient_add_run_test(muclient_replays_a_session_that_never_reached_the_world
         "--replay;${record_test_dir}/closed.mucap" 0 "${closed_replay_patterns}")
     set_tests_properties(muclient_replays_a_session_that_never_reached_the_world PROPERTIES
@@ -637,34 +662,50 @@ if(NEXUM_AUTHORING)
     set(whole_replay_patterns
         "replay: the replay is in the world, with the hero 0200"
         "replay: the replay reached the end of the recording, where the client ended it: every tick and checkpoint"
-        "client: the session ends: [0-9]+ s in the world, the replay checked 3 messages, 2 ticks and 1 checkpoint")
+        "client: the session ends: [0-9]+ s in the world, the replay checked 3 messages, 0 commands, 2 ticks and 1 checkpoint")
     muclient_add_run_test(muclient_replays_a_recording_to_its_end "--replay;${recordings}/two-ticks.bin" 0
         "${whole_replay_patterns}")
+    # [0009-CA-13] [0009-CA-16] The same messages, with two walks of the player, the second one in a tick of its own. The
+    # recording has no answer to them, and the pace of the frames decides how many cells the character walks before its
+    # end.
+    set(walks_replay_patterns
+        "replay: replaying 3 messages, 2 commands, 3 ticks and 1 checkpoint, recorded by"
+        "replay: the replay reached the end of the recording, where the client ended it: every tick and checkpoint"
+        "client: the session ends: [0-9]+ s in the world, the replay checked 3 messages, 2 commands, 3 ticks and 1 checkpoint"
+        "client: the walk of the hero: cells walked: [1-9][0-9]*, requests sent: 2, confirmed: 0, shortened: 0, corrected: 0, unanswered: 0, still waiting: 2, corrections of the position: 0")
+    muclient_add_run_test(muclient_replays_the_walks_of_a_recording "--replay;${recordings}/two-ticks-with-walks.bin" 0
+        "${walks_replay_patterns}"
+        ABSENT "[error]"
+        ONCE "client: the walk of the hero: ")
     set(difference_patterns
         "replay: the tick 2 at 340000 us took [0-9]+ events in the recording, but [0-9]+ in the replay"
-        "client: the session ends: [0-9]+ s in the world, the replay checked 3 messages, 1 tick and 0 checkpoints")
+        "client: the session ends: [0-9]+ s in the world, the replay checked 3 messages, 0 commands, 1 tick and 0 checkpoints")
+    # [0009-CA-05]
     muclient_add_run_test(muclient_reports_the_difference_of_a_replay
-        "--replay;${recordings}/tick-difference.bin" 1 "${difference_patterns}")
+        "--replay;${recordings}/tick-difference.bin" 1 "${difference_patterns};${run_summary}"
+        ONCE "${run_summary_start}")
 
     # CA-07: the reference recording of the local OpenMU 0.10.1 (Tests/Recordings), at its recorded pace of about 20
     # seconds: test1Dk appears in view and leaves it, and every tick and checkpoint matches.
     set(reference_patterns
-        "replay: replaying 23 messages, 6 ticks and 2 checkpoints, recorded by the Nexum 0\\.0\\.0 with the server OpenMU 0\\.10\\.1"
+        "replay: replaying 23 messages, 0 commands, 6 ticks and 2 checkpoints, recorded by the Nexum 0\\.0\\.0 with the server OpenMU 0\\.10\\.1"
         "world: the player test1Dk \\(0x033E\\) appeared at \\(135, 125\\)"
         "world: the player test1Dk \\(0x033E\\) left the view"
         "replay: the replay reached the end of the recording, where the client ended it: every tick and checkpoint matched"
-        "client: the session ends: [0-9]+ s in the world, the replay checked 23 messages, 6 ticks and 2 checkpoints, objects in view: 6")
+        "client: the session ends: [0-9]+ s in the world, the replay checked 23 messages, 0 commands, 6 ticks and 2 checkpoints, objects in view: 6")
     set(reference_recording "${CMAKE_CURRENT_SOURCE_DIR}/../Tests/Recordings/openmu-two-players.mucap")
+    # [0009-CA-05]
     muclient_add_run_test(muclient_replays_the_reference_recording "--replay;${reference_recording}" 0
-        "${reference_patterns}"
-        ABSENT "[error]")
+        "${reference_patterns};${run_summary}"
+        ABSENT "[error]"
+        ONCE "${run_summary_start}")
 
     # A replay that the client ends before the end of its recording checked only a part of it, and ends with an
     # error: here --frames ends it after 2 frames of the about 20 seconds of the reference recording.
     set(stopped_replay_patterns
         "client: drew 2 frames, as --frames asked"
         "client: the replay stopped before the end of the recording, so it checked only a part of it"
-        "client: the session ends: .*the replay checked [0-9]+ messages?, [0-9]+ ticks? and 0 checkpoints")
+        "client: the session ends: .*the replay checked [0-9]+ messages?, 0 commands, [0-9]+ ticks? and 0 checkpoints")
     muclient_add_run_test(muclient_fails_a_replay_stopped_before_its_end "--replay;${reference_recording};--frames;2"
         1 "${stopped_replay_patterns}"
         ABSENT "every tick and checkpoint matched")
@@ -677,15 +718,18 @@ if(NEXUM_AUTHORING)
         "map: the map tool opened with a session.*${reference_patterns}"
         "map: the map ${map_grid} is open, with 48 x 40 cells.*map: the first frame of the map ${map_grid} drew the tools with [1-9][0-9]* commands.*replay: the replay reached the end of the recording.*client: the server ended the session.*authoring: the arrangement of the tools was kept in map-layout\\.ini"
         "${first_frame_order}")
-    # [0008-CA-15]
+    # [0008-CA-15] [0009-CA-05]
     muclient_add_run_test(muclient_map_tool_replays_the_reference_recording
-        "${map_session_arguments};--replay;${reference_recording}" 0 "${map_reference_patterns}"
+        "${map_session_arguments};--replay;${reference_recording}" 0 "${map_reference_patterns};${run_summary}"
         OWN_USER_FOLDER
-        ABSENT "[error];[warning] map;[warning] authoring;client: drew;stays open;${map_test_dir};${muclient_user_folders}")
+        ABSENT "[error];[warning] map;[warning] authoring;client: drew;stays open;${map_test_dir};${muclient_user_folders}"
+        ONCE "${run_summary_start}")
+    # [0009-CA-05]
     muclient_add_run_test(muclient_map_tool_reports_the_difference_of_a_replay
-        "${map_session_arguments};--replay;${recordings}/tick-difference.bin" 1 "${difference_patterns}"
+        "${map_session_arguments};--replay;${recordings}/tick-difference.bin" 1 "${difference_patterns};${run_summary}"
         OWN_USER_FOLDER
-        ABSENT "stays open")
+        ABSENT "stays open"
+        ONCE "${run_summary_start}")
     muclient_add_run_test(muclient_map_tool_fails_a_replay_stopped_before_its_end
         "--authoring;--map;--cache;${map_cache};--frames;2;--replay;${reference_recording}"
         1 "${stopped_replay_patterns}"
@@ -697,13 +741,22 @@ if(NEXUM_AUTHORING)
         "Password of the account tester: "
         "session: connecting to the Connect Server at 127\\.0\\.0\\.1:1"
         "client: the session ends: never in the world, pings sent: 0"
-        "client: wrote the recording to .*map-closed\\.mucap: 0 messages, 0 ticks and 0 checkpoints")
+        "client: wrote the recording to .*map-closed\\.mucap: 0 messages, 0 commands, 0 ticks and 0 checkpoints")
     muclient_add_run_test(muclient_map_tool_records_a_session_that_never_reaches_the_world
         "${map_session_arguments};${online_arguments};--record;${record_test_dir}/map-closed.mucap" 1
         "${map_record_patterns}"
         OWN_USER_FOLDER
         INPUT "${online_test_dir}/longest-password.txt"
         ABSENT "${longest_password}")
+    # The cells of --walk reach the tool. Without the character in the world, nobody walks, and the end of the session
+    # has nothing to say about a walk. The walk itself is in Tests/WalkRoundTest.cpp and Tests/MapSessionTest.cpp.
+    # [0009-CA-16]
+    muclient_add_run_test(muclient_map_tool_takes_the_cells_of_walk
+        "${map_session_arguments};${online_arguments};--walk;135,125;--walk;140,130" 1
+        "map: the character goes around 2 points, as --walk asked;client: the session ends: never in the world"
+        OWN_USER_FOLDER
+        INPUT "${online_test_dir}/longest-password.txt"
+        ABSENT "${longest_password};the walk of the hero")
     muclient_add_run_test(muclient_map_tool_refuses_an_input_without_a_password
         "${map_session_arguments};${online_arguments}" 1
         "MuClient: could not read the password: the input ended before a line was typed"
@@ -712,7 +765,7 @@ if(NEXUM_AUTHORING)
         ABSENT "video driver")
     set_tests_properties(muclient_map_tool_replays_the_reference_recording
         muclient_map_tool_reports_the_difference_of_a_replay muclient_map_tool_fails_a_replay_stopped_before_its_end
-        muclient_map_tool_records_a_session_that_never_reaches_the_world
+        muclient_map_tool_records_a_session_that_never_reaches_the_world muclient_map_tool_takes_the_cells_of_walk
         muclient_map_tool_refuses_an_input_without_a_password PROPERTIES FIXTURES_REQUIRED muclient_map_cache)
     # A cache that cannot be opened ends the program before the question of the password, and leaves the file of
     # --record, here one of before, as it was.
@@ -740,6 +793,12 @@ if(NEXUM_AUTHORING)
         "client: could not read the recording .*not-a-recording\\.txt: the recording does not start with the mark")
     muclient_add_run_test(muclient_refuses_a_file_that_is_not_a_recording
         "--replay;${record_test_dir}/not-a-recording.txt" 1 "${not_a_recording_patterns}"
+        ABSENT "video driver")
+    # [0009-CA-13]: a recording of the slice 2, whose reason says what to do.
+    set(previous_recording_patterns
+        "client: could not read the recording .*previous-format-version\\.bin: the recording is of the format version 1, .*: this Nexum reads only the version 2, so record the session again")
+    muclient_add_run_test(muclient_refuses_a_recording_of_the_previous_version
+        "--replay;${recordings}/previous-format-version.bin" 1 "${previous_recording_patterns}"
         ABSENT "video driver")
 else()
     foreach(option IN ITEMS record server-version replay)

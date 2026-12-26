@@ -175,7 +175,7 @@ constexpr std::size_t kFewestMessagesInAStep = 2;
         now += Seconds{nexum::time::kTickDuration};
         client.TakeEvents(now);
         client.AdvanceClock(now);
-        client.ApplyEvents(now);
+        client.Tick(now);
     };
     transport.Connected();
     tick({session_messages::Hello(), session_messages::ServerList(), session_messages::ConnectionInfo()});

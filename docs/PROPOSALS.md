@@ -187,6 +187,73 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aberta
 - Revista na retrospectiva da fatia 8 (2026-12-24), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para o `/planejar` da fatia do M3 que criar o próximo formato do cache, antes de ele copiar o cabeçalho mais uma vez, junto com a P-0064.
 
+### P-0073: trocar a cópia da spec de referência pela versão da central de 2026-12-24
+- Origem: o hook do início da sessão, em 2026-12-25, na fatia 9 antes da T01 ("a spec de referencia mudou na central")
+- Tipo: doc (a cópia em `docs/referencia/` é uma trava)
+- Evidência: a central corrigiu 6 linhas da spec, com as respostas de 2026-12-24 sobre os atributos do terreno. A conta vem da comparação inteira que a sessão que coordena fez (P-0074), e as 6 linhas foram conferidas uma a uma com as ferramentas de leitura. As duas versões têm 3.232 linhas:
+  - **I.3.2, a tabela das flags (linhas 321 a 323):** o `TW_CAMERA_UP` afasta a câmera cerca de 2 células, em vez de subi-la, e ninguém o liga; o `TW_NOATTACKZONE` é uma barreira de projétil nas muralhas do cerco e nunca é ligado; e o `TW_ATT1` a `TW_ATT7` não têm uso no jogo;
+  - **I.3.2, a contagem dos arquivos (linha 326):** 47 de 59 com 2 bytes por célula, no lugar de 51 de 61. É a medição nova que a fatia 8 pediu e já usa;
+  - **Parte VIII, a tabela das lacunas (linhas 2957 e 2968):** a pergunta sobre essas flags e a do `ChangeTerrainAttributes` no S6 original estão respondidas; do `TW_ACTION`, só uma parte é conhecida.
+
+  **Nada disso muda o andar:** as seções dele (I.13.8, IV.15.1 e IV.15.2) são iguais nas duas versões. As flags que mudaram não vêm do arquivo do mapa, e a busca usa a regra do servidor, em que só os valores 0 e 1 deixam passar. Nenhuma decisão da Parte II está entre as 6 linhas.
+  - **A proposta:** trocar a cópia inteira no `/consolidar` que vem depois da fatia 9, antes do M3, com o hash, a data e a linha nova no [README da referência](referencia/README.md). O front matter da central ainda diz `atualizado: 2026-12-09`: antes da troca, o dono confirma na central que a versão está num commit, que o README registra.
+- Prioridade sugerida: baixa (até a troca, o hook repete o aviso em cada sessão, e a fatia 9 segue sem ela)
+- Status: aberta
+
+### P-0074: a guarda da central ver também o acesso pelo terminal com o caminho numa variável
+- Origem: a sessão que coordena a fatia 9, em 2026-12-25, ao conferir o aviso da P-0073
+- Tipo: trava (`.claude/hooks/guard-central.ps1`, com os casos em `tests/hooks/guard-central.tests.ps1`)
+- Evidência: todo acesso à central pelo terminal é proibido ([ADR 0027](adr/0027-central-de-conhecimento-e-sala-limpa.md)), e um passou. A sessão comparou a cópia da spec de referência com a da central por um comando do PowerShell (`git diff --no-index`), com o caminho lido do `.claude/central.local.json` para uma variável. O mesmo acesso, com o caminho escrito no comando, foi bloqueado logo depois. Foi só leitura, e só da pasta `docs/specs/` da central; o acesso não foi repetido para testar.
+  - **A causa, pela leitura do código:** para o terminal, a guarda só procura o nome da pasta da central no texto do comando, e as buscas recursivas a partir de uma pasta acima dela. Um caminho que o próprio comando lê de um arquivo não aparece no texto. Nenhum caso dos testes cobre isso.
+  - **O risco:** do mesmo jeito, um comando chegaria à pasta do código do MuMain (INV-16), que a guarda existe para fechar.
+  - **A proposta:** recusar também o comando de terminal que lê o `.claude/central.local.json`, com o mesmo aviso de hoje, que manda usar o Read, o Grep ou o `/consultar-central`. As skills já leem esse arquivo com o Read, e nenhum uso do guia do dev o lê pelo terminal.
+  - **O cuidado:** uma mensagem de commit ou uma busca que só cite o nome do arquivo continua passando, como na guarda da [P-0072](PROPOSALS.md), e os testes têm esses casos.
+  - **O limite:** um roteiro gravado num arquivo, que leia o caminho por conta própria, continua fora da vista do hook. A regra escrita vale também para ele.
+- Prioridade sugerida: média (a regra já proíbe, e o bloqueio só falha para quem lê o caminho de um arquivo; cabe junto com a próxima mudança em `.claude/hooks/`)
+- Status: aberta
+
+### P-0075: o build do fim do turno só quando a própria sessão mudou o código
+- Origem: a sessão que coordena a fatia 9, em 2026-12-25, durante a T12; o segundo efeito foi achado na T13
+- Tipo: trava (`.claude/hooks/stop-check.ps1` e `scripts/dev.py`, com os testes deles)
+- Evidência: na fatia 9, uma sessão coordena e outra faz a tarefa, as duas na mesma pasta. Durante a T12, cada resposta da coordenadora ao dono disparou o `stop-check.ps1` dela. Ele viu os arquivos ainda não gravados da T12, rodou o build e as checagens na mesma pasta, acusou erros de um trabalho pela metade e reescreveu o `build/dev-last.log` da T12.
+  - **A causa, pela leitura do código:** o hook pergunta ao Git se há alguma mudança na pasta, e não se foi a sessão dele que a fez. Com qualquer `.cpp`, `.hpp` ou `CMakeLists.txt` mudado, ele roda o `py scripts/dev.py build`. O `dev.py` também não sabe se outro já está rodando na mesma pasta.
+  - **O risco:** dois builds ao mesmo tempo na mesma pasta podem estragar um `verify`, e a sessão que coordena recebe de volta erros que não são dela para corrigir.
+  - **O segundo efeito:** o hook liga o UTF-8 no console antes de compilar, e um build assim deixa objetos sem dependências ([P-0076](PROPOSALS.md)).
+  - **A proposta, em duas partes:**
+    1. o hook só roda o build e as checagens se a própria sessão editou algum dos arquivos mudados. O Claude Code entrega ao hook o caminho do histórico da sessão, onde estão as edições dela. Sem conseguir ler o histórico, ele faz o que faz hoje;
+    2. o `dev.py` marca a pasta de build enquanto roda, e um segundo comando que compila espera ou para com um aviso claro. A marca some se o programa cair.
+  - **O cuidado:** a trava não pode enfraquecer para quem trabalha sozinho. Os testes precisam ter a sessão que editou, a que não editou, um arquivo mudado por um comando de terminal e a marca de um `dev.py` que caiu.
+  - **O limite:** uma edição feita por um roteiro no terminal não aparece no histórico como uma edição de arquivo. Na dúvida, o hook roda.
+- Prioridade sugerida: média (acontece em toda fatia com o `/orquestrar`; até lá, a coordenadora não grava arquivos nem roda o build enquanto uma tarefa corre, mas o hook dela roda sozinho)
+- Status: aberta
+
+### P-0076: um build num console em UTF-8 deixa objetos que nunca mais são refeitos
+- Origem: fatia 9, T13, em 2026-12-25, ao procurar por que um teste que ninguém mexeu caiu
+- Tipo: trava (`scripts/dev.py`, com os testes dele)
+- Evidência: o `muonline_tests` caiu com uma falha de memória num teste da fatia 8, e o `dev.py one` dizia que não havia nada a compilar. O objeto desse teste era de antes da mudança num cabeçalho que ele usa. No registro do ninja, 21 objetos do módulo MU, todos feitos entre 16:45:57 e 16:46:26, no meio da T12, estavam com zero dependências, e mais um, o do teste do cache real, das 15:31:57.
+  - **A causa, conferida com um exemplo mínimo:** o Visual Studio daqui fala português, e o ninja descobre os cabeçalhos de cada arquivo por uma linha dele, "Observação: incluindo arquivo:". O CMake guardou essa linha nos bytes da página de código 850. Num console em UTF-8 (65001), o compilador a escreve com outros bytes, o ninja não a reconhece, e o objeto fica sem dependências. Dali em diante, mudar um cabeçalho não o refaz.
+  - **Quem fez esses builds:** não dá para provar. O horário bate com o `stop-check.ps1` da [P-0075](PROPOSALS.md), que liga o UTF-8, e o console do PowerShell das sessões também está em UTF-8.
+  - **O risco:** um objeto velho junto de outros novos cai sem motivo, como aqui, ou passa num teste sem provar o código de agora. A CI não sofre disso, porque compila tudo do zero.
+  - **A proposta:** o `dev.py` compila sempre do mesmo jeito, seja qual for o console. Duas saídas para a tarefa medir: pedir ao compilador os textos em inglês (`VSLANG=1033`), que têm os mesmos bytes nas duas páginas, se o pacote de idioma estiver instalado; ou fixar a página de código do console durante o build. Nos dois casos, depois de compilar, o `dev.py` pergunta ao ninja se algum objeto que inclui um cabeçalho ficou sem dependências, e falha dizendo qual.
+  - **O conserto à mão, até lá:** o `ninja -C build/windows-dev -t deps` mostra os objetos com `#deps 0`. Marcar a fonte de cada um como mudada, sem editá-la, e compilar de novo pelo Bash resolve. Duas fontes não incluem nada e ficam sempre com zero: `FailingSeedTarget.cpp` e `UseAfterFree.cpp`.
+- Prioridade sugerida: alta (o `verify` pode dar um resultado que não é o do código de agora)
+- Status: aberta
+
+### P-0077: o `muonline_tests` com os sanitizers perto do limite de tempo no computador do dono
+- Origem: fatia 9, T16, em 2026-12-26, em quatro `verify` seguidos que falharam por tempo
+- Tipo: decisão (o limite está no `CMakePresets.json`, uma trava) ou uma tarefa pequena (dividir o programa)
+- Evidência: nos quatro `verify` da T16 que chegaram a ele, o `muonline_tests` com os sanitizers foi encerrado pelo limite de 300 s de cada teste, já no fim da lista de casos.
+  - **Não foi a T16:** os 21 casos novos dela somam 1,0 s com os sanitizers, e os 151 da fatia 8 levam 113,0 s com o código dela e 112,2 s sem ele. O programa inteiro, sozinho, leva de 273,9 a 279,2 s aqui. Sem os sanitizers, ele leva 102,9 s sozinho e 124,8 s ao lado dos outros.
+  - **Na CI, sobra tempo:** o mesmo programa levou 73,9 s no Windows com os sanitizers, na T14. Por que aqui ele é quase quatro vezes mais lento não foi investigado. Os casos mais lentos por fatia são os da ferramenta do mapa, que desenham na placa e abrem janelas.
+  - **O risco:** cada tarefa põe mais casos nesse programa, e o `verify` passa a falhar conforme o que mais o computador faz, sem nada errado no código. Uma falha assim custa um `verify` inteiro, e quem se acostuma com ela pode deixar passar um teste que travou de verdade.
+  - **Três saídas:**
+    1. medir por que é tão lento aqui e corrigir a causa;
+    2. dividir o programa, com os testes das ferramentas de autoria num programa próprio, que roda ao lado do outro. Os quadros "Testes" das fatias 7 em diante citam o `muonline_tests`, e a checagem `docs` confere isso ([P-0050](PROPOSALS.md)): a divisão mexe neles ou na checagem;
+    3. subir o limite só do build com os sanitizers. É uma linha, mas um teste travado demora mais para aparecer.
+  - **O que já foi feito:** a saída 3, só no build do Windows, de 300 para 600 s, escolhida pelo dono em 2026-12-26 ("A. Subir para 600 s (Recomendado)") e aplicada na T16. No `verify` que passou com ela, o programa levou 336,3 s. A causa da lentidão continua sem resposta: as saídas 1 e 2 ficam para a retrospectiva.
+- Prioridade sugerida: média (o programa usa pouco mais da metade dos 600 s; a causa, e o tempo que ela custa a cada `verify`, continuam)
+- Status: aberta
+
 ## Processadas
 
 ### P-0072: rodar um alvo ou um teste só pelo `scripts/dev.py`, e o jeito errado bloqueado
@@ -265,6 +332,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa (nada quebra; a lista só está incompleta)
 - Status: aceita na retrospectiva da fatia 8 (2026-12-24), com o dono escolhendo "Aceito (Recomendado)", para a fatia 9.
 - Destino: a fatia 9, com a proposta, e não a outra opção: a linha da `MapTool` no `areas.txt` ganha a `Session`, com o comentário "só a época", e o plano dela cita a ligação, junto com as que o clique para andar pedir.
+- Feita na T11 da fatia 9 (2026-12-25): a linha e o comentário estão no `areas.txt`, e o `MapCapture.cpp` inclui o cabeçalho da época direto.
 
 ### P-0065: a checagem `terms` não mandar remover uma exceção que está certa
 - Origem: a revisão da fatia 8 (achado M-1), em 2026-12-24

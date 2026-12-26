@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "Mu/Protocol/PacketFields.hpp"
+#include "Nexum/Core/Assert.hpp"
 #include "Nexum/Platform/FileBytes.hpp"
 
 namespace mu::recording {
@@ -24,6 +25,7 @@ using protocol::ReadLittleEndian;
 using protocol::WriteByte;
 using protocol::WriteLittleEndian;
 using session::SessionEpoch;
+using world::WalkCommand;
 
 namespace {
 
@@ -32,6 +34,8 @@ constexpr std::array kMark{std::byte{0x4E}, std::byte{0x58}, std::byte{0x4D}, st
                            std::byte{0x43}, std::byte{0x41}, std::byte{0x50}, std::byte{0x1A}};
 // The mark and the two versions, before the texts.
 constexpr std::size_t kVersionsEnd = kMark.size() + 4;
+// The format of slice 2, which had no commands.
+constexpr std::uint16_t kVersionWithoutCommands = 1;
 
 // The byte that starts each record.
 enum class RecordType : std::uint8_t {
@@ -41,7 +45,11 @@ enum class RecordType : std::uint8_t {
     Tick = 4,
     Checkpoint = 5,
     End = 6,
+    Command = 7,
 };
+
+// The byte that says which command of the player a record has.
+constexpr std::uint8_t kWalkType = 1;
 
 // Each record has the type (1 byte), the size of the content (4) and the content, which starts with the time
 // (8).
@@ -50,9 +58,11 @@ constexpr std::size_t kAfterTime = 8;
 constexpr std::size_t kEnteredWorldSize = 14; // time, epoch (4), hero (2)
 constexpr std::size_t kMessageFixedSize = 12; // time, epoch (4), then the message
 constexpr std::size_t kEpochChangedSize = 12; // time, epoch (4)
-constexpr std::size_t kTickSize = 12;         // time, events (4)
+constexpr std::size_t kTickSize = 16;         // time, events (4), commands (4)
 constexpr std::size_t kCheckpointSize = 28;   // time, messages (4), digest (8), objects (4), items (4)
 constexpr std::size_t kEndSize = 9;           // time, reason (1)
+constexpr std::size_t kWalkFixedSize = 12; // time, type (1), x and y (1 each), steps (1), then the directions
+constexpr std::size_t kLongestWalkSize = kWalkFixedSize + WalkCommand::kMostSteps;
 constexpr std::size_t kEndRecord = kRecordFrame + kEndSize;
 constexpr std::uint8_t kLastEndReason = static_cast<std::uint8_t>(EndReason::Full);
 
@@ -72,6 +82,7 @@ constexpr std::array kShapes{
     RecordShape{RecordType::Tick, "tick", kTickSize, kTickSize},
     RecordShape{RecordType::Checkpoint, "checkpoint", kCheckpointSize, kCheckpointSize},
     RecordShape{RecordType::End, "end", kEndSize, kEndSize},
+    RecordShape{RecordType::Command, "command", kWalkFixedSize + 1, kLongestWalkSize},
 };
 
 [[nodiscard]] const RecordShape* FindShape(std::uint8_t type) noexcept {
@@ -191,7 +202,7 @@ struct TextFault {
 // The content of a record before it goes into the room: the fixed part, and the message for a message.
 struct Encoded {
     RecordType type = RecordType::End;
-    std::array<std::byte, kCheckpointSize> fixed{};
+    std::array<std::byte, std::max(kCheckpointSize, kLongestWalkSize)> fixed{};
     std::size_t fixedSize = 0;
     std::span<const std::byte> message;
 };
@@ -225,6 +236,19 @@ struct Encoded {
 [[nodiscard]] Encoded Encode(const TickMark& record) noexcept {
     Encoded encoded = StartEncoded(RecordType::Tick, kTickSize, record.time);
     WriteLittleEndian(encoded.fixed, kAfterTime, record.events);
+    WriteLittleEndian(encoded.fixed, kAfterTime + 4, record.commands);
+    return encoded;
+}
+
+[[nodiscard]] Encoded Encode(const WalkOrdered& record) noexcept {
+    const std::span<const std::uint8_t> directions = record.walk.Directions();
+    Encoded encoded = StartEncoded(RecordType::Command, kWalkFixedSize + directions.size(), record.time);
+    WriteByte(encoded.fixed, kAfterTime, kWalkType);
+    WriteByte(encoded.fixed, kAfterTime + 1, record.walk.Source().x);
+    WriteByte(encoded.fixed, kAfterTime + 2, record.walk.Source().y);
+    WriteByte(encoded.fixed, kAfterTime + 3, static_cast<std::uint8_t>(directions.size()));
+    std::ranges::transform(directions, std::span(encoded.fixed).subspan(kWalkFixedSize).begin(),
+                           [](std::uint8_t direction) { return std::byte{direction}; });
     return encoded;
 }
 
@@ -256,7 +280,19 @@ struct Encoded {
     return SessionEpoch{ReadLittleEndian<std::uint32_t>(content, kAfterTime)};
 }
 
-// The record of a content whose size the reading already checked.
+// The walk of a command, from its cell and its directions, with every rule of the game. The size of the
+// content is one of a command, so the directions are at most the ones of a walk.
+[[nodiscard]] Result<WalkCommand> WalkAt(std::span<const std::byte> content) {
+    const auto kept = content.subspan(kWalkFixedSize);
+    std::array<std::uint8_t, WalkCommand::kMostSteps> directions{};
+    std::ranges::transform(kept, directions.begin(),
+                           [](std::byte direction) { return std::to_integer<std::uint8_t>(direction); });
+    return WalkCommand::Along(
+        {.x = ReadByte(content, kAfterTime + 1), .y = ReadByte(content, kAfterTime + 2)},
+        std::span(directions).first(kept.size()));
+}
+
+// The record of a content that the reading already checked.
 [[nodiscard]] Record Decode(RecordType type, std::span<const std::byte> content) noexcept {
     const Microseconds time = ReadLittleEndian<std::uint64_t>(content, 0);
     switch (type) {
@@ -271,13 +307,20 @@ struct Encoded {
     case RecordType::EpochChanged:
         return EpochChanged{.time = time, .epoch = EpochAt(content)};
     case RecordType::Tick:
-        return TickMark{.time = time, .events = ReadLittleEndian<std::uint32_t>(content, kAfterTime)};
+        return TickMark{.time = time,
+                        .events = ReadLittleEndian<std::uint32_t>(content, kAfterTime),
+                        .commands = ReadLittleEndian<std::uint32_t>(content, kAfterTime + 4)};
     case RecordType::Checkpoint:
         return Checkpoint{.time = time,
                           .messages = ReadLittleEndian<std::uint32_t>(content, kAfterTime),
                           .digest = ReadLittleEndian<std::uint64_t>(content, kAfterTime + 4),
                           .objects = ReadLittleEndian<std::uint32_t>(content, kAfterTime + 12),
                           .items = ReadLittleEndian<std::uint32_t>(content, kAfterTime + 16)};
+    case RecordType::Command: {
+        const auto walk = WalkAt(content);
+        NEXUM_ASSERT(walk.has_value());
+        return WalkOrdered{.time = time, .walk = *walk};
+    }
     case RecordType::End:
         break;
     }
@@ -315,6 +358,17 @@ struct Encoded {
     return {};
 }
 
+// The version of the format. The one before this has its own reason, which says what to do: whoever has such
+// a recording made it with this same client.
+[[nodiscard]] Result<void> CheckFormat(std::uint16_t version) {
+    if (version == kVersionWithoutCommands) {
+        return MakeError("the recording is of the format version " + std::to_string(version) +
+                         ", from before the commands of the player: this Nexum reads only the version " +
+                         std::to_string(kFormatVersion) + ", so record the session again");
+    }
+    return CheckVersion(version, "format", kFormatVersion);
+}
+
 // The header, from the mark to the last text. Gives where the records start.
 [[nodiscard]] Result<std::size_t> ReadHeader(std::span<const std::byte> bytes, RecordingHeader& header) {
     if (bytes.size() < kMark.size() || !std::ranges::equal(bytes.first(kMark.size()), kMark)) {
@@ -323,9 +377,7 @@ struct Encoded {
     if (bytes.size() < kVersionsEnd) {
         return MakeError("the header is cut");
     }
-    if (auto format =
-            CheckVersion(ReadLittleEndian<std::uint16_t>(bytes, kMark.size()), "format", kFormatVersion);
-        !format) {
+    if (auto format = CheckFormat(ReadLittleEndian<std::uint16_t>(bytes, kMark.size())); !format) {
         return tl::unexpected(format.error());
     }
     if (auto digest =
@@ -344,11 +396,37 @@ struct Encoded {
     return offset;
 }
 
-// One record, whole inside the recording, of a known type and of a size of that type.
+// One record, whole inside the recording, of a known type, of a size of that type and with a content that it
+// may have.
 struct Frame {
     const RecordShape* shape = nullptr;
     std::span<const std::byte> content;
 };
+
+// What a record of the right size may still have wrong by itself: the reason of an end, and a command that
+// the game cannot give.
+[[nodiscard]] Result<void> CheckContent(const RecordShape& shape, std::span<const std::byte> content,
+                                        std::size_t offset) {
+    if (shape.type == RecordType::End && ReadByte(content, kAfterTime) > kLastEndReason) {
+        return MakeError(At(shape.name, offset) + " has the unknown reason " +
+                         std::to_string(ReadByte(content, kAfterTime)));
+    }
+    if (shape.type != RecordType::Command) {
+        return {};
+    }
+    if (const std::uint8_t type = ReadByte(content, kAfterTime); type != kWalkType) {
+        return MakeError(At(shape.name, offset) + " has the unknown type " + std::to_string(type));
+    }
+    const std::size_t steps = ReadByte(content, kAfterTime + 3);
+    if (const std::size_t directions = content.size() - kWalkFixedSize; steps != directions) {
+        return MakeError(At(shape.name, offset) + " counts " + std::to_string(steps) +
+                         " steps, but its directions are " + std::to_string(directions));
+    }
+    if (const auto walk = WalkAt(content); !walk) {
+        return MakeError(At(shape.name, offset) + " is not valid: " + walk.error().message);
+    }
+    return {};
+}
 
 [[nodiscard]] Result<Frame> ReadFrame(std::span<const std::byte> bytes, std::size_t offset) {
     const std::size_t left = bytes.size() - offset;
@@ -374,9 +452,8 @@ struct Frame {
         return MakeError("the record at byte " + std::to_string(offset) + " is cut");
     }
     const auto content = bytes.subspan(offset + kRecordFrame, size);
-    if (shape->type == RecordType::End && ReadByte(content, kAfterTime) > kLastEndReason) {
-        return MakeError(At(shape->name, offset) + " has the unknown reason " +
-                         std::to_string(ReadByte(content, kAfterTime)));
+    if (auto checked = CheckContent(*shape, content, offset); !checked) {
+        return tl::unexpected(checked.error());
     }
     return Frame{.shape = shape, .content = content};
 }
@@ -407,6 +484,7 @@ public:
     }
 
     [[nodiscard]] std::size_t Messages() const noexcept { return m_messages; }
+    [[nodiscard]] std::size_t Commands() const noexcept { return m_commands; }
     [[nodiscard]] std::size_t Ticks() const noexcept { return m_ticks; }
     [[nodiscard]] std::size_t Checkpoints() const noexcept { return m_checkpoints; }
     [[nodiscard]] EndReason End() const noexcept { return m_end; }
@@ -416,6 +494,10 @@ private:
                                           std::size_t offset) {
         if (m_ended) {
             return MakeError(At(shape.name, offset) + " comes after the end");
+        }
+        if (m_waitingCommands > 0 && shape.type != RecordType::Command && shape.type != RecordType::Tick) {
+            return MakeError(At(shape.name, offset) + " comes before the tick of " +
+                             At(ShapeOf(RecordType::Command).name, m_lastCommand));
         }
         switch (shape.type) {
         case RecordType::EnteredWorld:
@@ -427,7 +509,8 @@ private:
         case RecordType::Message:
         case RecordType::EpochChanged:
         case RecordType::Tick:
-            return CheckInWorld(shape, offset);
+        case RecordType::Command:
+            return CheckInWorld(shape, record, offset);
         case RecordType::Checkpoint:
             return CheckCheckpoint(std::get<Checkpoint>(record), offset);
         case RecordType::End:
@@ -438,15 +521,31 @@ private:
         return {};
     }
 
-    [[nodiscard]] Result<void> CheckInWorld(const RecordShape& shape, std::size_t offset) {
+    [[nodiscard]] Result<void> CheckInWorld(const RecordShape& shape, const Record& record,
+                                            std::size_t offset) {
         if (!m_entered) {
             return MakeError(At(shape.name, offset) + " comes before the entry in the world");
         }
         if (shape.type == RecordType::Message) {
             ++m_messages;
+        } else if (shape.type == RecordType::Command) {
+            ++m_commands;
+            ++m_waitingCommands;
+            m_lastCommand = offset;
         } else if (shape.type == RecordType::Tick) {
-            ++m_ticks;
+            return CheckTick(std::get<TickMark>(record), offset);
         }
+        return {};
+    }
+
+    [[nodiscard]] Result<void> CheckTick(const TickMark& tick, std::size_t offset) {
+        if (tick.commands != m_waitingCommands) {
+            return MakeError(At(ShapeOf(RecordType::Tick).name, offset) + " counts " +
+                             std::to_string(tick.commands) + " commands, but the recording has " +
+                             std::to_string(m_waitingCommands) + " for it");
+        }
+        m_waitingCommands = 0;
+        ++m_ticks;
         return {};
     }
 
@@ -467,7 +566,11 @@ private:
     bool m_entered = false;
     bool m_afterTick = false;
     bool m_ended = false;
+    // The commands since the last tick, which the next one took, and where the last of them is.
+    std::size_t m_waitingCommands = 0;
+    std::size_t m_lastCommand = 0;
     std::size_t m_messages = 0;
+    std::size_t m_commands = 0;
     std::size_t m_ticks = 0;
     std::size_t m_checkpoints = 0;
     EndReason m_end = EndReason::Closed;
@@ -527,7 +630,14 @@ bool RecordingWriter::Write(const Record& record) {
     const std::size_t needed = kRecordFrame + content + (isEnd ? 0 : kEndRecord);
     if (needed > m_room - m_bytes.size()) {
         m_full = true;
+        // The mark of their tick will not come any more, and the reading refuses commands without it.
+        m_bytes.resize(m_waitingCommands.value_or(m_bytes.size()));
         return false;
+    }
+    if (std::holds_alternative<TickMark>(record)) {
+        m_waitingCommands.reset();
+    } else if (std::holds_alternative<WalkOrdered>(record) && !m_waitingCommands) {
+        m_waitingCommands = m_bytes.size();
     }
 
     const std::span<std::byte> bytes = Grow(kRecordFrame + content);
@@ -585,6 +695,7 @@ Result<Recording> ParseRecording(std::vector<std::byte> bytes) {
     recording.m_bytes = std::move(bytes);
     recording.m_firstRecord = *firstRecord;
     recording.m_messages = sequence.Messages();
+    recording.m_commands = sequence.Commands();
     recording.m_ticks = sequence.Ticks();
     recording.m_checkpoints = sequence.Checkpoints();
     recording.m_end = sequence.End();

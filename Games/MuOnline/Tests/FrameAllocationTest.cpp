@@ -13,6 +13,7 @@
 #include "AllocationCounter.hpp"
 #include "Mu/Foundation/FoundationScreen.hpp"
 #include "Mu/Foundation/ProofScene.hpp"
+#include "Mu/Foundation/TickReports.hpp"
 #include "Mu/Online/LiveServer.hpp"
 #include "Mu/Online/OnlineClient.hpp"
 #include "Mu/Online/ReplayServer.hpp"
@@ -30,6 +31,7 @@
 #include "Nexum/Render/TextureStore.hpp"
 #include "Nexum/TestSupport/ExpectedGpuBackend.hpp"
 #include "Nexum/Time/Seconds.hpp"
+#include "Nexum/Time/TickClock.hpp"
 
 #include "MeasuredFrames.hpp"
 #include "SessionMessages.hpp"
@@ -217,7 +219,7 @@ private:
         now += Seconds{0.04};
         client.TakeEvents(now);
         client.AdvanceClock(now);
-        client.ApplyEvents(now);
+        client.Tick(now);
     }
     REQUIRE(server.State() == SessionState::InWorld);
     recorder.Finish(client.View(), now, EndReason::Closed);
@@ -271,6 +273,39 @@ TEST_CASE("[0000-CA-09] after 3 frames of warm-up, 1000 frames of the foundation
     // of the tick loop in the log.
     CHECK(screen->Ticks().ElapsedTicks() - ticksBefore > 1000);
     CHECK(sink.Messages() - messagesBefore >= 10);
+}
+
+// What the summary of the whole run adds to the frames: the reports that go to its sums, inside the frames of
+// every test of this program that writes them, and here alone, with the text of the summary, which comes
+// after the last frame.
+TEST_CASE(
+    "[0009-CA-05] the reports of 1000 frames, their sums and the summary of the run ask for no memory") {
+    CountingLogSink sink;
+    nexum::debug::Logger log(sink);
+    mu::foundation::TickReports reports(log, Seconds{0.0});
+    nexum::time::TickClock clock;
+    Seconds now{0.0};
+    std::uint64_t beforeTheSummary = 0;
+    AllocationTally tally;
+    {
+        const AllocationCounter counter;
+        for (std::size_t frame = 0; frame < kMeasuredFrames; ++frame) {
+            const Seconds frameTime{kFrameTimes[frame % kFrameTimes.size()]};
+            now += frameTime;
+            reports.WriteWhenDue(now);
+            reports.RunTicks(frameTime, clock.AdvanceFrame(frameTime), [] {});
+        }
+        beforeTheSummary = sink.Messages();
+        reports.WriteRunSummary();
+        tally = counter.Tally();
+    }
+
+    const std::string origins = frame_allocations::DescribeCountedRequests();
+    CHECK_MESSAGE(tally.requests == 0, tally.requests, " requests for memory (", tally.bytes, " bytes)\n",
+                  origins);
+    // About 60 seconds of frames, with a report every 5, and the summary.
+    CHECK(beforeTheSummary >= 10);
+    CHECK(sink.Messages() == beforeTheSummary + 1);
 }
 
 // The network thread of a real connection is not counted: the counter sees only the thread of the frame,

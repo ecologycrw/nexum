@@ -3,7 +3,9 @@
 // took events, a checkpoint at the first tick from each 5 s in the world on and another at the end; and
 // nothing from before the world, nor anything the client sent, so a known account and password are not in the
 // file. Alone: the change of epoch, the end, and the room that fills up, after which the recording stays
-// valid and ends as full. Each recording is read back by the reading of the format, with all its checks.
+// valid and ends as full. And, from slice 9 on, the walks that the player orders (CA-12 and CA-13): each one
+// that left is in its tick, as a neutral value. Each recording is read back by the reading of the format,
+// with all its checks.
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -24,12 +26,15 @@
 #include "Mu/Recording/StateDigest.hpp"
 #include "Mu/Session/Session.hpp"
 #include "Mu/Session/SessionEpoch.hpp"
+#include "Mu/World/WalkCommand.hpp"
 #include "Mu/World/WorldEvent.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Debug/Logger.hpp"
+#include "Nexum/GridRpg/Grid/GridCell.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "ScriptedTransport.hpp"
 #include "SessionMessages.hpp"
+#include "WalkTestMap.hpp"
 
 namespace {
 
@@ -46,6 +51,7 @@ using recording::Record;
 using recording::Recorder;
 using recording::RecordingEnd;
 using recording::TickMark;
+using recording::WalkOrdered;
 using recording::WorldMessage;
 using namespace session_messages;
 
@@ -105,7 +111,17 @@ struct Describe {
         return "epoch " + std::to_string(record.epoch.value) + " at " + std::to_string(record.time) + " us";
     }
     [[nodiscard]] std::string operator()(const TickMark& record) const {
-        return "tick at " + std::to_string(record.time) + " us, " + std::to_string(record.events) + " events";
+        return "tick at " + std::to_string(record.time) + " us, " + std::to_string(record.events) +
+               " events, " + std::to_string(record.commands) + " commands";
+    }
+    [[nodiscard]] std::string operator()(const WalkOrdered& record) const {
+        std::string text = "walk at " + std::to_string(record.time) + " us, from (" +
+                           std::to_string(record.walk.Source().x) + ", " +
+                           std::to_string(record.walk.Source().y) + "):";
+        for (const std::uint8_t direction : record.walk.Directions()) {
+            text += " " + std::to_string(direction);
+        }
+        return text;
     }
     [[nodiscard]] std::string operator()(const Checkpoint& record) const {
         return "checkpoint at " + std::to_string(record.time) + " us, " + std::to_string(record.messages) +
@@ -153,6 +169,12 @@ void CheckSame(const std::vector<std::string>& actual, const std::vector<std::st
             .items = static_cast<std::uint32_t>(view.Inventory().size())};
 }
 
+[[nodiscard]] world::WalkCommand WalkAlong(world::Cell source, const std::vector<std::uint8_t>& directions) {
+    const auto walk = world::WalkCommand::Along(source, directions);
+    REQUIRE_MESSAGE(walk.has_value(), (walk ? "" : walk.error().message));
+    return *walk;
+}
+
 [[nodiscard]] std::size_t WarningsOf(const nexum::test_support::MemoryLogSink& sink) {
     return static_cast<std::size_t>(std::ranges::count_if(sink.Entries(), [](const auto& entry) {
         return entry.level == LogLevel::Warning && entry.category == "recording";
@@ -176,10 +198,10 @@ struct LiveRecording {
         client.AdvanceClock(Seconds{now});
     }
 
-    // The start of a tick; gives how many events it took.
+    // A tick; gives how many events it took.
     std::size_t Tick(double now) {
         const std::size_t pending = client.PendingEvents();
-        client.ApplyEvents(Seconds{now});
+        client.Tick(Seconds{now});
         return pending;
     }
 
@@ -322,6 +344,173 @@ TEST_CASE(
          {ServerList(), ConnectionInfo(), GameServerEntered(), CharacterList({"test0Dk"})}) {
         CHECK_MESSAGE(!Contains(file, before), Hex(before));
     }
+}
+
+TEST_CASE("[0009-CA-13] each walk that the player orders is recorded in the tick in which it left") {
+    constexpr nexum::gridrpg::GridCell kStart{.x = 145, .y = 123};
+    constexpr nexum::gridrpg::GridCell kBeside{.x = 144, .y = 124};
+    LiveRecording run;
+    run.WalkToTheWorld();
+    const std::size_t first = run.Tick(0.7);
+    run.client.SetMapOfHero(walk_test_map::MakeGrid());
+    // A tick with an order, and then the hero gets there in ticks that have nothing to record.
+    const auto tick = [&run](double now, nexum::gridrpg::GridCell target) {
+        run.Frame(now);
+        CHECK(run.client.OrderWalk(target) == mu::online::OrderOutcome::Taken);
+        const std::size_t events = run.Tick(now);
+        for (int idle = 0; idle < 15; ++idle) {
+            run.Tick(now);
+        }
+        return static_cast<std::uint32_t>(events);
+    };
+    run.transport.Message(HeroEntered());
+    const std::uint32_t second = tick(1.0, kBeside);
+    // Past the 5 s in the world, the first tick has a checkpoint, also when it has only a command.
+    CHECK(tick(6.0, kStart) == 0);
+    const Checkpoint at5 = CheckpointOf(run.client.View(), 5'300'000, 2);
+    run.transport.Message(NpcCameIntoView());
+    const std::uint32_t fourth = tick(6.2, kBeside);
+    CHECK(tick(6.4, kStart) == 0);
+    run.Finish(6.5, EndReason::Closed);
+
+    const Bytes data = CharacterInformation();
+    const Bytes hero = HeroEntered();
+    const Bytes npc = NpcCameIntoView();
+    const world::WalkCommand there = WalkAlong({.x = 145, .y = 123}, {6});
+    const world::WalkCommand back = WalkAlong({.x = 144, .y = 124}, {2});
+    CheckSame(RecordsOf(run.recorder.Bytes()),
+              Lines({
+                  EnteredWorld{.time = 0, .epoch = kGameServer, .hero = kHero},
+                  WorldMessage{.time = 0, .epoch = kGameServer, .bytes = data},
+                  TickMark{.time = 0, .events = static_cast<std::uint32_t>(first)},
+                  WorldMessage{.time = 300'000, .epoch = kGameServer, .bytes = hero},
+                  WalkOrdered{.time = 300'000, .walk = there},
+                  TickMark{.time = 300'000, .events = second, .commands = 1},
+                  WalkOrdered{.time = 5'300'000, .walk = back},
+                  TickMark{.time = 5'300'000, .events = 0, .commands = 1},
+                  at5,
+                  WorldMessage{.time = 5'500'000, .epoch = kGameServer, .bytes = npc},
+                  WalkOrdered{.time = 5'500'000, .walk = there},
+                  TickMark{.time = 5'500'000, .events = fourth, .commands = 1},
+                  WalkOrdered{.time = 5'700'000, .walk = back},
+                  TickMark{.time = 5'700'000, .events = 0, .commands = 1},
+                  CheckpointOf(run.client.View(), 5'800'000, 3),
+                  RecordingEnd{.time = 5'800'000, .reason = EndReason::Closed},
+              }));
+    CHECK(second > 0);
+    CHECK(fourth > 0);
+    CHECK(run.recorder.Commands() == 4);
+    CHECK(run.recorder.Ticks() == 5);
+    CHECK(run.recorder.Checkpoints() == 2);
+    // The requests left with these bytes, which the file does not have: the command is a neutral value.
+    const Bytes thereSent = Make({0xC1, 0x07, 0xD4, 0x91, 0x7B, 0x61, 0x60});
+    const Bytes backSent = Make({0xC1, 0x07, 0xD4, 0x90, 0x7C, 0x21, 0x20});
+    CHECK(std::ranges::count(run.transport.sent, thereSent) == 2);
+    CHECK(std::ranges::count(run.transport.sent, backSent) == 2);
+    CHECK_FALSE(Contains(run.recorder.Bytes(), thereSent));
+    CHECK_FALSE(Contains(run.recorder.Bytes(), backSent));
+}
+
+TEST_CASE("[0009-CA-12] a walk that did not leave is not recorded") {
+    LiveRecording run;
+    run.WalkToTheWorld();
+    const std::size_t first = run.Tick(0.7);
+    run.client.SetMapOfHero(walk_test_map::MakeGrid());
+    run.transport.refuseSends = true;
+    std::size_t second = 0;
+    const Bytes npc = NpcCameIntoView();
+    std::vector<std::string> expected;
+    SUBCASE("in a tick with events") {
+        run.transport.Message(npc);
+        expected = Lines({WorldMessage{.time = 300'000, .epoch = kGameServer, .bytes = npc},
+                          TickMark{.time = 300'000, .events = 1}});
+    }
+    SUBCASE("in a tick with nothing else") {}
+    run.Frame(1.0);
+    REQUIRE(run.client.OrderWalk({.x = 144, .y = 124}) == mu::online::OrderOutcome::Taken);
+    second = run.Tick(1.0);
+    REQUIRE(run.server.Status().state == mu::online::ServerState::Failed);
+    CHECK(second == expected.size() / 2);
+    CHECK(run.recorder.Commands() == 0);
+    run.Finish(1.5, EndReason::SessionFailed);
+
+    const Bytes data = CharacterInformation();
+    std::vector<std::string> records =
+        Lines({EnteredWorld{.time = 0, .epoch = kGameServer, .hero = kHero},
+               WorldMessage{.time = 0, .epoch = kGameServer, .bytes = data},
+               TickMark{.time = 0, .events = static_cast<std::uint32_t>(first)}});
+    records.insert(records.end(), expected.begin(), expected.end());
+    const std::vector<std::string> end =
+        Lines({CheckpointOf(run.client.View(), 800'000, second == 0 ? 1 : 2),
+               RecordingEnd{.time = 800'000, .reason = EndReason::SessionFailed}});
+    records.insert(records.end(), end.begin(), end.end());
+    CheckSame(RecordsOf(run.recorder.Bytes()), records);
+}
+
+TEST_CASE("[0009-CA-13] a room that fills up between a walk and the end of its tick keeps neither") {
+    View view;
+    const world::WalkCommand walk = WalkAlong({.x = 145, .y = 123}, {6, 5, 5});
+    // The header, the entry (19 bytes), a tick (21), a walk of 3 steps (20) and the end (14).
+    std::size_t room = kHeaderSize + 19 + 21 + 20 + 14;
+    int walks = 1;
+    SUBCASE("without room for the mark of the tick") {
+        room += 20;
+    }
+    SUBCASE("without room for the second walk") {
+        room += 19;
+        walks = 2;
+    }
+    Recorder recorder = MakeRecorder(view.log, room);
+    recorder.EnterWorld(Seconds{1.0}, kGameServer, kHero);
+    recorder.NoteTick(view.view, 1, Seconds{1.0});
+    for (int noted = 0; noted < walks; ++noted) {
+        CHECK(WarningsOf(view.sink) == 0);
+        recorder.NoteWalk(Seconds{1.04}, walk);
+    }
+    CHECK(recorder.Full() == (walks == 2));
+    // Neither the tick nor its commands count.
+    recorder.NoteTick(view.view, 0, Seconds{1.04});
+    CHECK(recorder.Full());
+    recorder.NoteWalk(Seconds{1.08}, walk);
+    recorder.NoteTick(view.view, 1, Seconds{1.08});
+    CHECK(WarningsOf(view.sink) == 1);
+    CHECK(recorder.Commands() == 0);
+    CHECK(recorder.Ticks() == 1);
+    recorder.Finish(view.view, Seconds{2.0}, EndReason::Closed);
+    CheckSame(
+        RecordsOf(recorder.Bytes()),
+        Lines({EnteredWorld{.time = 0, .epoch = kGameServer, .hero = kHero}, TickMark{.time = 0, .events = 1},
+               RecordingEnd{.time = 1'000'000, .reason = EndReason::Full}}));
+}
+
+TEST_CASE("[0009-CA-13] the mark of a tick counts every walk of its own, and no other") {
+    View view;
+    const world::WalkCommand walk = WalkAlong({.x = 145, .y = 123}, {6, 5, 5});
+    const world::WalkCommand other = WalkAlong({.x = 144, .y = 126}, {1});
+    Recorder recorder = MakeRecorder(view.log);
+    // Before the entry in the world, nothing counts.
+    recorder.NoteWalk(Seconds{0.5}, walk);
+    CHECK(recorder.Bytes().size() == kHeaderSize);
+    recorder.EnterWorld(Seconds{1.0}, kGameServer, kHero);
+    recorder.NoteTick(view.view, 2, Seconds{1.0});
+    recorder.NoteWalk(Seconds{1.04}, walk);
+    recorder.NoteWalk(Seconds{1.04}, other);
+    CHECK(recorder.Commands() == 0);
+    recorder.NoteTick(view.view, 0, Seconds{1.04});
+    CHECK(recorder.Commands() == 2);
+    recorder.NoteTick(view.view, 3, Seconds{1.08});
+    recorder.NoteWalk(Seconds{1.12}, other);
+    recorder.NoteTick(view.view, 1, Seconds{1.12});
+    CHECK(recorder.Commands() == 3);
+    recorder.Finish(view.view, Seconds{1.2}, EndReason::Closed);
+    CheckSame(
+        RecordsOf(recorder.Bytes()),
+        Lines({EnteredWorld{.time = 0, .epoch = kGameServer, .hero = kHero}, TickMark{.time = 0, .events = 2},
+               WalkOrdered{.time = 40'000, .walk = walk}, WalkOrdered{.time = 40'000, .walk = other},
+               TickMark{.time = 40'000, .events = 0, .commands = 2}, TickMark{.time = 80'000, .events = 3},
+               WalkOrdered{.time = 120'000, .walk = other},
+               TickMark{.time = 120'000, .events = 1, .commands = 1}, CheckpointOf(view.view, 200'000, 0),
+               RecordingEnd{.time = 200'000, .reason = EndReason::Closed}}));
 }
 
 TEST_CASE("[0002-CA-04] control: the search finds the login with its Xor3 when it is in a recording") {

@@ -16,7 +16,9 @@
 #include "Mu/MapTool/MapPanel.hpp"
 #include "Mu/MapTool/MapView.hpp"
 #include "Mu/MapTool/MapsPanel.hpp"
+#include "Mu/MapTool/ObjectPlaces.hpp"
 #include "Mu/MapTool/SessionMap.hpp"
+#include "Mu/Online/OnlineClient.hpp"
 #include "Mu/Online/ServerAdapter.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Assets/Vfs.hpp"
@@ -46,6 +48,10 @@ struct SessionInView {
     const online::ServerAdapter* server = nullptr;
     // The view of the world that the session fills, or an empty one without a session; never null.
     const world::WorldView* world = nullptr;
+    // The client that fills it, whose walks say where each object is now, and that takes the orders of the
+    // player from the clicks on the map (HeroOrders.hpp), the only change that the tools make to it; null
+    // without a session, and in the proof scene, where nobody walks from cell to cell (ObjectPlaces.hpp).
+    online::OnlineClient* client = nullptr;
 };
 
 class MapTools {
@@ -74,11 +80,13 @@ public:
     // ticks of the frame before: opens the first map of the list, when the list is there, nobody asked for a
     // map and there is no session, whose character says which map opens; then the map of the session
     // (SessionMap::FollowWorld) and what is chosen and gone (MapChoice::DropGone); and then the panels draw
-    // into the overlay (Overlay). `target` is the size in pixels of what the frame is drawn into, and
-    // `sincePrevious` the time since the frame before. Returns an error with the reason when the shell cannot
-    // fill the overlay (nexum::authoring::ToolShell::EndFrame), which is then empty.
+    // into the overlay (Overlay). `target` is the size in pixels of what the frame is drawn into,
+    // `sincePrevious` the time since the frame before, and `alpha` how far the drawing is from the last tick
+    // to the next one (nexum::time::TickClock::Alpha), for the marks of whoever walks. Returns an error with
+    // the reason when the shell cannot fill the overlay (nexum::authoring::ToolShell::EndFrame), which is
+    // then empty.
     [[nodiscard]] nexum::core::Result<void> Frame(nexum::platform::PixelSize target,
-                                                  nexum::time::Seconds sincePrevious);
+                                                  nexum::time::Seconds sincePrevious, float alpha);
 
     // What the last frame of the tools draws, with the textures of the store.
     [[nodiscard]] const nexum::render::OverlayList& Overlay() const noexcept { return m_overlay; }
@@ -91,6 +99,12 @@ public:
     // scene (MapCapture.hpp) shows the one of the character. Without a map that is open, or for a cell that
     // it does not have, what was chosen stays.
     void ChooseCell(nexum::gridrpg::GridCell cell) noexcept;
+
+    // The cells of the map of the character of the session, for the program to give them to the client, whose
+    // walks need them; null while another map is open (SessionMap::GridOfHero).
+    [[nodiscard]] const nexum::gridrpg::AttributeGrid* GridOfHero() const noexcept {
+        return m_session.GridOfHero();
+    }
 
     // The shell, for the window that shows the tools: its arrangement and its fields of text.
     [[nodiscard]] nexum::authoring::ToolShell& Shell() noexcept { return m_shell; }
@@ -110,6 +124,7 @@ private:
     MapList m_list;
     MapOpening m_opening;
     MapView m_view;
+    ObjectPlaces m_places;
     SessionMap m_session;
     nexum::authoring::ToolShell m_shell;
     // The choice of the shell, with its two kinds.

@@ -37,12 +37,12 @@ const Panel* AddPanel(authoring::ToolShell& shell, std::unique_ptr<Panel> panel)
 
 // Adds the two kinds of choice to the shell, the first of which brings the Inspector.
 [[nodiscard]] MapChoice AddKinds(authoring::ToolShell& shell, const MapOpening& opening,
-                                 const world::WorldView& world,
+                                 const ObjectPlaces& places,
                                  const core::Result<characters::CharactersData>& characters) {
     const authoring::SelectionKind cellKind =
         Accepted(shell.AddSelectionKind(kCellKindTitle, std::make_unique<CellInspector>(opening)));
     const authoring::SelectionKind objectKind = Accepted(
-        shell.AddSelectionKind(kObjectKindTitle, std::make_unique<ObjectInspector>(world, characters)));
+        shell.AddSelectionKind(kObjectKindTitle, std::make_unique<ObjectInspector>(places, characters)));
     return MapChoice(shell.Choice(), cellKind, objectKind);
 }
 
@@ -52,11 +52,14 @@ MapTools::MapTools(nexum::jobs::JobSystem& jobs, const nexum::assets::Vfs* cache
                    const SessionInView& session, const core::Result<characters::CharactersData>& characters,
                    nexum::render::TextureStore& textures, nexum::debug::Logger& log)
     : m_textures(&textures), m_hasSession(session.server != nullptr), m_list(jobs, cache, log),
-      m_opening(jobs, cache, log), m_session(*session.world, m_opening, m_view),
+      m_opening(jobs, cache, log), m_places(*session.world, session.client),
+      m_session(m_places, m_opening, m_view),
       m_shell(Accepted(authoring::ToolShell::Create(log, kMapToolArrangement))),
-      m_choice(AddKinds(m_shell, m_opening, *session.world, characters)) {
-    m_map =
-        AddPanel(m_shell, std::make_unique<MapPanel>(m_opening, m_view, m_session, m_choice, textures, log));
+      m_choice(AddKinds(m_shell, m_opening, m_places, characters)) {
+    m_map = AddPanel(m_shell,
+                     std::make_unique<MapPanel>(m_opening, m_view,
+                                                SessionOnMap{.map = &m_session, .client = session.client},
+                                                m_choice, textures, log));
     m_maps = AddPanel(m_shell, std::make_unique<MapsPanel>(m_list, m_opening));
     AddPanel(m_shell, std::make_unique<LayersPanel>(m_opening, m_view));
     m_around =
@@ -73,7 +76,9 @@ MapToolAnswer MapTools::OnEvent(const platform::Event& event) noexcept {
     return ours && escape ? MapToolAnswer::Close : MapToolAnswer::Continue;
 }
 
-core::Result<void> MapTools::Frame(platform::PixelSize target, nexum::time::Seconds sincePrevious) {
+core::Result<void> MapTools::Frame(platform::PixelSize target, nexum::time::Seconds sincePrevious,
+                                   float alpha) {
+    m_places.SetAlpha(alpha);
     OpenFirstMap();
     m_session.FollowWorld();
     m_choice.DropGone(m_opening.Asked(), m_session.World());

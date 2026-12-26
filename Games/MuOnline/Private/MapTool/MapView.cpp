@@ -18,6 +18,10 @@ constexpr float kHalf = 0.5F;
 
 } // namespace
 
+Vec2 MiddlePointOf(GridCell cell) noexcept {
+    return Vec2{static_cast<float>(cell.x) + kHalf, static_cast<float>(cell.y) + kHalf};
+}
+
 void MapView::Follow(const AskedMap& asked) noexcept {
     if (asked.state != AskedMapState::Open || !asked.grid) {
         m_opening = 0;
@@ -99,12 +103,16 @@ void MapView::MoveBy(Vec2 motion) noexcept {
 }
 
 void MapView::CenterOn(GridCell cell) noexcept {
+    CenterOn(MiddlePointOf(cell));
+}
+
+void MapView::CenterOn(Vec2 point) noexcept {
     if (!HasMap()) {
         return;
     }
-    const GridCell inMap{.x = std::clamp(cell.x, 0, m_columns - 1), .y = std::clamp(cell.y, 0, m_rows - 1)};
+    const Vec2 last = MiddlePointOf({.x = m_columns - 1, .y = m_rows - 1});
     m_whole = false;
-    PutInTheMiddle(Vec2{static_cast<float>(inMap.x) + kHalf, static_cast<float>(inMap.y) + kHalf});
+    PutInTheMiddle(Vec2{std::clamp(point.x, kHalf, last.x), std::clamp(point.y, kHalf, last.y)});
 }
 
 Vec2 MapView::PlaceOf(Vec2 point) const noexcept {
@@ -113,7 +121,7 @@ Vec2 MapView::PlaceOf(Vec2 point) const noexcept {
 }
 
 Vec2 MapView::MiddleOf(GridCell cell) const noexcept {
-    return PlaceOf(Vec2{static_cast<float>(cell.x) + kHalf, static_cast<float>(cell.y) + kHalf});
+    return PlaceOf(MiddlePointOf(cell));
 }
 
 std::optional<GridCell> MapView::CellAt(Vec2 place) const noexcept {

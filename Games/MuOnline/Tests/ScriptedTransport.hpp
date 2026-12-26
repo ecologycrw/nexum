@@ -2,7 +2,7 @@
 
 // A transport with the events in memory, for the tests of the online client and of the recorder: the test
 // queues them, each with the epoch of the connection open when it was queued, and the next Deliver hands them
-// over. It keeps each message the session sent.
+// over. It keeps each message the session sent, until the test makes it refuse them.
 
 #include <cstddef>
 #include <span>
@@ -28,6 +28,9 @@ public:
     }
 
     nexum::core::Result<void> Send(std::span<const std::byte> message) override {
+        if (refuseSends) {
+            return nexum::core::MakeError("the outgoing queue is full");
+        }
         sent.emplace_back(message.begin(), message.end());
         return {};
     }
@@ -56,6 +59,7 @@ public:
     std::vector<session_messages::Bytes> sent;
     int closes = 0;
     int deliveries = 0;
+    bool refuseSends = false;
 
 private:
     struct Queued {

@@ -42,17 +42,30 @@ public:
     // Starts the GPU, opens the window hidden, connects it to the GPU and sends the textures, and writes to
     // the log the video driver, the GPU backend and the graphics card. The first frame shows the window. The
     // session, when there is one, starts with the client. `log` must outlive the client.
-    [[nodiscard]] static nexum::core::Result<std::unique_ptr<nexum::platform::Application>>
+    [[nodiscard]] static nexum::core::Result<std::unique_ptr<FoundationApp>>
     Create(const ClientOptions& options, ClientSession session, nexum::debug::Logger& log);
 
     FoundationApp(FoundationParts parts, ClientSession session, nexum::debug::Logger& log,
                   std::optional<std::uint32_t> frameLimit);
+    FoundationApp(const FoundationApp&) = delete;
+    FoundationApp& operator=(const FoundationApp&) = delete;
+    FoundationApp(FoundationApp&&) = delete;
+    FoundationApp& operator=(FoundationApp&&) = delete;
+    // After the last frame, however the client ended, the log gets the summary of the times of all the frames
+    // (FoundationScreen::WriteRunSummary).
+    ~FoundationApp() override;
 
+    // A frame at the time of the clock of the program.
     [[nodiscard]] nexum::platform::AppStatus Iterate() override;
     [[nodiscard]] nexum::platform::AppStatus OnEvent(const nexum::platform::Event& event) override;
 
+    // The whole frame of Iterate, with its time given: at `now`, `frameTime` after the one before, as in the
+    // map tool (MapApp.hpp). The test of the end of a session runs the frames with it, and closes the window
+    // between the events of the server and the tick that takes them.
+    [[nodiscard]] nexum::platform::AppStatus Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime);
+
 private:
-    // Ends the client with this status, and the session with it, whose summary is the last line of the log
+    // Ends the client with this status, and the session with it, whose summary goes to the log
     // (ClientSession::End).
     [[nodiscard]] nexum::platform::AppStatus End(nexum::platform::AppStatus status);
     // Waits until the next tick is due, after a frame the window did not show; `frameStart` is the monotonic

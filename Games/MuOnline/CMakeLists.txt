@@ -13,6 +13,7 @@ nexum_add_library(MuOnline
         Private/Foundation/FoundationScene.cpp
         Private/Foundation/FoundationScreen.cpp
         Private/Foundation/ProofScene.cpp
+        Private/Foundation/RunTotals.cpp
         Private/Foundation/TickReportText.cpp
         Private/Foundation/TickReports.cpp
         Private/ModuleIdentity.cpp
@@ -32,12 +33,17 @@ nexum_add_library(MuOnline
         Private/Recording/Recorder.cpp
         Private/Recording/Recording.cpp
         Private/Recording/StateDigest.cpp
+        Private/Rules/ClickPath.cpp
+        Private/Rules/HeroWalk.cpp
+        Private/Rules/WalksInView.cpp
         Private/Session/MessageQueue.cpp
         Private/Session/Ping.cpp
         Private/Session/Session.cpp
         Private/Translate/Translator.cpp
+        Private/Translate/WalkMessage.cpp
         Private/World/EventQueue.cpp
         Private/World/MapFolders.cpp
+        Private/World/WalkCommand.cpp
         Private/World/WorldEvent.cpp
         Private/World/WorldView.cpp
     PUBLIC_DEPS Nexum::Animation Nexum::Core Nexum::Debug Nexum::Net Nexum::Render Nexum::Time Nexum::GridRpg
@@ -51,8 +57,8 @@ nexum_add_library(MuOnline
 # The map tool (specs/0008-mapa-em-2d/plan.md, "A ferramenta do mapa") is there under the same rules: the maps of the
 # cache and the opening of one, both read on a worker, the panel that shows it from above, with the marks of the
 # objects of the session, the one that lists the maps, the one of the layers of color, the one of the objects around
-# the character, the inspectors of a cell and of an object of the view of the world, the tools with all of them, and
-# their capture, with a proof scene of its own. The two proof scenes keep their files in memory (Mu/ProofFiles.hpp).
+# the character, the inspectors of a cell and of an object of the view of the world, the character that goes around by
+# itself (--walk, slice 9), the tools with all of them, and their capture, with a proof scene of its own. The two proof scenes keep their files in memory (Mu/ProofFiles.hpp).
 #
 # The mark of the authoring mode (CA-19 of slice 4): a text that only the code of the authoring mode has. The model
 # viewer writes it in the log when it starts, so the linker keeps it wherever the viewer goes, and a test of MuClient
@@ -63,6 +69,7 @@ if(NEXUM_AUTHORING)
     target_sources(MuOnline PRIVATE
         Private/MapTool/AroundPanel.cpp
         Private/MapTool/CellInspector.cpp
+        Private/MapTool/HeroOrders.cpp
         Private/MapTool/LayersPanel.cpp
         Private/MapTool/MapCapture.cpp
         Private/MapTool/MapChoice.cpp
@@ -78,8 +85,10 @@ if(NEXUM_AUTHORING)
         Private/MapTool/ObjectInspector.cpp
         Private/MapTool/ObjectMarks.cpp
         Private/MapTool/ObjectNames.cpp
+        Private/MapTool/ObjectPlaces.cpp
         Private/MapTool/ProofMap.cpp
         Private/MapTool/SessionMap.cpp
+        Private/MapTool/WalkRound.cpp
         Private/ProofFiles.cpp
         Private/Viewer/AnimationInspector.cpp
         Private/Viewer/AnimationsPanel.cpp

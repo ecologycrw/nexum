@@ -67,3 +67,5 @@ Os ADRs 0001 a 0020 são as decisões D-01 a D-20 da [especificação de referê
 | [0052](0052-grade-de-alturas-e-valores-novos-do-indice.md) | A grade de alturas do cache, dois valores novos no índice e a versão 2 da conversão | aceita |
 | [0053](0053-areas-declaradas-e-vigiadas.md) | As áreas do Kit e de cada jogo, declaradas num arquivo e vigiadas por uma checagem | aceita |
 | [0054](0054-grade-de-celulas-e-resultado-novo-do-indice.md) | A grade de células do cache e o resultado "células" no índice, sem mudar a versão da conversão | aceita |
+| [0055](0055-comandos-no-contrato-e-mucap-2.md) | O comando de andar no contrato do servidor e a versão 2 da gravação | aceita |
+| [0056](0056-andar-do-personagem.md) | O que o andar do personagem faz de diferente do cliente original | aceita |

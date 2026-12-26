@@ -6,7 +6,7 @@
 # channel of a pixel farther than the tolerance, but in at most PIXELS_BEYOND pixels (0 without it). The capture
 # stays in the build folder, for the AI and the reviewer to open, named CAPTURE, or as the approved image without
 # it: a scene compared with the approved image of another one needs a name of its own, so neither capture takes the
-# place of the other.
+# place of the other. The label runs every scene: py scripts/dev.py one --label visual-proof.
 function(visual_proof_add_scene name approved tolerance)
     cmake_parse_arguments(PARSE_ARGV 3 scene "" "CAPTURE;PIXELS_BEYOND" "ARGUMENTS")
     if(NOT DEFINED scene_CAPTURE)
@@ -27,6 +27,7 @@ function(visual_proof_add_scene name approved tolerance)
             -DTOLERANCE=${tolerance}
             -DPIXELS_BEYOND=${scene_PIXELS_BEYOND}
             -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckProofScene.cmake")
+    set_tests_properties(${name} PROPERTIES LABELS visual-proof)
 endfunction()
 
 if(NEXUM_AUTHORING)

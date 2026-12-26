@@ -90,7 +90,7 @@ bool RecordingTools::EndSession(const online::OnlineClient& client, Seconds now)
                            status == online::OnlineStatus::Failed ? recording::EndReason::SessionFailed
                                                                   : recording::EndReason::Closed);
     }
-    // A replay that failed already said why.
+    // A replay that failed already said why, and ClientSession::End answers for it.
     if (m_replay && status != online::OnlineStatus::ServerEnded && status != online::OnlineStatus::Failed) {
         m_log->Error(kClient,
                      "the replay stopped before the end of the recording, so it checked only a part of it");
@@ -116,7 +116,8 @@ int RecordingTools::WriteRecording(int exitCode) {
         return kFailure;
     }
     std::string line = "wrote the recording to " + m_recordPath + ": " +
-                       Count(m_recorder->Messages(), "message") + ", " + Count(m_recorder->Ticks(), "tick") +
+                       Count(m_recorder->Messages(), "message") + ", " +
+                       Count(m_recorder->Commands(), "command") + ", " + Count(m_recorder->Ticks(), "tick") +
                        " and " + Count(m_recorder->Checkpoints(), "checkpoint");
     if (m_recorder->Full()) {
         line +=

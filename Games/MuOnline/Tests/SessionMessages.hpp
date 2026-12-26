@@ -100,13 +100,40 @@ using Bytes = std::vector<std::byte>;
     return data;
 }
 
-// The player test0Dk coming into the view (C2 12), a message of the world of the first entry (section 6.12
-// and the plan of slice 1).
-[[nodiscard]] inline Bytes HeroEntered() {
-    Bytes hero = Make({0xC2, 0x00, 0x36, 0x12, 0x00, 0x02, 0x91, 0x7B, 0x91, 0x7B, 0x00, 0x00,
-                       0x1D, 0x00, 0x1D, 0x00, 0x74, 0x65, 0x73, 0x74, 0x30, 0x44, 0x6B});
+// The same data with the character on another cell, and on another map of the server (bytes 4 to 7: X, Y and
+// the map, little-endian).
+[[nodiscard]] inline Bytes CharacterInformationAt(std::uint8_t x, std::uint8_t y, std::uint8_t map = 0) {
+    Bytes data = CharacterInformation();
+    data[4] = std::byte{x};
+    data[5] = std::byte{y};
+    data[6] = std::byte{map};
+    return data;
+}
+
+// The player test0Dk, with the id of the hero, coming into the view (C2 12) on its way from one cell to
+// another, or standing, with the same one twice (section 8.2).
+[[nodiscard]] inline Bytes HeroEnteredAt(std::uint8_t x, std::uint8_t y, std::uint8_t targetX,
+                                         std::uint8_t targetY) {
+    Bytes hero = Make({0xC2, 0x00, 0x36, 0x12, 0x00, 0x02, x,    y,    targetX, targetY, 0x00, 0x00,
+                       0x1D, 0x00, 0x1D, 0x00, 0x74, 0x65, 0x73, 0x74, 0x30,    0x44,    0x6B});
     hero.resize(54);
     return hero;
+}
+
+// The same on the cell of its data, a message of the world of the first entry (section 6.12 and the plan of
+// slice 1).
+[[nodiscard]] inline Bytes HeroEntered() {
+    return HeroEnteredAt(0x91, 0x7B, 0x91, 0x7B);
+}
+
+// Another player, with the name and the look of the hero, coming into the view in the same way. The id has
+// its low byte first (section 8.2).
+[[nodiscard]] inline Bytes PlayerEnteredAt(std::uint16_t id, std::uint8_t x, std::uint8_t y,
+                                           std::uint8_t targetX, std::uint8_t targetY) {
+    Bytes player = HeroEnteredAt(x, y, targetX, targetY);
+    player[4] = std::byte{static_cast<std::uint8_t>(id & 0xFFU)};
+    player[5] = std::byte{static_cast<std::uint8_t>(id >> 8U)};
+    return player;
 }
 
 // Messages of the world in the steady game, the same as in the tests of the translation (TranslatorTest.cpp),
@@ -115,9 +142,15 @@ using Bytes = std::vector<std::byte>;
 // layout (finding 2026-11-21-variantes-por-versao-m2.md, section 4, and the C1 14 of the plan of slice 1);
 // the correction and the stats, from section 8 of the protocol spec and the fields of the XML of OpenMU.
 
-// The NPC 0x0021, of type 14, at (135, 124), coming into view (C2 13).
+// The NPC 0x0021, of type 14, coming into view on its way from one cell to another, or standing (C2 13).
+[[nodiscard]] inline Bytes NpcEnteredAt(std::uint8_t x, std::uint8_t y, std::uint8_t targetX,
+                                        std::uint8_t targetY) {
+    return Make({0xC2, 0x00, 0x0F, 0x13, 0x01, 0x00, 0x21, 0x00, 0x0E, x, y, targetX, targetY, 0x30, 0x00});
+}
+
+// The same standing at (135, 124).
 [[nodiscard]] inline Bytes NpcCameIntoView() {
-    return Make({0xC2, 0x00, 0x0F, 0x13, 0x01, 0x00, 0x21, 0x00, 0x0E, 0x87, 0x7C, 0x87, 0x7C, 0x30, 0x00});
+    return NpcEnteredAt(0x87, 0x7C, 0x87, 0x7C);
 }
 
 // The NPC 0x0021 leaving the view (C1 14).
@@ -125,14 +158,31 @@ using Bytes = std::vector<std::byte>;
     return Make({0xC1, 0x06, 0x14, 0x01, 0x00, 0x21});
 }
 
-// The hero 0x0200 walking from (145, 123) to (144, 126) (C1 D4).
+// An object walking from one cell to another (C1 D4), as the server tells it, without the steps: the id has
+// its high byte first (section 8).
+[[nodiscard]] inline Bytes WalkedBetween(std::uint16_t id, std::uint8_t x, std::uint8_t y,
+                                         std::uint8_t targetX, std::uint8_t targetY) {
+    return Make({0xC1, 0x0A, 0xD4, static_cast<std::uint8_t>(id >> 8U), static_cast<std::uint8_t>(id & 0xFFU),
+                 x, y, targetX, targetY, 0x30});
+}
+
+// The hero 0x0200 walking from (145, 123) to (144, 126): the echo of the real session.
 [[nodiscard]] inline Bytes HeroWalked() {
     return Make({0xC1, 0x0A, 0xD4, 0x02, 0x00, 0x91, 0x7B, 0x90, 0x7E, 0x30});
 }
 
-// The server putting the hero 0x0200 at (144, 126) (C1 15).
+// The server putting the hero 0x0200 on a cell (C1 15).
+[[nodiscard]] inline Bytes PlacedAt(std::uint16_t id, std::uint8_t x, std::uint8_t y) {
+    return Make({0xC1, 0x08, 0x15, static_cast<std::uint8_t>(id >> 8U), static_cast<std::uint8_t>(id & 0xFFU),
+                 x, y, 0x00});
+}
+[[nodiscard]] inline Bytes HeroPlacedAt(std::uint8_t x, std::uint8_t y) {
+    return PlacedAt(0x0200, x, y);
+}
+
+// The same at (144, 126).
 [[nodiscard]] inline Bytes HeroPlaced() {
-    return Make({0xC1, 0x08, 0x15, 0x02, 0x00, 0x90, 0x7E, 0x00});
+    return HeroPlacedAt(0x90, 0x7E);
 }
 
 // The stats of the hero (C1 26 FF): health 110, shield 5, mana 20, ability 15, and the speeds 29 and 30.
