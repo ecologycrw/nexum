@@ -239,6 +239,15 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: alta (o `verify` pode dar um resultado que não é o do código de agora)
 - Status: aberta
 
+### P-0078: tirar da ferramenta do mapa o desenho de quem anda sem um cliente online
+- Origem: fatia 9, T21, em 2026-12-26, com a cena de prova nova
+- Tipo: tarefa pequena (código sem uso)
+- Evidência: até a T21, a cena de prova do mapa era o único lugar do programa com uma sessão e sem um cliente online. Nela, quem andava aparecia já no destino, com uma linha desde a origem. A cena agora tem um cliente, e o programa não chega mais a esse caso.
+  - **O que ficou sem uso no programa:** o `ObjectPlace::cameFrom`, o `ObjectMark::from`, o `DrawWalk` e o texto "Anda da célula" do Inspetor. Só os testes que dão os eventos sem um cliente, quase todos da fatia 8, ainda passam por eles.
+  - **Por que não na T21:** tirar isso muda os testes que conferem a linha e o texto, e não muda a imagem. A tarefa era só a cena.
+- Prioridade sugerida: baixa (nada aparece errado; é código a menos para manter)
+- Status: aberta
+
 ### P-0077: o `muonline_tests` com os sanitizers perto do limite de tempo no computador do dono
 - Origem: fatia 9, T16, em 2026-12-26, em quatro `verify` seguidos que falharam por tempo
 - Tipo: decisão (o limite está no `CMakePresets.json`, uma trava) ou uma tarefa pequena (dividir o programa)

@@ -77,7 +77,7 @@ py scripts/dev.py one muonline_tests
 py scripts/dev.py one muonline_tests --case "[0008-CA-17]"
 py scripts/dev.py one nexum_core_tests --sanitize
 py scripts/dev.py one nexum_net_tests --repeat 31
-py scripts/dev.py one visual_proof_0008_map_tool
+py scripts/dev.py one visual_proof_0009_map_tool
 py scripts/dev.py one --label visual-proof
 ```
 
@@ -127,7 +127,7 @@ O programa fica na pasta de build do preset, como `build/windows-dev/Games/MuOnl
 | Gravar sem janela a cena de prova do visualizador, com as ferramentas por cima ou sem elas, a mesma cena com o boneco em peças, ou um modelo do cache (só no build de desenvolvimento) | `--capture ARQUIVO.png --authoring [--tools \| --parts]` ou `--capture ARQUIVO.png --authoring --cache PASTA --model NOME [--textures NOME]...` |
 | Gravar sem janela a cena de prova da ferramenta do mapa, com um mapa e uma sessão próprios (só no build de desenvolvimento; sem `--cache` e sem sessão) | `--capture ARQUIVO.png --authoring --map` |
 
-Os testes `visual_proof_0000_test_card` (o cartão de teste), `visual_proof_0004_model_viewer` (o boneco do visualizador), `visual_proof_0006_authoring_shell` (o boneco com as ferramentas da casca por cima, em 1280 × 768, com os painéis Personagens e Monstros), `visual_proof_0006_puppet_parts` (o boneco em peças sobre um esqueleto sem malhas, comparado com a imagem da fatia 4) e `visual_proof_0008_map_tool` (a ferramenta do mapa, em 1280 × 768) fazem a captura e a comparam com a imagem aprovada da cena, em `tests/visual/approved/`: `py scripts/dev.py one --label visual-proof`, ou `one` com o nome de um deles. As capturas ficam em `build/windows-dev/tests/visual/`, com o nome da imagem aprovada; a da cena das peças, que usa a imagem da fatia 4, se chama `0006-puppet-parts.png`. A comparação sozinha é `visualproof CAPTURA.png APROVADA.png --tolerance NÍVEIS [--pixels-beyond QUANTOS]`, que termina com 0 quando aprova, 1 quando recusa e 2 quando a linha de comando está errada. Só o dono põe imagens em `tests/visual/approved/` ([VISUAL](../VISUAL.md#prova-visual)).
+Os testes `visual_proof_0000_test_card` (o cartão de teste), `visual_proof_0004_model_viewer` (o boneco do visualizador), `visual_proof_0006_authoring_shell` (o boneco com as ferramentas da casca por cima, em 1280 × 768, com os painéis Personagens e Monstros), `visual_proof_0006_puppet_parts` (o boneco em peças sobre um esqueleto sem malhas, comparado com a imagem da fatia 4) e `visual_proof_0009_map_tool` (a ferramenta do mapa, em 1280 × 768, com o personagem e um monstro andando) fazem a captura e a comparam com a imagem aprovada da cena, em `tests/visual/approved/`: `py scripts/dev.py one --label visual-proof`, ou `one` com o nome de um deles. As capturas ficam em `build/windows-dev/tests/visual/`, com o nome da imagem aprovada; a da cena das peças, que usa a imagem da fatia 4, se chama `0006-puppet-parts.png`. A comparação sozinha é `visualproof CAPTURA.png APROVADA.png --tolerance NÍVEIS [--pixels-beyond QUANTOS]`, que termina com 0 quando aprova, 1 quando recusa e 2 quando a linha de comando está errada. Só o dono põe imagens em `tests/visual/approved/` ([VISUAL](../VISUAL.md#prova-visual)).
 
 ### O visualizador de modelos
 

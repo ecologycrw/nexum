@@ -50,7 +50,7 @@ struct SessionInView {
     const world::WorldView* world = nullptr;
     // The client that fills it, whose walks say where each object is now, and that takes the orders of the
     // player from the clicks on the map (HeroOrders.hpp), the only change that the tools make to it; null
-    // without a session, and in the proof scene, where nobody walks from cell to cell (ObjectPlaces.hpp).
+    // without a session.
     online::OnlineClient* client = nullptr;
 };
 

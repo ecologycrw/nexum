@@ -50,7 +50,7 @@ class ObjectPlaces {
 public:
     // `world` is the view of the session, or an empty one without a session. `client` is the client that
     // fills it, with the walks, or null: then nobody walks from cell to cell, and whoever the server walks is
-    // already in the last cell, as in the proof scene (MapCapture.hpp). Both must outlive this one.
+    // already in the last cell. Both must outlive this one.
     explicit ObjectPlaces(const world::WorldView& world,
                           const online::OnlineClient* client = nullptr) noexcept;
 

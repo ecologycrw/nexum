@@ -1,13 +1,13 @@
-// The capture of the map tool (CA-17 of slice 8): the proof scene, with a map of the Nexum's own and a
-// session on it, and the image, 1280 x 768 with the five panels, the colors of the map in their places and
-// the marks of the objects. The comparison with the approved image is the visual proof
-// visual_proof_0008_map_tool, in tests/visual; the options of the command line are in ClientOptionsTest.cpp.
+// The capture of the map tool (CA-17 of slice 8 and CA-18 of slice 9): the proof scene, with a map of the
+// Nexum's own and a session on it, in which the character and a monster walk, and the image, 1280 x 768 with
+// the five panels, the colors of the map in their places, the marks of the objects, and the way and the
+// target of the character. The comparison with the approved image is the visual proof
+// visual_proof_0009_map_tool, in tests/visual; the options of the command line are in ClientOptionsTest.cpp.
 #include <doctest/doctest.h>
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
 #include <string>
 #include <utility>
 #include <vector>
@@ -15,6 +15,8 @@
 #include "Mu/Assets/CacheNames.hpp"
 #include "Mu/MapTool/MapCapture.hpp"
 #include "Mu/MapTool/MapLayers.hpp"
+#include "Mu/MapTool/ObjectPlaces.hpp"
+#include "Mu/Online/OnlineClient.hpp"
 #include "Mu/World/MapAttributes.hpp"
 #include "Mu/World/MapFolders.hpp"
 #include "Mu/World/WorldEvent.hpp"
@@ -22,6 +24,7 @@
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Assets/CellField.hpp"
 #include "Nexum/Core/Image.hpp"
+#include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Core/Rgba8.hpp"
 #include "Nexum/Debug/Logger.hpp"
@@ -30,20 +33,22 @@
 #include "Nexum/Render/GpuDevice.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 
+#include "MapShell.hpp"
+#include "WalkingWorld.hpp"
+
 namespace {
 
+using map_shell::Close;
+using map_shell::Require;
 using mu::maptool::MapProofScene;
 using nexum::core::Image;
 using nexum::core::Rgba8;
+using nexum::core::Vec2;
 using nexum::gridrpg::GridCell;
+using walking_world::MiddleAt;
+using walking_world::Way;
 
 constexpr std::size_t kLimit = std::size_t{1} << 20U;
-
-template <typename Value>
-[[nodiscard]] Value Require(nexum::core::Result<Value> result) {
-    REQUIRE_MESSAGE(result.has_value(), (result ? "" : result.error().message));
-    return std::move(*result);
-}
 
 [[nodiscard]] nexum::gridrpg::AttributeGrid GridOf(const MapProofScene& scene) {
     const std::string path = mu::assets::AttributeGridCacheName(scene.map.folder, scene.map.grid);
@@ -62,11 +67,44 @@ template <typename Value>
     return values;
 }
 
-// Where the middle of the cell of the character is in the capture: the middle of the panel Map in the default
-// arrangement.
-constexpr std::int32_t kMiddleX = 614;
-constexpr std::int32_t kMiddleY = 395;
+// The moment of the capture, half way from the tick before to this one, and the ways of who walks in it,
+// worked out from the rules of the search in the plan of slice 9, without the code of the client. The
+// character goes along the safe zone, around the water, and up to the cell of the player; the monster, up and
+// to the left.
+constexpr int kTick = 38;
+constexpr float kAlpha = 0.5F;
+
+[[nodiscard]] Way WayOfTheHero() {
+    return {.cells = {{.x = 17, .y = 20}, {.x = 18, .y = 20}, {.x = 19, .y = 20}, {.x = 20, .y = 20},
+                      {.x = 21, .y = 20}, {.x = 22, .y = 20}, {.x = 23, .y = 20}, {.x = 24, .y = 20},
+                      {.x = 25, .y = 20}, {.x = 26, .y = 20}, {.x = 27, .y = 20}, {.x = 28, .y = 20},
+                      {.x = 29, .y = 20}, {.x = 30, .y = 20}, {.x = 31, .y = 21}, {.x = 32, .y = 22},
+                      {.x = 33, .y = 23}, {.x = 34, .y = 23}, {.x = 35, .y = 23}, {.x = 36, .y = 24},
+                      {.x = 37, .y = 25}},
+            .directions = {3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 3, 4, 4, 4, 3, 3, 4, 4}};
+}
+
+[[nodiscard]] Way WayOfTheMonster() {
+    return {.cells = {{.x = 30, .y = 26},
+                      {.x = 29, .y = 26},
+                      {.x = 28, .y = 27},
+                      {.x = 27, .y = 28},
+                      {.x = 26, .y = 29}},
+            .directions = {7, 6, 6, 6}};
+}
+
+// The cells of the way that the character still has: the one where its step ends, and the ones after it.
+[[nodiscard]] std::vector<GridCell> CellsAhead() {
+    const Way way = WayOfTheHero();
+    return {way.cells.begin() + 5, way.cells.end()};
+}
+
+// Where the mark of the character is in the capture, the middle of the panel Map in the default arrangement,
+// and where the middle of its cell is: half a cell to the right, because it is half way there.
+constexpr std::int32_t kMarkX = 614;
 constexpr std::int32_t kPixelsPerCell = 16;
+constexpr std::int32_t kMiddleX = kMarkX + (kPixelsPerCell / 2);
+constexpr std::int32_t kMiddleY = 395;
 
 // The pixel in the middle of a cell, X to the right and Y up from the character, and then `right` and `down`
 // pixels from there.
@@ -74,11 +112,6 @@ constexpr std::int32_t kPixelsPerCell = 16;
                             std::int32_t down = 0) {
     return picture.At(static_cast<std::uint32_t>(kMiddleX + ((cell.x - hero.x) * kPixelsPerCell) + right),
                       static_cast<std::uint32_t>(kMiddleY - ((cell.y - hero.y) * kPixelsPerCell) + down));
-}
-
-[[nodiscard]] bool Close(Rgba8 actual, Rgba8 expected) {
-    return std::abs(int{actual.r} - int{expected.r}) <= 1 && std::abs(int{actual.g} - int{expected.g}) <= 1 &&
-           std::abs(int{actual.b} - int{expected.b}) <= 1 && std::abs(int{actual.a} - int{expected.a}) <= 1;
 }
 
 // A rectangle of the capture, from its top-left corner.
@@ -97,6 +130,12 @@ struct Area {
         }
     }
     return count;
+}
+
+// The place of a point of the map in the capture, from the mark of the character, which is at (22, 20.5).
+[[nodiscard]] Vec2 PlaceOf(Vec2 point) {
+    return {static_cast<float>(kMarkX) + ((point.x - 22.0F) * static_cast<float>(kPixelsPerCell)),
+            static_cast<float>(kMiddleY) - ((point.y - 20.5F) * static_cast<float>(kPixelsPerCell))};
 }
 
 [[nodiscard]] Image Capture(nexum::debug::Logger& log) {
@@ -153,12 +192,13 @@ TEST_CASE("[0008-CA-17] the session of the proof scene has the character, anothe
     nexum::test_support::MemoryLogSink sink;
     nexum::debug::Logger log(sink);
     mu::world::WorldView world(log);
-    for (const mu::world::WorldEvent& event : scene.events) {
-        world.Apply(event);
+    for (const std::vector<mu::world::WorldEvent>& said : {scene.entry, scene.walks}) {
+        for (const mu::world::WorldEvent& event : said) {
+            world.Apply(event);
+        }
     }
     const mu::world::Hero& hero = world.HeroState();
     REQUIRE(hero.loaded);
-    CHECK(GridCell{.x = hero.position.x, .y = hero.position.y} == scene.heroCell);
     // The tool opens the map of the character by itself.
     CHECK(mu::world::MapFolderOf(hero.map) == scene.map.folder);
     CHECK(scene.map.grid == scene.map.folder);
@@ -185,6 +225,52 @@ TEST_CASE("[0008-CA-17] the session of the proof scene has the character, anothe
 }
 
 TEST_CASE(
+    "[0009-CA-18] at the moment of the capture, the character of the proof scene is half way between "
+    "two cells, with the rest of its way to the target ahead, and the monster in the middle of a step") {
+    const MapProofScene scene = Require(mu::maptool::MakeMapProofScene());
+    walking_world::WalkingWorld walks;
+    walks.Tick(scene.entry);
+    walks.GiveTheMap(GridOf(scene));
+    REQUIRE(walks.client.OrderWalk(scene.target) == mu::online::OrderOutcome::Taken);
+    walks.Tick(scene.walks);
+    walks.Ticks(scene.walkTicks - 1);
+    CHECK(scene.walkTicks == kTick);
+
+    mu::maptool::ObjectPlaces places(walks.client.View(), &walks.client);
+    places.SetAlpha(kAlpha);
+    const auto placeOf = [&](mu::world::ObjectId id) {
+        const auto place = places.PlaceOf(id);
+        REQUIRE(place.has_value());
+        return *place;
+    };
+    const mu::maptool::ObjectPlace hero = placeOf(walks.client.View().HeroState().id);
+    CHECK(walking_world::SamePoint(hero.middle, MiddleAt(WayOfTheHero(), kTick, kAlpha)));
+    // Half a cell, so the edges of the cells of the map are on whole pixels.
+    CHECK(walking_world::SamePoint(hero.middle, Vec2{22.0F, 20.5F}));
+    CHECK(hero.cell == scene.heroCell);
+    CHECK(hero.direction == 3);
+    CHECK(hero.goal == scene.target);
+    REQUIRE(walks.client.WalkOfHero() != nullptr);
+    std::vector<GridCell> ahead{hero.cell};
+    const auto asked = walks.client.WalkOfHero()->Walk().CellsAhead();
+    const auto toAsk = walks.client.WalkOfHero()->CellsToAsk();
+    ahead.insert(ahead.end(), asked.begin(), asked.end());
+    ahead.insert(ahead.end(), toAsk.begin(), toAsk.end());
+    CHECK(ahead == CellsAhead());
+
+    // Near half of its last step, where nobody takes it for one that stands on a cell.
+    const auto& objects = walks.client.View().Objects();
+    const auto monster = std::ranges::find_if(objects, &mu::world::WorldObject::Walking);
+    REQUIRE(monster != objects.end());
+    const mu::maptool::ObjectPlace walker = placeOf(monster->id);
+    CHECK(walking_world::SamePoint(walker.middle, MiddleAt(WayOfTheMonster(), kTick, kAlpha)));
+    CHECK(walker.cell == GridCell{.x = 26, .y = 29});
+    CHECK(walker.direction == 6);
+    CHECK(walker.middle.x > 26.8F);
+    CHECK(walker.middle.x < 27.2F);
+}
+
+TEST_CASE(
     "[0008-CA-17] the capture has the map with sharp cells, X to the right and Y up, the three marks and "
     "the five panels, and is the same in every run") {
     nexum::test_support::MemoryLogSink sink;
@@ -197,21 +283,28 @@ TEST_CASE(
         CHECK(entry.level == nexum::debug::LogLevel::Info);
     }
 
-    // Each cell of the map that the panel shows whole, but those under a mark, a line or the frames of the
-    // chosen one, has its color.
+    // Each cell of the map that the panel shows whole has its color in its middle, but the ones that have
+    // something over it: the way of the character, with the target at its end; its mark, over two cells; and
+    // the ones of the other player and of the two monsters, whose short lines end in the middle of a cell.
     const MapProofScene scene = Require(mu::maptool::MakeMapProofScene());
     const auto grid = GridOf(scene);
-    int wrong = 0;
+    std::vector<GridCell> covered = CellsAhead();
+    covered.insert(covered.end(), {{.x = 21, .y = 20},
+                                   {.x = 35, .y = 16},
+                                   {.x = 34, .y = 16},
+                                   {.x = 10, .y = 25},
+                                   {.x = 10, .y = 24},
+                                   {.x = 26, .y = 29}});
     for (std::int32_t y = 0; y < grid.Rows(); ++y) {
         for (std::int32_t x = 1; x + 1 < grid.Columns(); ++x) {
             const GridCell cell{.x = x, .y = y};
+            CAPTURE(cell.x);
+            CAPTURE(cell.y);
             const Rgba8 color = mu::maptool::ColorOfCell(*grid.At(cell), mu::maptool::LayersOn{});
-            wrong += Close(PixelOf(picture, scene.heroCell, cell), color) ? 0 : 1;
+            const bool isCovered = std::ranges::find(covered, cell) != covered.end();
+            CHECK(Close(PixelOf(picture, scene.heroCell, cell), color) != isCovered);
         }
     }
-    // The four marks, their short lines and the line of the monster that walks, which is 9 cells long.
-    CHECK(wrong >= 4);
-    CHECK(wrong <= 14);
 
     // The edge of the water, at the left of the cell (33, 12): the ground up to its last pixel, then the line
     // between the cells, then the water, with nothing between the two colors.
@@ -220,16 +313,17 @@ TEST_CASE(
     CHECK(Close(PixelOf(picture, scene.heroCell, shore, -9), mu::maptool::kGroundColor));
     CHECK(Close(PixelOf(picture, scene.heroCell, shore, -7), water));
 
-    // The marks, by their colors around the middle of each cell.
-    const auto around = [&](GridCell cell, Rgba8 color) {
-        const auto x = static_cast<std::uint32_t>(kMiddleX + ((cell.x - scene.heroCell.x) * kPixelsPerCell));
-        const auto y = static_cast<std::uint32_t>(kMiddleY - ((cell.y - scene.heroCell.y) * kPixelsPerCell));
+    // The marks, by their colors around the place of each one: of the two that walk, between two cells.
+    const auto around = [&](Vec2 point, Rgba8 color) {
+        const Vec2 mark = PlaceOf(point);
+        const auto x = static_cast<std::uint32_t>(mark.x);
+        const auto y = static_cast<std::uint32_t>(mark.y);
         return PixelsOf(picture, Area{.left = x - 8, .top = y - 8, .right = x + 9, .bottom = y + 9}, color);
     };
-    CHECK(around(scene.heroCell, mu::maptool::kHeroMarkColor) > 60);
-    CHECK(around({.x = 35, .y = 16}, mu::maptool::kOtherPlayerMarkColor) > 40);
-    CHECK(around({.x = 10, .y = 25}, mu::maptool::kNpcOrMonsterMarkColor) > 20);
-    CHECK(around({.x = 26, .y = 29}, mu::maptool::kNpcOrMonsterMarkColor) > 20);
+    CHECK(around(MiddleAt(WayOfTheHero(), kTick, kAlpha), mu::maptool::kHeroMarkColor) > 60);
+    CHECK(around({35.5F, 16.5F}, mu::maptool::kOtherPlayerMarkColor) > 40);
+    CHECK(around({10.5F, 25.5F}, mu::maptool::kNpcOrMonsterMarkColor) > 20);
+    CHECK(around(MiddleAt(WayOfTheMonster(), kTick, kAlpha), mu::maptool::kNpcOrMonsterMarkColor) > 20);
 
     // The panels at the sides, each with texts, and the panel Layers with the square of each color.
     constexpr Rgba8 kText{.r = 255, .g = 255, .b = 255, .a = 255};
@@ -252,4 +346,71 @@ TEST_CASE(
 
     // Another run, with a video, a GPU and workers of its own.
     CHECK(Capture(log) == picture);
+}
+
+TEST_CASE("[0009-CA-18] the capture has the way of the character whole, up to the cross on the target, both "
+          "apart from the frame of the chosen cell, and each short line to where the step goes") {
+    nexum::test_support::MemoryLogSink sink;
+    nexum::debug::Logger log(sink);
+    const Image picture = Capture(log);
+    constexpr GridCell kHeroCell{.x = 22, .y = 20};
+    constexpr Rgba8 kYellow = mu::maptool::kHeroMarkColor;
+    constexpr Rgba8 kRed = mu::maptool::kNpcOrMonsterMarkColor;
+
+    // The line passes by the middle of each cell, but the first one, where the mark is, and the last one,
+    // where the cross is, and half way between each two. The pixel over the middle is on the line, straight
+    // or up to the right, and the ones farther from it, over and under, are beside it.
+    const std::vector<GridCell> ahead = CellsAhead();
+    for (std::size_t index = 1; index + 1 < ahead.size(); ++index) {
+        const GridCell before = ahead[index - 1];
+        const GridCell cell = ahead[index];
+        CAPTURE(cell.x);
+        CAPTURE(cell.y);
+        CHECK(Close(PixelOf(picture, kHeroCell, cell, 0, -1), kYellow));
+        const std::int32_t left = (cell.x - before.x) * (kPixelsPerCell / 2);
+        const std::int32_t down = (cell.y - before.y) * (kPixelsPerCell / 2);
+        CHECK(Close(PixelOf(picture, kHeroCell, cell, -left, down - 1), kYellow));
+        CHECK_FALSE(Close(PixelOf(picture, kHeroCell, cell, -left, down + 3), kYellow));
+        CHECK_FALSE(Close(PixelOf(picture, kHeroCell, cell, -left, down - 5), kYellow));
+    }
+
+    // The cross has its four arms, and the color of the ground between them.
+    constexpr GridCell kTarget{.x = 37, .y = 25};
+    for (const std::int32_t right : {-6, 5}) {
+        for (const std::int32_t down : {-6, 5}) {
+            CAPTURE(right);
+            CAPTURE(down);
+            CHECK(Close(PixelOf(picture, kHeroCell, kTarget, right, down), kYellow));
+        }
+    }
+    CHECK(Close(PixelOf(picture, kHeroCell, kTarget, 0, -7), mu::maptool::kGroundColor));
+    CHECK(Close(PixelOf(picture, kHeroCell, kTarget, 0, 6), mu::maptool::kGroundColor));
+    CHECK(Close(PixelOf(picture, kHeroCell, kTarget, 6, 0), mu::maptool::kGroundColor));
+
+    // The frames of the chosen cell, of other colors, show at its right, over and under the way.
+    for (const std::int32_t down : {-6, 5}) {
+        CAPTURE(down);
+        CHECK(Close(PixelOf(picture, kHeroCell, kHeroCell, 8, down), mu::maptool::kChosenCellColor));
+        CHECK(Close(PixelOf(picture, kHeroCell, kHeroCell, 10, down), mu::maptool::kChosenCellEdgeColor));
+        CHECK(Close(PixelOf(picture, kHeroCell, kHeroCell, 4, down),
+                    mu::maptool::ColorOfCell(mu::world::kSafeZone, mu::maptool::LayersOn{})));
+    }
+
+    // The short line of the character goes to the right, wider than the way under it, and not up, where the
+    // server had it turned. The one of the monster goes up and to the left, to the cell of its step.
+    CHECK(Close(picture.At(kMarkX + 12, kMiddleY - 2), kYellow));
+    CHECK(Close(picture.At(kMarkX - 1, kMiddleY - 13),
+                mu::maptool::ColorOfCell(mu::world::kSafeZone, mu::maptool::LayersOn{})));
+    const Vec2 monster = PlaceOf(MiddleAt(WayOfTheMonster(), kTick, kAlpha));
+    CHECK(map_shell::HasColor(picture, monster + Vec2{-9.0F, -9.0F}, kRed));
+    for (const Vec2 away : {Vec2{9.0F, 9.0F}, Vec2{-9.0F, 9.0F}, Vec2{9.0F, -9.0F}, Vec2{-13.0F, 0.0F},
+                            Vec2{13.0F, 0.0F}, Vec2{0.0F, -13.0F}, Vec2{0.0F, 13.0F}}) {
+        CAPTURE(away.x);
+        CAPTURE(away.y);
+        CHECK_FALSE(map_shell::HasColor(picture, monster + away, kRed));
+    }
+
+    // The title of the character in the panel "Em volta" is longer than without a target.
+    constexpr Rgba8 kText{.r = 255, .g = 255, .b = 255, .a = 255};
+    CHECK(PixelsOf(picture, Area{.left = 1100, .top = 452, .right = 1280, .bottom = 468}, kText) > 50);
 }
