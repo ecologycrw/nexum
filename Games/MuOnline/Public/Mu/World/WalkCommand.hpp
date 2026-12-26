@@ -21,6 +21,8 @@ public:
     // docs/specs/protocolo/protocolo-106-3-m2.md, section 8). The requests of the game are shorter
     // (Mu/Rules/WalkNumbers.hpp).
     static constexpr std::size_t kMostSteps = 15;
+    // The cells of the longest walk, counting the one where it starts.
+    static constexpr std::size_t kMostCells = kMostSteps + 1;
 
     // The walk through these cells, from the one where the hero stands to the last one. What a
     // request cannot carry never becomes a command: a path without a step or with more than 15, a cell
@@ -41,6 +43,10 @@ public:
     [[nodiscard]] std::span<const std::uint8_t> Directions() const noexcept {
         return std::span(m_directions).first(m_stepCount);
     }
+
+    // The cells that the walk goes through, from the one where it starts to the last one, written in `room`.
+    [[nodiscard]] std::span<const nexum::gridrpg::GridCell>
+    CellsIn(std::span<nexum::gridrpg::GridCell, kMostCells> room) const noexcept;
 
     friend bool operator==(const WalkCommand&, const WalkCommand&) = default;
 

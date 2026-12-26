@@ -114,6 +114,14 @@ public:
     // are copied.
     [[nodiscard]] AskOutcome Ask(std::span<const GridCell> cells) noexcept;
 
+    // Asks again for a path that they already walked in another run, as the replay of a recording does, in
+    // about the tick in which it was asked there. A tick more or less may have them on another cell, or with
+    // requests that had already given up in the other run. So it is an Ask that does not wait for room, where
+    // the requests that wait then have no answer, and that has them on the first cell at once
+    // (GridWalk::SkipTo). The requests before it still get their answers. The path was already walked, so it
+    // is only refused for its size, before anything changes, or by GridWalk::Follow.
+    [[nodiscard]] AskOutcome Repeat(std::span<const GridCell> cells) noexcept;
+
     // The server told that they walk.
     [[nodiscard]] AnswerOutcome Answer(const ServerWalk& walk) noexcept;
 
@@ -153,6 +161,8 @@ private:
     [[nodiscard]] std::span<GridCell> CellsAt(std::size_t place) noexcept;
     // Forgets the first requests that wait.
     void Drop(std::size_t count) noexcept;
+    // No request that waits will have an answer.
+    void GiveUpOnAll() noexcept;
     // The server told another place, so it will not answer the requests that wait.
     void Overrule() noexcept;
     // Ends the walk along `cells`, the path they are on, at the cell with this index.

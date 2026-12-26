@@ -112,8 +112,9 @@ struct Ordered {
 };
 
 // A server of test, without session, translation or network: each TakeEvents gives the next batch of events
-// that the test wrote, with the epoch of the server at that moment, and the test sets the state, the epoch
-// and whether it takes commands. It keeps the orders to walk, and what the end of each tick told it.
+// that the test wrote, with the epoch of the server at that moment, and the test sets the state, the epoch,
+// whether it takes commands and the ones that the hero repeats in the next tick, as those of a recorded
+// session. It keeps the orders to walk, and what the end of each tick told it.
 class ScriptedServer final : public mu::online::ServerAdapter {
 public:
     void Start(Seconds now) override { started = now.count(); }
@@ -131,6 +132,15 @@ public:
     void AdvanceClock(Seconds /*now*/) override { ++clocks; }
 
     [[nodiscard]] bool TakesOrders() const noexcept override { return takesOrders; }
+
+    [[nodiscard]] std::optional<mu::world::WalkCommand> TakeCommand() override {
+        if (toRepeat.empty()) {
+            return std::nullopt;
+        }
+        const mu::world::WalkCommand command = toRepeat.front();
+        toRepeat.erase(toRepeat.begin());
+        return command;
+    }
 
     [[nodiscard]] bool Walk(const mu::world::WalkCommand& command, Seconds now) override {
         orders.push_back({.command = command, .now = now.count(), .ticksEnded = applied.size()});
@@ -160,6 +170,7 @@ public:
     bool takesOrders = true;
     // Whether a command leaves.
     bool takesCommands = true;
+    std::vector<mu::world::WalkCommand> toRepeat;
     std::vector<Ordered> orders;
     std::vector<AppliedReport> applied;
     std::optional<double> started;

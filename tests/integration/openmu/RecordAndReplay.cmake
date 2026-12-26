@@ -4,7 +4,8 @@
 # skipped (TD-0034). Each run is checked by the script of the other MuClient tests
 # (Games/MuOnline/App/CheckClientRun.cmake), and then:
 #
-# - the replay checks as many messages, ticks and checkpoints as the recording has, and every one matches;
+# - the replay checks as many messages, commands, ticks and checkpoints as the recording has, and every one
+#   matches;
 # - the replay writes the same lines of the world as the session: the same objects come into view and leave it, in
 #   the same order, and the same number of objects is in view at the end;
 # - the recording has neither the account nor its password. The password of a test account is its name, which is
@@ -43,11 +44,11 @@ set(PATTERNS
     " (came into view|appeared) at "
     "client: stayed in the world as long as --world-seconds asked"
     "client: the session ends: 20 s in the world, pings sent: [0-9]+, objects in view: [0-9]+"
-    "client: wrote the recording to [^\n]*: [1-9][0-9]* messages?, [1-9][0-9]* ticks? and [1-9][0-9]* checkpoints?")
+    "client: wrote the recording to [^\n]*: [1-9][0-9]* messages?, 0 commands, [1-9][0-9]* ticks? and [1-9][0-9]* checkpoints?")
 set(ABSENT "[error]")
 include("${CLIENT_RUN_CHECK}")
 set(recorded_output "${output}")
-string(REGEX MATCH "client: wrote the recording to [^\n]*: ([0-9]+ messages?, [0-9]+ ticks? and [0-9]+ checkpoints?)"
+string(REGEX MATCH "client: wrote the recording to [^\n]*: ([0-9]+ messages?, [0-9]+ commands?, [0-9]+ ticks? and [0-9]+ checkpoints?)"
     counts_line "${recorded_output}")
 set(counts "${CMAKE_MATCH_1}")
 string(REGEX MATCH "objects in view: ([0-9]+)" objects_line "${recorded_output}")

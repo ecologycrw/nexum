@@ -518,6 +518,54 @@ TEST_CASE("[0009-CA-12] a walk that the connection refuses did not leave, and en
     CHECK(run.server.Status().reason == "could not send to the Game Server: the outgoing queue is full");
 }
 
+TEST_CASE("[0009-CA-12] the hero repeats the commands that any server gives for a tick, after its events and "
+          "without the map") {
+    nexum::test_support::MemoryLogSink sink;
+    nexum::debug::Logger log{sink};
+    ScriptedServer server;
+    server.state = ServerState::InWorld;
+    server.takesOrders = false;
+    const WalkCommand toEast = WalkThrough({{.x = 100, .y = 100}, {.x = 101, .y = 100}});
+    const WalkCommand toSouth = WalkThrough({{.x = 100, .y = 100}, {.x = 100, .y = 101}});
+    const mu::world::HeroLoaded hero = world_events::Hero();
+    server.batches = {
+        {}, {hero}, {mu::world::PositionCorrected{.id = hero.id, .position = {100, 100}}}, {}, {}};
+    OnlineClient client(server, log, std::nullopt);
+    client.Start(Seconds{0.0});
+    const auto tick = [&client](double now) {
+        client.TakeEvents(Seconds{now});
+        client.Tick(Seconds{now});
+    };
+    // Before the hero is in the world, the tick has the command, and nobody walks it.
+    server.toRepeat = {toEast};
+    tick(0.1);
+    std::vector<AppliedReport> heard{{.events = 0, .now = 0.1, .objectsInView = 0, .commands = 1}};
+    CHECK(server.applied == heard);
+    CHECK(client.WalkOfHero() == nullptr);
+    tick(0.2);
+    heard.push_back({.events = 1, .now = 0.2, .objectsInView = 0, .commands = 0});
+    CHECK(server.applied == heard);
+    REQUIRE(client.WalkOfHero() != nullptr);
+    CHECK(client.WalkOfHero()->Walk().Cell() == GridCell{.x = 145, .y = 123});
+
+    // The correction of the same tick comes first, and would end the walk. Of two commands, the last one is
+    // the way of the hero, who is already on it when the tick ends.
+    server.toRepeat = {toEast, toSouth};
+    tick(0.3);
+    heard.push_back({.events = 1, .now = 0.3, .objectsInView = 0, .commands = 2});
+    CHECK(server.applied == heard);
+    CHECK(client.WalkOfHero()->Walk().Cell() == GridCell{.x = 100, .y = 101});
+    CHECK(client.WalkOfHero()->Walk().IsWalking());
+    CHECK(client.WalkOfHero()->Counts().asked == 2);
+
+    // A tick without any says nothing, and the hero walks on. Nothing was ever given to the server.
+    tick(0.4);
+    CHECK(server.applied == heard);
+    CHECK(client.WalkOfHero()->Walk().Position().walked == 24'000);
+    CHECK(client.NeedsMapOfHero());
+    CHECK(server.orders.empty());
+}
+
 TEST_CASE("[0009-CA-12] any server takes the command of a tick after its events, and then hears how many of "
           "both the tick had") {
     nexum::test_support::MemoryLogSink sink;

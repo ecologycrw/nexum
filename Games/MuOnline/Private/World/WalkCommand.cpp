@@ -30,6 +30,10 @@ namespace {
     return Cell{.x = static_cast<std::uint8_t>(cell.x), .y = static_cast<std::uint8_t>(cell.y)};
 }
 
+[[nodiscard]] GridCell Next(GridCell cell, CellStep way) noexcept {
+    return cell + GridStep{.x = way.x, .y = way.y};
+}
+
 [[nodiscard]] tl::unexpected<nexum::core::Error> OutsideTheMap(GridCell cell) {
     return MakeError("the walk goes through the cell " + TextOf(cell) +
                      ", outside the cells from 0 to 255 of a map");
@@ -79,8 +83,8 @@ Result<WalkCommand> WalkCommand::Along(Cell source, std::span<const std::uint8_t
     if (directions.size() > kMostSteps) {
         return TooManySteps(directions.size());
     }
-    std::array<GridCell, kMostSteps + 1> cells{};
-    cells.front() = {.x = source.x, .y = source.y};
+    std::array<GridCell, kMostCells> cells{};
+    cells.front() = GridCellOf(source);
     for (std::size_t step = 0; step < directions.size(); ++step) {
         const std::optional<CellStep> way = StepOf(directions[step]);
         if (!way) {
@@ -88,9 +92,19 @@ Result<WalkCommand> WalkCommand::Along(Cell source, std::span<const std::uint8_t
                              std::to_string(directions[step]) + ", and the last one is " +
                              std::to_string(kDirectionSteps.size() - 1));
         }
-        cells.at(step + 1) = cells.at(step) + GridStep{.x = way->x, .y = way->y};
+        cells.at(step + 1) = Next(cells.at(step), *way);
     }
     return Through(std::span(cells).first(directions.size() + 1));
+}
+
+std::span<const GridCell> WalkCommand::CellsIn(std::span<GridCell, kMostCells> room) const noexcept {
+    const std::span<const std::uint8_t> directions = Directions();
+    room.front() = GridCellOf(m_source);
+    for (std::size_t step = 0; step < directions.size(); ++step) {
+        // Every direction of a command is one of the table.
+        room[step + 1] = Next(room[step], kDirectionSteps[directions[step]]);
+    }
+    return room.first(directions.size() + 1);
 }
 
 } // namespace mu::world

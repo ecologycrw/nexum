@@ -244,6 +244,58 @@ TEST_CASE("[0009-CA-09] someone placed on a cell is there at once, with nothing 
     CheckTicks(walk, {"10,20>11,20 3/7"});
 }
 
+TEST_CASE("[0009-CA-12] someone who skips to a cell ahead is at the start of the step to it") {
+    GridWalk walk = StandingOnStart();
+    FollowSteps(walk, {kEast, kEast, kNorthEast, kNorth});
+    CheckTicks(walk, {"10,20>11,20 3/7"});
+    SUBCASE("the next one") {
+        walk.SkipTo({.x = 12, .y = 20});
+        CHECK(TextOf(walk.Position()) == "11,20>12,20 0/7");
+        CHECK(walk.Direction() == kEast);
+        CHECK(walk.CellsAhead().size() == 2);
+        CheckTicks(walk, {"11,20>12,20 3/7", "11,20>12,20 6/7", "12,20>13,21 2/10"});
+    }
+    SUBCASE("one by the corner, further on") {
+        walk.SkipTo({.x = 13, .y = 21});
+        CHECK(TextOf(walk.Position()) == "12,20>13,21 0/10");
+        CHECK(walk.Direction() == kNorthEast);
+        CheckTicks(walk, {"12,20>13,21 3/10"});
+    }
+    SUBCASE("the last one") {
+        walk.SkipTo({.x = 13, .y = 22});
+        CHECK(TextOf(walk.Position()) == "13,21>13,22 0/7");
+        CHECK(walk.CellsAhead().empty());
+        CheckTicks(walk, {"13,21>13,22 3/7", "13,21>13,22 6/7", "13,22", "13,22"});
+    }
+    SUBCASE("their own, which changes nothing") {
+        walk.SkipTo({.x = 11, .y = 20});
+        CHECK(walk.CellsAhead().size() == 3);
+        CheckTicks(walk, {"10,20>11,20 6/7", "11,20>12,20 2/7"});
+    }
+}
+
+TEST_CASE("[0009-CA-12] someone who skips to a cell that is not ahead is placed there") {
+    GridWalk walk = StandingOnStart();
+    FollowSteps(walk, {kEast, kEast, kEast});
+    CheckTicks(walk, {"10,20>11,20 3/7", "10,20>11,20 6/7", "11,20>12,20 2/7"});
+    GridCell cell;
+    SUBCASE("one that they passed") {
+        cell = {.x = 11, .y = 20};
+    }
+    SUBCASE("one far away") {
+        cell = {.x = 40, .y = 5};
+    }
+    SUBCASE("one of the path that a stop took away") {
+        walk.Stop();
+        cell = {.x = 13, .y = 20};
+    }
+    walk.SkipTo(cell);
+    CHECK(TextOf(walk.Position()) == TextOf(cell));
+    CHECK(TextOf(walk.PositionBefore()) == TextOf(cell));
+    CHECK_FALSE(walk.IsWalking());
+    CHECK_FALSE(walk.Direction().has_value());
+}
+
 TEST_CASE("[0009-CA-09] a tick may end more than one step") {
     constexpr std::uint32_t kFast = 25;
     GridWalk walk = StandingOnStart();

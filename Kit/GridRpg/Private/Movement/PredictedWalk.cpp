@@ -50,6 +50,21 @@ AskOutcome PredictedWalk::Ask(std::span<const GridCell> cells) noexcept {
     return AskOutcome::Asked;
 }
 
+AskOutcome PredictedWalk::Repeat(std::span<const GridCell> cells) noexcept {
+    if (cells.size() > m_limits.mostRequestCells) {
+        return AskOutcome::TooLong;
+    }
+    if (cells.size() < 2) {
+        return AskOutcome::PathRefused;
+    }
+    if (!MayAsk()) {
+        // There was room in the other run, so there they had already given up.
+        GiveUpOnAll();
+    }
+    m_walk.SkipTo(cells.front());
+    return Ask(cells);
+}
+
 AnswerOutcome PredictedWalk::Answer(const ServerWalk& walk) noexcept {
     for (std::size_t before = 0; before < m_waiting; ++before) {
         const std::span<GridCell> cells = CellsAt(PlaceOf(before));
@@ -100,8 +115,7 @@ TickOutcome PredictedWalk::Advance(std::uint32_t distance) noexcept {
     const bool waitedTooLong =
         m_waiting > 0 && m_tick - m_requests[m_first].askedAt >= m_limits.mostTicksWaiting;
     if (waitedTooLong) {
-        m_counts.unanswered += static_cast<std::uint32_t>(m_waiting);
-        Drop(m_waiting);
+        GiveUpOnAll();
         m_walk.Place(m_confirmed);
     }
     m_walk.Advance(distance);
@@ -116,6 +130,11 @@ std::span<GridCell> PredictedWalk::CellsAt(std::size_t place) noexcept {
 void PredictedWalk::Drop(std::size_t count) noexcept {
     m_first = PlaceOf(count);
     m_waiting -= count;
+}
+
+void PredictedWalk::GiveUpOnAll() noexcept {
+    m_counts.unanswered += static_cast<std::uint32_t>(m_waiting);
+    Drop(m_waiting);
 }
 
 void PredictedWalk::Overrule() noexcept {

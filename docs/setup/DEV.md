@@ -202,7 +202,7 @@ py scripts/dev.py one --label openmu
 
 ### Gravar e reproduzir uma sessão
 
-Só o build de desenvolvimento grava e reproduz ([MU: Recording](../modules/mu-recording.md)). A gravação começa na entrada no mundo e guarda só o que chega do servidor, então a conta e a senha nunca vão para o arquivo. Ela fica na memória, com até 16 MiB, e o arquivo é escrito quando o cliente termina ([TD-0039](../TECH_DEBT.md)). Com o servidor de teste no ar, grave 60 segundos e reproduza com o servidor desligado:
+Só o build de desenvolvimento grava e reproduz ([MU: Recording](../modules/mu-recording.md)). A gravação começa na entrada no mundo e guarda o que chega do servidor e as ordens de andar, nunca os bytes que o cliente envia, então a conta e a senha nunca vão para o arquivo. Ela fica na memória, com até 16 MiB, e o arquivo é escrito quando o cliente termina ([TD-0039](../TECH_DEBT.md)). Com o servidor de teste no ar, grave 60 segundos e reproduza com o servidor desligado:
 
 ```powershell
 .\build\windows-dev\Games\MuOnline\App\MuClient.exe --connect 127.0.0.1:44406 --account test0 --world-seconds 60 --record build\sessao.mucap --server-version "OpenMU 0.10.1"
@@ -210,7 +210,7 @@ docker compose -f tests/integration/openmu/compose.yaml down
 .\build\windows-dev\Games\MuOnline\App\MuClient.exe --replay build\sessao.mucap
 ```
 
-A gravação termina com a linha "client: wrote the recording to ...: N messages, N ticks and N checkpoints". O replay roda no ritmo gravado e confere cada tick e cada ponto de controle. Sem diferença, ele termina com 0 e a linha "the replay checked N messages, N ticks and N checkpoints". Uma diferença termina com 1, e a mensagem diz em qual tick ou ponto de controle ela aconteceu, com o valor gravado e o do replay. Um replay interrompido antes do fim, com a janela fechada ou pelo `--frames`, também termina com 1, com a linha "the replay stopped before the end of the recording": ele conferiu só uma parte da gravação. Uma gravação de antes da fatia 9 não abre mais: o formato mudou, e a mensagem diz que ela é da versão 1 e manda gravar de novo. As linhas `world:` dos dois terminais são as mesmas: os mesmos objetos entram na visão e saem dela, na mesma ordem.
+A gravação termina com a linha "client: wrote the recording to ...: N messages, N commands, N ticks and N checkpoints". O replay roda no ritmo gravado e confere cada tick e cada ponto de controle. Sem diferença, ele termina com 0 e a linha "the replay checked N messages, N commands, N ticks and N checkpoints". Uma diferença termina com 1, e a mensagem diz em qual tick ou ponto de controle ela aconteceu, com o valor gravado e o do replay. Um replay interrompido antes do fim, com a janela fechada ou pelo `--frames`, também termina com 1, com a linha "the replay stopped before the end of the recording": ele conferiu só uma parte da gravação. Uma gravação de antes da fatia 9 não abre mais: o formato mudou, e a mensagem diz que ela é da versão 1 e manda gravar de novo. As linhas `world:` dos dois terminais são as mesmas: os mesmos objetos entram na visão e saem dela, na mesma ordem.
 
 ### Refazer a gravação de referência
 

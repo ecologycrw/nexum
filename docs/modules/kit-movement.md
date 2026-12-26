@@ -42,6 +42,7 @@ As regras do andar:
 - **a sobra passa para o passo seguinte,** também quando ele é de outro caminho, se esse caminho chegar antes do próximo `Advance`. Um tick inteiro parado gasta a sobra: quem estava parado sempre começa do zero;
 - **um caminho novo no meio de um passo** espera o passo acabar, no tempo dele, e recebe a sobra. O `Stop` também deixa o passo acabar;
 - **o `Place` põe a pessoa numa célula na hora,** parada, sem o caminho, a sobra nem a direção. A posição do tick anterior também muda, para o desenho não deslizar;
+- **o `SkipTo` põe a pessoa numa célula de onde o próximo caminho sai.** Se o caminho que ela já anda passa por essa célula, ela vai para o começo do passo que chega lá, e não salta uma célula inteira. Senão, é um `Place`. Quem já está nela não muda;
 - **um avanço maior que um passo** termina quantos passos couberem no tick;
 - **um caminho recusado não muda nada.** O `FollowOutcome` diz por quê: não tem nenhum passo (está vazio ou só tem uma célula), tem mais células que o espaço reservado, não sai da célula de quem anda ou pula uma célula;
 - **a direção** é a do passo, ou a do último passo de quem parou. Antes do primeiro, desde que a pessoa foi criada ou posta numa célula, não há direção: o jogo usa a que ele conhece.
@@ -73,7 +74,8 @@ As regras da previsão:
 - **a última célula confirmada** é o destino do último andar que o servidor contou, ou a célula da última correção. Um pedido que o servidor ignora não para o andar anterior dele;
 - **o tempo é contado em ticks,** desde o tick de cada pedido, e o pedido mais antigo decide. Uma resposta que chega no tick em que o prazo acaba, antes do `Advance`, ainda vale;
 - **o próximo trecho de um caminho longo** só pode sair quando o `IsSettled` diz que sim: o personagem parou no fim e nenhum pedido espera. Um clique novo não espera por isso, só pelo limite de pedidos, que o `MayAsk` diz;
-- **o `Stop`** é o da sessão que cai: o passo começado termina, e nenhum pedido espera mais.
+- **o `Stop`** é o da sessão que cai: o passo começado termina, e nenhum pedido espera mais;
+- **o `Repeat`** é o do replay: ele pede de novo um caminho que já foi andado em outra sessão, mais ou menos no tick em que saiu lá. Um tick a mais ou a menos pode deixar a pessoa em outra célula, ou com pedidos que lá já tinham desistido. Por isso, ele a põe na primeira célula do caminho (`SkipTo`), e os pedidos anteriores continuam esperando a resposta deles. Sem lugar para mais um, os que esperam ficam sem resposta, porque na outra sessão havia lugar. Só o tamanho do caminho é recusado antes de mudar alguma coisa.
 
 A cada tick, a ordem é: o que o servidor contou, os pedidos e o `Advance`. Assim, um trecho pedido no tick seguinte à chegada recebe a sobra do anterior, e o caminho leva os mesmos ticks de um só.
 
@@ -128,7 +130,7 @@ O que o servidor responde a cada pedido vem da mesma spec do protocolo (§8 e §
 
 - **INV-01 e INV-07:** o caminho é uma previsão do cliente, e quem decide é o servidor: tudo o que ele conta vale na hora, também quando ninguém pediu. A conta só tem números inteiros e nenhum sorteio: a mesma pergunta dá sempre o mesmo caminho, e o mesmo caminho nos mesmos ticks dá sempre os mesmos lugares.
 - **INV-03:** os custos, a estimativa, a ordem, os limites, a regra, o tamanho dos passos, o avanço de cada tick e os limites da previsão vêm do jogo. O que uma mensagem quer dizer também: aqui só chegam células.
-- **INV-04 e INV-05:** o andar só muda no tick, pelo `Advance`, pelo `Place` e, na previsão, pelo `Obey`. O prazo de um pedido é contado em ticks, sem nenhum relógio. O desenho recebe um ponto calculado e não tem como devolvê-lo.
+- **INV-04 e INV-05:** o andar só muda no tick, pelo `Advance`, pelo `Place`, pelo `SkipTo` e, na previsão, pelo `Obey` e pelo `Repeat`. O prazo de um pedido é contado em ticks, sem nenhum relógio. O desenho recebe um ponto calculado e não tem como devolvê-lo.
 - **INV-12:** uma origem ou um alvo fora da grade, e uma grade ou uma ocupação de outro tamanho, são recusados antes de qualquer leitura.
 - **INV-13:** a memória é pedida uma vez, quando o `PathFinder` é criado, para a maior busca que o tamanho permite. Ele não pode ser copiado, só movido, porque uma cópia perderia essa reserva. O `GridWalk` também a pede uma vez, quando é criado, e guarda nela a sua cópia do caminho. O `PredictedWalk` faz o mesmo com as células de cada pedido que espera.
 
@@ -136,9 +138,9 @@ O que o servidor responde a cada pedido vem da mesma spec do protocolo (§8 e §
 
 - **`Kit/GridRpg/Tests/PathFinderTest.cpp`** (`nexum_gridrpg_tests`): os exemplos do [plano da fatia 9](../../specs/0009-andar/plan.md#comportamento-a-busca-do-caminho) que cabem numa busca só; um mapa desenhado para cada regra da busca, em que o caminho muda se ela se perder; os limites; as recusas, com o motivo; e as regras incompletas.
 - **`Kit/GridRpg/Tests/PathFinderAllocationTest.cpp`** (`nexum_gridrpg_allocation_tests`): a busca que abre todas as células de uma grade, o caminho que passa por ela inteira e uma recusa, sem pedir memória.
-- **`Kit/GridRpg/Tests/GridWalkTest.cpp`** (`nexum_gridrpg_tests`): a célula, a posição e a direção tick a tick, com a sobra entre dois passos e entre dois caminhos, e cada regra acima. Os lugares esperados vêm de um roteiro à parte. Os números não são os do MU, que ficam nos testes do módulo dele.
+- **`Kit/GridRpg/Tests/GridWalkTest.cpp`** (`nexum_gridrpg_tests`): a célula, a posição e a direção tick a tick, com a sobra entre dois passos e entre dois caminhos, e cada regra acima. Os lugares esperados vêm de um roteiro à parte, menos os do `SkipTo`, contados à mão. Os números não são os do MU, que ficam nos testes do módulo dele.
 - **`Kit/GridRpg/Tests/GridWalkAllocationTest.cpp`** (`nexum_gridrpg_allocation_tests`): o maior caminho andado até o fim, uma troca no meio de um passo, uma parada e uma recusa, sem pedir memória.
-- **`Kit/GridRpg/Tests/PredictedWalkTest.cpp`** (`nexum_gridrpg_tests`): cada linha da tabela da previsão, com o lugar em cada tick, as duas ordens entre a resposta e o fim do trecho, dois pedidos que combinam com a mesma resposta e cada regra acima. Os lugares esperados vêm de um roteiro à parte, escrito só da tabela.
+- **`Kit/GridRpg/Tests/PredictedWalkTest.cpp`** (`nexum_gridrpg_tests`): cada linha da tabela da previsão, com o lugar em cada tick, as duas ordens entre a resposta e o fim do trecho, dois pedidos que combinam com a mesma resposta e cada regra acima. Os lugares esperados vêm de um roteiro à parte, escrito só da tabela, menos os do `Repeat`, contados à mão.
 - **`Kit/GridRpg/Tests/PredictedWalkAllocationTest.cpp`** (`nexum_gridrpg_allocation_tests`): tudo o que pode acontecer com um pedido, com os maiores caminhos, sem pedir memória.
 - **`tests/architecture/OtherGame/OtherGameTest.cpp`** (`other_game_tests`): a mesma busca com os números de outro jogo.
 

@@ -47,6 +47,8 @@ using platform::AppStatus;
 constexpr std::string_view kWithDifference = "tick-difference.bin";
 // The same messages, with the right counts.
 constexpr std::string_view kWithoutDifference = "two-ticks.bin";
+// The same again, with a walk of the player in the second tick and another in a tick of its own.
+constexpr std::string_view kWithWalks = "two-ticks-with-walks.bin";
 constexpr std::string_view kDifference =
     "the tick 2 at 340000 us took 3 events in the recording, but 2 in the replay";
 constexpr std::string_view kStopped =
@@ -169,7 +171,7 @@ void CheckTheDifferenceFoundAtTheEnd(Shown window) {
     // The replay said why, and nothing else did.
     CHECK(replay.Errors() == 1);
     CHECK(replay.LinesWith(kStopped) == 0);
-    replay.CheckTheSummaries("3 messages, 1 tick and 0 checkpoints", "2");
+    replay.CheckTheSummaries("3 messages, 0 commands, 1 tick and 0 checkpoints", "2");
 }
 
 // The ends that do not change: the same instant without a difference is a replay stopped before its end, and
@@ -201,10 +203,47 @@ void CheckTheEndsWithoutADifference(Shown window) {
         CHECK(replay.Lines("replay", kWholeReplay) == 1);
         CHECK(replay.Errors() == 0);
     }
-    replay.CheckTheSummaries("3 messages, 2 ticks and 1 checkpoint", frames);
+    replay.CheckTheSummaries("3 messages, 0 commands, 2 ticks and 1 checkpoint", frames);
+}
+
+// The tick that the end runs has the commands of the recording too: without them, a replay closed between the
+// events and their tick would say that it differs from its recording.
+void CheckTheEndWithACommandWaiting(Shown window) {
+    ReplayOfTest replay;
+    replay.Open(window, kWithWalks);
+    REQUIRE(replay.FrameWithATick() == AppStatus::Continue);
+    REQUIRE(replay.FrameWithoutATick() == AppStatus::Continue);
+    std::string_view checked;
+    std::string_view frames;
+    SUBCASE("in a tick with events") {
+        replay.CheckTheSecondTickWaits();
+        checked = "3 messages, 1 command, 2 ticks and 1 checkpoint";
+        frames = "2";
+    }
+    SUBCASE("in a tick of its own") {
+        REQUIRE(replay.FrameWithATick() == AppStatus::Continue);
+        REQUIRE(replay.FrameWithoutATick() == AppStatus::Continue);
+        CHECK(replay.client->PendingEvents() == 0);
+        checked = "3 messages, 2 commands, 3 ticks and 1 checkpoint";
+        frames = "4";
+    }
+    CHECK(replay.Close() == AppStatus::Failure);
+    CHECK(replay.Lines("client", kStopped) == 1);
+    CHECK(replay.Errors() == 1);
+    replay.CheckTheSummaries(checked, frames);
 }
 
 } // namespace
+
+TEST_CASE("[0009-CA-13] a replay closed with a command waiting for its tick ends the foundation screen "
+          "without a difference") {
+    CheckTheEndWithACommandWaiting(Shown::FoundationScreen);
+}
+
+TEST_CASE("[0009-CA-13] a replay closed with a command waiting for its tick ends the map tool without a "
+          "difference") {
+    CheckTheEndWithACommandWaiting(Shown::MapTool);
+}
 
 TEST_CASE(
     "[0009-CA-04] a replay that finds its difference only when the foundation screen ends, ends with an "

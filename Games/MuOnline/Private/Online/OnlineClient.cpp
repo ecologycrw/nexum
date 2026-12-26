@@ -1,6 +1,7 @@
 #include "Mu/Online/OnlineClient.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -74,6 +75,7 @@ OrderOutcome OnlineClient::OrderWalk(GridCell target) noexcept {
 // The order of the tick of docs/ARCHITECTURE.md.
 void OnlineClient::Tick(Seconds now) {
     ApplyEvents();
+    RepeatCommands();
     GiveCommands(now);
     AdvanceWalks();
     MarkPeople();
@@ -133,6 +135,16 @@ void OnlineClient::FollowHero(const world::WorldEvent& event) {
 
 rules::HeroWalk* OnlineClient::HeroWalkOf(world::ObjectId id) noexcept {
     return m_heroWalk && id == m_view.HeroState().id ? &*m_heroWalk : nullptr;
+}
+
+void OnlineClient::RepeatCommands() {
+    while (const auto walk = m_server->TakeCommand()) {
+        ++m_tick.commands;
+        if (m_heroWalk) {
+            std::array<GridCell, world::WalkCommand::kMostCells> room{};
+            m_heroWalk->Repeat(walk->CellsIn(room));
+        }
+    }
 }
 
 void OnlineClient::GiveCommands(Seconds now) {

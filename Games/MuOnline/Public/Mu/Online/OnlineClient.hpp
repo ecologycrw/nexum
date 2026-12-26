@@ -4,10 +4,10 @@
 // (Mu/Online/ServerAdapter.hpp, ADR 0035): the queue of the events, the view of the world (Mu/World), the
 // walk of the hero (Mu/Rules/HeroWalk.hpp, ADR 0056) and the time asked in the world, each in its step of the
 // frame (docs/ARCHITECTURE.md, "O quadro"). Step 2 takes the events of the server, without applying them;
-// step 3 runs the wall clocks of the server; each tick applies the events, in the order they came, gives the
-// server the commands of the player, walks, and tells the server that it ended. The client does not know
-// where the events come from or where the commands go, and it never reads a clock: each call brings the
-// monotonic time of the frame.
+// step 3 runs the wall clocks of the server; each tick applies the events, in the order they came, repeats
+// the commands of a recorded session or gives the server the ones of the player, walks, and tells the server
+// that it ended. The client does not know where the events come from or where the commands go, and it never
+// reads a clock: each call brings the monotonic time of the frame.
 //
 // The view of the world is only what the server said. What the client shows ahead of it, the cell where the
 // hero is and the way they still have, is in the walk, and never goes to the view (INV-01).
@@ -89,6 +89,10 @@ public:
     // The start of the tick: applies the events, in the order they came (INV-01). An event of an epoch older
     // than the one of the server is dropped and counted instead, and the log says so once in the tick.
     void ApplyEvents();
+
+    // After the events: the hero repeats the commands of a recorded session, when the server has some for
+    // this tick, without looking for a path. Without the hero, or without their map, the tick has them too.
+    void RepeatCommands();
 
     // The end of the tick: when it had events or commands, tells the server how many and how the view ended
     // up. Without it, the last events are neither recorded nor checked by a replay.

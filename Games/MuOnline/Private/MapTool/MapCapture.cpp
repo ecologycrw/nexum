@@ -3,6 +3,7 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <utility>
 
@@ -50,6 +51,7 @@ public:
     void TakeEvents(Seconds /*now*/, world::EventQueue& /*events*/) override {}
     void AdvanceClock(Seconds /*now*/) override {}
     [[nodiscard]] bool TakesOrders() const noexcept override { return false; }
+    [[nodiscard]] std::optional<world::WalkCommand> TakeCommand() override { return std::nullopt; }
     [[nodiscard]] bool Walk(const world::WalkCommand& /*command*/, Seconds /*now*/) override { return false; }
     void TickEnded(const world::WorldView& /*view*/, const online::TickCounts& /*counts*/,
                    Seconds /*now*/) override {}

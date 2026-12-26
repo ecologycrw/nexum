@@ -5,7 +5,7 @@
 // 1 made them; and the commands of the player, written as packets (Mu/Translate/WalkMessage.hpp) and sent by
 // the session. The account and the password come in the options and stay inside the session. With a
 // recorder (Mu/Recording/Recorder.hpp), the server tells it of the entry in the world, of each message of the
-// world before the translation, of each change of epoch and of each tick.
+// world before the translation, of each change of epoch, of each command that left and of each tick.
 
 #include <cstddef>
 #include <optional>
@@ -43,11 +43,14 @@ public:
 
     [[nodiscard]] bool TakesOrders() const noexcept override { return true; }
 
-    // Sends the request to walk on the single outgoing queue of the session (INV-09). The recorder does not
-    // hear of the command yet, so the recording of a session has none (TD-0038).
+    // The player gives the commands of a live session.
+    [[nodiscard]] std::optional<world::WalkCommand> TakeCommand() override { return std::nullopt; }
+
+    // Sends the request to walk on the single outgoing queue of the session (INV-09), and tells the recorder
+    // of the command, never of its bytes, when it left.
     [[nodiscard]] bool Walk(const world::WalkCommand& command, nexum::time::Seconds now) override;
 
-    // Gives the recorder the mark of a tick with events, with its checkpoint when it is due.
+    // Gives the recorder the mark of the tick, with its checkpoint when it is due.
     void TickEnded(const world::WorldView& view, const TickCounts& counts, nexum::time::Seconds now) override;
 
     [[nodiscard]] session::SessionEpoch CurrentEpoch() const noexcept override { return m_session.Epoch(); }

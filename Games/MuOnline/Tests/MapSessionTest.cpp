@@ -113,6 +113,8 @@ public:
 
     [[nodiscard]] bool TakesOrders() const noexcept override { return true; }
 
+    [[nodiscard]] std::optional<mu::world::WalkCommand> TakeCommand() override { return std::nullopt; }
+
     [[nodiscard]] bool Walk(const mu::world::WalkCommand& command, Seconds /*now*/) override {
         steps.emplace_back("walk");
         walks.push_back(command);
@@ -175,7 +177,7 @@ struct ToolOfTest {
     std::unique_ptr<MapApp> app;
     // The first map of the cache, of a few cells unless the test makes a larger one.
     map_test_cache::CacheFile firstMap = GridFile(kFirst, 3, 2, {0, 1, 4, 5, 32, 127});
-    // The client of OpenWithServer, which the program owns.
+    // The client of the session, which the program owns.
     mu::online::OnlineClient* client = nullptr;
     // The time of the frames that the test runs at its own pace (FrameWithATick).
     double now = 100.0;
@@ -219,8 +221,10 @@ struct ToolOfTest {
         if (options.Online()) {
             session = SessionOptionsOf(options);
         }
-        Open(mu::app::MakeOnlineParts(options, std::move(session), std::move(transport), &*recording, log),
-             held);
+        OnlineParts parts =
+            mu::app::MakeOnlineParts(options, std::move(session), std::move(transport), &*recording, log);
+        client = parts.client.get();
+        Open(std::move(parts), held);
     }
 
     // Frames until `done`, all of which leave the program open.
@@ -345,14 +349,23 @@ void EnterWorld(ServerInMemory& server, std::uint16_t map) {
     server.state = ServerState::InWorld;
 }
 
+// An open map as large as the ones of the game.
+[[nodiscard]] map_test_cache::CacheFile OpenField() {
+    return GridFile(kFirst, 256, 256, std::vector<std::uint8_t>(std::size_t{256} * 256));
+}
+
 // The live server of MuClient over a transport in memory, with the recorder of --record.
 struct LiveTool {
     ToolOfTest tool;
     // The tool owns it.
     test_transport::ScriptedTransport* transport = nullptr;
 
-    explicit LiveTool(std::string_view name, std::optional<std::uint32_t> worldSeconds = std::nullopt)
+    explicit LiveTool(std::string_view name, std::optional<std::uint32_t> worldSeconds = std::nullopt,
+                      std::optional<map_test_cache::CacheFile> firstMap = std::nullopt)
         : tool(name) {
+        if (firstMap) {
+            tool.firstMap = *std::move(firstMap);
+        }
         tool.options.worldSeconds = worldSeconds;
         tool.options.connectServer = mu::app::ServerAddress{.host = "127.0.0.1", .port = 44406};
         tool.options.account = std::string(kAccount);
@@ -810,8 +823,8 @@ TEST_CASE("[0008-CA-15] a live session is recorded in the map tool, with the pie
     CHECK(again.Close() == AppStatus::Success);
     const Lines summaries = again.Summaries();
     REQUIRE(summaries.size() == 1);
-    CHECK(summaries.front().find("the replay checked 4 messages, " + std::to_string(recorded.Ticks()) +
-                                 " tick") != std::string::npos);
+    CHECK(summaries.front().find("the replay checked 4 messages, 0 commands, " +
+                                 std::to_string(recorded.Ticks()) + " tick") != std::string::npos);
 }
 
 TEST_CASE("[0008-CA-15] a login that the server refuses leaves the map tool open with the reason, and never "
@@ -903,7 +916,7 @@ struct WalkingTool {
 
     // `held` is the file of the cache whose reading waits for the gate.
     explicit WalkingTool(std::string_view name, std::string_view held = {}) : tool(name) {
-        tool.firstMap = GridFile(kFirst, 256, 256, std::vector<std::uint8_t>(std::size_t{256} * 256));
+        tool.firstMap = OpenField();
         server = &tool.OpenWithServer(held);
         EnterWorld(*server, 0);
         tool.FramesUntil([this] { return tool.client->WalkOfHero() != nullptr; });
@@ -987,6 +1000,56 @@ TEST_CASE(
     // Nothing of it reached the server.
     CHECK(walking.server->steps.size() == steps);
     CHECK(tool.Close() == answer);
+}
+
+TEST_CASE("[0009-CA-12] [0009-CA-13] the character of a replay in the map tool walks the walk that the file "
+          "of the recording has") {
+    constexpr GridCell kEnd{.x = 144, .y = 126};
+    LiveTool live("walk_recorded", std::nullopt, OpenField());
+    ToolOfTest& tool = live.tool;
+    live.WalkToTheWorld();
+    tool.WaitForTheMap(kFirst);
+    REQUIRE(tool.client->OrderWalk(kEnd) == OrderOutcome::Taken);
+    // From here on, a tick for each frame: the order leaves, the server answers it and the walk ends.
+    tool.FrameWithATick();
+    live.transport->Message(session_messages::HeroWalked());
+    for (int tick = 0; tick < 60; ++tick) {
+        tool.FrameWithATick();
+    }
+    CHECK(tool.CellOfWalk() == kEnd);
+    // The last message keeps the time of the test in the recording: closing the window has another clock.
+    live.transport->Message(session_messages::NpcLeftTheView());
+    tool.FrameWithATick();
+    CHECK(tool.Close() == AppStatus::Success);
+    tool.app.reset();
+    CHECK(tool.recording->WriteRecording(0) == 0);
+    const mu::recording::Recording recorded = live.ReadRecording();
+    CHECK(recorded.Commands() == 1);
+    const std::string counts = "5 messages, 1 command, " + std::to_string(recorded.Ticks()) + " ticks and " +
+                               std::to_string(recorded.Checkpoints()) + " checkpoint";
+    CHECK(tool.LogMentions("wrote the recording to " + *tool.options.recordPath + ": " + counts));
+
+    // Without the server, and with a map of a few cells, far from the character.
+    ToolOfTest again("walk_replayed");
+    again.options.replayPath = tool.options.recordPath;
+    again.OpenAsMuClient(nullptr);
+    // The session has nothing from the entry in the world until the order, 100 s after the start.
+    again.now = 95.0;
+    std::vector<GridCell> cells;
+    while (!again.LogHas(kStaysOpen)) {
+        REQUIRE(again.now < 110.0);
+        again.FrameWithATick();
+        if (again.client->WalkOfHero() != nullptr && (cells.empty() || cells.back() != again.CellOfWalk())) {
+            cells.push_back(again.CellOfWalk());
+        }
+    }
+    CHECK(cells ==
+          std::vector<GridCell>{{.x = 145, .y = 123}, {.x = 144, .y = 124}, {.x = 144, .y = 125}, kEnd});
+    CHECK(again.client->OrderWalk({.x = 1, .y = 1}) == OrderOutcome::NotInWorld);
+    CHECK(again.LogHas("the replay reached the end of the recording, where the client ended it: every tick "
+                       "and checkpoint matched"));
+    CHECK(again.Close() == AppStatus::Success);
+    CHECK(again.LogMentions("the replay checked " + counts));
 }
 
 TEST_CASE("[0009-CA-12] closing the map tool with an order that did not leave yet sends nothing") {

@@ -129,6 +129,7 @@ public:
     void TakeEvents(nexum::time::Seconds /*now*/, mu::world::EventQueue& /*events*/) override {}
     void AdvanceClock(nexum::time::Seconds /*now*/) override {}
     [[nodiscard]] bool TakesOrders() const noexcept override { return false; }
+    [[nodiscard]] std::optional<mu::world::WalkCommand> TakeCommand() override { return std::nullopt; }
     [[nodiscard]] bool Walk(const mu::world::WalkCommand& /*command*/,
                             nexum::time::Seconds /*now*/) override {
         return false;

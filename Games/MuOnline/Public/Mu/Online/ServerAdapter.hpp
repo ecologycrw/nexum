@@ -2,13 +2,14 @@
 
 // The single contract between the online client and the server it plays with (ADR 0035): the OpenMU 106.3
 // live (LiveServer) or, from slice 2 on, the replay of a recording. The client takes the events of the world
-// from it, runs its wall clocks, gives it the commands of the player and tells it after each tick how the
-// view of the world ended up, without knowing where the events come from or where the commands go. The
-// contract knows nothing of bytes, connections or files, and never sees the account or the password: they go
-// only to the live implementation, when it is born.
+// from it, runs its wall clocks, gives it the commands of the player, or takes from it the ones of a recorded
+// session, and tells it after each tick how the view of the world ended up, without knowing where the events
+// come from or where the commands go. The contract knows nothing of bytes, connections or files, and never
+// sees the account or the password: they go only to the live implementation, when it is born.
 
 #include <cstddef>
 #include <cstdint>
+#include <optional>
 #include <string>
 #include <string_view>
 
@@ -40,7 +41,7 @@ struct ServerStatus {
 struct TickCounts {
     // The events it took out of the queue, applied or dropped for their epoch.
     std::size_t events = 0;
-    // The commands that left.
+    // The commands that left, or that a recorded session repeated.
     std::size_t commands = 0;
 
     friend bool operator==(const TickCounts&, const TickCounts&) = default;
@@ -64,6 +65,10 @@ public:
     // Whether the player orders the hero through this server. A replay takes no order: what the hero does in
     // it is what the player ordered in the recorded session.
     [[nodiscard]] virtual bool TakesOrders() const noexcept = 0;
+
+    // In a tick, after its events, and again until there is none: the next command that left in this tick of
+    // a recorded session, which the hero repeats. Only a replay has any.
+    [[nodiscard]] virtual std::optional<world::WalkCommand> TakeCommand() = 0;
 
     // In a tick, after its events: the player orders the hero to walk. False when the command did not leave:
     // outside the world, when the server ended with an error, which the status then has, and in a server that

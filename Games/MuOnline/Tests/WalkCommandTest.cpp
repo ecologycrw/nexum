@@ -6,6 +6,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -149,6 +150,33 @@ TEST_CASE("[0009-CA-13] a command made of its start and its directions is the on
         const auto walk = WalkCommand::Along({.x = 1, .y = 254}, Directions{direction, opposite});
         REQUIRE_MESSAGE(walk.has_value(), (walk ? "" : walk.error().message));
         CHECK(DirectionsOf(*walk) == Directions{direction, opposite});
+    }
+}
+
+TEST_CASE("[0009-CA-12] a command gives back the cells of its walk") {
+    const std::vector<Cells> walks{
+        {{.x = 145, .y = 123}, {.x = 144, .y = 124}, {.x = 144, .y = 125}, {.x = 144, .y = 126}},
+        // The eight directions, and the corners of the cells.
+        {{.x = 1, .y = 1},
+         {.x = 0, .y = 0},
+         {.x = 1, .y = 0},
+         {.x = 2, .y = 1},
+         {.x = 2, .y = 2},
+         {.x = 1, .y = 3},
+         {.x = 0, .y = 3},
+         {.x = 0, .y = 2},
+         {.x = 1, .y = 1}},
+        {{.x = 254, .y = 254}, {.x = 255, .y = 255}},
+        Straight(15),
+    };
+    for (const Cells& walk : walks) {
+        CAPTURE(walk.size());
+        // The room keeps what an earlier walk left in it.
+        std::array<GridCell, WalkCommand::kMostCells> room{};
+        room.fill({.x = -7, .y = -7});
+        const auto cells = SureCommand(walk).CellsIn(room);
+        CHECK(Cells(cells.begin(), cells.end()) == walk);
+        CHECK(cells.data() == room.data());
     }
 }
 

@@ -114,6 +114,32 @@ TEST_CASE("[0009-CA-10] everything that happens to a request asks for no memory"
     CHECK(walk.Counts() == RequestCounts{.asked = 7, .confirmed = 1, .shortened = 1, .unanswered = 4});
 }
 
+TEST_CASE("[0009-CA-12] a repeated request asks for no memory, wherever they are") {
+    const std::vector<GridCell> longest = Straight(kStart, kEast, kLimits.mostRequestCells);
+    const std::vector<GridCell> ahead = Straight({.x = 14, .y = 20}, kNorth, kLimits.mostRequestCells);
+    PredictedWalk walk(kStart, kLengths, kLimits);
+    std::vector<AskOutcome> repeated(kLimits.mostWaiting + 2);
+    GridCell skipped;
+    AllocationTally tally;
+    {
+        const AllocationCounter counter;
+        repeated[0] = walk.Repeat(longest);
+        Run(walk, 3);
+        repeated[1] = walk.Repeat(ahead);
+        skipped = walk.Walk().Cell();
+        // Past the room of the ones that wait, each time from the start.
+        for (std::size_t request = 2; request < repeated.size(); ++request) {
+            repeated[request] = walk.Repeat(longest);
+            Run(walk, 3);
+        }
+        tally = counter.Tally();
+    }
+    CHECK_MESSAGE(tally.requests == 0, tally.bytes, " bytes asked");
+    CHECK(repeated == std::vector(repeated.size(), AskOutcome::Asked));
+    CHECK(skipped == ahead.front());
+    CHECK(walk.Counts() == RequestCounts{.asked = 6, .unanswered = 4});
+}
+
 // The control case: the counter sees what the prediction asks for when it is created.
 TEST_CASE("[0009-CA-10] the memory of the prediction is asked for when it is created") {
     AllocationTally tally;

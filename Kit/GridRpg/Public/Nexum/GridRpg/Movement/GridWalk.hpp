@@ -62,7 +62,7 @@ enum class FollowOutcome : std::uint8_t {
 };
 
 // The walk of one person. The cell changes at the start of a step, and the position slides to it until the
-// end of the step. Only Advance and Place change them: a path and a stop only say what comes next.
+// end of the step. Only Advance, Place and SkipTo change them: a path and a stop only say what comes next.
 //
 // What a tick walks beyond the end of a step goes to the next one, also when the next one belongs to another
 // path, as long as the path arrives before the next Advance. A whole tick standing uses it up. So a path
@@ -78,6 +78,12 @@ public:
     // Puts them on `cell` at once, standing, without their path, their direction or anything already walked.
     // The position of the tick before is there too, so the drawing does not slide.
     void Place(GridCell cell) noexcept;
+
+    // Has them on `cell` at once, because the next path is known to start there. When the path they walk
+    // passes by the cell, they are at the start of the step that goes to it, so whoever was only a little
+    // late does not jump over the step. Otherwise it is Place. Whoever is already on the cell stays as they
+    // are.
+    void SkipTo(GridCell cell) noexcept;
 
     // Changes the path they walk. It starts from Cell(), each cell is a neighbor of the one before, and it is
     // copied. A step that already began goes to its end in its own time, and the new path comes after it. A

@@ -533,6 +533,96 @@ TEST_CASE("[0009-CA-10] with as many requests as may wait, another one waits for
     CheckTicks(walk, {"10,21>9,21 5/7", "9,21>9,22 1/7"});
 }
 
+TEST_CASE("[0009-CA-12] a request repeated from their own cell is the same as one asked") {
+    PredictedWalk asked = StandingOnStart();
+    PredictedWalk repeated = StandingOnStart();
+    // In each tick: a path, a new one in the middle of a step, the answer to the first and an earlier end of
+    // the second.
+    for (int tick = 1; tick <= 30; ++tick) {
+        CAPTURE(tick);
+        if (tick == 1 || tick == 5) {
+            const std::vector<GridCell> cells =
+                PathFrom(asked.Walk().Cell(), std::vector<GridStep>(8, tick == 1 ? kNorth : kEast));
+            CHECK(asked.Ask(cells) == AskOutcome::Asked);
+            CHECK(repeated.Repeat(cells) == AskOutcome::Asked);
+        }
+        if (tick == 7 || tick == 9) {
+            const GridCell from = tick == 7 ? kStart : GridCell{.x = 10, .y = 22};
+            const GridCell to = tick == 7 ? kEnd : GridCell{.x = 13, .y = 22};
+            CHECK(asked.Answer({.from = from, .to = to}) == repeated.Answer({.from = from, .to = to}));
+        }
+        CHECK(asked.Advance(kTick) == repeated.Advance(kTick));
+        CHECK(TextOf(asked.Walk().Position()) == TextOf(repeated.Walk().Position()));
+    }
+    CHECK(TextOf(repeated.Walk().Position()) == "13,22");
+    CHECK(repeated.Counts() == RequestCounts{.asked = 2, .confirmed = 1, .shortened = 1});
+    CHECK(asked.Counts() == repeated.Counts());
+}
+
+TEST_CASE("[0009-CA-12] a repeated request finds them a tick late or past it, and they are on its first cell "
+          "at once") {
+    PredictedWalk walk = StandingOnStart();
+    AskSteps(walk, EightSteps());
+    GridCell first;
+    SUBCASE("late, at the end of the step before") {
+        REQUIRE(PlaceAfter(walk, 2) == "10,20>10,21 6/7");
+        first = {.x = 10, .y = 22};
+        REQUIRE(walk.Repeat(PathFrom(first, {kEast, kEast})) == AskOutcome::Asked);
+        CheckTicks(walk, {"10,21>10,22 3/7", "10,21>10,22 6/7", "10,22>11,22 2/7"});
+    }
+    SUBCASE("past it, at the start of the step after") {
+        REQUIRE(PlaceAfter(walk, 3) == "10,21>10,22 2/7");
+        first = {.x = 10, .y = 21};
+        REQUIRE(walk.Repeat(PathFrom(first, {kEast, kEast})) == AskOutcome::Asked);
+        CheckTicks(walk, {"10,21>11,21 3/7", "10,21>11,21 6/7", "11,21>12,21 2/7"});
+    }
+    // The request before it still gets its answer, which changes nothing, and it gets its own.
+    CHECK(walk.Answer({.from = kStart, .to = kEnd}) == AnswerOutcome::Confirmed);
+    const GridCell to{.x = first.x + 1, .y = first.y};
+    CHECK(walk.Answer({.from = first, .to = to}) == AnswerOutcome::Shortened);
+    while (!walk.IsSettled()) {
+        REQUIRE(walk.Advance(kTick) == TickOutcome::Walked);
+    }
+    CHECK(walk.Walk().Cell() == to);
+    CHECK(walk.Counts() == RequestCounts{.asked = 2, .confirmed = 1, .shortened = 1});
+}
+
+TEST_CASE("[0009-CA-12] a repeated request does not wait for room: the ones that wait have no answer") {
+    PredictedWalk walk = StandingOnStart();
+    AskSteps(walk, {kNorth, kNorth});
+    AskSteps(walk, {kEast});
+    // With room for one more, the two still wait.
+    REQUIRE(walk.Repeat(PathFrom(kStart, {kWest, kWest})) == AskOutcome::Asked);
+    CHECK(walk.Counts() == RequestCounts{.asked = 3});
+    CHECK_FALSE(walk.MayAsk());
+    REQUIRE(walk.Repeat(PathFrom(kStart, {kSouth})) == AskOutcome::Asked);
+    CHECK(walk.Counts() == RequestCounts{.asked = 4, .unanswered = 3});
+    CHECK(walk.Answer({.from = kStart, .to = {.x = 11, .y = 20}}) == AnswerOutcome::Unasked);
+    CheckTicks(walk, {"10,20>10,19 3/7", "10,20>10,19 6/7", "10,19"});
+    CHECK(walk.Answer({.from = kStart, .to = {.x = 10, .y = 19}}) == AnswerOutcome::Confirmed);
+    CHECK(walk.IsSettled());
+}
+
+TEST_CASE("[0009-CA-12] a path of the wrong size is not repeated, and changes nothing") {
+    PredictedWalk walk = StandingOnStart();
+    AskSteps(walk, {kNorth, kNorth});
+    AskSteps(walk, {kNorth, kNorth});
+    AskSteps(walk, {kNorth, kNorth});
+    REQUIRE(PlaceAfter(walk, 1) == "10,20>10,21 3/7");
+    constexpr GridCell kElsewhere{.x = 40, .y = 5};
+    CHECK(walk.Repeat({}) == AskOutcome::PathRefused);
+    CHECK(walk.Repeat(std::vector{kElsewhere}) == AskOutcome::PathRefused);
+    CHECK(walk.Repeat(PathFrom(kElsewhere, std::vector<GridStep>(kLimits.mostRequestCells, kEast))) ==
+          AskOutcome::TooLong);
+    CHECK(walk.Counts() == RequestCounts{.asked = 3});
+    CheckTicks(walk, {"10,20>10,21 6/7", "10,21>10,22 2/7"});
+    // The longest one is.
+    CHECK(walk.Repeat(PathFrom(kElsewhere, std::vector<GridStep>(kLimits.mostRequestCells - 1, kEast))) ==
+          AskOutcome::Asked);
+    CheckTicks(walk, {});
+    CHECK(walk.Walk().Cell() == kElsewhere);
+}
+
 TEST_CASE("[0009-CA-10] when nobody will answer any more, they stand at the end of the step") {
     constexpr std::uint32_t kPatience = 8;
     PredictedWalk walk = StandingOnStart(kPatience);

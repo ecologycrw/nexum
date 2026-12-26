@@ -27,7 +27,7 @@ std::span<const GridCell> HeroWalk::NextRequest(WalkGround* ground) noexcept {
     if (!m_target || !mayGo || (CellsToAsk().empty() && !FindPath(ground))) {
         return {};
     }
-    const std::size_t cellCount = std::min(m_path.size() - m_nextStart, kPredictionLimits.mostRequestCells);
+    const std::size_t cellCount = std::min(m_path.size() - m_nextStart, kMostRequestSteps + 1);
     const std::span<const GridCell> request = std::span(m_path).subspan(m_nextStart, cellCount);
     if (m_prediction.Ask(request) != AskOutcome::Asked) {
         EndOrder();
@@ -36,6 +36,12 @@ std::span<const GridCell> HeroWalk::NextRequest(WalkGround* ground) noexcept {
     m_hasAsked = true;
     m_nextStart += cellCount - 1;
     return request;
+}
+
+void HeroWalk::Repeat(std::span<const GridCell> request) noexcept {
+    EndOrder();
+    // Nothing refuses it: the room is the one of the longest command, and the cells are of a walk.
+    static_cast<void>(m_prediction.Repeat(request));
 }
 
 void HeroWalk::Obey(const ServerWalk& walk, WalkGround* ground) noexcept {

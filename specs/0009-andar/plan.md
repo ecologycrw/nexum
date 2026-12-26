@@ -51,12 +51,12 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`. Na retrospe
 | `nexum_gridrpg_allocation_tests` (novo) | a busca, os passos e a previsão (T10) sem pedir memória |
 | `other_game`, `other_game_tests` (trava) | a mesma busca com outros custos e outra regra |
 | `MuOnline` | `Mu/World` (o comando de andar e o número da direção de um passo); a área nova `Mu/Rules`; `Mu/Translate` (o pacote de andar); `Mu/Session` (o envio de uma mensagem do jogo, só no mundo, desde a T12); `Mu/Online` (o contrato, o servidor ao vivo, o replay e o tick); `Mu/Recording` (a versão 2 e a trava da impressão); `Mu/Foundation` (o resumo dos tempos); e, só no build de desenvolvimento, `Mu/MapTool` |
-| `MuClient` | a opção `--walk`, a grade do mapa do personagem entregue ao cliente online, os ticks depois do fim da sessão, para o personagem acabar o passo começado (T13), o código de saída da P-0063 e, para o teste dele, o quadro da tela da fundação com a hora dada (T06), o resumo do andar no log e o pedido do resumo dos tempos no fim de cada janela (T05) |
+| `MuClient` | a opção `--walk`, a grade do mapa do personagem entregue ao cliente online, os ticks depois do fim da sessão, para o personagem acabar o passo começado (T13), o código de saída da P-0063 e, para o teste dele, o quadro da tela da fundação com a hora dada (T06), o resumo do andar no log, o pedido do resumo dos tempos no fim de cada janela (T05), e os comandos da gravação no fim da sessão e na linha do `--record` (T15) |
 | `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova; o primeiro compila também as fontes da tela da fundação e da janela do visualizador, que são do `MuClient`, para fechá-las de cada jeito (T05) |
 | `muonline_real_cache_tests` | a caminhada de 39 células da central sobre a grade de Lorencia do cache do dono, pulada sem ele |
 | `muonline_recording` | o alvo lê a versão 2, com sementes novas e as antigas refeitas; uma da versão 1 fica, como recusa |
 | `tests/visual` | a cena `visual_proof_0009_map_tool`, no lugar da `visual_proof_0008_map_tool`; e a etiqueta `visual-proof` em todas as cenas, para o `one --label` (P-0072, desde a T01) |
-| `tests/integration/openmu` | o teste `openmu_muclient_walks` e o roteiro que lê o log do servidor, com os testes dele |
+| `tests/integration/openmu` | o teste `openmu_muclient_walks` e o roteiro que lê o log do servidor, com os testes dele; e a contagem dos comandos nas linhas que o `RecordAndReplay.cmake` compara (T15) |
 
 A visão do mundo (`WorldView`) não ganha campo nenhum: ela continua sendo o que o servidor disse. O que o cliente encena, como a célula de agora e o caminho, fica à parte. Por isso, a impressão do estado continua na versão 1. A P-0022 entra mesmo assim, como você decidiu, para o M4 já nascer com ela.
 
@@ -80,6 +80,7 @@ Tudo aqui é neutro: os custos, os limites, a ordem das vizinhas e as regras che
 - **`Movement/PathFinder.hpp`:** a busca. Recebe a grade, a ocupação, a regra de andar, se as células ocupadas bloqueiam, a origem, o alvo, quantas células pode examinar e se aceita parar na mais próxima. Devolve as células do caminho, num espaço reservado. A memória é pedida uma vez, quando a grade chega. Os números que não mudam de um pedido para outro entram nessa hora, e a primeira coluna e a primeira linha de onde um caminho pode sair estão entre eles (T08). Sem caminho, ela diz o motivo.
 - **`Movement/GridWalk.hpp`:** quem anda por uma lista de células. A cada tick, avança o que o jogo mandar. Dá a célula, a posição entre as duas células, com a do tick anterior para o desenho interpolar, e a direção do passo. O que ele faz em cada caso de borda (um caminho trocado no meio de um passo, uma parada, uma recusa, um avanço maior que um passo) está na [página do módulo](../../docs/modules/kit-movement.md#os-passos-no-tempo) (T09).
 - **`Movement/PredictedWalk.hpp`:** a previsão, com os trechos pedidos que ainda esperam resposta. Não sabe o que é um pacote. A busca do andar sem um pedido que combine é de quem chama, que tem a grade: a previsão só recebe as células. O que ela faz em cada caso de borda (dois pedidos que combinam com a mesma resposta, um pedido que o servidor pulou, uma resposta atrasada) está na [página do módulo](../../docs/modules/kit-movement.md#a-previsão) (T10).
+- **Um pedido repetido** (T15): o `GridWalk::SkipTo` e o `PredictedWalk::Repeat`, para o replay. Os ticks sem nada não são gravados, então o replay pode chegar a um comando com um tick a mais ou a menos, e o personagem, uma célula antes ou depois. Ele retoma da célula do comando, sem perder os pedidos que ainda esperam resposta.
 
 **A célula muda no começo do passo,** e a posição desliza até ela. É como o servidor faz: ele põe o personagem na célula nova e só depois espera o tempo do passo. Assim, a origem de um pedido no meio do caminho é a célula em que o servidor também está, ou a vizinha.
 
@@ -128,8 +129,8 @@ Os 10 segundos são os mesmos das outras esperas da sessão ([TD-0027](../../doc
 **O contrato do servidor** (`ServerAdapter`) ganha quatro coisas:
 
 - `Walk(comando, agora)`: o jogo manda andar. O comando tem a célula de origem e até 15 direções, num tamanho fixo. Ele só nasce das células de um caminho, e o que um pedido não consegue levar é recusado ali, com o motivo (T12). O servidor ao vivo monta o pacote, envia pela fila única da sessão e avisa o gravador. A resposta diz se ele saiu, porque o aviso do fim do tick só conta os que saíram (T12);
-- os comandos que vêm da gravação, que o replay entrega no tick em que saíram. Com um servidor assim, o clique não manda nada;
-- o aviso do fim do tick passa a dizer também quantos comandos saíram nele. Ele toma o lugar do aviso de hoje, que só conta os eventos e vem antes dos comandos. O tick do cliente online tem partes separadas, e o fim da sessão usa só os eventos e o aviso (T12);
+- os comandos que vêm da gravação, que o replay entrega no tick em que saíram (`TakeCommand`, T15). Com um servidor assim, o clique não manda nada;
+- o aviso do fim do tick passa a dizer também quantos comandos saíram nele. Ele toma o lugar do aviso de hoje, que só conta os eventos e vem antes dos comandos. O tick do cliente online tem partes separadas, e o fim da sessão usa só os eventos e o aviso (T12) e, num replay, os comandos da gravação: sem eles, fechar entre os eventos e o tick deles pareceria uma diferença (T15);
 - uma pergunta, se o servidor aceita ordens do jogador. No replay, não, e o cliente recusa o clique antes de o personagem dar um passo (T13).
 
 **A ordem do tick,** a da [ARCHITECTURE](../../docs/ARCHITECTURE.md#o-quadro): os eventos, um a um, na visão do mundo e nos andares; os comandos; os passos; a ocupação; e o aviso ao servidor, se houve algo.
@@ -148,6 +149,8 @@ Vale tudo da [versão 1](../0002-gravacao-e-replay/plan.md#o-formato-mucap), com
 
 - **A ordem:** as mensagens e as mudanças de época, os comandos, o tick que os levou e, se for a hora, o ponto de controle. Um tick sem eventos e com um comando também é gravado.
 - **As recusas novas:** a versão 1; um tipo de comando desconhecido; uma quantidade de passos fora de 1 a 15, ou que não bate com o tamanho; uma direção maior que 7; um passo que sai das células de 0 a 255; um comando antes da entrada no mundo; um tick com outra contagem de comandos; e um comando sem o tick dele.
+- **O maior comando:** o jogo pede até 13 passos, mas o formato leva 15, e o replay encena os 15 (T15).
+- **As linhas do log** da gravação e do replay passam a contar também os comandos, entre as mensagens e os ticks (T15).
 - **O replay** confere, em cada tick, os eventos e os comandos, e a visão do mundo nos pontos de controle, como hoje. A célula encenada não é conferida: ela depende da grade do mapa, que o computador da CI não tem.
 - **O espaço que enche** entre um comando e a marca do tick dele tira os comandos desse tick da gravação, que continua válida (T14).
 - **A conta e a senha** continuam fora do arquivo: o comando é um valor neutro, e o gravador nunca vê o que a sessão envia.
@@ -178,7 +181,7 @@ Vale tudo da [versão 1](../0002-gravacao-e-replay/plan.md#o-formato-mucap), com
 | Segurar o botão para seguir o ponteiro, a curva suave entre as células, parar no meio e virar sem andar não existem | são do andar em 3D, com a câmera e as animações | M4 |
 | A morte e o renascer não são traduzidos: o personagem que morre só volta a andar entrando de novo ([TD-0082](../../docs/TECH_DEBT.md), T13) | chegam com o combate | M5 |
 
-**Saem do TECH_DEBT:** o TD-0026 (a hora dos 8 alvos), o TD-0038 (os comandos e o `.mucap` 2) e o TD-0074 (o andar passo a passo). **Mudam de destino,** com o seu "sim": o TD-0072, do M2 para o M7, e o TD-0009, do M2 para o M3.
+**Saem do TECH_DEBT:** o TD-0026 (a hora dos 8 alvos), o TD-0038 (os comandos e o `.mucap` 2, na T15) e o TD-0074 (o andar passo a passo). **Mudam de destino,** com o seu "sim": o TD-0072, do M2 para o M7, e o TD-0009, do M2 para o M3.
 
 ## Decisões e dependências
 
@@ -356,8 +359,8 @@ Perguntas abertas para a central: nenhuma
 | CA-09 | `nexum_gridrpg_tests` (a conta), `nexum_gridrpg_allocation_tests` (sem pedir memória, desde a T09) e `muonline_tests` (com os números do MU) | a célula e a posição em cada tick, e a memória contada |
 | CA-10 | `nexum_gridrpg_tests` (cada linha da tabela), `nexum_gridrpg_allocation_tests` (sem pedir memória, desde a T10) e `muonline_tests` (com as mensagens do servidor em memória) | a célula em cada tick, a memória contada e os pedidos enviados |
 | CA-11 | `muonline_tests` (os vetores e as propriedades de cada pedido, com a sabotagem) | os bytes que chegam ao transporte |
-| CA-12 | `muonline_tests` (ao vivo, no replay e com um servidor de teste) | os bytes enviados, a gravação e a célula encenada |
-| CA-13 | `muonline_tests` (os bytes fixos, as recusas e a sabotagem), as sementes do `muonline_recording`, o `muclient_replays_the_reference_recording` e o `muclient_refuses_a_recording_of_the_previous_version` (T14) | o arquivo gravado, o motivo devolvido e o log |
+| CA-12 | `muonline_tests` (ao vivo, no replay e com um servidor de teste), `nexum_gridrpg_tests` (o pedido repetido de outra célula, T15) e `nexum_gridrpg_allocation_tests` (sem pedir memória, T15) | os bytes enviados, a gravação, a célula encenada em cada tick e a memória contada |
+| CA-13 | `muonline_tests` (os bytes fixos, as recusas e a sabotagem), as sementes do `muonline_recording`, o `muclient_replays_the_reference_recording`, o `muclient_refuses_a_recording_of_the_previous_version` (T14) e o `muclient_replays_the_walks_of_a_recording` (T15) | o arquivo gravado, o motivo devolvido e o log |
 | CA-14 | `muonline_tests` (cliques de mentira no painel) | o que o painel desenhou e os bytes enviados |
 | CA-15 | `muonline_tests` (eventos escritos no teste, tick a tick) | o lugar das marcas e o texto dos painéis |
 | CA-16 | `muonline_tests` (as opções, cada recusa e a volta) | a mensagem, o log e os pedidos enviados |

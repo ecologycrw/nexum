@@ -116,7 +116,8 @@ int RecordingTools::WriteRecording(int exitCode) {
         return kFailure;
     }
     std::string line = "wrote the recording to " + m_recordPath + ": " +
-                       Count(m_recorder->Messages(), "message") + ", " + Count(m_recorder->Ticks(), "tick") +
+                       Count(m_recorder->Messages(), "message") + ", " +
+                       Count(m_recorder->Commands(), "command") + ", " + Count(m_recorder->Ticks(), "tick") +
                        " and " + Count(m_recorder->Checkpoints(), "checkpoint");
     if (m_recorder->Full()) {
         line +=

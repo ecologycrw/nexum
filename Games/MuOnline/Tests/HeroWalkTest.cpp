@@ -408,6 +408,77 @@ TEST_CASE("[0009-CA-10] the next request waits for the end of the last one and f
     }
 }
 
+TEST_CASE("[0009-CA-12] a hero that repeats the requests of another one walks the same, without the map") {
+    WalkGround field = MakeGround({{.left = 98, .right = 103, .top = 104, .bottom = 104}});
+    HeroWalk ordered(kStart);
+    HeroWalk repeating(kStart);
+    std::vector<Request> requests;
+    // The order goes around the wall; a new one replaces it in the middle of a step, and the last one ends
+    // earlier than it asked.
+    ordered.GoTo(kFarTarget);
+    for (int tick = 1; tick <= 400; ++tick) {
+        CAPTURE(tick);
+        if (tick == 60) {
+            ordered.GoTo({.x = 108, .y = 108});
+        }
+        if (tick == 200) {
+            ordered.GoTo({.x = 108, .y = 120});
+        }
+        // The answer to the only request that waits, if there is one, every 7 ticks.
+        const RequestCounts& counts = ordered.Counts();
+        if (tick % 7 == 0 && counts.asked == counts.confirmed + counts.shortened + 1) {
+            const Request& last = requests.back();
+            const bool isShort = tick > 200;
+            const ServerWalk answer{.from = last.front(), .to = isShort ? last.at(2) : last.back()};
+            ordered.Obey(answer, &field);
+            repeating.Obey(answer, nullptr);
+        }
+        const Request request = NextRequest(ordered, field);
+        if (!request.empty()) {
+            repeating.Repeat(request);
+            requests.push_back(request);
+        }
+        REQUIRE(ordered.Advance() == repeating.Advance());
+        REQUIRE(ordered.Walk().Position() == repeating.Walk().Position());
+        REQUIRE(ordered.Walk().Direction() == repeating.Walk().Direction());
+        REQUIRE(ordered.Counts() == repeating.Counts());
+        CHECK_FALSE(repeating.Target().has_value());
+        CHECK(repeating.CellsToAsk().empty());
+    }
+    CHECK(requests.size() >= 3);
+    CHECK(repeating.Counts().shortened == 1);
+    CHECK(Stands(repeating));
+}
+
+TEST_CASE("[0009-CA-12] a hero repeats the longest walk that a command can carry") {
+    Request longest;
+    for (std::int32_t step = 0; step <= 15; ++step) {
+        longest.push_back({.x = 100, .y = 100 + step});
+    }
+    HeroWalk hero(kStart);
+    hero.Repeat(longest);
+    CHECK(hero.Walk().CellsAhead().size() == 15);
+    // 15 × 333.3 ms are 125 ticks.
+    WalkFor(hero, 124);
+    CHECK_FALSE(Stands(hero));
+    WalkFor(hero, 1);
+    CHECK(Stands(hero));
+    CHECK(hero.Walk().Cell() == longest.back());
+    CHECK(hero.Counts() == RequestCounts{.asked = 1});
+}
+
+TEST_CASE("[0009-CA-12] a repeated request ends the order of the player") {
+    WalkGround field = MakeGround();
+    HeroWalk hero = OrderedFar(field);
+    WalkFor(hero, 10);
+    hero.Repeat(Request{{.x = 100, .y = 102}, {.x = 101, .y = 102}});
+    CHECK_FALSE(hero.Target().has_value());
+    CHECK(hero.CellsToAsk().empty());
+    WalkFor(hero, 60);
+    CHECK(NextRequest(hero, field).empty());
+    CHECK(hero.Walk().Cell() == GridCell{.x = 101, .y = 102});
+}
+
 TEST_CASE("[0009-CA-11] a new order goes at once, from the cell where the hero is") {
     WalkGround field = MakeGround();
     HeroWalk hero = OrderedFar(field);

@@ -2,9 +2,9 @@
 // slice 2 and CA-13 of slice 9): any bytes give a recording or the reason of the refusal, never a crash. In a
 // valid recording, each command is a walk that the game can give, and comes with its tick. The recording is
 // then replayed whole by the online client, with a clock that jumps past the end of the recording at once.
-// The replay hands over at most one group with events in each frame, so it ends, with the end or a
-// difference, in at most as many frames as the recording has records, plus 2; a replay that reached the end
-// checked every message, tick and checkpoint of the recording; and a failed one says why.
+// The replay hands over at most one group with events or commands in each frame, so it ends, with the end or
+// a difference, in at most as many frames as the recording has records, plus 2; a replay that reached the end
+// checked every message, command, tick and checkpoint of the recording; and a failed one says why.
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
@@ -119,9 +119,9 @@ void Replay(const recording::Recording& recorded, Sink& sink) {
 
     const auto status = server.Status();
     if (status.state == ServerState::Ended &&
-        (server.Messages() != recorded.Messages() || server.Ticks() != recorded.Ticks() ||
-         server.Checkpoints() != recorded.Checkpoints())) {
-        Fail("the replay reached the end without checking every message, tick and checkpoint");
+        (server.Messages() != recorded.Messages() || server.Commands() != recorded.Commands() ||
+         server.Ticks() != recorded.Ticks() || server.Checkpoints() != recorded.Checkpoints())) {
+        Fail("the replay reached the end without checking every message, command, tick and checkpoint");
     }
     if (status.state == ServerState::Failed && status.reason.empty()) {
         Fail("the replay failed without saying why");

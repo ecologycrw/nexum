@@ -4,6 +4,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <limits>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <variant>
@@ -78,7 +79,7 @@ void AppendState(LogLine& line, std::uint64_t digest, std::uint64_t objects, std
 } // namespace
 
 ReplayServer::ReplayServer(const recording::Recording& recording, nexum::debug::Logger& log)
-    : m_recording(&recording), m_log(&log), m_cursor(recording.Records()) {}
+    : m_recording(&recording), m_log(&log), m_cursor(recording.Records()), m_nextCommand(m_cursor) {}
 
 void ReplayServer::Start(Seconds now) {
     m_started = true;
@@ -86,6 +87,7 @@ void ReplayServer::Start(Seconds now) {
     LogLine line;
     line.Append("replaying ");
     AppendCount(line, m_recording->Messages(), "message").Append(", ");
+    AppendCount(line, m_recording->Commands(), "command").Append(", ");
     AppendCount(line, m_recording->Ticks(), "tick").Append(" and ");
     AppendCount(line, m_recording->Checkpoints(), "checkpoint");
     line.Append(", recorded by the Nexum ").Append(m_recording->Header().nexumVersion);
@@ -98,7 +100,8 @@ void ReplayServer::TakeEvents(Seconds now, world::EventQueue& events) {
         return;
     }
     const Microseconds elapsed = ElapsedAt(now);
-    // A group whose messages give no events is checked at once, so the next one may come in the same frame.
+    // A group that gives nothing to the client is checked at once, so the next one may come in the same
+    // frame.
     while ((m_phase == Phase::Connecting || m_phase == Phase::InWorld) && !m_waiting) {
         if (!m_due) {
             m_due = DueTimeOfNextGroup();
@@ -140,10 +143,15 @@ Microseconds ReplayServer::DueTimeOfNextGroup() const noexcept {
 
 void ReplayServer::HandOverGroup(world::EventQueue& events) {
     m_handedOver = 0;
+    m_nextCommand = m_cursor;
     while (!m_cursor.AtEnd()) {
         const Record record = m_cursor.Next();
         if (std::visit([this, &events](const auto& any) { return Play(any, events); }, record)) {
             return;
+        }
+        // The commands of a tick are the last records before its mark.
+        if (!std::holds_alternative<WalkOrdered>(record)) {
+            m_nextCommand = m_cursor;
         }
     }
     // Only a recording without its end, which the reading refuses, gets here.
@@ -175,12 +183,12 @@ bool ReplayServer::Play(const EpochChanged& change, world::EventQueue& /*events*
 }
 
 bool ReplayServer::Play(const TickMark& mark, world::EventQueue& /*events*/) {
-    if (m_handedOver > 0) {
+    if (m_handedOver > 0 || mark.commands > 0) {
         m_waiting = mark;
         return true;
     }
-    // No tick of the client will take an event, so none reaches the server: the tick is checked now.
-    if (!CheckTick(mark, 0)) {
+    // No tick of the client will take anything, so none reaches the server: the tick is checked now.
+    if (!CheckTick(mark, TickCounts{})) {
         return true;
     }
     if (const auto checkpoint = TakeCheckpoint()) {
@@ -195,7 +203,7 @@ bool ReplayServer::Play(const TickMark& mark, world::EventQueue& /*events*/) {
     return true;
 }
 
-// The client does not hear of the command yet (TD-0038).
+// The client takes it in the tick of the group (TakeCommand).
 bool ReplayServer::Play(const WalkOrdered& /*command*/, world::EventQueue& /*events*/) {
     return false;
 }
@@ -214,6 +222,20 @@ bool ReplayServer::Play(const RecordingEnd& end, world::EventQueue& /*events*/) 
     return true;
 }
 
+std::optional<world::WalkCommand> ReplayServer::TakeCommand() {
+    if (!m_waiting) {
+        return std::nullopt;
+    }
+    auto ahead = m_nextCommand;
+    const Record record = ahead.Next();
+    const auto* const ordered = std::get_if<WalkOrdered>(&record);
+    if (ordered == nullptr) {
+        return std::nullopt;
+    }
+    m_nextCommand = ahead;
+    return ordered->walk;
+}
+
 bool ReplayServer::Walk(const world::WalkCommand& /*command*/, Seconds /*now*/) {
     return false;
 }
@@ -224,7 +246,7 @@ void ReplayServer::TickEnded(const world::WorldView& view, const TickCounts& cou
     }
     const TickMark mark = *m_waiting;
     m_waiting.reset();
-    if (!CheckTick(mark, counts.events)) {
+    if (!CheckTick(mark, counts)) {
         return;
     }
     if (const auto checkpoint = TakeCheckpoint()) {
@@ -232,16 +254,25 @@ void ReplayServer::TickEnded(const world::WorldView& view, const TickCounts& cou
     }
 }
 
-bool ReplayServer::CheckTick(const TickMark& mark, std::size_t count) {
-    if (count == mark.events) {
+bool ReplayServer::CheckTick(const TickMark& mark, const TickCounts& counts) {
+    const bool sameEvents = counts.events == mark.events;
+    if (sameEvents && counts.commands == mark.commands) {
         ++m_ticks;
+        m_commands += counts.commands;
         return true;
     }
     LogLine difference;
     difference.Append("the tick ").AppendNumber(m_ticks + 1).Append(" at ").AppendNumber(mark.time);
-    difference.Append(" us took ");
-    AppendCount(difference, mark.events, "event").Append(" in the recording, but ");
-    difference.AppendNumber(count).Append(" in the replay");
+    if (!sameEvents) {
+        difference.Append(" us took ");
+        AppendCount(difference, mark.events, "event").Append(" in the recording, but ");
+        difference.AppendNumber(counts.events);
+    } else {
+        difference.Append(" us gave ");
+        AppendCount(difference, mark.commands, "command").Append(" in the recording, but ");
+        difference.AppendNumber(counts.commands);
+    }
+    difference.Append(" in the replay");
     Fail(difference);
     return false;
 }
@@ -299,8 +330,9 @@ ServerStatus ReplayServer::Status() const noexcept {
 }
 
 std::string ReplayServer::Summary(Seconds /*now*/) const {
-    return "the replay checked " + CountText(m_messages, "message") + ", " + CountText(m_ticks, "tick") +
-           " and " + CountText(m_checkpoints, "checkpoint");
+    return "the replay checked " + CountText(m_messages, "message") + ", " +
+           CountText(m_commands, "command") + ", " + CountText(m_ticks, "tick") + " and " +
+           CountText(m_checkpoints, "checkpoint");
 }
 
 } // namespace mu::online

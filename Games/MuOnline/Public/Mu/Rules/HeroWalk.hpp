@@ -44,6 +44,12 @@ public:
     // path, the hero looks for another one, and the order is over when there is none.
     [[nodiscard]] std::span<const nexum::gridrpg::GridCell> NextRequest(WalkGround* ground) noexcept;
 
+    // The hero repeats a request that left in a recorded session: the cells of its command, from 2 to
+    // WalkCommand::kMostCells of them. It goes in place of NextRequest, in the tick in which it left, and
+    // waits for its answer as any other. Nobody looks for a path, and no order is left. The hero is on its
+    // first cell at once, also when the ticks of the replay had them a little before or past it.
+    void Repeat(std::span<const nexum::gridrpg::GridCell> request) noexcept;
+
     // The server told that the hero walks: the answer to a request, or a walk that nobody asked for, which
     // the hero walks too. An order that asked for something ends, unless the server walks all that it asked
     // for. One that did not ask yet stays, here and in Place and in Advance: it is newer than what the server

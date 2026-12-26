@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "Mu/World/WalkCommand.hpp"
 #include "Nexum/GridRpg/Movement/GridWalk.hpp"
 #include "Nexum/GridRpg/Movement/PathFinder.hpp"
 #include "Nexum/GridRpg/Movement/PredictedWalk.hpp"
@@ -56,13 +57,16 @@ static_assert(nexum::time::kTickDuration == std::chrono::milliseconds{40});
 
 // The limits of the walk ahead of the server. How many requests may wait and for how long are rules of the
 // Nexum (the plan of slice 9, "O andar no módulo MU"): the 10 seconds are the ones of the other answers that
-// the session waits for (TD-0027). A path never has more cells than its search examined.
+// the session waits for (TD-0027). There is room for any walk that a command can carry, because a recording
+// may have one that is longer than the requests of the game (HeroWalk::Repeat). A path never has more cells
+// than its search examined.
 inline constexpr nexum::gridrpg::PredictionLimits kPredictionLimits{
     .mostWaiting = 4,
     .mostTicksWaiting = static_cast<std::uint32_t>(std::chrono::seconds{10} / nexum::time::kTickDuration),
-    .mostRequestCells = kMostRequestSteps + 1,
+    .mostRequestCells = world::WalkCommand::kMostCells,
     .mostPathCells = kMostExaminedForTarget};
 static_assert(kPredictionLimits.AreComplete());
+static_assert(kMostRequestSteps <= world::WalkCommand::kMostSteps);
 static_assert(kMostExaminedForNearest <= kMostExaminedForTarget);
 
 } // namespace mu::rules

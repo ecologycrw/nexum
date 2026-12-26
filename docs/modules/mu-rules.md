@@ -22,7 +22,7 @@ Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Rules/`: `WalkNumbers.hpp`, `
   - a primeira vai até o alvo e examina até 500 células. Paredes e pessoas bloqueiam;
   - se ela não achar um caminho, a segunda examina até 50 e para na célula mais próxima do alvo. Se a origem ou o alvo estiver na zona segura e não houver ninguém no alvo, as pessoas deixam de bloquear.
 - **`FindWholePath`:** só a primeira busca. É a de um andar que o servidor contou, que precisa terminar onde ele disse.
-- **`HeroWalk`:** a ordem de ir até uma célula, por cima da previsão do kit. O `GoTo` dá a ordem, e o `NextRequest`, chamado uma vez por tick, devolve as células do pedido a mandar agora, ou nenhuma. O personagem já começa a andar por elas.
+- **`HeroWalk`:** a ordem de ir até uma célula, por cima da previsão do kit. O `GoTo` dá a ordem, e o `NextRequest`, chamado uma vez por tick, devolve as células do pedido a mandar agora, ou nenhuma. O personagem já começa a andar por elas. Num replay, o `Repeat` toma o lugar dos dois: ele recebe as células de um comando da gravação.
 
 **A regra das células é a do servidor** em todas as buscas ([ADR 0056](../adr/0056-andar-do-personagem.md)): o caminho desvia de uma célula em que só o cliente original andaria.
 
@@ -35,6 +35,7 @@ As regras da ordem:
 - **sem um caminho no meio de outro andar,** a ordem espera e procura de novo no tick seguinte, de onde o personagem estiver. É o caso de um clique na própria célula, com ele andando: ele volta para ela;
 - **a ordem acaba** quando o servidor encurta o andar, conta um andar que ninguém pediu ou corrige a posição, e quando ele não responde a tempo;
 - **uma ordem que ainda não pediu nada não acaba nesses casos.** Ela é mais nova que a resposta do servidor, e sai de onde ele pôs o personagem. Só o fim da sessão (`Stop`) acaba com ela também;
+- **um pedido repetido** (`Repeat`), que vem de uma gravação, é andado sem buscar o caminho e sem precisar do mapa, e espera a resposta como os outros. Ele aceita o maior comando que existe, de 15 passos, e acaba com qualquer ordem. Se um tick a mais ou a menos deixou o personagem em outra célula, ele vai na hora para a primeira do pedido ([Kit: Movement](kit-movement.md#a-previsão));
 - **um andar que ninguém pediu** segue o caminho da `FindWholePath`. Sem um caminho, ou sem o mapa, o personagem vai direto ao destino.
 
 O original pede 13 passos, anda 14 e para no fim do primeiro caminho. Aqui, só se anda o que foi pedido, e o personagem continua. As duas diferenças, e a regra das células, são de propósito ([ADR 0056](../adr/0056-andar-do-personagem.md)).
@@ -89,7 +90,7 @@ Em `Games/MuOnline/Tests/` (`muonline_tests`), com mapas feitos no código (`Wal
 
 - **`WalkNumbersTest.cpp`:** cada número contra a tabela da central, escrita no teste à parte, e os ticks em que cada passo termina, os do plano;
 - **`ClickPathTest.cpp`:** os exemplos do plano, com as duas buscas em seguida, a zona segura e as células em que só o cliente andaria;
-- **`HeroWalkTest.cpp`:** os pedidos de uma ordem, a continuação e o que cada resposta do servidor faz com ela; e milhares de pedidos sorteados, em mapas sorteados e com um servidor que responde de todo jeito. Cada um tem até 13 passos, parte da célula do personagem e só pisa em células que o servidor aceita.
+- **`HeroWalkTest.cpp`:** os pedidos de uma ordem, a continuação e o que cada resposta do servidor faz com ela; um personagem que repete os pedidos de outro, sem o mapa, com os dois no mesmo lugar em cada tick; e milhares de pedidos sorteados, em mapas sorteados e com um servidor que responde de todo jeito. Cada um tem até 13 passos, parte da célula do personagem e só pisa em células que o servidor aceita.
 
 Em `RealCacheTest.cpp` (`muonline_real_cache_tests`), a caminhada de 39 células sobre a grade de Lorencia do cache do dono, com os três pedidos que o cliente original mandou. Ela é pulada sem o cache ([guia do dev](../setup/DEV.md#o-teste-do-cache-real)).
 

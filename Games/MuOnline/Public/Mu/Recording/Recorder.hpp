@@ -1,16 +1,17 @@
 #pragma once
 
-// The recorder of a session in the world (ADR 0035, and the plan of slice 2, item 8). The live server tells
-// it of the entry in the world, of each message of the world before the translation and of each change of
-// epoch; after each tick that took events, the live server passes on the mark of the tick, and every 5 s in
-// the world the recorder adds a checkpoint with the digest of the view (Mu/Recording/StateDigest.hpp). It
-// writes them as the records of a .mucap recording (Mu/Recording/Recording.hpp), in a room reserved once, so
-// recording never asks for memory (INV-13); the client writes the file only when it ends, outside the frames
-// (INV-06).
+// The recorder of a session in the world (ADR 0035 and ADR 0055, and the plan of slice 2, item 8). The live
+// server tells it of the entry in the world, of each message of the world before the translation, of each
+// change of epoch and of each command of the player that left; after each tick that had events or commands,
+// the live server passes on the mark of the tick, and every 5 s in the world the recorder adds a checkpoint
+// with the digest of the view (Mu/Recording/StateDigest.hpp). It writes them as the records of a .mucap
+// recording (Mu/Recording/Recording.hpp), in a room reserved once, so recording never asks for memory
+// (INV-13); the client writes the file only when it ends, outside the frames (INV-06).
 //
 // It starts only at the entry in the world, and its clock with it: the time of each record counts from there.
-// It never sees what the client sends, nor the list of servers, the login and the list of characters, so the
-// account and the password never reach the file (INV-18).
+// A command comes as the neutral value of the game. The recorder never sees the bytes that the client sends,
+// nor the list of servers, the login and the list of characters, so the account and the password never reach
+// the file (INV-18).
 
 #include <cstddef>
 #include <cstdint>
@@ -18,6 +19,7 @@
 
 #include "Mu/Recording/Recording.hpp"
 #include "Mu/Session/SessionEpoch.hpp"
+#include "Mu/World/WalkCommand.hpp"
 #include "Mu/World/WorldEvent.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Core/Result.hpp"
@@ -48,9 +50,14 @@ public:
     void NoteMessage(nexum::time::Seconds now, session::SessionEpoch epoch,
                      std::span<const std::byte> message);
 
-    // A tick took `count` events out of the queue, applied or dropped, and left the view so: the mark of the
-    // tick, and then a checkpoint at the first tick from each 5 s in the world on.
-    void NoteTick(const world::WorldView& view, std::size_t count, nexum::time::Seconds now);
+    // In a tick, after its events: the player ordered the hero to walk, and the order left. Nothing else
+    // comes between it and the end of its tick, but another command.
+    void NoteWalk(nexum::time::Seconds now, const world::WalkCommand& walk);
+
+    // The end of a tick that took `events` events out of the queue, applied or dropped, and left the view so:
+    // the mark of the tick, with the commands noted since the one before, and then a checkpoint at the first
+    // tick from each 5 s in the world on.
+    void NoteTick(const world::WorldView& view, std::size_t events, nexum::time::Seconds now);
 
     // The end, once, as the last record. Right after the mark of a tick it adds the checkpoint of the end
     // first, unless that tick already has one; after a message or a change of epoch, a checkpoint cannot
@@ -61,6 +68,8 @@ public:
     // The recording so far.
     [[nodiscard]] std::span<const std::byte> Bytes() const noexcept { return m_writer.Bytes(); }
     [[nodiscard]] std::uint32_t Messages() const noexcept { return m_messages; }
+    // The commands whose tick is in the recording too.
+    [[nodiscard]] std::uint32_t Commands() const noexcept { return m_commands; }
     [[nodiscard]] std::uint32_t Ticks() const noexcept { return m_ticks; }
     [[nodiscard]] std::uint32_t Checkpoints() const noexcept { return m_checkpoints; }
     [[nodiscard]] bool Full() const noexcept { return m_writer.Full(); }
@@ -68,7 +77,16 @@ public:
 
 private:
     // The record written last, which tells where a checkpoint may come.
-    enum class Last : std::uint8_t { Header, EnteredWorld, Message, EpochChanged, Tick, Checkpoint, End };
+    enum class Last : std::uint8_t {
+        Header,
+        EnteredWorld,
+        Message,
+        EpochChanged,
+        Command,
+        Tick,
+        Checkpoint,
+        End
+    };
 
     Recorder(RecordingWriter writer, nexum::debug::Logger& log) noexcept;
 
@@ -87,6 +105,9 @@ private:
     session::SessionEpoch m_epoch;
     Last m_last = Last::Header;
     std::uint32_t m_messages = 0;
+    std::uint32_t m_commands = 0;
+    // The commands that wait for the mark of their tick.
+    std::uint32_t m_commandsOfTick = 0;
     std::uint32_t m_ticks = 0;
     std::uint32_t m_checkpoints = 0;
 };

@@ -73,8 +73,9 @@ TEST_CASE("[0009-CA-08] the numbers of the search are the ones of the knowledge 
 
 TEST_CASE("[0009-CA-11] a request has at most 13 steps, and at most 4 of them wait 10 seconds") {
     CHECK(mu::rules::kMostRequestSteps == 13);
-    // Counting the cell where it starts.
-    CHECK(mu::rules::kPredictionLimits.mostRequestCells == 14);
+    // The room is for any command, as one of a recording: 15 steps, counting the cell where they start. The
+    // requests of the game stay within the 13 (HeroWalkTest.cpp).
+    CHECK(mu::rules::kPredictionLimits.mostRequestCells == 16);
     CHECK(mu::rules::kPredictionLimits.mostWaiting == 4);
     // At 25 ticks per second.
     CHECK(mu::rules::kPredictionLimits.mostTicksWaiting == 250);

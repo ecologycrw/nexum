@@ -45,6 +45,20 @@ void GridWalk::Place(GridCell cell) noexcept {
     m_direction.reset();
 }
 
+void GridWalk::SkipTo(GridCell cell) noexcept {
+    if (Cell() == cell) {
+        return;
+    }
+    const std::span<const GridCell> ahead = CellsAhead();
+    if (std::ranges::find(ahead, cell) == ahead.end()) {
+        Place(cell);
+        return;
+    }
+    while (Cell() != cell) {
+        BeginNextStep();
+    }
+}
+
 FollowOutcome GridWalk::Follow(std::span<const GridCell> cells) noexcept {
     if (cells.size() < 2) {
         return FollowOutcome::NoStep;

@@ -637,7 +637,7 @@ if(NEXUM_AUTHORING)
 
     set(record_patterns
         "client: the session ends: never in the world, pings sent: 0"
-        "client: wrote the recording to .*closed\\.mucap: 0 messages, 0 ticks and 0 checkpoints")
+        "client: wrote the recording to .*closed\\.mucap: 0 messages, 0 commands, 0 ticks and 0 checkpoints")
     muclient_add_run_test(muclient_records_a_session_that_never_reaches_the_world
         "${online_arguments};--record;${record_test_dir}/closed.mucap;--server-version;OpenMU test" 1
         "${record_patterns}"
@@ -646,9 +646,9 @@ if(NEXUM_AUTHORING)
     set_tests_properties(muclient_records_a_session_that_never_reaches_the_world PROPERTIES
         FIXTURES_SETUP muclient_closed_recording)
     set(closed_replay_patterns
-        "replay: replaying 0 messages, 0 ticks and 0 checkpoints, recorded by the Nexum ${version_pattern} with the server OpenMU test"
+        "replay: replaying 0 messages, 0 commands, 0 ticks and 0 checkpoints, recorded by the Nexum ${version_pattern} with the server OpenMU test"
         "replay: the replay reached the end of the recording, where the session failed"
-        "client: the session ends: never in the world, the replay checked 0 messages, 0 ticks and 0 checkpoints")
+        "client: the session ends: never in the world, the replay checked 0 messages, 0 commands, 0 ticks and 0 checkpoints")
     muclient_add_run_test(muclient_replays_a_session_that_never_reached_the_world
         "--replay;${record_test_dir}/closed.mucap" 0 "${closed_replay_patterns}")
     set_tests_properties(muclient_replays_a_session_that_never_reached_the_world PROPERTIES
@@ -657,12 +657,20 @@ if(NEXUM_AUTHORING)
     set(whole_replay_patterns
         "replay: the replay is in the world, with the hero 0200"
         "replay: the replay reached the end of the recording, where the client ended it: every tick and checkpoint"
-        "client: the session ends: [0-9]+ s in the world, the replay checked 3 messages, 2 ticks and 1 checkpoint")
+        "client: the session ends: [0-9]+ s in the world, the replay checked 3 messages, 0 commands, 2 ticks and 1 checkpoint")
     muclient_add_run_test(muclient_replays_a_recording_to_its_end "--replay;${recordings}/two-ticks.bin" 0
         "${whole_replay_patterns}")
+    # [0009-CA-13] The same messages, with two walks of the player, the second one in a tick of its own.
+    set(walks_replay_patterns
+        "replay: replaying 3 messages, 2 commands, 3 ticks and 1 checkpoint, recorded by"
+        "replay: the replay reached the end of the recording, where the client ended it: every tick and checkpoint"
+        "client: the session ends: [0-9]+ s in the world, the replay checked 3 messages, 2 commands, 3 ticks and 1 checkpoint")
+    muclient_add_run_test(muclient_replays_the_walks_of_a_recording "--replay;${recordings}/two-ticks-with-walks.bin" 0
+        "${walks_replay_patterns}"
+        ABSENT "[error]")
     set(difference_patterns
         "replay: the tick 2 at 340000 us took [0-9]+ events in the recording, but [0-9]+ in the replay"
-        "client: the session ends: [0-9]+ s in the world, the replay checked 3 messages, 1 tick and 0 checkpoints")
+        "client: the session ends: [0-9]+ s in the world, the replay checked 3 messages, 0 commands, 1 tick and 0 checkpoints")
     # [0009-CA-05]
     muclient_add_run_test(muclient_reports_the_difference_of_a_replay
         "--replay;${recordings}/tick-difference.bin" 1 "${difference_patterns};${run_summary}"
@@ -671,11 +679,11 @@ if(NEXUM_AUTHORING)
     # CA-07: the reference recording of the local OpenMU 0.10.1 (Tests/Recordings), at its recorded pace of about 20
     # seconds: test1Dk appears in view and leaves it, and every tick and checkpoint matches.
     set(reference_patterns
-        "replay: replaying 23 messages, 6 ticks and 2 checkpoints, recorded by the Nexum 0\\.0\\.0 with the server OpenMU 0\\.10\\.1"
+        "replay: replaying 23 messages, 0 commands, 6 ticks and 2 checkpoints, recorded by the Nexum 0\\.0\\.0 with the server OpenMU 0\\.10\\.1"
         "world: the player test1Dk \\(0x033E\\) appeared at \\(135, 125\\)"
         "world: the player test1Dk \\(0x033E\\) left the view"
         "replay: the replay reached the end of the recording, where the client ended it: every tick and checkpoint matched"
-        "client: the session ends: [0-9]+ s in the world, the replay checked 23 messages, 6 ticks and 2 checkpoints, objects in view: 6")
+        "client: the session ends: [0-9]+ s in the world, the replay checked 23 messages, 0 commands, 6 ticks and 2 checkpoints, objects in view: 6")
     set(reference_recording "${CMAKE_CURRENT_SOURCE_DIR}/../Tests/Recordings/openmu-two-players.mucap")
     # [0009-CA-05]
     muclient_add_run_test(muclient_replays_the_reference_recording "--replay;${reference_recording}" 0
@@ -688,7 +696,7 @@ if(NEXUM_AUTHORING)
     set(stopped_replay_patterns
         "client: drew 2 frames, as --frames asked"
         "client: the replay stopped before the end of the recording, so it checked only a part of it"
-        "client: the session ends: .*the replay checked [0-9]+ messages?, [0-9]+ ticks? and 0 checkpoints")
+        "client: the session ends: .*the replay checked [0-9]+ messages?, 0 commands, [0-9]+ ticks? and 0 checkpoints")
     muclient_add_run_test(muclient_fails_a_replay_stopped_before_its_end "--replay;${reference_recording};--frames;2"
         1 "${stopped_replay_patterns}"
         ABSENT "every tick and checkpoint matched")
@@ -724,7 +732,7 @@ if(NEXUM_AUTHORING)
         "Password of the account tester: "
         "session: connecting to the Connect Server at 127\\.0\\.0\\.1:1"
         "client: the session ends: never in the world, pings sent: 0"
-        "client: wrote the recording to .*map-closed\\.mucap: 0 messages, 0 ticks and 0 checkpoints")
+        "client: wrote the recording to .*map-closed\\.mucap: 0 messages, 0 commands, 0 ticks and 0 checkpoints")
     muclient_add_run_test(muclient_map_tool_records_a_session_that_never_reaches_the_world
         "${map_session_arguments};${online_arguments};--record;${record_test_dir}/map-closed.mucap" 1
         "${map_record_patterns}"
