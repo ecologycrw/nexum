@@ -103,6 +103,8 @@ TEST_CASE("[0009-CA-08] the marks of a tick and a refused search ask for no memo
         const AllocationCounter counter;
         board.occupancy.Clear();
         board.occupancy.Mark(kLast);
+        board.occupancy.Mark(kLast);
+        board.occupancy.Unmark(kLast);
         marks = counter.Tally();
     }
     CHECK(marks.requests == 0);

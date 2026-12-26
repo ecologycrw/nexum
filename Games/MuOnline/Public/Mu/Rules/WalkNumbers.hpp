@@ -69,4 +69,13 @@ static_assert(kPredictionLimits.AreComplete());
 static_assert(kMostRequestSteps <= world::WalkCommand::kMostSteps);
 static_assert(kMostExaminedForNearest <= kMostExaminedForTarget);
 
+// The most steps that the server walks at a time: 15 of a player, by the format of the request, and 16 of a
+// monster (the spec, section 8; Monster.cs of OpenMU, WalkToAsync).
+inline constexpr std::size_t kMostStepsOfServer = 16;
+
+// How many cells the path of somebody else may have, counting the one it starts from (WalksInView.hpp). Twice
+// the steps of the server leave room to go around walls and people. On a longer way, they would arrive long
+// after the server has them there. A rule of the Nexum.
+inline constexpr std::size_t kMostPathCellsOfOthers = (2 * kMostStepsOfServer) + 1;
+
 } // namespace mu::rules

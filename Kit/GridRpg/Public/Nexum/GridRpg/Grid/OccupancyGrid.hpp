@@ -11,7 +11,7 @@
 
 namespace nexum::gridrpg {
 
-// One mark for each cell. The memory is asked for once, when it is created (INV-13).
+// How many people are on each cell. The memory is asked for once, when it is created (INV-13).
 class OccupancyGrid {
 public:
     // A grid of this size with nobody on it.
@@ -22,17 +22,21 @@ public:
     // Takes everyone out of the grid.
     void Clear() noexcept;
 
-    // Says that there is someone on the cell. A cell outside the grid marks nothing (INV-12): the place of
-    // someone comes from the server.
+    // Says that there is one more person on the cell. A cell outside the grid marks nothing (INV-12): the
+    // place of someone comes from the server.
     void Mark(GridCell cell) noexcept;
 
-    // Whether someone was marked on the cell since the last Clear. A cell outside the grid has nobody.
+    // Takes one person out of the cell, such as whoever looks for a way and is not an obstacle to it. The
+    // others who were marked there stay. A cell with nobody stays as it is.
+    void Unmark(GridCell cell) noexcept;
+
+    // Whether someone is marked on the cell. A cell outside the grid has nobody.
     [[nodiscard]] bool IsOccupied(GridCell cell) const noexcept;
 
 private:
     GridSize m_size;
-    // 1 for a cell with someone and 0 for the others.
-    std::vector<std::uint8_t> m_marks;
+    // One count for each cell, which stops at the largest number that it holds.
+    std::vector<std::uint16_t> m_people;
 };
 
 } // namespace nexum::gridrpg

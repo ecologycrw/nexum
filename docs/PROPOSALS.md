@@ -239,6 +239,21 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: alta (o `verify` pode dar um resultado que não é o do código de agora)
 - Status: aberta
 
+### P-0077: o `muonline_tests` com os sanitizers perto do limite de tempo no computador do dono
+- Origem: fatia 9, T16, em 2026-12-26, em quatro `verify` seguidos que falharam por tempo
+- Tipo: decisão (o limite está no `CMakePresets.json`, uma trava) ou uma tarefa pequena (dividir o programa)
+- Evidência: nos quatro `verify` da T16 que chegaram a ele, o `muonline_tests` com os sanitizers foi encerrado pelo limite de 300 s de cada teste, já no fim da lista de casos.
+  - **Não foi a T16:** os 21 casos novos dela somam 1,0 s com os sanitizers, e os 151 da fatia 8 levam 113,0 s com o código dela e 112,2 s sem ele. O programa inteiro, sozinho, leva de 273,9 a 279,2 s aqui. Sem os sanitizers, ele leva 102,9 s sozinho e 124,8 s ao lado dos outros.
+  - **Na CI, sobra tempo:** o mesmo programa levou 73,9 s no Windows com os sanitizers, na T14. Por que aqui ele é quase quatro vezes mais lento não foi investigado. Os casos mais lentos por fatia são os da ferramenta do mapa, que desenham na placa e abrem janelas.
+  - **O risco:** cada tarefa põe mais casos nesse programa, e o `verify` passa a falhar conforme o que mais o computador faz, sem nada errado no código. Uma falha assim custa um `verify` inteiro, e quem se acostuma com ela pode deixar passar um teste que travou de verdade.
+  - **Três saídas:**
+    1. medir por que é tão lento aqui e corrigir a causa;
+    2. dividir o programa, com os testes das ferramentas de autoria num programa próprio, que roda ao lado do outro. Os quadros "Testes" das fatias 7 em diante citam o `muonline_tests`, e a checagem `docs` confere isso ([P-0050](PROPOSALS.md)): a divisão mexe neles ou na checagem;
+    3. subir o limite só do build com os sanitizers. É uma linha, mas um teste travado demora mais para aparecer.
+  - **O que já foi feito:** a saída 3, só no build do Windows, de 300 para 600 s, escolhida pelo dono em 2026-12-26 ("A. Subir para 600 s (Recomendado)") e aplicada na T16. No `verify` que passou com ela, o programa levou 336,3 s. A causa da lentidão continua sem resposta: as saídas 1 e 2 ficam para a retrospectiva.
+- Prioridade sugerida: média (o programa usa pouco mais da metade dos 600 s; a causa, e o tempo que ela custa a cada `verify`, continuam)
+- Status: aberta
+
 ## Processadas
 
 ### P-0072: rodar um alvo ou um teste só pelo `scripts/dev.py`, e o jeito errado bloqueado

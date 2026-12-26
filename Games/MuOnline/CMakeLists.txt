@@ -35,6 +35,7 @@ nexum_add_library(MuOnline
         Private/Recording/StateDigest.cpp
         Private/Rules/ClickPath.cpp
         Private/Rules/HeroWalk.cpp
+        Private/Rules/WalksInView.cpp
         Private/Session/MessageQueue.cpp
         Private/Session/Ping.cpp
         Private/Session/Session.cpp

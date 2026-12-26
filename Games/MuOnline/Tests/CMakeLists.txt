@@ -41,6 +41,7 @@ nexum_add_tests(muonline_tests
         TranslatorTest.cpp
         WalkCommandTest.cpp
         WalkNumbersTest.cpp
+        WalksInViewTest.cpp
         WorldViewTest.cpp
     DEPS MuOnline nexum_test_log nexum_test_paths Nexum::NetTestServer)
 # CA-15 and CA-18 of slice 4, and CA-10 to CA-13 of slice 5: the model viewer, its commands, its capture, its list of

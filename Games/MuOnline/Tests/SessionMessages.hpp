@@ -126,6 +126,16 @@ using Bytes = std::vector<std::byte>;
     return HeroEnteredAt(0x91, 0x7B, 0x91, 0x7B);
 }
 
+// Another player, with the name and the look of the hero, coming into the view in the same way. The id has
+// its low byte first (section 8.2).
+[[nodiscard]] inline Bytes PlayerEnteredAt(std::uint16_t id, std::uint8_t x, std::uint8_t y,
+                                           std::uint8_t targetX, std::uint8_t targetY) {
+    Bytes player = HeroEnteredAt(x, y, targetX, targetY);
+    player[4] = std::byte{static_cast<std::uint8_t>(id & 0xFFU)};
+    player[5] = std::byte{static_cast<std::uint8_t>(id >> 8U)};
+    return player;
+}
+
 // Messages of the world in the steady game, the same as in the tests of the translation (TranslatorTest.cpp),
 // with their sources there: the walk of the hero is the echo of a real session (finding
 // 2026-11-21-capturas-reais-sessao-106-3.md, section 3); the NPC and its leaving are calculated from their

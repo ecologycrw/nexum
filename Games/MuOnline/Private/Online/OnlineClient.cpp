@@ -31,7 +31,8 @@ constexpr std::size_t kEventRoom = 1024;
 } // namespace
 
 OnlineClient::OnlineClient(ServerAdapter& server, nexum::debug::Logger& log, std::optional<Seconds> stay)
-    : m_server(&server), m_log(&log), m_events(kEventRoom), m_view(log), m_stay(stay) {}
+    : m_server(&server), m_log(&log), m_events(kEventRoom), m_view(log),
+      m_otherWalks(world::kReservedObjects), m_stay(stay) {}
 
 void OnlineClient::Start(Seconds now) {
     m_server->Start(now);
@@ -92,7 +93,7 @@ void OnlineClient::ApplyEvents() {
                 return;
             }
             m_view.Apply(event);
-            FollowHero(event);
+            FollowEvent(event);
         });
     if (dropped > 0) {
         m_droppedEvents += dropped;
@@ -106,35 +107,55 @@ void OnlineClient::ApplyEvents() {
     }
 }
 
-// What each message about the hero says: a walk is the answer to a request, or one that nobody asked for; a
-// correction puts them on a cell at once; and the hero who comes into view brings where they are and, when
-// they walk, where to (sections 8 and 8.2 of the protocol spec).
-void OnlineClient::FollowHero(const world::WorldEvent& event) {
+// What each message says: a walk of the hero is the answer to a request, or one that nobody asked for, and
+// one of somebody else is always the second; a correction puts them on a cell at once; and whoever comes into
+// view brings where they are and, when they walk, where to (sections 8 and 8.2 of the protocol spec).
+void OnlineClient::FollowEvent(const world::WorldEvent& event) {
     if (const auto* const loaded = std::get_if<world::HeroLoaded>(&event)) {
         m_heroWalk.emplace(GridCellOf(loaded->position));
+        // Their object may have come before their data.
+        m_otherWalks.Leave(loaded->id);
         if (m_mapOfGround != loaded->map) {
             m_ground.reset();
         }
     } else if (const auto* const walked = std::get_if<world::ObjectStartedWalking>(&event)) {
-        if (rules::HeroWalk* const hero = HeroWalkOf(walked->id)) {
-            hero->Obey({.from = GridCellOf(walked->source), .to = GridCellOf(walked->target)}, Ground());
-        }
+        FollowWalk(walked->id, {.from = GridCellOf(walked->source), .to = GridCellOf(walked->target)});
     } else if (const auto* const corrected = std::get_if<world::PositionCorrected>(&event)) {
-        if (rules::HeroWalk* const hero = HeroWalkOf(corrected->id)) {
-            hero->Place(GridCellOf(corrected->position));
-        }
+        FollowPlace(corrected->id, GridCellOf(corrected->position));
     } else if (const auto* const entered = std::get_if<world::ObjectEntered>(&event)) {
-        rules::HeroWalk* const hero = HeroWalkOf(entered->id);
-        if (hero != nullptr && entered->position == entered->target) {
-            hero->Place(GridCellOf(entered->position));
-        } else if (hero != nullptr) {
-            hero->Obey({.from = GridCellOf(entered->position), .to = GridCellOf(entered->target)}, Ground());
+        if (entered->position == entered->target) {
+            FollowPlace(entered->id, GridCellOf(entered->position));
+        } else {
+            FollowWalk(entered->id,
+                       {.from = GridCellOf(entered->position), .to = GridCellOf(entered->target)});
         }
+    } else if (const auto* const left = std::get_if<world::ObjectLeft>(&event)) {
+        m_otherWalks.Leave(left->id);
+    }
+}
+
+void OnlineClient::FollowWalk(world::ObjectId id, const nexum::gridrpg::ServerWalk& told) {
+    if (rules::HeroWalk* const hero = HeroWalkOf(id)) {
+        hero->Obey(told, Ground());
+    } else if (m_view.Find(id) != nullptr) {
+        m_otherWalks.Obey(id, told, Ground());
+    }
+}
+
+void OnlineClient::FollowPlace(world::ObjectId id, GridCell cell) {
+    if (rules::HeroWalk* const hero = HeroWalkOf(id)) {
+        hero->Place(cell);
+    } else if (m_view.Find(id) != nullptr) {
+        m_otherWalks.Place(id, cell);
     }
 }
 
 rules::HeroWalk* OnlineClient::HeroWalkOf(world::ObjectId id) noexcept {
     return m_heroWalk && id == m_view.HeroState().id ? &*m_heroWalk : nullptr;
+}
+
+const nexum::gridrpg::GridWalk* OnlineClient::WalkOf(world::ObjectId id) const noexcept {
+    return m_heroWalk && id == m_view.HeroState().id ? &m_heroWalk->Walk() : m_otherWalks.WalkOf(id);
 }
 
 void OnlineClient::RepeatCommands() {
@@ -178,6 +199,7 @@ bool OnlineClient::SendWalk(std::span<const GridCell> cells, Seconds now) {
 }
 
 void OnlineClient::AdvanceWalks() noexcept {
+    m_otherWalks.Advance();
     if (!m_heroWalk || m_heroWalk->Advance() != nexum::gridrpg::TickOutcome::GaveUp) {
         return;
     }
@@ -198,11 +220,7 @@ void OnlineClient::MarkPeople() noexcept {
         return;
     }
     m_ground->people.Clear();
-    for (const world::WorldObject& object : m_view.Objects()) {
-        if (object.id != m_view.HeroState().id) {
-            m_ground->people.Mark(GridCellOf(object.target));
-        }
-    }
+    m_otherWalks.MarkOn(m_ground->people);
 }
 
 void OnlineClient::EndTick(Seconds now) {

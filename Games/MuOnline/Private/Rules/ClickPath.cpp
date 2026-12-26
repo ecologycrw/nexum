@@ -17,6 +17,16 @@ using nexum::gridrpg::Path;
     return (ground.map.At(cell).value_or(0) & std::uint32_t{world::kSafeZone}) != 0;
 }
 
+[[nodiscard]] Path FindTarget(WalkGround& ground, GridCell origin, GridCell target,
+                              bool peopleBlock) noexcept {
+    return ground.finder.Find(ground.map, ground.people,
+                              {.origin = origin,
+                               .target = target,
+                               .walk = world::kServerWalkRule,
+                               .occupiedBlocks = peopleBlock,
+                               .mostExamined = kMostExaminedForTarget});
+}
+
 } // namespace
 
 WalkGround::WalkGround(nexum::gridrpg::AttributeGrid cells)
@@ -37,11 +47,11 @@ Path FindClickPath(WalkGround& ground, GridCell origin, GridCell target) noexcep
 }
 
 Path FindWholePath(WalkGround& ground, GridCell origin, GridCell target) noexcept {
-    return ground.finder.Find(ground.map, ground.people,
-                              {.origin = origin,
-                               .target = target,
-                               .walk = world::kServerWalkRule,
-                               .mostExamined = kMostExaminedForTarget});
+    return FindTarget(ground, origin, target, true);
+}
+
+Path FindWholePathThroughPeople(WalkGround& ground, GridCell origin, GridCell target) noexcept {
+    return FindTarget(ground, origin, target, false);
 }
 
 } // namespace mu::rules

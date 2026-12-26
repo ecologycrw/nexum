@@ -1,8 +1,9 @@
-// The walk of the hero in the tick of the online client (Mu/Online/OnlineClient.hpp, slice 9): an order of
-// the player becomes requests, whose bytes reach the transport (CA-11); the hero walks ahead of the server
-// and obeys each of its messages, with their cell checked in every tick (CA-10); and what is in the way of an
-// order (CA-12). The server is the live one over a transport in memory, and its messages come from
-// SessionMessages.hpp, with their sources.
+// The walks in the tick of the online client (Mu/Online/OnlineClient.hpp, slice 9): an order of the player
+// becomes requests, whose bytes reach the transport (CA-11); the hero walks ahead of the server and obeys
+// each of its messages, with their cell checked in every tick (CA-10); what is in the way of an order
+// (CA-12); and the other players and the monsters walk from the cell where the server starts them to the one
+// where it ends them (CA-15). The server is the live one over a transport in memory, and its messages come
+// from SessionMessages.hpp, with their sources.
 //
 // The expected paths and bytes are the ones of the plan of the slice or were calculated from the same
 // descriptions of the knowledge center, by a script of its own that shares no code with the client.
@@ -25,6 +26,7 @@
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 #include "Nexum/GridRpg/Grid/GridCell.hpp"
+#include "Nexum/GridRpg/Movement/GridWalk.hpp"
 #include "Nexum/GridRpg/Movement/PredictedWalk.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "Nexum/Time/Seconds.hpp"
@@ -50,6 +52,7 @@ using Cells = std::vector<GridCell>;
 
 constexpr std::uint16_t kHeroId = 0x0200;
 constexpr std::uint16_t kNpcId = 0x0021;
+constexpr std::uint16_t kPlayerId = 0x0301;
 
 // The example of the table of the plan: 13 straight steps from (100, 100) to (100, 113), the first request of
 // an order of 20.
@@ -142,6 +145,14 @@ public:
     }
     [[nodiscard]] GridCell Cell() const { return Hero().Walk().Cell(); }
     [[nodiscard]] bool Stands() const { return !Hero().Walk().IsWalking(); }
+    // Somebody else in view.
+    [[nodiscard]] const nexum::gridrpg::GridWalk& WalkOf(std::uint16_t id) const {
+        const nexum::gridrpg::GridWalk* const walk = run.client.WalkOf({id});
+        REQUIRE(walk != nullptr);
+        return *walk;
+    }
+    [[nodiscard]] GridCell CellOf(std::uint16_t id) const { return WalkOf(id).Cell(); }
+    [[nodiscard]] bool Stands(std::uint16_t id) const { return !WalkOf(id).IsWalking(); }
     [[nodiscard]] bool HasOrder() const { return Hero().Target().has_value(); }
     [[nodiscard]] OnlineStatus Status() const { return run.client.Status(Seconds{m_now}); }
 
@@ -596,9 +607,21 @@ TEST_CASE("[0009-CA-11] a request goes around the walls and around who is in vie
         world.Tick();
         CHECK(world.Requests() == std::vector<Bytes>{beside});
     }
-    SUBCASE("someone who walks, on the cell where they go") {
+    SUBCASE("someone who walks, on the cell where they are now, and not on the one where they go") {
         InTheWorld world;
         world.Tick(NpcEnteredAt(102, 100, 105, 100));
+        REQUIRE(world.CellOf(kNpcId) == GridCell{.x = 103, .y = 100});
+        world.Order(kBeside);
+        world.Tick();
+        // The steps 2, 3, 3, 3 and 4: around (103, 100) and to the target.
+        CHECK(world.Requests() ==
+              std::vector<Bytes>{Make({0xC1, 0x09, 0xD4, 0x64, 0x64, 0x45, 0x23, 0x33, 0x40})});
+    }
+    SUBCASE("someone who walked, on the cell where they arrived") {
+        InTheWorld world;
+        world.Tick(NpcEnteredAt(102, 100, 105, 100));
+        world.TicksUntil(30);
+        REQUIRE(world.Stands(kNpcId));
         world.Order(kBeside);
         world.Tick();
         CHECK(world.Requests() == std::vector<Bytes>{beside});
@@ -714,4 +737,260 @@ TEST_CASE("[0009-CA-12] the end of the session takes the last events, and sends 
     CHECK(world.run.client.PendingEvents() == 0);
     CHECK(world.Cell() == GridCell{.x = 98, .y = 100});
     CHECK(world.Requests().empty());
+}
+
+TEST_CASE(
+    "[0009-CA-15] another player walks the example of the plan, tick by tick, and the view of the world "
+    "keeps only what the server said") {
+    InTheWorld world;
+    world.Tick(PlayerEnteredAt(kPlayerId, 133, 104, 133, 104));
+    CHECK(world.CellOf(kPlayerId) == GridCell{.x = 133, .y = 104});
+    CHECK(world.Stands(kPlayerId));
+
+    world.run.transport.Message(WalkedBetween(kPlayerId, 133, 104, 134, 101));
+    const Cells way{{.x = 133, .y = 104}, {.x = 133, .y = 103}, {.x = 133, .y = 102}, {.x = 134, .y = 101}};
+    for (int tick = 1; tick <= 60; ++tick) {
+        CAPTURE(tick);
+        world.Tick();
+        REQUIRE(world.CellOf(kPlayerId) == CellAfter(way, tick));
+        // The steps end in the ticks 9, 17 and 29.
+        REQUIRE(world.Stands(kPlayerId) == (tick >= 29));
+    }
+    const mu::world::WorldObject* const object = world.run.client.View().Find({kPlayerId});
+    REQUIRE(object != nullptr);
+    CHECK(object->position == mu::world::Cell{.x = 133, .y = 104});
+    CHECK(object->target == mu::world::Cell{.x = 134, .y = 101});
+    // Nothing of it moved the hero or left for the server.
+    CHECK(world.Cell() == kStart);
+    CHECK(world.Requests().empty());
+}
+
+TEST_CASE("[0009-CA-15] whoever comes into view on a walk goes on with it, and whoever leaves is gone") {
+    InTheWorld world;
+    world.run.transport.Message(NpcEnteredAt(120, 120, 124, 121));
+    world.run.transport.Message(PlayerEnteredAt(kPlayerId, 90, 90, 90, 94));
+    // The steps 3, 3, 3 and 4 of the plan, and 4 straight ones.
+    const Cells ofNpc{{.x = 120, .y = 120},
+                      {.x = 121, .y = 120},
+                      {.x = 122, .y = 120},
+                      {.x = 123, .y = 120},
+                      {.x = 124, .y = 121}};
+    const Cells ofPlayer = Column(90, 90, 94);
+    while (world.tick < 20) {
+        world.Tick();
+        CAPTURE(world.tick);
+        REQUIRE(world.CellOf(kNpcId) == CellAfter(ofNpc, world.tick));
+        REQUIRE(world.CellOf(kPlayerId) == CellAfter(ofPlayer, world.tick));
+    }
+    world.Tick(NpcLeftTheView());
+    CHECK(world.run.client.WalkOf({kNpcId}) == nullptr);
+    while (world.tick < 60) {
+        world.Tick();
+        REQUIRE(world.CellOf(kPlayerId) == CellAfter(ofPlayer, world.tick));
+    }
+    CHECK(world.Stands(kPlayerId));
+    // A walk of someone who is not in view is nobody's.
+    world.Tick(WalkedBetween(kNpcId, 120, 120, 124, 121));
+    CHECK(world.run.client.WalkOf({kNpcId}) == nullptr);
+    // The same id comes back on another cell, as another monster may.
+    world.Tick(NpcEnteredAt(60, 61, 60, 61));
+    CHECK(world.CellOf(kNpcId) == GridCell{.x = 60, .y = 61});
+    CHECK(world.Stands(kNpcId));
+}
+
+TEST_CASE("[0009-CA-15] an object that the server sends again, standing, is there at once, as after a jump") {
+    InTheWorld world;
+    world.Tick(NpcEnteredAt(120, 120, 125, 120));
+    world.TicksUntil(12);
+    REQUIRE(world.CellOf(kNpcId) == GridCell{.x = 122, .y = 120});
+    world.Tick(NpcEnteredAt(110, 115, 110, 115));
+    CHECK(world.CellOf(kNpcId) == GridCell{.x = 110, .y = 115});
+    CHECK(world.Stands(kNpcId));
+}
+
+TEST_CASE(
+    "[0009-CA-15] without the map, the others go at once to where the server walks them, and step by step "
+    "from the first walk after it comes") {
+    InTheWorld world(kStart, std::nullopt);
+    world.Tick(NpcEnteredAt(120, 120, 124, 120));
+    CHECK(world.CellOf(kNpcId) == GridCell{.x = 124, .y = 120});
+    CHECK(world.Stands(kNpcId));
+    world.Tick(WalkedBetween(kNpcId, 124, 120, 124, 125));
+    CHECK(world.CellOf(kNpcId) == GridCell{.x = 124, .y = 125});
+    CHECK(world.Stands(kNpcId));
+
+    // The map comes: whoever is at the end of the walk stays there.
+    world.run.client.SetMapOfHero(MakeGrid());
+    world.Tick();
+    CHECK(world.CellOf(kNpcId) == GridCell{.x = 124, .y = 125});
+    CHECK(world.Stands(kNpcId));
+    const int before = world.tick;
+    world.run.transport.Message(WalkedBetween(kNpcId, 124, 125, 124, 121));
+    const Cells way = Column(124, 125, 121);
+    while (world.tick < before + 40) {
+        world.Tick();
+        CAPTURE(world.tick);
+        REQUIRE(world.CellOf(kNpcId) == CellAfter(way, world.tick - before));
+    }
+
+    // Another map of the hero, which the client does not have: who walked goes to the end of the way, and the
+    // next walk ends at once again.
+    world.Tick(WalkedBetween(kNpcId, 124, 121, 124, 125));
+    world.Tick(CharacterInformationAt(50, 50, 2));
+    REQUIRE(world.run.client.NeedsMapOfHero());
+    CHECK(world.CellOf(kNpcId) == GridCell{.x = 124, .y = 122});
+    world.TicksUntil(world.tick + 40);
+    CHECK(world.CellOf(kNpcId) == GridCell{.x = 124, .y = 125});
+    world.Tick(WalkedBetween(kNpcId, 124, 125, 124, 121));
+    CHECK(world.CellOf(kNpcId) == GridCell{.x = 124, .y = 121});
+    CHECK(world.Stands(kNpcId));
+}
+
+TEST_CASE("[0009-CA-15] a walk of somebody else with a cell outside the map ends at once on its last cell") {
+    InTheWorld world(kStart, MakeGrid({}, {.columns = 120, .rows = 110}));
+    world.Tick(PlayerEnteredAt(kPlayerId, 90, 90, 90, 90));
+    // Inside the map, the same player goes step by step.
+    world.Tick(WalkedBetween(kPlayerId, 90, 90, 94, 90));
+    REQUIRE(world.CellOf(kPlayerId) == GridCell{.x = 91, .y = 90});
+    REQUIRE_FALSE(world.Stands(kPlayerId));
+    struct Told {
+        std::string_view what;
+        Bytes message;
+        GridCell end;
+    };
+    const std::vector<Told> told{
+        {.what = "the end past the last column",
+         .message = WalkedBetween(kPlayerId, 100, 100, 120, 100),
+         .end = {.x = 120, .y = 100}},
+        {.what = "the start past the last row",
+         .message = WalkedBetween(kPlayerId, 100, 110, 100, 104),
+         .end = {.x = 100, .y = 104}},
+        {.what = "both far away",
+         .message = WalkedBetween(kPlayerId, 250, 250, 255, 255),
+         .end = {.x = 255, .y = 255}},
+        {.what = "coming into view outside",
+         .message = PlayerEnteredAt(kPlayerId, 200, 200, 204, 200),
+         .end = {.x = 204, .y = 200}},
+    };
+    for (const Told& one : told) {
+        CAPTURE(one.what);
+        world.Tick(one.message);
+        CHECK(world.CellOf(kPlayerId) == one.end);
+        CHECK(world.Stands(kPlayerId));
+    }
+    CHECK(world.Status() == OnlineStatus::Running);
+}
+
+TEST_CASE("[0009-CA-15] the others go around each other, but not around their own mark nor around the hero") {
+    InTheWorld world;
+    // The hero stands at (100, 100), in the middle of the way of the monster.
+    world.run.transport.Message(HeroEnteredAt(100, 100, 100, 100));
+    world.Tick(NpcEnteredAt(98, 100, 98, 100));
+    world.run.transport.Message(WalkedBetween(kNpcId, 98, 100, 102, 100));
+    const Cells straight{{.x = 98, .y = 100},
+                         {.x = 99, .y = 100},
+                         {.x = 100, .y = 100},
+                         {.x = 101, .y = 100},
+                         {.x = 102, .y = 100}};
+    while (world.tick < 41) {
+        world.Tick();
+        CAPTURE(world.tick);
+        REQUIRE(world.CellOf(kNpcId) == CellAfter(straight, world.tick - 1));
+    }
+    // The server has the monster a cell behind the one where it is marked, and it goes over that one.
+    world.Tick(WalkedBetween(kNpcId, 101, 100, 105, 100));
+    CHECK(world.CellOf(kNpcId) == GridCell{.x = 102, .y = 100});
+    world.TicksUntil(100);
+    REQUIRE(world.CellOf(kNpcId) == GridCell{.x = 105, .y = 100});
+
+    // A player from (103, 100) to (107, 100) goes around it, by the steps 2, 3, 3 and 4.
+    world.Tick(PlayerEnteredAt(kPlayerId, 103, 100, 107, 100));
+    const Cells around{{.x = 103, .y = 100},
+                       {.x = 104, .y = 99},
+                       {.x = 105, .y = 99},
+                       {.x = 106, .y = 99},
+                       {.x = 107, .y = 100}};
+    while (world.tick < 150) {
+        CAPTURE(world.tick);
+        REQUIRE(world.CellOf(kPlayerId) == CellAfter(around, world.tick - 100));
+        world.Tick();
+    }
+}
+
+TEST_CASE(
+    "[0009-CA-15] the others end their walks after the session falls, on the cell that the server said") {
+    InTheWorld world;
+    world.run.transport.Message(PlayerEnteredAt(kPlayerId, 90, 90, 90, 94));
+    const Cells way = Column(90, 90, 94);
+    world.TicksUntil(5);
+    world.run.transport.Closed("the server went away");
+    while (world.tick < 60) {
+        world.Tick();
+        CAPTURE(world.tick);
+        REQUIRE(world.CellOf(kPlayerId) == CellAfter(way, world.tick));
+    }
+    CHECK(world.Status() == OnlineStatus::Failed);
+    CHECK(world.Stands(kPlayerId));
+}
+
+TEST_CASE("[0009-CA-15] a correction moves only its own object, and the hero is never one of the others") {
+    nexum::test_support::MemoryLogSink sink;
+    nexum::debug::Logger log{sink};
+    online_run::ScriptedServer server;
+    server.state = ServerState::InWorld;
+    OnlineClient client(server, log, std::nullopt);
+    double now = 0.0;
+    const auto tick = [&client, &now] {
+        now += 0.04;
+        client.TakeEvents(Seconds{now});
+        client.Tick(Seconds{now});
+    };
+    // A tick that brings these events.
+    const auto tickWith = [&server, &tick](std::vector<mu::world::WorldEvent> events) {
+        server.batches.push_back(std::move(events));
+        tick();
+    };
+    const auto cellOf = [&client](mu::world::ObjectId id) {
+        const nexum::gridrpg::GridWalk* const walk = client.WalkOf(id);
+        REQUIRE(walk != nullptr);
+        return walk->Cell();
+    };
+    // The object of the hero comes before their data, as in no real session.
+    tickWith({world_events::Player(world_events::kHero, "test0Dk", {30, 30}),
+              world_events::Monster(world_events::kMonster, 14, {150, 150})});
+    CHECK(cellOf(world_events::kHero) == GridCell{.x = 30, .y = 30});
+    CHECK(cellOf(world_events::kMonster) == GridCell{.x = 150, .y = 150});
+    tickWith({world_events::Hero()});
+    REQUIRE(client.WalkOfHero() != nullptr);
+    CHECK(client.WalkOf(world_events::kHero) == &client.WalkOfHero()->Walk());
+    CHECK(cellOf(world_events::kHero) == GridCell{.x = 145, .y = 123});
+    client.SetMapOfHero(MakeGrid());
+
+    tickWith({mu::world::ObjectStartedWalking{
+        .id = world_events::kMonster, .source = {150, 150}, .target = {155, 150}}});
+    CHECK(cellOf(world_events::kMonster) == GridCell{.x = 151, .y = 150});
+    tickWith({mu::world::PositionCorrected{.id = world_events::kMonster, .position = {160, 160}}});
+    CHECK(cellOf(world_events::kMonster) == GridCell{.x = 160, .y = 160});
+    CHECK(cellOf(world_events::kHero) == GridCell{.x = 145, .y = 123});
+    tickWith({mu::world::PositionCorrected{.id = {0x0999}, .position = {10, 10}}});
+    CHECK(client.WalkOf({0x0999}) == nullptr);
+
+    // Nobody is left on the cell where the object of the hero came: the monster goes straight over it.
+    server.batches.push_back({mu::world::ObjectStartedWalking{
+        .id = world_events::kMonster, .source = {28, 30}, .target = {32, 30}}});
+    const Cells over{
+        {.x = 28, .y = 30}, {.x = 29, .y = 30}, {.x = 30, .y = 30}, {.x = 31, .y = 30}, {.x = 32, .y = 30}};
+    for (int walked = 1; walked <= 40; ++walked) {
+        tick();
+        CAPTURE(walked);
+        REQUIRE(cellOf(world_events::kMonster) == CellAfter(over, walked));
+    }
+
+    // The hero is still the hero when their object leaves the view.
+    tickWith({mu::world::ObjectStartedWalking{
+        .id = world_events::kHero, .source = {145, 123}, .target = {145, 130}}});
+    CHECK(cellOf(world_events::kHero) == GridCell{.x = 145, .y = 124});
+    tickWith({mu::world::ObjectLeft{.id = world_events::kHero}});
+    CHECK(cellOf(world_events::kHero) == GridCell{.x = 145, .y = 124});
+    CHECK(client.WalkOf(world_events::kHero) == &client.WalkOfHero()->Walk());
 }

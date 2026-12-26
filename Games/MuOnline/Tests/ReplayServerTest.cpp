@@ -8,7 +8,7 @@
 //
 // From slice 9 on, also the walks of the player (CA-12 and CA-13): the hero of the replay walks as the one of
 // the session, tick by tick, without the map; each command comes in its tick, whose mark counts it; and an
-// order given during a replay does nothing.
+// order given during a replay does nothing. The others too, with the map (CA-15).
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -73,6 +73,8 @@ using recording::WorldMessage;
 using namespace session_messages;
 
 constexpr world::ObjectId kHero{0x0200};
+constexpr world::ObjectId kNpc{0x0021};
+constexpr world::ObjectId kPlayer{0x0301};
 // The epoch of the Game Server, the second connection.
 constexpr SessionEpoch kGameServer{2};
 constexpr std::size_t kRoom = std::size_t{64} * 1024;
@@ -582,6 +584,66 @@ TEST_CASE(
     CHECK(replay.client.Status(Seconds{end}) == OnlineStatus::ServerEnded);
     CHECK(replay.server.Commands() == session.recorded.Commands());
     CHECK(replay.server.Ticks() == session.recorded.Ticks());
+    CHECK(replay.Lines(LogLevel::Error).empty());
+}
+
+TEST_CASE("[0009-CA-15] the others of a replay walk as the ones of the session, tick by tick, with the map") {
+    constexpr int kLastTick = 200;
+    const auto mapOfBoth = [] {
+        return walk_test_map::MakeGrid({{.left = 98, .right = 103, .top = 104, .bottom = 104}});
+    };
+    // The player goes around the wall and the monster, and starts another walk in the middle of a step.
+    const std::vector<InTick> script{
+        {.tick = 5, .message = NpcEnteredAt(101, 102, 101, 102), .order = std::nullopt},
+        {.tick = 7, .message = PlayerEnteredAt(kPlayer.value, 101, 100, 101, 108), .order = std::nullopt},
+        {.tick = 40, .message = WalkedBetween(kNpc.value, 101, 102, 97, 102), .order = std::nullopt},
+        {.tick = 63, .message = WalkedBetween(kPlayer.value, 104, 105, 110, 105), .order = std::nullopt},
+        {.tick = 90, .message = NpcLeftTheView(), .order = std::nullopt},
+    };
+    // Where the two are after a tick, or nothing for who is not in view.
+    using Others = std::vector<std::optional<nexum::gridrpg::WalkPosition>>;
+    const auto othersOf = [](const OnlineClient& client) {
+        Others others;
+        for (const world::ObjectId id : {kNpc, kPlayer}) {
+            const nexum::gridrpg::GridWalk* const walk = client.WalkOf(id);
+            others.push_back(walk != nullptr ? std::optional(walk->Position()) : std::nullopt);
+        }
+        return others;
+    };
+
+    LiveSession live;
+    live.character = CharacterInformationAt(100, 100);
+    live.WalkToTheWorld();
+    live.Tick(0.7);
+    live.client.SetMapOfHero(mapOfBoth());
+    std::vector<Others> session{othersOf(live.client)};
+    for (int tick = 1; tick <= kLastTick; ++tick) {
+        for (const InTick& one : script) {
+            if (one.tick == tick) {
+                live.transport.Message(*one.message);
+            }
+        }
+        live.Frame(0.7 + (kTickSeconds * tick));
+        live.Tick(0.7 + (kTickSeconds * tick));
+        session.push_back(othersOf(live.client));
+    }
+    live.recorder.Finish(live.client.View(), Seconds{0.7 + (kTickSeconds * (kLastTick + 1))},
+                         EndReason::Closed);
+    const recording::Recording recorded = ReadBack(live.recorder.Bytes());
+    // They did walk, and arrive.
+    CHECK(session.at(20) != session.at(21));
+    CHECK(session.back() == Others{std::nullopt, nexum::gridrpg::WalkPosition{.from = {.x = 110, .y = 105},
+                                                                              .to = {.x = 110, .y = 105}}});
+
+    Replay replay(recorded);
+    replay.client.Start(Seconds{0.0});
+    for (int tick = 0; tick <= kLastTick; ++tick) {
+        CAPTURE(tick);
+        replay.Frame(kTickSeconds * tick);
+        replay.Tick(kTickSeconds * tick);
+        replay.client.SetMapOfHero(mapOfBoth());
+        REQUIRE(othersOf(replay.client) == session.at(static_cast<std::size_t>(tick)));
+    }
     CHECK(replay.Lines(LogLevel::Error).empty());
 }
 

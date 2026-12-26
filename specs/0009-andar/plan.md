@@ -45,9 +45,10 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`. Na retrospe
 | `scripts/checks` (trava) | a `terms`, com a ordem certa das duas perguntas e o teste novo (P-0065); e o teste dos valores do roteiro da P-0022 (T07) |
 | `.claude/hooks/guard-bash.ps1` e `tests/hooks/` (travas) | as recusas novas, com os casos que passam e os que não passam (P-0072) |
 | `.claude/skills/fechar/SKILL.md` (trava) | o passo do report (P-0070) |
+| `CMakePresets.json` (trava, fora da decisão 9) | o limite de tempo de cada teste, de 300 para 600 s, só no build do Windows com os sanitizers (T16, P-0077) |
 | `nexum_test_main`, `nexum_test_main_tests`, `nexum_unfinished_case_program` (novo, desde a T03) | o filtro do `--case`, lido da variável `NEXUM_TEST_CASE`, porque o CTest não passa argumentos aos programas (P-0072, desde a T01), com o teste `nexum_test_main_takes_the_filter_of_the_environment`; e o nome do caso escrito antes de ele começar (P-0068), com o programa que não chega ao fim, à parte porque ele nunca roda sozinho, e o roteiro `tests/support/CheckUnfinishedCase.cmake`, que o roda nos testes `nexum_test_main_names_the_case_that_stopped` e `nexum_test_main_names_the_case_that_crashed` |
 | `nexum_platform_tests` | o nome trocado no `TextInputTest.cpp` (P-0062) |
-| `nexum_gridrpg`, `nexum_gridrpg_tests` | na área `Grid`, a camada de ocupação e o cabeçalho comum das células (T08); na área nova `Movement`, a busca, os passos e a previsão |
+| `nexum_gridrpg`, `nexum_gridrpg_tests` | na área `Grid`, a camada de ocupação, que conta quantos há em cada célula (T16), e o cabeçalho comum das células (T08); na área nova `Movement`, a busca, os passos e a previsão |
 | `nexum_gridrpg_allocation_tests` (novo) | a busca, os passos e a previsão (T10) sem pedir memória |
 | `other_game`, `other_game_tests` (trava) | a mesma busca com outros custos e outra regra |
 | `MuOnline` | `Mu/World` (o comando de andar e o número da direção de um passo); a área nova `Mu/Rules`; `Mu/Translate` (o pacote de andar); `Mu/Session` (o envio de uma mensagem do jogo, só no mundo, desde a T12); `Mu/Online` (o contrato, o servidor ao vivo, o replay e o tick); `Mu/Recording` (a versão 2 e a trava da impressão); `Mu/Foundation` (o resumo dos tempos); e, só no build de desenvolvimento, `Mu/MapTool` |
@@ -76,7 +77,7 @@ A visão do mundo (`WorldView`) não ganha campo nenhum: ela continua sendo o qu
 Tudo aqui é neutro: os custos, os limites, a ordem das vizinhas e as regras chegam do jogo, como dados. O exemplo é a `WalkRule` da fatia 8.
 
 - **`Grid/GridCell.hpp`** (T08): a célula, que já existia, o passo até uma vizinha e o tamanho da grade, num cabeçalho só. Sem ele, a ocupação e a busca fariam a segunda e a terceira cópia da conta do lugar de uma célula.
-- **`Grid/OccupancyGrid.hpp`:** a camada de ocupação, uma marca por célula, apagada e refeita a cada tick, e nunca gravada. É a terceira camada da IV.7.2 da spec de referência.
+- **`Grid/OccupancyGrid.hpp`:** a camada de ocupação, uma marca por célula, apagada e refeita a cada tick, e nunca gravada. É a terceira camada da IV.7.2 da spec de referência. Desde a T16, ela conta quantos há em cada célula: quem procura um caminho sai da conta, e os outros da mesma célula ficam.
 - **`Movement/PathFinder.hpp`:** a busca. Recebe a grade, a ocupação, a regra de andar, se as células ocupadas bloqueiam, a origem, o alvo, quantas células pode examinar e se aceita parar na mais próxima. Devolve as células do caminho, num espaço reservado. A memória é pedida uma vez, quando a grade chega. Os números que não mudam de um pedido para outro entram nessa hora, e a primeira coluna e a primeira linha de onde um caminho pode sair estão entre eles (T08). Sem caminho, ela diz o motivo.
 - **`Movement/GridWalk.hpp`:** quem anda por uma lista de células. A cada tick, avança o que o jogo mandar. Dá a célula, a posição entre as duas células, com a do tick anterior para o desenho interpolar, e a direção do passo. O que ele faz em cada caso de borda (um caminho trocado no meio de um passo, uma parada, uma recusa, um avanço maior que um passo) está na [página do módulo](../../docs/modules/kit-movement.md#os-passos-no-tempo) (T09).
 - **`Movement/PredictedWalk.hpp`:** a previsão, com os trechos pedidos que ainda esperam resposta. Não sabe o que é um pacote. A busca do andar sem um pedido que combine é de quem chama, que tem a grade: a previsão só recebe as células. O que ela faz em cada caso de borda (dois pedidos que combinam com a mesma resposta, um pedido que o servidor pulou, uma resposta atrasada) está na [página do módulo](../../docs/modules/kit-movement.md#a-previsão) (T10).
@@ -93,15 +94,15 @@ Tudo aqui é neutro: os custos, os limites, a ordem das vizinhas e as regras che
 | Peça | O que faz |
 |---|---|
 | `WalkNumbers` | os números do original, com as fontes: os custos 5 e 7, os limites de 500 e 50 células, a ordem das vizinhas, os 13 passos e o ritmo 12 |
-| `ClickPath` | as duas buscas de um clique: a primeira, até o alvo; se ela falhar, a segunda, até a célula mais próxima. A grade, a ocupação e a busca, que nascem juntas, ficam num lugar só, o `WalkGround`; e o andar que o servidor contou usa só a primeira busca (T11) |
+| `ClickPath` | as duas buscas de um clique: a primeira, até o alvo; se ela falhar, a segunda, até a célula mais próxima. A grade, a ocupação e a busca, que nascem juntas, ficam num lugar só, o `WalkGround`; e o andar que o servidor contou usa só a primeira busca (T11). A mesma busca, sem parar nas pessoas, serve ao andar dos outros (T16) |
 | `HeroWalk` | a ordem de andar até uma célula, dividida em trechos de até 13 passos, com a previsão do Kit |
-| `WalksInView` | os outros jogadores e os monstros, que andam da origem ao destino que o servidor disse |
+| `WalksInView` | os outros jogadores e os monstros, que andam da origem ao destino que o servidor disse. Se as pessoas não deixam outro caminho, eles passam por elas; sem o mapa, com uma célula fora dele, com as paredes fechando o caminho ou com mais de 32 passos, eles vão direto ao destino (T16) |
 
 - **A regra das células é a do servidor** (`kServerWalkRule`) em todas as buscas, a mais rígida das duas. É diferente do que o plano da fatia 8 previa, que era calcular com a do cliente e conferir com a do servidor: assim, a busca já desvia das células em que as duas discordam, em vez de parar na frente delas. Nas células em que as duas concordam, o caminho é o do original.
 - **Continuar sozinho:** ao fim de um caminho que não chegou ao alvo, o personagem procura de novo, da célula em que parou. Ele para quando chega ou quando a busca não o leva mais perto. A segunda busca só aceita uma célula mais próxima que a de partida, então isso sempre acaba. Um clique sem caminho com o personagem ainda andando, como na própria célula dele, procura de novo a cada tick, até ele parar (T11).
 - **Um caminho maior que 13 passos** é guardado inteiro e pedido em trechos. Só se anda o que foi pedido. O original anda um passo a mais do que pede, e o servidor tolera; aqui, essa sobra não existe.
 - **Um clique novo** sai no tick seguinte, da célula em que o personagem está. Há no máximo 4 pedidos sem resposta; o quinto clique espera um deles. Um clique que ainda não pediu nada é mais novo que as respostas do servidor: ele não acaba nos casos da tabela abaixo, e sai de onde o servidor pôs o personagem. Só a sessão que cai acaba com ele (T11).
-- **A ocupação** marca a célula de cada objeto na visão, menos a do próprio personagem.
+- **A ocupação** marca a célula de cada objeto na visão, menos a do próprio personagem. É a célula em que ele está agora, e não a de destino, e ninguém é obstáculo no próprio caminho (T16).
 
 **As áreas** (`areas.txt`), com as ligações novas:
 
@@ -189,7 +190,7 @@ Vale tudo da [versão 1](../0002-gravacao-e-replay/plan.md#o-formato-mucap), com
 - **Bibliotecas externas novas:** nenhuma.
 - **Formatos da engine:** o `.mucap` versão 2 (decisão 5).
 - **Contrato de rede:** o contrato entre o jogo e o servidor cresce (decisão 5). O pacote de andar é o do OpenMU, gerado dos XML dele desde a fatia 1.
-- **Travas:** as da decisão 9 da spec, cada mudança explicada antes da edição.
+- **Travas:** as da decisão 9 da spec, cada mudança explicada antes da edição. Fora dela, o dono aprovou em 2026-12-26 uma linha no `CMakePresets.json`, na T16 ([Decisões do dono](tasks.md#decisões-do-dono)).
 - **O cache do dono:** a caminhada de 39 células lê a grade de Lorencia de `cache\mu`, no computador dele. Nenhum dado dela entra no repositório: os testes comuns usam paredes feitas no código.
 
 ## Fontes da central usadas
@@ -204,6 +205,7 @@ Base: o cliente `c405ae907` e o servidor `b53c704c6`. A imagem 0.10.1 é o `766d
 | O que o servidor confere em cada pedido, e a resposta a cada caso | a mesma spec, §8.2, "O que o servidor confere"; `knowledge/protocolo/2026-11-18-fluxo-de-sessao-cliente-servidor.md`, §4 e §5 | `b53c704c6` |
 | O ritmo de cada passo | a spec de referência, I.13.8; `Server/src/GameLogic/PlayerMovement.cs` (`GetStepDelay`), `Walker.cs` e, para os monstros, `NPC/Monster.cs`, do OpenMU (MIT) | `b53c704c6` |
 | O eco, a correção e o andar dos outros | a spec do protocolo, §8 (`ObjectWalkedExtended` e `ObjectMoved`); o achado das direções, "O eco" | `c405ae907` e `b53c704c6` |
+| O caminho dos outros, refeito no cliente, e quantos passos o servidor anda de uma vez (T16) | a spec do protocolo, §8 (os limites de passos e o `ObjectWalkedExtended`) e §8.2 ("O servidor não confere" e a última linha das regras); o fluxo de sessão, §6 ("Movimento dos outros"); `NPC/Monster.cs` do OpenMU (MIT), `WalkToAsync` | `c405ae907` e `b53c704c6` |
 | O próprio personagem entrando na visão (T13) | a spec do protocolo, §6.12 (o item 8) e §8.2 (`AddCharacterToScopeExtended`); o fluxo de sessão, §6 ("Aparecer traz estado") | `c405ae907` e `b53c704c6` |
 | Os avisos de posição da imagem 0.10.1 | `knowledge/protocolo/2026-11-21-versao-docker-para-testes.md`, §2; `knowledge/protocolo/2026-11-21-capturas-reais-sessao-106-3.md`, §4, item 4 | `766da9a12` e `b53c704c6` |
 | As condições exatas de cada aviso | `PlayerMovement.cs` do OpenMU (MIT), lido no GitHub no commit da imagem, e `PlugIns/WalkSpeedCheck.cs`, na central | `766da9a12` e `b53c704c6` |
@@ -280,6 +282,7 @@ Os exemplos foram calculados só com a descrição, num roteiro próprio fora do
 | Entradas e saídas | o pedido; o eco com a origem e o destino, a correção ou nada | §8 e §8.2; fluxo de sessão, §5 |
 | Ordem dos passos | o eco sai antes do 1º passo; os eventos chegam na ordem em que o servidor os mandou | §8; fluxo de sessão, §4 |
 | O próprio personagem entrando na visão (T13) | a mensagem traz a célula em que ele está e, se ele anda, o destino. Parado, vale como uma correção; andando, como um andar que o servidor contou | §6.12 e §8.2 (`AddCharacterToScopeExtended`); fluxo de sessão, §6 |
+| O andar dos outros (T16) | uma mensagem só, no começo, com a origem e o destino, sem os passos: cada cliente procura o caminho. O original usa só o destino; aqui, ele parte da origem que o servidor disse, como o personagem. O servidor não confere quem está no caminho nem no destino, e manda de novo, parado, quem saltou para outro lugar | §8 e §8.2; fluxo de sessão, §6; `ObjectMovedPlugIn.cs` (`ObjectMovedAsync`) |
 | De qual pedido é uma resposta (T10) | não há número de sequência. O servidor trata um pedido por vez, na ordem, e o eco parte da origem do pedido, que ele adota antes de andar. Um pedido ignorado não para o andar anterior. Conferido só neste commit, e não no da imagem 0.10.1 | fluxo de sessão, §5; §8.2; `PlayerMovement.cs` (`WalkToAsync`) |
 | Tempos | nenhum prazo na descrição: os 10 segundos são regra nossa | este plano |
 | Limites e casos de erro | o 1º passo bloqueado ou a origem longe dão correção; um passo depois dele, um destino menor; congelado, atordoado ou dormindo, nada | §8.2 |
@@ -326,7 +329,7 @@ Perguntas abertas para a central: nenhuma
 - **A interrupção:**
   - **a gravação** continua com o limite do [TD-0039](../../docs/TECH_DEBT.md): se o programa travar, ela se perde. Um arquivo cortado é recusado com o motivo, também no meio de um comando. O teste corta a gravação em cada registro novo;
   - **o programa fechado no meio de um caminho** não envia nada a mais: o servidor termina o trecho pedido, de até 13 passos. O teste de integração fecha andando e entra de novo;
-  - **a sessão que cai no meio de um caminho** para o personagem na célula em que está, e o clique diz por que não anda. O teste derruba a sessão durante um trecho;
+  - **a sessão que cai no meio de um caminho** para o personagem na célula em que está, e o clique diz por que não anda. O teste derruba a sessão durante um trecho. Os outros acabam o caminho que o servidor já tinha dito (T16);
   - **os 30 minutos interrompidos** recomeçam do zero: não se somam pedaços;
   - **a captura da cena** só troca o arquivo quando a imagem está inteira, como hoje.
 
@@ -334,7 +337,7 @@ Perguntas abertas para a central: nenhuma
 
 | Dado | Conferência do Nexum | Alvo de fuzzing |
 |---|---|---|
-| O andar e a correção que o servidor manda | a leitura de hoje; antes da busca, a origem e o destino são conferidos contra a grade aberta, e uma célula fora dela leva a marca direto ao destino. No Kit, a busca a recusa com o motivo, e a ocupação não a marca (T08). Desde a T13, vale para o personagem | `muonline_dialect_packets` |
+| O andar e a correção que o servidor manda | a leitura de hoje; antes da busca, a origem e o destino são conferidos contra a grade aberta, e uma célula fora dela leva a marca direto ao destino. No Kit, a busca a recusa com o motivo, e a ocupação não a marca (T08). Desde a T13, vale para o personagem, e, desde a T16, para os outros | `muonline_dialect_packets` |
 | O `.mucap` versão 2 | as recusas da versão 1 e as novas da seção do formato, tudo antes de entregar o primeiro registro | `muonline_recording` |
 | A grade de células do cache, usada pela busca | a leitura da fatia 8, sem mudança. Numa grade maior que 256 células de lado, um caminho por uma célula que um pedido não consegue dizer não sai, e a ordem acaba, com o motivo no log (T13) | `nexum_assets_cell_field` |
 | A linha de comando, com o `--walk` | `ParseClientOptions`: cada valor é uma célula de 0 a 255, no máximo 32 pontos, e cada combinação errada é recusada com o motivo | não se aplica |

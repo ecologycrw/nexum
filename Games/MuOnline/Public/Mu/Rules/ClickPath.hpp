@@ -38,4 +38,10 @@ struct WalkGround {
 [[nodiscard]] nexum::gridrpg::Path FindWholePath(WalkGround& ground, nexum::gridrpg::GridCell origin,
                                                  nexum::gridrpg::GridCell target) noexcept;
 
+// The same search, where people are not in the way. The server does not ask who is on the cells of a walk
+// (section 8.2 of the same spec), so somebody else may have gone through them (WalksInView.hpp).
+[[nodiscard]] nexum::gridrpg::Path FindWholePathThroughPeople(WalkGround& ground,
+                                                              nexum::gridrpg::GridCell origin,
+                                                              nexum::gridrpg::GridCell target) noexcept;
+
 } // namespace mu::rules

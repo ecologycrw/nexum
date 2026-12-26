@@ -125,7 +125,12 @@
       "environment": { "NEXUM_FAILURES_AS_TEXT": "1" }
     },
     { "name": "windows-dev", "inherits": "base", "configurePreset": "windows-dev" },
-    { "name": "windows-asan", "inherits": "base", "configurePreset": "windows-asan" },
+    {
+      "name": "windows-asan",
+      "inherits": "base",
+      "configurePreset": "windows-asan",
+      "execution": { "noTestsAction": "error", "timeout": 600 }
+    },
     { "name": "windows-release", "inherits": "base", "configurePreset": "windows-release" },
     { "name": "linux-dev", "inherits": "base", "configurePreset": "linux-dev" },
     { "name": "linux-gcc-dev", "inherits": "base", "configurePreset": "linux-gcc-dev" },

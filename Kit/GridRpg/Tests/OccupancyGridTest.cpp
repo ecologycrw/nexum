@@ -33,7 +33,7 @@ TEST_CASE("[0009-CA-08] an occupancy grid has someone only on the marked cells, 
 
     occupancy.Mark({.x = 2, .y = 0});
     occupancy.Mark({.x = 0, .y = 1});
-    // Two on the same cell are one mark.
+    // Two on the same cell are one occupied cell.
     occupancy.Mark({.x = 0, .y = 1});
     CHECK(occupancy.IsOccupied({.x = 2, .y = 0}));
     CHECK(occupancy.IsOccupied({.x = 0, .y = 1}));
@@ -44,6 +44,42 @@ TEST_CASE("[0009-CA-08] an occupancy grid has someone only on the marked cells, 
     occupancy.Mark({.x = 1, .y = 1});
     CHECK(occupancy.IsOccupied({.x = 1, .y = 1}));
     CHECK(CountOccupied(occupancy) == 1);
+}
+
+TEST_CASE("[0009-CA-08] whoever is taken out of a cell leaves there the others who were marked") {
+    OccupancyGrid occupancy(GridSize{.columns = 3, .rows = 2});
+    constexpr GridCell kShared{.x = 1, .y = 1};
+    constexpr GridCell kOther{.x = 2, .y = 0};
+    occupancy.Mark(kShared);
+    occupancy.Mark(kShared);
+    occupancy.Mark(kOther);
+    occupancy.Unmark(kShared);
+    CHECK(occupancy.IsOccupied(kShared));
+    occupancy.Unmark(kShared);
+    CHECK_FALSE(occupancy.IsOccupied(kShared));
+    CHECK(occupancy.IsOccupied(kOther));
+
+    // Nobody can be taken out of an empty cell, nor from outside the grid: the next mark counts as ever.
+    occupancy.Unmark(kShared);
+    occupancy.Unmark({.x = 3, .y = 0});
+    occupancy.Unmark({.x = -1, .y = 1});
+    CHECK(CountOccupied(occupancy) == 1);
+    occupancy.Mark(kShared);
+    CHECK(CountOccupied(occupancy) == 2);
+
+    // A clear takes out everyone, however many they were.
+    occupancy.Mark(kShared);
+    occupancy.Clear();
+    CHECK(CountOccupied(occupancy) == 0);
+}
+
+TEST_CASE("[0009-CA-08] a cell with more people than it can count still has someone") {
+    OccupancyGrid occupancy(GridSize{.columns = 1, .rows = 1});
+    constexpr GridCell kOnly{.x = 0, .y = 0};
+    for (std::uint32_t person = 0; person <= std::numeric_limits<std::uint16_t>::max(); ++person) {
+        occupancy.Mark(kOnly);
+    }
+    CHECK(occupancy.IsOccupied(kOnly));
 }
 
 TEST_CASE("[0009-CA-08] a cell outside an occupancy grid marks nothing and has nobody") {

@@ -17,6 +17,7 @@ namespace {
 
 using mu::rules::FindClickPath;
 using mu::rules::FindWholePath;
+using mu::rules::FindWholePathThroughPeople;
 using mu::rules::WalkGround;
 using nexum::gridrpg::GridCell;
 using nexum::gridrpg::Path;
@@ -169,4 +170,15 @@ TEST_CASE("[0009-CA-08] the path of a walk of the server goes to its end, or the
     const Path refused = FindWholePath(ground, kStart, target);
     CHECK(refused.outcome == PathOutcome::TargetBlocked);
     CHECK(refused.cells.empty());
+}
+
+TEST_CASE("[0009-CA-08] the path through people goes over them, and not over the walls") {
+    const GridCell target{.x = 104, .y = 100};
+    WalkGround ground = MakeGround({}, {{.x = 102, .y = 100}, target});
+    CHECK(StepsOf(FindWholePathThroughPeople(ground, kStart, target).cells) == "3333");
+    WalkGround walled =
+        MakeGround({{.left = 102, .right = 102, .top = 98, .bottom = 102}}, {{.x = 101, .y = 99}});
+    CHECK(StepsOf(FindWholePathThroughPeople(walled, kStart, target).cells) == "122454");
+    WalkGround blocked = MakeGround({{.left = 104, .right = 104, .top = 100, .bottom = 100}});
+    CHECK(FindWholePathThroughPeople(blocked, kStart, target).outcome == PathOutcome::TargetBlocked);
 }
