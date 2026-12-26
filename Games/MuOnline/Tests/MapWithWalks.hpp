@@ -37,10 +37,9 @@ inline constexpr float kPixels = 16.0F;
 inline constexpr mu::world::Cell kHeroCell{128, 128};
 inline constexpr mu::world::Cell kMonsterStart{134, 128};
 
-// The file of a map: an open field with these areas on it.
-[[nodiscard]] inline map_test_cache::CacheFile
-MapWith(mu::assets::AttributeGridNumbers map, std::initializer_list<walk_test_map::Area> areas = {}) {
-    const nexum::gridrpg::AttributeGrid grid = walk_test_map::MakeGrid(areas);
+// The file of a map with these cells.
+[[nodiscard]] inline map_test_cache::CacheFile FileOf(mu::assets::AttributeGridNumbers map,
+                                                      const nexum::gridrpg::AttributeGrid& grid) {
     std::vector<std::uint8_t> cells;
     cells.reserve(grid.Size().CellCount());
     for (std::int32_t y = 0; y < grid.Rows(); ++y) {
@@ -49,6 +48,12 @@ MapWith(mu::assets::AttributeGridNumbers map, std::initializer_list<walk_test_ma
         }
     }
     return map_test_cache::GridFile(map, grid.Columns(), grid.Rows(), std::move(cells));
+}
+
+// The same with an open field with these areas on it.
+[[nodiscard]] inline map_test_cache::CacheFile
+MapWith(mu::assets::AttributeGridNumbers map, std::initializer_list<walk_test_map::Area> areas = {}) {
+    return FileOf(map, walk_test_map::MakeGrid(areas));
 }
 
 // A cache whose only map is the one of the character, an open field.

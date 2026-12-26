@@ -116,6 +116,8 @@ Em `Games/MuOnline/Tests/` (`muonline_tests`), com mapas feitos no código (`Wal
 - **`HeroWalkTest.cpp`:** os pedidos de uma ordem, a continuação e o que cada resposta do servidor faz com ela; um personagem que repete os pedidos de outro, sem o mapa, com os dois no mesmo lugar em cada tick; e milhares de pedidos sorteados, em mapas sorteados e com um servidor que responde de todo jeito. Cada um tem até 13 passos, parte da célula do personagem e só pisa em células que o servidor aceita;
 - **`WalksInViewTest.cpp`:** o exemplo do plano, com o lugar em cada tick, e cada regra do andar dos outros. Os caminhos esperados vêm de um roteiro à parte, escrito só da descrição.
 
+A memória dos três no quadro, com cada resposta do servidor e mais de duzentas pessoas andando, é medida no `FrameAllocationTest.cpp` (`muonline_frame_allocation_tests`, `[0009-CA-17]`), descrito em [MU: Online](mu-online.md#testes).
+
 Em `RealCacheTest.cpp` (`muonline_real_cache_tests`), a caminhada de 39 células sobre a grade de Lorencia do cache do dono, com os três pedidos que o cliente original mandou. Ela é pulada sem o cache ([guia do dev](../setup/DEV.md#o-teste-do-cache-real)).
 
 ## Itens provisórios

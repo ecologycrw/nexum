@@ -141,7 +141,7 @@ add_dependencies(muonline_packet_tests muonline_packets)
 # Vulkan hidden, and checks that its device opened on Direct3D 12 (P-0051).
 nexum_add_tests(muonline_frame_allocation_tests
     SOURCES FrameAllocationTest.cpp
-    DEPS MuOnline nexum_test_allocation_counter nexum_test_gpu_backend)
+    DEPS MuOnline nexum_test_allocation_counter nexum_test_gpu_backend Nexum::NetTestServer)
 include("${PROJECT_SOURCE_DIR}/tests/support/Direct3D12Run.cmake")
 nexum_add_direct3d12_run(muonline_frame_allocation_tests)
 # CA-17 of slice 4: the frames of the model viewer, playing a model, ask for no memory either; and CA-14 of slice
@@ -150,11 +150,12 @@ nexum_add_direct3d12_run(muonline_frame_allocation_tests)
 # monster of the cache of the tests of the viewer (ViewerTestCache.hpp). The viewer is only in the development build.
 # INV-13, since slice 8: nor does what the window of the authoring tools does at every frame around the drawing, nor
 # the panels of the map tool; and CA-16 of slice 8: nor does the whole frame of MuClient with the map tool, with a
-# replay running in it.
+# replay running in it. CA-17 of slice 9: nor does that frame while the character and the others walk, live and in a
+# replay; the same without the tool, also in the build of the player, is in FrameAllocationTest.cpp.
 if(NEXUM_AUTHORING)
     target_sources(muonline_frame_allocation_tests PRIVATE MapAppFrameAllocationTest.cpp
-        MapPanelFrameAllocationTest.cpp ToolWindowFrameAllocationTest.cpp ViewerFrameAllocationTest.cpp
-        ${map_app_sources} ${tool_window_sources})
+        MapPanelFrameAllocationTest.cpp MapWalkFrameAllocationTest.cpp ToolWindowFrameAllocationTest.cpp
+        ViewerFrameAllocationTest.cpp ${map_app_sources} ${tool_window_sources})
     target_include_directories(muonline_frame_allocation_tests PRIVATE "${tool_window_folder}")
     target_compile_definitions(muonline_frame_allocation_tests PRIVATE NEXUM_AUTHORING_ENABLED=1)
     target_link_libraries(muonline_frame_allocation_tests PRIVATE nexum_test_log nexum_test_paths)
