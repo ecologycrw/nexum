@@ -45,7 +45,8 @@ As regras do andar:
 - **o `SkipTo` põe a pessoa numa célula de onde o próximo caminho sai.** Se o caminho que ela já anda passa por essa célula, ela vai para o começo do passo que chega lá, e não salta uma célula inteira. Senão, é um `Place`. Quem já está nela não muda;
 - **um avanço maior que um passo** termina quantos passos couberem no tick;
 - **um caminho recusado não muda nada.** O `FollowOutcome` diz por quê: não tem nenhum passo (está vazio ou só tem uma célula), tem mais células que o espaço reservado, não sai da célula de quem anda ou pula uma célula;
-- **a direção** é a do passo, ou a do último passo de quem parou. Antes do primeiro, desde que a pessoa foi criada ou posta numa célula, não há direção: o jogo usa a que ele conhece.
+- **a direção** é a do passo, ou a do último passo de quem parou. Antes do primeiro, desde que a pessoa foi criada ou posta numa célula, não há direção: o jogo usa a que ele conhece;
+- **o `StepsBegun` conta os passos** que a pessoa começou desde que foi criada, ou seja, quantas células ela andou. Uma célula em que ela foi posta não conta. Os passos que o `SkipTo` pula contam, porque ela os andou na outra rodada.
 
 O jogo chama o `Advance` em todo tick, também para quem está parado. Sem isso, a posição do tick anterior fica velha, e o desenho repete o fim do último passo.
 

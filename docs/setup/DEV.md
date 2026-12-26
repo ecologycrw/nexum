@@ -123,6 +123,7 @@ O programa fica na pasta de build do preset, como `build/windows-dev/Games/MuOnl
 | Abrir o visualizador, com um modelo do cache ou sem nenhum (só no build de desenvolvimento; sem `--connect`, `--replay` e `--record`) | `--authoring --cache PASTA [--model NOME] [--textures NOME]... [--user-folder PASTA]` |
 | Abrir a ferramenta do mapa, com os mapas do cache vistos de cima (só no build de desenvolvimento; sem as opções do visualizador) | `--authoring --map --cache PASTA [--user-folder PASTA]` |
 | O mesmo, com uma sessão ao vivo, que também pode ser gravada, ou com uma gravação | as opções acima, com `--connect` e as opções dele, ou com `--replay ARQUIVO.mucap` |
+| O mesmo, ao vivo, com o personagem andando sozinho em voltas por 1 a 32 células (só no build de desenvolvimento; sem `--replay` e `--capture`) | as opções acima, com `--connect`, e `--walk X,Y` uma vez para cada célula |
 | Gravar sem janela a cena de prova do visualizador, com as ferramentas por cima ou sem elas, a mesma cena com o boneco em peças, ou um modelo do cache (só no build de desenvolvimento) | `--capture ARQUIVO.png --authoring [--tools \| --parts]` ou `--capture ARQUIVO.png --authoring --cache PASTA --model NOME [--textures NOME]...` |
 | Gravar sem janela a cena de prova da ferramenta do mapa, com um mapa e uma sessão próprios (só no build de desenvolvimento; sem `--cache` e sem sessão) | `--capture ARQUIVO.png --authoring --map` |
 
@@ -158,6 +159,14 @@ O primeiro mapa da lista, o `World1`, abre sozinho. No meio fica o Mapa: a roda 
 ```powershell
 .\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu --connect 127.0.0.1:44406 --account test0 --record build\mapa.mucap
 ```
+
+**Para andar sem ninguém clicando,** dê os pontos de uma volta com o `--walk X,Y`, uma vez para cada um. O personagem vai de um ao outro, na ordem pedida, e recomeça, até o programa fechar. Aqui, por 60 segundos, entre as duas pontas da caminhada de Lorencia que a central mediu:
+
+```powershell
+.\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu --connect 127.0.0.1:44406 --account test0 --world-seconds 60 --walk 134,151 --walk 132,112
+```
+
+O log avisa de um ponto a que ele não chegou, e a volta segue para o próximo. Um clique com o botão direito é só um desvio: depois dele, a volta continua. No fim de toda sessão em que o personagem entrou no mundo, a linha "client: the walk of the hero:" diz quantas células ele andou, quantos pedidos saíram e como cada um terminou ([o que cada número quer dizer](../modules/mu-online.md#conceitos)).
 
 Para ver a mesma sessão de novo, sem o servidor:
 

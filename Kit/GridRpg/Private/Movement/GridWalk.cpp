@@ -118,6 +118,7 @@ void GridWalk::BeginNextStep() noexcept {
              .walked = 0,
              .length = step.IsDiagonal() ? m_lengths.diagonal : m_lengths.straight};
     m_direction = step;
+    ++m_stepsBegun;
 }
 
 } // namespace nexum::gridrpg

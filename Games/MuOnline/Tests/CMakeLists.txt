@@ -90,6 +90,9 @@ if(NEXUM_AUTHORING)
     # CA-14 of slice 9: the clicks of the player that have the character walk, and what the map shows of them; and
     # CA-12: the same clicks in a replay.
     target_sources(muonline_tests PRIVATE MapOrdersTest.cpp)
+    # CA-16 of slice 9: the character that goes around the points of --walk; in the window of MuClient, the case is in
+    # MapSessionTest.cpp.
+    target_sources(muonline_tests PRIVATE WalkRoundTest.cpp)
     target_compile_definitions(muonline_tests PRIVATE NEXUM_AUTHORING_ENABLED=1)
     target_sources(muonline_tests PRIVATE FigureOpeningTest.cpp ModelListTest.cpp ModelViewerTest.cpp
         ViewerCameraTest.cpp ViewerCaptureTest.cpp ViewerCharacterTest.cpp ViewerCharactersFileTest.cpp

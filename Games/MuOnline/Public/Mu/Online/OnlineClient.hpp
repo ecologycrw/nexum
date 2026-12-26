@@ -111,6 +111,12 @@ public:
     // One line about the session: the time in the world, the words of the server and the objects in view.
     [[nodiscard]] std::string Summary(nexum::time::Seconds now) const;
 
+    // One line about the walk of the hero since they entered the world: the cells that they walked, the
+    // requests that left, how each one ended and the corrections of their position. A request that still
+    // waited for its answer is counted apart, so the numbers add up to the ones that left. Empty when the
+    // hero was never in the world.
+    [[nodiscard]] std::string WalkSummary() const;
+
     [[nodiscard]] const world::WorldView& View() const noexcept { return m_view; }
     // The walk of the hero, ahead of the server, or null before they are in the world.
     [[nodiscard]] const rules::HeroWalk* WalkOfHero() const noexcept {
@@ -154,6 +160,8 @@ private:
     // Born when the hero enters the world, and again at each entry.
     std::optional<rules::HeroWalk> m_heroWalk;
     std::uint32_t m_correctionsOfHero = 0;
+    // The requests of the walk of the hero that did not leave, which its counts have as asked.
+    std::uint32_t m_requestsNotSent = 0;
     // The ones of the other objects in view.
     rules::WalksInView m_otherWalks;
     // The map where the hero walks, and its number on the server.

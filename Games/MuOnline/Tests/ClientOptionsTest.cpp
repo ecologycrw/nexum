@@ -9,6 +9,7 @@
 
 #include "Mu/App/ClientOptions.hpp"
 #include "Nexum/Core/Result.hpp"
+#include "Nexum/GridRpg/Grid/GridCell.hpp"
 #include "Nexum/Render/GpuBackend.hpp"
 
 using mu::BuildKind;
@@ -17,6 +18,7 @@ using mu::app::ClientUsage;
 using mu::app::MakeSessionOptions;
 using mu::app::ParseClientOptions;
 using mu::app::ServerAddress;
+using nexum::gridrpg::GridCell;
 using nexum::render::GpuBackend;
 
 namespace {
@@ -937,4 +939,115 @@ TEST_CASE("[0008-CA-17] the player build refuses the capture of the map tool") {
           "--authoring exists only in the development build");
     CHECK(ErrorOf(Parse({"--map", "--authoring", "--capture", "a.png"}, BuildKind::Player)) ==
           "--map exists only in the development build");
+}
+
+namespace {
+
+// The map tool with a live session and these options after it.
+nexum::core::Result<ClientOptions> ParseOnMap(const std::vector<std::string_view>& options) {
+    std::vector<std::string_view> arguments{"MuClient",  "--authoring",     "--map",     "--cache", "c",
+                                            "--connect", "127.0.0.1:44406", "--account", "test0"};
+    arguments.insert(arguments.end(), options.begin(), options.end());
+    return ParseClientOptions(arguments, BuildKind::Development);
+}
+
+} // namespace
+
+TEST_CASE("[0009-CA-16] --walk takes a cell each time it is given, in the order given") {
+    const auto none = ParseOnMap({});
+    REQUIRE_MESSAGE(none.has_value(), (none ? "" : none.error().message));
+    CHECK(none->walkPoints.empty());
+
+    const auto one = ParseOnMap({"--walk", "135,125"});
+    REQUIRE_MESSAGE(one.has_value(), (one ? "" : one.error().message));
+    CHECK(one->walkPoints == std::vector<GridCell>{{.x = 135, .y = 125}});
+
+    // The first and the last number of a cell, and a cell twice, also with other options between them.
+    const auto round = ParseOnMap({"--walk", "255,0", "--walk", "0,255", "--world-seconds", "1800", "--walk",
+                                   "255,0", "--record", "a.mucap"});
+    REQUIRE_MESSAGE(round.has_value(), (round ? "" : round.error().message));
+    CHECK(round->walkPoints ==
+          std::vector<GridCell>{{.x = 255, .y = 0}, {.x = 0, .y = 255}, {.x = 255, .y = 0}});
+    CHECK(round->worldSeconds == 1800U);
+    CHECK(round->recordPath == "a.mucap");
+    CHECK(ClientUsage(BuildKind::Development).find("[--walk X,Y]...") != std::string_view::npos);
+}
+
+TEST_CASE("[0009-CA-16] --walk takes up to 32 cells") {
+    std::vector<std::string_view> options;
+    for (int point = 0; point < 32; ++point) {
+        options.insert(options.end(), {"--walk", "1,2"});
+    }
+    const auto most = ParseOnMap(options);
+    REQUIRE_MESSAGE(most.has_value(), (most ? "" : most.error().message));
+    CHECK(most->walkPoints.size() == 32);
+    options.insert(options.end(), {"--walk", "3,4"});
+    CHECK(ErrorOf(ParseOnMap(options)) == "--walk takes at most 32 cells, one each time it is given");
+}
+
+TEST_CASE("[0009-CA-16] --walk refuses a value that is not a cell") {
+    for (const std::string_view value :
+         {"",        ",",       "135",   "135,", ",125",     "135,125,1",    "256,0",
+          "0,256",   "-1,5",    "5,-1",  "+1,5", "135, 125", " 135,125",     "135,125 ",
+          "135;125", "135.125", "1.5,2", "x,y",  "0x1,2",    "99999999999,1"}) {
+        CAPTURE(value);
+        const std::string reason =
+            "--walk needs a cell X,Y, with each number from 0 to 255, such as 135,125, not '" +
+            std::string(value) + "'";
+        CHECK(ErrorOf(ParseOnMap({"--walk", value})) == reason);
+        // After a good one too.
+        CHECK(ErrorOf(ParseOnMap({"--walk", "1,2", "--walk", value})) == reason);
+    }
+    CHECK(ErrorOf(ParseOnMap({"--walk"})) == "--walk needs a value");
+}
+
+TEST_CASE("[0009-CA-16] --walk comes with the map tool and a live session, each refusal with its reason") {
+    const std::string map = "--walk has the character walk on the map tool, so it comes with --map";
+    const std::string connect = "--walk needs --connect, the server where the character walks";
+    const std::string replay =
+        "--walk has the character walk, and in a replay it only repeats the recording, "
+        "so it comes without --replay";
+    const std::string capture = "--walk has the character of a session walk, and a capture has none, so it "
+                                "comes without --capture";
+    const std::vector<std::pair<std::vector<std::string_view>, std::string>> refused{
+        {{}, map},
+        {{"--connect", "127.0.0.1:44406", "--account", "test0"}, map},
+        {{"--authoring", "--cache", "c"}, map},
+        {{"--replay", "a.mucap"}, map},
+        {{"--capture", "a.png"}, map},
+        {{"--authoring", "--map", "--cache", "c"}, connect},
+        {{"--authoring", "--map", "--cache", "c", "--account", "test0"}, connect},
+        {{"--authoring", "--map", "--cache", "c", "--replay", "a.mucap"}, replay},
+        {{"--authoring", "--map", "--capture", "a.png"}, capture},
+        {{"--authoring", "--map", "--cache", "c", "--capture", "a.png", "--connect", "127.0.0.1:44406",
+          "--account", "test0"},
+         capture},
+        // With all that it needs, the other options keep their reasons.
+        {{"--map", "--cache", "c", "--connect", "127.0.0.1:44406", "--account", "test0"},
+         "--map opens the map tool of the authoring mode, so it comes with --authoring"},
+        {{"--authoring", "--map", "--connect", "127.0.0.1:44406", "--account", "test0"},
+         "--map needs --cache, the folder of the converted cache"},
+        {{"--authoring", "--map", "--cache", "c", "--connect", "127.0.0.1:44406"},
+         "--connect needs --account, the account of the login"},
+    };
+    for (const auto& [options, reason] : refused) {
+        CAPTURE(reason);
+        // Before the other options and after them.
+        std::vector<std::string_view> first{"MuClient", "--walk", "135,125"};
+        first.insert(first.end(), options.begin(), options.end());
+        CHECK(ErrorOf(ParseClientOptions(first, BuildKind::Development)) == reason);
+        std::vector<std::string_view> last{"MuClient"};
+        last.insert(last.end(), options.begin(), options.end());
+        last.insert(last.end(), {"--walk", "135,125"});
+        CHECK(ErrorOf(ParseClientOptions(last, BuildKind::Development)) == reason);
+    }
+}
+
+TEST_CASE("[0009-CA-16] the player build refuses --walk, and its usage has no word of it") {
+    const std::string refusal = "--walk exists only in the development build";
+    CHECK(ErrorOf(Parse({"--walk", "135,125"}, BuildKind::Player)) == refusal);
+    CHECK(ErrorOf(Parse({"--connect", "127.0.0.1:44406", "--account", "test0", "--walk", "135,125"},
+                        BuildKind::Player)) == refusal);
+    CHECK(ErrorOf(Parse({"--walk"}, BuildKind::Player)) == refusal);
+    CHECK(ClientUsage(BuildKind::Player).find("--walk") == std::string_view::npos);
 }

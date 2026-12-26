@@ -4,10 +4,12 @@
 // falls or ends; the live server over a transport in memory, recorded and then replayed; and the program
 // closed with the network and a reading pending. No test needs a real server. The messages come from
 // SessionMessages.hpp, with their sources. At the end, the map of the character that the tool gives to the
-// client, whose orders need it, and what becomes of a walk at the end of the session (slice 9).
+// client, whose orders need it, what becomes of a walk at the end of the session, and the character that goes
+// around the points of --walk, with the summary of its walk in the log (slice 9).
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <array>
 #include <chrono>
 #include <cmath>
 #include <cstddef>
@@ -124,7 +126,20 @@ public:
     [[nodiscard]] bool Walk(const mu::world::WalkCommand& command, Seconds /*now*/) override {
         steps.emplace_back("walk");
         walks.push_back(command);
+        if (answersWalks) {
+            const GridCell end = EndOf(command);
+            given.emplace_back(mu::world::ObjectStartedWalking{
+                .id = kHero,
+                .source = command.Source(),
+                .target = {static_cast<std::uint8_t>(end.x), static_cast<std::uint8_t>(end.y)}});
+        }
         return true;
+    }
+
+    // The cell where a walk ends.
+    [[nodiscard]] static GridCell EndOf(const mu::world::WalkCommand& command) {
+        std::array<GridCell, mu::world::WalkCommand::kMostCells> room{};
+        return command.CellsIn(room).back();
     }
 
     void TickEnded(const mu::world::WorldView& /*view*/, const mu::online::TickCounts& counts,
@@ -154,6 +169,8 @@ public:
     std::string reason;
     Lines steps;
     std::vector<mu::world::WalkCommand> walks;
+    // Whether the character walks each request whole, which the next frame hears.
+    bool answersWalks = false;
     std::size_t applied = 0;
     // The next tick with events ends the session with an error, as in a replay that finds its difference.
     bool failsInTheNextTick = false;
@@ -379,8 +396,10 @@ struct LiveTool {
     test_transport::ScriptedTransport* transport = nullptr;
 
     explicit LiveTool(std::string_view name, std::optional<std::uint32_t> worldSeconds = std::nullopt,
-                      std::optional<map_test_cache::CacheFile> firstMap = std::nullopt)
+                      std::optional<map_test_cache::CacheFile> firstMap = std::nullopt,
+                      std::vector<GridCell> walkPoints = {})
         : tool(name) {
+        tool.options.walkPoints = std::move(walkPoints);
         if (firstMap) {
             tool.firstMap = *std::move(firstMap);
         }
@@ -942,8 +961,12 @@ struct WalkingTool {
     ToolOfTest tool;
     ServerInMemory* server = nullptr;
 
-    // `held` is the file of the cache whose reading waits for the gate.
-    explicit WalkingTool(std::string_view name, std::string_view held = {}) : tool(name) {
+    // `held` is the file of the cache whose reading waits for the gate, and `walkPoints`, the points of
+    // --walk.
+    explicit WalkingTool(std::string_view name, std::string_view held = {},
+                         std::vector<GridCell> walkPoints = {})
+        : tool(name) {
+        tool.options.walkPoints = std::move(walkPoints);
         tool.firstMap = OpenField();
         server = &tool.OpenWithServer(held);
         EnterWorld(*server, 0);
@@ -1247,4 +1270,189 @@ TEST_CASE("[0009-CA-12] closing the map tool with an order that did not leave ye
     CHECK(tool.Close() == AppStatus::Success);
     CHECK(walking.server->applied == applied + 1);
     CHECK(walking.server->walks.empty());
+}
+
+namespace {
+
+// The line of the end of the session for a walk whose requests the server walked whole.
+[[nodiscard]] std::string SummaryOfWalk(std::size_t cells, std::size_t requests) {
+    return "the walk of the hero: cells walked: " + std::to_string(cells) +
+           ", requests sent: " + std::to_string(requests) + ", confirmed: " + std::to_string(requests) +
+           ", shortened: 0, corrected: 0, unanswered: 0, still waiting: 0, corrections of the position: 0";
+}
+
+constexpr std::string_view kStartOfTheSummary = "the walk of the hero: ";
+
+// The character of the map tool with the round of --walk, one tick for each frame, and the cells that it
+// walks, seen from outside.
+struct RoundInTheTool {
+    static constexpr GridCell kStart{.x = 145, .y = 123};
+    static constexpr GridCell kLeft{.x = 144, .y = 126};
+    static constexpr GridCell kRight{.x = 148, .y = 126};
+
+    std::string firstMap = map_test_cache::PathOf(kFirst);
+    WalkingTool walking;
+    std::size_t cellsWalked = 0;
+    GridCell last = kStart;
+
+    explicit RoundInTheTool(std::string_view name) : walking(name, firstMap, {kLeft, kRight}) {
+        walking.server->answersWalks = true;
+    }
+
+    void Tick() {
+        walking.tool.FrameWithATick();
+        const GridCell now = walking.tool.CellOfWalk();
+        cellsWalked += now == last ? 0 : 1;
+        last = now;
+    }
+
+    // Opens the map, and runs until the character has walked this many requests.
+    void OpenTheMapAndWalk(std::size_t requests) {
+        walking.tool.gate.open = true;
+        const nexum::time::MonotonicClock clock;
+        while (walking.tool.client->NeedsMapOfHero() && clock.Elapsed() < viewer_setup::kPatience) {
+            CHECK(walking.server->walks.empty());
+            Tick();
+        }
+        REQUIRE_FALSE(walking.tool.client->NeedsMapOfHero());
+        // The first order goes in the tick of the frame that gave the map.
+        CHECK(walking.server->walks.size() == 1);
+        RunUntilItStandsAfter(requests);
+    }
+
+    // Runs until `done`, for at most a minute of the session, so a round that stops fails at once.
+    void RunUntil(const std::function<bool()>& done) {
+        const double latest = walking.tool.now + 60.0;
+        while (!done()) {
+            REQUIRE(walking.tool.now < latest);
+            Tick();
+        }
+    }
+
+    // Runs until the character stands at the end of the request with this number.
+    void RunUntilItStandsAfter(std::size_t requests) {
+        RunUntil([&] {
+            return walking.server->walks.size() >= requests &&
+                   !walking.tool.client->WalkOfHero()->Walk().IsWalking();
+        });
+        REQUIRE(walking.server->walks.size() == requests);
+    }
+
+    [[nodiscard]] std::vector<GridCell> Ends() const {
+        std::vector<GridCell> ends;
+        for (const mu::world::WalkCommand& walk : walking.server->walks) {
+            ends.push_back(ServerInMemory::EndOf(walk));
+        }
+        return ends;
+    }
+
+    // The warnings and the errors of the log. The cache of the test has no data of the characters, so there
+    // is always one, from the start of the tool.
+    [[nodiscard]] std::size_t Warnings() const {
+        return static_cast<std::size_t>(
+            std::ranges::count_if(walking.tool.sink.Entries(), [](const auto& entry) {
+                return entry.level >= nexum::debug::LogLevel::Warning;
+            }));
+    }
+};
+
+} // namespace
+
+TEST_CASE("[0009-CA-16] with --walk, the character of the map tool goes around the points until the program "
+          "closes, also after a click, and the log then says what it walked") {
+    using Tool = RoundInTheTool;
+    RoundInTheTool round("round");
+    ToolOfTest& tool = round.walking.tool;
+    ServerInMemory& server = *round.walking.server;
+    CHECK(tool.CountOfLog("the character goes around 2 points, as --walk asked, from when its map is open") ==
+          1);
+    // The worker holds the map, without which nobody looks for a way.
+    tool.FramesUntil([&] { return tool.gate.started.load(); });
+    tool.Frames(2);
+    CHECK(server.walks.empty());
+
+    round.OpenTheMapAndWalk(5);
+    CHECK(round.Ends() ==
+          std::vector<GridCell>{Tool::kLeft, Tool::kRight, Tool::kLeft, Tool::kRight, Tool::kLeft});
+    CHECK(round.cellsWalked == 3 + (4 * 4));
+
+    // A click on the window, on the way to the next point.
+    round.RunUntil([&] { return server.walks.size() == 6; });
+    round.Tick();
+    REQUIRE(tool.client->WalkOfHero()->Target() == Tool::kRight);
+    const platform::PixelSize size = tool.app->Window().Size();
+    tool.RightClick(Vec2{0.5F * static_cast<float>(size.width), 0.6F * static_cast<float>(size.height)});
+    const std::optional<GridCell> clicked = tool.client->WalkOfHero()->Target();
+    REQUIRE(clicked.has_value());
+    REQUIRE(clicked != Tool::kRight);
+    REQUIRE(clicked != Tool::kLeft);
+    round.Tick();
+    round.RunUntil([&] { return tool.client->WalkOfHero()->Target() != clicked; });
+    CHECK(tool.CellOfWalk() == *clicked);
+    CHECK(round.Ends().back() == *clicked);
+    const std::size_t requests = server.walks.size();
+    round.RunUntilItStandsAfter(requests + 2);
+    CHECK(round.Ends()[requests] == Tool::kRight);
+    CHECK(round.Ends()[requests + 1] == Tool::kLeft);
+
+    CHECK_FALSE(tool.LogMentions(kStartOfTheSummary));
+    CHECK(tool.Close() == AppStatus::Success);
+    CHECK(tool.CountOfLog(SummaryOfWalk(round.cellsWalked, requests + 2)) == 1);
+    CHECK(round.Warnings() == 1);
+}
+
+TEST_CASE("[0009-CA-16] the session that falls in the middle of the round ends it, and the log has the "
+          "summary of the walk once") {
+    RoundInTheTool round("round_falls");
+    ToolOfTest& tool = round.walking.tool;
+    ServerInMemory& server = *round.walking.server;
+    round.OpenTheMapAndWalk(1);
+    round.RunUntil([&] { return server.walks.size() == 2; });
+    round.Tick();
+    server.state = ServerState::Failed;
+    round.Tick();
+    CHECK(tool.CountOfLog(kStaysOpen) == 1);
+    CHECK(tool.CountOfLog(SummaryOfWalk(round.cellsWalked, 2)) == 1);
+    for (int tick = 0; tick < 100; ++tick) {
+        round.Tick();
+    }
+    CHECK(server.walks.size() == 2);
+    CHECK(tool.Close() == AppStatus::Failure);
+    CHECK(tool.CountOfLog(SummaryOfWalk(round.cellsWalked, 2)) == 1);
+    CHECK(round.Warnings() == 1);
+}
+
+TEST_CASE("[0009-CA-16] the requests of --walk leave with their bytes, and the recording keeps them") {
+    LiveTool live("round_recorded", std::nullopt, OpenField(), {{.x = 144, .y = 126}, {.x = 145, .y = 123}});
+    ToolOfTest& tool = live.tool;
+    live.WalkToTheWorld();
+    tool.FramesUntil([&] { return !live.RequestsToWalk().empty(); });
+    // V2 of the knowledge center, a request of a real session (OnlineClientTest.cpp), and the way back: the
+    // directions 1, 1 and 2, as those of V4 there, from (144, 126), with the rotation of the last one.
+    const session_messages::Bytes there =
+        session_messages::Make({0xC1, 0x08, 0xD4, 0x91, 0x7B, 0x53, 0x65, 0x50});
+    const session_messages::Bytes back =
+        session_messages::Make({0xC1, 0x08, 0xD4, 0x90, 0x7E, 0x23, 0x11, 0x20});
+    CHECK(live.RequestsToWalk() == std::vector<session_messages::Bytes>{there});
+    const auto ticksUntilTheRequest = [&](std::size_t count) {
+        for (int tick = 0; tick < 100 && live.RequestsToWalk().size() < count; ++tick) {
+            tool.FrameWithATick();
+        }
+    };
+    live.transport->Message(session_messages::HeroWalked());
+    ticksUntilTheRequest(2);
+    CHECK(live.RequestsToWalk() == std::vector<session_messages::Bytes>{there, back});
+    live.transport->Message(session_messages::WalkedBetween(kHero.value, 144, 126, 145, 123));
+    ticksUntilTheRequest(3);
+    CHECK(live.RequestsToWalk() == std::vector<session_messages::Bytes>{there, back, there});
+    // The last answer comes in a frame without a tick, and only the end of the session applies it. The
+    // character began the first step of that request.
+    live.transport->Message(session_messages::HeroWalked());
+    REQUIRE(tool.app->Frame(Seconds{tool.now}, Seconds{0.0}, DrawsNothing()) == AppStatus::Continue);
+    CHECK(tool.client->WalkOfHero()->Counts().confirmed == 2);
+    CHECK(tool.Close() == AppStatus::Success);
+    CHECK(tool.CountOfLog(SummaryOfWalk(7, 3)) == 1);
+    tool.app.reset();
+    CHECK(tool.recording->WriteRecording(0) == 0);
+    CHECK(live.ReadRecording().Commands() == 3);
 }

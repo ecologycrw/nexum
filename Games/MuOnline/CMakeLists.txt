@@ -57,8 +57,8 @@ nexum_add_library(MuOnline
 # The map tool (specs/0008-mapa-em-2d/plan.md, "A ferramenta do mapa") is there under the same rules: the maps of the
 # cache and the opening of one, both read on a worker, the panel that shows it from above, with the marks of the
 # objects of the session, the one that lists the maps, the one of the layers of color, the one of the objects around
-# the character, the inspectors of a cell and of an object of the view of the world, the tools with all of them, and
-# their capture, with a proof scene of its own. The two proof scenes keep their files in memory (Mu/ProofFiles.hpp).
+# the character, the inspectors of a cell and of an object of the view of the world, the character that goes around by
+# itself (--walk, slice 9), the tools with all of them, and their capture, with a proof scene of its own. The two proof scenes keep their files in memory (Mu/ProofFiles.hpp).
 #
 # The mark of the authoring mode (CA-19 of slice 4): a text that only the code of the authoring mode has. The model
 # viewer writes it in the log when it starts, so the linker keeps it wherever the viewer goes, and a test of MuClient
@@ -88,6 +88,7 @@ if(NEXUM_AUTHORING)
         Private/MapTool/ObjectPlaces.cpp
         Private/MapTool/ProofMap.cpp
         Private/MapTool/SessionMap.cpp
+        Private/MapTool/WalkRound.cpp
         Private/ProofFiles.cpp
         Private/Viewer/AnimationInspector.cpp
         Private/Viewer/AnimationsPanel.cpp

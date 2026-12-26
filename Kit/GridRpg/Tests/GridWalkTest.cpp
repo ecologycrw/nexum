@@ -296,6 +296,33 @@ TEST_CASE("[0009-CA-12] someone who skips to a cell that is not ahead is placed 
     CHECK_FALSE(walk.Direction().has_value());
 }
 
+TEST_CASE("[0009-CA-16] the walk counts each step that begins, and no cell where they are placed") {
+    GridWalk walk = StandingOnStart();
+    CHECK(walk.StepsBegun() == 0);
+    FollowSteps(walk, {kEast, kNorthEast, kNorth, kNorth, kNorth});
+    // The first step only begins with the tick.
+    CHECK(walk.StepsBegun() == 0);
+    CheckTicks(walk, {"10,20>11,20 3/7", "10,20>11,20 6/7"});
+    CHECK(walk.StepsBegun() == 1);
+    CheckTicks(walk, {"11,20>12,21 2/10"});
+    CHECK(walk.StepsBegun() == 2);
+    // The steps up to a cell ahead were walked in another run, and count here too.
+    walk.SkipTo({.x = 12, .y = 23});
+    CHECK(walk.StepsBegun() == 4);
+    // Neither a stop, nor a refused path, nor the ticks standing count.
+    walk.Stop();
+    CHECK(walk.Follow({}) == FollowOutcome::NoStep);
+    CheckTicks(walk, {"12,22>12,23 3/7", "12,22>12,23 6/7", "12,23", "12,23"});
+    CHECK(walk.StepsBegun() == 4);
+    walk.Place({.x = 40, .y = 5});
+    walk.SkipTo(kStart);
+    CHECK(walk.StepsBegun() == 4);
+    // One tick that ends more than one step counts all of them.
+    FollowSteps(walk, {kEast, kEast, kEast});
+    walk.Advance(25);
+    CHECK(walk.StepsBegun() == 7);
+}
+
 TEST_CASE("[0009-CA-09] a tick may end more than one step") {
     constexpr std::uint32_t kFast = 25;
     GridWalk walk = StandingOnStart();

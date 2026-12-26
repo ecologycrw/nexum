@@ -482,7 +482,8 @@ if(NEXUM_AUTHORING)
             ABSENT "Password of the account")
     endforeach()
 else()
-    foreach(option IN ITEMS authoring map cache model textures user-folder tools parts)
+    # [0009-CA-16] The one of --walk.
+    foreach(option IN ITEMS authoring map walk cache model textures user-folder tools parts)
         muclient_add_run_test(muclient_player_build_refuses_${option} "--${option};test/model" 2
             "--${option} exists only in the development build;Usage: MuClient")
     endforeach()
@@ -599,6 +600,10 @@ if(NEXUM_AUTHORING)
         "--authoring;--map;--cache;${map_cache};--replay;session.mucap;--connect;127.0.0.1:1;--account;tester" 2
         "--replay plays a recording without a server, so it comes without --connect;Usage: MuClient"
         ABSENT "Password of the account")
+    # [0009-CA-16]
+    muclient_add_run_test(muclient_map_tool_walks_only_with_a_live_session
+        "--authoring;--map;--cache;${map_cache};--walk;135,125" 2
+        "--walk needs --connect, the server where the character walks;Usage: MuClient")
 
     # For CA-17 of slice 8, whose proof is the comparison of tests/visual and the tests of muonline_tests: the capture of
     # the map tool draws, without a window, its proof scene, a map, a session and names of its own. It reads no file: it runs from a folder with an arrangement
@@ -660,14 +665,18 @@ if(NEXUM_AUTHORING)
         "client: the session ends: [0-9]+ s in the world, the replay checked 3 messages, 0 commands, 2 ticks and 1 checkpoint")
     muclient_add_run_test(muclient_replays_a_recording_to_its_end "--replay;${recordings}/two-ticks.bin" 0
         "${whole_replay_patterns}")
-    # [0009-CA-13] The same messages, with two walks of the player, the second one in a tick of its own.
+    # [0009-CA-13] [0009-CA-16] The same messages, with two walks of the player, the second one in a tick of its own. The
+    # recording has no answer to them, and the pace of the frames decides how many cells the character walks before its
+    # end.
     set(walks_replay_patterns
         "replay: replaying 3 messages, 2 commands, 3 ticks and 1 checkpoint, recorded by"
         "replay: the replay reached the end of the recording, where the client ended it: every tick and checkpoint"
-        "client: the session ends: [0-9]+ s in the world, the replay checked 3 messages, 2 commands, 3 ticks and 1 checkpoint")
+        "client: the session ends: [0-9]+ s in the world, the replay checked 3 messages, 2 commands, 3 ticks and 1 checkpoint"
+        "client: the walk of the hero: cells walked: [1-9][0-9]*, requests sent: 2, confirmed: 0, shortened: 0, corrected: 0, unanswered: 0, still waiting: 2, corrections of the position: 0")
     muclient_add_run_test(muclient_replays_the_walks_of_a_recording "--replay;${recordings}/two-ticks-with-walks.bin" 0
         "${walks_replay_patterns}"
-        ABSENT "[error]")
+        ABSENT "[error]"
+        ONCE "client: the walk of the hero: ")
     set(difference_patterns
         "replay: the tick 2 at 340000 us took [0-9]+ events in the recording, but [0-9]+ in the replay"
         "client: the session ends: [0-9]+ s in the world, the replay checked 3 messages, 0 commands, 1 tick and 0 checkpoints")
@@ -739,6 +748,15 @@ if(NEXUM_AUTHORING)
         OWN_USER_FOLDER
         INPUT "${online_test_dir}/longest-password.txt"
         ABSENT "${longest_password}")
+    # The cells of --walk reach the tool. Without the character in the world, nobody walks, and the end of the session
+    # has nothing to say about a walk. The walk itself is in Tests/WalkRoundTest.cpp and Tests/MapSessionTest.cpp.
+    # [0009-CA-16]
+    muclient_add_run_test(muclient_map_tool_takes_the_cells_of_walk
+        "${map_session_arguments};${online_arguments};--walk;135,125;--walk;140,130" 1
+        "map: the character goes around 2 points, as --walk asked;client: the session ends: never in the world"
+        OWN_USER_FOLDER
+        INPUT "${online_test_dir}/longest-password.txt"
+        ABSENT "${longest_password};the walk of the hero")
     muclient_add_run_test(muclient_map_tool_refuses_an_input_without_a_password
         "${map_session_arguments};${online_arguments}" 1
         "MuClient: could not read the password: the input ended before a line was typed"
@@ -747,7 +765,7 @@ if(NEXUM_AUTHORING)
         ABSENT "video driver")
     set_tests_properties(muclient_map_tool_replays_the_reference_recording
         muclient_map_tool_reports_the_difference_of_a_replay muclient_map_tool_fails_a_replay_stopped_before_its_end
-        muclient_map_tool_records_a_session_that_never_reaches_the_world
+        muclient_map_tool_records_a_session_that_never_reaches_the_world muclient_map_tool_takes_the_cells_of_walk
         muclient_map_tool_refuses_an_input_without_a_password PROPERTIES FIXTURES_REQUIRED muclient_map_cache)
     # A cache that cannot be opened ends the program before the question of the password, and leaves the file of
     # --record, here one of before, as it was.

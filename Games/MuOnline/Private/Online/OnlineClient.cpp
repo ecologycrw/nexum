@@ -121,6 +121,7 @@ void OnlineClient::FollowEvent(const world::WorldEvent& event) {
     if (const auto* const loaded = std::get_if<world::HeroLoaded>(&event)) {
         m_heroWalk.emplace(GridCellOf(loaded->position));
         m_correctionsOfHero = 0;
+        m_requestsNotSent = 0;
         // Their object may have come before their data.
         m_otherWalks.Leave(loaded->id);
         if (m_mapOfGround != loaded->map) {
@@ -192,6 +193,7 @@ void OnlineClient::GiveCommands(Seconds now) {
     const std::span<const GridCell> request = hero.NextRequest(Ground());
     if (!request.empty() && !SendWalk(request, now)) {
         // The hero did not take a step of it yet.
+        ++m_requestsNotSent;
         hero.Stop();
     }
 }
@@ -265,6 +267,22 @@ std::string OnlineClient::Summary(Seconds now) const {
     const double inWorld = std::max(0.0, (now - *m_enteredWorld).count());
     return "the session ends: " + std::to_string(static_cast<std::uint64_t>(inWorld)) + " s in the world, " +
            server + ", objects in view: " + std::to_string(m_view.Objects().size());
+}
+
+std::string OnlineClient::WalkSummary() const {
+    if (!m_heroWalk) {
+        return {};
+    }
+    const nexum::gridrpg::RequestCounts& counts = m_heroWalk->Counts();
+    const std::uint32_t sent = counts.asked - m_requestsNotSent;
+    const std::uint32_t ended = counts.confirmed + counts.shortened + counts.corrected + counts.unanswered;
+    return "the walk of the hero: cells walked: " + std::to_string(m_heroWalk->Walk().StepsBegun()) +
+           ", requests sent: " + std::to_string(sent) + ", confirmed: " + std::to_string(counts.confirmed) +
+           ", shortened: " + std::to_string(counts.shortened) +
+           ", corrected: " + std::to_string(counts.corrected) +
+           ", unanswered: " + std::to_string(counts.unanswered) +
+           ", still waiting: " + std::to_string(sent - ended) +
+           ", corrections of the position: " + std::to_string(m_correctionsOfHero);
 }
 
 } // namespace mu::online

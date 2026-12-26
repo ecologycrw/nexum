@@ -123,6 +123,9 @@ AppStatus ClientSession::End(AppStatus status, Seconds now) {
     }
 #endif
     m_log->Info(kClient, m_parts.client->Summary(now));
+    if (const std::string walk = m_parts.client->WalkSummary(); !walk.empty()) {
+        m_log->Info(kClient, walk);
+    }
     m_failed = status == AppStatus::Failure;
     return status;
 }

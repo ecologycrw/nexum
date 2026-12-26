@@ -86,6 +86,12 @@ core::Result<void> MapApp::Start(const ClientOptions& options) {
     m_window.ReadArrangement(options, m_tools->Shell());
     m_log->Info(kMap, client != nullptr ? "the map tool opened with a session"
                                         : "the map tool opened without a session");
+    if (client != nullptr && !options.walkPoints.empty()) {
+        m_round.emplace(*client, options.walkPoints, *m_log);
+        m_log->Info(kMap, "the character goes around " +
+                              Counted(options.walkPoints.size(), "point", "points") +
+                              ", as --walk asked, from when its map is open");
+    }
     if (auto titled = m_window.PlatformWindow().SetTitle("Nexum: map tool"); !titled) {
         return titled;
     }
@@ -156,6 +162,9 @@ void MapApp::GiveMapOfHero() {
 
 void MapApp::RunTicks(nexum::time::Seconds now, nexum::time::Seconds frameTime) {
     m_reports.RunTicks(frameTime, m_ticks.AdvanceFrame(frameTime), [this, now] {
+        if (m_round) {
+            m_round->Follow();
+        }
         if (online::OnlineClient* const client = m_session.Client()) {
             client->Tick(now);
         }

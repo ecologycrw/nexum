@@ -75,11 +75,12 @@ public:
     [[nodiscard]] nexum::platform::AppStatus Check(nexum::time::Seconds now) const;
 
     // Ends the session with the answer of the program: the events that wait for a tick are applied, the
-    // recording ends, and the summary of the session goes to the log. The answer changes to Failure for a
-    // session that failed, also when only those last events showed it, as a replay that differs from its
-    // recording there (P-0063), and for a replay stopped before the end of its recording. It happens once:
-    // after it, the call only gives the answer again, Failure when the session ended with it and `status`
-    // when it did not. Without a session, it gives `status`.
+    // recording ends, and the summary of the session goes to the log, with the one of the walk of the hero
+    // when they were in the world (CA-16 of slice 9). The answer changes to Failure for a session that
+    // failed, also when only those last events showed it, as a replay that differs from its recording there
+    // (P-0063), and for a replay stopped before the end of its recording. It happens once: after it, the call
+    // only gives the answer again, Failure when the session ended with it and `status` when it did not.
+    // Without a session, it gives `status`.
     [[nodiscard]] nexum::platform::AppStatus End(nexum::platform::AppStatus status, nexum::time::Seconds now);
 
 private:

@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <optional>
 #include <span>
+#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
@@ -345,6 +346,108 @@ TEST_CASE("[0009-CA-15] the client counts each correction of the hero since they
     world.Tick(CharacterInformationAt(50, 50));
     CHECK(client.CorrectionsOfHero() == 0);
     CHECK(world.Hero().Counts() == RequestCounts{});
+}
+
+namespace {
+
+// The numbers of the summary of the walk, in the order of its line.
+struct WalkNumbersOfTest {
+    int cells = 0;
+    int sent = 0;
+    int confirmed = 0;
+    int shortened = 0;
+    int corrected = 0;
+    int unanswered = 0;
+    int waiting = 0;
+    int corrections = 0;
+};
+
+[[nodiscard]] std::string LineOf(const WalkNumbersOfTest& numbers) {
+    return "the walk of the hero: cells walked: " + std::to_string(numbers.cells) +
+           ", requests sent: " + std::to_string(numbers.sent) +
+           ", confirmed: " + std::to_string(numbers.confirmed) +
+           ", shortened: " + std::to_string(numbers.shortened) +
+           ", corrected: " + std::to_string(numbers.corrected) +
+           ", unanswered: " + std::to_string(numbers.unanswered) +
+           ", still waiting: " + std::to_string(numbers.waiting) +
+           ", corrections of the position: " + std::to_string(numbers.corrections);
+}
+
+} // namespace
+
+TEST_CASE("[0009-CA-16] the summary of the walk has the cells, and how each request that left ended") {
+    online_run::Run before;
+    CHECK(before.client.WalkSummary().empty());
+
+    InTheWorld world;
+    const OnlineClient& client = world.run.client;
+    WalkNumbersOfTest expected;
+    CHECK(client.WalkSummary() == LineOf(expected));
+    // An order of 20 steps, in two requests that the server walks whole.
+    WalkFar(world, 1);
+    expected = {.cells = 1, .sent = 1, .waiting = 1};
+    CHECK(client.WalkSummary() == LineOf(expected));
+    world.Tick(FirstAnswer());
+    expected = {.cells = 1, .sent = 1, .confirmed = 1};
+    CHECK(client.WalkSummary() == LineOf(expected));
+    world.TicksUntil(110);
+    world.Tick(WalkedBetween(kHeroId, 100, 113, 100, 120));
+    world.TicksUntil(200);
+    REQUIRE(world.Cell() == kFarTarget);
+    expected = {.cells = 20, .sent = 2, .confirmed = 2};
+    CHECK(client.WalkSummary() == LineOf(expected));
+    // One of 10 steps that the server ends after 5.
+    world.Order({.x = 100, .y = 130});
+    world.Tick();
+    world.Tick(WalkedBetween(kHeroId, 100, 120, 100, 125));
+    world.TicksUntil(300);
+    expected = {.cells = 25, .sent = 3, .confirmed = 2, .shortened = 1};
+    CHECK(client.WalkSummary() == LineOf(expected));
+    // One that a correction ends in its first step, and a correction that ends none.
+    world.Order({.x = 100, .y = 135});
+    world.Tick();
+    world.Tick(HeroPlacedAt(98, 100));
+    expected = {.cells = 26, .sent = 4, .confirmed = 2, .shortened = 1, .corrected = 1, .corrections = 1};
+    CHECK(client.WalkSummary() == LineOf(expected));
+    world.Tick(HeroPlacedAt(98, 100));
+    expected.corrections = 2;
+    CHECK(client.WalkSummary() == LineOf(expected));
+    // One of 4 steps without an answer: the hero walked them, and is back at the start.
+    world.Order({.x = 98, .y = 104});
+    world.TicksUntil(world.tick + 260);
+    REQUIRE(world.Cell() == GridCell{.x = 98, .y = 100});
+    expected.cells = 30;
+    expected.sent = 5;
+    expected.unanswered = 1;
+    CHECK(client.WalkSummary() == LineOf(expected));
+    // One that still waits when the connection refuses the next one, which does not leave, and the session
+    // ends.
+    world.Order({.x = 98, .y = 103});
+    world.Tick();
+    expected.cells = 31;
+    expected.sent = 6;
+    expected.waiting = 1;
+    CHECK(client.WalkSummary() == LineOf(expected));
+    world.run.transport.refuseSends = true;
+    world.Order({.x = 100, .y = 101});
+    world.Tick();
+    REQUIRE(world.Status() == OnlineStatus::Failed);
+    REQUIRE(world.Hero().Counts().asked == 7);
+    CHECK(client.WalkSummary() == LineOf(expected));
+}
+
+TEST_CASE("[0009-CA-16] another entry in the world starts the summary of the walk again") {
+    InTheWorld world({.x = 250, .y = 100}, MakeGrid({}, {.columns = 300, .rows = 110}));
+    // A request that no message can carry, which does not leave, and one that does.
+    world.Order({.x = 260, .y = 100});
+    world.Tick();
+    REQUIRE(world.Hero().Counts().asked == 1);
+    CHECK(world.run.client.WalkSummary() == LineOf({}));
+    world.Order({.x = 249, .y = 100});
+    world.Tick();
+    CHECK(world.run.client.WalkSummary() == LineOf({.cells = 1, .sent = 1, .waiting = 1}));
+    world.Tick(CharacterInformationAt(50, 50));
+    CHECK(world.run.client.WalkSummary() == LineOf({}));
 }
 
 TEST_CASE("[0009-CA-14] the client says whether it would take an order, without taking one") {

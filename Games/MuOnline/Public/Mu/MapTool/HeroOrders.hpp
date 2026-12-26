@@ -2,9 +2,9 @@
 
 // The orders of the player to the character on the map tool (CA-12 and CA-14 of slice 9), only in the
 // development build and with nothing of ImGui: the click that has it walk to a cell, why it does not walk
-// with one, and the way and the cell that the map shows. It is the only part of the tool that changes the
-// session, and only through the order of the online client (OnlineClient::OrderWalk): the character walks in
-// the ticks, and the server says where it is (INV-01).
+// with one, and the way and the cell that the map shows. With the round of --walk (WalkRound.hpp), it is the
+// only part of the tool that changes the session, and only through the order of the online client
+// (OnlineClient::OrderWalk): the character walks in the ticks, and the server says where it is (INV-01).
 
 #include <cstdint>
 #include <optional>

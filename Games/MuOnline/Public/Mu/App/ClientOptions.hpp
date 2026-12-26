@@ -1,5 +1,6 @@
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <span>
@@ -10,9 +11,13 @@
 #include "Mu/ModuleIdentity.hpp"
 #include "Mu/Session/Session.hpp"
 #include "Nexum/Core/Result.hpp"
+#include "Nexum/GridRpg/Grid/GridCell.hpp"
 #include "Nexum/Render/GpuBackend.hpp"
 
 namespace mu::app {
+
+// How many times --walk may come.
+inline constexpr std::size_t kMostWalkPoints = 32;
 
 // Where the Connect Server listens.
 struct ServerAddress {
@@ -76,6 +81,12 @@ struct ClientOptions {
     // the same rules among them as without --authoring. With --capture, it draws the proof scene of the map
     // tool, a map and a session of its own (CA-17), so it comes without --cache and without all of those.
     bool map = false;
+    // --walk X,Y, from once to kMostWalkPoints times: the cells of the map tool that the character of the
+    // session goes around, in the order given and again from the first one, until the program ends
+    // (Mu/MapTool/WalkRound.hpp, CA-16 of slice 9). Each number goes from 0 to 255, the cells that the
+    // server can name. It comes with --map and --connect, and without --replay and --capture. Empty: nobody
+    // walks but by the clicks.
+    std::vector<nexum::gridrpg::GridCell> walkPoints;
     // --cache FOLDER: the folder of the converted cache, the only one the authoring tools read. It comes with
     // --authoring.
     std::optional<std::string> cachePath;
@@ -111,19 +122,20 @@ struct ClientOptions {
 [[nodiscard]] std::string_view ClientUsage(BuildKind build) noexcept;
 
 // Reads the command line (INV-12). The first argument is the name of the program. Each option comes at most
-// once, but --textures, which comes once for each folder; --version comes alone, the number of frames and of
-// seconds goes from 1 to 4294967295, and --capture, which draws without a window, comes without --frames and
-// without --connect. --connect comes with --account, and the other options of the way to the world, --record
-// among them, come with --connect. --server-version comes with --record, and --replay without the way to the
-// world, --record and --capture. --authoring comes with --cache, but with --capture, where all three of
-// --cache, --model and --textures may be missing, or none, and, without --map, without --connect, --replay
-// and --record; --cache, --model, --textures, --user-folder, --tools and --parts come with --authoring, and
-// the names of the model and of the folders of textures must make paths of the cache; --user-folder comes
-// without --capture, and --tools and --parts with --capture, without --cache, --model and --textures, and
-// not together. --map comes with --authoring and --cache, or with --capture and without --cache, and always
-// without --model, --textures, --tools and --parts; with it, --authoring takes a session, with the rules
-// above, which leave none to --capture. The player build refuses --capture, --record, --server-version,
-// --replay, --authoring, --map, --cache, --model, --textures, --user-folder, --tools and --parts (INV-19).
+// once, but --textures, which comes once for each folder, and --walk, once for each cell; --version comes
+// alone, the number of frames and of seconds goes from 1 to 4294967295, and --capture, which draws without a
+// window, comes without --frames and without --connect. --connect comes with --account, and the other options
+// of the way to the world, --record among them, come with --connect. --server-version comes with --record,
+// and --replay without the way to the world, --record and --capture. --authoring comes with --cache, but with
+// --capture, where all three of --cache, --model and --textures may be missing, or none, and, without --map,
+// without --connect, --replay and --record; --cache, --model, --textures, --user-folder, --tools and --parts
+// come with --authoring, and the names of the model and of the folders of textures must make paths of the
+// cache; --user-folder comes without --capture, and --tools and --parts with --capture, without --cache,
+// --model and --textures, and not together. --map comes with --authoring and --cache, or with --capture and
+// without --cache, and always without --model, --textures, --tools and --parts; with it, --authoring takes a
+// session, with the rules above, which leave none to --capture. --walk comes with --map and --connect, and
+// without --replay and --capture. The player build refuses --capture, --record, --server-version, --replay,
+// --authoring, --map, --walk, --cache, --model, --textures, --user-folder, --tools and --parts (INV-19).
 [[nodiscard]] nexum::core::Result<ClientOptions>
 ParseClientOptions(std::span<const std::string_view> arguments, BuildKind build);
 

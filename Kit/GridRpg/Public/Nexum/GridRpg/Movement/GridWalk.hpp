@@ -114,6 +114,10 @@ public:
     // created or placed: the kit does not know where they look.
     [[nodiscard]] std::optional<GridStep> Direction() const noexcept { return m_direction; }
 
+    // How many steps they began since they were created, which is how many cells they walked. Whoever is
+    // placed on a cell did not walk to it.
+    [[nodiscard]] std::uint64_t StepsBegun() const noexcept { return m_stepsBegun; }
+
     // Where they are after the last tick, and after the one before it.
     [[nodiscard]] const WalkPosition& Position() const noexcept { return m_now; }
     [[nodiscard]] const WalkPosition& PositionBefore() const noexcept { return m_before; }
@@ -133,6 +137,7 @@ private:
     // What the last tick did not use, because the path ended.
     std::uint32_t m_leftover = 0;
     std::optional<GridStep> m_direction;
+    std::uint64_t m_stepsBegun = 0;
 };
 
 } // namespace nexum::gridrpg
