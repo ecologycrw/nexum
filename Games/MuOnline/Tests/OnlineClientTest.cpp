@@ -573,7 +573,7 @@ TEST_CASE("[0009-CA-12] any server takes the command of a tick after its events,
     ScriptedServer server;
     server.state = ServerState::InWorld;
     const mu::world::HeroLoaded hero = world_events::Hero();
-    server.batches = {{hero},
+    server.batches = {{hero, world_events::Player(hero.id, "test0Dk", hero.position)},
                       {mu::world::PositionCorrected{.id = hero.id, .position = {100, 100}},
                        EnteredAt(0x21, {.x = 10, .y = 10}), EnteredAt(0x22, {.x = 30, .y = 30})},
                       {},
@@ -587,7 +587,7 @@ TEST_CASE("[0009-CA-12] any server takes the command of a tick after its events,
     };
     tick(0.1);
     client.SetMapOfHero(walk_test_map::MakeGrid());
-    std::vector<AppliedReport> heard{{.events = 1, .now = 0.1, .objectsInView = 0, .commands = 0}};
+    std::vector<AppliedReport> heard{{.events = 2, .now = 0.1, .objectsInView = 1, .commands = 0}};
     CHECK(server.applied == heard);
 
     // Three events and a command. The order was given before the tick, and leaves in it, after the events:
@@ -599,7 +599,7 @@ TEST_CASE("[0009-CA-12] any server takes the command of a tick after its events,
     const WalkCommand first = WalkThrough({{.x = 100, .y = 100}, {.x = 101, .y = 100}, {.x = 102, .y = 100}});
     std::vector<Ordered> ordered{{.command = first, .now = 0.2, .ticksEnded = 1}};
     CHECK(server.orders == ordered);
-    heard.push_back({.events = 3, .now = 0.2, .objectsInView = 2, .commands = 1});
+    heard.push_back({.events = 3, .now = 0.2, .objectsInView = 3, .commands = 1});
     CHECK(server.applied == heard);
 
     // A tick with only a command ends too.
@@ -609,7 +609,7 @@ TEST_CASE("[0009-CA-12] any server takes the command of a tick after its events,
         WalkThrough({{.x = 101, .y = 100}, {.x = 101, .y = 101}, {.x = 101, .y = 102}});
     ordered.push_back({.command = second, .now = 0.3, .ticksEnded = 2});
     CHECK(server.orders == ordered);
-    heard.push_back({.events = 0, .now = 0.3, .objectsInView = 2, .commands = 1});
+    heard.push_back({.events = 0, .now = 0.3, .objectsInView = 3, .commands = 1});
     CHECK(server.applied == heard);
 
     // A command that did not leave does not count, and a tick with nothing else says nothing.
@@ -622,6 +622,6 @@ TEST_CASE("[0009-CA-12] any server takes the command of a tick after its events,
     // With an event, the tick ends with it alone: neither that command nor the ones before count again.
     tick(0.5);
     CHECK(server.orders.size() == 3);
-    heard.push_back({.events = 1, .now = 0.5, .objectsInView = 3, .commands = 0});
+    heard.push_back({.events = 1, .now = 0.5, .objectsInView = 4, .commands = 0});
     CHECK(server.applied == heard);
 }

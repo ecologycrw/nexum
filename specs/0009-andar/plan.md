@@ -42,7 +42,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`. Na retrospe
 | Alvo do build | O que muda |
 |---|---|
 | `scripts/dev.py` (trava) | o `-Wshadow-all` só na análise estática (P-0062) e o comando para um alvo, um caso ou um rótulo do CTest (P-0072), com os testes em `scripts/checks/tests/test_dev.py` |
-| `scripts/checks` (trava) | a `terms`, com a ordem certa das duas perguntas e o teste novo (P-0065); e o teste dos valores do roteiro da P-0022 (T07) |
+| `scripts/checks` (trava) | a `terms`, com a ordem certa das duas perguntas e o teste novo (P-0065); o teste dos valores do roteiro da P-0022 (T07); e os testes do roteiro que lê o log do servidor (T22) |
 | `.claude/hooks/guard-bash.ps1` e `tests/hooks/` (travas) | as recusas novas, com os casos que passam e os que não passam (P-0072) |
 | `.claude/skills/fechar/SKILL.md` (trava) | o passo do report (P-0070) |
 | `CMakePresets.json` (trava, fora da decisão 9) | o limite de tempo de cada teste, de 300 para 600 s, só no build do Windows com os sanitizers (T16, P-0077) |
@@ -51,13 +51,13 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`. Na retrospe
 | `nexum_gridrpg`, `nexum_gridrpg_tests` | na área `Grid`, a camada de ocupação, que conta quantos há em cada célula (T16), e o cabeçalho comum das células (T08); na área nova `Movement`, a busca, os passos e a previsão, com o ponto entre dois ticks exato num eixo em que ninguém se moveu (T17) e a conta dos passos que cada um começou, para o resumo do andar (T19) |
 | `nexum_gridrpg_allocation_tests` (novo) | a busca, os passos e a previsão (T10) sem pedir memória |
 | `other_game`, `other_game_tests` (trava) | a mesma busca com outros custos e outra regra |
-| `MuOnline` | `Mu/World` (o comando de andar e o número da direção de um passo); a área nova `Mu/Rules`; `Mu/Translate` (o pacote de andar); `Mu/Session` (o envio de uma mensagem do jogo, só no mundo, desde a T12); `Mu/Online` (o contrato, o servidor ao vivo, o replay e o tick e, desde a T18, a pergunta se uma ordem seria aceita e a conta das correções, e, desde a T19, a linha do resumo do andar); `Mu/Recording` (a versão 2 e a trava da impressão); `Mu/Foundation` (o resumo dos tempos); e, só no build de desenvolvimento, `Mu/MapTool`, que na T18 ganhou o `HeroOrders`, com a ordem do clique, o caminho, o destino e os motivos, na T19, o `WalkRound`, com a volta do `--walk`, e, na T21, um cliente online na cena de prova, com um servidor que diz os eventos dela |
+| `MuOnline` | `Mu/World` (o comando de andar e o número da direção de um passo); a área nova `Mu/Rules`; `Mu/Translate` (o pacote de andar); `Mu/Session` (o envio de uma mensagem do jogo, só no mundo, desde a T12); `Mu/Online` (o contrato, o servidor ao vivo, o replay e o tick e, desde a T18, a pergunta se uma ordem seria aceita e a conta das correções, desde a T19, a linha do resumo do andar e, desde a T22, a ordem que espera o servidor mostrar o personagem no mapa); `Mu/Recording` (a versão 2 e a trava da impressão); `Mu/Foundation` (o resumo dos tempos); e, só no build de desenvolvimento, `Mu/MapTool`, que na T18 ganhou o `HeroOrders`, com a ordem do clique, o caminho, o destino e os motivos, na T19, o `WalkRound`, com a volta do `--walk`, e, na T21, um cliente online na cena de prova, com um servidor que diz os eventos dela |
 | `MuClient` | a opção `--walk`, a grade do mapa do personagem entregue ao cliente online, os andares e a parte do tick entregues à ferramenta do mapa (T17), os ticks depois do fim da sessão, para o personagem acabar o passo começado (T13), o código de saída da P-0063 e, para o teste dele, o quadro da tela da fundação com a hora dada (T06), o resumo do andar no log, o pedido do resumo dos tempos no fim de cada janela (T05), e os comandos da gravação no fim da sessão e na linha do `--record` (T15) |
 | `muonline_tests`, `muonline_frame_allocation_tests` | os testes de cada peça nova; o primeiro compila também as fontes da tela da fundação e da janela do visualizador, que são do `MuClient`, para fechá-las de cada jeito (T05); o segundo ganhou o servidor local do `Engine/Net`, para medir o envio pela conexão de verdade (T20) |
 | `muonline_real_cache_tests` | a caminhada de 39 células da central sobre a grade de Lorencia do cache do dono, pulada sem ele |
 | `muonline_recording` | o alvo lê a versão 2, com sementes novas e as antigas refeitas; uma da versão 1 fica, como recusa |
 | `tests/visual` | a cena `visual_proof_0009_map_tool`, no lugar da `visual_proof_0008_map_tool`; e a etiqueta `visual-proof` em todas as cenas, para o `one --label` (P-0072, desde a T01) |
-| `tests/integration/openmu` | o teste `openmu_muclient_walks` e o roteiro que lê o log do servidor, com os testes dele; e a contagem dos comandos nas linhas que o `RecordAndReplay.cmake` compara (T15) |
+| `tests/integration/openmu`, `openmu_wrong_walk` (novo, T22) | o teste `openmu_muclient_walks` e o roteiro que lê o log do servidor, com os testes dele em `scripts/checks`; o programa que faz o pedido errado de propósito, à parte porque o `MuClient` nunca o faz; e a contagem dos comandos nas linhas que o `RecordAndReplay.cmake` compara (T15) |
 
 A visão do mundo (`WorldView`) não ganha campo nenhum: ela continua sendo o que o servidor disse. O que o cliente encena, como a célula de agora e o caminho, fica à parte. Por isso, a impressão do estado continua na versão 1. A P-0022 entra mesmo assim, como você decidiu, para o M4 já nascer com ela.
 
@@ -101,6 +101,7 @@ Tudo aqui é neutro: os custos, os limites, a ordem das vizinhas e as regras che
 - **A regra das células é a do servidor** (`kServerWalkRule`) em todas as buscas, a mais rígida das duas. É diferente do que o plano da fatia 8 previa, que era calcular com a do cliente e conferir com a do servidor: assim, a busca já desvia das células em que as duas discordam, em vez de parar na frente delas. Nas células em que as duas concordam, o caminho é o do original.
 - **Continuar sozinho:** ao fim de um caminho que não chegou ao alvo, o personagem procura de novo, da célula em que parou. Ele para quando chega ou quando a busca não o leva mais perto. A segunda busca só aceita uma célula mais próxima que a de partida, então isso sempre acaba. Um clique sem caminho com o personagem ainda andando, como na própria célula dele, procura de novo a cada tick, até ele parar (T11).
 - **Um caminho maior que 13 passos** é guardado inteiro e pedido em trechos. Só se anda o que foi pedido. O original anda um passo a mais do que pede, e o servidor tolera; aqui, essa sobra não existe.
+- **A primeira ordem depois da entrada no mundo** espera o servidor mostrar o personagem no mapa, na mensagem em que ele entra na visão (T22). O primeiro andar no OpenMU de verdade mostrou por quê: a ordem saiu antes dessa mensagem, e a entrada, com o personagem parado, desfez os dois primeiros pedidos. A ordem não se perde: ela sai no tick em que a mensagem chega, da célula que ela diz.
 - **Um clique novo** sai no tick seguinte, da célula em que o personagem está. Há no máximo 4 pedidos sem resposta; o quinto clique espera um deles. Um clique que ainda não pediu nada é mais novo que as respostas do servidor: ele não acaba nos casos da tabela abaixo, e sai de onde o servidor pôs o personagem. Só a sessão que cai acaba com ele (T11).
 - **A ocupação** marca a célula de cada objeto na visão, menos a do próprio personagem. É a célula em que ele está agora, e não a de destino, e ninguém é obstáculo no próprio caminho (T16).
 
@@ -208,9 +209,9 @@ Base: o cliente `c405ae907` e o servidor `b53c704c6`. A imagem 0.10.1 é o `766d
 | O ritmo de cada passo | a spec de referência, I.13.8; `Server/src/GameLogic/PlayerMovement.cs` (`GetStepDelay`), `Walker.cs` e, para os monstros, `NPC/Monster.cs`, do OpenMU (MIT) | `b53c704c6` |
 | O eco, a correção e o andar dos outros | a spec do protocolo, §8 (`ObjectWalkedExtended` e `ObjectMoved`); o achado das direções, "O eco" | `c405ae907` e `b53c704c6` |
 | O caminho dos outros, refeito no cliente, e quantos passos o servidor anda de uma vez (T16) | a spec do protocolo, §8 (os limites de passos e o `ObjectWalkedExtended`) e §8.2 ("O servidor não confere" e a última linha das regras); o fluxo de sessão, §6 ("Movimento dos outros"); `NPC/Monster.cs` do OpenMU (MIT), `WalkToAsync` | `c405ae907` e `b53c704c6` |
-| O próprio personagem entrando na visão (T13) | a spec do protocolo, §6.12 (o item 8) e §8.2 (`AddCharacterToScopeExtended`); o fluxo de sessão, §6 ("Aparecer traz estado") | `c405ae907` e `b53c704c6` |
+| O próprio personagem entrando na visão (T13), sempre depois dos dados dele, e o que o servidor faz com um pedido antes disso (T22) | a spec do protocolo, §6.12 (a ordem e o item 8) e §8.2 (`AddCharacterToScopeExtended`); o fluxo de sessão, §3 ("Ordem no primeiro ingresso"), §5 (a primeira linha da tabela) e §6 ("Aparecer traz estado") | `c405ae907` e `b53c704c6` |
 | Os avisos de posição da imagem 0.10.1 | `knowledge/protocolo/2026-11-21-versao-docker-para-testes.md`, §2; `knowledge/protocolo/2026-11-21-capturas-reais-sessao-106-3.md`, §4, item 4 | `766da9a12` e `b53c704c6` |
-| As condições exatas de cada aviso | `PlayerMovement.cs` do OpenMU (MIT), lido no GitHub no commit da imagem, e `PlugIns/WalkSpeedCheck.cs`, na central | `766da9a12` e `b53c704c6` |
+| As condições exatas de cada aviso | `PlayerMovement.cs` do OpenMU (MIT), lido no GitHub no commit da imagem, e `PlugIns/WalkSpeedCheck.cs`, na central; e, na T22, os textos que estão dentro da imagem 0.10.1 | `766da9a12` e `b53c704c6` |
 
 ## Suficiência das descrições
 
@@ -283,7 +284,7 @@ Os exemplos foram calculados só com a descrição, num roteiro próprio fora do
 |---|---|---|
 | Entradas e saídas | o pedido; o eco com a origem e o destino, a correção ou nada | §8 e §8.2; fluxo de sessão, §5 |
 | Ordem dos passos | o eco sai antes do 1º passo; os eventos chegam na ordem em que o servidor os mandou | §8; fluxo de sessão, §4 |
-| O próprio personagem entrando na visão (T13) | a mensagem traz a célula em que ele está e, se ele anda, o destino. Parado, vale como uma correção; andando, como um andar que o servidor contou | §6.12 e §8.2 (`AddCharacterToScopeExtended`); fluxo de sessão, §6 |
+| O próprio personagem entrando na visão (T13) | a mensagem traz a célula em que ele está e, se ele anda, o destino. Parado, vale como uma correção; andando, como um andar que o servidor contou. Na primeira entrada, ela sempre vem, depois dos dados do personagem, quando o servidor o põe no mapa, e sem mapa ele não responde a um pedido: nenhum sai antes dela (T22) | §6.12 e §8.2 (`AddCharacterToScopeExtended`); fluxo de sessão, §6 |
 | O andar dos outros (T16) | uma mensagem só, no começo, com a origem e o destino, sem os passos: cada cliente procura o caminho. O original usa só o destino; aqui, ele parte da origem que o servidor disse, como o personagem. O servidor não confere quem está no caminho nem no destino, e manda de novo, parado, quem saltou para outro lugar | §8 e §8.2; fluxo de sessão, §6; `ObjectMovedPlugIn.cs` (`ObjectMovedAsync`) |
 | De qual pedido é uma resposta (T10) | não há número de sequência. O servidor trata um pedido por vez, na ordem, e o eco parte da origem do pedido, que ele adota antes de andar. Um pedido ignorado não para o andar anterior. Conferido só neste commit, e não no da imagem 0.10.1 | fluxo de sessão, §5; §8.2; `PlayerMovement.cs` (`WalkToAsync`) |
 | Tempos | nenhum prazo na descrição: os 10 segundos são regra nossa | este plano |
@@ -314,7 +315,7 @@ Os exemplos foram calculados só com a descrição, num roteiro próprio fora do
 | um pedido com a origem a 6 células da posição do servidor | um aviso e uma correção | calculado pela descrição |
 | uma parada na diagonal, logo depois de um passo | na 0.10.1, um aviso; esta fatia não envia paradas | fornecido pela central, na captura |
 
-O roteiro procura as linhas de aviso e de erro da conta de teste e também a linha informativa do excesso de velocidade, porque ela não sai como aviso.
+O roteiro procura as linhas de aviso e de erro e também a linha informativa do excesso de velocidade, porque ela não sai como aviso. São as de todas as contas e de qualquer assunto, porque a linha não diz de qual conta ela é (T22). Num andar sem problema, a 0.10.1 não escreve nenhuma linha.
 
 Perguntas abertas para a central: nenhuma
 
@@ -343,7 +344,7 @@ Perguntas abertas para a central: nenhuma
 | O `.mucap` versão 2 | as recusas da versão 1 e as novas da seção do formato, tudo antes de entregar o primeiro registro | `muonline_recording` |
 | A grade de células do cache, usada pela busca | a leitura da fatia 8, sem mudança. Numa grade maior que 256 células de lado, um caminho por uma célula que um pedido não consegue dizer não sai, e a ordem acaba, com o motivo no log (T13) | `nexum_assets_cell_field` |
 | A linha de comando, com o `--walk` | `ParseClientOptions`: cada valor é uma célula de 0 a 255, no máximo 32 pontos, e cada combinação errada é recusada com o motivo | não se aplica |
-| O log do servidor, só no teste de integração | lido como texto pelo roteiro, que falha se o arquivo não tiver as linhas do começo do servidor | não se aplica |
+| O log do servidor, só no teste de integração | lido como texto pelo roteiro, que falha se o log não tiver as linhas do começo do servidor ou, ao ler só uma parte, se ele não começar pela cópia guardada antes (T22) | não se aplica |
 | As variáveis `NEXUM_OPENMU_ADDRESS` e `NEXUM_REAL_CACHE`, só nos testes | as de hoje | não se aplica |
 | A variável `NEXUM_TEST_CASE`, só nos programas de teste (T01) | o `dev.py` a escreve no `one --case`, confere que algum caso rodou e a apaga do ambiente dos outros comandos | não se aplica |
 
@@ -371,7 +372,7 @@ Perguntas abertas para a central: nenhuma
 | CA-16 | `muonline_tests` (as opções, cada recusa, a volta e o resumo) e, desde a T19, `nexum_gridrpg_tests` (a conta dos passos) e os testes do `MuClient`: `muclient_map_tool_walks_only_with_a_live_session`, `muclient_map_tool_takes_the_cells_of_walk`, `muclient_replays_the_walks_of_a_recording` e, no build de jogador, `muclient_player_build_refuses_walk`, com a sabotagem | a mensagem, o log, o código de saída e os pedidos enviados |
 | CA-17 | `muonline_frame_allocation_tests`, nas duas rodadas do Windows, com a sabotagem: o cliente online, também no build de jogador, a conexão de verdade e a ferramenta do mapa, gravando e reproduzindo (T20) | a memória contada, e o que o cliente e o painel mostraram em cada quadro |
 | CA-18 | `visual_proof_0009_map_tool` e, desde a T21, `muonline_tests` (quem anda na cena e o que a captura mostra dele), com a sabotagem | a imagem capturada, comparada com a aprovada, e os pixels dela |
-| CA-19 | verificação manual minha, com o servidor no ar: o `openmu_muclient_walks`, o roteiro do log e o aviso provocado, com a saída no report | o log do cliente e o do servidor |
+| CA-19 | verificação manual minha, com o servidor no ar: o `openmu_muclient_walks`, o roteiro do log e o aviso provocado, com a saída no report; e, sem o servidor, `scripts/checks/tests/test_openmu_server_log.py` (o roteiro, com logs de exemplo e a sabotagem, T22) | o log do cliente e o do servidor |
 | CA-20 | verificação manual minha, com os comandos e a saída copiados no report | o resumo do cliente e o log do servidor |
 | CA-21 | verificação manual: a rodada do fluxo `fuzz-hour`, com o link no report | os jobs da rodada |
 | CA-22 | verificação manual no fechamento | os documentos |

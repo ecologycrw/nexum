@@ -414,6 +414,9 @@ TEST_CASE("[0009-CA-13] each walk that the player orders is recorded in the tick
 TEST_CASE("[0009-CA-12] a walk that did not leave is not recorded") {
     LiveRecording run;
     run.WalkToTheWorld();
+    const Bytes entered = HeroEntered();
+    run.transport.Message(entered);
+    run.Frame(0.7);
     const std::size_t first = run.Tick(0.7);
     run.client.SetMapOfHero(walk_test_map::MakeGrid());
     run.transport.refuseSends = true;
@@ -438,10 +441,11 @@ TEST_CASE("[0009-CA-12] a walk that did not leave is not recorded") {
     std::vector<std::string> records =
         Lines({EnteredWorld{.time = 0, .epoch = kGameServer, .hero = kHero},
                WorldMessage{.time = 0, .epoch = kGameServer, .bytes = data},
+               WorldMessage{.time = 0, .epoch = kGameServer, .bytes = entered},
                TickMark{.time = 0, .events = static_cast<std::uint32_t>(first)}});
     records.insert(records.end(), expected.begin(), expected.end());
     const std::vector<std::string> end =
-        Lines({CheckpointOf(run.client.View(), 800'000, second == 0 ? 1 : 2),
+        Lines({CheckpointOf(run.client.View(), 800'000, second == 0 ? 2 : 3),
                RecordingEnd{.time = 800'000, .reason = EndReason::SessionFailed}});
     records.insert(records.end(), end.begin(), end.end());
     CheckSame(RecordsOf(run.recorder.Bytes()), records);

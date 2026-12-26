@@ -580,7 +580,7 @@ TEST_CASE("[0009-CA-14] on a state of the map of the character, whose cells are 
     world::HeroLoaded hero = world_events::Hero();
     hero.map = kMapWithStates;
     hero.position = map_with_walks::kHeroCell;
-    walks.Tick({hero});
+    walks.Tick({hero, world_events::Player(kHero, "test0Dk", hero.position)});
     tool.WaitForTheSession();
     REQUIRE(tool.session.GridOfHero() != nullptr);
     walks.client.SetMapOfHero(*tool.session.GridOfHero());

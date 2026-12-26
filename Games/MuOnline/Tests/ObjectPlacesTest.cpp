@@ -155,15 +155,18 @@ TEST_CASE("[0009-CA-15] the character is where its own walk has it, ahead of the
           "object is in view") {
     WalkingWorld world;
     std::optional<std::uint8_t> before;
+    // What the server says in the first tick of the walk.
+    std::vector<world::WorldEvent> said;
     SUBCASE("with its object in view") {
         world::ObjectEntered hero = Player(kHero, "test0Dk", {100, 100});
         hero.rotation = 7;
         world.Tick({HeroAt({100, 100}), hero});
         before = std::uint8_t{7};
     }
-    SUBCASE("before its object is in view") {
+    SUBCASE("before its object is in view, when no order goes yet and only the server has it walk") {
         world.Tick({HeroAt({100, 100})});
         REQUIRE(world.client.View().Find(kHero) == nullptr);
+        said = {Walk(kHero, {100, 100}, {104, 101})};
     }
     world.GiveTheMap();
     ObjectPlaces places(world.client.View(), &world.client);
@@ -171,7 +174,9 @@ TEST_CASE("[0009-CA-15] the character is where its own walk has it, ahead of the
     // Before any step, only the server may have said where it is turned to.
     CHECK(PlaceOf(places, kHero).direction == before);
 
-    REQUIRE(world.client.OrderWalk({.x = 104, .y = 101}) == OrderOutcome::Taken);
+    if (said.empty()) {
+        REQUIRE(world.client.OrderWalk({.x = 104, .y = 101}) == OrderOutcome::Taken);
+    }
     const Way way{.cells = {{.x = 100, .y = 100},
                             {.x = 101, .y = 100},
                             {.x = 102, .y = 100},
@@ -180,9 +185,9 @@ TEST_CASE("[0009-CA-15] the character is where its own walk has it, ahead of the
                   .directions = {3, 3, 3, 4}};
     for (int tick = 1; tick <= 45; ++tick) {
         CAPTURE(tick);
-        world.Tick();
+        world.Tick(std::exchange(said, {}));
         CheckPlace(places, kHero, way, tick);
-        // The server said nothing yet.
+        // The server said nothing yet, or only the walk of an object that is not in view.
         CHECK(world.client.View().HeroState().position == world::Cell{100, 100});
     }
     CheckStands(places, kHero, {.x = 104, .y = 101});
@@ -191,7 +196,7 @@ TEST_CASE("[0009-CA-15] the character is where its own walk has it, ahead of the
 TEST_CASE("[0009-CA-15] the character with an order goes to the cell of the order, beyond its last request, "
           "until it is there or the order ends") {
     WalkingWorld world;
-    world.Tick({HeroAt({100, 100})});
+    world.Tick({HeroAt({100, 100}), Player(kHero, "test0Dk", {100, 100})});
     // A wall around the second target.
     world.GiveTheMap(walk_test_map::MakeGrid({{.left = 109, .right = 111, .top = 119, .bottom = 121}}));
     const ObjectPlaces places(world.client.View(), &world.client);

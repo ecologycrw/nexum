@@ -82,7 +82,8 @@ public:
     void SetMapOfHero(nexum::gridrpg::AttributeGrid cells);
 
     // The player orders the hero to go to a cell of their map, at any time. The order goes in the next tick,
-    // in place of the one before.
+    // in place of the one before. Right after the entry in the world, it waits until the server shows the
+    // hero on the map.
     [[nodiscard]] OrderOutcome OrderWalk(nexum::gridrpg::GridCell target) noexcept;
 
     // What OrderWalk would answer now, without any order, for who says why the hero does not walk.
@@ -159,6 +160,11 @@ private:
     world::WorldView m_view;
     // Born when the hero enters the world, and again at each entry.
     std::optional<rules::HeroWalk> m_heroWalk;
+    // Whether the server showed the hero on the map since their data came. It puts them there some messages
+    // after the data, always shows them, and until then it ignores a request to walk (sections 6.12 and 8.2
+    // of the protocol spec). So an order waits for it: a request that left before would have no answer, or
+    // the entry of the hero, who stands, would look like the refusal of it.
+    bool m_isHeroOnMap = false;
     std::uint32_t m_correctionsOfHero = 0;
     // The requests of the walk of the hero that did not leave, which its counts have as asked.
     std::uint32_t m_requestsNotSent = 0;

@@ -202,11 +202,27 @@ docker compose -f tests/integration/openmu/compose.yaml logs
 docker compose -f tests/integration/openmu/compose.yaml down
 ```
 
-O servidor fica pronto em poucos segundos, quando o log mostra "Client Listener started, Port 44406". Os testes com a etiqueta `openmu` só rodam quando a variável `NEXUM_OPENMU_ADDRESS` diz o endereço do Connect Server. Sem ela, como no `verify` e na CI, o CTest os marca como pulados ([TD-0034](../TECH_DEBT.md)). Com o servidor no ar, eles rodam um de cada vez, porque usam a mesma conta, e levam cerca de 4 minutos: 3 minutos no mundo, a senha errada, 10 segundos na ferramenta do mapa (`openmu_muclient_map_tool`, com o cache de teste) e 20 segundos gravados e reproduzidos (`openmu_muclient_records_and_replays`). Os dois últimos só existem no build de desenvolvimento:
+O servidor fica pronto em poucos segundos, quando o log mostra "Client Listener started, Port 44406". Os testes com a etiqueta `openmu` só rodam quando a variável `NEXUM_OPENMU_ADDRESS` diz o endereço do Connect Server. Sem ela, como no `verify` e na CI, o CTest os marca como pulados ([TD-0034](../TECH_DEBT.md)). Com o servidor no ar, eles rodam um de cada vez, porque usam a mesma conta, e levam cerca de 6 minutos: 3 minutos no mundo, a senha errada, 10 segundos na ferramenta do mapa (`openmu_muclient_map_tool`, com o cache de teste), 20 segundos gravados e reproduzidos (`openmu_muclient_records_and_replays`) e a caminhada (`openmu_muclient_walks`). Os três últimos só existem no build de desenvolvimento. A caminhada precisa também do cache de verdade, na mesma variável do [teste do cache real](#o-teste-do-cache-real): sem ela, só esse teste é pulado:
 
 ```powershell
 $env:NEXUM_OPENMU_ADDRESS = "127.0.0.1:44406"
+$env:NEXUM_REAL_CACHE = (Resolve-Path cache\mu).Path
 py scripts/dev.py one --label openmu
+```
+
+**A caminhada** ([CA-19 da fatia 9](../../specs/0009-andar/spec.md)) leva cerca de 1 minuto. Primeiro, um programa só dos testes, o `openmu_wrong_walk`, entra com a `test2` e pede, uma vez, um andar que começa a 6 células de onde ela está. O servidor escreve um aviso no log, e o roteiro que lê o log precisa recusá-lo. Depois, a `test0` anda por quatro pontos, dentro e fora da zona segura, sem nenhuma correção. O programa fecha no meio de um caminho, entra de novo e anda mais, e o mesmo roteiro não pode achar nada no que veio depois do pedido errado. O roteiro pede o log ao Docker, então o servidor precisa ser o do `compose.yaml`.
+
+**O log do servidor.** Num andar sem problema, o OpenMU não escreve nada. O roteiro recusa qualquer aviso ou erro, de qualquer assunto, porque a linha não diz de qual conta ela é, e também a linha informativa do excesso de velocidade. Ele termina com 0 se não há nada a recusar, com 1 se há, mostrando as linhas, e com 2 se o log não serve de prova: sem as linhas do começo do servidor, por exemplo. Para ler o log inteiro, desde que o servidor ligou:
+
+```powershell
+py tests/integration/openmu/server_log.py
+```
+
+Para olhar só uma parte, guarde o log antes e leia só o que veio depois:
+
+```powershell
+py tests/integration/openmu/server_log.py --save build\server-log.txt
+py tests/integration/openmu/server_log.py --after build\server-log.txt
 ```
 
 ### Gravar e reproduzir uma sessão

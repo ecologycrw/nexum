@@ -105,13 +105,17 @@ constexpr std::string_view kNoAnswer = "the server did not answer a walk in time
 }
 
 // The client with the hero in the world, on a cell of a map that it has, or does not have. The tick that put
-// them there is over, and the ticks of the test, one for each frame of 40 ms, go from 1.
+// them there is over, with their data and their object, which the server shows them right after it, and the
+// ticks of the test, one for each frame of 40 ms, go from 1.
 class InTheWorld {
 public:
     explicit InTheWorld(GridCell cell = kStart, std::optional<AttributeGrid> map = MakeGrid()) {
-        run.character =
-            CharacterInformationAt(static_cast<std::uint8_t>(cell.x), static_cast<std::uint8_t>(cell.y));
+        const auto x = static_cast<std::uint8_t>(cell.x);
+        const auto y = static_cast<std::uint8_t>(cell.y);
+        run.character = CharacterInformationAt(x, y);
         run.WalkToTheWorld();
+        run.transport.Message(HeroEnteredAt(x, y, x, y));
+        run.Frame(m_now);
         run.client.Tick(Seconds{m_now});
         REQUIRE(Cell() == cell);
         if (map) {
@@ -596,10 +600,70 @@ TEST_CASE("[0009-CA-10] another entry in the world is another walk") {
     CHECK_FALSE(world.HasOrder());
     CHECK(world.Hero().Counts() == RequestCounts{});
     world.TicksUntil(200);
-    CHECK(world.Requests().size() == 1);
+    // The server showed the hero on the map before, but not since this entry, so an order waits again.
     world.Order({.x = 50, .y = 51});
     world.Tick();
+    CHECK(world.Requests().size() == 1);
+    world.Tick(HeroEnteredAt(50, 50, 50, 50));
+    REQUIRE(world.Requests().size() == 2);
     CHECK(world.Requests().back() == Make({0xC1, 0x07, 0xD4, 0x32, 0x32, 0x51, 0x50}));
+}
+
+TEST_CASE("[0009-CA-10] an order given right after the entry waits until the server shows the hero on the "
+          "map, and nothing of it is lost") {
+    // As the OpenMU 0.10.1 did in slice 9: the map of the hero was open and the order given before the server
+    // told that the hero was on it, some messages after their data.
+    online_run::Run run;
+    run.character = CharacterInformationAt(100, 100);
+    run.WalkToTheWorld();
+    double now = 0.7;
+    run.client.Tick(Seconds{now});
+    run.client.SetMapOfHero(MakeGrid());
+    const std::size_t sentBefore = run.transport.sent.size();
+    const auto requests = [&run, sentBefore] {
+        const auto first = run.transport.sent.begin() + static_cast<std::ptrdiff_t>(sentBefore);
+        return std::vector<Bytes>{first, run.transport.sent.end()};
+    };
+    const auto tick = [&run, &now] {
+        now += 0.04;
+        run.Frame(now);
+        run.client.Tick(Seconds{now});
+    };
+    const auto hero = [&run]() -> const mu::rules::HeroWalk& { return *run.client.WalkOfHero(); };
+    CHECK(run.client.CheckOrder() == OrderOutcome::Taken);
+    REQUIRE(run.client.OrderWalk({.x = 90, .y = 90}) == OrderOutcome::Taken);
+    tick();
+    // The newer order takes its place, and the others in view do not start it.
+    REQUIRE(run.client.OrderWalk(kFarTarget) == OrderOutcome::Taken);
+    run.transport.Message(NpcEnteredAt(120, 120, 120, 120));
+    run.transport.Message(PlayerEnteredAt(kPlayerId, 103, 100, 103, 100));
+    // Longer than a request may wait for its answer: there is none that waits.
+    for (int waited = 0; waited < 300; ++waited) {
+        tick();
+    }
+    CHECK(requests().empty());
+    CHECK(hero().Walk().Cell() == kStart);
+    CHECK_FALSE(hero().Walk().IsWalking());
+    CHECK(hero().Target() == kFarTarget);
+    CHECK(hero().Counts() == RequestCounts{});
+
+    SUBCASE("on the cell of their data") {
+        run.transport.Message(HeroEnteredAt(100, 100, 100, 100));
+        tick();
+        CHECK(requests() == std::vector<Bytes>{FirstRequest()});
+        run.transport.Message(FirstAnswer());
+        tick();
+        CHECK(hero().Counts() == RequestCounts{.asked = 1, .confirmed = 1});
+        CHECK(hero().Target() == kFarTarget);
+    }
+    SUBCASE("on another cell, from which the hero goes") {
+        run.transport.Message(HeroEnteredAt(100, 107, 100, 107));
+        tick();
+        CHECK(requests() == std::vector<Bytes>{Make({0xC1, 0x0D, 0xD4, 0x64, 0x6B, 0x5D, 0x55, 0x55, 0x55,
+                                                     0x55, 0x55, 0x55, 0x50})});
+        CHECK(hero().Walk().Cell() == GridCell{.x = 100, .y = 108});
+    }
+    CHECK(run.client.CorrectionsOfHero() == 0);
 }
 
 TEST_CASE("[0009-CA-10] the hero who comes into view is where the server says, standing or on a walk") {

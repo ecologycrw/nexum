@@ -159,6 +159,35 @@ TEST_CASE("[0009-CA-16] the character goes from one point to the next and around
     CHECK(test.Warnings().empty());
 }
 
+TEST_CASE("[0009-CA-16] the round of whoever just entered begins when the server shows them on the map") {
+    constexpr GridCell kRight{.x = 104, .y = 100};
+    walking_world::WalkingWorld walks;
+    world::HeroLoaded hero = world_events::Hero();
+    hero.position = kStartOfHero;
+    walks.Tick({hero});
+    walks.GiveTheMap(MakeGrid());
+    const Cells points{kRight, kStart};
+    WalkRound round(walks.client, points, walks.log);
+    const auto tick = [&walks, &round](std::vector<world::WorldEvent> events = {}) {
+        round.Follow();
+        walks.Tick(std::move(events));
+    };
+    for (int waited = 0; waited < 20; ++waited) {
+        tick();
+    }
+    CHECK(walks.server.orders.empty());
+    CHECK(walks.client.WalkOfHero()->Target() == kRight);
+    tick({world_events::Player(kHero, "test0Dk", kStartOfHero)});
+    REQUIRE(walks.server.orders.size() == 1);
+    std::array<GridCell, world::WalkCommand::kMostCells> room{};
+    CHECK(walks.server.orders.front().command.CellsIn(room).back() == kRight);
+    // The round did not give up on the first point.
+    CHECK(walks.client.WalkOfHero()->Target() == kRight);
+    for (const auto& entry : walks.sink.Entries()) {
+        CHECK(entry.category != "map");
+    }
+}
+
 TEST_CASE("[0009-CA-16] a point farther than one request takes all the requests that it needs") {
     constexpr GridCell kFar{.x = 100, .y = 120};
     RoundOfTest test({kFar, kStart});

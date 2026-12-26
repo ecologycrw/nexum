@@ -397,6 +397,8 @@ constexpr double kTickSeconds = 0.04;
     LiveSession live;
     live.character = CharacterInformationAt(100, 100);
     live.WalkToTheWorld();
+    live.transport.Message(HeroEnteredAt(100, 100, 100, 100));
+    live.Frame(0.7);
     live.Tick(0.7);
     live.client.SetMapOfHero(
         walk_test_map::MakeGrid({{.left = 98, .right = 103, .top = 104, .bottom = 104}}));
@@ -565,9 +567,9 @@ TEST_CASE(
     CHECK(counts.corrected == 2);
     CHECK(counts.unanswered == 1);
     CHECK(session.recorded.Commands() == counts.asked);
-    // The entry, the 4 messages and the commands: each of them is alone in its tick, but the one of the tick
-    // 215, whose answer lets the next request go in the same tick.
-    REQUIRE(session.recorded.Messages() == 5);
+    // The entry and the object of the hero, in one tick, the 4 messages and the commands: each of these is
+    // alone in its tick, but the one of the tick 215, whose answer lets the next request go in the same tick.
+    REQUIRE(session.recorded.Messages() == 6);
 
     Replay replay(session.recorded);
     replay.client.Start(Seconds{0.0});

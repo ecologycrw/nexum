@@ -120,6 +120,7 @@ void OnlineClient::ApplyEvents() {
 void OnlineClient::FollowEvent(const world::WorldEvent& event) {
     if (const auto* const loaded = std::get_if<world::HeroLoaded>(&event)) {
         m_heroWalk.emplace(GridCellOf(loaded->position));
+        m_isHeroOnMap = false;
         m_correctionsOfHero = 0;
         m_requestsNotSent = 0;
         // Their object may have come before their data.
@@ -135,6 +136,9 @@ void OnlineClient::FollowEvent(const world::WorldEvent& event) {
         }
         FollowPlace(corrected->id, GridCellOf(corrected->position));
     } else if (const auto* const entered = std::get_if<world::ObjectEntered>(&event)) {
+        if (HeroWalkOf(entered->id) != nullptr) {
+            m_isHeroOnMap = true;
+        }
         if (entered->position == entered->target) {
             FollowPlace(entered->id, GridCellOf(entered->position));
         } else {
@@ -188,6 +192,9 @@ void OnlineClient::GiveCommands(Seconds now) {
     if (m_server->Status().state != ServerState::InWorld) {
         // The session is over, and nobody will answer.
         hero.Stop();
+        return;
+    }
+    if (!m_isHeroOnMap) {
         return;
     }
     const std::span<const GridCell> request = hero.NextRequest(Ground());
