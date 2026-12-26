@@ -239,19 +239,6 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: alta (o `verify` pode dar um resultado que não é o do código de agora)
 - Status: aberta
 
-### P-0079: o personagem que nasce numa célula bloqueada fica parado, sem ninguém o ver
-- Origem: fatia 9, T23, em 2026-12-26, ao gravar a sessão de referência no OpenMU local
-- Tipo: decisão (quando fazer) e, depois, uma tarefa pequena
-- Evidência: num servidor recém-ligado, a `test0Dk` nasceu em (142, 127), dentro da estátua do meio de Lorencia. O pedido de andar ficou sem resposta, o personagem voltou para a estátua, e a `test1Dk` nunca apareceu para ela. Em outras duas entradas, foi a `test1Dk` que nasceu numa célula bloqueada, em (148, 125) e em (149, 124): ela apareceu para a `test0Dk` e sumiu no mesmo tick, com o programa dela ainda no mundo.
-  - **A causa, no código do OpenMU** (`PlayerMapTransitions.cs`, MIT) **e no log do cliente:** o servidor sorteia a célula na área da cidade, de (133, 118) a (151, 135), sem olhar se dá para andar nela. Quando não dá, ele tira o personagem do mapa, manda a mensagem da troca de mapa (`C3 1C 0F`) com a célula nova e só o põe de volta depois do aviso de pronto (`C1 F3 12`). O cliente ignora essa mensagem, que é do M4 ([TD-0078](TECH_DEBT.md)), e o log dele diz "ignored a packet the client does not know, C3 1C".
-  - **Com que frequência:** 52 das 342 células dessa área são bloqueadas, cerca de 1 em cada 7. Só acontece na primeira entrada de um personagem depois de o servidor ligar, porque depois ele volta aonde parou.
-  - **O que isso atrapalha hoje:** o teste do dono na fatia 9, os 30 minutos da T24 e o `openmu_muclient_walks`, que podem falhar por isso sem defeito no andar. Não estraga nada: ligar o servidor de novo e entrar outra vez sorteia outra célula.
-  - **Duas saídas:**
-    1. esperar o M4, que já traz a troca de mapa inteira, com a época nova e a carga do mapa. Até lá, o roteiro do teste do dono diz como reconhecer o caso, e o guia do dev já diz isso para a gravação;
-    2. tratar agora só a troca para o mesmo mapa: ler a célula nova, pôr o personagem nela e responder o aviso de pronto. É menor, mas mexe na tradução, na sessão e no que o replay confere, e o M4 refaz uma parte.
-- Prioridade sugerida: média (recomendo a saída 1; decidir antes do teste do dono na fatia 9)
-- Status: aberta
-
 ### P-0078: tirar da ferramenta do mapa o desenho de quem anda sem um cliente online
 - Origem: fatia 9, T21, em 2026-12-26, com a cena de prova nova
 - Tipo: tarefa pequena (código sem uso)
@@ -277,6 +264,20 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aberta
 
 ## Processadas
+
+### P-0079: o personagem que nasce numa célula bloqueada fica parado, sem ninguém o ver
+- Origem: fatia 9, T23, em 2026-12-26, ao gravar a sessão de referência no OpenMU local
+- Tipo: decisão (quando fazer) e, depois, uma tarefa pequena
+- Evidência: num servidor recém-ligado, a `test0Dk` nasceu em (142, 127), dentro da estátua do meio de Lorencia. O pedido de andar ficou sem resposta, o personagem voltou para a estátua, e a `test1Dk` nunca apareceu para ela. Em outras duas entradas, foi a `test1Dk` que nasceu numa célula bloqueada, em (148, 125) e em (149, 124): ela apareceu para a `test0Dk` e sumiu no mesmo tick, com o programa dela ainda no mundo.
+  - **A causa, no código do OpenMU** (`PlayerMapTransitions.cs`, MIT) **e no log do cliente:** o servidor sorteia a célula na área da cidade, de (133, 118) a (151, 135), sem olhar se dá para andar nela. Quando não dá, ele tira o personagem do mapa, manda a mensagem da troca de mapa (`C3 1C 0F`) com a célula nova e só o põe de volta depois do aviso de pronto (`C1 F3 12`). O cliente ignora essa mensagem, que é do M4 ([TD-0078](TECH_DEBT.md)), e o log dele diz "ignored a packet the client does not know, C3 1C".
+  - **Com que frequência:** 52 das 342 células dessa área são bloqueadas, cerca de 1 em cada 7. Só acontece na primeira entrada de um personagem depois de o servidor ligar, porque depois ele volta aonde parou.
+  - **O que isso atrapalha hoje:** o teste do dono na fatia 9, os 30 minutos da T24 e o `openmu_muclient_walks`, que podem falhar por isso sem defeito no andar. Não estraga nada: ligar o servidor de novo e entrar outra vez sorteia outra célula.
+  - **Duas saídas:**
+    1. esperar o M4, que já traz a troca de mapa inteira, com a época nova e a carga do mapa. Até lá, o roteiro do teste do dono diz como reconhecer o caso, e o guia do dev já diz isso para a gravação;
+    2. tratar agora só a troca para o mesmo mapa: ler a célula nova, pôr o personagem nela e responder o aviso de pronto. É menor, mas mexe na tradução, na sessão e no que o replay confere, e o M4 refaz uma parte.
+- Prioridade sugerida: média (recomendo a saída 1; decidir antes do teste do dono na fatia 9)
+- Status: aceita em 2026-12-26, com o dono escolhendo "Deixar para o M4. Até lá, religa-se o servidor quando acontecer; nada muda no código agora", a saída 1.
+- Destino: o M4, com a troca de mapa inteira ([TD-0078](TECH_DEBT.md)). Até lá, quem vê o caso liga o servidor de teste de novo, e o passo a passo do teste do dono na fatia 9 diz como reconhecê-lo.
 
 ### P-0072: rodar um alvo ou um teste só pelo `scripts/dev.py`, e o jeito errado bloqueado
 - Origem: escada de erros, na retrospectiva da fatia 8 (terceira ocorrência)
