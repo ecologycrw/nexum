@@ -60,7 +60,7 @@ Por exemplo, o fim de uma gravação que o cliente fechou depois de 20 s no mund
 
 E um comando de andar, de (147, 120) a (151, 122), em 4 passos, aos 40.000 µs, são os 21 bytes `07 10 00 00 00 40 9C 00 00 00 00 00 00 01 93 78 04 03 03 04 04`: o tipo 7, o tamanho 16, o tempo, o tipo do comando, a origem, os 4 passos e as direções.
 
-Uma sessão que falhou antes do mundo grava só o cabeçalho e o fim. A gravação de referência (`Games/MuOnline/Tests/Recordings/openmu-two-players.mucap`) tem 1.450 bytes: 23 mensagens, 6 ticks e 2 pontos de controle, sem nenhum comando.
+Uma sessão que falhou antes do mundo grava só o cabeçalho e o fim. A gravação de referência (`Games/MuOnline/Tests/Recordings/openmu-two-players.mucap`) tem uma caminhada do personagem, e o [README](../../Games/MuOnline/Tests/Recordings/README.md) dela diz quantas mensagens, ordens e ticks há nela.
 
 ### A leitura
 

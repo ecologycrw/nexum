@@ -22,6 +22,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <variant>
 #include <vector>
 
 #include <doctest/doctest.h>
@@ -322,6 +323,9 @@ struct Outcome {
     std::uint64_t digest = 0;
     std::size_t objects = 0;
     std::uint64_t dropped = 0;
+    // What became of the requests of the hero, none without a hero in the world. How many cells they walked
+    // is not here: at the end of a replay, it depends on the pace of the ticks.
+    nexum::gridrpg::RequestCounts requests;
     std::vector<std::string> lines;
     // What the view of the world said in the log.
     std::vector<std::string> world;
@@ -344,11 +348,13 @@ struct Outcome {
             replay.Tick(now);
         }
     }
+    const mu::rules::HeroWalk* const hero = replay.client.WalkOfHero();
     return {.status = replay.client.Status(Seconds{now}),
             .summary = replay.server.Summary(Seconds{now}),
             .digest = recording::StateDigestOf(replay.client.View()),
             .objects = replay.client.View().Objects().size(),
             .dropped = replay.client.DroppedEvents(),
+            .requests = hero != nullptr ? hero->Counts() : nexum::gridrpg::RequestCounts{},
             .lines = replay.Lines(LogLevel::Info),
             .world = replay.Lines(LogLevel::Info, "world")};
 }
@@ -1185,8 +1191,8 @@ TEST_CASE("[0002-CA-05] a session recorded live is replayed without a server to 
 }
 
 // The reference recording (Recordings/openmu-two-players.mucap): about 20 s in the world of the local OpenMU
-// 0.10.1 with test0Dk, the character of the account test0, while test1Dk, of the account test1, appears in
-// view and leaves it. To make it again, see docs/setup/DEV.md.
+// 0.10.1 with test0Dk, the character of the account test0, who walks between two points of Lorencia, while
+// test1Dk, of the account test1, appears in view and leaves it. To make it again, see docs/setup/DEV.md.
 TEST_CASE("[0002-CA-07] the reference recording of the local OpenMU replays to its end at any pace, and has "
           "neither an account nor a password") {
     auto read = recording::ReadRecording(NEXUM_REFERENCE_RECORDING);
@@ -1194,9 +1200,10 @@ TEST_CASE("[0002-CA-07] the reference recording of the local OpenMU replays to i
     const recording::Recording& recorded = *read;
     CHECK(recorded.Header().dialectVersion == "20404");
     CHECK(recorded.Header().server == "OpenMU 0.10.1");
-    CHECK(recorded.Messages() == 23);
-    CHECK(recorded.Ticks() == 6);
-    CHECK(recorded.Checkpoints() == 2);
+    CHECK(recorded.Messages() == 32);
+    CHECK(recorded.Commands() == 8);
+    CHECK(recorded.Ticks() == 21);
+    CHECK(recorded.Checkpoints() == 4);
     CHECK(recorded.End() == EndReason::Closed);
 
     // At 50 frames per second with a tick in every other frame, at 10 frames per second with 2 or 3 ticks,
@@ -1207,16 +1214,17 @@ TEST_CASE("[0002-CA-07] the reference recording of the local OpenMU replays to i
     constexpr std::array kOneTick{1};
     const Outcome steady = ReplayAtPace(recorded, 0.02, kEveryOtherFrame);
     CHECK(steady.status == OnlineStatus::ServerEnded);
-    CHECK(steady.summary == "the replay checked 23 messages, 0 commands, 6 ticks and 2 checkpoints");
+    CHECK(steady.summary == "the replay checked 32 messages, 8 commands, 21 ticks and 4 checkpoints");
     CHECK(steady.objects == 6);
     CHECK(steady.dropped == 0);
+    CHECK(steady.requests == nexum::gridrpg::RequestCounts{.asked = 8, .confirmed = 8});
     CHECK(steady.lines.back() == "the replay reached the end of the recording, where the client ended it: "
                                  "every tick and checkpoint matched");
     const auto said = [&steady](std::string_view line) {
         return std::ranges::find(steady.world, line) != steady.world.end();
     };
-    CHECK(said("the player test1Dk (0x033E) appeared at (135, 125)"));
-    CHECK(said("the player test1Dk (0x033E) left the view"));
+    CHECK(said("the player test1Dk (0x033B) appeared at (137, 134)"));
+    CHECK(said("the player test1Dk (0x033B) left the view"));
     CHECK(ReplayAtPace(recorded, 0.1, kSeveralTicks) == steady);
     CHECK(ReplayAtPace(recorded, 1000.0, kOneTick) == steady);
 
@@ -1228,6 +1236,88 @@ TEST_CASE("[0002-CA-07] the reference recording of the local OpenMU replays to i
         CHECK_FALSE(places.empty());
         CHECK(places == PlacesOf(file, std::string(account) + "Dk"));
     }
+}
+
+// The walk of the reference recording: from where test0Dk entered to the first point, and then between the
+// two points, around the statue in the middle of the town. The log of its session has the ends of each walk
+// and the 50 cells of the hero. The replay compares neither where the hero is nor where a command goes, so
+// this test does.
+TEST_CASE("[0009-CA-13] the hero of the reference recording walks in the replay as in the session: each "
+          "walk starts where the one before it ended, and is the one that the server confirmed") {
+    const auto read = recording::ReadRecording(NEXUM_REFERENCE_RECORDING);
+    REQUIRE_MESSAGE(read.has_value(), (read ? "" : read.error().message));
+    using Cells = std::vector<GridCell>;
+    const Cells first{{135, 125}, {136, 124}, {137, 124}, {138, 124}, {139, 124}, {140, 124}};
+    const Cells there{{140, 124}, {141, 124}, {142, 125}, {143, 126},
+                      {143, 127}, {143, 128}, {143, 129}, {144, 130}};
+    const Cells back(there.rbegin(), there.rend());
+    const std::vector<Cells> walks{first, there, back, there, back, there, back, there};
+    // As text, so a failure shows the cells of both sides.
+    const auto textOf = [](std::span<const GridCell> cells) {
+        std::string text;
+        for (const GridCell cell : cells) {
+            text +=
+                (text.empty() ? "(" : " (") + std::to_string(cell.x) + ", " + std::to_string(cell.y) + ")";
+        }
+        return text;
+    };
+
+    // The commands of the file.
+    std::vector<Cells> commands;
+    for (auto cursor = read->Records(); !cursor.AtEnd();) {
+        const Record record = cursor.Next();
+        if (const auto* const ordered = std::get_if<WalkOrdered>(&record)) {
+            std::array<GridCell, world::WalkCommand::kMostCells> room{};
+            const std::span<const GridCell> cells = ordered->walk.CellsIn(room);
+            commands.emplace_back(cells.begin(), cells.end());
+        }
+    }
+    REQUIRE(commands.size() == walks.size());
+    for (std::size_t walk = 0; walk < walks.size(); ++walk) {
+        CHECK(textOf(commands[walk]) == textOf(walks[walk]));
+    }
+
+    // The replay, with one tick of 40 ms in each frame: the cells of the hero, each one once, and the one
+    // where they were when each command came.
+    Replay replay(*read);
+    replay.client.Start(Seconds{0.0});
+    Cells walked{first.front()};
+    std::size_t taken = 0;
+    for (int tick = 1; replay.server.Status().state != ServerState::Ended; ++tick) {
+        REQUIRE(tick < 600);
+        const double now = kTickSeconds * tick;
+        replay.Frame(now);
+        replay.Tick(now);
+        if (replay.server.Commands() != taken) {
+            ++taken;
+            REQUIRE(replay.server.Commands() == taken);
+            REQUIRE(taken <= walks.size());
+            CHECK(walked.back() == walks[taken - 1].front());
+        }
+        const mu::rules::HeroWalk* const hero = replay.client.WalkOfHero();
+        if (hero != nullptr && hero->Walk().Cell() != walked.back()) {
+            walked.push_back(hero->Walk().Cell());
+        }
+    }
+    CHECK(taken == walks.size());
+    Cells path{first.front()};
+    for (const Cells& walk : walks) {
+        path.insert(path.end(), walk.begin() + 1, walk.end());
+    }
+    // The session ended in the third step of the last walk.
+    path.resize(path.size() - 4);
+    CHECK(path.size() == 1 + 50);
+    CHECK(textOf(walked) == textOf(path));
+
+    // What the server said of the hero, the answers.
+    std::vector<std::string> answers;
+    for (const Cells& walk : walks) {
+        answers.push_back("the player test0Dk (0x0200, the hero) walks from " + textOf({&walk.front(), 1}) +
+                          " to " + textOf({&walk.back(), 1}));
+    }
+    std::vector<std::string> said = replay.Lines(LogLevel::Info, "world");
+    std::erase_if(said, [](const std::string& line) { return line.find("walks from") == std::string::npos; });
+    CHECK(said == answers);
 }
 
 // The seeds two-ticks-with-walks.bin and two-ticks.bin have the same messages, and the first one also has a

@@ -239,24 +239,68 @@ A gravação termina com a linha "client: wrote the recording to ...: N messages
 
 ### Refazer a gravação de referência
 
-A gravação de referência (`Games/MuOnline/Tests/Recordings/openmu-two-players.mucap`) muda quando uma mudança legítima na tradução ou na visão do mundo muda o que o replay confere: o replay acusa a diferença, e a gravação é refeita contra o servidor de teste, em poucos minutos.
+A gravação de referência (`Games/MuOnline/Tests/Recordings/openmu-two-players.mucap`) tem uma caminhada da `test0Dk`, com a `test1Dk` entrando na visão e saindo. Ela muda quando uma mudança legítima na tradução, na visão do mundo ou no formato muda o que o replay confere: o replay acusa a diferença, e a gravação é refeita contra o servidor de teste, em poucos minutos. Uma diferença que ninguém esperava é um defeito, e trocar a gravação só o esconde: ache a causa antes.
 
-1. Suba o servidor de teste e grave 20 segundos com a `test0`, digitando `test0` como senha:
+É preciso ter o build de desenvolvimento e o [cache de verdade](#o-importador-muimport), porque o personagem só anda com o mapa. As duas sessões pedem a senha, que é o nome da conta. Sem ninguém para digitar, ela também entra pelo `|`, no PowerShell 7 (`"test0" | .\build\...`). No PowerShell 5.1, num console em UTF-8, isso põe 3 bytes a mais na frente dela, e o servidor recusa a senha.
+
+1. Ligue o servidor de novo, mesmo que ele já esteja no ar: assim a gravação começa com a primeira entrada, e nada de uma sessão de antes fica nela.
 
    ```powershell
-   .\build\windows-dev\Games\MuOnline\App\MuClient.exe --connect 127.0.0.1:44406 --account test0 --world-seconds 20 --record Games\MuOnline\Tests\Recordings\openmu-two-players.mucap --server-version "OpenMU 0.10.1"
+   docker compose -f tests/integration/openmu/compose.yaml down
+   docker compose -f tests/integration/openmu/compose.yaml up -d
+   docker compose -f tests/integration/openmu/compose.yaml logs | Select-String "Client Listener started, Port 44406"
    ```
 
-2. Uns 3 segundos depois, num segundo terminal, entre com a `test1` por 8 segundos, digitando `test1` como senha:
+   Repita a última linha até ela mostrar o servidor pronto. Uns 5 segundos depois, guarde o log até aqui, porque o servidor às vezes escreve um erro dele mesmo ao ligar, sobre um evento do jogo (Castle Siege):
+
+   ```powershell
+   py tests/integration/openmu/server_log.py --save build\server-log.txt
+   ```
+
+2. Grave 20 segundos com a `test0`, digitando `test0` como senha. Ela anda entre dois pontos no meio da cidade. A volta é curta de propósito: dela se vê toda a área em que a `test1Dk` pode nascer.
+
+   ```powershell
+   .\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu --connect 127.0.0.1:44406 --account test0 --world-seconds 20 --walk 140,124 --walk 144,130 --record Games\MuOnline\Tests\Recordings\openmu-two-players.mucap --server-version "OpenMU 0.10.1"
+   ```
+
+3. Uns 3 segundos depois, num segundo terminal, entre com a `test1` por 8 segundos, digitando `test1` como senha:
 
    ```powershell
    .\build\windows-dev\Games\MuOnline\App\MuClient.exe --connect 127.0.0.1:44406 --account test1 --world-seconds 8
    ```
 
-3. Confira no log da `test0` as linhas "the player test1Dk (...) appeared at" e "left the view". A posição de entrada da `test0Dk` muda de uma entrada para outra: se ela nascer longe da `test1Dk`, a `test1` não entra na visão, e é preciso gravar de novo.
-4. Confira que a conta e a senha não estão no arquivo: todo texto com `test0` dentro dele precisa ser o nome do personagem, `test0Dk`.
-5. Copie o arquivo para `Games/MuOnline/Tests/FuzzSeeds/Recording/openmu-two-players.bin`, a semente do fuzzing, que é uma cópia igual.
-6. Mude os números que os testes conferem: o teste da biblioteca em `Games/MuOnline/Tests/ReplayServerTest.cpp` e o `muclient_replays_the_reference_recording` em `Games/MuOnline/App/CMakeLists.txt` (as mensagens, os ticks, os pontos de controle, o id e a posição da `test1Dk` e os objetos na visão no fim).
+4. Confira no primeiro terminal a linha "the player test1Dk (...) appeared at", que sai quando a `test1` entra, e a "left the view", que só pode sair quando o segundo programa fecha. Num servidor recém-ligado, cerca de 1 em cada 7 personagens nasce numa célula bloqueada, como a estátua do meio da cidade. O servidor o tira de lá com a mensagem da troca de mapa, que o cliente ainda não lê ([TD-0078](../TECH_DEBT.md)): a `test0Dk` não anda, ou a `test1Dk` some assim que aparece. Nos dois casos, a linha "ignored a packet the client does not know, C3 1C" sai no terminal dela, e é preciso gravar de novo, do passo 1. Na linha do andar, todos os pedidos precisam estar em `confirmed`, e tudo o que vem depois, em 0. No log do servidor, nada pode ter aparecido:
+
+   ```powershell
+   py tests/integration/openmu/server_log.py --after build\server-log.txt
+   ```
+
+5. Copie o arquivo para a semente do fuzzing, que tem os mesmos bytes, e desligue o servidor:
+
+   ```powershell
+   Copy-Item Games\MuOnline\Tests\Recordings\openmu-two-players.mucap Games\MuOnline\Tests\FuzzSeeds\Recording\openmu-two-players.bin
+   docker compose -f tests/integration/openmu/compose.yaml down
+   ```
+
+6. Reproduza a gravação. O replay precisa terminar com "every tick and checkpoint matched", e as linhas `world:` dele são as da sessão:
+
+   ```powershell
+   .\build\windows-dev\Games\MuOnline\App\MuClient.exe --replay Games\MuOnline\Tests\Recordings\openmu-two-players.mucap
+   ```
+
+7. Mude os números que os testes conferem. Tire cada um da gravação e do log da sessão, e confira que ele faz sentido. Na linha do andar, fixe os pedidos, e não as células andadas, que mudam com o ritmo dos quadros:
+
+   - `Games/MuOnline/Tests/ReplayServerTest.cpp`: as contagens, os pedidos, os objetos na visão no fim, o id e a posição da `test1Dk` e as células de cada caminhada. Entre os dois pontos, o caminho é sempre o mesmo: só o primeiro muda, da célula de entrada até (140, 124);
+   - `Games/MuOnline/Tests/AroundPanelTest.cpp`: o personagem e a lista de quem está em volta, quando a `test1Dk` aparece e no fim;
+   - `Games/MuOnline/App/CMakeLists.txt`: as mesmas contagens e linhas, nos testes do `MuClient`;
+   - o [README da gravação](../../Games/MuOnline/Tests/Recordings/README.md), que diz o que ela tem.
+
+8. Rode os testes que a leem. O primeiro confere também que nem a conta nem a senha estão no arquivo: todo texto com `test0` ou `test1` dentro dele é o nome do personagem.
+
+   ```powershell
+   py scripts/dev.py one muonline_tests --case "reference recording"
+   py scripts/dev.py one MuClient
+   ```
 
 ### O importador (`muimport`)
 

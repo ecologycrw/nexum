@@ -686,26 +686,30 @@ if(NEXUM_AUTHORING)
         ONCE "${run_summary_start}")
 
     # CA-07: the reference recording of the local OpenMU 0.10.1 (Tests/Recordings), at its recorded pace of about 20
-    # seconds: test1Dk appears in view and leaves it, and every tick and checkpoint matches.
+    # seconds: test0Dk walks, test1Dk appears in view and leaves it, and every tick and checkpoint matches. How many
+    # cells the character walks before the end depends on the pace of the frames, and the requests do not.
     set(reference_patterns
-        "replay: replaying 23 messages, 0 commands, 6 ticks and 2 checkpoints, recorded by the Nexum 0\\.0\\.0 with the server OpenMU 0\\.10\\.1"
-        "world: the player test1Dk \\(0x033E\\) appeared at \\(135, 125\\)"
-        "world: the player test1Dk \\(0x033E\\) left the view"
+        "replay: replaying 32 messages, 8 commands, 21 ticks and 4 checkpoints, recorded by the Nexum 0\\.0\\.0 with the server OpenMU 0\\.10\\.1"
+        "world: the player test0Dk \\(0x0200, the hero\\) walks from \\(135, 125\\) to \\(140, 124\\)"
+        "world: the player test1Dk \\(0x033B\\) appeared at \\(137, 134\\)"
+        "world: the player test1Dk \\(0x033B\\) left the view"
         "replay: the replay reached the end of the recording, where the client ended it: every tick and checkpoint matched"
-        "client: the session ends: [0-9]+ s in the world, the replay checked 23 messages, 0 commands, 6 ticks and 2 checkpoints, objects in view: 6")
+        "client: the session ends: [0-9]+ s in the world, the replay checked 32 messages, 8 commands, 21 ticks and 4 checkpoints, objects in view: 6"
+        "client: the walk of the hero: cells walked: [1-9][0-9]*, requests sent: 8, confirmed: 8, shortened: 0, corrected: 0, unanswered: 0, still waiting: 0, corrections of the position: 0")
     set(reference_recording "${CMAKE_CURRENT_SOURCE_DIR}/../Tests/Recordings/openmu-two-players.mucap")
-    # [0009-CA-05]
+    # [0009-CA-05] [0009-CA-13]
     muclient_add_run_test(muclient_replays_the_reference_recording "--replay;${reference_recording}" 0
         "${reference_patterns};${run_summary}"
         ABSENT "[error]"
         ONCE "${run_summary_start}")
 
     # A replay that the client ends before the end of its recording checked only a part of it, and ends with an
-    # error: here --frames ends it after 2 frames of the about 20 seconds of the reference recording.
+    # error: here --frames ends it after 2 frames of the about 20 seconds of the reference recording. If the first frame
+    # is slow, the second one already has the first command of the recording, which left 0.15 s after its start.
     set(stopped_replay_patterns
         "client: drew 2 frames, as --frames asked"
         "client: the replay stopped before the end of the recording, so it checked only a part of it"
-        "client: the session ends: .*the replay checked [0-9]+ messages?, 0 commands, [0-9]+ ticks? and 0 checkpoints")
+        "client: the session ends: .*the replay checked [0-9]+ messages?, (0 commands|1 command), [0-9]+ ticks? and 0 checkpoints")
     muclient_add_run_test(muclient_fails_a_replay_stopped_before_its_end "--replay;${reference_recording};--frames;2"
         1 "${stopped_replay_patterns}"
         ABSENT "every tick and checkpoint matched")
