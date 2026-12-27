@@ -6,7 +6,7 @@ Com o mapa em 2D aberto e o OpenMU ligado, você clica num lugar com o **botão 
 
 Com esta fatia, o que o M2 pede está pronto e medido. O personagem andou 30 minutos seguidos no OpenMU de verdade, com 504 pedidos, todos confirmados, nenhuma correção e nenhum aviso no log do servidor. Cada um dos 8 alvos de fuzzing que faltavam rodou 1 hora sem falha. Entraram também os nove consertos e regras que você já tinha aceitado.
 
-**As suas decisões durante a fatia:** as 11 da spec, em 2026-12-25; o limite de tempo dos testes (T16); a imagem de prova e duas frases do guia visual (T21); o personagem que nasce preso, para o M4 (T24); e um comentário do arquivo da CI (T26). As palavras de cada uma estão nas [decisões do dono](tasks.md#decisões-do-dono). Nenhum ponto espera a sua decisão antes do teste.
+**As suas decisões durante a fatia:** as 11 da spec, em 2026-12-25; o limite de tempo dos testes (T16); a imagem de prova e duas frases do guia visual (T21); o personagem que nasce preso, para o M4 (T24); um comentário do arquivo da CI (T26); e, no seu teste, os pulos da marca dos outros jogadores, também para o M4. As palavras de cada uma estão nas [decisões do dono](tasks.md#decisões-do-dono). Nenhum ponto espera a sua decisão antes do teste.
 
 **Um caso conhecido, que não é um defeito do andar:** com o servidor recém-ligado, cerca de 1 em cada 7 personagens nasce preso numa parede. Como reconhecer e o que fazer está no passo 3 de [O que você deve testar](#o-que-você-deve-testar).
 
@@ -30,7 +30,7 @@ As provas automáticas rodam em todo `py scripts/dev.py verify` e na CI, menos a
 | CA-12 | 29 testes com a etiqueta `[0009-CA-12]`: 22 em `muonline_tests`, 6 em `nexum_gridrpg_tests` e 1 em `nexum_gridrpg_allocation_tests`. 46 sabotagens (T15, `2cfde79`), que cobrem também o CA-13 | passou |
 | CA-13 | 27 testes com a etiqueta `[0009-CA-13]`: 24 em `muonline_tests` e 3 do `MuClient`, com o `muclient_replays_the_reference_recording`, mais as 36 sementes do `muonline_recording`. Sabotagens: 51 na T14 (`a572141`) e 12 na T23 (`32c1bc2`) | passou nos 3 sistemas |
 | CA-14 | 17 testes com a etiqueta `[0009-CA-14]` em `muonline_tests`, com cliques de mentira. 43 sabotagens (T18, `204b80d`). No ensaio deste fechamento, também quatro cliques na janela de verdade | passou |
-| CA-15 | 36 testes com a etiqueta `[0009-CA-15]` em `muonline_tests`. Sabotagens: 39 na T16 (`39540c7`) e 32 na T17 (`1d80615`) | passou |
+| CA-15 | 36 testes com a etiqueta `[0009-CA-15]` em `muonline_tests`. Sabotagens: 39 na T16 (`39540c7`) e 32 na T17 (`1d80615`) | passou, com uma ressalva do seu teste: com outra pessoa andando pelo cliente do MuMain, a marca dela dá pulos ([TD-0085](../../docs/TECH_DEBT.md), para o M4, pela sua escolha) |
 | CA-16 | 29 testes com a etiqueta `[0009-CA-16]`: 24 em `muonline_tests`, 1 em `nexum_gridrpg_tests` e 4 do `MuClient`, um deles no build de jogador. 35 sabotagens (T19, `7a8d9c4`) | passou |
 | CA-17 | 5 testes com a etiqueta `[0009-CA-17]` em `muonline_frame_allocation_tests`: 1.000 quadros com o personagem e 205 pessoas andando, nas duas rodadas do Windows (Vulkan e Direct3D 12). 51 sabotagens (T20, `bc2fda7`) | passou |
 | CA-18 | a cena `visual_proof_0009_map_tool` e 2 testes com a etiqueta `[0009-CA-18]` em `muonline_tests`. 23 de 24 sabotagens vistas; a outra não muda a imagem (T21, `fe29e2a`). Veja a [Prova visual](#prova-visual) | passou nos 3 sistemas |
@@ -217,7 +217,7 @@ No Windows, com um terminal do PowerShell aberto na pasta do Nexum, na branch `f
      .\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu --connect 127.0.0.1:44406 --account test1
      ```
 
-     Clique perto do outro personagem, com o botão direito, e olhe a primeira janela: a marca azul-clara do `test1Dk` anda célula a célula, com o traço para onde vai. O mesmo vale com o cliente do MuMain na conta `test1`. Feche a segunda janela com `Esc`: a marca some da primeira.
+     Clique perto do outro personagem, com o botão direito, e olhe a primeira janela: a marca azul-clara do `test1Dk` anda célula a célula, com o traço para onde vai. Feche a segunda janela com `Esc`: a marca some da primeira. **Com o cliente do MuMain na conta `test1`,** a marca dá pulos quando ele começa a andar, vira ou para. É conhecido e fica para o M4, pela sua escolha ([TD-0085](../../docs/TECH_DEBT.md)): a célula final fica certa.
    - **Feche com `Esc`.** Quase no fim, o terminal diz `the walk of the hero:`, com o mesmo número em `requests sent` e em `confirmed`, e 0 em `corrected`. A última linha é `wrote the recording to build\andar.mucap`.
 
    **Se o personagem nascer preso** (cerca de 1 em cada 7 vezes, só na primeira entrada depois de o servidor ligar):
@@ -283,7 +283,7 @@ Rodei em 2026-12-27, com o servidor recém-ligado e a arrumação das janelas nu
 - **o clique com a sua mão e o que o seu olho acha do movimento:** é a parte que só você pode dizer;
 - **o personagem que nasce preso:** no ensaio, ele nasceu solto. A descrição vem do que foi visto na T23 e na T24, e a frase do painel "Mapa", do código;
 - **a correção com uma pausa na rede:** não aconteceu. A frase do painel também vem do código;
-- **o cliente do MuMain,** que não uso;
+- **o cliente do MuMain:** a primeira versão deste passo a passo dizia que a marca dele andaria igual, sem eu ter testado. Você testou e viu os pulos;
 - **o passo 5,** na página do GitHub: o envio do fechamento ainda não existia. O resumo foi gerado aqui, com o mesmo programa que a CI usa.
 
 ## Desvios do plano
@@ -415,6 +415,7 @@ O `AGENTS.md`, o `CLAUDE.md`, os hooks do Git, o `cmake/`, o `vcpkg.json` e a `d
 | TD-0082 | a morte e o renascer não são traduzidos: quem morre só anda entrando de novo (T13) | M5 |
 | TD-0083 | segurar o botão, a curva suave, parar no meio e virar sem andar não existem (T18) | M4 |
 | TD-0084 | um clique no meio do caminho não espera um servidor atrasado, que pode corrigi-lo (T24 e revisão) | M4 |
+| TD-0085 | os outros vão na hora para a célula que o servidor diz, sem deslizar, e a marca deles pode dar pulos (seu teste) | M4 |
 
 **Resolvidos:**
 
@@ -438,6 +439,7 @@ Ocorrências para a `/retrospectiva` decidir o degrau da escada do `docs/WORKFLO
 6. **O computador perto do limite:** o `muonline_tests` com sanitizers passou dos 300 segundos (T16, [P-0077](../../docs/PROPOSALS.md)), a análise e a compilação ficaram sem memória (T06 e T08), e um build num console em UTF-8 deixou objetos velhos (T13, [P-0076](../../docs/PROPOSALS.md)).
 7. **O report da fatia 8 apontava para uma imagem que saiu da pasta** (T21, `f5e6dbf`). Este aponta para a imagem no commit dela.
 8. **O passo a passo da spec prometia o que não acontece:** a hora de fuzzing nos checks do PR. O report da fatia 8 já dizia que ela não aparece lá, e a spec repetiu o engano. A regra nova do `/fechar` (P-0070) pegou isso antes de você.
+9. **Uma promessa sem teste no passo a passo do report:** ele dizia que a marca andaria igual com o cliente do MuMain, e você viu os pulos. O andar dos outros só tinha sido provado com o próprio Nexum do outro lado, que faz caminhadas longas e não para no meio.
 
 **O que funcionou:** o aviso provocado de propósito antes da caminhada certa, que provou que o roteiro sabe vê-lo; a divisão da revisão em cinco partes, que cobriu os 249 arquivos numa rodada; e o `--walk`, que mediu 30 minutos sem ninguém clicando.
 
@@ -447,4 +449,4 @@ Ocorrências para a `/retrospectiva` decidir o degrau da escada do `docs/WORKFLO
 - **Decidida durante a fatia:** a P-0079 (o personagem que nasce preso), para o M4: "Deixar para o M4. Até lá, religa-se o servidor quando acontecer; nada muda no código agora".
 - **Aplicadas nesta fatia:** a P-0072 (T01), a P-0062 e a P-0065 (T02), a P-0068 (T03), a P-0070 (T04), a P-0071 (T05), a P-0063 (T06), a P-0022 (T07) e a P-0067 (T11).
 
-**Para levar à central:** nada. Nenhuma pergunta ficou aberta.
+**Para levar à central,** antes do M4: o que o original faz com a posição de **outro** jogador (`C1 15`), se ele desliza ou vai na hora. A spec do protocolo (§8) diz que essa mensagem só vai para o próprio jogador, e no seu teste ela chegou muitas vezes sobre o outro. No código do OpenMU, o servidor também a manda a quem está em volta quando alguém para no meio do caminho (`PlayerMovement.cs`, `StopWalkAtAsync`).

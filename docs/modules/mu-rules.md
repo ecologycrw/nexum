@@ -43,7 +43,7 @@ As regras da ordem:
 As regras do andar dos outros:
 
 - **da origem ao destino que o servidor disse,** no mesmo ritmo do personagem. O servidor não diz o caminho, então cada cliente procura o seu, e ele pode ser outro. O original usa só o destino, e não a origem;
-- **um andar novo no meio de outro** parte da origem que o servidor disse. Se quem anda já está nela, acaba o passo antes. Se ela está à frente no caminho, ele vai para o começo do passo que chega lá. Em qualquer outra célula, vai para ela na hora;
+- **um andar novo no meio de outro** parte da origem que o servidor disse. Se quem anda já está nela, acaba o passo antes. Se ela está à frente no caminho, ele vai para o começo do passo que chega lá. Em qualquer outra célula, vai para ela na hora, e a marca dá um pulo ([TD-0085](../TECH_DEBT.md));
 - **o caminho desvia das paredes e das pessoas,** mas ninguém é obstáculo para si mesmo, mesmo com a marca do tick anterior à frente. O personagem do jogador não está entre as pessoas;
 - **se as pessoas não deixam outro caminho,** como com alguém parado no destino, ele passa por elas, passo a passo: no servidor, duas pessoas podem estar na mesma célula;
 - **ele vai direto ao destino** quando não dá para saber o caminho: sem o mapa, com uma célula fora dele, com as paredes fechando tudo ou quando todo caminho passa de 32 passos (`kMostPathCellsOfOthers`). O servidor anda no máximo 16 de uma vez, e quem desse uma volta maior que o dobro chegaria muito depois dele;
@@ -125,3 +125,4 @@ Em `RealCacheTest.cpp` (`muonline_real_cache_tests`), a caminhada de 39 células
 
 - [TD-0080](../TECH_DEBT.md): todos andam no ritmo básico, também os monstros.
 - [TD-0084](../TECH_DEBT.md): um clique no meio do caminho não espera um servidor atrasado, e pode ser corrigido.
+- [TD-0085](../TECH_DEBT.md): os outros vão na hora para a célula que o servidor diz, sem deslizar, e a marca deles pode dar pulos.

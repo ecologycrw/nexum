@@ -187,6 +187,7 @@ Vale tudo da [versão 1](../0002-gravacao-e-replay/plan.md#o-formato-mucap), com
 | Segurar o botão para seguir o ponteiro, a curva suave entre as células, parar no meio e virar sem andar não existem ([TD-0083](../../docs/TECH_DEBT.md), T18) | são do andar em 3D, com a câmera e as animações | M4 |
 | A morte e o renascer não são traduzidos: o personagem que morre só volta a andar entrando de novo ([TD-0082](../../docs/TECH_DEBT.md), T13) | chegam com o combate | M5 |
 | Um clique no meio do caminho só espera a metade do passo, e não um servidor atrasado, que pode corrigi-lo ([TD-0084](../../docs/TECH_DEBT.md), T24) | esperar atrasaria os cliques de quem joga com uma conexão lenta: é uma escolha para fazer com o andar em 3D | M4 |
+| Os outros vão na hora para a célula que o servidor diz, sem deslizar, e a marca deles pode dar pulos ([TD-0085](../../docs/TECH_DEBT.md), teste do dono) | muda junto com o ritmo de cada um e com a curva suave, por escolha do dono | M4 |
 
 **Saem do TECH_DEBT:** o TD-0026 (a hora dos 8 alvos), o TD-0038 (os comandos e o `.mucap` 2, na T15) e o TD-0074 (o andar passo a passo, na T17). **Mudam de destino,** com o seu "sim": o TD-0072, do M2 para o M7, e o TD-0009, do M2 para o M3.
 
