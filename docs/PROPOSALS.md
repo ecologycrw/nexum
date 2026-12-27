@@ -264,7 +264,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aberta
 
 ### P-0080: os achados menores da revisão da fatia 9
-- Origem: a revisão da fatia 9, em 2026-12-27, com cinco revisores; cada achado está na [lista da fatia](../specs/0009-andar/tasks.md#revisão)
+- Origem: a revisão da fatia 9, em 2026-12-27, com cinco revisores; cada achado está no [report da fatia](../specs/0009-andar/report.md#revisão)
 - Tipo: fatia (uma tarefa de arrumação), com três partes em travas (`scripts/dev.py`, `scripts/checks/` e `.claude/hooks/`)
 - Evidência: nenhum destes muda o que o personagem faz, e nenhum esconde um erro de hoje. Eles ficaram fora da revisão, que só corrigiu os importantes:
   - **um aviso errado no painel Mapa** (`HeroOrders::WhyNot`): se a releitura do mapa do personagem falha, o clique diz "outro estado do mapa dele", e não que a grade falta. Só acontece com o cache refeito com o programa aberto;

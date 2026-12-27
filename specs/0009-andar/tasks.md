@@ -55,7 +55,7 @@ Cada tarefa tem a primeira linha no formato abaixo, que o hook do início da ses
 - [x] T24: Os 30 minutos andando no OpenMU local com o `--walk`, por dentro e por fora da zona segura, depois de um ensaio de 5 minutos na mesma volta e sem nenhum build ao mesmo tempo (CA-20). Verificação: o resumo do cliente, os tempos de quadro e a saída do roteiro do log do servidor, copiados no corpo do commit.
   - 30 minutos seguidos no OpenMU de verdade, com 4.976 células, 504 pedidos, todos confirmados, nenhuma correção e nada no log do servidor, com 16,7 ms por quadro em média. O primeiro ensaio mostrou um defeito, já corrigido: depois de um pedido que chegava atrasado, o seguinte saía com o servidor ainda no meio do caminho, e ele corrigia o personagem. 6 testes novos `[0009-CA-10]`, 10 antigos com o momento da resposta acertado, 11 de 11 sabotagens vistas, e o `verify` passou. Commit: este.
 - [x] T25: A hora de fuzzing dos 8 alvos do TD-0026, pelo pedido em `tests/fuzz/one-hour.txt`, depois de todo o código dos leitores (CA-21). Verificação: os jobs verdes do `fuzz-hour`, com o link e o tempo de cada alvo; um job cancelado não conta.
-  - Os 8 alvos passaram a hora inteira sem falha, na primeira tentativa, na [rodada 52026395850](https://github.com/ecologycrw/nexum/actions/runs/52026395850), sobre o `3e89959`, que tem o mesmo código do `19539e1` (T24); cada um rodou 3.601 segundos, e o quadro está em [A hora de fuzzing](#a-hora-de-fuzzing-t25). Commits: `3e89959`, com o pedido, e este.
+  - Os 8 alvos passaram a hora inteira sem falha, na primeira tentativa, na [rodada 52026395850](https://github.com/ecologycrw/nexum/actions/runs/52026395850), sobre o `3e89959`, que tem o mesmo código do `19539e1` (T24); cada um rodou 3.601 segundos, e o quadro está no [report](report.md#a-hora-de-fuzzing-ca-21). Commits: `3e89959`, com o pedido, e este.
 - [x] T26: A documentação viva que ainda faltar: a ARCHITECTURE, a CONVENTIONS, as páginas dos módulos (com as novas do Kit e do módulo MU), o guia do dev, o glossário, o TECH_DEBT (sai o TD-0026; o TD-0038 já saiu na T15, e o TD-0074, na T17; o TD-0072 vai para o M7, e o TD-0009, para o M3), as propostas, o STATUS e o ROADMAP, com o M2 fechado (CA-22). Verificação: cada documento da lista conferido contra o código, a checagem `docs` e o `verify`.
   - Cada documento foi conferido contra o código. Mudaram a ARCHITECTURE, a CONVENTIONS, o índice dos módulos e as páginas Kit: Movement, MU: Rules, MU: Protocol e MU: Translate, o guia do dev, o glossário, o TECH_DEBT, as propostas, o ROADMAP, o STATUS e, fora da lista, o README do repositório. Já estavam certas as páginas Kit: Grid, MU: Online, MU: Recording, MU: Session, MU: World, MU: MapTool, Net, Time e VisualProof, e os ADRs 0055 e 0056. O TD-0026 saiu, o M2 está fechado no ROADMAP, e nenhum código mudou; a `docs` e o `verify` passaram. Depois, com o "sim" do dono, uma frase de comentário do `ci.yml` deixou de citar o TD-0026. Commits: `f7f0934` e o do comentário.
 
@@ -64,7 +64,7 @@ Cada tarefa tem a primeira linha no formato abaixo, que o hook do início da ses
 Depois das tarefas, cada etapa do ciclo marca a sua linha quando termina, com a data e, na revisão, o commit. O hook do início da sessão lê esta lista para dizer a etapa e o próximo passo (`docs/WORKFLOW.md`).
 
 - [x] Revisão (`/revisar`): 2026-12-27, commit `c244996`
-- [ ] Fechamento (`/fechar`)
+- [x] Fechamento (`/fechar`): 2026-12-27
 - [ ] Teste do dono
 - [ ] Retrospectiva (`/retrospectiva`)
 
@@ -93,93 +93,11 @@ Uma linha por imagem da cena de prova: o que a IA viu, inclusive o que ficou rui
 
 ## Revisão
 
-A revisão independente rodou em 2026-12-26 e 27, sobre o `a6d7fc8`: **nenhum achado crítico, 5 importantes e 24 menores, todos procedentes.** Os cinco importantes estão corrigidos: `0d9ee10` (I-3 e I-5), `8cf3ba6` (I-4) e `c244996` (I-1 e I-2). Os menores que nenhuma correção tocou são a [P-0080](../../docs/PROPOSALS.md), para a retrospectiva.
-
-**Como a leitura foi dividida.** Eram 249 arquivos e 20.873 linhas novas, então cinco revisores (`revisor`), com contexto limpo e a lista obrigatória inteira, leram ao mesmo tempo partes que não se misturam: 1, o Kit e o "outro jogo" (28 arquivos); 2, as regras do MU, o mundo, o pacote e o cliente online (46); 3, a gravação, o replay, a impressão do estado e o fim da sessão (64); 4, a ferramenta do mapa, as opções e a cena de prova (60); e 5, os roteiros, as checagens, as travas, os testes de integração, os tempos de quadro e os documentos gerais (51). Antes, o `verify` inteiro passou nesta sessão. Depois, o `git status` e o `git log` mostraram que nada mudou.
-
-| Achado | Gravidade | O que era | O que foi feito |
-|---|---|---|---|
-| I-1 (1) | importante | o teste do "outro jogo" diz que os custos dele escolhem o caminho, mas o caminho era o mesmo com os custos do MU | corrigido: no jogo dele, a diagonal custa mais que dois passos retos, e, num mapa novo, os custos do MU dão outro caminho (trava `tests/architecture/OtherGame/`, da decisão 9) |
-| I-2 (1) | importante | os testes da busca no Kit usavam os números do MU, o que a regra dos números proíbe também nos testes; um custo do MU fixo dentro do Kit passaria em tudo | corrigido: os testes têm números próprios, e cada regra e cada número da busca tem um mapa em que o caminho muda sem ele. Os exemplos do plano já estavam nos testes do módulo MU. 18 de 18 sabotagens vistas |
-| I-3 (2) | importante | um clique com o personagem parado, antes de a resposta atrasada chegar, saía na hora, e o servidor o corrigia, como no ensaio da T24 | corrigido: quem está parado espera também a resposta que não chegou. O clique não se perde. Um subcaso da T24 dizia o contrário e mudou |
-| I-4 (5) | importante | as etiquetas do CA-03 estavam onde a checagem `docs` não liga ao teste, e ela recusaria a fatia no `/fechar` | corrigido: os dois testes estão num arquivo próprio, com o nome por extenso e a etiqueta de cada um. A checagem, perguntada como se a fatia estivesse fechada, não acha mais nada |
-| I-5 (5) | importante | o clique no meio do caminho nunca tinha sido provado contra as regras do servidor, e o plano dizia "nenhum aviso" | era um defeito de verdade, mostrado no OpenMU 0.10.1: dois cliques no mesmo passo, um no começo e outro no fim, davam 22 correções em 404 pedidos. Corrigido: o pedido sai na segunda metade do passo, sem o jogador notar. Com a correção, nenhuma em 411, e nenhuma em 783 cliques sorteados |
-| M-1 (1) | menor | "a conta é o pior caso" não é exato: o servidor pode levar até um passo a mais, dentro da tolerância | o servidor de teste agora tem essa espera (`0d9ee10`); a frase, na P-0080 |
-| M-2 (1) | menor | a conta do passo entre duas células tem três cópias | P-0080 |
-| M-3 (1) | menor | uma linha do `PredictedWalkTest.cpp` não confere nada | P-0080 |
-| M-4 (1) | menor | falta o CA-12 num comentário do `CMakeLists.txt` dos testes do Kit | P-0080 |
-| M-5 (3) | menor | a mensagem do ponto de controle depois de um tick sem eventos não cita os comandos | P-0080 |
-| M-6 (3) | menor | o comentário das sementes diz só os testes das janelas | P-0080 |
-| M-7 (3) | menor | o README da gravação de referência não cita um dos testes que a usam | P-0080 |
-| M-8 (3) | menor | o TD-0039 usa uma medida de antes do andar | P-0080 |
-| M-9 (2) | menor | o ADR 0056 dizia que nenhum trecho depende da tolerância do servidor, e não diz que a correção não desliza | a frase está corrigida (`0d9ee10`); o deslizar, na P-0080 |
-| M-10 (2) | menor | um comentário do `OnlineWalkTest.cpp` fala em duas partes do tick, e são três | P-0080 |
-| M-11 (2) | menor | o TD-0027 não cita os 10 segundos de espera do andar | P-0080 |
-| M-12 (2) | menor | o `OnlineClient` acumula responsabilidades | P-0080, antes do ataque |
-| M-13 (2 e 4) | menor | o texto "(x, y)" de uma célula tem cinco cópias | P-0080, junto da P-0066 |
-| M-14 (2) | menor | a página das regras dizia que o primeiro pedido "só" espera com 4 sem resposta, e um comentário tem 174 colunas | a página está corrigida (`0d9ee10`); o comentário, na P-0080 |
-| M-15 (4) | menor | o painel Mapa pode dar o motivo errado depois de uma releitura do mapa que falha | P-0080 |
-| M-16 (4) | menor | três testes de ausência não mostram antes a presença (P-0069) | P-0080 |
-| M-17 (4) | menor | a etiqueta do CA-12 está num caso que prova a célula de fora do mapa | P-0080 |
-| M-18 (4) | menor | a checagem `docs` não lê a etiqueta da cena de prova, num `CMakeLists.txt` | P-0080 (trava) |
-| M-19 (5) | menor | a guarda não vê um comando dentro de outro, e recusa o `ctest` do profiler | P-0080 (trava) |
-| M-20 (5) | menor | duas partes do `dev.py one` não têm teste | P-0080 (trava) |
-| M-21 (5) | menor | o `Builder.one` do `dev.py` é uma função longa | P-0080 (trava) |
-| M-22 (5) | menor | o guia não avisa que a caminhada com o servidor pode falhar num servidor recém-ligado (P-0079) | P-0080 |
-| M-23 (5) | menor | a coluna 169, o fim da zona segura, não tem a fonte no roteiro | P-0080 |
-| M-24 (5) | menor | a ARCHITECTURE atribui a entrega da grade à volta do `--walk`, e o STATUS conta três paradas da fatia, e foram quatro | P-0080 |
-
-**O que os revisores conferiram sem achar nada:**
-
-- **as invariantes:** nenhuma violada no código do produto, nas cinco partes;
-- **a sala limpa:** os números da busca, os 13 passos, o ritmo, as direções e os bytes do pedido batem com a central, um a um; cada exemplo do plano virou teste; nada parece vir do MuMain;
-- **os dados de fora:** as 36 sementes e a gravação de referência, lidas por um leitor feito só do plano, têm o conteúdo e o defeito que o nome diz; cada recusa tem o motivo exato;
-- **a memória, o tempo e o desenho:** nenhuma referência solta, contas inteiras e por tick, nenhuma alocação no quadro, e o desenho só lê;
-- **as portas:** nada fecha a visão de destino, e o ritmo entra a cada tick;
-- **a prova visual:** a imagem mostra o que a spec pede, e nada cai no que reprova uma imagem. Os lugares de quem anda foram refeitos à mão.
-
-**O que a sessão da revisão conferiu à parte:**
-
-- **os testes antigos da T24 (`19539e1`):** os dez casos mudaram pelo motivo do commit. Cada um dava a resposta no fim do caminho e esperava o pedido seguinte no mesmo tick, e os números novos saem da conta do servidor (12 passos retos são 100 ticks). Nenhum perdeu uma conferência, e dois ganharam mais atrasos;
-- **a checagem que a T23 alargou (`32c1bc2`):** o replay parado depois de 2 quadros aceita 0 ou 1 comando, porque o primeiro sai aos 0,15 s. O que o teste prova (o código de erro, o aviso e nenhum ponto de controle) continua igual;
-- **a fatia inteira:** dos 1.562 casos da `main`, nenhum saiu. Dois do `StateDigestTest.cpp` ganharam uma etiqueta no nome, e por isso o resumo de segurança do PR vai dizer "2 testes removidos";
-- **as travas:** o resumo de segurança lista 19 arquivos. São os da decisão 9, o ROADMAP (passo 5 do teste do dono) e os três com o "sim" à parte, em "Decisões do dono": o `CMakePresets.json`, o `docs/VISUAL.md` e o `ci.yml`;
-- **a caminhada de Lorencia (CA-08):** passou de novo com o cache real do dono, que o `verify` pula;
-- **a cena de prova:** a captura de hoje é igual à imagem aprovada, byte a byte;
-- **treze casos antigos mudaram com a I-3 e a I-5:** esperavam o pedido de um clique no tick seguinte, e agora o esperam no tick da metade do passo, calculado pelo tamanho dele. Nenhum saiu.
-- **os 30 minutos no OpenMU de verdade, de novo desde o começo (CA-20),** num servidor recém-ligado, com o programa do `0d9ee10` e sem nenhum build ao mesmo tempo. O comando é o da T24, com `--record build\review-walk\thirty-minutes.mucap`:
-
-  ```text
-  client: the walk of the hero: cells walked: 4978, requests sent: 504, confirmed: 504, shortened: 0, corrected: 0, unanswered: 0, still waiting: 0, corrections of the position: 0
-  time: the whole run: 108054 frames, mean frame 16.7 ms, worst 1% of the reports from 17.2 to 33.7 ms, longest frame 61.7 ms, 0.00 ticks dropped
-  the log of the server has nothing against the walk, in 0 entries          (código 0)
-  ```
-
-  A gravação dessa caminhada, lida por um roteiro à parte, só pelo formato do plano, dá a mesma conta: 504 ordens, com no máximo 13 passos, e 504 respostas do servidor, cada uma com a célula pedida, a mais lenta em 132 ms;
-
-- **os cinco testes com o servidor de verdade** (etiqueta `openmu`), de novo depois da última correção, num servidor recém-ligado e com o cache real: passaram em 299 s, sem nenhum pulado;
-- **o Linux e o macOS:** a CI do `b1cf189` recusou o teste novo da I-3, por uma regra dos compiladores de lá que o do Windows não cobra. Só o teste mudou, no `f3d72d7`;
-- **o `verify` depois da última correção,** nesta sessão: passou inteiro, com o código do `c244996`. São 167 testes no build comum, 168 com os sanitizers e 78 no de jogador, sem nenhuma falha; deles, 9, 9 e 4 foram pulados, e pulado não conta como passado. A análise leu 504 arquivos (236 de código e 268 de testes). Passaram também os 397 e os 34 testes em Python das checagens e dos hooks, e os 324, 65 e 30 das três travas em PowerShell. As etapas levaram 16,4 s, 258,3 s, 623,0 s, 94,6 s, 519,2 s, 25,4 s e 87,4 s.
+A revisão de 2026-12-26 e 27, sobre o `a6d7fc8` (nenhum achado crítico, 5 importantes e 24 menores, todos procedentes, com as correções em `0d9ee10`, `8cf3ba6` e `c244996`), está na seção "Revisão" do [report](report.md#revisão). Os menores que nenhuma correção tocou são a [P-0080](../../docs/PROPOSALS.md).
 
 ## A hora de fuzzing (T25)
 
-Para o `/fechar` pôr no report (CA-21). A [rodada 52026395850](https://github.com/ecologycrw/nexum/actions/runs/52026395850), de 2026-12-26, testou o commit `3e89959`, no Linux com Clang e os sanitizers. O registro de cada job diz os segundos, as entradas testadas e a memória. Nenhum tem falha, e nenhum job foi cancelado nem repetido.
-
-| Alvo | O que ele lê | Tempo | Entradas testadas | Memória (MB) |
-|---|---|---|---|---|
-| [`muonline_frame_reader`](https://github.com/ecologycrw/nexum/actions/runs/52026395850/job/160862994934) | o começo e o fim de cada mensagem do servidor | 3.601 s | 7.030.426 | 127 |
-| [`muonline_cipher`](https://github.com/ecologycrw/nexum/actions/runs/52026395850/job/160862994972) | as mensagens cifradas | 3.601 s | 140.317.634 | 523 |
-| [`muonline_extended_item`](https://github.com/ecologycrw/nexum/actions/runs/52026395850/job/160862994925) | os itens | 3.601 s | 155.494.034 | 458 |
-| [`muonline_extended_appearance`](https://github.com/ecologycrw/nexum/actions/runs/52026395850/job/160862994979) | a aparência dos personagens | 3.601 s | 669.614.635 | 542 |
-| [`muonline_dialect_packets`](https://github.com/ecologycrw/nexum/actions/runs/52026395850/job/160862994955) | cada mensagem do servidor, até a visão do mundo | 3.601 s | 10.365.457 | 186 |
-| [`muonline_recording`](https://github.com/ecologycrw/nexum/actions/runs/52026395850/job/160862994975) | a gravação `.mucap`, com o replay inteiro | 3.601 s | 8.054.263 | 326 |
-| [`nexum_core_parse_version`](https://github.com/ecologycrw/nexum/actions/runs/52026395850/job/160862994980) | o texto de uma versão | 3.601 s | 175.868.883 | 503 |
-| [`nexum_platform_load_png`](https://github.com/ecologycrw/nexum/actions/runs/52026395850/job/160862994911) | as imagens PNG | 3.601 s | 83.413.920 | 482 |
-
-- **O código é o que vale:** do `19539e1` (T24) ao `3e89959`, só mudaram dois documentos e o próprio pedido.
-- **As entradas vão até 4.096 bytes,** o padrão do libFuzzer. A maior semente, a gravação de referência, tem 2.271.
-- **Os outros 15 alvos ficaram fora,** com o motivo no [pedido](../../tests/fuzz/one-hour.txt): já tiveram a hora deles nas fatias 7 e 8, e o que leem não mudou desde então.
-- **Na revisão, só o `muonline_recording` rodou de novo,** na [rodada 52054545638](https://github.com/ecologycrw/nexum/actions/runs/52054545638), sobre o `b1cf189`: ele reproduz as gravações com o andar, e a hora em que um clique sai mudou. Foram 3.601 segundos, com 7.180.577 entradas testadas e 325 MB, sem falha. É esta rodada que vale para ele. O que os outros sete rodam não mudou desde o `3e89959`.
+O quadro dos 8 alvos, com as duas rodadas, está na seção "A hora de fuzzing (CA-21)" do [report](report.md#a-hora-de-fuzzing-ca-21).
 
 ## Notas para a próxima sessão
 
@@ -187,24 +105,20 @@ Contexto que a próxima sessão precisa saber e que não está em outro lugar. Q
 
 Os desvios do plano e as travas alteradas não ficam aqui. Um desvio entra no quadro do plano e no corpo do commit da própria tarefa (P-0058), e os dois vão para o report no `/fechar`.
 
-- **Onde parou (2026-12-27):** a revisão terminou, com as correções nos commits da seção [Revisão](#revisão), e a próxima etapa é o `/fechar`. O último código do programa é o do `0d9ee10`; depois dele, só mudaram testes, documentos e o pedido da hora de fuzzing. As travas da fatia estão na [decisão 9](spec.md#decisões-desta-fatia), e as de fora dela, em "Decisões do dono": cada edição ainda pede a confirmação do dono, com a explicação antes. Outra trava é uma pergunta em "Bloqueios".
-- **Para o `/fechar`, da revisão:**
-  - **o resumo de segurança do PR** vai dizer "Testes removidos: 2" e "1 linha removida" dos testes em PowerShell. Nenhum teste saiu: dois casos do `StateDigestTest.cpp` ganharam a etiqueta `[0009-CA-06]` no nome, e a linha é a que conta o total de casos da guarda;
-  - **os testes antigos que mudaram** e o motivo de cada um: os dez da T24 (`19539e1`), a conferência mais larga da T23 (`32c1bc2`), os treze da revisão (`0d9ee10`) e os da busca no Kit, com outros números (`c244996`). O motivo inteiro está em cada commit;
-  - **os 30 minutos e a hora do `muonline_recording` que valem para o report** são os da revisão, na mesma seção e em [A hora de fuzzing](#a-hora-de-fuzzing-t25), e não os da T24 e da T25;
-  - **no teste do dono,** um clique no meio do caminho já não é corrigido com o servidor em dia. Com uma pausa de mais de um passo no caminho até ele, ainda pode ser ([TD-0084](../../docs/TECH_DEBT.md)).
-- **Para o `/fechar` e a `/retrospectiva` (T26):**
-  - **o resumo de segurança do PR,** no passo 5 do teste do dono, vai listar mais do que a spec diz (as travas da decisão 9 e o ROADMAP): também o `CMakePresets.json` (T16), o `docs/VISUAL.md` (T21) e o `.github/workflows/ci.yml` (T26), cada um com o "sim" dele em "Decisões do dono";
+- **Onde parou (2026-12-27):** o fechamento terminou, com o [report](report.md), e a próxima etapa é o teste do dono, pelo passo a passo de ["O que você deve testar"](report.md#o-que-você-deve-testar). Depois vem a `/retrospectiva`, na mesma branch. O último código do programa é o do `0d9ee10`; depois dele, só mudaram testes, documentos e o pedido da hora de fuzzing. As travas da fatia estão na [decisão 9](spec.md#decisões-desta-fatia), e as de fora dela, em "Decisões do dono": cada edição ainda pede a confirmação do dono, com a explicação antes. Outra trava é uma pergunta em "Bloqueios".
+- **Para a `/retrospectiva`:**
   - **o ROADMAP** já diz que o M2 está fechado e que faltam a revisão, o teste do dono e o merge. A fatia continua em "Agora": a retrospectiva a passa para "Concluídas", com o link do report;
-  - **a checagem `docs`** ainda aceita o M2 como destino, e a frase "hoje, o M0 e o M1" do [TECH_DEBT](../../docs/TECH_DEBT.md) e do guia do dev muda junto com ela, na retrospectiva (decisão 9). Nenhum item tem mais o M2 como destino;
+  - **a checagem `docs`** ainda aceita o M2 como destino, e a frase "hoje, o M0 e o M1" do [TECH_DEBT](../../docs/TECH_DEBT.md) e do guia do dev muda junto com ela, na retrospectiva (decisão 9). Nenhum item tem mais o M2 como destino. Com ela, o resumo de segurança do PR passa a listar mais travas que as 19 de hoje, e o passo 5 do teste do dono já avisa disso;
+  - **os erros da fatia,** para a escada, estão em ["Erros e lições"](report.md#erros-e-lições) do report, e as propostas abertas, da P-0073 à P-0078 e a P-0080, em ["Propostas geradas"](report.md#propostas-geradas).
+- **O ensaio do teste do dono (fechamento):** dá para clicar na janela do `MuClient` sem usar o mouse do dono, com as mensagens do Windows mandadas direto para ela (`PostMessage`: o movimento, o botão que desce e o que sobe, na mesma hora, sem pausa entre eles) e fotografá-la com o `PrintWindow`. Com uma pausa no meio, o programa lê a posição do ponteiro de verdade, e o clique se perde. O `--user-folder` deixa a arrumação das janelas do dono como está.
 - **O servidor de verdade (T22):** como ligar, rodar os testes e ler o log está no [guia do dev](../../docs/setup/DEV.md#o-servidor-de-teste-do-openmu).
   - **o que ele fez de diferente do servidor em memória:** na entrada, o personagem aparece na visão um pouco depois dos dados dele, e a primeira ordem agora espera isso. Nas rodadas daqui, o problema só apareceu na primeira entrada depois de o servidor ligar: quem testar a entrada liga o servidor de novo antes. Nos testes em memória, um personagem só anda depois de a mensagem dele chegar (`HeroEnteredAt`, ou o `Player` com o id do personagem);
   - **os lugares:** num servidor recém-ligado, a `test0Dk` nasce numa célula qualquer da cidade de Lorencia. Depois, ela entra onde a sessão anterior parou, porque o servidor guarda o lugar até ser desligado. Quando o programa fecha no meio de um caminho, ela para ali mesmo, e não no fim do trecho;
-  - **a volta dos 30 minutos (T24 e revisão):** o comando inteiro está no commit da T24, e as saídas que valem, na seção [Revisão](#revisão). Se o andar do personagem mudar de novo (`HeroWalk`, `PredictedWalk`, `GridWalk` ou o tick do cliente online), os 30 minutos valem de novo desde o começo: o servidor recém-ligado, a cópia do log uns 5 segundos depois de ele ficar pronto (`--save`), a leitura do que veio depois com ele ainda ligado (`--after`) e nenhum build ao mesmo tempo. O `--record` junto mostra o momento de cada pedido e de cada resposta;
+  - **a volta dos 30 minutos (T24 e revisão):** o comando inteiro e as saídas que valem estão no [report](report.md#os-30-minutos-andando-ca-20). Se o andar do personagem mudar de novo (`HeroWalk`, `PredictedWalk`, `GridWalk` ou o tick do cliente online), os 30 minutos valem de novo desde o começo: o servidor recém-ligado, a cópia do log uns 5 segundos depois de ele ficar pronto (`--save`), a leitura do que veio depois com ele ainda ligado (`--after`) e nenhum build ao mesmo tempo. O `--record` junto mostra o momento de cada pedido e de cada resposta;
   - **o Castle Siege no log do servidor (T22 e T24):** ao ligar, ele às vezes escreve um erro desse evento do jogo, sem ninguém no mundo. O estado do evento muda pela hora, e o próprio log diz até quando vale ("the state ends at", em UTC). Antes de uma volta longa, confira que ele não muda no meio;
   - **a pausa no caminho até o servidor (T24):** às vezes, um pedido chega ao servidor de teste com 1 a 2 segundos de atraso, sem nenhum build rodando. Foram duas em cerca de 10 minutos, antes do conserto: uma deu a correção do primeiro ensaio, e a outra só apareceu numa medida à parte, de 929 ms. Não se sabe se ela nasce no Docker, no Windows ou no servidor: em 4 minutos medindo os três caminhos, não se repetiu. O personagem agora espera o servidor ([Kit: Movement](../../docs/modules/kit-movement.md#a-previsão)). Para achar a origem, é preciso medir por dentro e por fora do contêiner ao mesmo tempo e pegar uma acontecendo;
   - **onde a `test0Dk` nasce (T23):** se a linha "ignored a packet the client does not know, C3 1C" sair logo depois da entrada, ela nasceu numa célula bloqueada e não vai andar ([P-0079](../../docs/PROPOSALS.md)). Ligue o servidor de novo e recomece: o conserto é do M4, por decisão do dono. O `openmu_muclient_walks` também falharia, com a `test0` ou a `test2`: não vi isso acontecer.
-  - **para o `/fechar`, o personagem preso no teste do dono (P-0079):** o passo a passo precisa dizer, em português simples, como reconhecer o caso e o que fazer. O que se vê: o personagem anda até onde o dono clicou e, uns 10 segundos depois do clique, volta de uma vez para onde nasceu. No terminal, logo depois da entrada, sai a linha com "C3 1C" e, na volta, "the server did not answer a walk in time". Não é um defeito do andar nem estraga nada. Basta fechar o programa, desligar e ligar o servidor de novo (os comandos `down` e `up -d` do próprio passo a passo) e entrar outra vez. Só acontece na primeira entrada depois de o servidor ligar.
+  - **o personagem preso no teste do dono (P-0079):** como reconhecer e o que fazer está no passo 3 do [report](report.md#o-que-você-deve-testar).
 - **O que a documentação viva cobre (T26):** a busca, os passos e a previsão, em [Kit: Movement](../../docs/modules/kit-movement.md); os números do original e a ordem do personagem, em [MU: Rules](../../docs/modules/mu-rules.md); o comando de andar, o tick, o andar de todos e o resumo do fim, em [MU: Online](../../docs/modules/mu-online.md#conceitos); o `.mucap` versão 2, em [MU: Recording](../../docs/modules/mu-recording.md#o-formato-mucap-versão-2); o clique, as marcas, os avisos e a volta do `--walk`, em [MU: MapTool](../../docs/modules/mu-maptool.md#conceitos); e o `one`, o servidor de teste, a gravação de referência e a hora de fuzzing, no [guia do dev](../../docs/setup/DEV.md). Se a guarda do terminal recusar um uso certo, isso vira um caso novo em `tests/hooks/guard-bash.tests.ps1`, com a confirmação do dono.
 - **Os testes do andar, para quem mexer neles:**
   - **o tick do cliente online (T13):** a sessão em memória e o servidor de teste estão no `OnlineRun.hpp`. O cliente não tem um `Walk` público: um teste dá uma ordem (`OrderWalk`), depois do `SetMapOfHero`, ou chama o `LiveServer::Walk`;
