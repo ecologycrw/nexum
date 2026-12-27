@@ -258,10 +258,12 @@ def _number_findings(root: Path, excepted: set[tuple[str, int, str]],
     for folder in _NUMBER_FOLDERS:
         for where, line, value, written in _numbers(root, folder):
             key = (where, line, str(value))
-            if value not in in_the_game or (where, value) in refused:
+            if value not in in_the_game:
                 continue
             if key in excepted:
                 used.add(key)
+                continue
+            if (where, value) in refused:
                 continue
             refused.add((where, value))
             findings.append(Finding(NAME, where, f"line {line}: the number {written} is also in the code of the game, "

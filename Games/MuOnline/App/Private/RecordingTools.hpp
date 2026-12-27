@@ -46,7 +46,8 @@ public:
     // The last frame ended, and the client applied the events that waited: the end of the recording, with the
     // view as the session left it, as failed when the session failed. A replay that the client ended before
     // the end of its recording, by --frames or by closing the window, checked only a part of it: false, with
-    // an error line that says so, so the client does not end with success.
+    // an error line that says so, so the client does not end with success. A session that failed is not its
+    // answer: ClientSession::End asks for the state itself.
     [[nodiscard]] bool EndSession(const online::OnlineClient& client, nexum::time::Seconds now);
 
     // After the client ended: writes the whole recording to its file, and says so in the last line of the

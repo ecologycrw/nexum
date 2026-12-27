@@ -36,6 +36,9 @@ struct CellRange {
     std::int32_t top = 0;
 };
 
+// The point of the map in the middle of a cell.
+[[nodiscard]] nexum::core::Vec2 MiddlePointOf(nexum::gridrpg::GridCell cell) noexcept;
+
 class MapView {
 public:
     // The nearest view. The farthest one shows the whole map in its area, or is this one for a map so small
@@ -78,6 +81,9 @@ public:
     void MoveBy(nexum::core::Vec2 motion) noexcept;
     // Puts the middle of a cell in the middle of the area, or that of the nearest cell of the map.
     void CenterOn(nexum::gridrpg::GridCell cell) noexcept;
+    // The same for a point of the map, such as the one of whoever is between two cells. One farther out than
+    // the middles of the cells at the edge of the map gives the nearest of them.
+    void CenterOn(nexum::core::Vec2 point) noexcept;
 
     [[nodiscard]] float PixelsPerCell() const noexcept { return m_pixelsPerCell; }
     [[nodiscard]] bool ShowsLines() const noexcept { return m_pixelsPerCell >= kPixelsPerCellOfLines; }

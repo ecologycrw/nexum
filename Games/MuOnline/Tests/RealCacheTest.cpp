@@ -1,13 +1,13 @@
-// The real cache of MU against the knowledge center (CA-14 of slice 6). The test runs only on the computer of
-// the developer, with the cache that muimport made from the files of the game, whose folder NEXUM_REAL_CACHE
-// names. Without the variable, as in the CI, each test writes that it is skipped, and CTest reports the
-// program as skipped, never as passed (SKIP_REGULAR_EXPRESSION in CMakeLists.txt). The models are read
-// through the VFS, as the viewer reads them, and only from the cache (INV-08): nothing of the files of the
-// game, nor the path of the cache, is in the repository (INV-17).
+// The real cache of MU against the knowledge center (CA-14 of slice 6 and CA-08 of slice 9). The test runs
+// only on the computer of the developer, with the cache that muimport made from the files of the game, whose
+// folder NEXUM_REAL_CACHE names. Without the variable, as in the CI, each test writes that it is skipped, and
+// CTest reports the program as skipped, never as passed (SKIP_REGULAR_EXPRESSION in CMakeLists.txt). The
+// models are read through the VFS, as the viewer reads them, and only from the cache (INV-08): nothing of the
+// files of the game, nor the path of the cache, is in the repository (INV-17).
 //
-// What is compared, with the numbers that the spec of the animations of the knowledge center measured on the
-// files of the game (sections 3.3, 8.2, 8.3, 8.5, 9 and 9.1; the plan of slice 6, "Fontes da central
-// usadas"), written here apart from the data file:
+// What is compared in the models, with the numbers that the spec of the animations of the knowledge center
+// measured on the files of the game (sections 3.3, 8.2, 8.3, 8.5, 9 and 9.1; the plan of slice 6, "Fontes da
+// central usadas"), written here apart from the data file:
 // - the 90 parts of the 18 forms of the data file of the repository: each is in the cache, with the bones,
 //   the empty bones, the meshes and the vertices and the triangles of each mesh of the table of section 9.1,
 //   and a single action of a single key, without the lock of the root;
@@ -27,6 +27,9 @@
 // (docs/modules/muimport.md), so the vertices of the knowledge center are counted as the different places of
 // a mesh: each position with its bone. That is the count of the source when each of its vertices is used by
 // a corner and no two of them are at the same place on the same bone.
+//
+// And, on the attribute grid of Lorencia, the walk of 39 cells that the knowledge center measured with the
+// original client: the three requests that it sent (the plan of slice 9, "A busca do caminho").
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -46,12 +49,18 @@
 #include "MonsterActionsTable.hpp"
 #include "Mu/Assets/CacheNames.hpp"
 #include "Mu/Characters/CharactersData.hpp"
+#include "Mu/Rules/ClickPath.hpp"
+#include "Mu/World/MapFolders.hpp"
 #include "Nexum/Animation/PartFit.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
+#include "Nexum/Assets/CellField.hpp"
 #include "Nexum/Assets/FolderSource.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/ModelLoader.hpp"
 #include "Nexum/Assets/Vfs.hpp"
+#include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
+#include "Nexum/GridRpg/Grid/GridCell.hpp"
+#include "Nexum/GridRpg/Movement/PathFinder.hpp"
 #include "Nexum/Platform/EnvironmentPath.hpp"
 #include "RepositoryCharacters.hpp"
 
@@ -66,6 +75,7 @@ using nexum::assets::Model;
 using nexum::assets::ModelBone;
 using nexum::assets::ModelMesh;
 using nexum::assets::Vfs;
+using nexum::gridrpg::GridCell;
 using repository_characters::RepositoryData;
 
 namespace {
@@ -367,6 +377,37 @@ constexpr std::uint16_t kSkeletonLargestBone = 39;
     return ReadModel(vfs, data.player.model);
 }
 
+// The ground of a map of the server, from its attribute grid in the cache.
+[[nodiscard]] mu::rules::WalkGround ReadGround(const Vfs& vfs, std::uint16_t map) {
+    constexpr std::uint32_t kUsualGrid = 1;
+    constexpr std::size_t kMapSide = 256;
+    const std::string path = mu::assets::AttributeGridCacheName(mu::world::MapFolderOf(map), kUsualGrid);
+    const auto bytes = vfs.Read(path, nexum::assets::kCellFieldHeaderSize + (kMapSide * kMapSide));
+    REQUIRE_MESSAGE(bytes.has_value(), "the real cache has no grid ", path, ": ",
+                    (bytes ? std::string() : bytes.error().message));
+    auto field = nexum::assets::ParseCellField(*bytes);
+    REQUIRE_MESSAGE(field.has_value(), "the grid ", path,
+                    " of the real cache is not valid: ", (field ? std::string() : field.error().message));
+    auto grid =
+        nexum::gridrpg::AttributeGrid::FromValues(field->columns, field->rows, std::move(field->cells));
+    REQUIRE(grid.has_value());
+    return mu::rules::WalkGround(*std::move(grid));
+}
+
+// A request of the walk of 39 cells in Lorencia, as the original client sent it.
+struct MeasuredRequest {
+    GridCell origin;
+    std::size_t steps = 0;
+    GridCell end;
+};
+
+constexpr std::array<MeasuredRequest, 3> kLorenciaWalk{{
+    {.origin = {.x = 134, .y = 151}, .steps = 13, .end = {.x = 134, .y = 138}},
+    {.origin = {.x = 134, .y = 137}, .steps = 13, .end = {.x = 134, .y = 124}},
+    {.origin = {.x = 134, .y = 123}, .steps = 11, .end = {.x = 132, .y = 112}},
+}};
+constexpr GridCell kLorenciaTarget{.x = 132, .y = 112};
+
 } // namespace
 
 TEST_CASE("[0006-CA-14] player/player of the real cache has the bones, the actions and the keys of the "
@@ -491,4 +532,32 @@ TEST_CASE("[0006-CA-14] the 17 monster models of the data file have in the real 
         CAPTURE(monster_actions_table::kMonsterRows[row].model);
         CHECK(used[row]);
     }
+}
+
+TEST_CASE(
+    "[0009-CA-08] on the map of Lorencia in the real cache, the walk of 39 cells has the three requests "
+    "that the original client sent") {
+    const Vfs* vfs = RealCacheOrSkip();
+    if (vfs == nullptr) {
+        return;
+    }
+    constexpr std::uint16_t kLorencia = 0;
+    // The original asks for up to 13 steps of a path and walks one more before it looks for the next path.
+    constexpr std::size_t kAskedSteps = 13;
+    constexpr std::size_t kWalkedSteps = 14;
+    mu::rules::WalkGround ground = ReadGround(*vfs, kLorencia);
+    GridCell cell = kLorenciaWalk.front().origin;
+    for (const MeasuredRequest& measured : kLorenciaWalk) {
+        CAPTURE(measured.origin.y);
+        CHECK(cell == measured.origin);
+        const nexum::gridrpg::Path path = mu::rules::FindClickPath(ground, cell, kLorenciaTarget);
+        CHECK(path.outcome == nexum::gridrpg::PathOutcome::Found);
+        REQUIRE_FALSE(path.cells.empty());
+        const std::size_t steps = path.cells.size() - 1;
+        const std::size_t asked = std::min(steps, kAskedSteps);
+        CHECK(asked == measured.steps);
+        CHECK(path.cells[asked] == measured.end);
+        cell = path.cells[std::min(steps, kWalkedSteps)];
+    }
+    CHECK(cell == kLorenciaTarget);
 }

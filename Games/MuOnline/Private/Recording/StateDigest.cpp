@@ -19,6 +19,18 @@ namespace {
 
 using nexum::core::Fnv1a64;
 
+// A new field in a struct of the view (P-0022). Each struct below is read by a structured binding that names
+// all of its fields, in the order of the declaration. With one field more, or one less, the binding does not
+// compile, whatever the compiler and the size of the struct. What to do then:
+//
+// 1. name the field in the binding, in its place, and add it to the hash: a name that is not added compiles;
+// 2. raise kDigestVersion (Mu/Recording/Recording.hpp), because the recordings of before have the old digest;
+// 3. write the field in the format (Mu/Recording/StateDigest.hpp and docs/modules/mu-recording.md), in the
+//    lists of StateDigestTest.cpp and in state_digest_values.py, which computes the two values of that test.
+//
+// A binding goes by place, and not by name: a field that moves inside its struct has to move in the binding
+// too. ObjectName and WorldView are classes, whose fields no binding reads: the review looks for a new one.
+
 void AddFlag(Fnv1a64& hash, bool value) noexcept {
     hash.AddByte(value ? std::byte{1} : std::byte{0});
 }
@@ -29,28 +41,48 @@ void AddEnum(Fnv1a64& hash, Enum value) noexcept {
     hash.AddLittleEndian(static_cast<std::underlying_type_t<Enum>>(value));
 }
 
-void AddCell(Fnv1a64& hash, world::Cell cell) noexcept {
-    hash.AddLittleEndian(cell.x);
-    hash.AddLittleEndian(cell.y);
+void AddId(Fnv1a64& hash, const world::ObjectId& id) noexcept {
+    // All the fields. If this does not compile, see "A new field", above.
+    const auto& [value] = id;
+    hash.AddLittleEndian(value);
+}
+
+void AddCell(Fnv1a64& hash, const world::Cell& cell) noexcept {
+    // All the fields. If this does not compile, see "A new field", above.
+    const auto& [x, y] = cell;
+    hash.AddLittleEndian(x);
+    hash.AddLittleEndian(y);
+}
+
+void AddStats(Fnv1a64& hash, const world::HeroStats& stats) noexcept {
+    // All the fields. If this does not compile, see "A new field", above.
+    const auto& [health, shield, mana, ability, attackSpeed, magicSpeed] = stats;
+    hash.AddLittleEndian(health);
+    hash.AddLittleEndian(shield);
+    hash.AddLittleEndian(mana);
+    hash.AddLittleEndian(ability);
+    hash.AddLittleEndian(attackSpeed);
+    hash.AddLittleEndian(magicSpeed);
+}
+
+void AddMaxima(Fnv1a64& hash, const world::HeroMaxima& maxima) noexcept {
+    // All the fields. If this does not compile, see "A new field", above.
+    const auto& [health, shield, mana, ability] = maxima;
+    hash.AddLittleEndian(health);
+    hash.AddLittleEndian(shield);
+    hash.AddLittleEndian(mana);
+    hash.AddLittleEndian(ability);
 }
 
 void AddHero(Fnv1a64& hash, const world::Hero& hero) noexcept {
-    AddFlag(hash, hero.loaded);
-    hash.AddLittleEndian(hero.id.value);
-    hash.AddLittleEndian(hero.map);
-    AddCell(hash, hero.position);
-    const world::HeroStats& stats = hero.stats;
-    hash.AddLittleEndian(stats.health);
-    hash.AddLittleEndian(stats.shield);
-    hash.AddLittleEndian(stats.mana);
-    hash.AddLittleEndian(stats.ability);
-    hash.AddLittleEndian(stats.attackSpeed);
-    hash.AddLittleEndian(stats.magicSpeed);
-    const world::HeroMaxima& maxima = hero.maxima;
-    hash.AddLittleEndian(maxima.health);
-    hash.AddLittleEndian(maxima.shield);
-    hash.AddLittleEndian(maxima.mana);
-    hash.AddLittleEndian(maxima.ability);
+    // All the fields. If this does not compile, see "A new field", above.
+    const auto& [loaded, id, map, position, stats, maxima] = hero;
+    AddFlag(hash, loaded);
+    AddId(hash, id);
+    hash.AddLittleEndian(map);
+    AddCell(hash, position);
+    AddStats(hash, stats);
+    AddMaxima(hash, maxima);
 }
 
 // The size in one byte, because a name keeps at most 10, and then the bytes: without the size, "ab" followed
@@ -62,71 +94,83 @@ void AddName(Fnv1a64& hash, const world::ObjectName& name) noexcept {
 }
 
 void AddWornItem(Fnv1a64& hash, const characters::WornItem& item) noexcept {
-    AddFlag(hash, item.present);
-    hash.AddLittleEndian(item.group);
-    hash.AddLittleEndian(item.number);
-    hash.AddLittleEndian(item.glow);
-    AddFlag(hash, item.excellent);
-    AddFlag(hash, item.ancient);
+    // All the fields. If this does not compile, see "A new field", above.
+    const auto& [present, group, number, glow, excellent, ancient] = item;
+    AddFlag(hash, present);
+    hash.AddLittleEndian(group);
+    hash.AddLittleEndian(number);
+    hash.AddLittleEndian(glow);
+    AddFlag(hash, excellent);
+    AddFlag(hash, ancient);
 }
 
 void AddAppearance(Fnv1a64& hash, const characters::Appearance& appearance) noexcept {
-    hash.AddLittleEndian(appearance.characterClass);
-    hash.AddLittleEndian(appearance.pose);
-    AddFlag(hash, appearance.fullAncientSet);
-    AddFlag(hash, appearance.gameMaster);
-    for (const characters::WornItem& item : appearance.worn) {
+    // All the fields. If this does not compile, see "A new field", above.
+    const auto& [characterClass, pose, fullAncientSet, gameMaster, worn, wings, pet, fenrir] = appearance;
+    hash.AddLittleEndian(characterClass);
+    hash.AddLittleEndian(pose);
+    AddFlag(hash, fullAncientSet);
+    AddFlag(hash, gameMaster);
+    for (const characters::WornItem& item : worn) {
         AddWornItem(hash, item);
     }
-    AddWornItem(hash, appearance.wings);
-    AddWornItem(hash, appearance.pet);
-    AddEnum(hash, appearance.fenrir);
+    AddWornItem(hash, wings);
+    AddWornItem(hash, pet);
+    AddEnum(hash, fenrir);
 }
 
 [[nodiscard]] std::uint64_t ObjectDigest(const world::WorldObject& object) noexcept {
+    // All the fields. If this does not compile, see "A new field", above.
+    const auto& [id, kind, position, target, rotation, name, appearance, effectCount, typeNumber] = object;
     Fnv1a64 hash;
-    hash.AddLittleEndian(object.id.value);
-    AddEnum(hash, object.kind);
-    AddCell(hash, object.position);
-    AddCell(hash, object.target);
-    hash.AddLittleEndian(object.rotation);
-    AddName(hash, object.name);
-    AddAppearance(hash, object.appearance);
-    hash.AddLittleEndian(object.effectCount);
-    hash.AddLittleEndian(object.typeNumber);
+    AddId(hash, id);
+    AddEnum(hash, kind);
+    AddCell(hash, position);
+    AddCell(hash, target);
+    hash.AddLittleEndian(rotation);
+    AddName(hash, name);
+    AddAppearance(hash, appearance);
+    hash.AddLittleEndian(effectCount);
+    hash.AddLittleEndian(typeNumber);
     return hash.Value();
 }
 
 void AddItem(Fnv1a64& hash, const items::Item& item) noexcept {
-    hash.AddLittleEndian(item.group);
-    hash.AddLittleEndian(item.number);
-    hash.AddLittleEndian(item.level);
-    hash.AddLittleEndian(item.durability);
-    AddFlag(hash, item.hasOption);
-    hash.AddLittleEndian(item.optionType);
-    hash.AddLittleEndian(item.optionLevel);
-    AddFlag(hash, item.luck);
-    AddFlag(hash, item.skill);
-    hash.AddLittleEndian(item.excellent);
-    AddFlag(hash, item.hasAncient);
-    hash.AddLittleEndian(item.ancientSet);
-    hash.AddLittleEndian(item.ancientBonusLevel);
-    AddFlag(hash, item.hasHarmony);
-    hash.AddLittleEndian(item.harmonyNumber);
-    hash.AddLittleEndian(item.harmonyLevel);
-    AddFlag(hash, item.option380);
-    AddFlag(hash, item.hasSockets);
-    hash.AddLittleEndian(item.socketBonus);
-    hash.AddLittleEndian(item.socketCount);
-    for (const std::uint8_t socket : item.sockets) {
+    // All the fields. If this does not compile, see "A new field", above.
+    const auto& [group, number, level, durability, hasOption, optionType, optionLevel, luck, skill, excellent,
+                 hasAncient, ancientSet, ancientBonusLevel, hasHarmony, harmonyNumber, harmonyLevel,
+                 option380, hasSockets, socketBonus, socketCount, sockets] = item;
+    hash.AddLittleEndian(group);
+    hash.AddLittleEndian(number);
+    hash.AddLittleEndian(level);
+    hash.AddLittleEndian(durability);
+    AddFlag(hash, hasOption);
+    hash.AddLittleEndian(optionType);
+    hash.AddLittleEndian(optionLevel);
+    AddFlag(hash, luck);
+    AddFlag(hash, skill);
+    hash.AddLittleEndian(excellent);
+    AddFlag(hash, hasAncient);
+    hash.AddLittleEndian(ancientSet);
+    hash.AddLittleEndian(ancientBonusLevel);
+    AddFlag(hash, hasHarmony);
+    hash.AddLittleEndian(harmonyNumber);
+    hash.AddLittleEndian(harmonyLevel);
+    AddFlag(hash, option380);
+    AddFlag(hash, hasSockets);
+    hash.AddLittleEndian(socketBonus);
+    hash.AddLittleEndian(socketCount);
+    for (const std::uint8_t socket : sockets) {
         hash.AddLittleEndian(socket);
     }
 }
 
 [[nodiscard]] std::uint64_t EntryDigest(const world::InventoryEntry& entry) noexcept {
+    // All the fields. If this does not compile, see "A new field", above.
+    const auto& [slot, item] = entry;
     Fnv1a64 hash;
-    hash.AddLittleEndian(entry.slot);
-    AddItem(hash, entry.item);
+    hash.AddLittleEndian(slot);
+    AddItem(hash, item);
     return hash.Value();
 }
 

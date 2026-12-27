@@ -1,10 +1,8 @@
 // CA-16 of slice 8 (INV-13): the frames of MuClient with the map tool, whole, ask for no memory with a replay
-// running in them and the five panels open. The program is the real one (App/Private/MapApp.hpp), in its
-// window, with its workers, its session and its cache; the frames are those of its Iterate: the tools with
-// their events, the network, the clocks, the readings, the ticks, which apply the events that the replay
-// brings in these same frames, and the drawing. Two things of a frame are given by the test (MapApp::Frame):
-// its times, so nothing depends on how fast the computer is, and its drawing, which goes to a target without
-// a window of the same GPU, as in the other tests of the frames (docs/modules/mu-maptool.md, "Testes").
+// running in them and the five panels open. The program is the real one, in its window, with its workers, its
+// session and its cache (MapAppFrames.hpp); the frames are those of its Iterate: the tools with their events,
+// the network, the clocks, the readings, the ticks, which apply the events that the replay brings in these
+// same frames, and the drawing. The frames in which everybody walks are in MapWalkFrameAllocationTest.cpp.
 //
 // What is not a common frame happens before the count, and may ask for memory: the start of the program, the
 // reading and the first image of a map, and the first frames of each window and of each thing that the
@@ -12,26 +10,20 @@
 #include <doctest/doctest.h>
 
 #include <array>
-#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
-#include <thread>
 #include <utility>
 #include <vector>
 
 #include "AllocationCounter.hpp"
-#include "ClientSession.hpp"
-#include "MapApp.hpp"
 #include "Mu/App/ClientOptions.hpp"
 #include "Mu/MapTool/AroundPanel.hpp"
 #include "Mu/MapTool/MapChoice.hpp"
 #include "Mu/MapTool/MapLayers.hpp"
-#include "Mu/MapTool/MapList.hpp"
-#include "Mu/MapTool/MapOpening.hpp"
 #include "Mu/MapTool/MapTools.hpp"
 #include "Mu/MapTool/MapsPanel.hpp"
 #include "Mu/Online/LiveServer.hpp"
@@ -43,45 +35,33 @@
 #include "Mu/Session/Session.hpp"
 #include "Mu/World/WorldEvent.hpp"
 #include "Mu/World/WorldView.hpp"
-#include "Nexum/Assets/Vfs.hpp"
-#include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Authoring/ToolShell.hpp"
 #include "Nexum/Core/Image.hpp"
 #include "Nexum/Core/Math.hpp"
-#include "Nexum/Core/Result.hpp"
 #include "Nexum/Core/Rgba8.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Platform/Application.hpp"
-#include "Nexum/Platform/EnvironmentPath.hpp"
 #include "Nexum/Platform/Window.hpp"
-#include "Nexum/Render/OffscreenTarget.hpp"
-#include "Nexum/Render/OverlayList.hpp"
-#include "Nexum/Render/SceneList.hpp"
-#include "Nexum/Render/WindowTarget.hpp"
-#include "Nexum/TestSupport/ExpectedGpuBackend.hpp"
-#include "Nexum/TestSupport/OutputFolder.hpp"
-#include "Nexum/Time/MonotonicClock.hpp"
 #include "Nexum/Time/Seconds.hpp"
 #include "Nexum/Time/TickClock.hpp"
 
+#include "ClientSession.hpp"
+#include "MapAppFrames.hpp"
 #include "MapShell.hpp"
 #include "MapTestCache.hpp"
 #include "MeasuredFrames.hpp"
 #include "ScriptedTransport.hpp"
 #include "SessionMessages.hpp"
-#include "ViewerSetup.hpp"
 #include "ViewerShell.hpp"
 
 namespace {
 
 namespace platform = nexum::platform;
-namespace render = nexum::render;
 using frame_allocations::AllocationCounter;
 using frame_allocations::AllocationTally;
+using map_app_frames::ProgramInMemory;
 using map_shell::Require;
-using measured_frames::kFrameTimes;
 using measured_frames::kMeasuredFrames;
-using mu::app::MapApp;
 using mu::online::OnlineClient;
 using mu::online::ReplayServer;
 using mu::online::ServerState;
@@ -89,7 +69,6 @@ using mu::recording::Recording;
 using mu::world::ObjectId;
 using nexum::core::Vec2;
 using nexum::time::Seconds;
-using platform::AppStatus;
 using platform::EventKind;
 using session_messages::Bytes;
 
@@ -175,7 +154,7 @@ constexpr std::size_t kFewestMessagesInAStep = 2;
         now += Seconds{nexum::time::kTickDuration};
         client.TakeEvents(now);
         client.AdvanceClock(now);
-        client.ApplyEvents(now);
+        client.Tick(now);
     };
     transport.Connected();
     tick({session_messages::Hello(), session_messages::ServerList(), session_messages::ConnectionInfo()});
@@ -194,12 +173,6 @@ constexpr std::size_t kFewestMessagesInAStep = 2;
     REQUIRE_FALSE(recorder.Full());
     return measured_frames::ReadBack(recorder.Bytes());
 }
-
-// The five panels, by the end of the names of their windows: the shell names the window of a panel with its
-// text and, after ###, its fixed name (ToolShell.hpp).
-constexpr std::array<std::string_view, 5> kPanelWindows{"###Inspector", "###Map", "###Maps", "###Layers",
-                                                        "###Around"};
-constexpr std::size_t kPanelCount = kPanelWindows.size();
 
 // Where an event of the person happens.
 enum class Place : std::uint8_t {
@@ -260,11 +233,7 @@ void AddWheel(std::vector<Act>& acts, Place place, float steps) {
 }
 
 // What the measured frames showed, in plain numbers, so that counting asks for no memory.
-struct Shown {
-    // The frames in which ImGui drew the window of each panel, in the order of kPanelWindows.
-    std::array<int, kPanelCount> panels{};
-    // The frames whose drawing reached the target, with the image of the map and the tools.
-    int drawn = 0;
+struct SeenInTheTool {
     // The frames in which the Inspector had a cell, or the other player.
     int withCell = 0;
     int withPlayer = 0;
@@ -272,66 +241,23 @@ struct Shown {
     int withWanderer = 0;
     int heroAtStart = 0;
     int heroAtEnd = 0;
-    // The frames that ran at least one tick.
-    std::size_t withTicks = 0;
 };
 
-// MuClient with the map tool and the replay of `recorded`, over a cache in memory with the index of 60 maps
-// and the map of the character. The arrangement of its windows goes to a folder of the test.
+// MuClient with the map tool and the replay of `recorded`, over a cache with the index of 60 maps and the map
+// of the character.
 class ProgramOfTest {
 public:
-    ProgramOfTest(const Recording& recorded, nexum::debug::Logger& log) {
-        // CTest may run the two runs of this program on Windows at the same time.
-        const bool named =
-            platform::EnvironmentPath(nexum::test_support::kExpectedGpuBackendVariable).has_value();
-        mu::app::ClientOptions options;
-        options.userFolder =
-            nexum::test_support::FreshFolder("map_app_frames", named ? "named_backend" : "any_backend")
-                .string();
-        auto cache = std::make_unique<nexum::assets::Vfs>();
-        std::vector<map_test_cache::CacheFile> files{map_test_cache::IndexOfManyMaps(),
-                                                     map_test_cache::LargeMap()};
-        const auto mounted = cache->Mount(
-            std::make_unique<viewer_setup::MemorySource>(std::move(files), std::chrono::milliseconds{0}), 1);
-        REQUIRE_MESSAGE(mounted.has_value(), (mounted ? "" : mounted.error().message));
-        mu::app::OnlineParts parts;
-        auto server = std::make_unique<ReplayServer>(recorded, log);
-        m_server = server.get();
-        parts.server = std::move(server);
-        parts.client = std::make_unique<OnlineClient>(*parts.server, log, std::nullopt);
-        m_client = parts.client.get();
-        m_app = Require(MapApp::Create(options, std::move(cache),
-                                       mu::app::ClientSession(std::move(parts), nullptr, log), log));
-        const platform::PixelSize size = m_app->Window().Size();
-        m_target.emplace(Require(render::OffscreenTarget::Create(
-            m_app->Window().Device(), render::TargetSize{.width = size.width, .height = size.height})));
-        m_draw = [this](const render::SceneList& scene, const render::OverlayList& tools) {
-            return DrawWithoutTheWindow(scene, tools);
-        };
-    }
+    ProgramOfTest(const Recording& recorded, nexum::debug::Logger& log)
+        : m_program("replay", mu::app::ClientOptions{},
+                    {map_test_cache::IndexOfManyMaps(), map_test_cache::LargeMap()},
+                    PartsOf(recorded, log, m_server), log) {}
 
-    [[nodiscard]] MapApp& App() noexcept { return *m_app; }
+    [[nodiscard]] ProgramInMemory& Program() noexcept { return m_program; }
     [[nodiscard]] const ReplayServer& Server() const noexcept { return *m_server; }
-    [[nodiscard]] const OnlineClient& Client() const noexcept { return *m_client; }
-    [[nodiscard]] render::OffscreenTarget& Target() noexcept { return *m_target; }
-    [[nodiscard]] const Shown& Counts() const noexcept { return m_shown; }
-    void ForgetCounts() noexcept { m_shown = {}; }
-
-    // The first frames, drawn into the window: the ticks that bring the character, and then frames without
-    // time, so no tick, until the workers read the list and the map and the window shows them. The replay is
-    // then always at the same place, however long the workers and the window took.
-    void OpenTheMap() {
-        for (int frame = 0; frame < 5; ++frame) {
-            FrameInWindow(Seconds{nexum::time::kTickDuration});
-        }
-        REQUIRE(m_client->View().HeroState().loaded);
-        const nexum::time::MonotonicClock clock;
-        while (!ShowsTheMap() && clock.Elapsed() < viewer_setup::kPatience) {
-            FrameInWindow(Seconds{0.0});
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        }
-        REQUIRE(ShowsTheMap());
-        m_opening = m_app->Tools().ShownMap()->opening;
+    [[nodiscard]] const SeenInTheTool& Seen() const noexcept { return m_seen; }
+    void ForgetCounts() noexcept {
+        m_seen = {};
+        m_program.ForgetCounts();
     }
 
     // The frames of one round of the acts.
@@ -347,12 +273,8 @@ public:
                 good = Do(m_acts[m_nextAct]);
                 m_nextAct = (m_nextAct + 1) % m_acts.size();
             }
-            const Seconds frameTime{kFrameTimes[m_nextTime]};
-            m_nextTime = (m_nextTime + 1) % kFrameTimes.size();
-            m_now += frameTime;
-            m_shown.withTicks += m_ticks.AdvanceFrame(frameTime).count > 0 ? 1U : 0U;
-            good = m_app->Frame(m_now, frameTime, m_draw) == AppStatus::Continue && good;
-            CountWhatWasShown();
+            good = m_program.Frame() && good;
+            CountWhatWasSeen();
             ++m_frames;
             failed += good ? 0 : 1;
         }
@@ -360,33 +282,19 @@ public:
     }
 
 private:
-    void FrameInWindow(Seconds frameTime) {
-        m_now += frameTime;
-        static_cast<void>(m_ticks.AdvanceFrame(frameTime));
-        REQUIRE(m_app->Frame(m_now, frameTime) == AppStatus::Continue);
-    }
-
-    // Whether the window showed the last frame, with the tools and the image of the map, and the list came.
-    [[nodiscard]] bool ShowsTheMap() {
-        return m_app->Tools().List().State() == mu::maptool::MapListState::Listed &&
-               m_app->Tools().ShownMap() != nullptr && m_app->Window().LastFrameStats().overlay.draws > 0;
-    }
-
-    [[nodiscard]] nexum::core::Result<render::FrameOutcome>
-    DrawWithoutTheWindow(const render::SceneList& scene, const render::OverlayList& tools) {
-        auto& window = m_app->Window();
-        auto drawn = m_target->DrawScene(scene, window.Meshes(), window.Textures(), tools);
-        if (!drawn) {
-            return tl::unexpected(drawn.error());
-        }
-        const mu::maptool::AskedMap* const map = m_app->Tools().ShownMap();
-        const bool whole = m_target->LastFrameStats().overlay.draws > 0 && map != nullptr;
-        m_shown.drawn += whole && map->opening == m_opening ? 1 : 0;
-        return render::FrameOutcome::Shown;
+    // The parts of the session, whose server the test looks at.
+    [[nodiscard]] static mu::app::OnlineParts PartsOf(const Recording& recorded, nexum::debug::Logger& log,
+                                                      const ReplayServer*& given) {
+        mu::app::OnlineParts parts;
+        auto server = std::make_unique<ReplayServer>(recorded, log);
+        given = server.get();
+        parts.server = std::move(server);
+        parts.client = std::make_unique<OnlineClient>(*parts.server, log, std::nullopt);
+        return parts;
     }
 
     [[nodiscard]] std::optional<Vec2> At(Place place) const {
-        const platform::PixelSize size = m_app->Window().Size();
+        const platform::PixelSize size = m_program.Size();
         const Vec2 over{0.4F * static_cast<float>(size.width), 0.35F * static_cast<float>(size.height)};
         switch (place) {
         case Place::Map:
@@ -394,11 +302,11 @@ private:
         case Place::MapFarther:
             return Vec2{over.x + 60.0F, over.y + 40.0F};
         case Place::LineOfMap:
-            return m_app->Tools().Maps().LineMiddle(0);
+            return m_program.Tools().Maps().LineMiddle(0);
         case Place::LineOfPlayer:
-            return m_app->Tools().Around().LineMiddle(kOtherPlayer);
+            return m_program.Tools().Around().LineMiddle(kOtherPlayer);
         case Place::FollowKey:
-            return m_app->Tools().Around().FollowKeyMiddle();
+            return m_program.Tools().Around().FollowKeyMiddle();
         case Place::Same:
             return m_pointer;
         }
@@ -413,60 +321,31 @@ private:
             return false;
         }
         m_pointer = *place;
-        platform::Event event;
-        event.kind = act.kind;
-        event.window = m_app->Window().PlatformWindow().Id();
-        event.pointer = m_pointer;
-        event.button = platform::MouseButton::Left;
-        event.wheel = Vec2{0.0F, act.wheel};
-        return m_app->OnEvent(event) == AppStatus::Continue;
+        return m_program.Give(act.kind, m_pointer, platform::MouseButton::Left, act.wheel);
     }
 
-    // What the last frame drew, from the drawing that ImGui made, where each window has its list
-    // (ImDrawList::_OwnerName, its name), what is chosen, and where the ticks left the world.
-    void CountWhatWasShown() {
-        std::array<bool, kPanelCount> drawn{};
-        if (const ImDrawData* const drawData = ImGui::GetDrawData(); drawData != nullptr) {
-            for (const ImDrawList* const drawList : drawData->CmdLists) {
-                const std::string_view owner = drawList->_OwnerName != nullptr ? drawList->_OwnerName : "";
-                for (std::size_t panel = 0; panel < kPanelCount; ++panel) {
-                    const bool its = owner.ends_with(kPanelWindows[panel]) && drawList->VtxBuffer.Size > 0;
-                    drawn[panel] = drawn[panel] || its;
-                }
-            }
+    // What is chosen after the last frame, and where the ticks left the world.
+    void CountWhatWasSeen() {
+        if (const auto chosen = m_program.Tools().Shell().Choice().Current()) {
+            const auto cell = mu::maptool::ChosenCellOf(chosen->value, m_program.Tools().Opening().Asked());
+            m_seen.withCell += cell ? 1 : 0;
+            m_seen.withPlayer += chosen->value == mu::maptool::ValueOfObject(kOtherPlayer) ? 1 : 0;
         }
-        for (std::size_t panel = 0; panel < kPanelCount; ++panel) {
-            m_shown.panels[panel] += drawn[panel] ? 1 : 0;
-        }
-        if (const auto chosen = m_app->Tools().Shell().Choice().Current()) {
-            const auto cell = mu::maptool::ChosenCellOf(chosen->value, m_app->Tools().Opening().Asked());
-            m_shown.withCell += cell ? 1 : 0;
-            m_shown.withPlayer += chosen->value == mu::maptool::ValueOfObject(kOtherPlayer) ? 1 : 0;
-        }
-        const mu::world::WorldView& world = m_client->View();
-        m_shown.withWanderer += world.Find(kWanderer) != nullptr ? 1 : 0;
+        const mu::world::WorldView& world = m_program.Client().View();
+        m_seen.withWanderer += world.Find(kWanderer) != nullptr ? 1 : 0;
         const mu::world::Cell hero = world.HeroState().position;
-        m_shown.heroAtStart += hero == mu::world::Cell{.x = 145, .y = 123} ? 1 : 0;
-        m_shown.heroAtEnd += hero == mu::world::Cell{.x = 144, .y = 126} ? 1 : 0;
+        m_seen.heroAtStart += hero == mu::world::Cell{.x = 145, .y = 123} ? 1 : 0;
+        m_seen.heroAtEnd += hero == mu::world::Cell{.x = 144, .y = 126} ? 1 : 0;
     }
 
-    std::unique_ptr<MapApp> m_app;
-    // The program owns them.
+    // The program owns it.
     const ReplayServer* m_server = nullptr;
-    const OnlineClient* m_client = nullptr;
-    // It goes before the program, which has its GPU.
-    std::optional<render::OffscreenTarget> m_target;
-    MapApp::FrameDrawing m_draw;
+    ProgramInMemory m_program;
     std::vector<Act> m_acts = RoundOfActs();
     std::size_t m_nextAct = 0;
     Vec2 m_pointer{0.0F, 0.0F};
-    // The time of the frames, and the ticks that the program runs with it.
-    Seconds m_now{0.0};
-    std::size_t m_nextTime = 0;
-    nexum::time::TickClock m_ticks;
     int m_frames = 0;
-    std::uint64_t m_opening = 0;
-    Shown m_shown;
+    SeenInTheTool m_seen;
 };
 
 // How many pixels of the image have this color, as the GPUs round it.
@@ -494,16 +373,14 @@ TEST_CASE("[0008-CA-16] after two rounds of the person as warm-up, 1000 frames o
     // More ticks than the frames of the test can take, one each at most.
     const Recording recorded = RecordTheWorld(log, std::size_t{2} * kMeasuredFrames);
     ProgramOfTest program(recorded, log);
-    const auto backend =
-        nexum::test_support::CheckExpectedGpuBackend(program.App().Window().Device().Description().backend);
-    REQUIRE_MESSAGE(backend.has_value(), (backend ? "" : backend.error().message));
-    program.OpenTheMap();
+    ProgramInMemory& tool = program.Program();
+    tool.OpenTheMap();
 
     // The warm-up of the tools of the viewer (ViewerFrameAllocationTest.cpp, MeasureFrames): a round, in
     // which ImGui makes each window and list that the acts need, and, after the GPU has run everything, a
     // second one, in which the two command buffers that the measured frames take do every kind of frame.
     REQUIRE(program.Run(program.RoundFrames()) == 0);
-    REQUIRE(program.App().Window().Device().WaitForIdle().has_value());
+    REQUIRE(tool.WaitForIdle());
     REQUIRE(program.Run(program.RoundFrames()) == 0);
     program.ForgetCounts();
 
@@ -528,39 +405,33 @@ TEST_CASE("[0008-CA-16] after two rounds of the person as warm-up, 1000 frames o
     // The replay ran in the measured frames, and is still in the middle of the recording without a
     // difference: each frame with ticks applied and compared a tick of the recording, with the messages of a
     // step of the world, and there is a checkpoint every 5 s of the recording.
-    const Shown shown = program.Counts();
+    const SeenInTheTool seen = program.Seen();
     CHECK(program.Server().Status().state == ServerState::InWorld);
     const std::size_t ticks = program.Server().Ticks() - ticksBefore;
-    CHECK(ticks == shown.withTicks);
+    CHECK(ticks == tool.Counts().withTicks);
     CHECK(ticks > 600);
     CHECK(program.Server().Messages() - messagesBefore + kFewestMessagesInAStep >=
           ticks * kFewestMessagesInAStep);
     CHECK(program.Server().Checkpoints() - checkpointsBefore >= 4);
-    CHECK(program.Client().DroppedEvents() == 0);
-    CHECK(program.Client().View().IgnoredEvents() == 0);
+    CHECK(tool.Client().DroppedEvents() == 0);
+    CHECK(tool.Client().View().IgnoredEvents() == 0);
     // Each event that changes the world writes a line.
     CHECK(sink.Messages() - linesBefore > ticks);
     // The world changed under the panels: the wanderer came and went, and the character walked.
-    CHECK(shown.withWanderer > 100);
-    CHECK(shown.withWanderer < kMeasuredFrames - 100);
-    CHECK(shown.heroAtStart > 100);
-    CHECK(shown.heroAtEnd > 100);
+    CHECK(seen.withWanderer > 100);
+    CHECK(seen.withWanderer < kMeasuredFrames - 100);
+    CHECK(seen.heroAtStart > 100);
+    CHECK(seen.heroAtEnd > 100);
 
     // Every frame drew the five panels and reached the target, with the image of the map; the Inspector had a
     // cell in some frames, and the other player in others.
-    for (std::size_t panel = 0; panel < kPanelCount; ++panel) {
-        const std::string_view window = kPanelWindows[panel];
-        CAPTURE(window);
-        CHECK(shown.panels[panel] == kMeasuredFrames);
-        CHECK(program.App().Tools().Shell().IsPanelOpen(window.substr(3)));
-    }
-    CHECK(shown.drawn == kMeasuredFrames);
-    CHECK(shown.withCell > 100);
-    CHECK(shown.withPlayer > 100);
-    CHECK(shown.withCell + shown.withPlayer == kMeasuredFrames);
+    map_app_frames::CheckEveryFrameDrewTheTool(tool, kMeasuredFrames);
+    CHECK(seen.withCell > 100);
+    CHECK(seen.withPlayer > 100);
+    CHECK(seen.withCell + seen.withPlayer == kMeasuredFrames);
 
     // What the last of them left in the target: the marks of the objects and the colors of the map.
-    const nexum::core::Image picture = Require(program.Target().ReadImage());
+    const nexum::core::Image picture = Require(tool.Target().ReadImage());
     for (const nexum::core::Rgba8 color : {mu::maptool::kHeroMarkColor, mu::maptool::kOtherPlayerMarkColor,
                                            mu::maptool::kNpcOrMonsterMarkColor, mu::maptool::kGroundColor,
                                            mu::maptool::kAttributeLayers.front().color}) {
@@ -570,8 +441,7 @@ TEST_CASE("[0008-CA-16] after two rounds of the person as warm-up, 1000 frames o
         CHECK(PixelsOf(picture, color) > 50);
     }
     // And the text of the panels, each with what it is for.
-    const std::string text =
-        viewer_shell::TextShownBy(program.App().Tools().Shell(), program.App().Window().Size());
+    const std::string text = viewer_shell::TextShownBy(tool.Tools().Shell(), tool.Size());
     for (const std::string_view part : {"60 mapas", "World1, grade 1", "chão", "só o cliente anda",
                                         "Sessão: no mundo", "test0Dk (14", "test1Dk", "objetos em volta"}) {
         CAPTURE(part);

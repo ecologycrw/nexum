@@ -4,13 +4,11 @@
 # with "#" is a comment. Pushing a change of this file to a fatia/** branch starts a run with the targets listed in it,
 # so to ask again for only some of them, leave only those here and say why below.
 #
-# Why this request: the review of slice 8 asks for the hour of nexum_authoring_layout, which the request of CA-18 left
-# out (d45fc5e). The check of the text that it reads (SettingsOf and CheckDocking) did not change since its hour in
-# slice 7, but the target also draws the tools after the reading, and that drawing changed (edf1a1d): it now looks at
-# the windows that the text put in the center. The failure that the hour of slice 7 found was of this kind, a text that
-# ImGui took and then could not draw, and it came after 42 minutes, so the 60 seconds of the CI would not show it.
+# Why this request: the review of slice 9 changed when the first request of a new order leaves (HeroWalk::NextRequest),
+# which the online client asks at every tick. muonline_recording replays each valid recording with that client, so its
+# hour on 3e89959 (CA-21) is not of the code of today.
 #
-# The other targets stay out: the nine of CA-18 had their hour on d45fc5e, without a failure, and their readers did not
-# change since then (in muimport_tables, only the place of an #include); the other thirteen are as in that request.
+# The other seven targets of CA-21 stay out: they had their hour on 3e89959, without a failure, and neither their
+# readers nor what they run after the reading changed since then. The other fifteen had theirs in slices 7 and 8.
 
-nexum_authoring_layout
+muonline_recording

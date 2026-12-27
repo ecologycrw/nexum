@@ -49,9 +49,9 @@ core::Result<std::unique_ptr<nexum::assets::Vfs>> OpenViewerCache(const ClientOp
     return cache;
 }
 
-core::Result<std::unique_ptr<platform::Application>>
-ViewerApp::Create(const ClientOptions& options, std::unique_ptr<nexum::assets::Vfs> cache,
-                  nexum::debug::Logger& log) {
+core::Result<std::unique_ptr<ViewerApp>> ViewerApp::Create(const ClientOptions& options,
+                                                           std::unique_ptr<nexum::assets::Vfs> cache,
+                                                           nexum::debug::Logger& log) {
     auto window = ToolWindow::Open(options,
                                    ToolWindowOptions{.width = kWindowWidth,
                                                      .height = kWindowHeight,
@@ -66,7 +66,7 @@ ViewerApp::Create(const ClientOptions& options, std::unique_ptr<nexum::assets::V
     if (auto started = app->Start(options); !started) {
         return tl::unexpected(started.error());
     }
-    return std::unique_ptr<platform::Application>(std::move(app));
+    return app;
 }
 
 ViewerApp::ViewerApp(ToolWindow window, std::unique_ptr<nexum::assets::Vfs> vfs, nexum::debug::Logger& log)
@@ -74,6 +74,7 @@ ViewerApp::ViewerApp(ToolWindow window, std::unique_ptr<nexum::assets::Vfs> vfs,
 
 ViewerApp::~ViewerApp() {
     if (m_tools) {
+        m_viewer->WriteRunSummary();
         m_window.KeepArrangement(m_tools->Shell());
     }
 }

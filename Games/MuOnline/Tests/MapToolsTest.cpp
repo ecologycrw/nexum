@@ -133,7 +133,7 @@ struct ToolOfTest {
 
     // A frame as MuClient runs it: the tools, and then what the workers read.
     void Frame() {
-        const core::Result<void> drawn = tools->Frame(kTarget, viewer_shell::kShellFrame);
+        const core::Result<void> drawn = tools->Frame(kTarget, viewer_shell::kShellFrame, 0.0F);
         REQUIRE_MESSAGE(drawn.has_value(), (drawn ? "" : drawn.error().message));
         static_cast<void>(cache.workers->Poll());
     }

@@ -1,5 +1,19 @@
 nexum_add_tests(nexum_gridrpg_tests
     SOURCES
         AttributeGridTest.cpp
+        GridWalkTest.cpp
         KitIdentityTest.cpp
+        OccupancyGridTest.cpp
+        PathFinderTest.cpp
+        PredictedWalkTest.cpp
     DEPS Nexum::GridRpg)
+
+# CA-08, CA-09 and CA-10 of slice 9: the search for a path, the walk along it and the walk ahead of the server ask for
+# no memory after they are created. A test program of its own, because the allocation counter replaces the global
+# allocation functions of C++ for the whole program that links it (tests/architecture/frame_allocations).
+nexum_add_tests(nexum_gridrpg_allocation_tests
+    SOURCES
+        GridWalkAllocationTest.cpp
+        PathFinderAllocationTest.cpp
+        PredictedWalkAllocationTest.cpp
+    DEPS Nexum::GridRpg nexum_test_allocation_counter)

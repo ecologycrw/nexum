@@ -142,11 +142,11 @@ void CheckRefused(const Result<void>& sent, std::string_view reason) {
 
 // Sends each text to the window, which takes text.
 Script SendEach(std::vector<std::string> texts) {
-    return [texts = std::move(texts)](Window& window) -> Result<void> {
+    return [pieces = std::move(texts)](Window& window) -> Result<void> {
         if (auto started = window.StartTextInput(); !started) {
             return started;
         }
-        for (const std::string& text : texts) {
+        for (const std::string& text : pieces) {
             if (auto sent = SendSyntheticText(window.Id(), text); !sent) {
                 return sent;
             }

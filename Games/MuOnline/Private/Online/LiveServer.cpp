@@ -5,6 +5,8 @@
 #include <string>
 #include <utility>
 
+#include "Mu/Translate/WalkMessage.hpp"
+
 namespace mu::online {
 
 using nexum::time::Seconds;
@@ -62,9 +64,26 @@ void LiveServer::AdvanceClock(Seconds now) {
     m_session.AdvanceClock(now);
 }
 
-void LiveServer::EventsApplied(const world::WorldView& view, std::size_t count, Seconds now) {
+bool LiveServer::Walk(const world::WalkCommand& command, Seconds now) {
+    translate::WalkMessage message{};
+    const auto packet = translate::WriteWalk(command, message);
+    if (!packet) {
+        m_log->Error(kOnline, "the walk did not leave: " + packet.error().message);
+        return false;
+    }
+    if (!m_session.SendWorldMessage(*packet)) {
+        return false;
+    }
     if (m_recorder != nullptr) {
-        m_recorder->NoteTick(view, count, now);
+        m_recorder->NoteWalk(now, command);
+    }
+    return true;
+}
+
+void LiveServer::TickEnded(const world::WorldView& view, const TickCounts& counts, Seconds now) {
+    // The recorder counted the commands itself, as they left.
+    if (m_recorder != nullptr) {
+        m_recorder->NoteTick(view, counts.events, now);
     }
 }
 

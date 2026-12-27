@@ -10,6 +10,7 @@ Usage: py scripts/dev.py [--compiler gcc] <command>  (use python3 on Linux and m
   test       runs the automated tests
   sanitize   compiles and runs the tests with the memory sanitizers (Windows and Linux with Clang)
   release    compiles and tests the player build, without the authoring mode
+  one        compiles one target and runs only its tests (below)
   format     checks the C++ formatting (--fix corrects it)
   tidy       runs the static analysis
   checks     runs the repository checks in scripts/checks
@@ -25,6 +26,11 @@ Outside the CI, some test programs run at the same time (TEST_JOBS), in an order
 --seed N repeats the order in which they start. And quick runs only the repository checks when the
 last whole verify approved exactly the same content (P-0060). Any difference, even in a document, runs everything.
 
+one takes a build target, such as muonline_tests or MuClient, or the name of one test of CTest, and compiles only what
+its tests run (P-0072). --label NAME, in place of the target, runs the tests with that label. --case TEXT runs only the
+cases of doctest with the text in their name, --sanitize uses the build with the memory sanitizers, and --repeat N runs
+the tests N times and stops at the first failure.
+
 This file is a protected "trava" (see AGENTS.md).
 """
 
@@ -32,6 +38,8 @@ from __future__ import annotations
 
 import argparse
 import concurrent.futures
+import difflib
+import functools
 import json
 import os
 import platform
@@ -42,16 +50,18 @@ import subprocess
 import sys
 import tempfile
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Sequence, Set
 from pathlib import Path
+from typing import NamedTuple
 
 ROOT = Path(__file__).resolve().parent.parent
 IS_WINDOWS = platform.system() == "Windows"
 TIDY_FOLDERS = ("Engine", "Kit", "Games", "Tools", "tests")
 # The warning options of the Linux build (cmake/NexumModule.cmake), where they are errors. With the MSVC commands,
 # clang-tidy reads -Wall as /Wall, every warning Clang knows, so it stays out: the /W4 of those commands already
-# matches -Wall -Wextra.
-LINUX_WARNINGS = ("-Wextra", "-Wpedantic", "-Wconversion", "-Wsign-conversion", "-Wshadow")
+# matches -Wall -Wextra. -Wshadow-all takes the place of -Wshadow, which in GCC also refuses a parameter of a
+# constructor with the name of a field of the class, and in Clang does not (P-0062).
+LINUX_WARNINGS = ("-Wextra", "-Wpedantic", "-Wconversion", "-Wsign-conversion", "-Wshadow-all")
 # --checks adds to the Checks of .clang-tidy. The sources keep its rules and get the compiler warnings; the tests get
 # only the warnings. With no rule of its own, clang-tidy answers "No checks enabled" and analyzes nothing, so one rule
 # of .clang-tidy that never fires in the tests stays on with them.
@@ -62,6 +72,9 @@ TEST_CHECKS = "-*,clang-diagnostic-*,misc-unconventional-assign-operator"
 TEST_JOBS = 4
 # The command that builds and tests each kind of build alone, to repeat a failure with the seed of its order (P-0061).
 KIND_COMMANDS = {"dev": "test", "asan": "sanitize", "release": "release"}
+# The option --case for the main function of the test programs (tests/support/DoctestMain.cpp): CTest gives a program no
+# argument of its caller.
+TEST_CASE_VARIABLE = "NEXUM_TEST_CASE"
 # The content that the last whole verify approved, so that the commit right after it does not prove the same again.
 VERIFIED_PATH = ROOT / "build" / "verified-content.txt"
 
@@ -117,6 +130,52 @@ def can_draw_the_order(environment: dict[str, str]) -> bool:
     return "--schedule-random-seed" in shown.stdout
 
 
+class ListedTest(NamedTuple):
+    """A test of CTest, with its labels and the targets whose programs it runs."""
+
+    name: str
+    labels: Set[str]
+    programs: Set[str]
+
+
+def read_targets(listing: str) -> set[str]:
+    """The targets in the answer of "cmake --build --target help", where Ninja writes "name: rule". It lists files too,
+    which have a point or a folder in the name."""
+    return set(re.findall(r"^([\w-]+): ", listing, re.MULTILINE))
+
+
+def read_tests(listing: str, targets: Set[str]) -> list[ListedTest]:
+    """The tests in the answer of "ctest --show-only=json-v1". The file of a program has the name of its target, alone in
+    the command or at the end of an option of a script, such as -DPROGRAM=. CTest leaves out the command of a program
+    that was never compiled; the test then has the name of its target (nexum_add_tests, cmake/NexumModule.cmake)."""
+    tests = []
+    for test in json.loads(listing)["tests"]:
+        properties = {item["name"]: item["value"] for item in test.get("properties", [])}
+        programs = {Path(argument).stem for argument in test.get("command", [test["name"]])}
+        tests.append(ListedTest(test["name"], set(properties.get("LABELS", [])), programs & targets))
+    return tests
+
+
+def doctest_filter(text: str) -> str:
+    """The filter of doctest for the cases with this text in their name. A comma separates two filters, so it is
+    escaped: without that, a name with a comma would run no case and end with success."""
+    escaped = text.replace("\\", "\\\\").replace(",", "\\,")
+    return f"*{escaped}*"
+
+
+_CASES_THAT_RAN = re.compile(r"^(?:\d+: )?\[doctest\] test cases:\s*(\d+)", re.MULTILINE)
+_SKIPPED_TEST = re.compile(r"^\s*\d+ - (\S+) \(Skipped\)", re.MULTILINE)
+
+
+def refuse_an_empty_run(output: str, names: Sequence[str], case: str | None) -> None:
+    """A program without the case that was asked, and a test that was skipped, end with success and prove nothing."""
+    if case is not None and not any(int(count) for count in _CASES_THAT_RAN.findall(output)):
+        raise StepFailed(f'No case ran: none has "{case}" in its name, or these tests are not programs of doctest.')
+    if set(names) <= set(_SKIPPED_TEST.findall(output)):
+        raise StepFailed("Every test was skipped, and a skipped test proves nothing. docs/setup/DEV.md says what the "
+                         "tests with the server and with the real files need.")
+
+
 def content_tree(root: Path = ROOT) -> str | None:
     """The Git tree of every file of the folder, the new ones included and the ignored ones not: the same tree means
     the same content. It uses an index of its own, so what is staged does not change. None when Git cannot tell."""
@@ -166,8 +225,9 @@ def visual_studio_path() -> Path:
     return Path(output.splitlines()[0])
 
 
+@functools.cache
 def load_visual_studio_environment() -> dict[str, str]:
-    """Returns the environment of a Visual Studio developer prompt."""
+    """Returns the environment of a Visual Studio developer prompt. Loading it takes seconds, so it is loaded once."""
     vcvars = visual_studio_path() / "VC" / "Auxiliary" / "Build" / "vcvars64.bat"
     completed = subprocess.run(
         f'call "{vcvars}" >nul 2>&1 && set', shell=True, capture_output=True, text=True, errors="replace", check=False
@@ -185,7 +245,12 @@ def load_visual_studio_environment() -> dict[str, str]:
 def build_environment() -> dict[str, str]:
     environment = dict(os.environ)
     if IS_WINDOWS and shutil.which("cl") is None:
-        environment = load_visual_studio_environment()
+        # The output of cmd loses the accents of a path, so the variables of the tests, such as the folder of the real
+        # files, keep the value they have here.
+        own = {name: value for name, value in environment.items() if name.startswith("NEXUM_")}
+        environment = {**load_visual_studio_environment(), **own}
+    # Only the command one chooses the cases. A value left in the terminal would make the whole verify run a few cases.
+    environment.pop(TEST_CASE_VARIABLE, None)
     if not environment.get("VCPKG_ROOT"):
         raise StepFailed("The VCPKG_ROOT variable is not set (docs/setup/DEV.md).")
     return environment
@@ -212,7 +277,9 @@ OUTPUT = Output(summary=False)
 LOG_PATH = ROOT / "build" / "dev-last.log"
 
 _SUMMARY_LINES = (
-    re.compile(r"tests passed"),  # CTest
+    re.compile(r"\d+% tests passed"),  # CTest
+    re.compile(r"^\s*\d+ - \S+ \(Skipped\)"),  # CTest: a skipped test never counts as passed
+    re.compile(r"^(\d+: )?\[doctest\] test cases:"),
     re.compile(r"^Ran \d+ tests? in "),  # unittest
     re.compile(r"tests: \d+ of \d+ passed"),  # the PowerShell tests of the hooks
     re.compile(r"^OK: "),  # the repository checks
@@ -235,8 +302,11 @@ def summarize(text: str) -> list[str]:
     return summary
 
 
-def run(command: Sequence[str], environment: dict[str, str] | None = None) -> None:
-    if not OUTPUT.summary:
+def run(command: Sequence[str], environment: dict[str, str] | None = None, capture: bool = False) -> str:
+    """Runs a command and returns its output. Without the summary (--full and the CI), the output goes straight to the
+    screen, and the answer is empty, unless capture asks for it."""
+    text = ""
+    if not OUTPUT.summary and not capture:
         completed = subprocess.run(list(command), cwd=ROOT, env=environment, check=False)
     else:
         completed = subprocess.run(
@@ -245,13 +315,24 @@ def run(command: Sequence[str], environment: dict[str, str] | None = None) -> No
         )
         text = completed.stdout or ""
         OUTPUT.save(command, text)
-        if completed.returncode != 0:
+        if completed.returncode != 0 or not OUTPUT.summary:
             print(text, end="" if text.endswith("\n") else "\n", flush=True)
         else:
             for line in summarize(text):
                 print(f"  {line}", flush=True)
     if completed.returncode != 0:
         raise StepFailed(f"Command failed with exit code {completed.returncode}: {' '.join(command)}")
+    return text
+
+
+def ask(command: Sequence[str], environment: dict[str, str]) -> str:
+    """The answer of a command that only lists something. It is not shown."""
+    completed = subprocess.run(list(command), cwd=ROOT, env=environment, capture_output=True, text=True,
+                               encoding="utf-8", errors="replace", check=False)
+    if completed.returncode != 0:
+        raise StepFailed(f"Command failed with exit code {completed.returncode}: {' '.join(command)}\n"
+                         f"{completed.stdout}{completed.stderr}")
+    return completed.stdout
 
 
 def find_llvm_tool(name: str, environment: dict[str, str]) -> str:
@@ -337,6 +418,71 @@ class Builder:
             print("The player build uses the default compiler of the system; skipped.")
             return
         self.test("release")
+
+    def one(self, name: str | None, label: str | None = None, case: str | None = None, sanitize: bool = False,
+            rounds: int = 1) -> None:
+        """Compiles one target and runs the tests that use its program, or runs one test of CTest or the tests with a
+        label, compiling only the programs they use (P-0072)."""
+        if sanitize and not has_sanitizers(SYSTEM, self.compiler):
+            raise StepFailed("The sanitizers do not run with this system and compiler.")
+        kind = "asan" if sanitize else "dev"
+        # CMake notices by itself a change of the CMakeLists.txt files while building, so a folder that is ready is not
+        # configured again: that took half of the time of one small target.
+        if not (ROOT / "build" / self.preset(kind) / "build.ninja").exists():
+            self.configure(kind)
+        environment = {**build_environment(), "NEXUM_FAILURES_AS_TEXT": "1"}
+        build = ["cmake", "--build", "--preset", self.preset(kind), "--target"]
+        targets = read_targets(ask([*build, "help"], environment))
+
+        def listed(*selection: str) -> list[ListedTest]:
+            listing = ask(["ctest", "--preset", self.preset(kind), "--show-only=json-v1", *selection], environment)
+            return read_tests(listing, targets)
+
+        if name in targets:
+            run([*build, name], environment)
+        tests = listed()
+        if label is not None:
+            names = [test.name for test in tests if label in test.labels]
+        elif name in targets:
+            names = [test.name for test in tests if name in test.programs]
+        else:
+            names = [test.name for test in tests if test.name == name]
+        if not names:
+            if name in targets and case is None and rounds == 1:
+                print(f"  {name} was compiled, and no test uses it: nothing was tested", flush=True)
+                return
+            raise StepFailed(self.no_test_message(name, label, targets, tests))
+
+        selection = ("--tests-regex", f"^({'|'.join(names)})$")
+        # The answer has also the tests that prepare something for these ones, which CTest runs with them (fixtures).
+        others = {program for test in listed(*selection) for program in test.programs} - {name}
+        if others:
+            run([*build, *sorted(others)], environment)
+        command = [*ctest_command(self.preset(kind), in_ci()), *selection]
+        if case is not None:
+            environment[TEST_CASE_VARIABLE] = doctest_filter(case)
+            command.append("--verbose")  # it shows how many cases ran
+        for current in range(1, rounds + 1):
+            if rounds > 1:
+                print(f"  round {current} of {rounds}", flush=True)
+            try:
+                refuse_an_empty_run(run(command, environment, capture=True), names, case)
+            except StepFailed as failure:
+                if rounds == 1:
+                    raise
+                raise StepFailed(f"Round {current} of {rounds} failed, and it was the last one to run.\n"
+                                 f"{failure}") from failure
+
+    @staticmethod
+    def no_test_message(name: str | None, label: str | None, targets: Set[str], tests: Sequence[ListedTest]) -> str:
+        if label is not None:
+            labels = sorted({known for test in tests for known in test.labels})
+            return f"No test has the label {label}. The labels of this build: {', '.join(labels)}."
+        if name in targets:
+            return f"No test uses {name}, so there is nothing to choose or to repeat."
+        similar = difflib.get_close_matches(name or "", {*targets, *(test.name for test in tests)})
+        hint = f" Similar names: {', '.join(similar)}." if similar else ""
+        return f"{name} is neither a target of this build nor a test of CTest.{hint}"
 
     def tidy(self) -> None:
         environment = build_environment()
@@ -452,7 +598,7 @@ def verify_steps(builder: Builder) -> list[tuple[str, Callable[[], None]]]:
 def main(arguments: Sequence[str]) -> int:
     parser = argparse.ArgumentParser(description="Builds and verifies the Nexum.")
     parser.add_argument("command", choices=[
-        "verify", "quick", "configure", "build", "test", "sanitize", "release", "format", "tidy", "checks",
+        "verify", "quick", "configure", "build", "test", "sanitize", "release", "one", "format", "tidy", "checks",
         "pytests", "vcpkg-baseline",
     ])
     parser.add_argument("--compiler", choices=["default", "gcc"], default="default",
@@ -461,8 +607,19 @@ def main(arguments: Sequence[str]) -> int:
     parser.add_argument("--no-static", action="store_true", help="verify: skip formatting, analysis and release")
     parser.add_argument("--full", action="store_true", help="show the whole output of every command, as in the CI")
     parser.add_argument("--seed", type=int, help="the order of the tests, to repeat the one of a run that failed")
-    parser.add_argument("names", nargs="*", help="checks: which checks to run")
-    options = parser.parse_args(arguments)
+    parser.add_argument("--case", metavar="TEXT", help="one: only the cases of doctest with this text in their name")
+    parser.add_argument("--sanitize", action="store_true", help="one: use the build with the memory sanitizers")
+    parser.add_argument("--repeat", type=int, metavar="N", help="one: run N times, and stop at the first failure")
+    parser.add_argument("--label", metavar="NAME", help="one: the tests with this label, in place of a target")
+    parser.add_argument("names", nargs="*", help="checks: which checks to run; one: the target or the test")
+    options = parser.parse_intermixed_args(arguments)
+    if options.command == "one":
+        if len(options.names) + (options.label is not None) != 1:
+            parser.error("one takes one target or one test, or --label in place of it")
+        if options.repeat is not None and options.repeat < 1:
+            parser.error("--repeat takes a number from 1 up")
+    elif options.case is not None or options.sanitize or options.repeat is not None or options.label is not None:
+        parser.error("--case, --sanitize, --repeat and --label are options of the command one")
     builder = Builder(options.compiler, options.seed)
     if not options.full and not os.environ.get("CI"):
         OUTPUT.summary = True
@@ -483,6 +640,10 @@ def main(arguments: Sequence[str]) -> int:
         if verified:
             print("The last verify approved exactly this content: only the repository checks run again.")
         return run_steps(quick_steps(builder, verified))
+    if options.command == "one":
+        name = options.names[0] if options.names else None
+        return run_steps([(f"one {name or f'--label {options.label}'}", lambda: builder.one(
+            name, options.label, options.case, options.sanitize, options.repeat or 1))])
     if options.command == "vcpkg-baseline":
         vcpkg_baseline()
         return 0

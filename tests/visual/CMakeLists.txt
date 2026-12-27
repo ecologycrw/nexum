@@ -6,7 +6,7 @@
 # channel of a pixel farther than the tolerance, but in at most PIXELS_BEYOND pixels (0 without it). The capture
 # stays in the build folder, for the AI and the reviewer to open, named CAPTURE, or as the approved image without
 # it: a scene compared with the approved image of another one needs a name of its own, so neither capture takes the
-# place of the other.
+# place of the other. The label runs every scene: py scripts/dev.py one --label visual-proof.
 function(visual_proof_add_scene name approved tolerance)
     cmake_parse_arguments(PARSE_ARGV 3 scene "" "CAPTURE;PIXELS_BEYOND" "ARGUMENTS")
     if(NOT DEFINED scene_CAPTURE)
@@ -27,6 +27,7 @@ function(visual_proof_add_scene name approved tolerance)
             -DTOLERANCE=${tolerance}
             -DPIXELS_BEYOND=${scene_PIXELS_BEYOND}
             -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckProofScene.cmake")
+    set_tests_properties(${name} PROPERTIES LABELS visual-proof)
 endfunction()
 
 if(NEXUM_AUTHORING)
@@ -55,9 +56,12 @@ if(NEXUM_AUTHORING)
     # image of slice 4, with its tolerance; no new image.
     visual_proof_add_scene(visual_proof_0006_puppet_parts 0004-model-viewer.png 1 CAPTURE 0006-puppet-parts.png
         PIXELS_BEYOND 5 ARGUMENTS --authoring --parts)
-    # [0008-CA-17]
+    # [0008-CA-17] [0009-CA-18]
     # CA-17 of specs/0008-mapa-em-2d/spec.md: the map tool in 1280 x 768, in its default arrangement, over a map and a
     # session of its own, without a cache, a server and a pointer: a region of each attribute, the "F", the three kinds
-    # of mark and the five panels. Each cell has 16 whole pixels, so its edges never cut one.
-    visual_proof_add_scene(visual_proof_0008_map_tool 0008-map-tool.png 1 ARGUMENTS --authoring --map)
+    # of mark and the five panels. Each cell has 16 whole pixels, so its edges never cut one. CA-18 of
+    # specs/0009-andar/spec.md: since slice 9, the character and a monster walk, each in the middle of a step, with the
+    # way of the character and the cross on its target, so this scene takes the place of the one of slice 8, with the
+    # image the owner approved.
+    visual_proof_add_scene(visual_proof_0009_map_tool 0009-map-tool.png 1 ARGUMENTS --authoring --map)
 endif()

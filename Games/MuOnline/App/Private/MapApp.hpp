@@ -5,17 +5,20 @@
 // (ToolWindow.hpp), reads the same files as the model viewer (ToolFiles.hpp) and shows the panels of the map
 // tool (Mu/MapTool/MapTools.hpp), with the arrangement of their windows in a file of its own. With --connect
 // or --replay, its frames also run the session (ClientSession.hpp), and the panels show the character and
-// the objects around it; without them, the panels get a view of the world that stays empty.
+// the objects around it; without them, the panels get a view of the world that stays empty. With --walk, the
+// character of a live session goes around by itself (Mu/MapTool/WalkRound.hpp).
 
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <optional>
 
 #include "ClientSession.hpp"
 #include "Mu/App/ClientOptions.hpp"
 #include "Mu/Characters/CharactersData.hpp"
 #include "Mu/Foundation/TickReports.hpp"
 #include "Mu/MapTool/MapTools.hpp"
+#include "Mu/MapTool/WalkRound.hpp"
 #include "Mu/Viewer/ModelViewer.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Assets/Vfs.hpp"
@@ -66,8 +69,10 @@ public:
     MapApp& operator=(const MapApp&) = delete;
     MapApp(MapApp&&) = delete;
     MapApp& operator=(MapApp&&) = delete;
-    // After the last frame, the window keeps the arrangement of the tools, outside the frames (INV-06); a
-    // writing that fails only writes a warning, and the exit code stays.
+    // After the last frame, however the program ended, the log gets the summary of the times of all the
+    // frames (TickReports::WriteRunSummary), also of those that came after the end of the session, and the
+    // window keeps the arrangement of the tools, outside the frames (INV-06); a writing that fails only
+    // writes a warning, and the exit code stays.
     ~MapApp() override;
 
     // A frame at the time of the clock of the program, drawn into the window.
@@ -99,8 +104,11 @@ private:
     // The steps of the frame that belong to the session, while it runs (docs/ARCHITECTURE.md, "O quadro"):
     // its events, without applying them, and its wall clocks.
     void RunNetwork(nexum::time::Seconds now);
-    // The ticks of the frame, each of which applies the events that came to the view of the world, while the
-    // session runs.
+    // Gives the client of the session a copy of the map of the character, once it is open.
+    void GiveMapOfHero();
+    // The ticks of the frame, each of which runs the client of the session, with the next order of the round
+    // of --walk right before it. They go on after the end of the session, when no event comes and no command
+    // leaves, so the character ends the step that it was on.
     void RunTicks(nexum::time::Seconds now, nexum::time::Seconds frameTime);
     // Draws the tools with `draw`, and writes to the log the first frame that shows each map opened.
     [[nodiscard]] nexum::core::Result<nexum::render::FrameOutcome> Draw(const FrameDrawing& draw);
@@ -125,6 +133,8 @@ private:
     world::WorldView m_emptyWorld;
     // The tools show its world and the state of its server.
     ClientSession m_session;
+    // The round of --walk over the client of the session, or nothing without the option.
+    std::optional<maptool::WalkRound> m_round;
     // Whether the end of the session ends the program: with --frames or --world-seconds.
     bool m_endsWithSession;
     // They stop after the tools, and wait for a reading that did not end.

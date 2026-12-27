@@ -10,17 +10,9 @@
 #include <vector>
 
 #include "Nexum/Core/Result.hpp"
+#include "Nexum/GridRpg/Grid/GridCell.hpp"
 
 namespace nexum::gridrpg {
-
-// A cell by its column (x) and its row (y), both from 0. The numbers have a sign, so the neighbor of a cell
-// on the edge of a grid has a name too: it is outside the grid.
-struct GridCell {
-    std::int32_t x = 0;
-    std::int32_t y = 0;
-
-    friend constexpr bool operator==(GridCell, GridCell) noexcept = default;
-};
 
 // How a game tells, from the value of a cell, whether it can be walked on: the value, without the ignored
 // bits, has to be less than the first one that blocks. A rule that nobody filled in lets nobody walk.
@@ -44,8 +36,9 @@ public:
     [[nodiscard]] static core::Result<AttributeGrid> FromValues(std::uint16_t columns, std::uint16_t rows,
                                                                 std::vector<std::uint8_t> values);
 
-    [[nodiscard]] std::uint16_t Columns() const noexcept { return m_columns; }
-    [[nodiscard]] std::uint16_t Rows() const noexcept { return m_rows; }
+    [[nodiscard]] GridSize Size() const noexcept { return m_size; }
+    [[nodiscard]] std::uint16_t Columns() const noexcept { return m_size.columns; }
+    [[nodiscard]] std::uint16_t Rows() const noexcept { return m_size.rows; }
 
     // The value of a cell, or nothing for a cell outside the grid.
     [[nodiscard]] std::optional<std::uint8_t> At(GridCell cell) const noexcept;
@@ -57,10 +50,9 @@ public:
     [[nodiscard]] std::size_t CountWalkable(WalkRule rule) const noexcept;
 
 private:
-    AttributeGrid(std::uint16_t columns, std::uint16_t rows, std::vector<std::uint8_t> values) noexcept;
+    AttributeGrid(GridSize size, std::vector<std::uint8_t> values) noexcept;
 
-    std::uint16_t m_columns;
-    std::uint16_t m_rows;
+    GridSize m_size;
     std::vector<std::uint8_t> m_values;
 };
 

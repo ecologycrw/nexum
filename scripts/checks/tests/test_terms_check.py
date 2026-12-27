@@ -360,6 +360,14 @@ class NumbersOfTheGameTests(TempRepositoryTest):
                                                           self.refusal(other, 1, "7168", f"{self.GAME}:1"),
                                                           self.refusal(other, 2, "66620", f"{self.GAME}:2")])
 
+    def test_an_exception_after_a_refused_line_still_counts(self) -> None:
+        """[0009-CA-02] Only the first line is refused. The exception of the second one is right, and a message that
+        calls it old would make someone remove what the owner approved (P-0065)."""
+        self.write(self.GAME, "auto a = 7168;\n")
+        self.write(self.CODE, "auto a = 7168;\nauto b = 7168;\n")
+        self.exceptions(f"{self.CODE}:2 ; 7168 ; the size of something else")
+        self.assertEqual(self.messages_of_run(), [self.refusal(self.CODE, 1, "7168", f"{self.GAME}:1")])
+
     def test_an_exception_of_a_number_that_matches_nothing_is_refused(self) -> None:
         """[0008-CA-03] The line moved, the number left the engine, the file or the game."""
         self.write(self.GAME, "auto a = 7168;\n")

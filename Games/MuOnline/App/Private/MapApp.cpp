@@ -8,6 +8,7 @@
 #include "Mu/Assets/CacheNames.hpp"
 #include "Mu/CountText.hpp"
 #include "Mu/Viewer/ViewerTools.hpp"
+#include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 #include "Nexum/Platform/Wait.hpp"
 
 namespace mu::app {
@@ -61,6 +62,7 @@ MapApp::MapApp(ToolWindow window, std::unique_ptr<nexum::assets::Vfs> vfs, Clien
 
 MapApp::~MapApp() {
     if (m_tools) {
+        m_reports.WriteRunSummary();
         m_window.KeepArrangement(m_tools->Shell());
     }
 }
@@ -74,15 +76,22 @@ core::Result<void> MapApp::Start(const ClientOptions& options) {
         return core::MakeError("could not start the workers: " + workers.error().message);
     }
     m_workers = std::move(*workers);
-    const online::OnlineClient* const client = m_session.Client();
+    online::OnlineClient* const client = m_session.Client();
     m_tools = std::make_unique<maptool::MapTools>(
         *m_workers, m_vfs.get(),
         maptool::SessionInView{.server = m_session.Server(),
-                               .world = client != nullptr ? &client->View() : &m_emptyWorld},
+                               .world = client != nullptr ? &client->View() : &m_emptyWorld,
+                               .client = client},
         m_characters, m_window.Textures(), *m_log);
     m_window.ReadArrangement(options, m_tools->Shell());
     m_log->Info(kMap, client != nullptr ? "the map tool opened with a session"
                                         : "the map tool opened without a session");
+    if (client != nullptr && !options.walkPoints.empty()) {
+        m_round.emplace(*client, options.walkPoints, *m_log);
+        m_log->Info(kMap, "the character goes around " +
+                              Counted(options.walkPoints.size(), "point", "points") +
+                              ", as --walk asked, from when its map is open");
+    }
     if (auto titled = m_window.PlatformWindow().SetTitle("Nexum: map tool"); !titled) {
         return titled;
     }
@@ -104,13 +113,16 @@ AppStatus MapApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime
 // The order of the frame of docs/ARCHITECTURE.md.
 AppStatus MapApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime, const FrameDrawing& draw) {
     // 1. Input: the events reached the tools before the frame, through OnEvent, and the panels may ask for
-    // another map, which a worker reads.
-    m_window.FollowTools(m_tools->Frame(m_window.Size(), frameTime), m_tools->Shell());
+    // another map, which a worker reads. They show the world and the walks as the ticks of the frame before
+    // left them, so the part of a tick is still the one of that frame.
+    m_window.FollowTools(m_tools->Frame(m_window.Size(), frameTime, m_ticks.Alpha()), m_tools->Shell());
     // 2. Network and 3. wall clocks, of the session and of the reports.
     RunNetwork(now);
     m_reports.WriteWhenDue(now);
-    // 4. Loads: the list and the map that the workers read, for the tools of the next frame.
+    // 4. Loads: the list and the map that the workers read, for the tools of the next frame, and the map of
+    // the character, for the ticks of this one.
     m_workers->Poll();
+    GiveMapOfHero();
     // 5. Fixed ticks, with the events of the session.
     RunTicks(now, frameTime);
     // 6. Drawing: only reads.
@@ -140,10 +152,21 @@ void MapApp::RunNetwork(nexum::time::Seconds now) {
     }
 }
 
+void MapApp::GiveMapOfHero() {
+    online::OnlineClient* const client = m_session.Client();
+    const nexum::gridrpg::AttributeGrid* const cells = m_tools->GridOfHero();
+    if (client != nullptr && cells != nullptr && client->NeedsMapOfHero()) {
+        client->SetMapOfHero(*cells);
+    }
+}
+
 void MapApp::RunTicks(nexum::time::Seconds now, nexum::time::Seconds frameTime) {
     m_reports.RunTicks(frameTime, m_ticks.AdvanceFrame(frameTime), [this, now] {
-        if (m_session.IsRunning()) {
-            m_session.Client()->ApplyEvents(now);
+        if (m_round) {
+            m_round->Follow();
+        }
+        if (online::OnlineClient* const client = m_session.Client()) {
+            client->Tick(now);
         }
     });
 }

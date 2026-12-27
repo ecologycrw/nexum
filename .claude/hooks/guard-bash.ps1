@@ -104,6 +104,79 @@ function Get-GuardViolation {
     return $null
 }
 
+# The commands of a line, each from its first word, without what only names a command: the body of a here-document or of
+# a here-string, the comments and the separators inside quotes. Each tool has its own escape character.
+function Get-CommandParts {
+    param([AllowEmptyString()] [string] $Command, [string] $Tool)
+
+    $escape = if ($Tool -eq 'PowerShell') { '`' } else { '\\' }
+    $text = $Command -replace '\r\n?', "`n"
+    $text = $text -replace '(<<-?\s*(["'']?)(\w+)\2[^\n]*)(?:\n[\s\S]*?)??\n[ \t]*\3[ \t]*(?=\n|$)', '$1'
+    $pieces = '@''\n[\s\S]*?\n''@|@"\n[\s\S]*?\n"@|(?<=^|[\s;])#[^\n]*|' + $escape + '[\s\S]|''[^'']*''|"(?:[^"' +
+        $escape + ']|' + $escape + '[\s\S])*"'
+    $text = [regex]::Replace($text, $pieces, [System.Text.RegularExpressions.MatchEvaluator] {
+            param($piece)
+            $value = $piece.Value
+            if ($value[0] -eq '@') { return "''" }
+            if ($value[0] -eq '#') { return '' }
+            if ($value[0] -eq '"' -or $value[0] -eq "'") { return $value -replace '[;|&(){}\n]', '_' }
+            if ($value[1] -eq "`n") { return ' ' }
+            return $value
+        })
+    # A single & runs the program that comes after it in PowerShell, so it stays at the start of the part.
+    return @(($text -replace '&&', ';' -replace '&', ';&') -split '[;|(){}\n]' | ForEach-Object { $_.Trim() } |
+            Where-Object { $_ })
+}
+
+# P-0072: cmake --build, ctest and the test programs run only through scripts/dev.py, which prepares their environment.
+# Only the first word of each command counts, so a text that names them passes. MuClient, muimport and visualproof are
+# not tests. The profiler and the fuzzing of Linux have no command in the script (docs/setup/DEV.md), so they pass too.
+function Get-DirectRunViolation {
+    param([AllowEmptyString()] [string] $Command, [string] $Tool = 'Bash')
+
+    $before = '^(?:(?:if|while|until|do|then|else|time|exec|nohup|command|env|!)\s+|timeout\s+(?:-\S+\s+)*\S+\s+' +
+        '|[A-Za-z_]\w*=(?:"[^"]*"|''[^'']*''|[^\s"''])*\s+|\$[\w:]+\s*=\s*)+'
+    foreach ($part in (Get-CommandParts -Command $Command -Tool $Tool)) {
+        $called = $part.StartsWith('&')
+        $part = ($part -replace '^&\s*', '') -replace $before, ''
+        if ($part -notmatch '^(?:"[^"]*"|''[^'']*''|[^\s"''])+') { continue }
+        $word = $Matches[0]
+        # In PowerShell, a text between quotes is only a text, unless & runs it.
+        if ($Tool -eq 'PowerShell' -and -not $called -and $word -match '^["'']') { continue }
+        $path = ($word -replace '["'']', '').Replace('\', '/')
+        if ($path -notmatch '^(?<folder>[^=,]*/)?(?<name>[\w-]+)(\.exe)?$') { continue }
+        $folder = $Matches['folder']
+        $name = $Matches['name']
+        $rest = $part.Substring($word.Length)
+
+        $right = ''
+        if ($name -eq 'ctest') {
+            $right = 'test'
+            if ($rest -cmatch '\s(?:-L|--label-regex)[=\s]\s*["'']?\^?(?<label>[\w-]+)\$?["'']?(?=\s|$)') {
+                $right = "one --label $($Matches['label'])"
+            }
+            elseif ($rest -cmatch '\s(?:-R|--tests-regex)[=\s]\s*["'']?\^?(?<test>[A-Za-z][\w-]*)\$?["'']?(?=\s|$)') {
+                $right = "one $($Matches['test'])"
+            }
+        }
+        elseif ($name -eq 'cmake' -and ($rest -replace '"[^"]*"|''[^'']*''', '""') -match '\s--build(?=[=\s]|$)') {
+            $withoutCommand = '\s--preset[=\s]\s*linux-fuzz\b|\s--build[=\s]\s*(?:"[^"]*|''[^'']*|\S*)(?:linux-fuzz|profiler)\b'
+            if ($rest -match $withoutCommand) { continue }
+            $right = 'build'
+            if ($rest -cmatch '\s(?:-t|--target)[=\s]\s*(?<target>[\w-]+)') { $right = "one $($Matches['target'])" }
+        }
+        elseif ($folder -and ($name -match '_(tests|seeds)$' -or $folder -match '(^|/)build/(.*/)?tests/')) {
+            $right = "one $name"
+        }
+        if (-not $right) { continue }
+
+        if ($part -match '-release\b') { $right = 'release' }
+        elseif ($part -match '-asan\b') { $right = if ($right -like 'one *') { "$right --sanitize" } else { 'sanitize' } }
+        return "Do not call cmake --build, ctest or a test program directly: outside the environment that scripts/dev.py prepares, they have already erased the configuration of a build folder and opened error windows on the owner's screen. Run: py scripts/dev.py $right (one takes a target or a test, or --label NAME, with --case TEXT, --sanitize and --repeat N; docs/setup/DEV.md)."
+    }
+    return $null
+}
+
 if ($MyInvocation.InvocationName -ne '.') {
     try {
         $payload = [Console]::In.ReadToEnd().TrimStart([char]0xFEFF) | ConvertFrom-Json
@@ -128,6 +201,9 @@ if ($MyInvocation.InvocationName -ne '.') {
     }
 
     $reason = Get-GuardViolation -Command $command -CurrentBranch $branch.Trim()
+    if (-not $reason) {
+        $reason = Get-DirectRunViolation -Command $command -Tool ([string]$payload.tool_name)
+    }
     if ($reason) {
         [Console]::Error.WriteLine("Blocked by .claude/hooks/guard-bash.ps1: $reason")
         exit 2

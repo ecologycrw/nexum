@@ -4,6 +4,7 @@
 #include <string>
 
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
+#include "Nexum/GridRpg/Movement/PathFinder.hpp"
 #include "Nexum/Time/Seconds.hpp"
 #include "Nexum/Time/TickClock.hpp"
 
@@ -18,6 +19,10 @@ inline constexpr std::uint8_t kTallGrass = 0x80;
 
 // The hero of that game wades up to the depth of 3, and tall grass never stops it.
 [[nodiscard]] nexum::gridrpg::WalkRule HeroWalkRule() noexcept;
+
+// How that hero looks for a path: costs of its own, the whole cost as the estimate, the sides before the
+// corners, and a start from any cell of the map.
+[[nodiscard]] nexum::gridrpg::PathRules HeroPathRules() noexcept;
 
 // A piece of that game that walks one cell to the east on every tick of the engine's tick clock.
 class Walker {

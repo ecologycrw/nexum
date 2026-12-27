@@ -69,11 +69,27 @@ void Recorder::NoteMessage(Seconds now, SessionEpoch epoch, std::span<const std:
     }
 }
 
-void Recorder::NoteTick(const world::WorldView& view, std::size_t count, Seconds now) {
-    if (!m_inWorld || !Put(TickMark{.time = TimeOf(now), .events = CountOf(count)}, Last::Tick, now)) {
+void Recorder::NoteWalk(Seconds now, const world::WalkCommand& walk) {
+    if (!m_inWorld) {
+        return;
+    }
+    if (Put(WalkOrdered{.time = TimeOf(now), .walk = walk}, Last::Command, now)) {
+        ++m_commandsOfTick;
+    }
+}
+
+void Recorder::NoteTick(const world::WorldView& view, std::size_t events, Seconds now) {
+    if (!m_inWorld) {
+        return;
+    }
+    const std::uint32_t commands = std::exchange(m_commandsOfTick, 0);
+    // Without room for the mark, the writer takes the commands of the tick away too.
+    if (!Put(TickMark{.time = TimeOf(now), .events = CountOf(events), .commands = commands}, Last::Tick,
+             now)) {
         return;
     }
     ++m_ticks;
+    m_commands += commands;
     if (now < m_nextCheckpoint) {
         return;
     }

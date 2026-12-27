@@ -36,6 +36,7 @@ constexpr std::string_view kServerVersion = "--server-version";
 constexpr std::string_view kReplay = "--replay";
 constexpr std::string_view kAuthoring = "--authoring";
 constexpr std::string_view kMap = "--map";
+constexpr std::string_view kWalk = "--walk";
 constexpr std::string_view kCache = "--cache";
 constexpr std::string_view kModel = "--model";
 constexpr std::string_view kTextures = "--textures";
@@ -44,9 +45,9 @@ constexpr std::string_view kTools = "--tools";
 constexpr std::string_view kParts = "--parts";
 
 // The options the player build refuses (INV-19).
-constexpr std::array<std::string_view, 12> kDevelopmentOnly{kCapture,   kRecord,     kServerVersion, kReplay,
-                                                            kAuthoring, kMap,        kCache,         kModel,
-                                                            kTextures,  kUserFolder, kTools,         kParts};
+constexpr std::array<std::string_view, 13> kDevelopmentOnly{
+    kCapture, kRecord, kServerVersion, kReplay,     kAuthoring, kMap,  kWalk,
+    kCache,   kModel,  kTextures,      kUserFolder, kTools,     kParts};
 
 constexpr std::string_view kDevelopmentUsage =
     "Usage: MuClient [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
@@ -59,6 +60,7 @@ constexpr std::string_view kDevelopmentUsage =
     "                [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--connect HOST:PORT --account NAME [--server ID] [--character NAME]\n"
     "                 [--world-seconds N] [--record FILE.mucap [--server-version TEXT]]\n"
+    "                 [--walk X,Y]...\n"
     "                 | --replay FILE.mucap]\n"
     "       MuClient --capture FILE.png [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--authoring [--cache FOLDER --model NAME [--textures NAME]... | --tools]]\n"
@@ -74,7 +76,9 @@ constexpr std::string_view kDevelopmentUsage =
     "above,\n"
     "and with --connect or --replay also the character and the objects around it. When the session ends, "
     "the\n"
-    "window stays open, unless --frames or --world-seconds said when to end.\n"
+    "window stays open, unless --frames or --world-seconds said when to end. With --walk, once for each "
+    "cell,\n"
+    "the character goes from one cell to the next, and around them again, until the program ends.\n"
     "With --capture, one scene is drawn without a window into FILE.png: the test card, or with --authoring\n"
     "the proof scene of the model viewer, with --tools under the tools of the viewer, or the model of "
     "--model\n"
@@ -183,6 +187,19 @@ template <typename Number>
     return std::string(text);
 }
 
+// "X,Y", a cell that the server can name.
+[[nodiscard]] core::Result<nexum::gridrpg::GridCell> ParseWalkPoint(std::string_view text) {
+    if (const std::size_t comma = text.find(','); comma != std::string_view::npos) {
+        const auto x = ParseWhole<std::uint8_t>(text.substr(0, comma));
+        const auto y = ParseWhole<std::uint8_t>(text.substr(comma + 1));
+        if (x && y) {
+            return nexum::gridrpg::GridCell{.x = *x, .y = *y};
+        }
+    }
+    return core::MakeError("--walk needs a cell X,Y, with each number from 0 to 255, such as 135,125, not '" +
+                           std::string(text) + "'");
+}
+
 [[nodiscard]] core::Result<std::string> ParseUserFolder(std::string_view text) {
     if (text.empty()) {
         return core::MakeError("--user-folder needs the path of a folder");
@@ -284,13 +301,27 @@ template <typename Value, typename Parse>
     return {};
 }
 
+// Each --walk adds a cell, after those given before it.
+[[nodiscard]] core::Result<void> ReadWalk(std::string_view value, ClientOptions& options) {
+    const auto cell = ParseWalkPoint(value);
+    if (!cell) {
+        return tl::unexpected(cell.error());
+    }
+    if (options.walkPoints.size() == kMostWalkPoints) {
+        return core::MakeError("--walk takes at most " + std::to_string(kMostWalkPoints) +
+                               " cells, one each time it is given");
+    }
+    options.walkPoints.push_back(*cell);
+    return {};
+}
+
 // An option that takes one value, and the function that reads it.
 struct ValueOption {
     std::string_view name;
     core::Result<void> (*read)(std::string_view value, ClientOptions& options);
 };
 
-constexpr std::array<ValueOption, 15> kValueOptions{{
+constexpr std::array<ValueOption, 16> kValueOptions{{
     {.name = kFrames, .read = ReadFrames},
     {.name = kGpuDriver, .read = ReadGpuDriver},
     {.name = kCapture, .read = ReadCapture},
@@ -306,6 +337,7 @@ constexpr std::array<ValueOption, 15> kValueOptions{{
     {.name = kModel, .read = ReadModel},
     {.name = kTextures, .read = ReadTextures},
     {.name = kUserFolder, .read = ReadUserFolder},
+    {.name = kWalk, .read = ReadWalk},
 }};
 
 // An option that takes no value, and the field it sets.
@@ -520,8 +552,36 @@ constexpr std::array<FlagOption, 4> kFlagOptions{{
     return {};
 }
 
+// The character that goes around by itself is the one of a live session on the map tool, whose map the way is
+// looked for in. The reasons that leave no session come before the session that is missing.
+[[nodiscard]] core::Result<void> CheckWalk(const ClientOptions& options) {
+    if (options.walkPoints.empty()) {
+        return {};
+    }
+    if (!options.map) {
+        return core::MakeError("--walk has the character walk on the map tool, so it comes with --map");
+    }
+    if (options.replayPath) {
+        return core::MakeError(
+            "--walk has the character walk, and in a replay it only repeats the recording, so it comes "
+            "without --replay");
+    }
+    if (options.capturePath) {
+        return core::MakeError(
+            "--walk has the character of a session walk, and a capture has none, so it comes without "
+            "--capture");
+    }
+    if (!options.connectServer) {
+        return core::MakeError("--walk needs --connect, the server where the character walks");
+    }
+    return {};
+}
+
 // The options that only make sense together, or never together.
 [[nodiscard]] core::Result<void> CheckTogether(const ClientOptions& options) {
+    if (auto walk = CheckWalk(options); !walk) {
+        return walk;
+    }
     if (auto authoring = CheckAuthoring(options); !authoring) {
         return authoring;
     }

@@ -15,6 +15,7 @@
 
 #include "Mu/Characters/Appearance.hpp"
 #include "Mu/Items/Item.hpp"
+#include "Nexum/GridRpg/Grid/GridCell.hpp"
 
 namespace mu::world {
 
@@ -32,6 +33,11 @@ struct Cell {
 
     friend constexpr bool operator==(Cell, Cell) noexcept = default;
 };
+
+// The same cell as the kit names it.
+[[nodiscard]] constexpr nexum::gridrpg::GridCell GridCellOf(Cell cell) noexcept {
+    return {.x = cell.x, .y = cell.y};
+}
 
 // A name as the server sends it: up to 10 bytes of UTF-8, kept in place.
 class ObjectName {

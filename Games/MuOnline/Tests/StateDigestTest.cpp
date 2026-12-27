@@ -1,7 +1,8 @@
 // The digest of the state of the view of the world, version 1 (CA-06): the order of the tables does not
-// change it, and every field that matters does. The two fixed values were computed apart, from the list of
-// fields of the plan of slice 2 ("A impressão do estado, versão 1"), by a script that shares no code with the
-// client: they pin the order and the size of each field, which a recording keeps.
+// change it, and every field that matters does. The two fixed values are computed apart, from the description
+// of the format, by state_digest_values.py, beside this file, which shares no code with the client; a test of
+// the checks (test_state_digest_values.py) compares them with the two below. A field that the digest forgets
+// does not compile (StateDigest.cpp), and the places of the fields are checked one by one at the end.
 #include <array>
 #include <cstddef>
 #include <cstdint>
@@ -210,15 +211,86 @@ void Toggle(bool& value) noexcept {
     return changes;
 }
 
+// The parts of the format, version 1 (docs/modules/mu-recording.md), in bytes: the hero, which begins the
+// view, an object with an empty name, and an entry of the inventory.
+constexpr std::size_t kViewSize = 83;
+constexpr std::size_t kHeroSize = 43;
+constexpr std::size_t kObjectSize = 80;
+constexpr std::size_t kEntrySize = 37;
+// Where the sum of the digests of the objects, that of the entries and the two counts begin in the view.
+constexpr std::size_t kObjectsPlace = 43;
+constexpr std::size_t kEntriesPlace = 51;
+constexpr std::size_t kObjectCountPlace = 59;
+constexpr std::size_t kEntryCountPlace = 63;
+
+using Bytes = std::vector<std::byte>;
+
+// A field of the format: how many bytes it has, and how to make it 1 in the event that brings it. Without a
+// way, it only takes its place.
+template <typename Event>
+struct Field {
+    std::string what;
+    std::size_t size = 0;
+    std::function<void(Event&)> setToOne;
+};
+
+// The view with only this part, whose digest goes to the sum at `sumPlace`: with one part, the sum is it.
+[[nodiscard]] std::uint64_t DigestWithOne(const Bytes& part, std::size_t sumPlace, std::size_t countPlace) {
+    Bytes view(kViewSize);
+    const std::uint64_t digest = nexum::core::Fnv1a64Of(part);
+    for (std::size_t index = 0; index < sizeof(digest); ++index) {
+        view[sumPlace + index] = static_cast<std::byte>(digest >> (index * 8U));
+    }
+    view[countPlace] = std::byte{1};
+    return nexum::core::Fnv1a64Of(view);
+}
+
+// Each field alone at 1, with all the others at zero, gives the digest of a part whose only byte that is not
+// zero is the first one of that field. Its place is the sum of the sizes before it, so the list has all the
+// fields of the part, in the order of the format.
+template <typename Event>
+void CheckThePlaces(const Event& zeros, const std::vector<Field<Event>>& fields, std::size_t partSize,
+                    const std::function<std::uint64_t(const Bytes&)>& digestOf) {
+    std::size_t place = 0;
+    for (const Field<Event>& field : fields) {
+        REQUIRE(place < partSize);
+        if (field.setToOne) {
+            Event event = zeros;
+            field.setToOne(event);
+            View view;
+            view.Apply(event);
+            Bytes part(partSize);
+            part[place] = std::byte{1};
+            CHECK_MESSAGE(StateDigestOf(view.view) == digestOf(part), field.what);
+        }
+        place += field.size;
+    }
+    CHECK(place == partSize);
+}
+
+void AppendWornItem(std::vector<Field<world::ObjectEntered>>& fields, std::size_t index) {
+    const std::string where = "worn item " + std::to_string(index) + ": ";
+    const auto worn = [index](world::ObjectEntered& entered) -> characters::WornItem& {
+        return WornAt(entered.appearance, index);
+    };
+    fields.push_back({where + "present", 1, [worn](auto& entered) { worn(entered).present = true; }});
+    fields.push_back({where + "group", 1, [worn](auto& entered) { worn(entered).group = 1; }});
+    fields.push_back({where + "number", 2, [worn](auto& entered) { worn(entered).number = 1; }});
+    fields.push_back({where + "glow", 1, [worn](auto& entered) { worn(entered).glow = 1; }});
+    fields.push_back({where + "excellent", 1, [worn](auto& entered) { worn(entered).excellent = true; }});
+    fields.push_back({where + "ancient", 1, [worn](auto& entered) { worn(entered).ancient = true; }});
+}
+
 } // namespace
 
-TEST_CASE("[0002-CA-06] the digest of an empty view is the FNV-1a of its 83 bytes, all zero") {
+TEST_CASE("[0002-CA-06] [0009-CA-06] the digest of an empty view is the FNV-1a of its 83 bytes, all zero") {
     View view;
     CHECK(StateDigestOf(view.view) == kEmptyDigest);
     CHECK(nexum::core::Fnv1a64Of(std::array<std::byte, 83>{}) == kEmptyDigest);
 }
 
-TEST_CASE("[0002-CA-06] the digest of a view with every part filled has the value computed apart") {
+TEST_CASE("[0002-CA-06] [0009-CA-06] the digest of a view with every part filled has the value computed "
+          "apart") {
     CHECK(DigestOf(Scene{}) == kSceneDigest);
 }
 
@@ -342,5 +414,101 @@ TEST_CASE("[0002-CA-06] the counts of objects, entries, changes of the terrain a
         {"two changes of the terrain", [](Scene& scene) { scene.terrainChanges = 2; }},
         {"no ignored event", [](Scene& scene) { scene.ignoredEvents = 0; }},
         {"two ignored events", [](Scene& scene) { scene.ignoredEvents = 2; }},
+    });
+}
+
+// The digest reads each struct by the place of its fields, and not by their names (StateDigest.cpp). Two
+// fields of the same type that change places in a struct would compile, and the scene above, which has many
+// of them at the same value, would not see it.
+TEST_CASE("[0009-CA-06] each value of the hero is in its place of the format") {
+    using Event = world::HeroLoaded;
+    const std::vector<Field<Event>> fields{
+        // Always there with the event.
+        {"loaded", 1, [](Event&) {}},
+        {"id", 2, [](Event& hero) { hero.id.value = 1; }},
+        {"map", 2, [](Event& hero) { hero.map = 1; }},
+        {"position x", 1, [](Event& hero) { hero.position.x = 1; }},
+        {"position y", 1, [](Event& hero) { hero.position.y = 1; }},
+        {"health", 4, [](Event& hero) { hero.stats.health = 1; }},
+        {"shield", 4, [](Event& hero) { hero.stats.shield = 1; }},
+        {"mana", 4, [](Event& hero) { hero.stats.mana = 1; }},
+        {"ability", 4, [](Event& hero) { hero.stats.ability = 1; }},
+        {"attack speed", 2, [](Event& hero) { hero.stats.attackSpeed = 1; }},
+        {"magic speed", 2, [](Event& hero) { hero.stats.magicSpeed = 1; }},
+        {"most health", 4, [](Event& hero) { hero.maxima.health = 1; }},
+        {"most shield", 4, [](Event& hero) { hero.maxima.shield = 1; }},
+        {"most mana", 4, [](Event& hero) { hero.maxima.mana = 1; }},
+        {"most ability", 4, [](Event& hero) { hero.maxima.ability = 1; }},
+    };
+    CheckThePlaces<Event>({}, fields, kHeroSize, [](const Bytes& hero) {
+        Bytes view = hero;
+        view.resize(kViewSize);
+        view[0] = std::byte{1};
+        return nexum::core::Fnv1a64Of(view);
+    });
+}
+
+TEST_CASE("[0009-CA-06] each field of an object is in its place of the format") {
+    using Event = world::ObjectEntered;
+    std::vector<Field<Event>> fields{
+        {"id", 2, [](Event& entered) { entered.id.value = 1; }},
+        {"kind", 1, [](Event& entered) { entered.kind = world::ObjectKind::NpcOrMonster; }},
+        {"position x", 1, [](Event& entered) { entered.position.x = 1; }},
+        {"position y", 1, [](Event& entered) { entered.position.y = 1; }},
+        {"target x", 1, [](Event& entered) { entered.target.x = 1; }},
+        {"target y", 1, [](Event& entered) { entered.target.y = 1; }},
+        {"rotation", 1, [](Event& entered) { entered.rotation = 1; }},
+        // Empty, so only its size. The name in the scene pins the size and the bytes.
+        {"name", 1, {}},
+        {"class", 1, [](Event& entered) { entered.appearance.characterClass = 1; }},
+        {"pose", 1, [](Event& entered) { entered.appearance.pose = 1; }},
+        {"full ancient set", 1, [](Event& entered) { entered.appearance.fullAncientSet = true; }},
+        {"game master", 1, [](Event& entered) { entered.appearance.gameMaster = true; }},
+    };
+    for (std::size_t index = 0; index < kWornItems; ++index) {
+        AppendWornItem(fields, index);
+    }
+    fields.push_back(
+        {"fenrir", 1, [](Event& entered) { entered.appearance.fenrir = characters::FenrirVariant::Black; }});
+    fields.push_back({"effects", 1, [](Event& entered) { entered.effectCount = 1; }});
+    fields.push_back({"type number", 2, [](Event& entered) { entered.typeNumber = 1; }});
+    CheckThePlaces<Event>({}, fields, kObjectSize, [](const Bytes& object) {
+        return DigestWithOne(object, kObjectsPlace, kObjectCountPlace);
+    });
+}
+
+TEST_CASE("[0009-CA-06] each field of an entry of the inventory is in its place of the format") {
+    using Event = world::InventoryItemPut;
+    std::vector<Field<Event>> fields{
+        {"slot", 1, [](Event& entry) { entry.slot = 1; }},
+        {"group", 1, [](Event& entry) { entry.item.group = 1; }},
+        {"number", 2, [](Event& entry) { entry.item.number = 1; }},
+        {"level", 1, [](Event& entry) { entry.item.level = 1; }},
+        {"durability", 1, [](Event& entry) { entry.item.durability = 1; }},
+        {"has option", 1, [](Event& entry) { entry.item.hasOption = true; }},
+        {"option type", 1, [](Event& entry) { entry.item.optionType = 1; }},
+        {"option level", 1, [](Event& entry) { entry.item.optionLevel = 1; }},
+        {"luck", 1, [](Event& entry) { entry.item.luck = true; }},
+        {"skill", 1, [](Event& entry) { entry.item.skill = true; }},
+        {"excellent", 1, [](Event& entry) { entry.item.excellent = 1; }},
+        {"has ancient", 1, [](Event& entry) { entry.item.hasAncient = true; }},
+        {"ancient set", 1, [](Event& entry) { entry.item.ancientSet = 1; }},
+        {"ancient bonus level", 1, [](Event& entry) { entry.item.ancientBonusLevel = 1; }},
+        {"has harmony", 1, [](Event& entry) { entry.item.hasHarmony = true; }},
+        {"harmony number", 1, [](Event& entry) { entry.item.harmonyNumber = 1; }},
+        {"harmony level", 1, [](Event& entry) { entry.item.harmonyLevel = 1; }},
+        {"option 380", 1, [](Event& entry) { entry.item.option380 = true; }},
+        {"has sockets", 1, [](Event& entry) { entry.item.hasSockets = true; }},
+        {"socket bonus", 1, [](Event& entry) { entry.item.socketBonus = 1; }},
+        {"socket count", 1, [](Event& entry) { entry.item.socketCount = 1; }},
+    };
+    Event zeros;
+    zeros.item.socketBonus = 0;
+    for (std::size_t index = 0; index < zeros.item.sockets.size(); ++index) {
+        fields.push_back(
+            {"socket " + std::to_string(index), 1, [index](Event& entry) { entry.item.sockets[index] = 1; }});
+    }
+    CheckThePlaces<Event>(zeros, fields, kEntrySize, [](const Bytes& entry) {
+        return DigestWithOne(entry, kEntriesPlace, kEntryCountPlace);
     });
 }

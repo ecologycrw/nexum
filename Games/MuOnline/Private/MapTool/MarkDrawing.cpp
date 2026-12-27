@@ -24,6 +24,10 @@ constexpr float kFacingLength = 7.0F;
 constexpr float kWalkWidth = 2.0F;
 constexpr float kFacingWidth = 4.0F;
 constexpr float kLineEdge = 1.0F;
+// How far the arms of the cross of the target go from its middle along each axis, so their ends are farther
+// from it than the marks of the others.
+constexpr float kTargetArm = 7.0F;
+constexpr float kTargetWidth = 4.0F;
 
 [[nodiscard]] Rgba8 ColorOf(MarkKind kind) noexcept {
     switch (kind) {
@@ -48,14 +52,30 @@ void FillShape(ImDrawList& list, Vec2 place, MarkKind kind, float radius, Rgba8 
     list.AddCircleFilled(GuiPlace(place), radius, GuiColor(color));
 }
 
-// A line of the color with its dark edge. ImDrawList::AddLine would move it by half a pixel.
-void DrawEdgedLine(ImDrawList& list, Vec2 from, Vec2 to, float width, Rgba8 color) {
-    list.PathLineTo(GuiPlace(from));
-    list.PathLineTo(GuiPlace(to));
-    list.PathStroke(GuiColor(kMarkEdgeColor), ImDrawFlags_None, width + (2.0F * kLineEdge));
+// ImDrawList::AddLine would move the line by half a pixel.
+void DrawLine(ImDrawList& list, Vec2 from, Vec2 to, float width, Rgba8 color) {
     list.PathLineTo(GuiPlace(from));
     list.PathLineTo(GuiPlace(to));
     list.PathStroke(GuiColor(color), ImDrawFlags_None, width);
+}
+
+// A line of the color with its dark edge.
+void DrawEdgedLine(ImDrawList& list, Vec2 from, Vec2 to, float width, Rgba8 color) {
+    DrawLine(list, from, to, width + (2.0F * kLineEdge), kMarkEdgeColor);
+    DrawLine(list, from, to, width, color);
+}
+
+void DrawWayIn(ImDrawList& list, const MapView& view, std::span<const Vec2> way, float width, Rgba8 color) {
+    for (const Vec2 point : way) {
+        list.PathLineTo(GuiPlace(view.PlaceOf(point)));
+    }
+    list.PathStroke(GuiColor(color), ImDrawFlags_None, width);
+}
+
+// The cross whose arms go `arm` pixels from its middle along each axis.
+void DrawCross(ImDrawList& list, Vec2 place, float arm, float width, Rgba8 color) {
+    DrawLine(list, place + Vec2{-arm, -arm}, place + Vec2{arm, arm}, width, color);
+    DrawLine(list, place + Vec2{-arm, arm}, place + Vec2{arm, -arm}, width, color);
 }
 
 } // namespace
@@ -88,6 +108,18 @@ void DrawFacing(ImDrawList& list, Vec2 place, MarkKind kind, world::CellStep fac
 
 void DrawWalk(ImDrawList& list, Vec2 from, Vec2 to, MarkKind kind) {
     DrawEdgedLine(list, from, to, kWalkWidth, ColorOf(kind));
+}
+
+void DrawWay(ImDrawList& list, const MapView& view, std::span<const Vec2> way) {
+    // The edge of the whole line first, so it covers the color of no piece of it.
+    DrawWayIn(list, view, way, kWalkWidth + (2.0F * kLineEdge), kMarkEdgeColor);
+    DrawWayIn(list, view, way, kWalkWidth, ColorOf(MarkKind::Hero));
+}
+
+void DrawTarget(ImDrawList& list, Vec2 place) {
+    // The dark edge goes around the ends of the arms too.
+    DrawCross(list, place, kTargetArm + kLineEdge, kTargetWidth + (2.0F * kLineEdge), kMarkEdgeColor);
+    DrawCross(list, place, kTargetArm, kTargetWidth, ColorOf(MarkKind::Hero));
 }
 
 } // namespace mu::maptool

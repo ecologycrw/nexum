@@ -171,7 +171,141 @@ foreach ($command in $allowedOnMain) {
     }
 }
 
-$total = $blocked.Count + $allowed.Count + 1 + $blockedOnMain.Count + $allowedOnMain.Count
+# CA-01 of specs/0009-andar/spec.md (P-0072): cmake --build, ctest and the test programs of build/ run only through
+# scripts/dev.py. Each refusal says the right command. 'Any' is a command that both tools read the same way.
+$tests = 'build/windows-dev/Games/MuOnline/Tests'
+$dollar = '$'
+$directRuns = @(
+    @('Any', 'cmake --build --preset windows-dev', 'py scripts/dev.py build'),
+    @('Any', 'cmake --build build/windows-dev', 'py scripts/dev.py build'),
+    @('Any', 'cmake.exe --build --preset windows-dev --target muonline_tests', 'py scripts/dev.py one muonline_tests'),
+    @('Any', 'cmake --build --preset windows-asan --target muonline_tests', 'py scripts/dev.py one muonline_tests --sanitize'),
+    @('Any', 'cmake --build --preset=linux-dev -t nexum_core_tests', 'py scripts/dev.py one nexum_core_tests'),
+    @('Any', 'cmake --build --preset windows-release', 'py scripts/dev.py release'),
+    @('Any', 'ctest --preset windows-dev', 'py scripts/dev.py test'),
+    @('Any', 'ctest --preset windows-asan', 'py scripts/dev.py sanitize'),
+    @('Any', 'ctest', 'py scripts/dev.py test'),
+    @('Any', 'ctest --preset windows-dev -L openmu', 'py scripts/dev.py one --label openmu'),
+    @('Any', 'ctest --preset windows-dev -L real-cache --output-on-failure', 'py scripts/dev.py one --label real-cache'),
+    @('Any', 'ctest --preset windows-dev -R "^muonline_tests$"', 'py scripts/dev.py one muonline_tests'),
+    @('Any', 'ctest --preset windows-dev -R visual_proof_0008_map_tool', 'py scripts/dev.py one visual_proof_0008_map_tool'),
+    @('Any', 'ctest --preset windows-dev -R "^(muonline_tests|nexum_core_tests)$"', 'py scripts/dev.py test'),
+    @('Any', "./$tests/muonline_tests.exe", 'py scripts/dev.py one muonline_tests'),
+    @('Any', "$tests/muonline_tests.exe --test-case='*wall*' | tail -5", 'py scripts/dev.py one muonline_tests'),
+    @('Any', './build/windows-asan/Engine/Core/Tests/nexum_core_tests.exe', 'py scripts/dev.py one nexum_core_tests --sanitize'),
+    @('Any', './build/windows-release/Kit/GridRpg/Tests/nexum_gridrpg_tests.exe', 'py scripts/dev.py release'),
+    @('Any', './build/windows-dev/tests/support/nexum_failing_seed_program.exe', 'py scripts/dev.py one nexum_failing_seed_program'),
+    @('Any', "cd $tests; ./muonline_recording_seeds.exe", 'py scripts/dev.py one muonline_recording_seeds'),
+    # Anywhere in the line, a command starts after a separator, a new line, a parenthesis or a brace.
+    @('Any', 'git status && ctest --preset windows-dev', 'py scripts/dev.py test'),
+    @('Any', 'git status || cmake --build --preset windows-dev', 'py scripts/dev.py build'),
+    @('Any', 'py scripts/dev.py build | ctest --preset windows-dev', 'py scripts/dev.py test'),
+    @('Any', "git status`nctest --preset windows-dev", 'py scripts/dev.py test'),
+    @('Any', "git commit -m `"docs: say it's done`"; ctest --preset windows-dev", 'py scripts/dev.py test'),
+    @('Any', "echo ${dollar}(ctest --preset windows-dev)", 'py scripts/dev.py test'),
+    @('PowerShell', ".\$($tests.Replace('/', '\'))\muonline_tests.exe", 'py scripts/dev.py one muonline_tests'),
+    @('PowerShell', "& `".\$tests\muonline_tests.exe`" --count", 'py scripts/dev.py one muonline_tests'),
+    @('PowerShell', "${dollar}shown = & 'C:/The Nexum/$tests/muonline_tests.exe'", 'py scripts/dev.py one muonline_tests'),
+    @('PowerShell', "foreach (${dollar}round in 1..31) { .\$tests\muonline_tests.exe }", 'py scripts/dev.py one muonline_tests'),
+    @('PowerShell', "${dollar}env:NEXUM_OPENMU_ADDRESS = `"127.0.0.1:44406`"`nctest --preset windows-dev -L openmu", 'py scripts/dev.py one --label openmu'),
+    @('PowerShell', "& `"C:\Program Files\CMake\bin\ctest.exe`" --preset windows-dev", 'py scripts/dev.py test'),
+    @('PowerShell', "cmake ```n  --build --preset windows-dev", 'py scripts/dev.py build'),
+    @('Bash', "`"/c/The Nexum/$tests/muonline_tests.exe`" --count", 'py scripts/dev.py one muonline_tests'),
+    @('Bash', "`"${dollar}PWD`"/$tests/muonline_tests.exe", 'py scripts/dev.py one muonline_tests'),
+    @('Bash', 'NEXUM_OPENMU_ADDRESS=127.0.0.1:44406 ctest --preset windows-dev -L openmu', 'py scripts/dev.py one --label openmu'),
+    @('Bash', "for round in 1 2 3; do ./$tests/muonline_tests.exe; done", 'py scripts/dev.py one muonline_tests'),
+    @('Bash', 'time timeout 600 ctest --preset linux-dev', 'py scripts/dev.py test'),
+    @('Bash', "cmake \`n  --build --preset windows-dev", 'py scripts/dev.py build')
+)
+
+$notDirectRuns = @(
+    # The commands of docs/setup/DEV.md.
+    @('Any', 'py scripts/dev.py one muonline_tests --case "ctest; cmake --build" --repeat 31'),
+    @('Any', 'py scripts/dev.py one nexum_core_tests --sanitize'),
+    @('Any', 'py scripts/dev.py one --label openmu'),
+    @('Any', 'cmake --preset windows-dev -B build/windows-profiler -DNEXUM_PROFILER=ON'),
+    @('Any', 'cmake --build build/windows-profiler'),
+    @('Any', 'cmake --build "C:/The Nexum/build/linux-profiler"'),
+    @('Any', 'cmake --preset linux-fuzz'),
+    @('Any', 'cmake --build --preset linux-fuzz --target nexum_fuzz_targets'),
+    @('Any', './build/linux-fuzz/fuzz/muonline_recording_fuzz Games/MuOnline/Tests/FuzzSeeds/Recording'),
+    @('Any', './build/windows-dev/Games/MuOnline/App/MuClient.exe --authoring --map --cache cache/mu'),
+    @('Any', './build/windows-dev/Games/MuOnline/Tools/MuImport/muimport.exe check --data "X"'),
+    @('Any', './build/windows-dev/Tools/VisualProof/visualproof.exe a.png b.png --tolerance 1'),
+    @('PowerShell', '.\build\windows-dev\Games\MuOnline\App\MuClient.exe --connect 127.0.0.1:44406 --account test0'),
+    @('Any', 'docker compose -f tests/integration/openmu/compose.yaml up -d'),
+    @('Bash', 'xvfb-run --auto-servernum python3 scripts/dev.py verify'),
+    @('Any', 'cmake -P Engine/Render/WriteShader.cmake'),
+    @('Any', 'cmake --version'),
+    # Texts that name them: a commit message, a search, a listing and a text between quotes.
+    @('Any', 'git commit -m "feat(0009): refuse ctest; cmake --build now has a command"'),
+    @('Any', "git commit -m `"feat(0009): refuse it`n`nctest --preset windows-dev`ncmake --build build`""),
+    @('Any', "git commit -m 'the programs; $tests/muonline_tests.exe | ctest'"),
+    @('Any', 'git log --oneline --grep "cmake --build"'),
+    @('Any', 'git log --oneline | grep ctest'),
+    @('Any', 'grep -rn "ctest\|cmake --build" docs'),
+    @('Any', 'rg ctest docs'),
+    @('Any', 'echo "ctest; ctest"'),
+    @('Any', "ls -l $tests/muonline_tests.exe"),
+    @('Any', "git diff -- $tests"),
+    @('Any', "# don't run ctest here`ngit commit -m 'say it; ctest is refused'"),
+    @('Any', 'cmake -DNOTE="without --build here" --preset windows-dev'),
+    @('Bash', "git commit -F - <<'EOF'`nfeat(0009): it's refused`n`nctest --preset windows-dev`n./$tests/muonline_tests.exe`nEOF"),
+    @('Bash', "git commit -m `"${dollar}(cat <<'EOF'`nfeat(0009): the `"right`" command`n`nctest is refused`nEOF`n)`" && git status"),
+    @('Bash', 'git commit -m "say \"ctest\"; ctest is refused"'),
+    @('Bash', 'git commit -m "say \`ctest\`" -m "x; ctest"'),
+    @('Bash', "program=`"$tests/muonline_tests.exe`""),
+    @('PowerShell', "git commit -m @'`nfeat(0009): it's refused`n`nctest --preset windows-dev`n'@"),
+    @('PowerShell', "git commit -m @`"`nthe `"right`" command`nctest is refused`n`"@"),
+    @('PowerShell', 'git commit -m "say `"ctest`"; ctest is refused"'),
+    @('PowerShell', "${dollar}program = `"$tests\muonline_tests.exe`""),
+    @('PowerShell', "'$tests/muonline_tests.exe' | Test-Path"),
+    @('PowerShell', 'Select-String -Path docs\*.md -Pattern "ctest"')
+)
+
+function Get-ToolsOf([string] $Name) {
+    if ($Name -eq 'Any') { return @('Bash', 'PowerShell') }
+    return @($Name)
+}
+
+$directCount = 0
+foreach ($case in $directRuns) {
+    foreach ($tool in (Get-ToolsOf $case[0])) {
+        $directCount++
+        $reason = Get-DirectRunViolation -Command $case[1] -Tool $tool
+        if (-not $reason -or -not $reason.Contains("Run: $($case[2]) (")) {
+            Write-Output "FAIL ($tool, should be refused with '$($case[2])'): $($case[1]) -> $reason"
+            $failures++
+        }
+    }
+}
+$allowedInBoth = @($allowed | ForEach-Object { , @('Any', $_) })
+foreach ($case in ($notDirectRuns + $allowedInBoth)) {
+    foreach ($tool in (Get-ToolsOf $case[0])) {
+        $directCount++
+        $reason = Get-DirectRunViolation -Command $case[1] -Tool $tool
+        if ($reason) {
+            Write-Output "FAIL ($tool, should not be a direct run): $($case[1]) -> $reason"
+            $failures++
+        }
+    }
+}
+
+# The real script, with the tool that Claude Code names: the same text runs a program in Bash and is only a text in
+# PowerShell.
+$ErrorActionPreference = 'Continue'
+$hook = Join-Path $PSScriptRoot '..\..\.claude\hooks\guard-bash.ps1'
+foreach ($case in @(@('Bash', 2), @('PowerShell', 0))) {
+    $directCount++
+    $payload = @{ tool_name = $case[0]; tool_input = @{ command = "`"$tests/muonline_tests.exe`"" } } | ConvertTo-Json -Compress
+    $shown = $payload | powershell -NoProfile -ExecutionPolicy Bypass -File $hook 2>&1 | Out-String
+    if ($LASTEXITCODE -ne $case[1] -or ($case[1] -eq 2) -ne $shown.Contains('Blocked by .claude/hooks/guard-bash.ps1')) {
+        Write-Output "FAIL (the real script, $($case[0])): exit $LASTEXITCODE, $shown"
+        $failures++
+    }
+}
+
+$total = $blocked.Count + $allowed.Count + 1 + $blockedOnMain.Count + $allowedOnMain.Count + $directCount
 Write-Output "guard-bash tests: $($total - $failures) of $total passed."
 if ($failures -gt 0) { exit 1 }
 exit 0

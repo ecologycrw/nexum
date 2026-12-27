@@ -89,8 +89,14 @@ void AroundPanel::DrawSession() const {
 }
 
 void AroundPanel::DrawHero(const world::Hero& hero) {
-    ImGui::TextUnformatted("Seu personagem:");
     const world::WorldView& world = m_session->World();
+    const std::optional<ObjectPlace> place = m_session->Places().PlaceOf(hero.id);
+    // Where it goes is in the title, so no line of the panel moves when it starts or ends a walk.
+    if (place && place->goal) {
+        ImGui::Text("Seu personagem, indo à (%d, %d):", place->goal->x, place->goal->y);
+    } else {
+        ImGui::TextUnformatted("Seu personagem:");
+    }
     const WorldObject* const object = world.Find(hero.id);
     LogLine line;
     if (object != nullptr) {
@@ -98,9 +104,9 @@ void AroundPanel::DrawHero(const world::Hero& hero) {
     } else {
         line.Append("ainda fora da visão");
     }
-    if (const std::optional<GridCell> cell = CellOf(world, hero.id)) {
-        line.Append(" (").AppendNumber(static_cast<std::uint64_t>(cell->x)).Append(", ");
-        line.AppendNumber(static_cast<std::uint64_t>(cell->y)).Append(")");
+    if (place) {
+        line.Append(" (").AppendNumber(static_cast<std::uint64_t>(place->cell.x)).Append(", ");
+        line.AppendNumber(static_cast<std::uint64_t>(place->cell.y)).Append(")");
     }
     m_heroLine = DrawnLine{.id = hero.id, .middle = DrawLine(hero.id, MarkKind::Hero, line.View())};
     bool follows = m_session->FollowsHero();
@@ -154,8 +160,8 @@ void AroundPanel::DrawObjects() {
 }
 
 void AroundPanel::DrawObject(const WorldObject& object) {
-    const world::WorldView& world = m_session->World();
-    const world::Hero& hero = world.HeroState();
+    const ObjectPlaces& places = m_session->Places();
+    const world::Hero& hero = places.World().HeroState();
     ImGui::TableNextRow();
     ImGui::TableNextColumn();
     LogLine name;
@@ -163,11 +169,11 @@ void AroundPanel::DrawObject(const WorldObject& object) {
     m_lines.push_back(
         DrawnLine{.id = object.id, .middle = DrawLine(object.id, MarkKindOf(object, hero), name.View())});
     ImGui::TableNextColumn();
-    const GridCell cell = CellOfObject(object);
+    const GridCell cell = places.PlaceOf(object).cell;
     ImGui::Text("%d, %d", static_cast<int>(cell.x), static_cast<int>(cell.y));
     ImGui::TableNextColumn();
-    if (const std::optional<GridCell> from = CellOf(world, hero.id)) {
-        ImGui::Text("%d", StepsBetween(*from, cell));
+    if (const std::optional<ObjectPlace> from = places.PlaceOf(hero.id)) {
+        ImGui::Text("%d", StepsBetween(from->cell, cell));
     }
 }
 

@@ -1,38 +1,55 @@
 #include <doctest/doctest.h>
 
+#include <algorithm>
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <memory>
 #include <optional>
 #include <span>
 #include <string>
+#include <thread>
 #include <utility>
 #include <vector>
 
 #include "AllocationCounter.hpp"
 #include "Mu/Foundation/FoundationScreen.hpp"
 #include "Mu/Foundation/ProofScene.hpp"
+#include "Mu/Foundation/TickReports.hpp"
 #include "Mu/Online/LiveServer.hpp"
+#include "Mu/Online/NetworkTransport.hpp"
 #include "Mu/Online/OnlineClient.hpp"
 #include "Mu/Online/ReplayServer.hpp"
 #include "Mu/Online/ServerAdapter.hpp"
 #include "Mu/Online/Transport.hpp"
+#include "Mu/Protocol/ClientCodec.hpp"
 #include "Mu/Recording/Recorder.hpp"
 #include "Mu/Recording/Recording.hpp"
+#include "Mu/Rules/HeroWalk.hpp"
+#include "Mu/Rules/WalkNumbers.hpp"
 #include "Mu/Session/Session.hpp"
+#include "Mu/Session/SessionEpoch.hpp"
+#include "Mu/Translate/WalkMessage.hpp"
+#include "Mu/World/WalkCommand.hpp"
 #include "Nexum/Debug/Logger.hpp"
+#include "Nexum/GridRpg/Grid/GridCell.hpp"
+#include "Nexum/GridRpg/Movement/PredictedWalk.hpp"
 #include "Nexum/Net/Connection.hpp"
+#include "Nexum/Net/LoopbackServer.hpp"
 #include "Nexum/Platform/SdlMemory.hpp"
 #include "Nexum/Platform/VideoSystem.hpp"
 #include "Nexum/Render/GpuDevice.hpp"
 #include "Nexum/Render/OffscreenTarget.hpp"
 #include "Nexum/Render/TextureStore.hpp"
 #include "Nexum/TestSupport/ExpectedGpuBackend.hpp"
+#include "Nexum/Time/MonotonicClock.hpp"
 #include "Nexum/Time/Seconds.hpp"
+#include "Nexum/Time/TickClock.hpp"
 
 #include "MeasuredFrames.hpp"
 #include "SessionMessages.hpp"
+#include "WalkingSession.hpp"
 
 using frame_allocations::AllocationCounter;
 using frame_allocations::AllocationTally;
@@ -217,7 +234,7 @@ private:
         now += Seconds{0.04};
         client.TakeEvents(now);
         client.AdvanceClock(now);
-        client.ApplyEvents(now);
+        client.Tick(now);
     }
     REQUIRE(server.State() == SessionState::InWorld);
     recorder.Finish(client.View(), now, EndReason::Closed);
@@ -271,6 +288,39 @@ TEST_CASE("[0000-CA-09] after 3 frames of warm-up, 1000 frames of the foundation
     // of the tick loop in the log.
     CHECK(screen->Ticks().ElapsedTicks() - ticksBefore > 1000);
     CHECK(sink.Messages() - messagesBefore >= 10);
+}
+
+// What the summary of the whole run adds to the frames: the reports that go to its sums, inside the frames of
+// every test of this program that writes them, and here alone, with the text of the summary, which comes
+// after the last frame.
+TEST_CASE(
+    "[0009-CA-05] the reports of 1000 frames, their sums and the summary of the run ask for no memory") {
+    CountingLogSink sink;
+    nexum::debug::Logger log(sink);
+    mu::foundation::TickReports reports(log, Seconds{0.0});
+    nexum::time::TickClock clock;
+    Seconds now{0.0};
+    std::uint64_t beforeTheSummary = 0;
+    AllocationTally tally;
+    {
+        const AllocationCounter counter;
+        for (std::size_t frame = 0; frame < kMeasuredFrames; ++frame) {
+            const Seconds frameTime{kFrameTimes[frame % kFrameTimes.size()]};
+            now += frameTime;
+            reports.WriteWhenDue(now);
+            reports.RunTicks(frameTime, clock.AdvanceFrame(frameTime), [] {});
+        }
+        beforeTheSummary = sink.Messages();
+        reports.WriteRunSummary();
+        tally = counter.Tally();
+    }
+
+    const std::string origins = frame_allocations::DescribeCountedRequests();
+    CHECK_MESSAGE(tally.requests == 0, tally.requests, " requests for memory (", tally.bytes, " bytes)\n",
+                  origins);
+    // About 60 seconds of frames, with a report every 5, and the summary.
+    CHECK(beforeTheSummary >= 10);
+    CHECK(sink.Messages() == beforeTheSummary + 1);
 }
 
 // The network thread of a real connection is not counted: the counter sees only the thread of the frame,
@@ -434,6 +484,207 @@ TEST_CASE("[0002-CA-10] after 3 frames of warm-up, 1000 frames replaying a recor
     CHECK(server.Messages() - messagesBefore + FrameTransport::kMessagesPerFrame >=
           ticks * FrameTransport::kMessagesPerFrame);
     CHECK(server.Checkpoints() - checkpointsBefore >= 4);
+}
+
+namespace {
+
+// The frames of the foundation screen with a session in which everybody walks.
+struct WalkingFrames {
+    FrameLoop* loop;
+    mu::online::OnlineClient* client;
+    walking_session::WalksSeen seen;
+
+    // Runs `count` frames, each one after `before`, and returns how many failed.
+    template <typename Before>
+    [[nodiscard]] std::uint32_t Run(int count, const Before& before) {
+        std::uint32_t failed = 0;
+        for (int frame = 0; frame < count; ++frame) {
+            before();
+            failed += loop->Run(1);
+            seen.Look(*client);
+        }
+        return failed;
+    }
+
+    // Runs until the hero is in the world, and then gives the client their map. Both ask for memory.
+    void Enter() {
+        while (client->WalkOfHero() == nullptr) {
+            REQUIRE(loop->FramesWithTicks() < 100);
+            REQUIRE(loop->Run(1) == 0);
+        }
+        client->SetMapOfHero(walking_session::Map());
+        REQUIRE_FALSE(client->NeedsMapOfHero());
+    }
+};
+
+} // namespace
+
+// The client whole, without the map tool, so also in the build of the player: the orders, the requests in
+// pieces, with their commands, packets and records, each answer of the server, and the ways of the others.
+TEST_CASE("[0009-CA-17] after 3 frames of warm-up, 1000 frames recording a session in which the hero and "
+          "the others walk ask for no memory") {
+    Gpu gpu = StartGpu();
+    walking_session::WalkLogSink sink;
+    nexum::debug::Logger log(sink);
+    // Before the screen, which points to the client.
+    walking_session::WalkingServer transport;
+    Recorder recorder = MakeRecorder(log);
+    mu::online::LiveServer server(TestOptions(), transport, log, &recorder);
+    mu::online::OnlineClient client(server, log, std::nullopt);
+    auto screen = FoundationScreen::Create(gpu.store, log, Seconds{0.0});
+    REQUIRE_MESSAGE(screen.has_value(), (screen ? "" : screen.error().message));
+    auto target = nexum::render::OffscreenTarget::Create(gpu.device, mu::foundation::kProofSceneSize);
+    REQUIRE_MESSAGE(target.has_value(), (target ? "" : target.error().message));
+    screen->Attach(&client);
+    client.Start(Seconds{0.0});
+
+    FrameLoop loop(*screen, *target, gpu.store);
+    WalkingFrames frames{.loop = &loop, .client = &client, .seen = {}};
+    frames.Enter();
+    REQUIRE(WarmUp(gpu.device, loop) == 0);
+
+    walking_session::Player player;
+    const std::uint64_t otherMessagesBefore = transport.OtherMessagesSent();
+    const std::uint32_t recordedBefore = recorder.Messages();
+    const std::uint64_t deliveredBefore = transport.Delivered();
+    std::uint32_t failed = 0;
+    AllocationTally tally;
+    {
+        const AllocationCounter counter;
+        failed = frames.Run(kMeasuredFrames, [&] { player.Order(client, transport); });
+        tally = counter.Tally();
+    }
+
+    const std::string origins = frame_allocations::DescribeCountedRequests();
+    CHECK(failed == 0);
+    CHECK_MESSAGE(tally.requests == 0, tally.requests, " requests for memory (", tally.bytes, " bytes) in ",
+                  kMeasuredFrames, " frames\n", origins);
+    // The server answered in each of its ways, and the client gave up on the request without an answer.
+    CHECK(server.State() == SessionState::InWorld);
+    walking_session::CheckEverybodyWalked(frames.seen);
+    CHECK(frames.seen.longestWay > mu::rules::kMostRequestSteps);
+    const nexum::gridrpg::RequestCounts& counts = client.WalkOfHero()->Counts();
+    CHECK(transport.Requests() > walking_session::kAnswers.size());
+    CHECK(counts.asked == transport.Requests());
+    CHECK(counts.confirmed >= 8);
+    CHECK(counts.shortened >= 1);
+    CHECK(client.CorrectionsOfHero() >= 1);
+    // Also the walk that nobody asked for.
+    CHECK(counts.corrected > client.CorrectionsOfHero());
+    CHECK(sink.GaveUp() >= 1);
+    CHECK(sink.Errors() == 0);
+    // The ping left too, and everything was recorded.
+    CHECK(transport.OtherMessagesSent() - otherMessagesBefore >= 2);
+    CHECK(recorder.Messages() - recordedBefore == transport.Delivered() - deliveredBefore);
+    CHECK(recorder.Commands() == transport.Requests());
+    CHECK(client.View().IgnoredEvents() == 0);
+    CHECK_FALSE(recorder.Full());
+}
+
+// The hero repeats the commands of the recording, without looking for a path, and the others walk on the map.
+TEST_CASE("[0009-CA-17] after 3 frames of warm-up, 1000 frames replaying a session in which the hero and "
+          "the others walk ask for no memory") {
+    Gpu gpu = StartGpu();
+    walking_session::WalkLogSink sink;
+    nexum::debug::Logger log(sink);
+    const Recording recorded = walking_session::RecordWalks(log, kMeasuredFrames + 100);
+    mu::online::ReplayServer server(recorded, log);
+    mu::online::OnlineClient client(server, log, std::nullopt);
+    auto screen = FoundationScreen::Create(gpu.store, log, Seconds{0.0});
+    REQUIRE_MESSAGE(screen.has_value(), (screen ? "" : screen.error().message));
+    auto target = nexum::render::OffscreenTarget::Create(gpu.device, mu::foundation::kProofSceneSize);
+    REQUIRE_MESSAGE(target.has_value(), (target ? "" : target.error().message));
+    screen->Attach(&client);
+    client.Start(Seconds{0.0});
+
+    FrameLoop loop(*screen, *target, gpu.store);
+    WalkingFrames frames{.loop = &loop, .client = &client, .seen = {}};
+    frames.Enter();
+    REQUIRE(WarmUp(gpu.device, loop) == 0);
+
+    const std::size_t commandsBefore = server.Commands();
+    std::uint32_t failed = 0;
+    AllocationTally tally;
+    {
+        const AllocationCounter counter;
+        failed = frames.Run(kMeasuredFrames, [] {});
+        tally = counter.Tally();
+    }
+
+    const std::string origins = frame_allocations::DescribeCountedRequests();
+    CHECK(failed == 0);
+    CHECK_MESSAGE(tally.requests == 0, tally.requests, " requests for memory (", tally.bytes, " bytes) in ",
+                  kMeasuredFrames, " frames\n", origins);
+    // Still in the middle of the recording, without a difference.
+    CHECK(server.Status().state == ServerState::InWorld);
+    CHECK(client.Status(loop.Now()) == mu::online::OnlineStatus::Running);
+    walking_session::CheckEverybodyWalked(frames.seen);
+    CHECK(server.Commands() - commandsBefore > walking_session::kAnswers.size());
+    CHECK(client.WalkOfHero()->Counts().confirmed >= 8);
+    CHECK(client.WalkOfHero()->Counts().shortened >= 1);
+    CHECK(client.CorrectionsOfHero() >= 1);
+}
+
+// The last piece of a request, which the sessions above keep in memory: the real connection, whose queue
+// takes the packet on the thread of the frame. Its own thread, which writes to the socket, is not counted.
+TEST_CASE("[0009-CA-17] 1000 requests to walk that leave through a real connection ask for no memory of the "
+          "thread of the frame") {
+    // Only a connection that never comes waits this long.
+    constexpr double kWait = 60.0;
+    CountingLogSink sink;
+    nexum::debug::Logger log(sink);
+    const auto gameServer = nexum::net::LoopbackServer::Start();
+    REQUIRE(gameServer.has_value());
+    mu::online::NetworkTransport transport;
+    // It never starts, and only takes the event of the connection that opened.
+    mu::session::Session session(TestOptions(), transport, log);
+    // Without encryption, so the bytes arrive as they left.
+    transport.Open({.host = "127.0.0.1",
+                    .port = (*gameServer)->Port(),
+                    .encryption = mu::protocol::Encryption::None,
+                    .epoch = SessionEpoch{1}});
+    REQUIRE((*gameServer)->Accept(kWait).has_value());
+    const nexum::time::MonotonicClock clock;
+    std::size_t events = transport.Deliver(session, Seconds{0.0});
+    while (events == 0 && clock.Elapsed() < Seconds{kWait}) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+        events = transport.Deliver(session, Seconds{0.0});
+    }
+    REQUIRE(events == 1);
+
+    // V2 of the knowledge center, a request of a real session (OnlineClientTest.cpp).
+    using nexum::gridrpg::GridCell;
+    constexpr std::array<GridCell, 4> kWay{
+        {{.x = 145, .y = 123}, {.x = 144, .y = 124}, {.x = 144, .y = 125}, {.x = 144, .y = 126}}};
+    const Bytes request = session_messages::Make({0xC1, 0x08, 0xD4, 0x91, 0x7B, 0x53, 0x65, 0x50});
+    int failed = 0;
+    AllocationTally tally;
+    {
+        const AllocationCounter counter;
+        for (int frame = 0; frame < kMeasuredFrames; ++frame) {
+            transport.Deliver(session, Seconds{0.0});
+            mu::translate::WalkMessage message{};
+            const auto command = mu::world::WalkCommand::Through(kWay);
+            const bool sent =
+                command && transport.Send(*mu::translate::WriteWalk(*command, message)).has_value();
+            failed += sent ? 0 : 1;
+        }
+        tally = counter.Tally();
+    }
+    const std::string origins = frame_allocations::DescribeCountedRequests();
+    CHECK(failed == 0);
+    CHECK_MESSAGE(tally.requests == 0, tally.requests, " requests for memory (", tally.bytes, " bytes)\n",
+                  origins);
+
+    // All of them reached the server.
+    const auto arrived = (*gameServer)->Read(request.size() * std::size_t{kMeasuredFrames}, kWait);
+    REQUIRE_MESSAGE(arrived.has_value(), (arrived ? "" : arrived.error().message));
+    int different = 0;
+    for (std::size_t at = 0; at < arrived->size(); at += request.size()) {
+        const auto one = std::span(*arrived).subspan(at, request.size());
+        different += std::ranges::equal(one, request) ? 0 : 1;
+    }
+    CHECK(different == 0);
 }
 
 TEST_CASE("[0000-CA-09] the counter sees each request for memory of its thread while it exists") {

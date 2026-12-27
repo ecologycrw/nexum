@@ -1,11 +1,12 @@
 // The marks of the character and of the objects around it on the panel Map (CA-14 of slice 8), in a shell of
 // the authoring tools drawn by the GPU (MapShell.hpp), with a view of the world that is fed here with events,
-// without packets and without a network: the map of the character, which opens by itself with it in the
-// middle; the examples of the plan; an object that comes, walks, is corrected and leaves; where each one is
-// turned to; the marks over every color of the map; a click on one; the map without its grid; the cells that
-// the server changed; and what came from outside and is not good. The expected places are worked out here by
-// hand from the place of the panel, and what the panel drew is read back from the GPU and from the text of
-// ImGui.
+// without packets, without a network and without a client, so whoever walks is drawn at once where the server
+// said (the marks that go from cell to cell are in MapWalkTest.cpp): the map of the character, which opens by
+// itself with it in the middle; the examples of the plan; an object that comes, walks, is corrected and
+// leaves; where each one is turned to; the marks over every color of the map; a click on one; the map without
+// its grid; the cells that the server changed; and what came from outside and is not good. The expected
+// places are worked out here by hand from the place of the panel, and what the panel drew is read back from
+// the GPU and from the text of ImGui.
 #include <doctest/doctest.h>
 
 #include <array>
@@ -34,6 +35,7 @@ namespace {
 
 namespace world = mu::world;
 using map_shell::Close;
+using map_shell::HasColor;
 using map_shell::HasLine;
 using map_shell::MapShell;
 using map_shell::PixelAt;
@@ -90,19 +92,6 @@ void EnterAtTheMiddle(MapShell& tool) {
 
 [[nodiscard]] Vec2 Beside(Vec2 place, float right, float down) {
     return Vec2{place.x + right, place.y + down};
-}
-
-// Whether the pixel at a place, or one next to it, has the color: the edges of a shape are blended.
-[[nodiscard]] bool HasColor(const Image& picture, Vec2 place, Rgba8 color) {
-    constexpr std::array<float, 3> kNext{-1.0F, 0.0F, 1.0F};
-    for (const float down : kNext) {
-        for (const float right : kNext) {
-            if (Close(PixelAt(picture, Beside(place, right, down)), color)) {
-                return true;
-            }
-        }
-    }
-    return false;
 }
 
 // How many pixels of the panel have the color.

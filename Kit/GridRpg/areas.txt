@@ -5,3 +5,4 @@
 # of the plan of the slice, never only a word more in this file.
 
 Grid:
+Movement: Grid

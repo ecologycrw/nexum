@@ -5,10 +5,10 @@
 // server decides everything here (INV-01): an event is the truth, and the view never guesses. It knows no
 // packet and no network, so its tests feed it events alone.
 //
-// For now it is a table by id, without entities, because nothing is drawn or moves yet; the objects become
-// entities of Engine/World, with the double coordinate of the kit, in M4 (TD-0029). The log tells each
-// change, and the lines are built in place, so applying an event never asks for memory while the reserved
-// room lasts (INV-13).
+// For now it is a table by id, without entities, because the world is not drawn yet, and the cell where each
+// one is during a walk is in Mu/Rules; the objects become entities of Engine/World, with the double
+// coordinate of the kit, in M4 (TD-0029). The log tells each change, and the lines are built in place, so
+// applying an event never asks for memory while the reserved room lasts (INV-13).
 
 #include <cstddef>
 #include <cstdint>
@@ -20,6 +20,10 @@
 #include "Nexum/Debug/Logger.hpp"
 
 namespace mu::world {
+
+// The room of the objects in view, reserved once. It is the Nexum's own number: the original sets no limit
+// to the view, and a view that passes it grows, with a warning, instead of losing an object.
+inline constexpr std::size_t kReservedObjects = 512;
 
 struct WorldObject {
     ObjectId id;

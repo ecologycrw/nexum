@@ -34,6 +34,18 @@ constexpr std::uint16_t kColumns = 45;
 constexpr std::uint16_t kRows = 41;
 constexpr Cell kHeroCell{.x = 22, .y = 20};
 
+// The walks. The character and the monster begin in the same tick, and in the middle of the tick 38, the
+// moment of the capture, both are in the middle of a step: the character half way from (21, 20) to its cell,
+// exactly, which keeps the edges of the cells on whole pixels, and the monster near half of its last step,
+// from (27, 28). The way of the character leaves the safe zone, goes around the water, and ends between it
+// and the cells without ground.
+constexpr int kWalkTicks = 38;
+constexpr Cell kHeroStart{.x = 17, .y = 20};
+constexpr nexum::gridrpg::GridCell kHeroTarget{.x = 37, .y = 25};
+constexpr Cell kMonsterStart{.x = 30, .y = 26};
+constexpr Cell kMonsterTarget{.x = 26, .y = 29};
+constexpr std::uint8_t kMonsterSteps = 4;
+
 // The maps of the list, in its order: the one of the scene first, one with a number of two digits, and one
 // with a grid of a state of its map.
 constexpr std::array<AttributeGridNumbers, 4> kMaps{{{.folder = 1, .grid = 1},
@@ -153,29 +165,35 @@ constexpr std::uint8_t kTurnedLeft = 7;
     return player;
 }
 
-// A monster that walks from one cell to another, or, with the same one twice, that stands there.
-[[nodiscard]] world::ObjectEntered MonsterAt(ObjectId id, std::uint16_t type, Cell from, Cell to,
+[[nodiscard]] world::ObjectEntered MonsterAt(ObjectId id, std::uint16_t type, Cell cell,
                                              std::uint8_t rotation) {
     world::ObjectEntered monster;
     monster.id = id;
     monster.kind = world::ObjectKind::NpcOrMonster;
-    monster.position = from;
-    monster.target = to;
+    monster.position = cell;
+    monster.target = cell;
     monster.rotation = rotation;
     monster.typeNumber = type;
     return monster;
 }
 
 // The character on the safe zone, the other player on the water, the standing monster on the F, whose color
-// is the nearest to the one of its mark, and the walking one, which came from where there is no ground.
-[[nodiscard]] std::vector<world::WorldEvent> EventsOfScene() {
-    constexpr Cell kOnTheF{.x = 10, .y = 25};
-    return {
-        world::HeroLoaded{.id = kHero, .map = kMapOnServer, .position = kHeroCell, .stats = {}, .maxima = {}},
-        PlayerAt(kHero, "Herói", kHeroCell, kTurnedRight),
-        PlayerAt(kOtherPlayer, "Vizinho", {.x = 35, .y = 16}, kTurnedLeft),
-        MonsterAt(kStandingMonster, kStandingType, kOnTheF, kOnTheF, kTurnedDown),
-        MonsterAt(kWalkingMonster, kWalkingType, {.x = 35, .y = 31}, {.x = 26, .y = 29}, kTurnedUp)};
+// is the nearest to the one of its mark, and the one that walks later, turned to a side where it never goes.
+[[nodiscard]] std::vector<world::WorldEvent> EntryOfScene() {
+    return {world::HeroLoaded{
+                .id = kHero, .map = kMapOnServer, .position = kHeroStart, .stats = {}, .maxima = {}},
+            PlayerAt(kHero, "Herói", kHeroStart, kTurnedUp),
+            PlayerAt(kOtherPlayer, "Vizinho", {.x = 35, .y = 16}, kTurnedLeft),
+            MonsterAt(kStandingMonster, kStandingType, {.x = 10, .y = 25}, kTurnedDown),
+            MonsterAt(kWalkingMonster, kWalkingType, kMonsterStart, kTurnedRight)};
+}
+
+[[nodiscard]] std::vector<world::WorldEvent> WalksOfScene() {
+    return {world::ObjectStartedWalking{.id = kWalkingMonster,
+                                        .source = kMonsterStart,
+                                        .target = kMonsterTarget,
+                                        .rotation = kTurnedRight,
+                                        .stepCount = kMonsterSteps}};
 }
 
 } // namespace
@@ -192,8 +210,11 @@ core::Result<MapProofScene> MakeMapProofScene() {
     return MapProofScene{.cache = std::move(*cache),
                          .map = kMaps.front(),
                          .characters = ProofMonsters(),
-                         .events = EventsOfScene(),
-                         .heroCell = {.x = kHeroCell.x, .y = kHeroCell.y}};
+                         .entry = EntryOfScene(),
+                         .walks = WalksOfScene(),
+                         .target = kHeroTarget,
+                         .walkTicks = kWalkTicks,
+                         .heroCell = world::GridCellOf(kHeroCell)};
 }
 
 } // namespace mu::maptool

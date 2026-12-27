@@ -159,7 +159,7 @@ A fatia não mede um nível novo. Ela prepara o **P1 (comportamento)** da fatia 
 
 A ferramenta do mapa é uma tela de depuração, sem imagem do original para comparar. A cena é a `visual_proof_0008_map_tool`, em 1280 × 768: um mapa de 45 × 41 feito no código, com os cinco painéis.
 
-![A cena de prova da ferramenta do mapa](../../tests/visual/approved/0008-map-tool.png)
+A imagem desta seção é a `0008-map-tool.png`, a aprovada na fatia 8. Na T21 da fatia 9, a `0009-map-tool.png` tomou o lugar dela, e o arquivo saiu da pasta das imagens aprovadas. A antiga continua no histórico do Git, [no commit em que a fatia 8 entrou na `main`](https://github.com/ecologycrw/nexum/blob/af00acaa9e0a389021b21c566655e8dec153b7f6/tests/visual/approved/0008-map-tool.png).
 
 - **A aprovação:** você aprovou a primeira versão na T24 e copiou a imagem. Na revisão, escolheu tirar o traço da direção de quem andou, viu a comparação ampliada e copiou a imagem nova, que é a que vale (SHA-256 `6f71aaea…523af9e`). A diferença são 60 pixels, só no "Monstro andando".
 - **Os números:** gerada de novo neste fechamento, a imagem sai igual à aprovada, byte a byte: `approved: 983040 pixels, the largest difference is 0 of the 1 allowed`. Nenhum pixel pode passar da tolerância, e a CI também a aceitou no Linux, no Windows e no macOS.

@@ -54,11 +54,12 @@ inline constexpr int kSettledFrames = 3;
     return event;
 }
 
-[[nodiscard]] inline nexum::platform::Event ButtonAt(nexum::platform::EventKind kind,
-                                                     nexum::core::Vec2 place) {
+[[nodiscard]] inline nexum::platform::Event
+ButtonAt(nexum::platform::EventKind kind, nexum::core::Vec2 place,
+         nexum::platform::MouseButton button = nexum::platform::MouseButton::Left) {
     nexum::platform::Event event;
     event.kind = kind;
-    event.button = nexum::platform::MouseButton::Left;
+    event.button = button;
     event.pointer = place;
     return event;
 }

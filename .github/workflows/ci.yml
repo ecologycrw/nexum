@@ -58,7 +58,7 @@ jobs:
           ctest --test-dir build/profiler --output-on-failure --tests-regex '^nexum_debug_'
       # Fuzzing (cmake/NexumFuzzing.cmake): each fuzz target runs for 60 seconds with libFuzzer, starting from its
       # seeds, and any crash or failed check of a sanitizer fails the job. The 1 hour per target of V.3 of the
-      # reference spec comes before the end of M2 (docs/TECH_DEBT.md, TD-0026).
+      # reference spec runs on request, before a milestone closes (.github/workflows/fuzz-hour.yml).
       - name: Fuzzing
         if: matrix.name == 'linux-clang'
         run: |

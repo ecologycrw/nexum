@@ -130,6 +130,9 @@ public:
     [[nodiscard]] nexum::core::Result<void> Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime,
                                                   nexum::render::TargetSize target);
 
+    // Writes to the log the summary of the times of all the frames, once, after the last one.
+    void WriteRunSummary() noexcept { m_reports.WriteRunSummary(); }
+
     // A key, a button, a move of the pointer or a turn of the wheel; the other events change nothing. A key
     // calls its command; one that the system sends again because it is held only repeats the clip and the
     // speed.

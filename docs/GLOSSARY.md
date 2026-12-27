@@ -5,7 +5,7 @@ Termos usados no projeto, em português simples.
 | Termo | Significado |
 |---|---|
 | **A\*** | O algoritmo clássico para calcular um caminho entre dois pontos desviando dos obstáculos. No MU, quem calcula o caminho é o cliente; o servidor só confere passo a passo |
-| **Adaptador de servidor** | O encaixe único entre o jogo e o servidor. Do outro lado pode estar o OpenMU ao vivo ou o replay de uma gravação, e o jogo não sabe qual dos dois é |
+| **Adaptador de servidor** | O encaixe único entre o jogo e o servidor. Do outro lado pode estar o OpenMU ao vivo ou o replay de uma gravação, e o jogo não sabe qual dos dois é. As ordens do jogador, como a de andar, saem por ele |
 | **ADR** | *Architecture Decision Record*: um registro curto de uma decisão importante, com o motivo e as alternativas. Fica em `docs/adr/` |
 | **Alocação de memória** | Quando o programa pede ao computador um pedaço novo de memória. Pedir no meio do jogo pode causar pequenos travamentos, por isso o caminho quente usa arenas |
 | **Antialiasing (MSAA)** | Suavizar os "serrilhados" nas bordas dos objetos. O MSAA faz isso calculando cada ponto da tela mais de uma vez (2, 4 ou 8 amostras). No Classic vem desligado, como no MuMain |
@@ -36,6 +36,7 @@ Termos usados no projeto, em português simples.
 | **Commit** | Um ponto de salvamento no histórico do Git |
 | **Conta de máquina** | A conta do GitHub usada só pela IA. Ela envia código e abre PRs, mas não aprova nem faz merge |
 | **Coordenada dupla** | Cada personagem tem uma posição em células (a que o servidor conhece) e uma posição contínua no mundo (a que aparece na tela) |
+| **Correção** | A mensagem em que o servidor põe o personagem em outra célula, quase sempre porque não aceitou um pedido de andar. O personagem vai para lá na hora, e o caminho acaba. O painel Mapa conta quantas houve |
 | **Dialeto de pacotes** | A família de formatos que o OpenMU usa com um cliente, escolhida pela versão que o cliente manda no login. O Nexum usa o dialeto 106.3, o "Extended" |
 | **Enhanced** | O modo de aparência aprimorado, criado pelo MuMain: filtragem de textura, iluminação aprimorada, luzes dinâmicas, luz do sol, light mood, pós-processamento e antialiasing, sem compromisso de paridade. Não inclui o som |
 | **Enquadramento** | Cortar o fluxo contínuo de bytes do TCP em mensagens separadas, lendo o tamanho no cabeçalho |
@@ -43,9 +44,9 @@ Termos usados no projeto, em português simples.
 | **Estado da malha** | Como uma malha de um modelo é desenhada no Classic: opaca, com recorte e mistura (as partes transparentes, como penas e folhas) ou com brilho (somada à imagem). Fica de fora do desenho quando o nome da textura pede. O módulo MU decide o estado pelas marcas do material e pela transparência da textura |
 | **Evento neutro** | A tradução de um pacote para algo que o jogo entende sem saber de bytes, como "o objeto X entrou na visão em P" |
 | **Fatia** | Uma etapa pequena e completa do desenvolvimento, que entrega algo que dá para ver funcionando ou medir |
-| **Ferramenta do mapa** | A tela do modo de autoria que mostra um mapa do cache visto de cima, como uma planta, com uma cor para cada atributo das células. Numa sessão ao vivo ou gravada, mostra também o personagem e os objetos em volta dele (`MuClient --authoring --map`) |
+| **Ferramenta do mapa** | A tela do modo de autoria que mostra um mapa do cache visto de cima, como uma planta, com uma cor para cada atributo das células. Numa sessão ao vivo ou gravada, mostra também o personagem e os objetos em volta dele, e, ao vivo, um clique com o botão direito manda o personagem andar até a célula (`MuClient --authoring --map`) |
 | **FPS** | Quadros por segundo: quantas vezes por segundo a janela é redesenhada |
-| **Fuzzing** | Alimentar um leitor ou decodificador com milhões de dados aleatórios ou estragados para achar o que o derruba |
+| **Fuzzing** | Alimentar um leitor ou decodificador com milhões de dados aleatórios ou estragados para achar o que o derruba. Cada leitor é um **alvo**: a CI roda cada alvo por 60 segundos, e, antes de um marco fechar, cada um roda 1 hora inteira, a hora de fuzzing |
 | **glTF** | Um formato aberto de modelos 3D e animações. O `muimport` exporta para ele, para conferir um modelo no Blender |
 | **GPU** | A placa de vídeo. A **integrada** vem junto do processador e é mais fraca que uma placa separada |
 | **Grade de alturas** | O arquivo do cache com a altura do chão de um mapa, um número por célula (`.nxheight`). O `muimport` faz uma para cada um dos 48 mapas, e o mundo em 3D vai usá-las |
@@ -73,18 +74,21 @@ Termos usados no projeto, em português simples.
 | **muimport** | A ferramenta do dev do cliente de MU: lê os arquivos originais da instalação dele e grava o cache convertido. O jogador não a usa |
 | **MuMain** | O cliente open source em C++ estudado pela central. Não tem licença, e o Nexum nunca lê o código dele |
 | **Normal aproximada** | A normal diz para que lado cada ponto de uma malha está virado, e a luz depende dela. No MU, ela pode seguir um osso diferente do osso do ponto; no glTF, cada ponto tem um osso só. Por isso, quando os dois ossos giram de jeitos diferentes, a normal só fica exata na pose de referência, e o `muimport` avisa quantos cantos isso afeta |
+| **Ocupação** | As células de um mapa onde há alguém agora, refeitas a cada tick. O caminho desvia delas, como das paredes |
 | **OpenMU** | O servidor open source em C#, com licença MIT. É o servidor do Nexum, sem modificações |
+| **Ordem de andar** | O pedido do jogador para o personagem ir até uma célula. No jogo, é um valor simples, sem nada de bytes, que só vira um pacote na hora de sair para o servidor. A gravação guarda cada trecho pedido, e o replay o repete |
 | **Painel** | Uma ferramenta da casca, numa janela própria, com uma linha no menu "Ferramentas" que a abre e fecha, como os painéis Modelos, Animações e Controles do visualizador e os painéis Mapa e Camadas da ferramenta do mapa |
 | **Paleta de ossos** | A lista com o lugar de cada osso de um modelo no quadro, que a placa de vídeo usa para pôr cada ponto da malha no lugar (o skinning) |
 | **Paridade (P0 a P3)** | Os níveis de fidelidade ao original: P0 protocolo, P1 comportamento, P2 visual clássico, P3 visual aprimorado. Cada nível tem um teste |
 | **Pasta de usuário** | A pasta onde um programa guarda os próprios arquivos no computador de quem o usa, fora da instalação e do repositório (no Windows, dentro de `%APPDATA%`). O `MuClient` guarda nela a arrumação das ferramentas |
+| **Passo** | A ida de uma célula até uma das oito vizinhas. No ritmo básico do original, o de todos por enquanto, um passo reto leva 333 milésimos de segundo, e um na diagonal, 471. A marca desliza entre as duas células nesse tempo |
 | **Perfil de uma tabela** | O que a central descreveu de uma tabela de dados do jogo: onde ela fica, o tamanho, as quantidades e o checksum. O `muimport` compara cada tabela da instalação com o perfil dela, e uma diferença é um aviso no relatório, não uma falha |
 | **Picking** | Descobrir o que está sob o cursor do mouse: uma célula do chão ou um objeto |
 | **Pose de referência** | A posição dos ossos em que o glTF exportado mostra o modelo parado: a primeira chave da primeira animação que tem chaves. O visualizador enquadra o modelo nela, e é ela que ele mostra numa animação sem chaves |
 | **Ponto de controle** | O retrato resumido do mundo (a impressão do estado, os objetos na visão e os itens) que a gravação guarda a cada 5 segundos e no fim. O replay confere se chegou ao mesmo retrato |
 | **Pilha de passes** | O jeito de descrever um material clássico: o modelo é desenhado mais de uma vez, com modos diferentes, e o nível do item escolhe quantos passes extras ele recebe |
 | **PR** | *Pull Request*: o pedido para juntar uma branch na `main`. É onde o dono revisa e aprova |
-| **Predição** | O cliente mostra uma ação antes da resposta do servidor (começar a andar, a animação de ataque), para parecer rápido |
+| **Previsão (ou predição)** | O cliente mostra uma ação antes da resposta do servidor (começar a andar, a animação de ataque), para parecer rápido. A resposta confirma, encurta ou corrige, e o cliente sempre obedece |
 | **`Private`** | A pasta de um módulo com os detalhes internos, que os outros módulos não podem usar |
 | **Prova visual** | A conferência da imagem gerada por uma fatia. As regras ficam em [VISUAL.md](VISUAL.md#prova-visual) |
 | **`Public`** | A pasta de um módulo com o que os outros módulos podem usar |
@@ -92,9 +96,9 @@ Termos usados no projeto, em português simples.
 | **Quadro** | Uma imagem da janela. O quadro roda no ritmo do monitor; a lógica roda em ticks |
 | **RAII** | Uma regra de C++: todo recurso tem um dono, e ele é liberado automaticamente quando o dono deixa de existir |
 | **Recusado como no original** | Um arquivo da instalação que o `muimport` não converte porque, segundo a central, o jogo original também não o abre, como uma imagem maior que o limite. O relatório o conta à parte das falhas |
-| **Regra de andar** | O que decide, pelos atributos de uma célula, se dá para andar nela. No MU, o cliente e o servidor têm cada um a sua, e a do servidor é mais rígida. A camada "só o cliente anda" da ferramenta do mapa marca as células onde o servidor recusaria o passo |
+| **Regra de andar** | O que decide, pelos atributos de uma célula, se dá para andar nela. No MU, o cliente e o servidor têm cada um a sua, e a do servidor é mais rígida. A camada "só o cliente anda" da ferramenta do mapa marca as células onde o servidor recusaria o passo. O caminho do personagem usa sempre a do servidor |
 | **Render graph** | Uma descrição automática dos passes de desenho. Adiado: o Nexum usa uma lista fixa de passes |
-| **Replay** | Reproduzir uma sessão gravada (`.mucap`) sem servidor, conferindo cada tick e cada ponto de controle, para saber que o jogo chega ao mesmo estado com as mesmas mensagens |
+| **Replay** | Reproduzir uma sessão gravada (`.mucap`) sem servidor, conferindo cada tick e cada ponto de controle, para saber que o jogo chega ao mesmo estado com as mesmas mensagens. O personagem repete as ordens de andar gravadas, e um clique não faz nada |
 | **Retrato** | A cópia interpolada do mundo que o desenho recebe. O desenho só lê o retrato |
 | **RHI** | A camada que esconde as diferenças entre Direct3D 12, Vulkan e Metal. No Nexum, é o SDL GPU |
 | **RmlUi** | A biblioteca de interface, que usa RML e RCSS, parecidos com HTML e CSS |
@@ -110,8 +114,10 @@ Termos usados no projeto, em português simples.
 | **Spec** | Uma especificação: na central, a descrição completa de um formato ou sistema; no Nexum, o que uma fatia entrega e como saber que está pronta |
 | **Tick fixo** | A lógica do jogo avança em passos de 40 ms (25 por segundo), não importa o FPS |
 | **Trava** | Qualquer proteção automática: hook, permissão, teste de arquitetura, CI, regra do GitHub |
+| **Trecho** | A parte de um caminho que vai num pedido só ao servidor, de até 13 passos. Um caminho longo vira vários trechos, e o seguinte só sai com o anterior terminado e respondido. Um trecho pode ser confirmado, encurtado, corrigido ou ficar sem resposta |
 | **vcpkg** | O programa que baixa e compila as bibliotecas externas de C++ nas versões combinadas |
 | **VFS** | Sistema de arquivos virtual: o jeito único de o jogo abrir arquivos, juntando o cache convertido, o conteúdo próprio e os mods, sem diferenciar maiúsculas |
 | **Visualizador de modelos** | A tela do modo de autoria que abre um modelo do cache convertido, com as texturas e as animações, para o dev conferir. Gira a câmera com o mouse e troca de animação, pausa e muda a velocidade pelo teclado ou pelos painéis da casca, e escolhe o modelo na lista do cache (`MuClient --authoring`) |
+| **Volta do `--walk`** | O personagem anda sozinho de um ponto ao outro da ferramenta do mapa e recomeça, até o programa fechar. Serve para testar o andar por muito tempo, sem ninguém clicando |
 | **Worker** | Uma thread que faz o trabalho pesado, como ler e conferir arquivos, longe da thread principal. O resultado volta por uma fila que a principal lê a cada quadro, sem esperar, para a tela nunca travar |
 | **Zona segura** | Um dos atributos de uma célula, o das partes protegidas de um mapa, como a praça de Lorencia. Pelas duas regras, dá para andar nela; o que ela protege, quem decide é o servidor |

@@ -2,12 +2,13 @@
 
 #include <array>
 #include <cstddef>
+#include <optional>
 
 #include "Mu/Characters/Appearance.hpp"
 #include "Mu/MapTool/MapChoice.hpp"
-#include "Mu/MapTool/ObjectMarks.hpp"
 #include "Mu/MapTool/ObjectNames.hpp"
 #include "Mu/World/WorldEvent.hpp"
+#include "Mu/World/WorldView.hpp"
 #include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Debug/LogLine.hpp"
 #include "WrappedLine.hpp"
@@ -18,6 +19,7 @@ using characters::Appearance;
 using characters::FenrirVariant;
 using characters::WornItem;
 using nexum::debug::LogLine;
+using nexum::gridrpg::GridCell;
 using world::WorldObject;
 
 namespace {
@@ -78,17 +80,20 @@ void DrawIdentity(const WorldObject& object, bool isHero,
     }
 }
 
-void DrawPlace(const WorldObject& object) {
-    const world::Cell from = object.position;
-    if (object.Walking()) {
-        ImGui::TextWrapped("Anda da célula (%u, %u) para a (%u, %u)", static_cast<unsigned>(from.x),
-                           static_cast<unsigned>(from.y), static_cast<unsigned>(object.target.x),
-                           static_cast<unsigned>(object.target.y));
+// Where the object is now, and where it goes: in the last step, the cell where it is is already that one.
+void DrawPlace(const WorldObject& object, const ObjectPlace& place) {
+    const int x = place.cell.x;
+    const int y = place.cell.y;
+    if (const std::optional<GridCell> from = place.cameFrom) {
+        ImGui::TextWrapped("Anda da célula (%d, %d) para a (%d, %d)", from->x, from->y, x, y);
+    } else if (!place.goal) {
+        ImGui::TextWrapped("Parado na célula (%d, %d)", x, y);
+    } else if (*place.goal == place.cell) {
+        ImGui::TextWrapped("Chegando à célula (%d, %d)", x, y);
     } else {
-        ImGui::TextWrapped("Parado na célula (%u, %u)", static_cast<unsigned>(from.x),
-                           static_cast<unsigned>(from.y));
+        ImGui::TextWrapped("Na célula (%d, %d), indo à (%d, %d)", x, y, place.goal->x, place.goal->y);
     }
-    ImGui::Text("Direção: %u", static_cast<unsigned>(object.rotation));
+    ImGui::Text("Direção: %u", static_cast<unsigned>(place.direction.value_or(object.rotation)));
 }
 
 // An item that is worn, in one line; nothing for an empty place. Only the items of the hands and of the armor
@@ -143,20 +148,20 @@ void DrawHero(const world::Hero& hero) {
 
 } // namespace
 
-ObjectInspector::ObjectInspector(const world::WorldView& world,
+ObjectInspector::ObjectInspector(const ObjectPlaces& places,
                                  const nexum::core::Result<characters::CharactersData>& characters)
-    : m_world(&world), m_characters(&characters) {}
+    : m_places(&places), m_characters(&characters) {}
 
 void ObjectInspector::Draw(std::uint64_t value) {
-    const WorldObject* const object = m_world->Find(ObjectOfValue(value));
+    const WorldObject* const object = m_places->World().Find(ObjectOfValue(value));
     if (object == nullptr) {
         ImGui::TextWrapped("O objeto escolhido não está mais na visão.");
         return;
     }
-    const world::Hero& hero = m_world->HeroState();
+    const world::Hero& hero = m_places->World().HeroState();
     const bool isHero = IsHero(hero, object->id);
     DrawIdentity(*object, isHero, *m_characters);
-    DrawPlace(*object);
+    DrawPlace(*object, m_places->PlaceOf(*object));
     if (object->kind == world::ObjectKind::Player) {
         DrawPlayer(*object);
     }

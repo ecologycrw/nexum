@@ -7,7 +7,7 @@
 # with the shader tools of vcpkg (the license terms of Microsoft in the DXC package allow its use solely on Windows),
 # and commit the .inc files with the change:
 #
-#   cmake --build --preset windows-dev --target nexum_render_shaders
+#   py scripts/dev.py one nexum_render_shaders
 #
 # The player build never has the target, and in the development builds of Linux and macOS it only says where it
 # runs. The test

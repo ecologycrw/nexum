@@ -44,7 +44,7 @@ Não se aplica: o módulo só move bytes. O que o MU faz com eles está no [MU: 
 
 ## Testes
 
-Em `Engine/Net/Tests/ConnectionTest.cpp` (`nexum_net_tests`), contra o `LoopbackServer`: a conexão abre, as mensagens chegam na ordem e saem na ordem da fila, e um servidor fora do ar, uma conexão recusada, uma conexão fechada por qualquer um dos lados e uma exceção dentro da thread da conexão viram um `Closed` com o motivo. Na CI, os sanitizers rodam os mesmos testes.
+Em `Engine/Net/Tests/ConnectionTest.cpp` (`nexum_net_tests`), contra o `LoopbackServer`: a conexão abre, as mensagens chegam na ordem e saem na ordem da fila, e um servidor fora do ar, uma conexão recusada, uma conexão fechada por qualquer um dos lados e uma exceção dentro da thread da conexão viram um `Closed` com o motivo. Na CI, os sanitizers rodam os mesmos testes. A memória das duas filas, na thread que as usa, é medida com 1.000 mensagens numa conexão de verdade em `Games/MuOnline/Tests/FrameAllocationTest.cpp`, que já tem o contador.
 
 ## Itens provisórios
 

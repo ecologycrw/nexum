@@ -49,6 +49,7 @@ Tudo passa por um comando só. No Linux e no macOS, use `python3` no lugar de `p
 | Rodar os testes | `py scripts/dev.py test` |
 | Rodar os testes com os detectores de erro de memória | `py scripts/dev.py sanitize` |
 | Compilar e testar o build de jogador | `py scripts/dev.py release` |
+| Compilar um alvo e rodar só os testes dele | `py scripts/dev.py one muonline_tests` ([abaixo](#um-alvo-ou-um-teste-só)) |
 | Conferir a formatação | `py scripts/dev.py format` |
 | Corrigir a formatação | `py scripts/dev.py format --fix` |
 | Análise estática | `py scripts/dev.py tidy` |
@@ -57,15 +58,41 @@ Tudo passa por um comando só. No Linux e no macOS, use `python3` no lugar de `p
 
 No Linux, `--compiler gcc` troca o Clang pelo GCC: `python3 scripts/dev.py --compiler gcc test`.
 
-Fora da CI, os comandos mostram só um resumo de cada passo: os testes que passaram, os passos de compilação e as linhas com aviso. A saída completa fica em `build/dev-last.log`, e um comando que falha aparece inteiro na tela. Para ver tudo, como a CI sempre mostra, use `--full`: `py scripts/dev.py --full verify`.
+Fora da CI, os comandos mostram só um resumo de cada passo: os testes que passaram, o nome de cada teste pulado, que nunca conta como aprovado, os passos de compilação e as linhas com aviso. A saída completa fica em `build/dev-last.log`, e um comando que falha aparece inteiro na tela. Para ver tudo, como a CI sempre mostra, use `--full`: `py scripts/dev.py --full verify`.
 
 **O que deixa o `verify` mais rápido** ([P-0060](../PROPOSALS.md)), só fora da CI, que continua rodando tudo, um programa de teste por vez:
 
-- **Os testes em paralelo:** 4 programas de teste rodam ao mesmo tempo (`TEST_JOBS`, no `scripts/dev.py`). Se um teste falhar só às vezes, rode o programa dele sozinho para comparar, e procure a causa: um arquivo, uma porta ou um tempo que ele divide com outro.
+- **Os testes em paralelo:** 4 programas de teste rodam ao mesmo tempo (`TEST_JOBS`, no `scripts/dev.py`). Se um teste falhar só às vezes, rode o programa dele sozinho para comparar (`py scripts/dev.py one <alvo> --repeat 20`), e procure a causa: um arquivo, uma porta ou um tempo que ele divide com outro.
 - **A ordem sorteada** ([P-0061](../PROPOSALS.md)): cada rodada começa os testes numa ordem diferente, para dois programas que se atrapalham aparecerem mais cedo. O comando mostra o número do sorteio ("test order: seed N") e como repetir: `py scripts/dev.py --seed N test` (ou `sanitize`, ou `release`) começa os testes na mesma ordem. O momento exato em que cada um termina ainda varia. Um CTest antigo, sem essa opção, roda na ordem de sempre.
 - **O commit logo depois do `verify`:** o `verify` que passa inteiro anota em `build/verified-content.txt` o conteúdo exato que aprovou. O `quick` do commit compara: se nada mudou, roda só as checagens do repositório. Qualquer diferença, mesmo num documento, roda tudo. Por isso, atualize os documentos e o `tasks.md` antes do `verify`, e não depois.
 
 O `scripts/dev.py` encontra o Visual Studio sozinho, então os comandos funcionam em qualquer terminal.
+
+### Um alvo ou um teste só
+
+O `one` compila só o que pediram e roda só os testes disso, no mesmo ambiente dos outros comandos ([P-0072](../PROPOSALS.md)):
+
+```powershell
+py scripts/dev.py one muonline_tests
+py scripts/dev.py one muonline_tests --case "[0008-CA-17]"
+py scripts/dev.py one nexum_core_tests --sanitize
+py scripts/dev.py one nexum_net_tests --repeat 31
+py scripts/dev.py one visual_proof_0009_map_tool
+py scripts/dev.py one --label visual-proof
+```
+
+| O que vai depois do `one` | O que faz |
+|---|---|
+| um alvo do build | compila o alvo e roda todo teste que usa o programa dele: o próprio, a segunda rodada com o Direct3D 12 e os que o abrem por um roteiro. O `MuClient` tem quase 90 e leva cerca de 1 minuto. Um alvo sem teste só é compilado, e o comando diz que nada foi testado |
+| o nome de um teste do CTest | compila os programas que ele usa e roda só ele, com os testes que preparam algo para ele, como o cache de teste |
+| `--label NOME`, no lugar do alvo | roda os testes com a etiqueta: `visual-proof`, [`openmu`](#o-servidor-de-teste-do-openmu), [`real-cache`](#o-teste-do-cache-real) e [`real-data`](#o-teste-dos-arquivos-reais) |
+| `--case TEXTO` | roda só os casos do doctest com esse texto no nome, sem diferenciar maiúsculas. Nenhum caso com o texto é uma falha |
+| `--sanitize` | usa o build com os detectores de erro de memória |
+| `--repeat N` | roda N vezes, para na primeira falha e diz em que volta foi |
+
+Quando todos os testes pedidos são pulados, como os do servidor sem o endereço dele, o comando falha e diz isso. Uma pasta de build que já existe não é configurada de novo, o que deixa o comando mais rápido. Se uma opção do `CMakePresets.json` mudar, rode antes o `py scripts/dev.py configure`.
+
+**Nunca chame direto** o `cmake --build`, o `ctest` ou um programa de teste da pasta `build/`. Fora do ambiente que o `scripts/dev.py` prepara, eles já apagaram a configuração de uma pasta de build e já abriram janelas de erro do Windows. Para a IA, o hook do terminal (`.claude/hooks/guard-bash.ps1`) recusa os três e diz o comando certo. O `MuClient`, o `muimport` e o `visualproof` não são testes e rodam direto. O [profiler](#profiler) e o [fuzzing no Linux](#fuzzing) não têm comando no `scripts/dev.py`, e os comandos deles, nas seções abaixo, passam. **O limite:** o hook olha só o começo de cada comando da linha, então não vê o que um roteiro gravado num arquivo chama.
 
 ### Profiler
 
@@ -96,10 +123,11 @@ O programa fica na pasta de build do preset, como `build/windows-dev/Games/MuOnl
 | Abrir o visualizador, com um modelo do cache ou sem nenhum (só no build de desenvolvimento; sem `--connect`, `--replay` e `--record`) | `--authoring --cache PASTA [--model NOME] [--textures NOME]... [--user-folder PASTA]` |
 | Abrir a ferramenta do mapa, com os mapas do cache vistos de cima (só no build de desenvolvimento; sem as opções do visualizador) | `--authoring --map --cache PASTA [--user-folder PASTA]` |
 | O mesmo, com uma sessão ao vivo, que também pode ser gravada, ou com uma gravação | as opções acima, com `--connect` e as opções dele, ou com `--replay ARQUIVO.mucap` |
+| O mesmo, ao vivo, com o personagem andando sozinho em voltas por 1 a 32 células (só no build de desenvolvimento; sem `--replay` e `--capture`) | as opções acima, com `--connect`, e `--walk X,Y` uma vez para cada célula |
 | Gravar sem janela a cena de prova do visualizador, com as ferramentas por cima ou sem elas, a mesma cena com o boneco em peças, ou um modelo do cache (só no build de desenvolvimento) | `--capture ARQUIVO.png --authoring [--tools \| --parts]` ou `--capture ARQUIVO.png --authoring --cache PASTA --model NOME [--textures NOME]...` |
 | Gravar sem janela a cena de prova da ferramenta do mapa, com um mapa e uma sessão próprios (só no build de desenvolvimento; sem `--cache` e sem sessão) | `--capture ARQUIVO.png --authoring --map` |
 
-Os testes `visual_proof_0000_test_card` (o cartão de teste), `visual_proof_0004_model_viewer` (o boneco do visualizador), `visual_proof_0006_authoring_shell` (o boneco com as ferramentas da casca por cima, em 1280 × 768, com os painéis Personagens e Monstros), `visual_proof_0006_puppet_parts` (o boneco em peças sobre um esqueleto sem malhas, comparado com a imagem da fatia 4) e `visual_proof_0008_map_tool` (a ferramenta do mapa, em 1280 × 768) fazem a captura e a comparam com a imagem aprovada da cena, em `tests/visual/approved/`: `ctest --preset windows-dev -R visual_proof`. As capturas ficam em `build/windows-dev/tests/visual/`, com o nome da imagem aprovada; a da cena das peças, que usa a imagem da fatia 4, se chama `0006-puppet-parts.png`. A comparação sozinha é `visualproof CAPTURA.png APROVADA.png --tolerance NÍVEIS [--pixels-beyond QUANTOS]`, que termina com 0 quando aprova, 1 quando recusa e 2 quando a linha de comando está errada. Só o dono põe imagens em `tests/visual/approved/` ([VISUAL](../VISUAL.md#prova-visual)).
+Os testes `visual_proof_0000_test_card` (o cartão de teste), `visual_proof_0004_model_viewer` (o boneco do visualizador), `visual_proof_0006_authoring_shell` (o boneco com as ferramentas da casca por cima, em 1280 × 768, com os painéis Personagens e Monstros), `visual_proof_0006_puppet_parts` (o boneco em peças sobre um esqueleto sem malhas, comparado com a imagem da fatia 4) e `visual_proof_0009_map_tool` (a ferramenta do mapa, em 1280 × 768, com o personagem e um monstro andando) fazem a captura e a comparam com a imagem aprovada da cena, em `tests/visual/approved/`: `py scripts/dev.py one --label visual-proof`, ou `one` com o nome de um deles. As capturas ficam em `build/windows-dev/tests/visual/`, com o nome da imagem aprovada; a da cena das peças, que usa a imagem da fatia 4, se chama `0006-puppet-parts.png`. A comparação sozinha é `visualproof CAPTURA.png APROVADA.png --tolerance NÍVEIS [--pixels-beyond QUANTOS]`, que termina com 0 quando aprova, 1 quando recusa e 2 quando a linha de comando está errada. Só o dono põe imagens em `tests/visual/approved/` ([VISUAL](../VISUAL.md#prova-visual)).
 
 ### O visualizador de modelos
 
@@ -126,11 +154,19 @@ A ferramenta do mapa mostra os mapas do mesmo cache vistos de cima, cada célula
 
 O primeiro mapa da lista, o `World1`, abre sozinho. No meio fica o Mapa: a roda do mouse aproxima, arrastar move, e um clique escolhe uma célula, que o Inspetor, à direita, descreve. À esquerda ficam os Mapas, que abrem outro, e as Camadas, com as cores, as contagens e as chaves; embaixo do Inspetor, o Em volta, que mostra a sessão e, sem uma, só diz isso. O `Esc` fecha. O que cada painel mostra está na página [MU: MapTool](../modules/mu-maptool.md).
 
-**Com uma sessão,** a ferramenta abre o mapa do personagem, com ele no meio e os objetos em volta. Com o [servidor de teste](#o-servidor-de-teste-do-openmu) no ar, entre com a `test0` (a senha é `test0`) e, se quiser, grave a sessão com o `--record`:
+**Com uma sessão,** a ferramenta abre o mapa do personagem, com ele no meio e os objetos em volta. Com o [servidor de teste](#o-servidor-de-teste-do-openmu) no ar, entre com a `test0` (a senha é `test0`) e, se quiser, grave a sessão com o `--record`. Um clique com o **botão direito** manda o personagem andar até a célula, e o mapa mostra o caminho e uma cruz no destino:
 
 ```powershell
 .\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu --connect 127.0.0.1:44406 --account test0 --record build\mapa.mucap
 ```
+
+**Para andar sem ninguém clicando,** dê os pontos de uma volta com o `--walk X,Y`, uma vez para cada um. O personagem vai de um ao outro, na ordem pedida, e recomeça, até o programa fechar. Aqui, por 60 segundos, entre as duas pontas da caminhada de Lorencia que a central mediu:
+
+```powershell
+.\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu --connect 127.0.0.1:44406 --account test0 --world-seconds 60 --walk 134,151 --walk 132,112
+```
+
+O log avisa de um ponto a que ele não chegou, e a volta segue para o próximo. Um clique com o botão direito é só um desvio: depois dele, a volta continua. No fim de toda sessão em que o personagem entrou no mundo, a linha "client: the walk of the hero:" diz quantas células ele andou, quantos pedidos saíram e como cada um terminou ([o que cada número quer dizer](../modules/mu-online.md#conceitos)).
 
 Para ver a mesma sessão de novo, sem o servidor:
 
@@ -138,7 +174,7 @@ Para ver a mesma sessão de novo, sem o servidor:
 .\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu --replay build\mapa.mucap
 ```
 
-Serve qualquer gravação, também a de referência do repositório (`Games\MuOnline\Tests\Recordings\openmu-two-players.mucap`). Quando a sessão termina, cai ou é recusada, a janela continua aberta, e o Em volta diz o estado e o motivo. O programa fecha quando você quiser, com 1 se a sessão falhou. A gravação só vai para o arquivo quando a janela fecha ([TD-0039](../TECH_DEBT.md)). Com `--frames` ou `--world-seconds`, o programa termina sozinho junto com a sessão. A cada 5 segundos, o log diz os ticks por segundo, os perdidos e o tempo médio, o do pior 1% e o do maior quadro, na linha que começa com "time:", também sem uma sessão.
+Serve qualquer gravação, também a de referência do repositório (`Games\MuOnline\Tests\Recordings\openmu-two-players.mucap`). Num replay, o personagem repete as caminhadas gravadas, e o botão direito não faz nada: o painel Mapa diz por quê. Quando a sessão termina, cai ou é recusada, a janela continua aberta, e o Em volta diz o estado e o motivo. O programa fecha quando você quiser, com 1 se a sessão falhou. A gravação só vai para o arquivo quando a janela fecha ([TD-0039](../TECH_DEBT.md)). Com `--frames` ou `--world-seconds`, o programa termina sozinho junto com a sessão. A cada 5 segundos, o log diz os ticks por segundo, os perdidos e o tempo médio, o do pior 1% e o do maior quadro, na linha que começa com "time:", também sem uma sessão. Quando a janela fecha, a linha "time: the whole run:" dá os mesmos números para todos os quadros. Para um commit ou um report, copie essa linha, e não junte os relatórios à mão ([o que cada número quer dizer](../modules/time.md#o-resumo-no-fim)). A tela da fundação e o visualizador escrevem as mesmas linhas.
 
 Um cache importado antes da fatia 8 não tem nenhum mapa: a janela abre, e o painel Mapas diz isso e o que fazer, que é [importar a pasta do jogo de novo](#o-importador-muimport) para o mesmo cache. O mesmo vale para um cache sem o índice ou com um índice inválido. Só uma pasta que não existe termina com 1, antes da janela.
 
@@ -150,10 +186,10 @@ Os shaders do `Engine/Render` ficam em HLSL em `Engine/Render/Private/Shaders/`,
 
 ```powershell
 py scripts/dev.py configure
-cmake --build --preset windows-dev --target nexum_render_shaders
+py scripts/dev.py one nexum_render_shaders
 ```
 
-O `configure` traz as ferramentas de shader de volta, porque configurar o build de jogador (o `verify` faz isso) as tira da pasta `vcpkg_installed`, que os presets dividem; elas voltam do cache do vcpkg em segundos. Grave os `.inc` novos no mesmo commit do HLSL: o teste `nexum_render_shaders_match` compila os shaders de novo e falha quando um `.inc` gravado não bate. No Linux e no macOS, as ferramentas não existem, e esse teste aparece como pulado. O programa precisa ser compilado e aberto de novo para usar um shader novo ([TD-0047](../TECH_DEBT.md)).
+O `configure` traz as ferramentas de shader de volta, porque configurar o build de jogador (o `verify` faz isso) as tira da pasta `vcpkg_installed`, que os presets dividem; elas voltam do cache do vcpkg em segundos. Grave os `.inc` novos no mesmo commit do HLSL: o teste `nexum_render_shaders_match` compila os shaders de novo e falha quando um `.inc` gravado não bate (`py scripts/dev.py one nexum_render_shaders_match`, também depois do `configure`). No Linux e no macOS, as ferramentas não existem, e esse teste aparece como pulado. O programa precisa ser compilado e aberto de novo para usar um shader novo ([TD-0047](../TECH_DEBT.md)).
 
 ### O servidor de teste do OpenMU
 
@@ -166,16 +202,32 @@ docker compose -f tests/integration/openmu/compose.yaml logs
 docker compose -f tests/integration/openmu/compose.yaml down
 ```
 
-O servidor fica pronto em poucos segundos, quando o log mostra "Client Listener started, Port 44406". Os testes com a etiqueta `openmu` só rodam quando a variável `NEXUM_OPENMU_ADDRESS` diz o endereço do Connect Server. Sem ela, como no `verify` e na CI, o CTest os marca como pulados ([TD-0034](../TECH_DEBT.md)). Com o servidor no ar, eles rodam um de cada vez, porque usam a mesma conta, e levam cerca de 4 minutos: 3 minutos no mundo, a senha errada, 10 segundos na ferramenta do mapa (`openmu_muclient_map_tool`, com o cache de teste) e 20 segundos gravados e reproduzidos (`openmu_muclient_records_and_replays`). Os dois últimos só existem no build de desenvolvimento:
+O servidor fica pronto em poucos segundos, quando o log mostra "Client Listener started, Port 44406". Os testes com a etiqueta `openmu` só rodam quando a variável `NEXUM_OPENMU_ADDRESS` diz o endereço do Connect Server. Sem ela, como no `verify` e na CI, o CTest os marca como pulados ([TD-0034](../TECH_DEBT.md)). Com o servidor no ar, eles rodam um de cada vez, porque usam a mesma conta, e levam cerca de 6 minutos: 3 minutos no mundo, a senha errada, 10 segundos na ferramenta do mapa (`openmu_muclient_map_tool`, com o cache de teste), 20 segundos gravados e reproduzidos (`openmu_muclient_records_and_replays`) e a caminhada (`openmu_muclient_walks`). Os três últimos só existem no build de desenvolvimento. A caminhada precisa também do cache de verdade, na mesma variável do [teste do cache real](#o-teste-do-cache-real): sem ela, só esse teste é pulado:
 
 ```powershell
 $env:NEXUM_OPENMU_ADDRESS = "127.0.0.1:44406"
-ctest --preset windows-dev -L openmu
+$env:NEXUM_REAL_CACHE = (Resolve-Path cache\mu).Path
+py scripts/dev.py one --label openmu
+```
+
+**A caminhada** ([CA-19 da fatia 9](../../specs/0009-andar/spec.md)) leva cerca de 1 minuto. Primeiro, um programa só dos testes, o `openmu_wrong_walk`, entra com a `test2` e pede, uma vez, um andar que começa a 6 células de onde ela está. O servidor escreve um aviso no log, e o roteiro que lê o log precisa recusá-lo. Depois, a `test0` anda por quatro pontos, dentro e fora da zona segura, sem nenhuma correção. O programa fecha no meio de um caminho, entra de novo e anda mais, e o mesmo roteiro não pode achar nada no que veio depois do pedido errado. O roteiro pede o log ao Docker, então o servidor precisa ser o do `compose.yaml`.
+
+**O log do servidor.** Num andar sem problema, o OpenMU não escreve nada. O roteiro recusa qualquer aviso ou erro, de qualquer assunto, porque a linha não diz de qual conta ela é, e também a linha informativa do excesso de velocidade. Ele termina com 0 se não há nada a recusar, com 1 se há, mostrando as linhas, e com 2 se o log não serve de prova: sem as linhas do começo do servidor, por exemplo. Para ler o log inteiro, desde que o servidor ligou:
+
+```powershell
+py tests/integration/openmu/server_log.py
+```
+
+Para olhar só uma parte, guarde o log antes e leia só o que veio depois:
+
+```powershell
+py tests/integration/openmu/server_log.py --save build\server-log.txt
+py tests/integration/openmu/server_log.py --after build\server-log.txt
 ```
 
 ### Gravar e reproduzir uma sessão
 
-Só o build de desenvolvimento grava e reproduz ([MU: Recording](../modules/mu-recording.md)). A gravação começa na entrada no mundo e guarda só o que chega do servidor, então a conta e a senha nunca vão para o arquivo. Ela fica na memória, com até 16 MiB, e o arquivo é escrito quando o cliente termina ([TD-0039](../TECH_DEBT.md)). Com o servidor de teste no ar, grave 60 segundos e reproduza com o servidor desligado:
+Só o build de desenvolvimento grava e reproduz ([MU: Recording](../modules/mu-recording.md)). A gravação começa na entrada no mundo e guarda o que chega do servidor e as ordens de andar, nunca os bytes que o cliente envia, então a conta e a senha nunca vão para o arquivo. Ela fica na memória, com até 16 MiB, e o arquivo é escrito quando o cliente termina ([TD-0039](../TECH_DEBT.md)). Com o servidor de teste no ar, grave 60 segundos e reproduza com o servidor desligado:
 
 ```powershell
 .\build\windows-dev\Games\MuOnline\App\MuClient.exe --connect 127.0.0.1:44406 --account test0 --world-seconds 60 --record build\sessao.mucap --server-version "OpenMU 0.10.1"
@@ -183,28 +235,72 @@ docker compose -f tests/integration/openmu/compose.yaml down
 .\build\windows-dev\Games\MuOnline\App\MuClient.exe --replay build\sessao.mucap
 ```
 
-A gravação termina com a linha "client: wrote the recording to ...: N messages, N ticks and N checkpoints". O replay roda no ritmo gravado e confere cada tick e cada ponto de controle. Sem diferença, ele termina com 0 e a linha "the replay checked N messages, N ticks and N checkpoints". Uma diferença termina com 1, e a mensagem diz em qual tick ou ponto de controle ela aconteceu, com o valor gravado e o do replay. Um replay interrompido antes do fim, com a janela fechada ou pelo `--frames`, também termina com 1, com a linha "the replay stopped before the end of the recording": ele conferiu só uma parte da gravação. As linhas `world:` dos dois terminais são as mesmas: os mesmos objetos entram na visão e saem dela, na mesma ordem.
+A gravação termina com a linha "client: wrote the recording to ...: N messages, N commands, N ticks and N checkpoints". O replay roda no ritmo gravado e confere cada tick e cada ponto de controle. Sem diferença, ele termina com 0 e a linha "the replay checked N messages, N commands, N ticks and N checkpoints". Uma diferença termina com 1, e a mensagem diz em qual tick ou ponto de controle ela aconteceu, com o valor gravado e o do replay. Um replay interrompido antes do fim, com a janela fechada ou pelo `--frames`, também termina com 1, com a linha "the replay stopped before the end of the recording": ele conferiu só uma parte da gravação. Uma gravação de antes da fatia 9 não abre mais: o formato mudou, e a mensagem diz que ela é da versão 1 e manda gravar de novo. As linhas `world:` dos dois terminais são as mesmas: os mesmos objetos entram na visão e saem dela, na mesma ordem.
 
 ### Refazer a gravação de referência
 
-A gravação de referência (`Games/MuOnline/Tests/Recordings/openmu-two-players.mucap`) muda quando uma mudança legítima na tradução ou na visão do mundo muda o que o replay confere: o replay acusa a diferença, e a gravação é refeita contra o servidor de teste, em poucos minutos.
+A gravação de referência (`Games/MuOnline/Tests/Recordings/openmu-two-players.mucap`) tem uma caminhada da `test0Dk`, com a `test1Dk` entrando na visão e saindo. Ela muda quando uma mudança legítima na tradução, na visão do mundo ou no formato muda o que o replay confere: o replay acusa a diferença, e a gravação é refeita contra o servidor de teste, em poucos minutos. Uma diferença que ninguém esperava é um defeito, e trocar a gravação só o esconde: ache a causa antes.
 
-1. Suba o servidor de teste e grave 20 segundos com a `test0`, digitando `test0` como senha:
+É preciso ter o build de desenvolvimento e o [cache de verdade](#o-importador-muimport), porque o personagem só anda com o mapa. As duas sessões pedem a senha, que é o nome da conta. Sem ninguém para digitar, ela também entra pelo `|`, no PowerShell 7 (`"test0" | .\build\...`). No PowerShell 5.1, num console em UTF-8, isso põe 3 bytes a mais na frente dela, e o servidor recusa a senha.
+
+1. Ligue o servidor de novo, mesmo que ele já esteja no ar: assim a gravação começa com a primeira entrada, e nada de uma sessão de antes fica nela.
 
    ```powershell
-   .\build\windows-dev\Games\MuOnline\App\MuClient.exe --connect 127.0.0.1:44406 --account test0 --world-seconds 20 --record Games\MuOnline\Tests\Recordings\openmu-two-players.mucap --server-version "OpenMU 0.10.1"
+   docker compose -f tests/integration/openmu/compose.yaml down
+   docker compose -f tests/integration/openmu/compose.yaml up -d
+   docker compose -f tests/integration/openmu/compose.yaml logs | Select-String "Client Listener started, Port 44406"
    ```
 
-2. Uns 3 segundos depois, num segundo terminal, entre com a `test1` por 8 segundos, digitando `test1` como senha:
+   Repita a última linha até ela mostrar o servidor pronto. Uns 5 segundos depois, guarde o log até aqui, porque o servidor às vezes escreve um erro dele mesmo ao ligar, sobre um evento do jogo (Castle Siege):
+
+   ```powershell
+   py tests/integration/openmu/server_log.py --save build\server-log.txt
+   ```
+
+2. Grave 20 segundos com a `test0`, digitando `test0` como senha. Ela anda entre dois pontos no meio da cidade. A volta é curta de propósito: dela se vê toda a área em que a `test1Dk` pode nascer.
+
+   ```powershell
+   .\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu --connect 127.0.0.1:44406 --account test0 --world-seconds 20 --walk 140,124 --walk 144,130 --record Games\MuOnline\Tests\Recordings\openmu-two-players.mucap --server-version "OpenMU 0.10.1"
+   ```
+
+3. Uns 3 segundos depois, num segundo terminal, entre com a `test1` por 8 segundos, digitando `test1` como senha:
 
    ```powershell
    .\build\windows-dev\Games\MuOnline\App\MuClient.exe --connect 127.0.0.1:44406 --account test1 --world-seconds 8
    ```
 
-3. Confira no log da `test0` as linhas "the player test1Dk (...) appeared at" e "left the view". A posição de entrada da `test0Dk` muda de uma entrada para outra: se ela nascer longe da `test1Dk`, a `test1` não entra na visão, e é preciso gravar de novo.
-4. Confira que a conta e a senha não estão no arquivo: todo texto com `test0` dentro dele precisa ser o nome do personagem, `test0Dk`.
-5. Copie o arquivo para `Games/MuOnline/Tests/FuzzSeeds/Recording/openmu-two-players.bin`, a semente do fuzzing, que é uma cópia igual.
-6. Mude os números que os testes conferem: o teste da biblioteca em `Games/MuOnline/Tests/ReplayServerTest.cpp` e o `muclient_replays_the_reference_recording` em `Games/MuOnline/App/CMakeLists.txt` (as mensagens, os ticks, os pontos de controle, o id e a posição da `test1Dk` e os objetos na visão no fim).
+4. Confira no primeiro terminal a linha "the player test1Dk (...) appeared at", que sai quando a `test1` entra, e a "left the view", que só pode sair quando o segundo programa fecha. Num servidor recém-ligado, cerca de 1 em cada 7 personagens nasce numa célula bloqueada, como a estátua do meio da cidade. O servidor o tira de lá com a mensagem da troca de mapa, que o cliente ainda não lê ([TD-0078](../TECH_DEBT.md)): a `test0Dk` não anda, ou a `test1Dk` some assim que aparece. Nos dois casos, a linha "ignored a packet the client does not know, C3 1C" sai no terminal dela, e é preciso gravar de novo, do passo 1. Na linha do andar, todos os pedidos precisam estar em `confirmed`, e tudo o que vem depois, em 0. No log do servidor, nada pode ter aparecido:
+
+   ```powershell
+   py tests/integration/openmu/server_log.py --after build\server-log.txt
+   ```
+
+5. Copie o arquivo para a semente do fuzzing, que tem os mesmos bytes, e desligue o servidor:
+
+   ```powershell
+   Copy-Item Games\MuOnline\Tests\Recordings\openmu-two-players.mucap Games\MuOnline\Tests\FuzzSeeds\Recording\openmu-two-players.bin
+   docker compose -f tests/integration/openmu/compose.yaml down
+   ```
+
+6. Reproduza a gravação. O replay precisa terminar com "every tick and checkpoint matched", e as linhas `world:` dele são as da sessão:
+
+   ```powershell
+   .\build\windows-dev\Games\MuOnline\App\MuClient.exe --replay Games\MuOnline\Tests\Recordings\openmu-two-players.mucap
+   ```
+
+7. Mude os números que os testes conferem. Tire cada um da gravação e do log da sessão, e confira que ele faz sentido. Na linha do andar, fixe os pedidos, e não as células andadas, que mudam com o ritmo dos quadros:
+
+   - `Games/MuOnline/Tests/ReplayServerTest.cpp`: as contagens, os pedidos, os objetos na visão no fim, o id e a posição da `test1Dk` e as células de cada caminhada. Entre os dois pontos, o caminho é sempre o mesmo: só o primeiro muda, da célula de entrada até (140, 124);
+   - `Games/MuOnline/Tests/AroundPanelTest.cpp`: o personagem e a lista de quem está em volta, quando a `test1Dk` aparece e no fim;
+   - `Games/MuOnline/App/CMakeLists.txt`: as mesmas contagens e linhas, nos testes do `MuClient`;
+   - o [README da gravação](../../Games/MuOnline/Tests/Recordings/README.md), que diz o que ela tem.
+
+8. Rode os testes que a leem. O primeiro confere também que nem a conta nem a senha estão no arquivo: todo texto com `test0` ou `test1` dentro dele é o nome do personagem.
+
+   ```powershell
+   py scripts/dev.py one muonline_tests --case "reference recording"
+   py scripts/dev.py one MuClient
+   ```
 
 ### O importador (`muimport`)
 
@@ -222,11 +318,11 @@ Rodado à mão, o `muimport` mostra a janela de falha do Windows num assert. Par
 
 ### O teste do cache real
 
-O teste `muonline_real_cache_tests` (etiqueta `real-cache`) confere o cache feito pelo `muimport` contra os números que a central mediu nos arquivos do jogo: as 90 peças das 18 formas do `characters.json`, com os vértices e os triângulos de cada malha e os ossos delas contra o `player/player`, o corpo do Skeleton e as chaves das ações do `player/player` e dos 17 modelos de monstro (CA-14 da [fatia 6](../../specs/0006-classes-e-monstros/spec.md)). Ele lê só o cache, pelo VFS, como o visualizador. Só roda quando a variável `NEXUM_REAL_CACHE` diz a pasta do cache, com o caminho completo. Sem ela, como no `verify` e na CI, o CTest o marca como pulado, e pulado nunca conta como aprovado. Uma pasta que não é um cache do `muimport` (sem o `cache.nxindex`) faz o teste falhar, com o motivo. Com o build de desenvolvimento compilado e o cache em `cache\mu`, ele leva poucos segundos:
+O teste `muonline_real_cache_tests` (etiqueta `real-cache`) confere o cache feito pelo `muimport` contra os números que a central mediu nos arquivos do jogo: as 90 peças das 18 formas do `characters.json`, com os vértices e os triângulos de cada malha e os ossos delas contra o `player/player`, o corpo do Skeleton e as chaves das ações do `player/player` e dos 17 modelos de monstro (CA-14 da [fatia 6](../../specs/0006-classes-e-monstros/spec.md)); e, na grade de atributos de Lorencia, a caminhada de 39 células que a central mediu (CA-08 da [fatia 9](../../specs/0009-andar/spec.md)). Ele lê só o cache, pelo VFS, como o visualizador. Só roda quando a variável `NEXUM_REAL_CACHE` diz a pasta do cache, com o caminho completo. Sem ela, como no `verify` e na CI, o CTest o marca como pulado, e pulado nunca conta como aprovado. Uma pasta que não é um cache do `muimport` (sem o `cache.nxindex`) faz o teste falhar, com o motivo. Com o cache em `cache\mu`, ele leva poucos segundos depois de compilado:
 
 ```powershell
 $env:NEXUM_REAL_CACHE = (Resolve-Path cache\mu).Path
-ctest --preset windows-dev -L real-cache --output-on-failure
+py scripts/dev.py one --label real-cache
 ```
 
 O caminho do cache fica só no terminal, nunca num arquivo do projeto.
@@ -235,11 +331,11 @@ O caminho do cache fica só no terminal, nunca num arquivo do projeto.
 
 O teste `muimport_real_data_tests` (etiqueta `real-data`) confere uma instalação do jogo contra os números que a central mediu: as 48 alturas, com os 6 avisos esperados; as 97 tabelas com perfil (96 `.bmd` e o `World74/CWScript74.cws`), com os tamanhos, as quantidades, os checksums e os SHA-256; os 61 arquivos sem perfil; os 958 áudios, com o hash das pastas `Sound` e `Music` (CA-11 da [fatia 7](../../specs/0007-fim-do-m1/spec.md)); e as 59 grades de atributos dos mapas, com os bytes por célula, os avisos de cada arquivo, as 5 células de controle, a marca de personagem e o maior valor (CA-19 da [fatia 8](../../specs/0008-mapa-em-2d/spec.md)). Os modelos e as texturas ficam de fora, porque a conversão deles leva minutos. O teste só lê a pasta e não abre nenhum arquivo de texto dela.
 
-Só roda quando a variável `NEXUM_REAL_DATA` diz a pasta `Data` da instalação, com o caminho completo. Sem ela, como no `verify` e na CI, o CTest o marca como pulado, e pulado nunca conta como aprovado. Uma pasta que não existe faz o teste falhar com o motivo, e uma cópia do jogo diferente da que a central mediu também falha. Com o build de desenvolvimento compilado, ele leva pouco mais de 1 minuto:
+Só roda quando a variável `NEXUM_REAL_DATA` diz a pasta `Data` da instalação, com o caminho completo. Sem ela, como no `verify` e na CI, o CTest o marca como pulado, e pulado nunca conta como aprovado. Uma pasta que não existe faz o teste falhar com o motivo, e uma cópia do jogo diferente da que a central mediu também falha. Depois de compilado, ele leva pouco mais de 1 minuto:
 
 ```powershell
 $env:NEXUM_REAL_DATA = "CAMINHO_DA_PASTA"
-ctest --preset windows-dev -L real-data --output-on-failure
+py scripts/dev.py one --label real-data
 ```
 
 O caminho da pasta fica só no terminal, nunca num arquivo do projeto, e nenhuma mensagem do teste o mostra.
@@ -257,7 +353,7 @@ Os programas ficam em `build/linux-fuzz/fuzz/`, e o `targets.txt` dessa pasta di
 
 ### A hora de fuzzing
 
-O fluxo `fuzz-hour` (`.github/workflows/fuzz-hour.yml`) roda por 1 hora, no GitHub, cada alvo que o arquivo `tests/fuzz/one-hour.txt` pede. Os 13 alvos do M1 tiveram a hora deles na fatia 7, e os dois novos da fatia 8, o `muimport_att` e o `nexum_assets_cell_field`, na própria fatia. A dos outros oito vem antes de o M2 fechar ([TD-0026](../TECH_DEBT.md)), e ainda não há uma rodada toda noite ([TD-0072](../TECH_DEBT.md)).
+O fluxo `fuzz-hour` (`.github/workflows/fuzz-hour.yml`) roda por 1 hora, no GitHub, cada alvo que o arquivo `tests/fuzz/one-hour.txt` pede. Todos os alvos de hoje já tiveram a hora deles: os 13 do M1, na fatia 7; os dois novos da fatia 8, o `muimport_att` e o `nexum_assets_cell_field`, na própria fatia; e os oito que faltavam, os da rede, o da gravação, o da versão e o do PNG, na fatia 9. Ainda não há uma rodada toda noite ([TD-0072](../TECH_DEBT.md)).
 
 1. **Pedir.** No `tests/fuzz/one-hour.txt`, deixe só os alvos que vão rodar, um por linha, com o nome do `nexum_add_fuzz_target(`, e diga o motivo no comentário. O envio dessa mudança para uma branch `fatia/**` começa a rodada. Um envio que não muda o arquivo não começa outra nem cancela a que está rodando. Um nome desconhecido ou repetido, ou um pedido vazio, falha antes de compilar. Depois que o fluxo chegar à `main`, ele também pode ser pedido à mão, na aba "Actions".
 2. **Conferir.** Cada alvo tem um job, `fuzz-hour (<alvo>)`, e todos rodam ao mesmo tempo: a rodada dos 13 levou 1 h 3 min. A prova são todos os jobs verdes, e um job cancelado não conta. No fim do registro de cada um, a linha "Done N runs in N second(s)" diz quanto tempo ele rodou.
@@ -282,10 +378,11 @@ gh run rerun NUMERO_DA_RODADA --failed
 No Windows, um assert da biblioteca do C++, um `abort` ou uma queda abrem uma janela que deixa o programa parado até alguém clicar. Nos testes, isso nunca acontece:
 
 - **Os programas de teste** escrevem essas falhas como texto e terminam na hora, sempre, pelo doctest e pela função comum `ReportFailuresAsText` (`tests/support/Public/Nexum/TestSupport/FailuresAsText.hpp`), chamada no começo dos dois `main` de `tests/support`: o dos testes comuns (`DoctestMain.cpp`) e o que roda as sementes do fuzzing (`FuzzSeedMain.cpp`). Este último também escreve o nome de cada semente antes de rodá-la, então a falha diz qual semente foi. O teste `nexum_failing_seed_ends_its_test_at_once` roda uma semente que falha de propósito e confere que o teste termina com erro em até 30 segundos, com a falha escrita ([P-0021](../PROPOSALS.md)).
-- **O `MuClient`, o `visualproof` e o `muimport`** fazem o mesmo quando a variável de ambiente `NEXUM_FAILURES_AS_TEXT` está ligada (`Nexum/Platform/FailureReports.hpp`). Os presets de teste a ligam. Rodando um deles à mão, a janela continua aparecendo, porque ela ajuda a investigar.
-- **Tempo limite:** os presets de teste dão a cada teste no máximo 300 segundos. Um teste que travar por outro motivo é encerrado e aparece como falha, em vez de parar a verificação e a CI.
+- **O `MuClient`, o `visualproof` e o `muimport`** fazem o mesmo quando a variável de ambiente `NEXUM_FAILURES_AS_TEXT` está ligada (`Nexum/Platform/FailureReports.hpp`). Os presets de teste a ligam, e o `one` do `scripts/dev.py` também. Rodando um deles à mão, a janela continua aparecendo, porque ela ajuda a investigar.
+- **Tempo limite:** os presets de teste dão a cada teste no máximo 300 segundos, e o `windows-asan`, no máximo 600, porque o `muonline_tests` com os sanitizers passava de 300 num computador mais lento que a CI ([P-0077](../PROPOSALS.md)). Um teste que travar por outro motivo é encerrado e aparece como falha, em vez de parar a verificação e a CI.
+- **O caso em que o programa parou:** o `main` dos testes comuns escreve `running the case <nome> (<arquivo>)` antes de cada caso começar e entrega a saída na hora. Num teste encerrado pelo tempo limite, ou que caiu sem explicação, a última linha dessas diz qual caso foi ([P-0068](../PROPOSALS.md)). Os testes `nexum_test_main_names_the_case_that_stopped` e `nexum_test_main_names_the_case_that_crashed` param um programa no meio de um caso, derrubam outro e conferem o nome na saída.
 
-Os dois valores ficam no `CMakePresets.json`, que é uma trava.
+A variável e o tempo limite ficam no `CMakePresets.json`, que é uma trava.
 
 ## O que roda automaticamente
 
@@ -303,7 +400,7 @@ O `scripts/checks` confere o que o compilador não confere:
 
 | Checagem | O que recusa |
 |---|---|
-| `docs` | links quebrados, arquivos citados pelo caminho nas páginas dos módulos e no código de referência da CONVENTIONS que não existem, specs incompletas, critério de aceitação sem prova (a etiqueta do critério é procurada nos testes em C++, em Python e em CMake), a etiqueta de um critério num teste que o quadro "Testes" do plano não lista como prova dele, nas fatias concluídas a partir da 7 ([P-0050](../PROPOSALS.md)), seções "Prova visual", "Fontes da central usadas", "Suficiência das descrições", "Sala limpa" e "Travas alteradas e testes removidos" ausentes (esta última pode estar dividida em duas nos relatórios antigos), plano aprovado com perguntas abertas para a central, alvo de fuzzing citado na tabela "Dados de fora (INV-12)" do plano de uma fatia concluída que não está em nenhum `nexum_add_fuzz_target(` de um `CMakeLists.txt`, ADRs fora de sequência, item provisório sem destino ou com um destino que já passou (uma fatia com a spec concluída, ou um marco já fechado: hoje, o M0 e o M1) |
+| `docs` | links quebrados, arquivos citados pelo caminho nas páginas dos módulos e no código de referência da CONVENTIONS que não existem, specs incompletas, critério de aceitação sem prova (a etiqueta do critério é procurada nos testes em C++, em Python e em CMake), a etiqueta de um critério num teste que o quadro "Testes" do plano não lista como prova dele, nas fatias concluídas a partir da 7 ([P-0050](../PROPOSALS.md)), seções "Prova visual", "Fontes da central usadas", "Suficiência das descrições", "Sala limpa" e "Travas alteradas e testes removidos" ausentes (esta última pode estar dividida em duas nos relatórios antigos), plano aprovado com perguntas abertas para a central, alvo de fuzzing citado na tabela "Dados de fora (INV-12)" do plano de uma fatia concluída que não está em nenhum `nexum_add_fuzz_target(` de um `CMakeLists.txt`, ADRs fora de sequência, item provisório sem destino ou com um destino que já passou (uma fatia com a spec concluída, ou um marco já fechado: hoje, o M0, o M1 e o M2) |
 | `structure` | arquivos obrigatórios faltando, módulos e ferramentas fora do padrão, uma ferramenta que o `CMakeLists.txt` principal junta fora do bloco `if(NEXUM_AUTHORING)`, nomes de arquivo errados, biblioteca do `vcpkg.json` (das principais ou das opções) sem licença registrada no THIRD_PARTY, ou registrada sem estar nele, arquivos originais do jogo no repositório |
 | `architecture` | dependência proibida entre camadas e ferramentas, e bibliotecas externas ou o sistema operacional fora do módulo dono. Também, dentro do Kit e de cada jogo, o que foge do `areas.txt` do módulo: um `#include` de uma área para outra que a linha dela não declara, uma área que existe na pasta e não está no arquivo, uma área declarada que não existe, uma lista com volta, uma linha que não dá para ler, um arquivo da raiz do módulo que usa uma área, e um módulo com mais de uma área sem o arquivo. A mensagem diz o arquivo, a linha e as áreas. Os testes, o programa do jogo e as ferramentas podem usar todas. **O limite:** a checagem não vê um nome que chega por meio de outro cabeçalho, nem uma ligação declarada que ninguém usa mais ([ADR 0053](../adr/0053-areas-declaradas-e-vigiadas.md)) |
 | `cpp-rules` | `new` e `delete` soltos (o `#include <new>` é aceito), funções perigosas de C, `rand`, relógios do sistema fora de `Engine/Time/Private` e das ferramentas (`Tools/` e `Games/<Jogo>/Tools/`), `reinterpret_cast` fora de `Engine/Platform/Private`, `throw` no runtime. A troca do `operator new` global só é aceita no contador de `tests/architecture/frame_allocations/`. Em todo o código, inclusive nos testes e em `Tools/`, um `NOLINT`, `NOLINTNEXTLINE` ou `NOLINTBEGIN` que não diga entre parênteses cada regra que desliga, sem `*`, ou que não tenha um comentário com o motivo na linha de cima. Fora dos testes, a função com o mesmo nome e o mesmo corpo em três ou mais arquivos de um módulo (a pasta com `CMakeLists.txt` mais próxima que declara uma biblioteca ou um programa), sem contar os espaços e os comentários; a mensagem diz a função e os arquivos. Não conta a função que só mostra um dado da própria classe, como `return m_ticks;` ([P-0057](../PROPOSALS.md)) |

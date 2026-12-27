@@ -6,6 +6,7 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -300,8 +301,10 @@ TEST_CASE(
 }
 
 // The reference recording (Recordings/openmu-two-players.mucap): about 20 s in the world of the local OpenMU
-// 0.10.1 with test0Dk, while test1Dk appears in view and leaves it. The names, the ids and the cells are
-// those that the server sent, as the log of the replay has them.
+// 0.10.1 with test0Dk, who walks between two points, while test1Dk appears in view and leaves it. The names,
+// the ids and the cells of the others are those that the server sent, as the log of the replay has them. The
+// character is in the cell of the step that they give, worked out from the time of their last order and the
+// length of the steps.
 TEST_CASE("[0008-CA-14] the reference recording shows its map, its character and the objects around it, and "
           "the other player only while it is in view") {
     const auto recorded = mu::recording::ReadRecording(NEXUM_REFERENCE_RECORDING);
@@ -310,50 +313,59 @@ TEST_CASE("[0008-CA-14] the reference recording shows its map, its character and
     nexum::debug::Logger log{sink};
     mu::online::ReplayServer server(*recorded, log);
     mu::online::OnlineClient client(server, log, std::nullopt);
-    MapShell tool(TwoMaps(), {.server = &server, .world = &client.View()});
+    MapShell tool(TwoMaps(), {.server = &server, .client = &client});
     CHECK(LinesOfPanel(tool) == Lines{"Sessão: entrando no mundo..."});
 
-    // One group of the recording for each frame, with its tick, until `done`.
-    double now = 0.0;
-    client.Start(Seconds{now});
+    // The ticks of the session, one for each 40 ms, until `done`.
+    int ticks = 0;
+    const auto now = [&ticks] { return Seconds{0.04 * ticks}; };
+    client.Start(now());
     const auto playUntil = [&](const auto& done) {
-        for (int frame = 0; frame < 100 && !done(); ++frame) {
-            now += 1000.0;
-            client.TakeEvents(Seconds{now});
-            client.AdvanceClock(Seconds{now});
-            client.ApplyEvents(Seconds{now});
-            tool.Frame();
+        while (ticks < 600 && !done()) {
+            ++ticks;
+            client.TakeEvents(now());
+            client.AdvanceClock(now());
+            client.Tick(now());
         }
         REQUIRE(done());
     };
-    constexpr world::ObjectId kComes{0x033E};
-    const Lines others{"tipo 255 123, 135 12", "tipo 257 130, 128 5", "tipo 543 141, 143 12",
-                       "tipo 371 130, 126 5", "tipo 547 139, 138 7"};
-    Lines withTheOther = others;
-    withTheOther.insert(withTheOther.begin(), "test1Dk 135, 125 6");
+    constexpr world::ObjectId kComes{0x033B};
 
+    // 0.25 s after the order to go from (140, 124) to (144, 130), in its first step, a straight one to the
+    // right, which takes 0.33 s.
     playUntil([&] { return client.View().Find(kComes) != nullptr; });
     tool.WaitForTheSession();
     CHECK(tool.opening.Asked().numbers == kLorencia);
-    CHECK(CellInTheMiddle(tool) == GridCell{.x = 135, .y = 131});
+    CHECK(CellInTheMiddle(tool) == GridCell{.x = 141, .y = 124});
     Lines shown = LinesOfPanel(tool);
     CHECK(HasLine(shown, "Sessão: no mundo"));
-    CHECK(HasLine(shown, "test0Dk (135, 131)"));
-    CHECK(HasLine(shown, "6 objetos em volta"));
-    CHECK(ListOf(tool) == withTheOther);
-    // At 16 pixels for each cell, 6 cells below the character.
-    const Vec2 middle = map_shell::MiddleOf(tool.view.Area());
-    const Vec2 placeOfTheOther{middle.x, middle.y + 96.0F};
+    CHECK(HasLine(shown, "Seu personagem, indo à (144, 130):"));
+    CHECK(HasLine(shown, "test0Dk (141, 124)"));
+    CHECK(HasLine(shown, "5 objetos em volta"));
+    CHECK(ListOf(tool) == Lines{"test1Dk 137, 134 10", "tipo 257 130, 128 11", "tipo 543 141, 143 19",
+                                "tipo 371 130, 126 11", "tipo 547 139, 138 14"});
+    // At 16 pixels for each cell, 10 cells above the character.
+    const Vec2 middleOfTheOther{137.5F, 134.5F};
+    const Vec2 placeOfTheOther = tool.view.PlaceOf(middleOfTheOther);
+    CHECK(std::abs(placeOfTheOther.y - (map_shell::MiddleOf(tool.view.Area()).y - 160.0F)) <= 1.0F);
     const Rgba8 colorOfTheOther = mu::maptool::kOtherPlayerMarkColor;
     tool.Frame();
     CHECK(map_shell::Close(map_shell::PixelAt(tool.Picture(), placeOfTheOther), colorOfTheOther));
 
+    // 1.2 s after the last order, again to (144, 130): the straight step and the two by the corner after it
+    // take 1.28 s. The end of the session takes the rest of the way, and the character only ends the third
+    // one.
     playUntil([&] { return server.Status().state == ServerState::Ended; });
     shown = LinesOfPanel(tool);
     CHECK(HasLine(shown, "Sessão: terminou"));
+    CHECK(HasLine(shown, "Seu personagem, indo à (143, 126):"));
+    CHECK(HasLine(shown, "test0Dk (143, 126)"));
     CHECK(HasLine(shown, "5 objetos em volta"));
-    CHECK(ListOf(tool) == others);
+    CHECK(ListOf(tool) == Lines{"tipo 257 130, 128 13", "tipo 543 141, 143 17", "tipo 371 130, 126 13",
+                                "tipo 547 139, 138 12", "tipo 568 131, 139 13"});
+    // The map follows the character, so the cell of the other player is in another place of the panel now.
     tool.Frame();
-    CHECK_FALSE(map_shell::Close(map_shell::PixelAt(tool.Picture(), placeOfTheOther), colorOfTheOther));
-    CHECK(client.Status(Seconds{now}) == mu::online::OnlineStatus::ServerEnded);
+    const Vec2 placeWithoutTheOther = tool.view.PlaceOf(middleOfTheOther);
+    CHECK_FALSE(map_shell::Close(map_shell::PixelAt(tool.Picture(), placeWithoutTheOther), colorOfTheOther));
+    CHECK(client.Status(now()) == mu::online::OnlineStatus::ServerEnded);
 }

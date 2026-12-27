@@ -109,7 +109,7 @@ void FoundationScreen::RunTicks(Seconds now, Seconds frameTime) {
     m_reports.RunTicks(frameTime, m_ticks.AdvanceFrame(frameTime), [this, now] {
         // The events of the server come before the systems, so the tick sees the world already corrected.
         if (m_online != nullptr) {
-            m_online->ApplyEvents(now);
+            m_online->Tick(now);
         }
         m_scene.Tick();
     });

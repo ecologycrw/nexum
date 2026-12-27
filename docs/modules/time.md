@@ -32,7 +32,24 @@ Cabeçalhos públicos em `Engine/Time/Public/Nexum/Time/`.
 
 ## Como usar
 
-A tela da fundação (`Games/MuOnline/Private/Foundation/FoundationScreen.cpp`) segue a ordem do quadro do III.4 da spec: relógios de parede, ticks e desenho com o α. Com a janela fora da tela, o `MuClient` (`Games/MuOnline/App/Private/FoundationApp.cpp`) espera o `UntilNextTick` no fim de cada quadro, e as ferramentas de autoria fazem o mesmo com o relógio delas. As três escrevem o relatório dos ticks no log a cada 5 segundos, com o `TickReports` (`Mu/Foundation/TickReports.hpp`), que roda os ticks do quadro e mede cada um. O "outro jogo" dos testes de arquitetura (`tests/architecture/OtherGame/`) usa o mesmo relógio, sem nada do MU.
+A tela da fundação (`Games/MuOnline/Private/Foundation/FoundationScreen.cpp`) segue a ordem do quadro do III.4 da spec: relógios de parede, ticks e desenho com o α. Com a janela fora da tela, o `MuClient` (`Games/MuOnline/App/Private/FoundationApp.cpp`) espera o `UntilNextTick` no fim de cada quadro, e as ferramentas de autoria fazem o mesmo com o relógio delas. As três escrevem o relatório dos ticks no log a cada 5 segundos, com o `TickReports` (`Mu/Foundation/TickReports.hpp`), que roda os ticks do quadro e mede cada um. No fim, cada uma escreve também [o resumo de todos os quadros](#o-resumo-no-fim). O "outro jogo" dos testes de arquitetura (`tests/architecture/OtherGame/`) usa o mesmo relógio, sem nada do MU.
+
+### O resumo no fim
+
+Quando a janela fecha, o log ganha uma linha com todos os quadros, do primeiro ao último ([P-0071](../PROPOSALS.md)), para ninguém juntar os relatórios à mão:
+
+```text
+time: the whole run: 615 frames, mean frame 16.6 ms, worst 1% of the reports from 17.0 to 19.4 ms, longest frame 32.0 ms, 0.00 ticks dropped
+```
+
+- **O último pedaço conta em tudo.** Ele não chegou a 5 segundos e por isso não tem linha própria, mas entra na soma como mais um relatório.
+- **A média** é a de todos os quadros (o tempo somado dividido pelos quadros), e não a média das médias.
+- **O pior 1%** é a menor e a maior marca entre os relatórios, e não o pior 1% da sessão, que pediria o tempo de cada quadro guardado. Um último pedaço de poucos quadros pode dar uma das duas marcas.
+- **O maior quadro** é o da sessão inteira, também o do começo, quando a janela ainda está abrindo.
+- **Uma sessão com menos de 5 segundos** só tem o último pedaço, e as duas marcas do pior 1% são iguais. **Sem nenhum quadro,** a linha é "the whole run: no frames", sem tempos.
+- **Uma vez só, em qualquer jeito de terminar:** quem pede a linha é o destrutor de cada janela (`FoundationApp`, `ViewerApp` e `MapApp`), que a plataforma chama uma vez, depois do último quadro. Por isso ela vem depois do resumo da sessão com o servidor e, na [ferramenta do mapa](mu-maptool.md), conta também os quadros desenhados depois que a sessão acabou. Um programa que o sistema derruba não a escreve. As capturas não têm janela e também não a escrevem.
+
+A soma (`Mu/Foundation/RunTotals.hpp`) e o texto não pedem memória.
 
 ## Fontes da central
 
@@ -43,12 +60,14 @@ A tela da fundação (`Games/MuOnline/Private/Foundation/FoundationScreen.cpp`) 
 ## Invariantes relevantes
 
 - **INV-05:** tick fixo de 40 ms e relógios monotônicos. O teste de 10 minutos simulados prova o ritmo exato.
-- **INV-13:** o diagnóstico e o relatório não pedem memória.
+- **INV-13:** o diagnóstico, o relatório e o resumo no fim não pedem memória.
 - **INV-01:** o laço só move a apresentação; o servidor continua mandando.
 
 ## Testes
 
 Em `Engine/Time/Tests/` (`nexum_time_tests`): `TickClockTest.cpp` (o teste de tempo da spec e os exemplos do plano), `TimersTest.cpp`, `TickDiagnosticsTest.cpp` e `MonotonicClockTest.cpp`.
+
+Os do relatório e do resumo, com a etiqueta `[0009-CA-05]`, em `Games/MuOnline/Tests/`: `TickReportsTest.cpp` (a soma, com tempos escolhidos), `TickReportTextTest.cpp` (o texto), `WindowRunSummaryTest.cpp` e `MapSessionTest.cpp` (a linha uma vez só nas três janelas, em cada jeito de terminar) e `FrameAllocationTest.cpp` (a memória). Os testes `muclient_*` com a mesma etiqueta, em `Games/MuOnline/App/CMakeLists.txt`, leem a linha no log do programa inteiro.
 
 ## Itens provisórios
 

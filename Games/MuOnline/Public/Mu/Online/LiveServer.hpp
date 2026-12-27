@@ -2,9 +2,10 @@
 
 // The OpenMU 106.3 live, behind the contract of the server (ADR 0035): the transport, the session
 // (Mu/Session) and the translation of the messages of the world into neutral events (Mu/Translate), as slice
-// 1 made them. The account and the password come in the options and stay inside the session. With a
+// 1 made them; and the commands of the player, written as packets (Mu/Translate/WalkMessage.hpp) and sent by
+// the session. The account and the password come in the options and stay inside the session. With a
 // recorder (Mu/Recording/Recorder.hpp), the server tells it of the entry in the world, of each message of the
-// world before the translation, of each change of epoch and of each tick.
+// world before the translation, of each change of epoch, of each command that left and of each tick.
 
 #include <cstddef>
 #include <optional>
@@ -17,6 +18,7 @@
 #include "Mu/Session/Session.hpp"
 #include "Mu/Translate/Translator.hpp"
 #include "Mu/World/EventQueue.hpp"
+#include "Mu/World/WalkCommand.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Time/Seconds.hpp"
@@ -39,8 +41,17 @@ public:
     // The deadlines of the session and the ping.
     void AdvanceClock(nexum::time::Seconds now) override;
 
+    [[nodiscard]] bool TakesOrders() const noexcept override { return true; }
+
+    // The player gives the commands of a live session.
+    [[nodiscard]] std::optional<world::WalkCommand> TakeCommand() override { return std::nullopt; }
+
+    // Sends the request to walk on the single outgoing queue of the session (INV-09), and tells the recorder
+    // of the command, never of its bytes, when it left.
+    [[nodiscard]] bool Walk(const world::WalkCommand& command, nexum::time::Seconds now) override;
+
     // Gives the recorder the mark of the tick, with its checkpoint when it is due.
-    void EventsApplied(const world::WorldView& view, std::size_t count, nexum::time::Seconds now) override;
+    void TickEnded(const world::WorldView& view, const TickCounts& counts, nexum::time::Seconds now) override;
 
     [[nodiscard]] session::SessionEpoch CurrentEpoch() const noexcept override { return m_session.Epoch(); }
 

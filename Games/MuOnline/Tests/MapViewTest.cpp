@@ -312,3 +312,16 @@ TEST_CASE("[0008-CA-14] the place of a map without a grid has every cell that th
     CHECK_FALSE(view.HasMap());
     CHECK_FALSE(view.HasCell(GridCell{.x = 0, .y = 0}));
 }
+
+TEST_CASE("[0009-CA-15] a point between two cells goes to the middle of the area, and one past the cells at "
+          "the edge of the map gives the middle of the nearest of them") {
+    MapView view = ViewOf(256, 256);
+    view.SetPixelsPerCell(16.0F);
+    // The middle of the area is the place (400, 300).
+    view.CenterOn(Vec2{100.25F, 60.75F});
+    CheckNear(view.PlaceOf({100.25F, 60.75F}), {400.0F, 300.0F});
+    view.CenterOn(Vec2{-3.0F, 300.0F});
+    CheckNear(view.PlaceOf({0.5F, 255.5F}), {400.0F, 300.0F});
+    view.CenterOn(Vec2{256.0F, 0.0F});
+    CheckNear(view.PlaceOf({255.5F, 0.5F}), {400.0F, 300.0F});
+}

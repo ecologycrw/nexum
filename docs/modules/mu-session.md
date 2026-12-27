@@ -22,6 +22,7 @@ Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Session/`.
   - O `AdvanceClock(agora)`, chamado a cada quadro, cuida dos prazos e do ping.
   - O `FinishLoading()` diz que o mapa está pronto e leva a sessão de "Carregando" a "No mundo".
   - O `TakeWorldMessages` entrega as mensagens do mundo que esperam, na ordem, primeiro os dados do personagem.
+  - O `SendWorldMessage` envia uma mensagem do jogo, como o pedido de andar, pela mesma fila única de saída. Fora do mundo, ele não envia nada e diz que não.
   - O `Epoch()` é a época atual, que o `LiveServer` dá como a época do servidor.
   - Cada resposta esperada tem um prazo de 10 segundos, e um prazo vencido diz o que faltou. Uma recusa de login diz o significado do código (por exemplo, "invalid password") e encerra.
 - **`SessionLink`** (`Session.hpp`): o que a sessão pede ao app: `Open` (abrir uma conexão com um endereço e uma cifra), `Send` e `Close`. A cada `Open`, a época aumenta.

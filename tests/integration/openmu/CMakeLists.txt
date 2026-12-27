@@ -1,11 +1,12 @@
 # CA-14 of specs/0001-rede-ate-o-mundo/spec.md: MuClient against a real OpenMU without modifications, the test
 # server of compose.yaml. The tests run only when NEXUM_OPENMU_ADDRESS names its Connect Server; without it, as in
 # the CI, CTest reports them as skipped (TD-0034). With the server up, the label "openmu" runs only them, in about
-# 4 minutes, one at a time:
+# 6 minutes, one at a time; the walk also needs the cache of the developer, in NEXUM_REAL_CACHE:
 #
 #   docker compose -f tests/integration/openmu/compose.yaml up -d
 #   $env:NEXUM_OPENMU_ADDRESS = "127.0.0.1:44406"
-#   ctest --preset windows-dev -L openmu
+#   $env:NEXUM_REAL_CACHE = (Resolve-Path cache\mu).Path
+#   py scripts/dev.py one --label openmu
 #
 # The accounts are the public test accounts of the -demo mode: the password of each one is its name. MuClient reads
 # the password from a file of test values, as through a pipe, like the other MuClient tests.
@@ -109,5 +110,32 @@ if(NEXUM_AUTHORING)
     set_tests_properties(openmu_muclient_records_and_replays PROPERTIES
         LABELS openmu
         SKIP_REGULAR_EXPRESSION "skipped: NEXUM_OPENMU_ADDRESS"
+        RESOURCE_LOCK openmu)
+endif()
+
+# CA-19 of specs/0009-andar/spec.md: the character of test0 walks in the safe zone and out of it, in about 1 minute,
+# with no correction and nothing against it in the log of the server, also after the program closed in the middle of a
+# path (WalkOnTheServer.cmake has the checks). Before it, openmu_wrong_walk asks for a walk that is wrong on purpose, so
+# that server_log.py shows that it sees the warning. The program is of the tests alone: MuClient never asks for that.
+# The server has to be the one of compose.yaml, because docker gives its log. Only the development build has --walk.
+if(NEXUM_AUTHORING)
+    nexum_add_program(openmu_wrong_walk
+        SOURCES WrongWalk.cpp
+        DEPS MuOnline Nexum::Assets Nexum::Platform)
+    set(openmu_walk_folder "${openmu_test_dir}/walk")
+    file(MAKE_DIRECTORY "${openmu_walk_folder}/user")
+    add_test(NAME openmu_muclient_walks
+        COMMAND ${CMAKE_TEST_LAUNCHER} "${CMAKE_COMMAND}"
+            "-DCLIENT_RUN_CHECK=${PROJECT_SOURCE_DIR}/Games/MuOnline/App/CheckClientRun.cmake"
+            -DPROGRAM=$<TARGET_FILE:MuClient>
+            -DWRONG_WALK=$<TARGET_FILE:openmu_wrong_walk>
+            "-DPYTHON=${Python3_EXECUTABLE}"
+            "-DSERVER_LOG=${CMAKE_CURRENT_SOURCE_DIR}/server_log.py"
+            "-DINPUT=${openmu_test_dir}/test0-password.txt"
+            "-DFOLDER=${openmu_walk_folder}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/WalkOnTheServer.cmake")
+    set_tests_properties(openmu_muclient_walks PROPERTIES
+        LABELS openmu
+        SKIP_REGULAR_EXPRESSION "skipped: NEXUM_OPENMU_ADDRESS;skipped: NEXUM_REAL_CACHE"
         RESOURCE_LOCK openmu)
 endif()
