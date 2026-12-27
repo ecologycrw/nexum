@@ -4,19 +4,11 @@
 # with "#" is a comment. Pushing a change of this file to a fatia/** branch starts a run with the targets listed in it,
 # so to ask again for only some of them, leave only those here and say why below.
 #
-# Why this request: CA-21 of slice 9 asks for the hour of the eight targets that never had one (TD-0026), before M2
-# closes: the six of the network and of the recording, the version text and the PNG reader. It comes after the last
-# change of what they run, 19539e1: muonline_recording also replays each valid recording, with the walk of the
-# character, and that walk changed there.
+# Why this request: the review of slice 9 changed when the first request of a new order leaves (HeroWalk::NextRequest),
+# which the online client asks at every tick. muonline_recording replays each valid recording with that client, so its
+# hour on 3e89959 (CA-21) is not of the code of today.
 #
-# The other fifteen targets stay out: they had their hour in slices 7 and 8, without a failure in the last one of each,
-# and their readers did not change since then.
+# The other seven targets of CA-21 stay out: they had their hour on 3e89959, without a failure, and neither their
+# readers nor what they run after the reading changed since then. The other fifteen had theirs in slices 7 and 8.
 
-muonline_frame_reader
-muonline_cipher
-muonline_extended_item
-muonline_extended_appearance
-muonline_dialect_packets
 muonline_recording
-nexum_core_parse_version
-nexum_platform_load_png
