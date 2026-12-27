@@ -261,6 +261,14 @@ No Windows, com um terminal do PowerShell aberto na pasta do Nexum, na branch `f
 
 Você não precisa enviar nenhum arquivo do jogo nem captura de tela dos mapas reais. Basta contar o que viu, principalmente se algo saiu diferente. O PR fica em rascunho até a `/retrospectiva`, e o merge só vem depois dela.
 
+**O resultado (2026-12-27):** você fez o passo a passo sobre o `3015222` e escreveu: "Pronto, já fiz todos os testes que você pediu no report. Todos funcionaram corretamente." O que os seus terminais mostram:
+
+- **a `test0Dk`, com 31 minutos no mundo:** 259 células e 60 pedidos, todos confirmados, nenhuma correção;
+- **a `test1Dk`, numa segunda janela do Nexum:** 124 células e 34 pedidos, todos confirmados, nenhuma correção;
+- **o replay da sessão inteira:** `every tick and checkpoint matched`, com 648 mensagens, 60 comandos, 503 ticks e 91 pontos de controle;
+- **os pulos da marca do outro jogador, com o cliente do MuMain:** foi o que você achou de diferente, e ficou para o M4, pela sua escolha. Medidos na sua gravação, eles têm em geral 1 célula, e no máximo 1,6 ([TD-0085](../../docs/TECH_DEBT.md));
+- **a CI do `3015222`:** 8 checks verdes. Os 2 do macOS foram cancelados na fila, sem rodar nenhum passo, porque o GitHub não tinha máquina.
+
 ### O ensaio do seu teste
 
 Rodei em 2026-12-27, com o servidor recém-ligado e a arrumação das janelas numa pasta separada (`--user-folder`), para não mexer na sua. A senha entrou por um `|`, e não digitada.

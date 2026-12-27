@@ -65,7 +65,7 @@ Depois das tarefas, cada etapa do ciclo marca a sua linha quando termina, com a 
 
 - [x] Revisão (`/revisar`): 2026-12-27, commit `c244996`
 - [x] Fechamento (`/fechar`): 2026-12-27
-- [ ] Teste do dono
+- [x] Teste do dono: 2026-12-27, pelo passo a passo do report ("Pronto, já fiz todos os testes que você pediu no report. Todos funcionaram corretamente.")
 - [ ] Retrospectiva (`/retrospectiva`)
 
 ## Decisões do dono
@@ -111,7 +111,7 @@ Os desvios do plano e as travas alteradas não ficam aqui. Um desvio entra no qu
   - **o ROADMAP** já diz que o M2 está fechado e que faltam a revisão, o teste do dono e o merge. A fatia continua em "Agora": a retrospectiva a passa para "Concluídas", com o link do report;
   - **a checagem `docs`** ainda aceita o M2 como destino, e a frase "hoje, o M0 e o M1" do [TECH_DEBT](../../docs/TECH_DEBT.md) e do guia do dev muda junto com ela, na retrospectiva (decisão 9). Nenhum item tem mais o M2 como destino. Com ela, o resumo de segurança do PR passa a listar mais travas que as 19 de hoje, e o passo 5 do teste do dono já avisa disso;
   - **os erros da fatia,** para a escada, estão em ["Erros e lições"](report.md#erros-e-lições) do report, e as propostas abertas, da P-0073 à P-0078 e a P-0080, em ["Propostas geradas"](report.md#propostas-geradas).
-  - **o teste do dono ainda está em andamento.** O que ele já contou: os pulos da marca dos outros, com o cliente do MuMain, que ficaram para o M4 (TD-0085). Se ele fechar a ferramenta do mapa com `Esc`, a `build\andar.mucap` tem essa sessão inteira, e dá para medir o tamanho de cada pulo com ela, antes de alguém gravar por cima.
+  - **o teste do dono terminou em 2026-12-27,** com tudo certo; o resultado está no [report](report.md#o-que-você-deve-testar). O que ele achou no caminho, os pulos da marca dos outros com o cliente do MuMain, já tem destino (TD-0085, M4), com a medida feita na gravação dele. Falta a pergunta à central que está no fim do report.
 - **O ensaio do teste do dono (fechamento):** dá para clicar na janela do `MuClient` sem usar o mouse do dono, com as mensagens do Windows mandadas direto para ela (`PostMessage`: o movimento, o botão que desce e o que sobe, na mesma hora, sem pausa entre eles) e fotografá-la com o `PrintWindow`. Com uma pausa no meio, o programa lê a posição do ponteiro de verdade, e o clique se perde. O `--user-folder` deixa a arrumação das janelas do dono como está.
 - **O servidor de verdade (T22):** como ligar, rodar os testes e ler o log está no [guia do dev](../../docs/setup/DEV.md#o-servidor-de-teste-do-openmu).
   - **o que ele fez de diferente do servidor em memória:** na entrada, o personagem aparece na visão um pouco depois dos dados dele, e a primeira ordem agora espera isso. Nas rodadas daqui, o problema só apareceu na primeira entrada depois de o servidor ligar: quem testar a entrada liga o servidor de novo antes. Nos testes em memória, um personagem só anda depois de a mensagem dele chegar (`HeroEnteredAt`, ou o `Player` com o id do personagem);
