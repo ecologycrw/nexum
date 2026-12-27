@@ -1,7 +1,7 @@
 ---
-fase: entre-fatias
-spec-atual:
-branch: consolidacao/2026-12-27
+fase: em-andamento
+spec-atual: 0010
+branch: fatia/0010-chao-em-3d
 atualizado-em: 2026-12-27
 ---
 
@@ -9,35 +9,23 @@ atualizado-em: 2026-12-27
 
 ## Agora
 
-**Nenhuma fatia em andamento.** O M0, o M1 e o M2 estão fechados, com as fatias 0 a 9 na `main`. O que cada uma entregou está em [Concluídas](ROADMAP.md#concluídas), no ROADMAP, e no report dela.
+**A fatia 10, o chão de Lorencia em 3D, está aprovada e em andamento** ([spec](../specs/0010-chao-em-3d/spec.md) e [plano](../specs/0010-chao-em-3d/plan.md)), na branch `fatia/0010-chao-em-3d`. É a primeira do M3. Na ferramenta do mapa, o chão aparece com as texturas do jogo, a água, a luz do mapa e a câmera do original, e o mouse acerta a célula, também para mandar andar. Os consertos e as checagens já aceitos vêm antes do chão. A grama ficou para a próxima fatia do M3.
 
-**A última foi a fatia 9, o andar** ([report](../specs/0009-andar/report.md)), na `main` desde 2026-12-27 ([PR #25](https://github.com/ecologycrw/nexum/pull/25), mesclado como `eb847da`), com o teste do dono e a retrospectiva feitos antes do merge. Ela fechou o M2. Dois casos conhecidos ficaram para o M4, por escolha do dono: num servidor recém-ligado, cerca de 1 em cada 7 personagens nasce preso, e basta ligar o servidor de novo ([P-0079](PROPOSALS.md)); e a marca de quem anda pelo cliente do MuMain dá pulos na ferramenta do mapa ([TD-0085](TECH_DEBT.md)).
+O M0, o M1 e o M2 estão fechados, com as fatias 0 a 9 e a consolidação de 2026-12-27 na `main`. O que cada fatia entregou está em [Concluídas](ROADMAP.md#concluídas), no ROADMAP, e no report dela. Dois casos conhecidos da fatia 9 ficaram para o M4, por escolha do dono: num servidor recém-ligado, cerca de 1 em cada 7 personagens nasce preso, e basta ligar o servidor de novo ([P-0079](PROPOSALS.md)); e a marca de quem anda pelo cliente do MuMain dá pulos na ferramenta do mapa ([TD-0085](TECH_DEBT.md)).
 
-**A consolidação de 2026-12-27** está na branch `consolidacao/2026-12-27`. Ela pôs os documentos em dia com as fatias 5 a 9, trocou a cópia da spec de referência pela versão nova da central ([P-0073](PROPOSALS.md)) e trouxe o [ADR 0057](adr/0057-render-forward-e-luz-das-encostas.md), a luz das encostas no modo Classic.
+**Os arquivos reais:** o dono liberou uma pasta no computador dele, e o caminho fica fora do repositório. Só o `muimport` e os testes dele a leem, e só estes arquivos: os `.bmd`, os `.OZJ` e os `.OZT`; os `TerrainHeight.OZB`, os `.cws` e os `.wav`, `.mp3` e `.ogg`, dos quais só o cabeçalho e o SHA-256 interessam (decisão 2 da [spec da fatia 7](../specs/0007-fim-do-m1/spec.md#decisões-desta-fatia)); entre os `.att`, só os `World{N}/EncTerrain{número}.att` (decisão 2 da [spec da fatia 8](../specs/0008-mapa-em-2d/spec.md#decisões-desta-fatia)); e, entre os `.map`, só os `World{N}/EncTerrain{N}.map`, com o número do arquivo igual ao da pasta (decisão 4 da [spec da fatia 10](../specs/0010-chao-em-3d/spec.md#decisões-desta-fatia)). Os arquivos de texto da pasta (como `.json`, `.rml`, `.rcss`, `.md`, `.txt` e `.ini`) podem ser do MuMain e **não devem ser abertos**. O visualizador lê só o cache convertido (INV-08). Nada dessa pasta, nem as capturas dos modelos reais, entra no repositório (INV-17).
 
-**A próxima é a fatia 10, o chão de Lorencia em 3D,** a primeira do M3: o chão com as texturas, a luz do mapa e a câmera do jogo, com o mouse acertando a célula.
-
-**Os arquivos reais:** o dono liberou uma pasta no computador dele, e o caminho fica fora do repositório. Só o `muimport` e os testes dele a leem, e só estes arquivos: os `.bmd`, os `.OZJ` e os `.OZT`; os `TerrainHeight.OZB`, os `.cws` e os `.wav`, `.mp3` e `.ogg`, dos quais só o cabeçalho e o SHA-256 interessam (decisão 2 da [spec da fatia 7](../specs/0007-fim-do-m1/spec.md#decisões-desta-fatia)); e, entre os `.att`, só os `World{N}/EncTerrain{número}.att` (decisão 2 da [spec da fatia 8](../specs/0008-mapa-em-2d/spec.md#decisões-desta-fatia)). Os arquivos de texto da pasta (como `.json`, `.rml`, `.rcss`, `.md`, `.txt` e `.ini`) podem ser do MuMain e **não devem ser abertos**. O visualizador lê só o cache convertido (INV-08). Nada dessa pasta, nem as capturas dos modelos reais, entra no repositório (INV-17).
-
-**Dois cuidados:** até a [P-0076](PROPOSALS.md) ser feita, rode o `scripts/dev.py` pelo Bash, e não pelo PowerShell ([por quê](setup/DEV.md#quando-o-verify-cai-sem-erro-no-código)). E a conta de máquina é, por enquanto, a `lemuria-ci-dev` ([TD-0009](TECH_DEBT.md)).
+**Dois cuidados:** até a [P-0076](PROPOSALS.md) ser feita, na primeira tarefa da fatia 10, rode o `scripts/dev.py` pelo Bash, e não pelo PowerShell ([por quê](setup/DEV.md#quando-o-verify-cai-sem-erro-no-código)). E a conta de máquina é, por enquanto, a `lemuria-ci-dev` ([TD-0009](TECH_DEBT.md)).
 
 ## Próxima ação
 
-1. O dono lê o resumo de segurança do PR da branch `consolidacao/2026-12-27`, aprova e faz o squash merge, com os 10 checks verdes.
-2. O `/planejar` da fatia 10. Nada mais o segura: a central respondeu às 10 perguntas sobre o chão em 2026-12-27, no commit `3edf651cb`, em `docs/specs/formatos/chao-do-mapa-map.md`, e já descreveu os objetos do mapa, da fatia seguinte, em `objetos-do-mapa-obj.md`. A spec leva ao dono:
-   - **a grama e a água:** elas não estavam na descrição que o dono leu ao escolher a fatia. A spec pergunta se entram ou ficam para depois. A grama sorteia o desenho de cada fileira, então, com ela, vence o [TD-0022](TECH_DEBT.md), o gerador de sorteios;
-   - **a luz das encostas** ([ADR 0057](adr/0057-render-forward-e-luz-das-encostas.md)): as configurações do jogador só chegam no M7, então a opção precisa de um jeito provisório de ser trocada, com um item no TECH_DEBT;
-   - **os arquivos novos a liberar:** os `EncTerrain{N}.map` da pasta de arquivos reais ainda não estão na lista acima;
-   - **as tarefas já aceitas,** de preferência antes do chão: a [P-0076](PROPOSALS.md) primeiro, a [P-0074](PROPOSALS.md), a [P-0075](PROPOSALS.md), a [P-0077](PROPOSALS.md), a [P-0078](PROPOSALS.md), a [P-0082](PROPOSALS.md), a checagem da [P-0083](PROPOSALS.md), a [P-0084](PROPOSALS.md), a [P-0085](PROPOSALS.md) e a parte da fatia 10 na [P-0080](PROPOSALS.md);
-   - **as propostas abertas que esperam por ela:** a [P-0064](PROPOSALS.md) e a [P-0066](PROPOSALS.md), antes do formato novo do cache, com um pedido só da hora de fuzzing; a [P-0038](PROPOSALS.md), com um ADR; e a [P-0008](PROPOSALS.md) com a [P-0009](PROPOSALS.md), sobre a imagem aprovada e as placas de vídeo da CI;
-   - **as travas que essas tarefas mudam,** para um "sim" só: o `scripts/dev.py`, o `scripts/checks/`, o `.claude/hooks/` com o `tests/hooks/`, a `.claude/skills/fechar/` e o `tests/architecture/OtherGame/`;
-   - **os itens provisórios com o destino no M3,** no [TECH_DEBT](TECH_DEBT.md), divididos entre as fatias dele. Os do chão são, entre outros, as texturas sem compressão nem mipmaps (TD-0042), a carga com prioridade e com os grupos de vida (TD-0048 e TD-0049), a luz fixa do visualizador (TD-0050), a ferramenta do mapa e o visualizador numa tela só (TD-0077) e a meta do processador por quadro (TD-0024). O original desenha as texturas do chão sem suavizar: os mipmaps não podem mudar a imagem do Classic.
-3. Em paralelo e sem pressa, o dono leva à central a pergunta sobre a posição de outro jogador, para antes do M4, pronta em ["Para levar à central"](../specs/0009-andar/tasks.md#para-levar-à-central).
-4. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
+1. A lista de tarefas da fatia 10 (`tasks.md`) e depois uma tarefa por vez, na ordem do [plano](../specs/0010-chao-em-3d/plan.md#abordagem): o dono abre uma conversa nova com `/orquestrar`. O andamento fica no `tasks.md`.
+2. Em paralelo e sem pressa, o dono leva duas perguntas à central: a posição de outro jogador, para antes do M4, pronta em ["Para levar à central"](../specs/0009-andar/tasks.md#para-levar-à-central), e a altura do personagem num exemplo da câmera, pronta no [plano da fatia 10](../specs/0010-chao-em-3d/plan.md#para-levar-à-central-sem-segurar-a-fatia).
+3. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
 
 ## Bloqueios
 
-Nenhum.
+Nenhum. A central já descreve tudo o que a fatia 10 reproduz.
 
 ## Histórico
 
@@ -82,3 +70,5 @@ Uma linha curta por acontecimento ([a regra](WORKFLOW.md#o-histórico-do-status)
 | 2026-12-27 | O dono fez o squash merge do PR #25: a fatia 9 está na `main` (`eb847da`), e o M2 está fechado |
 | 2026-12-27 | A central respondeu sobre o chão e os objetos de Lorencia (`3edf651cb`), e o dono decidiu lá ter as duas luzes das encostas no modo Classic |
 | 2026-12-27 | Consolidação da documentação, depois das fatias 5 a 9: o `auditor` trouxe 35 achados, todos conferidos, e o dono aprovou a limpeza e o [ADR 0057](adr/0057-render-forward-e-luz-das-encostas.md). A cópia da spec de referência está igual à da central. O aviso do início da sessão, que saía cortado, mostra primeiro a etapa e os alertas |
+| 2026-12-27 | O dono fez o squash merge do PR #26: a consolidação está na `main` (`9c0d3db`) |
+| 2026-12-27 | Spec da fatia 10 (O chão de Lorencia em 3D, M3) aprovada pelo dono ("Aprovo a spec"), com as 13 decisões recomendadas. A conferência na central passou sem pergunta que segure a fatia. A P-0008, a P-0038, a P-0064 e a P-0066 foram aceitas junto |

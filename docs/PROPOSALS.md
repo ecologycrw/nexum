@@ -14,7 +14,6 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 ```
 
 ## Abertas
-- Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta até o ponto de decisão, como em todas as anteriores.
 
 ### P-0001: separar os jogos em repositórios próprios no ponto de decisão do M7
 - Origem: feedback do dono, depois do merge da preparação
@@ -23,22 +22,6 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa (decidir no ponto de decisão do M7)
 - Status: aberta
 - Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta até o ponto de decisão, como em todas as anteriores.
-
-### P-0008: a prova visual do M3 com as placas de vídeo por software da CI
-- Origem: feedback do dono, depois da revisão da fatia 0 (a pergunta sobre placa de vídeo nas máquinas do GitHub)
-- Tipo: decisão
-- Evidência: o dono perguntou "o Github tem GPU para o meu plano free ? Tanto windows quanto linux ? E o que essa resposta impacta em nosso projeto ?" e, depois da resposta, pediu "Sim, registrar". As máquinas gratuitas do GitHub não têm placa de vídeo: a CI desenha com placas feitas por software, o lavapipe no Linux, o WARP no Windows e a placa virtual do macOS ([TD-0018](TECH_DEBT.md)). Na fatia 0, a imagem aprovada foi tirada no computador do dono (NVIDIA, Vulkan), e a captura da CI bateu com ela, com no máximo 1 nível de diferença, porque o cartão de teste só copia pixels. A partir do M3, com luz, névoa, texturas suavizadas e shaders, uma placa por software e uma placa de verdade podem desenhar pixels um pouco diferentes, e a mesma imagem aprovada pode não servir para as duas. Nem o [VISUAL](VISUAL.md) nem o TD-0016 (a comparação perceptual, M3) dizem onde a imagem aprovada é gerada, nem qual tolerância vale entre uma placa de verdade e uma por software. A decisão cabe no que o M3 manda investigar antes. Opções a comparar:
-  - a imagem aprovada gerada na CI e conferida pelo dono;
-  - uma imagem aprovada por tipo de placa;
-  - a comparação perceptual com uma tolerância por cena, medida nas duas placas.
-
-  As opções de ter uma placa de verdade na CI estão na P-0009.
-- Prioridade sugerida: média (decidir antes do M3)
-- Status: aberta
-- Na T28 da fatia 4 (2026-12-11), a primeira cena com texturas em 3D, o boneco do visualizador, bateu pixel a pixel no Vulkan e no Direct3D 12 da placa do dono e na placa virtual do macOS, mas o llvmpipe do Linux desenhou 5 dos 307.200 pixels com outro texel, onde dois texels se encontram. O dono escolheu aceitar até 30 pixels acima da tolerância só nessa cena ([TD-0056](TECH_DEBT.md)); a decisão de fundo continua aberta até o planejamento do M3.
-- Na T24 da fatia 5 (2026-12-15), a cena da casca das ferramentas, o mesmo boneco com os painéis por cima, também bateu pixel a pixel no Windows e no macOS, e o llvmpipe desenhou 1 pixel com outra cor na borda do brilho da mão. O dono escolheu até 5 pixels nas duas cenas do boneco, com a volta das duas para 30 se uma delas falhar de novo por esse motivo.
-- Nas fatias 6, 8 e 9, as cenas novas passaram nos 3 sistemas da CI, sem falha nova da placa por software: as do boneco, com a tolerância de até 5 pixels, e a da ferramenta do mapa, sem 3D, sem nenhum pixel de folga.
-- Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta para o `/planejar` da fatia 10, a primeira do M3, porque a cena de prova dela já terá luz e texturas em 3D.
 
 ### P-0009: as opções para a CI ter uma placa de vídeo de verdade
 - Origem: feedback do dono, na mesma conversa da P-0008
@@ -52,6 +35,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa (rever no M3 e no M7)
 - Status: aberta
 - Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para rever junto com a P-0008, como em todas as anteriores.
+- Revista na aprovação da spec da fatia 10 (2026-12-27, decisão 10): a CI continua sem placa de verdade, como hoje. Continua aberta, para rever no M7, com a medição do piso de hardware ([TD-0018](TECH_DEBT.md)).
 
 ### P-0028: a queda intermitente do teste do replay sem memória no Windows da CI
 - Origem: checagem (a CI do PR #17, na fatia 3, execução 47188494824, commit `237ccf2`), durante o aviso automático da CI
@@ -103,14 +87,6 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Na fatia 4 (T10, `2c5afbb`): o VFS do `Engine/Assets` nasceu com as montagens por prioridade, e cada montagem é uma fonte com a mesma interface (`VfsSource`). Hoje só existe a fonte de uma pasta; o pacote vira outra fonte, sem mudar quem lê ([Assets](modules/assets.md#o-vfs)). A parte de média prioridade desta proposta está feita, e o resto continua aberto.
 - Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta só com o pacote, com o destino no ponto de decisão depois do M7.
 
-### P-0038: a carga de modelos num alvo próprio, para os formatos não dependerem da placa de vídeo
-- Origem: revisão da fatia 4 (achado M-3 do revisor), em 2026-12-11
-- Tipo: decisão
-- Evidência: o `ModelLoader` da T20 fica no `Engine/Assets`, que por isso liga o `Nexum::Jobs` e o `Nexum::Render` (`Engine/Assets/CMakeLists.txt`). Todo programa que só lê um formato do cache, como os alvos de fuzzing `nexum_assets_*`, passa a levar o Render, o SDL e as threads. E o `Engine/Render` nunca vai poder usar o VFS sem criar um ciclo, o que a recompilação dos shaders com o programa aberto ([TD-0047](TECH_DEBT.md), no M3) pode pedir. A sugestão do revisor: separar a carga num alvo próprio (por exemplo, `nexum_asset_loading`), acima do Render, e deixar o `nexum_assets` só com os formatos e o VFS. É uma mudança de arquitetura (um ADR, com a aprovação do dono), e o plano aprovado da fatia 4 põe a carga no `Engine/Assets`.
-- Prioridade sugerida: média (analisar antes do M3, quando a carga ganhar os grupos de vida e os mapas)
-- Status: aberta
-- Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta para o `/planejar` da fatia 10, a primeira do M3, porque a carga do mapa começa nela.
-
 ### P-0053: o visualizador mais leve antes do M4: o estado que toca numa classe própria e um ajudante para os textos
 - Origem: revisão da fatia 6 (achados 7 e 8 do revisor), em 2026-12-20, levada à retrospectiva da fatia 6
 - Tipo: decisão
@@ -119,19 +95,9 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aberta
 - A parte dos textos "um / vários" foi aceita na aprovação da spec da fatia 8 (2026-12-23, decisão 10) e está feita, na T15 dela: o `Counted` e o `NameOfCount`, em `Games/MuOnline/Public/Mu/CountText.hpp`, no lugar das cópias do `Mu/Viewer`. Continuam abertos o estado que toca numa classe própria e a lista "a, b e c", que tem duas cópias, no máximo antes do M4.
 - Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, com o estado que toca e a lista "a, b e c", para o `/planejar` da próxima fatia que mexer no visualizador, e no máximo antes do M4.
+- No `/planejar` da fatia 10 (2026-12-27), que não mexe no visualizador, continuou aberta, para a próxima fatia que mexer nele, e no máximo antes do M4.
 
-### P-0064: o aviso do `muimport` não dizer que o jogo fecha num arquivo que ele nunca abre
-- Origem: a T25 da fatia 8, em 2026-12-24, ao conferir os `.att` de verdade contra a central
-- Tipo: bug, só no texto (`Games/MuOnline/Tools/MuImport/Private/Formats/Attributes/AttributeFile.cpp`)
-- Evidência: o aviso do número do mapa e o da célula de controle terminam com "the original game closes on this file". A central conferiu que o jogo só abre o `EncTerrain{M}` cujo M é o N da pasta, N × 10 + 1 ou N × 10 + 2 (o achado `knowledge/formatos/2026-11-22-arquivo-encterrain-att.md`, "Quais arquivos o cliente abre").
-  - **Na pasta do dono:** seis arquivos têm outro M, o `EncTerrain7` da pasta 1 e cinco das pastas 31, 32 e 47. São os únicos com esses avisos, sete ao todo, e em todos a frase está errada: o jogo não fecha neles, porque nunca os abre.
-  - **As variantes de estado:** pela central, o jogo só compara o número do cabeçalho ao carregar o mapa, e não quando um evento troca a grade. A frase também precisaria dizer isso, se um dia uma variante tiver outro número.
-  - **A proposta:** num arquivo com outro M, o aviso diz que o jogo não o abre, e não que ele fecha. A leitura recebe hoje só o N da pasta, então ou ela passa a receber o M, ou o comando escreve o fim da frase. Mudam só os textos fixados nos testes, também os do teste dos arquivos reais: nenhuma grade nem contagem muda.
-  - **O que não é a proposta:** abrir só os três tipos de M, como a central sugere. O dono escolheu, na T25, continuar convertendo todos ([decisões da fatia 8](../specs/0008-mapa-em-2d/tasks.md#decisões-do-dono)).
-- Prioridade sugerida: baixa (a grade está certa e o aviso aparece; só a explicação engana). Se mudar a leitura, o alvo `muimport_att` precisa de outra hora de fuzzing
-- Status: aberta
-- Na revisão da fatia 8 (2026-12-24, achado M-4), o revisor achou mais dois lugares com a mesma frase, que mudam junto: o comentário do `ReadAttributeFile`, em `Games/MuOnline/Tools/MuImport/Public/MuImport/Formats/Attributes/AttributeFile.hpp`, e "Nos dois últimos, o original fecha o jogo", na página [MuImport](modules/muimport.md).
-- Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta para o `/planejar` da fatia 10, junto com a P-0066: as duas podem mudar as mesmas leituras do `muimport`, e um pedido só da hora de fuzzing serve às duas.
+## Processadas
 
 ### P-0066: juntar as cópias escritas com outras palavras, que a checagem não vê
 - Origem: a revisão da fatia 8 (achados M-2, M-3, M-9 e M-16), em 2026-12-24
@@ -143,10 +109,49 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   - **nos painéis do módulo MU,** a linha que mostra um texto sem formato, em cinco lugares (`MapPanel.cpp`, `WrappedLine.hpp`, `AroundPanel.cpp`, `CharactersPanel.cpp` e `ModelsPanel.cpp`).
   - **O custo:** os dois primeiros mudam leitores de dados de fora, e cada alvo tocado roda a hora de fuzzing de novo: os quatro do Assets e cinco do `muimport`. Por isso a revisão não juntou nada, e a sugestão é fazer tudo numa tarefa só, com um pedido de fuzzing só.
 - Prioridade sugerida: média (antes do próximo formato do cache, que seria a quinta cópia do cabeçalho: no `/planejar` da fatia do M3 que o criar)
-- Status: aberta
+- Status: aceita na aprovação da spec da fatia 10 (2026-12-27), com o dono respondendo "Aprovo a spec" às 13 decisões recomendadas, entre elas a decisão 9.
+- Destino: duas tarefas da fatia 10 ([spec](../specs/0010-chao-em-3d/spec.md), decisão 9, CA-06), antes do formato novo do cache: os leitores, junto com a P-0064, e o resto, com as cópias e a mensagem do replay da [P-0080](#p-0080-os-achados-menores-da-revisão-da-fatia-9). Um pedido só da hora de fuzzing serve às duas.
 - Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta para o `/planejar` da fatia 10, que cria o próximo formato do cache, o do chão, antes de ele copiar o cabeçalho mais uma vez. As duas cópias que a revisão da fatia 9 achou (o texto "(x, y)" de uma célula e a conta do passo entre duas células) vão junto ([P-0080](#p-0080-os-achados-menores-da-revisão-da-fatia-9)).
 
-## Processadas
+### P-0064: o aviso do `muimport` não dizer que o jogo fecha num arquivo que ele nunca abre
+- Origem: a T25 da fatia 8, em 2026-12-24, ao conferir os `.att` de verdade contra a central
+- Tipo: bug, só no texto (`Games/MuOnline/Tools/MuImport/Private/Formats/Attributes/AttributeFile.cpp`)
+- Evidência: o aviso do número do mapa e o da célula de controle terminam com "the original game closes on this file". A central conferiu que o jogo só abre o `EncTerrain{M}` cujo M é o N da pasta, N × 10 + 1 ou N × 10 + 2 (o achado `knowledge/formatos/2026-11-22-arquivo-encterrain-att.md`, "Quais arquivos o cliente abre").
+  - **Na pasta do dono:** seis arquivos têm outro M, o `EncTerrain7` da pasta 1 e cinco das pastas 31, 32 e 47. São os únicos com esses avisos, sete ao todo, e em todos a frase está errada: o jogo não fecha neles, porque nunca os abre.
+  - **As variantes de estado:** pela central, o jogo só compara o número do cabeçalho ao carregar o mapa, e não quando um evento troca a grade. A frase também precisaria dizer isso, se um dia uma variante tiver outro número.
+  - **A proposta:** num arquivo com outro M, o aviso diz que o jogo não o abre, e não que ele fecha. A leitura recebe hoje só o N da pasta, então ou ela passa a receber o M, ou o comando escreve o fim da frase. Mudam só os textos fixados nos testes, também os do teste dos arquivos reais: nenhuma grade nem contagem muda.
+  - **O que não é a proposta:** abrir só os três tipos de M, como a central sugere. O dono escolheu, na T25, continuar convertendo todos ([decisões da fatia 8](../specs/0008-mapa-em-2d/tasks.md#decisões-do-dono)).
+- Prioridade sugerida: baixa (a grade está certa e o aviso aparece; só a explicação engana). Se mudar a leitura, o alvo `muimport_att` precisa de outra hora de fuzzing
+- Status: aceita na aprovação da spec da fatia 10 (2026-12-27), com o dono respondendo "Aprovo a spec" às 13 decisões recomendadas, entre elas a decisão 9.
+- Destino: uma tarefa da fatia 10 ([spec](../specs/0010-chao-em-3d/spec.md), decisão 9, CA-06), junto com a parte dos leitores da P-0066. A versão da conversão sobe, para o aviso novo valer também nos arquivos que não mudaram.
+- Na revisão da fatia 8 (2026-12-24, achado M-4), o revisor achou mais dois lugares com a mesma frase, que mudam junto: o comentário do `ReadAttributeFile`, em `Games/MuOnline/Tools/MuImport/Public/MuImport/Formats/Attributes/AttributeFile.hpp`, e "Nos dois últimos, o original fecha o jogo", na página [MuImport](modules/muimport.md).
+- Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta para o `/planejar` da fatia 10, junto com a P-0066: as duas podem mudar as mesmas leituras do `muimport`, e um pedido só da hora de fuzzing serve às duas.
+
+### P-0038: a carga de modelos num alvo próprio, para os formatos não dependerem da placa de vídeo
+- Origem: revisão da fatia 4 (achado M-3 do revisor), em 2026-12-11
+- Tipo: decisão
+- Evidência: o `ModelLoader` da T20 fica no `Engine/Assets`, que por isso liga o `Nexum::Jobs` e o `Nexum::Render` (`Engine/Assets/CMakeLists.txt`). Todo programa que só lê um formato do cache, como os alvos de fuzzing `nexum_assets_*`, passa a levar o Render, o SDL e as threads. E o `Engine/Render` nunca vai poder usar o VFS sem criar um ciclo, o que a recompilação dos shaders com o programa aberto ([TD-0047](TECH_DEBT.md), no M3) pode pedir. A sugestão do revisor: separar a carga num alvo próprio (por exemplo, `nexum_asset_loading`), acima do Render, e deixar o `nexum_assets` só com os formatos e o VFS. É uma mudança de arquitetura (um ADR, com a aprovação do dono), e o plano aprovado da fatia 4 põe a carga no `Engine/Assets`.
+- Prioridade sugerida: média (analisar antes do M3, quando a carga ganhar os grupos de vida e os mapas)
+- Status: aceita na aprovação da spec da fatia 10 (2026-12-27), com o dono respondendo "Aprovo a spec" às 13 decisões recomendadas, entre elas a decisão 8.
+- Destino: uma tarefa da fatia 10 ([spec](../specs/0010-chao-em-3d/spec.md), decisão 8, CA-09), antes da carga do mapa, com o ADR 0059: a carga vai para um módulo próprio, e o `nexum_assets` fica só com os formatos e o VFS.
+- Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta para o `/planejar` da fatia 10, a primeira do M3, porque a carga do mapa começa nela.
+
+### P-0008: a prova visual do M3 com as placas de vídeo por software da CI
+- Origem: feedback do dono, depois da revisão da fatia 0 (a pergunta sobre placa de vídeo nas máquinas do GitHub)
+- Tipo: decisão
+- Evidência: o dono perguntou "o Github tem GPU para o meu plano free ? Tanto windows quanto linux ? E o que essa resposta impacta em nosso projeto ?" e, depois da resposta, pediu "Sim, registrar". As máquinas gratuitas do GitHub não têm placa de vídeo: a CI desenha com placas feitas por software, o lavapipe no Linux, o WARP no Windows e a placa virtual do macOS ([TD-0018](TECH_DEBT.md)). Na fatia 0, a imagem aprovada foi tirada no computador do dono (NVIDIA, Vulkan), e a captura da CI bateu com ela, com no máximo 1 nível de diferença, porque o cartão de teste só copia pixels. A partir do M3, com luz, névoa, texturas suavizadas e shaders, uma placa por software e uma placa de verdade podem desenhar pixels um pouco diferentes, e a mesma imagem aprovada pode não servir para as duas. Nem o [VISUAL](VISUAL.md) nem o TD-0016 (a comparação perceptual, M3) dizem onde a imagem aprovada é gerada, nem qual tolerância vale entre uma placa de verdade e uma por software. A decisão cabe no que o M3 manda investigar antes. Opções a comparar:
+  - a imagem aprovada gerada na CI e conferida pelo dono;
+  - uma imagem aprovada por tipo de placa;
+  - a comparação perceptual com uma tolerância por cena, medida nas duas placas.
+
+  As opções de ter uma placa de verdade na CI estão na P-0009.
+- Prioridade sugerida: média (decidir antes do M3)
+- Status: aceita na aprovação da spec da fatia 10 (2026-12-27), com o dono respondendo "Aprovo a spec" às 13 decisões recomendadas, entre elas a decisão 10.
+- Destino: a fatia 10 ([spec](../specs/0010-chao-em-3d/spec.md), decisão 10), na tarefa das cenas de prova, que muda o [guia visual](VISUAL.md). São dois tipos de cena: a de conteúdo próprio tem a imagem aprovada feita no computador do dono e comparada na CI, com a folga medida lá e aprovada junto com a imagem; e a comparada com o original roda só no computador do dono, com a comparação perceptual ([TD-0016](TECH_DEBT.md)), no fim do M3.
+- Na T28 da fatia 4 (2026-12-11), a primeira cena com texturas em 3D, o boneco do visualizador, bateu pixel a pixel no Vulkan e no Direct3D 12 da placa do dono e na placa virtual do macOS, mas o llvmpipe do Linux desenhou 5 dos 307.200 pixels com outro texel, onde dois texels se encontram. O dono escolheu aceitar até 30 pixels acima da tolerância só nessa cena ([TD-0056](TECH_DEBT.md)); a decisão de fundo continua aberta até o planejamento do M3.
+- Na T24 da fatia 5 (2026-12-15), a cena da casca das ferramentas, o mesmo boneco com os painéis por cima, também bateu pixel a pixel no Windows e no macOS, e o llvmpipe desenhou 1 pixel com outra cor na borda do brilho da mão. O dono escolheu até 5 pixels nas duas cenas do boneco, com a volta das duas para 30 se uma delas falhar de novo por esse motivo.
+- Nas fatias 6, 8 e 9, as cenas novas passaram nos 3 sistemas da CI, sem falha nova da placa por software: as do boneco, com a tolerância de até 5 pixels, e a da ferramenta do mapa, sem 3D, sem nenhum pixel de folga.
+- Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta para o `/planejar` da fatia 10, a primeira do M3, porque a cena de prova dela já terá luz e texturas em 3D.
 
 ### P-0085: a checagem `docs` recusar um "Agora" grande demais e um item provisório que não existe mais
 - Origem: a consolidação de 2026-12-27 (achados I-4 e M-6 do `auditor`), pela escada de erros
