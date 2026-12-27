@@ -293,6 +293,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média
 - Status: aceita na retrospectiva da fatia 8 (2026-12-24), com o dono escolhendo "Aceitar as quatro (Recomendado)", para a fatia 9.
 - Destino: uma tarefa da fatia 9, uma das primeiras. As duas travas voltam ao dono na spec dela.
+- Feita na T01 da fatia 9 (2026-12-25, `0bccf22`): o `py scripts/dev.py one` ([guia do dev](setup/DEV.md#um-alvo-ou-um-teste-só)), e a guarda do terminal recusa os três jeitos diretos.
 
 ### P-0071: o resumo dos tempos de quadro escrito pelo próprio programa
 - Origem: escada de erros, na retrospectiva da fatia 8 (o erro voltou com a regra valendo)
@@ -306,6 +307,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (antes dos 30 minutos andando da fatia 9)
 - Status: aceita na retrospectiva da fatia 8 (2026-12-24), com o dono escolhendo "Aceitar as quatro (Recomendado)", para a fatia 9.
 - Destino: uma tarefa da fatia 9, antes da medição dos 30 minutos.
+- Feita na T05 da fatia 9 (2026-12-25, `07b9a31`): cada uma das três janelas escreve uma linha com todos os quadros quando fecha ([Time](modules/time.md#o-resumo-no-fim)).
 
 ### P-0070: o passo a passo do dono rodado antes pela IA, com o que ela viu
 - Origem: escada de erros, na retrospectiva da fatia 8 (terceira ocorrência)
@@ -320,6 +322,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média
 - Status: aceita na retrospectiva da fatia 8 (2026-12-24), com o dono escolhendo "Aceitar as quatro (Recomendado)", para a fatia 9.
 - Destino: uma tarefa da fatia 9, junto com as outras travas dela e antes do `/fechar` que a usa. A trava volta ao dono na spec.
+- Feita na T04 da fatia 9 (2026-12-25, `cb2dcc4`): o passo do report no `/fechar` dá as três ordens, e um teste confere que elas estão lá.
 
 ### P-0069: o teste que diz que algo não acontece mostra antes que sabe vê-lo
 - Origem: escada de erros, na retrospectiva da fatia 8 (o erro voltou com as regras valendo)
@@ -345,6 +348,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (aconteceu uma vez, e cada vez custa um `verify` inteiro)
 - Status: aceita na retrospectiva da fatia 8 (2026-12-24), com o dono escolhendo "Aceito (Recomendado)", para a fatia 9.
 - Destino: uma das primeiras tarefas da fatia 9, para valer já nos testes dela. O `tests/support/` não é uma trava.
+- Feita na T03 da fatia 9 (2026-12-25, `0fccbd5`): cada programa de teste escreve o nome e o arquivo de cada caso antes de ele começar ([guia do dev](setup/DEV.md#testes-sem-as-janelas-de-falha-do-windows)).
 
 ### P-0067: a área `MapTool` declarar que usa a época da `Session`
 - Origem: a revisão da fatia 8 (achado M-11), em 2026-12-24
@@ -366,6 +370,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa (hoje, nenhum arquivo tem esse caso)
 - Status: aceita na retrospectiva da fatia 8 (2026-12-24), com o dono escolhendo "Aceito (Recomendado)", para a fatia 9.
 - Destino: uma tarefa da fatia 9, junto com as outras travas dela. A trava volta ao dono na spec.
+- Feita na T02 da fatia 9 (2026-12-25, `0bbcaf7`): a `terms` procura a exceção da linha antes de recusar a repetição do número.
 
 ### P-0063: o replay que só acha a diferença no último instante termina com erro
 - Origem: a T22 da fatia 8, em 2026-12-24, ao levar a sessão do `FoundationApp` para um lugar só
@@ -378,6 +383,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa (só acontece ao fechar a janela, ou no último quadro do `--frames`, em menos de um tick, 40 ms, antes de uma diferença, e o log já mostra o erro)
 - Status: aceita na retrospectiva da fatia 8 (2026-12-24), com o dono escolhendo "Aceito (Recomendado)", para a fatia 9.
 - Destino: uma tarefa da fatia 9, que já mexe na gravação e no replay por causa dos comandos do jogador ([TD-0038](TECH_DEBT.md)), com um teste que usa a semente `tick-difference.bin`.
+- Feita na T06 da fatia 9 (2026-12-25, `2d74210`): a sessão pergunta de novo o estado depois de aplicar o que esperava um tick, nas duas janelas que têm uma ([MU: Online](modules/mu-online.md#como-usar)).
 
 ### P-0062: o `verify` avisar do parâmetro com o nome de um campo, como o GCC da CI
 - Origem: a T19 da fatia 8 (a sugestão da sessão) e a T20 (a medição), em 2026-12-23
@@ -390,6 +396,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (o erro só aparece depois do envio, e cada volta da CI custa de 10 a 50 minutos)
 - Status: aceita na retrospectiva da fatia 8 (2026-12-24), com o dono escolhendo "Aceito (Recomendado)", para a fatia 9.
 - Destino: uma tarefa da fatia 9, a primeira que mexer no `scripts/dev.py`, com o nome trocado no `TextInputTest.cpp`. A trava volta ao dono na spec dela.
+- Feita na T02 da fatia 9 (2026-12-25, `0bbcaf7`): a análise estática do `verify` usa o `-Wshadow-all`, e o nome do `TextInputTest.cpp` foi trocado.
 
 ### P-0054: as proporções da arrumação padrão escolhidas pela ferramenta, e não pela casca
 - Origem: revisão da fatia 6 (achado 4 do revisor, a outra metade), em 2026-12-20, levada à retrospectiva da fatia 6
@@ -848,6 +855,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (antes do M4, que acrescenta campos à visão do mundo)
 - Status: aceita na retrospectiva da fatia 2 (2026-11-27). O dono escolheu "Parte 2 do M2".
 - Destino: a parte 2 do M2, a próxima que mexe na visão do mundo (o andar), antes do primeiro campo novo. O plano dela escolhe a forma da trava, que não pode variar entre os três compiladores, e põe o script do valor fixo ao lado do teste.
+- Feita na T07 da fatia 9 (2026-12-25, `9a0d9f6`): a impressão lê cada struct da visão com o nome de todos os campos, e um campo a mais não compila. O roteiro `Games/MuOnline/Tests/state_digest_values.py` calcula os dois valores fixos, e um teste em Python confere que são os mesmos ([MU: Recording](modules/mu-recording.md#um-campo-novo-na-visão-do-mundo)).
 
 ### P-0021: a falha de uma semente de fuzzing no Windows abre uma janela em vez de falhar na hora
 - Origem: fatia 2, T11 (a sabotagem do alvo `muonline_recording`), e feedback do dono

@@ -148,4 +148,4 @@ O que o servidor responde a cada pedido vem da mesma spec do protocolo (§8 e §
 
 ## Itens provisórios
 
-Nenhum.
+- [TD-0084](../TECH_DEBT.md): um pedido novo no meio do caminho não espera um servidor atrasado, porque o `IsServerBehind` só vale para quem está parado.

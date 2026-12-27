@@ -32,7 +32,7 @@
 
 ## Agora
 
-- **Fatia 9, o andar** (M2, parte 2): [spec](../specs/0009-andar/spec.md). O clique para andar na ferramenta do mapa, com o A\* do kit, a previsão e a correção do servidor, e os outros andando passo a passo. Com os 30 minutos andando no OpenMU local e a hora de fuzzing dos 8 alvos que faltam, ela fecha o M2.
+- **Fatia 9, o andar** (M2, parte 2): [spec](../specs/0009-andar/spec.md). Na ferramenta do mapa, um clique com o botão direito manda o personagem andar até a célula, com o A\* do kit, a previsão e a correção do servidor, e os outros andam passo a passo. No OpenMU local, ele andou 30 minutos seguidos sem queda, sem nenhuma correção e sem nenhum aviso no log do servidor, e cada um dos 8 alvos de fuzzing que faltavam rodou 1 hora sem falha. Com ela, o M2 está fechado: o código e a medição de tudo o que o marco pede estão prontos. Para a fatia chegar à `main`, ainda faltam a revisão independente, o teste do dono, a retrospectiva e o merge.
 
 ## Próximas
 
@@ -42,13 +42,10 @@ A ordem segue o [ADR 0032](adr/0032-rede-antes-do-importador.md): a rede do M2 v
 
 A parte 1 do M2 está feita, com a fatia 1 (a rede até o mundo) e a fatia 2 (a gravação `.mucap` e o replay). O M1 está fechado, com as fatias 3 (o importador de modelos e texturas), 4 (o visualizador), 5 (o ImGui e a casca das ferramentas de autoria), 6 (as classes e os 20 monstros) e 7 (as alturas, as tabelas, os áudios e a hora de fuzzing).
 
-A parte 2 do M2 tem duas fatias, pela escolha do dono na retrospectiva da fatia 7. A primeira, a fatia 8 (o mapa em 2D), está feita. Ela veio antes porque o andar depende do mapa: o servidor recusa um passo numa célula bloqueada. A segunda, confirmada pelo dono na retrospectiva da fatia 8, está em "Agora":
-
-- **a fatia 9, o andar:** o clique para andar, com o A\* do kit, os 30 minutos andando sem queda e a hora de fuzzing, que fecham o marco. Ela traz também os consertos pequenos e as regras aceitos na retrospectiva da fatia 8, que estão em "Processadas" nas [propostas](PROPOSALS.md).
+O M2 também está fechado, com a parte 2 em duas fatias, pela escolha do dono na retrospectiva da fatia 7: a 8 (o mapa em 2D), que veio antes porque o servidor recusa um passo numa célula bloqueada, e a 9 (o andar), que ainda está em "Agora". A fatia 9 trouxe também os consertos pequenos e as regras aceitos na retrospectiva da fatia 8, que estão em "Processadas" nas [propostas](PROPOSALS.md). O próximo marco é o M3.
 
 | Marco | Tamanho | O que entrega, do ponto de vista de quem testa | Investigar antes (central) |
 |---|---|---|---|
-| **M2 Rede sem gráficos, parte 2: a grade e o andar** | G (a parte 1, a rede sem mapa, está feita) | "Ver" o mundo numa visão 2D de depuração no modo de autoria, com os atributos do mapa importados do `.att`, e clicar para andar com o A\* do kit: 30 minutos logado andando sem queda e sem aviso de violação no log do servidor. 1 hora de fuzzing sem falha em cada um dos 8 alvos que ainda não a tiveram, os da rede e da gravação entre eles ([TD-0026](TECH_DEBT.md)). Depende do ImGui e do `muimport` do M1, que ganha nesta parte o leitor do `.att`, com fuzzing ([ADR 0042](adr/0042-conversao-offline-pelo-dev.md)) | **feito:** as direções do andar e o A\* (spec de protocolo, §8.1 e §8.2) e a spec dos atributos de terreno (2026-11-22). Conferir antes os avisos de posição que a imagem 0.10.1 do OpenMU dá sem culpa do cliente (achado de versão e Docker) |
 | **M3 Mundo 3D estático** | G | Lorencia em 3D, igual ao original no modo Classic: a cena passa na comparação de imagem e o picking acerta a célula em 100 pontos de teste | perfil de luz por mapa, névoa e céu (agente `render`) |
 | **M4 Personagens e movimento online** | GG | Andar por Lorencia conectado, vendo outros jogadores e monstros, cada um com a própria velocidade de animação; trocar de mapa 50 vezes sem vazar nada. O teste no laboratório define de quem são os atributos usados nos outros jogadores ([ADR 0037](adr/0037-dados-do-jogo-e-animacoes.md)) | se o ataque de outro jogador segue os atributos do jogador local (teste no laboratório), sockets dos monstros, ritmo do andar com itens de velocidade (agentes `render` e `gameplay`) |
 | **M5 Combate e VFX base** | G | Matar monstros e pegar o que cai: 10 minutos de caça sem nenhum ataque descartado pelo servidor | efeitos do golpe básico e das primeiras skills, números de dano, morte e drop (agentes `render` e `gameplay`) |

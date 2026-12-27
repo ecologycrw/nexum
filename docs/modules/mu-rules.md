@@ -124,3 +124,4 @@ Em `RealCacheTest.cpp` (`muonline_real_cache_tests`), a caminhada de 39 células
 ## Itens provisórios
 
 - [TD-0080](../TECH_DEBT.md): todos andam no ritmo básico, também os monstros.
+- [TD-0084](../TECH_DEBT.md): um clique no meio do caminho sai na hora, também com o servidor atrasado, e pode ser corrigido.

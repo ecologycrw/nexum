@@ -62,9 +62,8 @@ Em `Games/MuOnline/Tests/` (`muonline_tests`):
 - `ExtendedItemTest.cpp` (as 32 + 224 combinações), `ExtendedAppearanceTest.cpp` e `PacketLogTest.cpp`;
 - `PacketExamplesTest.cpp`, com os pacotes de exemplo da central lidos e escritos de novo.
 
-Os testes gerados de cada pacote ficam no `muonline_packet_tests`. Cada leitor tem um alvo de fuzzing (`*FuzzTest.cpp`, com as sementes em `FuzzSeeds/`): o enquadramento, a cifra, o item, a aparência e os pacotes do dialeto. As sementes rodam como testes comuns nos 3 sistemas (`muonline_*_seeds`), e a CI roda cada alvo por 60 s no Linux com Clang.
+Os testes gerados de cada pacote ficam no `muonline_packet_tests`. Cada leitor tem um alvo de fuzzing (`*FuzzTest.cpp`, com as sementes em `FuzzSeeds/`): o enquadramento, a cifra, o item, a aparência e os pacotes do dialeto. As sementes rodam como testes comuns nos 3 sistemas (`muonline_*_seeds`), e a CI roda cada alvo por 60 s no Linux com Clang. Cada um rodou também [1 hora](../setup/DEV.md#a-hora-de-fuzzing) sem falha, na fatia 9.
 
 ## Itens provisórios
 
-- [TD-0026](../TECH_DEBT.md): a CI roda cada alvo de fuzzing por 60 s, e não 1 hora.
 - [TD-0035](../TECH_DEBT.md): os vetores vêm dos documentos da central, sem o programa em C# que gera vetores com a biblioteca do OpenMU.

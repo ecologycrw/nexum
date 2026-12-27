@@ -52,3 +52,5 @@ Em `Games/MuOnline/Tests/TranslatorTest.cpp` (`muonline_tests`): cada pacote vir
 
 - [TD-0030](../TECH_DEBT.md): os personagens transformados (`C2 45`) e as invocações (`C2 1F`) não são traduzidos.
 - [TD-0031](../TECH_DEBT.md): os itens no chão (`C2 20`) são ignorados, e os jogadores chegam só com a contagem dos efeitos.
+- [TD-0078](../TECH_DEBT.md): a troca de mapa não é lida. O log diz que o pacote foi ignorado.
+- [TD-0082](../TECH_DEBT.md): a morte e o renascer não são traduzidos.
