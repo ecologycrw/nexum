@@ -67,6 +67,7 @@ Perguntas abertas para a central: nenhuma
 
 - O que pode dar errado e como o plano reduz esse risco.
 - **A interrupção:** para cada comando ou operação que grava ou lê arquivos ou uma sequência de dados, o que acontece se ela parar no meio (o programa fechado, o arquivo cortado, o disco cheio): o que fica gravado, o que a próxima rodada faz com isso, e o teste que prova ([P-0035](../docs/PROPOSALS.md)).
+- **O servidor de verdade cedo:** numa fatia que envia ao servidor uma mensagem nova, ou a envia num momento novo, a tarefa que a cria a prova no OpenMU local, com o log dele lido, antes das tarefas que dependem dela. O servidor de teste ganha o que foi visto lá, inclusive a demora das respostas. O plano só promete "nenhum aviso" ou "nenhuma correção" para um caso já medido; para os outros, diz qual tarefa os mede ([P-0081](../docs/PROPOSALS.md)). Se a fatia não envia nada ao servidor: "não se aplica".
 
 ## Dados de fora (INV-12)
 

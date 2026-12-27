@@ -35,6 +35,15 @@ Seção obrigatória. A checklist de sala limpa, conferida para as tarefas que i
 
 Passo a passo em português simples, com os comandos prontos para copiar e o que você deve ver em cada passo.
 
+### O ensaio do seu teste
+
+Uma linha para cada passo numerado e para cada caso opcional dentro dele. O passo a passo só promete o que a coluna "O que foi visto" diz, com o mesmo programa do outro lado: o que só foi visto com o Nexum não vale para o cliente do MuMain, por exemplo. O que não foi rodado diz por quê, e o passo diz a você que aquilo ainda não foi testado ([P-0083](../docs/PROPOSALS.md)).
+
+| Passo | Rodado antes? | O que foi visto, ou por que não foi rodado |
+|---|---|---|
+| 1 | sim | ... |
+| 3, o caso opcional ... | não | ... |
+
 ## Desvios do plano
 
 O que saiu diferente do `plan.md`, e por quê.

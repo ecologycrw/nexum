@@ -41,7 +41,7 @@ _DEBT_DESTINATION = re.compile(r"^(fatia (\d+|de [\w ]+|da [\w ]+|do [\w ]+)|M\d
 # proposals are free text, often of something done, and stay out.
 _DEBT_SLICE = re.compile(r"^fatia (?P<number>\d+)$", re.IGNORECASE)
 _DEBT_MILESTONE = re.compile(r"^M(?P<number>\d+)$", re.IGNORECASE)
-_CLOSED_MILESTONES = frozenset({0, 1})
+_CLOSED_MILESTONES = frozenset({0, 1, 2})
 _STILL_TO_COME = "move it to a slice or a milestone still to come"
 _PROPOSAL_HEADING = re.compile(r"^###\s+(?P<id>P-\d{4})\b")
 _PROPOSAL_STATUS = re.compile(r"^\s*[-*]\s+Status:\s*(?P<value>[\w-]+)")

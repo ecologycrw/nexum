@@ -375,7 +375,7 @@ A revisão independente rodou em 2026-12-26 e 27, sobre o `a6d7fc8`: **nenhum ac
 
 ## Travas alteradas e testes removidos
 
-**Travas alteradas.** Pela comparação do `git diff --name-only main...HEAD` com a lista de travas do `AGENTS.md`, mudaram 17 arquivos. O resumo de segurança do PR lista também os 2 documentos que pedem a sua aprovação, o que dá 19:
+**Travas alteradas.** Pela comparação do `git diff --name-only main...HEAD` com a lista de travas do `AGENTS.md`, mudaram 17 arquivos até o fechamento. O resumo de segurança do PR lista também os 2 documentos que pedem a sua aprovação, o que dá 19. A retrospectiva acrescentou 2, na última linha do quadro, e o resumo passa a dizer 21:
 
 | Trava | O que mudou | Aprovação do dono |
 |---|---|---|
@@ -388,11 +388,12 @@ A revisão independente rodou em 2026-12-26 e 27, sobre o `a6d7fc8`: **nenhum ac
 | `tests/visual/approved/` (a `0009-map-tool.png` entra, e a `0008-map-tool.png` sai) | a imagem da cena de prova (T21, `fe29e2a`). Só você copiou uma e apagou a outra | decisão 9; "A: como está (Recomendado)" e "Já copiei" |
 | `CMakePresets.json` | o limite de cada teste, de 300 para 600 s, só no build do Windows com os sanitizers (T16, `39540c7`) | "A. Subir para 600 s (Recomendado)" |
 | `.github/workflows/ci.yml` | uma frase de um comentário; nada do que a CI roda mudou (T26, `a6d7fc8`) | "Pode corrigir" |
+| a checagem `docs`, o `docs_check.py` e o `test_docs_check.py`, na mesma pasta da `terms` (na retrospectiva) | com o M2 fechado, um item provisório não pode mais ter o M2 como destino (P-0042) | decisão 9; confirmada na retrospectiva, "Sim, os dois (Recomendado)" |
 
 **Os documentos do dono** que o resumo também lista:
 
 - o `docs/VISUAL.md`: duas frases sobre a imagem nova (T21, `fe29e2a`), com o seu "Sim, pode mudar (Recomendado)";
-- o `docs/ROADMAP.md`: a fatia 9 em "Agora", junto com a spec aprovada, e o M2 fechado (T26, `f7f0934`), que o CA-22 pede.
+- o `docs/ROADMAP.md`: a fatia 9 em "Agora", junto com a spec aprovada, e o M2 fechado (T26, `f7f0934`), que o CA-22 pede; e, na retrospectiva, a fatia 9 em "Concluídas", a fatia 10 como a próxima e o que o M3 precisa investigar antes, com o seu "Sim, os dois (Recomendado)".
 
 O `AGENTS.md`, o `CLAUDE.md`, os hooks do Git, o `cmake/`, o `vcpkg.json` e a `docs/referencia/` não mudaram. Não há nenhum `NOLINT` novo.
 
@@ -449,11 +450,27 @@ Ocorrências para a `/retrospectiva` decidir o degrau da escada do `docs/WORKFLO
 8. **O passo a passo da spec prometia o que não acontece:** a hora de fuzzing nos checks do PR. O report da fatia 8 já dizia que ela não aparece lá, e a spec repetiu o engano. A regra nova do `/fechar` (P-0070) pegou isso antes de você.
 9. **Uma promessa sem teste no passo a passo do report:** ele dizia que a marca andaria igual com o cliente do MuMain, e você viu os pulos. O andar dos outros só tinha sido provado com o próprio Nexum do outro lado, que só pede um andar novo quando o servidor já está na célula de onde ele parte, ou quase.
 
+**Decidido na retrospectiva (2026-12-27):** quatro erros pedem uma proteção, e você aceitou as quatro ("Aceitar as quatro (Recomendado)"):
+
+- o item 1 aconteceu três vezes nesta fatia: virou a [P-0081](../../docs/PROPOSALS.md), aplicada no modelo do plano. A tarefa que envia algo novo ao servidor o prova no OpenMU local antes das que dependem dela;
+- o item 4 repete a fatia 2, em que a checagem também só recusou no fechamento: virou a [P-0082](../../docs/PROPOSALS.md), a conferência das etiquetas durante a fatia, para a fatia 10;
+- o item 9 repete as fatias 1, 7 e 8, com a P-0070 valendo: virou a [P-0083](../../docs/PROPOSALS.md). O modelo do report já tem a tabela do que foi rodado antes, e a checagem que a exige é da fatia 10;
+- o item 3 é a quarta vez que só a revisão vê o MU perto demais da Engine ou do Kit, depois das fatias 3, 4 e 7: virou a [P-0084](../../docs/PROPOSALS.md), uma checagem que exige o "outro jogo" em cada área do Kit, para a fatia 10. Ela cobre também o achado I-1, do item 2. Procurar os números pequenos foi medido e não serve: eles aparecem em qualquer teste.
+
+Dos outros:
+
+- **o resto do item 2** não ganha regra nova. São quatro regras, e nenhuma máquina sabe o que um teste deveria provar: pelos nomes, 148 casos desta fatia têm uma palavra de ausência, como "no", "never" ou "only", e a revisão achou três sem mostrar antes a presença. O revisor continua sendo a defesa, e o teste de mutação continua para o M7 (P-0020);
+- **o item 5** também não. O aviso do GCC (T19) é o limite conhecido da P-0040, e a CI do PR em rascunho o pegou no envio seguinte. O da revisão, a análise do `verify` teria visto, mas o envio saiu antes dele;
+- **o item 6** já tinha a P-0075, a P-0076 e a P-0077, aceitas para a fatia 10;
+- **o item 7** fica como primeira ocorrência, e a checagem `docs` já vê um link quebrado;
+- **o item 8** foi pego pela regra nova antes de chegar a você, como ela devia.
+
 **O que funcionou:** o aviso provocado de propósito antes da caminhada certa, que provou que o roteiro sabe vê-lo; a divisão da revisão em cinco partes, que cobriu os 249 arquivos numa rodada; e o `--walk`, que mediu 30 minutos sem ninguém clicando.
 
 ## Propostas geradas
 
 - **Novas, abertas:** a [P-0073](../../docs/PROPOSALS.md) (a cópia da spec de referência), a P-0074 (a guarda da central e o caminho numa variável), a P-0075 (o build no fim do turno), a P-0076 (o build num console em UTF-8), a P-0077 (o tempo do `muonline_tests` com sanitizers), a P-0078 (o desenho de quem anda sem um cliente, que ficou sem uso) e a P-0080 (os achados menores da revisão).
+- **Decididas na retrospectiva (2026-12-27):** as sete acima, com o seu "Aceito (Recomendado)". O destino de cada uma está nela.
 - **Decidida durante a fatia:** a P-0079 (o personagem que nasce preso), para o M4: "Deixar para o M4. Até lá, religa-se o servidor quando acontecer; nada muda no código agora".
 - **Aplicadas nesta fatia:** a P-0072 (T01), a P-0062 e a P-0065 (T02), a P-0068 (T03), a P-0070 (T04), a P-0071 (T05), a P-0063 (T06), a P-0022 (T07) e a P-0067 (T11).
 

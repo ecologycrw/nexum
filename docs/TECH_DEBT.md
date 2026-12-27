@@ -1,6 +1,6 @@
 # Itens provisórios
 
-Tudo o que foi simplificado de propósito, ou que ainda precisa de uma decisão ou de uma prova. Todo item tem um destino (uma fatia, como `fatia 7` ou `fatia de escala`, ou um marco, como `M3`), e a checagem automática recusa um item sem destino ou com um destino que já passou: uma fatia cuja spec está concluída, ou um marco já fechado (hoje, o `M0` e o `M1`). Quando o item é resolvido, ele sai desta tabela e a resolução fica registrada no report da fatia.
+Tudo o que foi simplificado de propósito, ou que ainda precisa de uma decisão ou de uma prova. Todo item tem um destino (uma fatia, como `fatia 7` ou `fatia de escala`, ou um marco, como `M3`), e a checagem automática recusa um item sem destino ou com um destino que já passou: uma fatia cuja spec está concluída, ou um marco já fechado (hoje, o `M0`, o `M1` e o `M2`). Quando o item é resolvido, ele sai desta tabela e a resolução fica registrada no report da fatia.
 
 | ID | Item provisório | Por que é provisório | Destino | Origem |
 |---|---|---|---|---|

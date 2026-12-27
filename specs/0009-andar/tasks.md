@@ -66,7 +66,7 @@ Depois das tarefas, cada etapa do ciclo marca a sua linha quando termina, com a 
 - [x] Revisão (`/revisar`): 2026-12-27, commit `c244996`
 - [x] Fechamento (`/fechar`): 2026-12-27
 - [x] Teste do dono: 2026-12-27, pelo passo a passo do report ("Pronto, já fiz todos os testes que você pediu no report. Todos funcionaram corretamente.")
-- [ ] Retrospectiva (`/retrospectiva`)
+- [x] Retrospectiva (`/retrospectiva`): 2026-12-27
 
 ## Decisões do dono
 
@@ -79,6 +79,10 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 - **2026-12-26, T24, o personagem que nasce preso ([P-0079](../../docs/PROPOSALS.md)):** "Deixar para o M4. Até lá, religa-se o servidor quando acontecer; nada muda no código agora", à pergunta "Quando tratar o personagem que nasce preso numa parede?", feita na sessão que coordena. **Por quê:** cerca de 1 em cada 7 personagens nasce preso quando o servidor acaba de ligar, e o M4 já traz a mensagem que o tira de lá. Tratar agora seria uma tarefa a mais, com os 30 minutos rodando de novo e uma parte refeita no M4. A opção recusada: "Tratar nesta fatia".
 - **2026-12-26, T26, um comentário do arquivo da CI (trava `.github/workflows/ci.yml`, fora da decisão 9):** "Pode corrigir", à pergunta "A T26 pode corrigir o comentário do arquivo da CI que diz que a hora de fuzzing ainda falta?", feita na sessão que coordena. A frase do passo "Fuzzing" dizia que a hora por alvo "comes before the end of M2 (docs/TECH_DEBT.md, TD-0026)" e agora diz que ela "runs on request, before a milestone closes (.github/workflows/fuzz-hour.yml)". **Por quê:** a hora foi feita na T25, e o TD-0026 saiu na T26: quem lesse o arquivo procuraria um item que não existe mais. Nada do que a CI roda mudou. A opção recusada: "Deixar como está". A escolha vale só para essa frase, e não cobre outra mudança em trava. O resumo de segurança do PR, no passo 5 do seu teste, vai listar também este arquivo.
 - **2026-12-27, teste do dono, os pulos da marca dos outros jogadores ([TD-0085](../../docs/TECH_DEBT.md)):** "Deixar para o M4", à pergunta "Quando arrumar os pulos da marca dos outros jogadores?", feita na sessão do `/fechar`, onde ele contou o que viu: com a conta `test1` andando no cliente do MuMain, a marca dela na ferramenta do mapa dava pulos no começo do andar e nas viradas. Depois, ele contou que, com duas janelas do Nexum, os pulos não aparecem: "parece ficar corretamente". **Por quê:** o M4 traz a velocidade certa de cada um e a curva suave, e essa regra seria refeita junto. A opção recusada: "Arrumar agora", com testes novos, o `verify` e a hora de fuzzing da gravação de novo.
+- **2026-12-27, retrospectiva, a próxima fatia:** "O chão de Lorencia (Recomendado)", à pergunta "Qual é a primeira fatia do M3, o mundo em 3D?". O chão aparece em 3D, com as texturas, a luz do mapa e a câmera do jogo, e o mouse acerta a célula. Os prédios e as árvores vêm na fatia seguinte, com a comparação com o original. **Por quê:** é o menor passo do M3 que já mostra Lorencia, e só depende de uma resposta da central. As opções recusadas: "O relevo, sem texturas", que não espera a central e custa uma fatia a mais, e "Chão e objetos juntos", maior que as fatias 8 e 9 e com duas respostas a esperar. Antes dela vem o `/consolidar`, que ele já tinha escolhido.
+- **2026-12-27, retrospectiva, os erros repetidos:** "Aceitar as quatro (Recomendado)". São o servidor de verdade testado cedo ([P-0081](../../docs/PROPOSALS.md)), aplicada; as etiquetas conferidas durante a fatia (P-0082), para a fatia 10; a tabela do que foi rodado antes no passo a passo do dono (P-0083), já no modelo do report, com a checagem para a fatia 10; e cada área do Kit usada pelo "outro jogo" (P-0084), também para a fatia 10.
+- **2026-12-27, retrospectiva, as propostas novas:** "Aceito (Recomendado)". A P-0073 vai para o `/consolidar`; a P-0074, a P-0075, a P-0076, a P-0077 (medir a causa) e a P-0078, para a fatia 10; e a P-0080 se divide entre os dois, com o destino de cada parte nela. As 10 propostas antigas continuam abertas, cada uma com o momento de decidir.
+- **2026-12-27, retrospectiva, o fim do M2:** "Sim, os dois (Recomendado)", à pergunta "Posso fechar o M2 no roteiro (ROADMAP) e na checagem automática?". No ROADMAP, a fatia 9 vai para "Concluídas", e a coluna "Investigar antes" do M3 passa a pedir o que falta: os arquivos do chão e dos objetos, as texturas e os modelos de Lorencia, a água, a grama e o céu. O perfil de luz e a névoa saem dela, porque a central já respondeu que, no modo Classic, os dois ficam desligados. Na trava `scripts/checks/`, o `docs_check.py` e o teste dele passam a recusar o M2 como destino (decisão 9 da spec).
 
 ## Bloqueios
 
@@ -100,18 +104,56 @@ A revisão de 2026-12-26 e 27, sobre o `a6d7fc8` (nenhum achado crítico, 5 impo
 
 O quadro dos 8 alvos, com as duas rodadas, está na seção "A hora de fuzzing (CA-21)" do [report](report.md#a-hora-de-fuzzing-ca-21).
 
+## Para levar à central
+
+Duas perguntas prontas para o dono copiar. Nenhuma atrasa o merge desta fatia.
+
+**1. O chão de Lorencia, antes do `/planejar` da fatia 10.** Conferido na central em 2026-12-27: as alturas, os atributos, a cifra, a luz (a imagem `TerrainLight`, o fator do sol e o corte por vértice), os ângulos da câmera e o jeito de achar a célula sob o mouse já estão descritos. Do arquivo do chão, só há uma linha na spec de referência (I.3.3), e das texturas dele, nada.
+
+```text
+O Nexum vai desenhar o chão de Lorencia em 3D, no modo Classic, e precisa de uma spec do arquivo do chão, no
+mesmo padrão da spec do .att: com vetores, medições nos arquivos reais e exemplos de entrada e resultado.
+
+1. O EncTerrain{N}.map byte a byte: o cabeçalho, o tamanho, a ordem das células e das três partes (camada 1,
+   camada 2 e alfa), quais arquivos o cliente abre e o que ele faz com um arquivo errado.
+2. Que textura cada índice de 0 a 29 usa: o nome, a pasta, as que mudam de mapa para mapa e o que aparece
+   quando o arquivo falta. A lista completa para Lorencia.
+3. Como as duas camadas se misturam: se o alfa vale por célula ou por canto, quando a camada 2 é desenhada, a
+   ordem e o modo de mistura.
+4. Quantas células cada textura cobre, conforme o tamanho da imagem, e em que sentido.
+5. Qual diagonal divide cada célula em dois triângulos, no desenho e na busca da célula sob o mouse.
+6. A luz: o tamanho da imagem TerrainLight, qual pixel vale para qual célula e como sai a normal do chão que
+   entra na conta do sol.
+7. A água de Lorencia: que índice é, e como e em que ritmo ela se move.
+8. A grama: se aparece no Classic, onde, com que forma, altura e textura, e como o vento a move.
+9. O que aparece nas células sem chão, fora do mapa e no fundo da tela (o céu) em Lorencia.
+10. A câmera do jogo: a distância até o personagem, o ponto para onde ela olha e o plano próximo. A I.4 da spec
+    de referência tem os ângulos e o campo de visão, mas não esses três.
+
+Para a fatia seguinte, se couber na mesma investigação: o EncTerrain{N}.obj byte a byte (com a unidade e a
+ordem dos ângulos), e que modelo da pasta Object1 cada tipo de objeto de Lorencia usa.
+```
+
+**2. A posição de outro jogador, antes do M4, sem pressa.** É a do fim do [report](report.md#propostas-geradas), com o [TD-0085](../../docs/TECH_DEBT.md).
+
+```text
+O que o cliente original faz quando recebe a posição de OUTRO jogador (C1 15, ObjectMoved): o boneco desliza
+até a célula ou vai na hora? E se ele estiver no meio de um passo?
+
+A spec do protocolo (§8) diz que essa mensagem só vai para o próprio jogador. Num teste com o OpenMU 0.10.1, ela
+chegou muitas vezes sobre o outro. Nessa versão, o servidor também a manda a quem está em volta, quando aceita a
+posição de onde alguém começa a andar e quando alguém para no meio do caminho (PlayerMovement.cs, no commit
+766da9a12). No commit da central (b53c704c6), o primeiro caso não avisa mais ninguém, e o comentário de lá diz
+que, com o aviso, o boneco parecia deslizar. Vale corrigir a §8 com isso.
+```
+
 ## Notas para a próxima sessão
 
 Contexto que a próxima sessão precisa saber e que não está em outro lugar. Quando o assunto já está numa página de módulo, no guia do dev, num ADR ou no plano, a nota é só o link. O `/fechar` tira as notas que a documentação viva passou a cobrir.
 
 Os desvios do plano e as travas alteradas não ficam aqui. Um desvio entra no quadro do plano e no corpo do commit da própria tarefa (P-0058), e os dois vão para o report no `/fechar`.
 
-- **Onde parou (2026-12-27):** o fechamento terminou, com o [report](report.md), e a próxima etapa é o teste do dono, pelo passo a passo de ["O que você deve testar"](report.md#o-que-você-deve-testar). Depois vem a `/retrospectiva`, na mesma branch. O último código do programa é o do `0d9ee10`; depois dele, só mudaram testes, documentos e o pedido da hora de fuzzing. As travas da fatia estão na [decisão 9](spec.md#decisões-desta-fatia), e as de fora dela, em "Decisões do dono": cada edição ainda pede a confirmação do dono, com a explicação antes. Outra trava é uma pergunta em "Bloqueios".
-- **Para a `/retrospectiva`:**
-  - **o ROADMAP** já diz que o M2 está fechado e que faltam a revisão, o teste do dono e o merge. A fatia continua em "Agora": a retrospectiva a passa para "Concluídas", com o link do report;
-  - **a checagem `docs`** ainda aceita o M2 como destino, e a frase "hoje, o M0 e o M1" do [TECH_DEBT](../../docs/TECH_DEBT.md) e do guia do dev muda junto com ela, na retrospectiva (decisão 9). Nenhum item tem mais o M2 como destino. Com ela, o resumo de segurança do PR passa a listar mais travas que as 19 de hoje, e o passo 5 do teste do dono já avisa disso;
-  - **os erros da fatia,** para a escada, estão em ["Erros e lições"](report.md#erros-e-lições) do report, e as propostas abertas, da P-0073 à P-0078 e a P-0080, em ["Propostas geradas"](report.md#propostas-geradas).
-  - **o teste do dono terminou em 2026-12-27,** com tudo certo; o resultado está no [report](report.md#o-que-você-deve-testar). O que ele achou no caminho, os pulos da marca dos outros com o cliente do MuMain, já tem destino (TD-0085, M4), com a medida feita na gravação dele. Falta a pergunta à central que está no fim do report.
+- **Onde parou (2026-12-27):** a retrospectiva terminou, e a fatia espera o merge do dono. Depois vem o `/consolidar` e, com a resposta da central sobre o chão, o `/planejar` da fatia 10. O que cada um leva está na "Próxima ação" do [STATUS](../../docs/STATUS.md). O último código do programa é o do `0d9ee10`; depois dele, só mudaram testes, documentos e o pedido da hora de fuzzing. As travas da fatia estão na [decisão 9](spec.md#decisões-desta-fatia), e as de fora dela, em "Decisões do dono": cada edição ainda pede a confirmação do dono, com a explicação antes. Outra trava é uma pergunta em "Bloqueios".
 - **O ensaio do teste do dono (fechamento):** dá para clicar na janela do `MuClient` sem usar o mouse do dono, com as mensagens do Windows mandadas direto para ela (`PostMessage`: o movimento, o botão que desce e o que sobe, na mesma hora, sem pausa entre eles) e fotografá-la com o `PrintWindow`. Com uma pausa no meio, o programa lê a posição do ponteiro de verdade, e o clique se perde. O `--user-folder` deixa a arrumação das janelas do dono como está.
 - **O servidor de verdade (T22):** como ligar, rodar os testes e ler o log está no [guia do dev](../../docs/setup/DEV.md#o-servidor-de-teste-do-openmu).
   - **o que ele fez de diferente do servidor em memória:** na entrada, o personagem aparece na visão um pouco depois dos dados dele, e a primeira ordem agora espera isso. Nas rodadas daqui, o problema só apareceu na primeira entrada depois de o servidor ligar: quem testar a entrada liga o servidor de novo antes. Nos testes em memória, um personagem só anda depois de a mensagem dele chegar (`HeroEnteredAt`, ou o `Player` com o id do personagem);
