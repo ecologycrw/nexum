@@ -33,7 +33,7 @@ As fatias 0 (Fundação, marco M0), 1 (a rede até o mundo), 2 (a gravação e o
 
 ## Bloqueios
 
-Nenhum impede a revisão. Uma pergunta pequena espera o dono, sobre uma frase de comentário num arquivo da CI: está em [Bloqueios](../specs/0009-andar/tasks.md#bloqueios). A fatia 9 não tem pergunta aberta para a central.
+Nenhum. A fatia 9 não tem pergunta aberta para o dono nem para a central.
 
 ## Histórico
 

@@ -46,6 +46,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`. Na retrospe
 | `.claude/hooks/guard-bash.ps1` e `tests/hooks/` (travas) | as recusas novas, com os casos que passam e os que não passam (P-0072) |
 | `.claude/skills/fechar/SKILL.md` (trava) | o passo do report (P-0070) |
 | `CMakePresets.json` (trava, fora da decisão 9) | o limite de tempo de cada teste, de 300 para 600 s, só no build do Windows com os sanitizers (T16, P-0077) |
+| `.github/workflows/ci.yml` (trava, fora da decisão 9) | uma frase de um comentário, que dizia que a hora de fuzzing ainda faltava (T26) |
 | `nexum_test_main`, `nexum_test_main_tests`, `nexum_unfinished_case_program` (novo, desde a T03) | o filtro do `--case`, lido da variável `NEXUM_TEST_CASE`, porque o CTest não passa argumentos aos programas (P-0072, desde a T01), com o teste `nexum_test_main_takes_the_filter_of_the_environment`; e o nome do caso escrito antes de ele começar (P-0068), com o programa que não chega ao fim, à parte porque ele nunca roda sozinho, e o roteiro `tests/support/CheckUnfinishedCase.cmake`, que o roda nos testes `nexum_test_main_names_the_case_that_stopped` e `nexum_test_main_names_the_case_that_crashed` |
 | `nexum_platform_tests` | o nome trocado no `TextInputTest.cpp` (P-0062) |
 | `nexum_gridrpg`, `nexum_gridrpg_tests` | na área `Grid`, a camada de ocupação, que conta quantos há em cada célula (T16), e o cabeçalho comum das células (T08); na área nova `Movement`, a busca, os passos e a previsão, com o ponto entre dois ticks exato num eixo em que ninguém se moveu (T17) e a conta dos passos que cada um começou, para o resumo do andar (T19) |
@@ -195,7 +196,7 @@ Vale tudo da [versão 1](../0002-gravacao-e-replay/plan.md#o-formato-mucap), com
 - **Bibliotecas externas novas:** nenhuma.
 - **Formatos da engine:** o `.mucap` versão 2 (decisão 5).
 - **Contrato de rede:** o contrato entre o jogo e o servidor cresce (decisão 5). O pacote de andar é o do OpenMU, gerado dos XML dele desde a fatia 1.
-- **Travas:** as da decisão 9 da spec, cada mudança explicada antes da edição. Fora dela, o dono aprovou em 2026-12-26 uma linha no `CMakePresets.json`, na T16 ([Decisões do dono](tasks.md#decisões-do-dono)).
+- **Travas:** as da decisão 9 da spec, cada mudança explicada antes da edição. Fora dela, o dono aprovou em 2026-12-26 uma linha no `CMakePresets.json`, na T16, e uma frase de um comentário no `.github/workflows/ci.yml`, na T26 ([Decisões do dono](tasks.md#decisões-do-dono)).
 - **O cache do dono:** a caminhada de 39 células lê a grade de Lorencia de `cache\mu`, no computador dele. Nenhum dado dela entra no repositório: os testes comuns usam paredes feitas no código.
 
 ## Fontes da central usadas
