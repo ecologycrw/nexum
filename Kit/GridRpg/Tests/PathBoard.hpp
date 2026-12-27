@@ -1,7 +1,8 @@
 #pragma once
 
-// What the tests of the search for a path share: the numbers of the examples of the plan of slice 9 and the
-// maps made in the test, with someone on some cells. The kit has no number of its own (INV-03).
+// What the tests of the search for a path share: the numbers of the search and the maps made in the test,
+// with someone on some cells. The kit has no number of its own, and these are of the tests alone: with the
+// ones of a game, a number of it that stayed in the kit would pass (INV-03).
 
 #include <doctest/doctest.h>
 
@@ -17,20 +18,20 @@
 
 namespace path_test {
 
-// The numbers of the examples of the plan.
+// The neighbors go around the cell, from the one on its right.
 inline constexpr nexum::gridrpg::PathRules kRules{
-    .straightCost = 5,
-    .diagonalCost = 7,
-    .estimate = {.added = 1, .numerator = 3, .denominator = 4, .cornerCountsAsSide = true},
-    .neighbors = {{{.x = -1, .y = -1},
-                   {.x = 0, .y = -1},
-                   {.x = 1, .y = -1},
-                   {.x = -1, .y = 0},
-                   {.x = 1, .y = 0},
-                   {.x = -1, .y = 1},
+    .straightCost = 3,
+    .diagonalCost = 4,
+    .estimate = {.added = 2, .numerator = 2, .denominator = 3, .cornerCountsAsSide = true},
+    .neighbors = {{{.x = 1, .y = 0},
+                   {.x = 1, .y = 1},
                    {.x = 0, .y = 1},
-                   {.x = 1, .y = 1}}},
-    .firstOrigin = {.x = 1, .y = 1}};
+                   {.x = -1, .y = 1},
+                   {.x = -1, .y = 0},
+                   {.x = -1, .y = -1},
+                   {.x = 0, .y = -1},
+                   {.x = 1, .y = -1}}},
+    .firstOrigin = {.x = 2, .y = 3}};
 static_assert(kRules.AreComplete());
 
 // The value of a wall, and the rule that walks on every value below it.

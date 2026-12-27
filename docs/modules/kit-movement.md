@@ -138,7 +138,7 @@ O que o servidor responde a cada pedido vem da mesma spec do protocolo (§8 e §
 
 ## Testes
 
-- **`Kit/GridRpg/Tests/PathFinderTest.cpp`** (`nexum_gridrpg_tests`): os exemplos do [plano da fatia 9](../../specs/0009-andar/plan.md#comportamento-a-busca-do-caminho) que cabem numa busca só; um mapa desenhado para cada regra da busca, em que o caminho muda se ela se perder; os limites; as recusas, com o motivo; e as regras incompletas.
+- **`Kit/GridRpg/Tests/PathFinderTest.cpp`** (`nexum_gridrpg_tests`): os caminhos num campo aberto e em volta de paredes e de pessoas; um mapa desenhado para cada regra e para cada número da busca, em que o caminho muda se ele se perder; os limites; as recusas, com o motivo; e as regras incompletas. Os números são só dos testes (`PathBoard.hpp`), e os caminhos vêm de um roteiro à parte, escrito só da descrição: com os números do MU, um deles fixado no kit passaria sem ninguém ver. Os exemplos do [plano da fatia 9](../../specs/0009-andar/plan.md#comportamento-a-busca-do-caminho) ficam em [MU: Rules](mu-rules.md#testes).
 - **`Kit/GridRpg/Tests/PathFinderAllocationTest.cpp`** (`nexum_gridrpg_allocation_tests`): a busca que abre todas as células de uma grade, o caminho que passa por ela inteira e uma recusa, sem pedir memória.
 - **`Kit/GridRpg/Tests/GridWalkTest.cpp`** (`nexum_gridrpg_tests`): a célula, a posição e a direção tick a tick, com a sobra entre dois passos e entre dois caminhos, e cada regra acima. Os lugares esperados vêm de um roteiro à parte, menos os do `SkipTo`, contados à mão. Os números não são os do MU, que ficam nos testes do módulo dele.
 - **`Kit/GridRpg/Tests/GridWalkAllocationTest.cpp`** (`nexum_gridrpg_allocation_tests`): o maior caminho andado até o fim, uma troca no meio de um passo, uma parada e uma recusa, sem pedir memória.
@@ -148,4 +148,4 @@ O que o servidor responde a cada pedido vem da mesma spec do protocolo (§8 e §
 
 ## Itens provisórios
 
-- [TD-0084](../TECH_DEBT.md): um pedido novo no meio do caminho não espera um servidor atrasado, porque o `IsServerBehind` só vale para quem está parado.
+- [TD-0084](../TECH_DEBT.md): um pedido novo no meio do caminho não espera um servidor atrasado, porque o `IsServerBehind` só vale para quem está parado. O momento do passo em que ele sai é do jogo ([MU: Rules](mu-rules.md#conceitos)).

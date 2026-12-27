@@ -7,8 +7,9 @@ namespace other_game {
 
 namespace {
 
+// In this game, a step by a corner costs more than two by the sides.
 constexpr nexum::gridrpg::PathRules kHeroPathRules{.straightCost = 2,
-                                                   .diagonalCost = 3,
+                                                   .diagonalCost = 5,
                                                    .estimate = {},
                                                    .neighbors = {{{.x = 0, .y = 1},
                                                                   {.x = 1, .y = 0},

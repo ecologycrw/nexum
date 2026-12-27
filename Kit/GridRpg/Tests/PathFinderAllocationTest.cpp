@@ -31,7 +31,7 @@ using path_test::MakeBoard;
 
 constexpr GridSize kLarge{.columns = 256, .rows = 256};
 constexpr auto kEveryCell = static_cast<std::uint32_t>(kLarge.CellCount());
-constexpr GridCell kFirst{.x = 1, .y = 1};
+constexpr GridCell kFirst{.x = 2, .y = 3};
 constexpr GridCell kLast{.x = 255, .y = 255};
 
 struct Measured {
