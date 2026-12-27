@@ -266,7 +266,14 @@ if ($MyInvocation.InvocationName -ne '.') {
         $openProposals = @($open | Where-Object { $_ -match '^### P-\d{4}' }).Count
     }
 
+    # Claude Code cuts a long output and keeps only its beginning. So what a session must never miss comes first, and
+    # the STATUS, which grows, comes last.
     Write-Output 'Nexum - contexto do inicio da sessao (hook session-start)'
+    Get-NextStep $statusLines $branch | ForEach-Object { Write-Output $_ }
+    Get-TaskSummary $statusLines | ForEach-Object { Write-Output $_ }
+    Write-Output (Get-ReferenceState)
+    Write-Output "Propostas abertas em docs/PROPOSALS.md: $openProposals"
+    Write-Output 'Regras: AGENTS.md (carregado pelo CLAUDE.md). Sala limpa: o codigo do MuMain nunca e lido. Para orientar o dono, use /situacao.'
     Write-Output "Branch atual: $branch"
     if ($remote) {
         Write-Output 'Repositorio: publicado (com remoto).'
@@ -279,11 +286,5 @@ if ($MyInvocation.InvocationName -ne '.') {
     Write-Output ''
     Write-Output 'Trecho de docs/STATUS.md:'
     $status | ForEach-Object { Write-Output "  $_" }
-    Write-Output ''
-    Get-TaskSummary $statusLines | ForEach-Object { Write-Output $_ }
-    Get-NextStep $statusLines $branch | ForEach-Object { Write-Output $_ }
-    Write-Output "Propostas abertas em docs/PROPOSALS.md: $openProposals"
-    Write-Output (Get-ReferenceState)
-    Write-Output 'Regras: AGENTS.md (carregado pelo CLAUDE.md). Sala limpa: o codigo do MuMain nunca e lido. Para orientar o dono, use /situacao.'
     exit 0
 }

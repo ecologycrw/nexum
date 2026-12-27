@@ -16,7 +16,7 @@ Os comandos do ciclo ficam em `.claude/skills/`: `/situacao`, `/planejar`, `/imp
 
 ## Hooks e permissões
 
-- **No início da sessão:** um hook mostra a branch, os últimos commits, o STATUS, as propostas abertas e se a spec de referência mudou na central.
+- **No início da sessão:** um hook mostra primeiro a etapa, o próximo passo e quem age, as tarefas da fatia, se a spec de referência mudou na central e as propostas abertas; depois, a branch, os últimos commits e o STATUS.
 - **Antes de cada comando de terminal:** o `guard-bash.ps1` bloqueia comandos proibidos e explica o motivo.
 - **Antes de cada acesso a arquivos:** o `guard-central.ps1` aplica as regras de acesso à central de conhecimento. O código do MuMain fica bloqueado.
 - **Ao terminar um turno com alterações não commitadas:** o `stop-check.ps1` roda as checagens de docs e de termos e, só se o código mudou, o build. Se falhar, corrija antes de encerrar.

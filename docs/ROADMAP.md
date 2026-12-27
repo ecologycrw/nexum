@@ -2,7 +2,7 @@
 
 > Muda só com a aprovação do dono. A retrospectiva de cada fatia recomenda a próxima, que passa de "Próximas" para "Agora" quando o dono aprova a spec dela no `/planejar`. A fonte é a Parte VI da [especificação de referência](referencia/especificacao-engine-propria-caminho-b.md#parte-vi--roteiro-em-fatias-verticais).
 
-**Sem datas.** O tamanho de cada marco é relativo: P (pequeno), M (médio), G (grande), GG (muito grande). Depois das duas partes do M2, a velocidade real permite estimar o resto.
+**Sem datas.** O tamanho de cada marco é relativo: P (pequeno), M (médio), G (grande), GG (muito grande). A velocidade real de entrega é avaliada no [ponto de decisão](#-ponto-de-decisão), depois do M7.
 
 **Fatias e marcos.** Um marco M ou P costuma ser uma fatia só. Um marco G ou GG vira duas ou mais fatias, decididas na retrospectiva da fatia anterior. Cada fatia termina em algo que roda e se mede.
 
@@ -16,9 +16,9 @@
 
 - **Fatia 1, a rede até o mundo** (M2, parte 1): [spec](../specs/0001-rede-ate-o-mundo/spec.md) e [report](../specs/0001-rede-ate-o-mundo/report.md). O `MuClient` entra num OpenMU 0.10.1 local sem modificações, faz o login, escolhe o personagem e fica no mundo, recebendo os objetos que entram e saem da visão. 100% dos vetores passam, e o cliente ficou 30 minutos no mundo sem queda.
 
-- **Fatia 2, a gravação e o replay** (M2, parte 1): [spec](../specs/0002-gravacao-e-replay/spec.md) e [report](../specs/0002-gravacao-e-replay/report.md). O `MuClient` grava a sessão no mundo num arquivo `.mucap` e a reproduz sem servidor, conferindo o estado do mundo a cada tick e ponto de controle. Ela trouxe também o adaptador de servidor ([P-0018](PROPOSALS.md)), a época nos eventos neutros (o TD-0037, resolvido na fatia) e a conferência dos `NOLINT` novos ([P-0015](PROPOSALS.md)). Com ela, a parte 1 do M2 está feita.
+- **Fatia 2, a gravação e o replay** (M2, parte 1): [spec](../specs/0002-gravacao-e-replay/spec.md) e [report](../specs/0002-gravacao-e-replay/report.md). O `MuClient` grava a sessão no mundo num arquivo `.mucap` e a reproduz sem servidor, conferindo o estado do mundo a cada tick e ponto de controle. Ela trouxe também o adaptador de servidor ([P-0018](PROPOSALS.md)), a época nos eventos neutros e a conferência dos `NOLINT` novos ([P-0015](PROPOSALS.md)). Com ela, a parte 1 do M2 está feita.
 
-- **Fatia 3, o importador de modelos e texturas** (M1): [spec](../specs/0003-importador/spec.md) e [report](../specs/0003-importador/report.md). O `muimport`, a ferramenta do dev, lê os modelos e as texturas da instalação do jogo sem mudar nada nela, grava o cache da engine com um relatório e exporta glTF, que abre no Blender. Nos arquivos reais, todos os números batem com a central, sem nenhuma falha. As checagens passaram a conhecer as ferramentas de cada jogo ([TD-0041](TECH_DEBT.md)), e vieram três correções pequenas ([P-0021](PROPOSALS.md), [P-0023](PROPOSALS.md) e [P-0024](PROPOSALS.md)). É a primeira fatia do M1.
+- **Fatia 3, o importador de modelos e texturas** (M1): [spec](../specs/0003-importador/spec.md) e [report](../specs/0003-importador/report.md). O `muimport`, a ferramenta do dev, lê os modelos e as texturas da instalação do jogo sem mudar nada nela, grava o cache da engine com um relatório e exporta glTF, que abre no Blender. Nos arquivos reais, todos os números batem com a central, sem nenhuma falha. As checagens passaram a conhecer as ferramentas de cada jogo, e vieram três correções pequenas ([P-0021](PROPOSALS.md), [P-0023](PROPOSALS.md) e [P-0024](PROPOSALS.md)). É a primeira fatia do M1.
 
 - **Fatia 4, o visualizador de modelos** (M1): [spec](../specs/0004-visualizador/spec.md) e [report](../specs/0004-visualizador/report.md). No modo de autoria, o `MuClient` abre um modelo do cache convertido, desenha-o com as texturas e toca as animações dele, comandado pelo teclado e pelo mouse, e a janela não abre mais preta. No computador do dono, 12 modelos reais de famílias diferentes abriram com as texturas e animando. A luz e os materiais seguem a central; só a luz do corpo é fixa até o M3, porque o visualizador não tem mapa. A fatia trouxe os workers (`Engine/Jobs`), o VFS e a carga em duas fases, as animações (`Engine/Animation`) e o desenho de modelos com shaders próprios, compilados pelo dev no Windows ([ADR 0048](adr/0048-shaders-compilados-no-windows.md)).
 
@@ -34,27 +34,23 @@
 
 ## Agora
 
-Nenhuma fatia em andamento. Primeiro vem o `/consolidar`, pela escolha do dono. Depois, a próxima é a fatia 10, o chão de Lorencia em 3D, que começa pelo `/planejar`.
+Nenhuma fatia em andamento. A próxima é a fatia 10, o chão de Lorencia em 3D, que começa pelo `/planejar`.
 
 ## Próximas
 
 ### Fase 1: do zero a jogável
 
-A ordem segue o [ADR 0032](adr/0032-rede-antes-do-importador.md): a rede do M2 vem antes do M1, e o M2 fica dividido em duas partes. Só a segunda parte depende do ImGui e do importador do M1.
-
-A parte 1 do M2 está feita, com a fatia 1 (a rede até o mundo) e a fatia 2 (a gravação `.mucap` e o replay). O M1 está fechado, com as fatias 3 (o importador de modelos e texturas), 4 (o visualizador), 5 (o ImGui e a casca das ferramentas de autoria), 6 (as classes e os 20 monstros) e 7 (as alturas, as tabelas, os áudios e a hora de fuzzing).
-
-O M2 também está fechado, com a parte 2 em duas fatias, pela escolha do dono na retrospectiva da fatia 7: a 8 (o mapa em 2D), que veio antes porque o servidor recusa um passo numa célula bloqueada, e a 9 (o andar).
+A ordem segue o [ADR 0032](adr/0032-rede-antes-do-importador.md): a rede, a primeira parte do M2, veio antes do M1. O M0, o M1 e o M2 estão fechados, com as fatias 0 a 9.
 
 O próximo marco é o M3, em mais de uma fatia. A primeira foi escolhida pelo dono na retrospectiva da fatia 9:
 
-- **a fatia 10, o chão de Lorencia em 3D:** o `muimport` lê o arquivo do chão e a luz do mapa, e o chão aparece com as texturas, a luz e a câmera do jogo, com o mouse acertando a célula. Ela só começa depois de a central descrever o arquivo do chão. Traz também os consertos e as checagens aceitos nessa retrospectiva, que estão em "Processadas" nas [propostas](PROPOSALS.md);
+- **a fatia 10, o chão de Lorencia em 3D:** o `muimport` lê o arquivo do chão e a luz do mapa, e o chão aparece com as texturas, a luz e a câmera do jogo, com o mouse acertando a célula. A central já descreveu o que ela precisa. Traz também os consertos e as checagens aceitos nessa retrospectiva e na consolidação de 2026-12-27, que estão em "Processadas" nas [propostas](PROPOSALS.md);
 - **depois dela,** os objetos do mapa, as luzes dinâmicas e a cena comparada com o original. A divisão exata é decidida na retrospectiva da fatia 10.
 
 | Marco | Tamanho | O que entrega, do ponto de vista de quem testa | Investigar antes (central) |
 |---|---|---|---|
-| **M3 Mundo 3D estático** | G | Lorencia em 3D, igual ao original no modo Classic: a cena passa na comparação de imagem e o picking acerta a célula em 100 pontos de teste | o arquivo do chão (`.map`) e o dos objetos (`.obj`), byte a byte; as texturas de cada tipo de chão e como elas se misturam; os modelos dos objetos de Lorencia; a água, a grama e o céu (agentes `formatos` e `render`). O perfil de luz e a névoa já têm resposta: no modo Classic, os dois ficam desligados |
-| **M4 Personagens e movimento online** | GG | Andar por Lorencia conectado, vendo outros jogadores e monstros, cada um com a própria velocidade de animação; trocar de mapa 50 vezes sem vazar nada. O teste no laboratório define de quem são os atributos usados nos outros jogadores ([ADR 0037](adr/0037-dados-do-jogo-e-animacoes.md)) | se o ataque de outro jogador segue os atributos do jogador local (teste no laboratório), sockets dos monstros, ritmo do andar com itens de velocidade (agentes `render` e `gameplay`) |
+| **M3 Mundo 3D estático** | G | Lorencia em 3D, igual ao original no modo Classic: a cena passa na comparação de imagem e o picking acerta a célula em 100 pontos de teste | para Lorencia no modo Classic, a central já respondeu, em 2026-12-27: o arquivo do chão (`.map`) e o dos objetos (`.obj`), as texturas e a mistura delas, os modelos dos objetos, a água, a grama e o fundo liso, sem céu, sem névoa e sem perfil de luz. Falta só a aparência do fogo e da fumaça dos objetos (agente `render`), que não segura o chão nem o marco: no planejamento da fatia dos objetos, o dono escolhe se eles entram ali ou ficam para o M5 |
+| **M4 Personagens e movimento online** | GG | Andar por Lorencia conectado, vendo outros jogadores e monstros, cada um com a própria velocidade de animação; trocar de mapa 50 vezes sem vazar nada. O teste no laboratório define de quem são os atributos usados nos outros jogadores ([ADR 0037](adr/0037-dados-do-jogo-e-animacoes.md)) | se o ataque de outro jogador segue os atributos do jogador local (teste no laboratório), sockets dos monstros, ritmo do andar com itens de velocidade, e o que o original faz com a posição de outro jogador (`C1 15`), uma pergunta já pronta em ["Para levar à central"](../specs/0009-andar/tasks.md#para-levar-à-central) (agentes `render`, `gameplay` e `protocolo`) |
 | **M5 Combate e VFX base** | G | Matar monstros e pegar o que cai: 10 minutos de caça sem nenhum ataque descartado pelo servidor | efeitos do golpe básico e das primeiras skills, números de dano, morte e drop (agentes `render` e `gameplay`) |
 | **M6 UI núcleo** | G | Jogar sem a interface de depuração: criar personagem, entrar, caçar, organizar o inventário e conversar só pela UI | layout de cada janela, textos e ícones (agente `interface`) |
 | **M7 Fechamento da Fase 1** | M | Áudio de paridade, com o catálogo próprio da primeira área jogável, os áudios copiados pelo `muimport` e testados até o fim, e as 3 músicas em Ogg tocando e recomeçando, com o fuzzing do leitor sem falha ([ADR 0039](adr/0039-audio-com-catalogo-proprio.md)); configurações, reconexão, relatório de falhas, medição completa dos orçamentos e build de jogador limpo | a música de cada mapa, zona e evento da primeira área jogável, e os sons que ela usa (agente `interface`). À parte, o dono decide sobre o leitor de Ogg Vorbis depois dos testes |

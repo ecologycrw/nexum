@@ -7,5 +7,5 @@ O `openmu-two-players.mucap` é uma sessão de cerca de 20 segundos no mundo, gr
   - A `test1Dk` aparece aos 2,3 s, em (137, 134), e sai da visão aos 10,4 s.
   - No fim, a visão tem 6 objetos: a `test0Dk` e cinco NPCs.
 - **Cópia:** a semente `../FuzzSeeds/Recording/openmu-two-players.bin` do alvo de fuzzing `muonline_recording` tem os mesmos bytes.
-- **Quem usa:** os testes da biblioteca em `../ReplayServerTest.cpp` e `../AroundPanelTest.cpp` e, em `Games/MuOnline/App/CMakeLists.txt`, o `muclient_replays_the_reference_recording`, o `muclient_fails_a_replay_stopped_before_its_end` e os dois iguais da ferramenta do mapa.
+- **Quem usa:** os testes da biblioteca em `../ReplayServerTest.cpp`, `../AroundPanelTest.cpp` e `../MapSessionTest.cpp` e, em `Games/MuOnline/App/CMakeLists.txt`, o `muclient_replays_the_reference_recording`, o `muclient_fails_a_replay_stopped_before_its_end` e os dois iguais da ferramenta do mapa.
 - **Para refazer:** siga o [DEV.md](../../../../docs/setup/DEV.md#refazer-a-gravação-de-referência), e troque as duas cópias juntas.

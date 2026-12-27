@@ -11,9 +11,9 @@ O Nexum tem **dois modos de aparência**, e cada um tem um objetivo diferente:
 | **Classic** | parecer o original: espaço gama, luz por vértice a partir de uma grade, materiais clássicos como pilhas de passes, sombra planar | **P2**: medida contra o original |
 | **Enhanced** | melhorar sem trair o estilo, tendo como referência o pacote que o MuMain criou: filtragem de textura, iluminação aprimorada, luzes dinâmicas, luz do sol (com nuvens e o tom do céu), light mood, pós-processamento (bloom, LUT de cor e AO) e antialiasing | **P3**: revisão visual, sem compromisso de paridade |
 
-Cada recurso do Enhanced tem a sua própria chave e pode ser desligado sozinho, inclusive o AO separado do bloom. Os valores ficam em dados, por mapa e por ambiente, com a preferência do jogador por cima ([ADR 0030](adr/0030-render-forward-classic-e-enhanced.md)). O som não faz parte do Enhanced: o áudio 3D é a opção "Áudio 3D", à parte ([ADR 0039](adr/0039-audio-com-catalogo-proprio.md)).
+Cada recurso do Enhanced tem a sua própria chave e pode ser desligado sozinho, inclusive o AO separado do bloom. Os valores ficam em dados, por mapa e por ambiente, com a preferência do jogador por cima ([ADR 0057](adr/0057-render-forward-e-luz-das-encostas.md)). O som não faz parte do Enhanced: o áudio 3D é a opção "Áudio 3D", à parte ([ADR 0039](adr/0039-audio-com-catalogo-proprio.md)).
 
-O modo Classic é o padrão de referência de cada fatia de render. Nele, o light mood fica desligado e o antialiasing (MSAA) vem desligado por padrão, como no MuMain.
+O modo Classic é o padrão de referência de cada fatia de render. Nele, o light mood fica desligado e o antialiasing (MSAA) vem desligado por padrão, como no MuMain. A luz das encostas é uma escolha do jogador: a do MuMain, sem sombra nas encostas (o padrão), ou a do código de 2021, com ela (ADR 0057).
 
 ## De onde vêm as referências
 
@@ -24,7 +24,7 @@ O modo Classic é o padrão de referência de cada fatia de render. Nele, o ligh
 
 ## Cenas de paridade
 
-Cenas fixas, sempre no modo Classic e sem MSAA (no Nexum e no MuMain), sem efeitos aleatórios ou com eles congelados:
+Cenas fixas, sempre no modo Classic e sem MSAA (no Nexum e no MuMain), com a luz das encostas do MuMain (no Nexum, a opção `"mumain"`), sem efeitos aleatórios ou com eles congelados:
 
 - Lorencia, numa posição e câmera conhecidas, ao meio-dia;
 - um personagem de cada classe parado, com equipamento +0, +9, +13 e +15;

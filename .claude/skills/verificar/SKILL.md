@@ -22,7 +22,7 @@ Se houver uma fatia em andamento, monte também a tabela de critérios:
 | CA-01 | teste com a etiqueta `[NNNN-CA-01]` encontrado em `Engine/Core/Tests/...` | passou |
 | CA-02 | verificação manual prevista no plano | pendente |
 
-Para achar as provas, procure `[NNNN-CA-` nos arquivos `.cpp` das pastas `Tests/` de cada módulo e de `tests/`.
+Para achar as provas, procure `[NNNN-CA-` nos testes em C++, em Python e em CMake; `docs/CONVENTIONS.md` ("Testes") diz as pastas e onde fica a etiqueta em cada um.
 
 Se a fatia toca um nível de paridade, mostre o resultado do teste que o mede. Se a fatia muda o que aparece na tela, faça também a prova visual de `docs/VISUAL.md`: gere a imagem da cena de prova, abra o arquivo, diga o que vê e mostre a comparação e o tempo de quadro.
 

@@ -61,7 +61,7 @@ _MANIFEST_FORM = "the dependencies and the features are not in the form vcpkg re
 _REGISTERED_LIBRARY = re.compile(r"^\|\s*`(?P<name>[^`]+)`\s*\|(?P<license>[^|]*)\|", re.MULTILINE)
 
 # Files of the original game never enter the repository (INV-17).
-_ORIGINAL_SUFFIXES = frozenset({".bmd", ".ozj", ".ozt", ".ozb", ".ozd", ".ozp", ".ozg"})
+_ORIGINAL_SUFFIXES = frozenset({".bmd", ".ozj", ".ozt", ".ozb", ".ozd", ".ozp", ".ozg", ".cws"})
 _ORIGINAL_NAME = re.compile(r"^(encterrain\d*\.(map|att|obj)|terrain\d*\.att|terrainheight\.\w+|terrainlight\.\w+)$",
                             re.IGNORECASE)
 

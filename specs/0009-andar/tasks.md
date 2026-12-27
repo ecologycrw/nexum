@@ -106,9 +106,9 @@ O quadro dos 8 alvos, com as duas rodadas, está na seção "A hora de fuzzing (
 
 ## Para levar à central
 
-Duas perguntas prontas para o dono copiar. Nenhuma atrasa o merge desta fatia.
+Duas perguntas prontas para o dono copiar. Nenhuma atrasa o merge desta fatia. A primeira foi respondida em 2026-12-27; a segunda continua aberta.
 
-**1. O chão de Lorencia, antes do `/planejar` da fatia 10.** Conferido na central em 2026-12-27: as alturas, os atributos, a cifra, a luz (a imagem `TerrainLight`, o fator do sol e o corte por vértice), os ângulos da câmera e o jeito de achar a célula sob o mouse já estão descritos. Do arquivo do chão, só há uma linha na spec de referência (I.3.3), e das texturas dele, nada.
+**1. O chão de Lorencia, antes do `/planejar` da fatia 10. Respondida em 2026-12-27,** no commit `3edf651cb` da central: as 10 perguntas, em `docs/specs/formatos/chao-do-mapa-map.md`, e a da fatia seguinte, em `docs/specs/formatos/objetos-do-mapa-obj.md`. O texto abaixo fica como registro. Conferido na central em 2026-12-27: as alturas, os atributos, a cifra, a luz (a imagem `TerrainLight`, o fator do sol e o corte por vértice), os ângulos da câmera e o jeito de achar a célula sob o mouse já estão descritos. Do arquivo do chão, só há uma linha na spec de referência (I.3.3), e das texturas dele, nada.
 
 ```text
 O Nexum vai desenhar o chão de Lorencia em 3D, no modo Classic, e precisa de uma spec do arquivo do chão, no

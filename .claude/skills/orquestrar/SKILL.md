@@ -22,7 +22,7 @@ Esta sessão é a **coordenadora**. Ela conversa com o dono e abre, uma de cada 
    - numa decisão do dono, pare com a pergunta completa, com as opções e a recomendação, em "Bloqueios" do `tasks.md`, sem perguntar ao dono;
    - não mostre o cartão de seguir ali ou em outra sessão.
 
-   O aplicativo só deixa abrir uma sessão no turno de uma mensagem do dono. Num turno aberto pelo aviso de uma sessão ou da CI, proponha a tarefa seguinte num cartão (`own_initiative`, com o pedido completo). O dono clica nele, ou escreve "pode seguir", e então você abre a sessão pelo cartão.
+   Depois da primeira, abra a sessão da tarefa seguinte sozinha, assim que as provas da anterior estiverem conferidas (passo 4), sem pedir ao dono. O aplicativo pode recusar isso num turno aberto pelo aviso de uma sessão ou da CI: só então proponha a tarefa num cartão (`own_initiative`, com o pedido completo). O dono clica nele, ou escreve "pode seguir", e você abre a sessão pelo cartão. Uma pergunta em "Bloqueios" ou uma prova que falta para a corrente: nada abre até ela ser resolvida.
 3. **Enquanto a tarefa roda,** a coordenadora não grava nenhum arquivo, não faz commit e não roda o build nem o `verify`, que usam a mesma pasta.
 4. **As provas, não o resumo.** Quando a sessão da tarefa termina, confira:
    - o commit (`git log -1`), com a linha `Co-Authored-By`, e o que ele mudou (`git show --stat`): só os caminhos da tarefa;

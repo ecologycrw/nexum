@@ -1,7 +1,7 @@
 ---
 titulo: Nexum — engine própria para um cliente de MU compatível com o OpenMU (Caminho B)
 area: arquitetura
-atualizado: 2026-12-09
+atualizado: 2026-12-27
 status: proposta
 commits:
   server: b53c704c6
@@ -318,12 +318,12 @@ ADR 0001 deixam de existir: cada lógica "por frame" do original vira "por tick"
 | 0x0010 | `TW_WATER` | Água |
 | 0x0020 | `TW_ACTION` | *Lacuna:* uso não investigado |
 | 0x0040 | `TW_HEIGHT` | Altura especial (1200) |
-| 0x0080 | `TW_CAMERA_UP` | *Lacuna:* a câmera sobe; uso exato não investigado |
-| 0x0100 | `TW_NOATTACKZONE` | Zona sem ataque. Não cabe no arquivo (ver abaixo) |
-| 0x0200–0x8000 | `TW_ATT1` a `TW_ATT7` | *Lacuna:* uso não investigado |
+| 0x0080 | `TW_CAMERA_UP` | A câmera se afasta cerca de 2 células na horizontal (não sobe). Ninguém liga esta flag |
+| 0x0100 | `TW_NOATTACKZONE` | Barreira de projétil nas muralhas do cerco. **Nunca é ligada** ([spec do .att, §5.1](../formatos/atributos-de-terreno-att.md)) |
+| 0x0200–0x8000 | `TW_ATT1` a `TW_ATT7` | Sem uso no jogo, só num desenho de depuração |
 
 - **Fato** (corrigido em 2026-11-22): o arquivo `EncTerrain{N}.att` guarda **1 ou 2 bytes por célula**.
-  O carregador aceita os dois tamanhos, e o de 2 bytes é o mais comum nos dados (51 de 61 arquivos).
+  O carregador aceita os dois tamanhos, e o de 2 bytes é o mais comum nos dados (47 de 59 arquivos).
   Só o byte baixo é usado, e um byte ≥ 128 é erro. Logo, as flags de 0x80 para cima não vêm do arquivo
   ([spec do .att](../formatos/atributos-de-terreno-att.md)). A doc do editor (ME:198) diz só "1 byte".
 - **Fato:** o `TW_CHARACTER` é apagado e carimbado de novo **a cada frame** em toda célula ocupada
@@ -354,9 +354,9 @@ Exemplo: Lorencia é 0 no servidor e `World1` no cliente; alguns mapas especiais
 
 | Dado | Arquivo | Como é |
 |---|---|---|
-| Texturas do chão | `EncTerrain{N}.map` | Cifrado com `MapFileDecrypt`. Contém versão, número do mapa, camada 1 (256²), camada 2 (256²) e alfa (256²). Cada célula guarda um índice de 0 a 29: de 0 a 13 são os tiles fixos, de 14 a 29 os extras |
+| Texturas do chão | `EncTerrain{N}.map` | Cifrado com `MapFileDecrypt`. Contém versão, número do mapa, camada 1 (256²), camada 2 (256²) e alfa (256²). Cada célula guarda um índice de 0 a 29: de 0 a 13 são os tiles fixos, de 14 a 29 os extras. O alfa vale por **canto** ([spec do chão](../formatos/chao-do-mapa-map.md)) |
 | Atributos | `EncTerrain{N}.att` | Para ler: primeiro `MapFileDecrypt`, depois `BuxConvert` (para gravar, o inverso). Cabeçalho `[versão, mapa, 255, 255]` + 256² células de 1 ou 2 bytes, índice `y*256+x` ([spec do .att](../formatos/atributos-de-terreno-att.md)) |
-| Objetos | `EncTerrain{N}.obj` | Cifrado. Contém versão, mapa, quantidade e, por objeto: tipo (int16), posição (3 floats), ângulos (3 floats) e escala (float). É uma lista plana |
+| Objetos | `EncTerrain{N}.obj` | Cifrado. Contém versão, mapa, quantidade e, por objeto: tipo (int16), posição (3 floats), ângulos em graus (3 floats) e escala (float). É uma lista plana ([spec dos objetos](../formatos/objetos-do-mapa-obj.md)) |
 | Altura | `TerrainHeight.OZB` | Dois modos, de 8 e de 24 bits; não ler como BMP comum (I.3.1, [spec](../formatos/heightmap-ozb.md)) |
 | Luz estática | `TerrainLight.jpg` (no disco como `.OZJ`) | Ver I.5 |
 | Minimapa | `mini_map.OZT` | Ver I.11 |
@@ -377,7 +377,10 @@ contra a regra do servidor e avisa quando uma célula será lida de forma difere
 | Parâmetro | Valor | Fonte |
 |---|---|---|
 | Pitch da cena principal | -48,5° | `C/Camera/DefaultCamera.cpp:667` |
-| Yaw padrão | -45°, ajustável pelo jogador em ±15° | `DefaultCamera.cpp:277`, `:340`, `:794-798` |
+| Yaw padrão | -45°, fixo. *Correção de 2026-12-27:* o ajuste de ±15° só existe na versão de depuração (`ENABLE_EDIT2`) | `DefaultCamera.cpp:277`, `:340`, `:785-798`; `C/App/Platform/Windows/Winmain.h:18-22` |
+| Posição | herói + (0,7071·D; −0,7071·D; D − 150), com D = 1.300 por padrão: 1.735,7 em linha reta. O zoom vai de 1.000 a 1.700 e vem travado (F10) | `DefaultCamera.cpp:68-90`, `:530-640` |
+| Ponto para onde olha | os pés do herói (com D = 1.300, erro de 0,15 unidade) | [spec do chão, §10](../formatos/chao-do-mapa-map.md#10-a-câmera-do-jogo) |
+| Plano próximo | 20 | `C/Camera/CameraState.cpp:23` |
 | FOV horizontal de referência | 40° nas câmeras principal, orbital e de seleção de personagem; 90° no login e na câmera livre | `C/Camera/CameraConfig.h:74`, `:158`, `:187`, `:236` |
 | FOV vertical | Calculado com a proporção travada em 4:3. O aspect real é ignorado; 40° horizontais dão cerca de 30,5° verticais. Em telas largas aparece **mais terreno nas laterais**, sem esticar | `CameraConfig.h:6-18` |
 | Plano distante | Multiplicado por 1,4 (3000 → 4200 no terreno), também na projeção | `CameraConfig.h:44`, `:163-165`; `C/Camera/CameraProjection.cpp:58-59` |
@@ -398,7 +401,8 @@ contra a regra do servidor e avisa quando uma célula será lida de forma difere
 - **Fato:** a luz estática do chão vem de `TerrainLight.jpg`. Crywolf e o Battle Castle têm as
   variantes 1 e 2 (`C/World/MapInfra/MapManager.cpp:1060-1090`).
 - **Fato:** essa imagem é multiplicada por `clamp(N·Sol + 0,5)` e pelo fator do "light mood" (o perfil
-  de luz do mapa), virando a luz de base de cada vértice (`ZzzLodTerrain.cpp:623-660`). O light mood só
+  de luz do mapa), virando a luz de base de cada vértice (`ZzzLodTerrain.cpp:623-660`). **A normal N é somada a cada mapa carregado e nunca zerada**
+  (`:504-523`): em Lorencia, vindo do login, o fator é 1 em quase tudo ([spec do chão, §6.3](../formatos/chao-do-mapa-map.md#63-a-normal-três-regras-diferentes), 2026-12-27). O light mood só
   age no **Enhanced**: no Classic ele fica desligado, e a luz do mapa é a original (`CD/light-mood.md:1-6`).
 - **Fato:** no modo Classic, a cada frame, a luz estática é copiada **só na região do frustum**
   (`ZzzLodTerrain.cpp:2922-2931`). As luzes dinâmicas (magias, tochas) são somadas com queda linear
@@ -1344,7 +1348,8 @@ indefinido e propunha um render graph.
   exista um motivo medido, por exemplo mais de 10 passes com dependências dinâmicas.
 - **Dois modos de aparência:**
   - **Classic:** espaço gama, iluminação por vértice e grade de luz, materiais clássicos. É o modo da
-    paridade P2;
+    paridade P2. A sombra das encostas tem uma chave, `video.classic_slope_light`, com o MuMain como padrão e a regra
+    do código de 2021 como opção (decisão de 2026-12-27; [spec do chão, §6.4](../formatos/chao-do-mapa-map.md#64-a-chave-de-configuração-do-nexum));
   - **Enhanced:** o pacote de 7 recursos que o MuMain criou (filtragem de textura, iluminação
     aprimorada, luzes dinâmicas, luz do sol, light mood, pós-processamento com AO e antialiasing),
     descrito em IV.9.7, sem compromisso de paridade (P3).
@@ -1976,7 +1981,7 @@ conhece os formatos originais, e por isso concentra o conhecimento de `formatos`
 | `EncTerrain{N}.map` | Camadas de tiles + alfa | `MapFileDecrypt`; índices de 0 a 29 |
 | `EncTerrain{N}.att` | Atributos estáticos | `MapFileDecrypt` + `BuxConvert`; **validar** as sentinelas e bytes < 128; **avisar** de cada célula que cliente e servidor leem diferente (I.3.2); exportar também no formato do servidor |
 | `EncTerrain{N}.obj` | Lista de objetos | Lista plana; separar em chunks na carga |
-| `TerrainLight.jpg` (OZJ) | Luz base por vértice | Pré-multiplicar `clamp(N·Sol + 0,5)` × perfil do mapa, ou guardar separado para o modo Enhanced |
+| `TerrainLight.jpg` (OZJ) | Luz base por vértice | Guardar a imagem crua. O fator de encosta é calculado na carga, conforme `video.classic_slope_light` (IV.7.6), e o perfil do mapa só vale no Enhanced |
 | `mini_map.OZT` | Textura do minimapa | 1024² (a confirmar por mapa) |
 | Tabelas de dados (itens, monstros, minimapa, textos) | JSON da engine | Seguir a [spec](../formatos/tabelas-de-dados.md): um perfil por tabela (campos, cifra, checksum e codificação). **Checksum certo não garante valores certos**: marcar os campos que um nome longo pode ter estragado. Conferir com as definições do OpenMU e seguir a regra dos números suspeitos (D-16). **No M1, só reconhecer e conferir**; a conversão é por etapas (D-08) |
 | Sons e músicas | Áudio | WAV (PCM e ADPCM), MP3 e Ogg Vorbis na cópia analisada ([spec](../audio/sons-e-musicas.md)). **No M1, só identificar** pelo conteúdo e avisar dos tipos desconhecidos. **No M7,** associar os arquivos aos ids do catálogo, copiar sem recodificar, testar cada arquivo até o fim e avisar dos que faltam ou falham. Aceitar taxas incomuns e ignorar maiúsculas nos nomes |
@@ -2072,7 +2077,9 @@ Dois recursos genéricos do kit, que o módulo MU liga onde precisar (I.8):
 
 ### IV.7.6 Luz em grade (Kit/Light)
 
-- **Luz base por vértice:** a importada (I.5).
+- **Luz base por vértice:** a importada (I.5), vezes o fator de encosta da chave `video.classic_slope_light`: 1 no padrão (`"mumain"`), ou a conta
+  do sol em `"source_2021"`. Ela vale também para os modelos, que leem a mesma grade
+  ([spec do chão, §6.4](../formatos/chao-do-mapa-map.md#64-a-chave-de-configuração-do-nexum)).
 - **Luzes dinâmicas, a cada tick:** somadas às células com queda linear `(alcance − d) / alcance` em
   células, só nas que estão dentro da região visível, com clamp ≥ 0. Luzes negativas escurecem.
 - **Corte em 1:** a grade guarda valores acima de 1. Para a paridade com o Classic, o chão corta a cor de
@@ -2094,7 +2101,8 @@ Dois recursos genéricos do kit, que o módulo MU liga onde precisar (I.8):
   referência, multiplicador do plano distante e limites de yaw ajustável.
 - **Valores do MU (módulo MU):**
   - pitch -48,5°;
-  - yaw -45°, com ajuste de ±15°;
+  - yaw -45° (o ajuste de ±15° só existe na versão de depuração do MuMain);
+  - distância 1.300, com zoom de 1.000 a 1.700, e plano próximo 20 (I.4);
   - FOV horizontal de 40°, com a proporção travada em 4:3;
   - plano distante × 1,4.
 
@@ -2572,7 +2580,7 @@ D-18. Arquivo JSON na pasta do usuário, com estas seções:
 
 | Seção | Conteúdo |
 |---|---|
-| `video` | Resolução, modo da janela, VSync, limite de FPS, MSAA, modo Classic ou Enhanced |
+| `video` | Resolução, modo da janela, VSync, limite de FPS, MSAA, modo Classic ou Enhanced, luz das encostas no Classic (`classic_slope_light`: `"mumain"` ou `"source_2021"`) |
 | `audio` | Volume de música e de efeitos; opção "Áudio 3D" e os barramentos extras dela |
 | `ui` | Escala de 75 a 150%, tema, idioma |
 | `controls` | Mapeamento de teclas |
@@ -2638,7 +2646,7 @@ Com `schema_version` e migrações. As **credenciais nunca** vão para esse arqu
 
 ### V.2.3 Imagens de referência
 
-- **Cenas fixas**, sempre no modo **Classic** e sem MSAA (nos dois programas), por exemplo:
+- **Cenas fixas**, sempre no modo **Classic**, sem MSAA (nos dois programas) e, no Nexum, com `classic_slope_light` em `"mumain"`, por exemplo:
   - Lorencia, numa posição e câmera conhecidas, ao meio-dia, sem efeitos aleatórios;
   - um personagem de cada classe parado, com equipamento +0, +9, +13 e +15;
   - Atlans com a água;
@@ -2954,8 +2962,8 @@ Perguntas que precisam de resposta antes do marco indicado. As que já estão no
 | Os sons e as músicas da instalação do jogador abrem até o fim? | formatos / interface | M7 (o M1 só identifica os arquivos) |
 | Qual música toca em cada mapa, zona e evento (P); os sons usados na primeira área jogável | interface | M7 |
 | `libvorbis` e `libogg` passam nos testes da D-12? Quais são as versões, as licenças e as falhas conhecidas? | externo / aprovação do dono | M7 |
-| Uso de `TW_ACTION`, `TW_CAMERA_UP` e `TW_ATT1` a `TW_ATT7`; de onde vem `TW_NOATTACKZONE` | render / gameplay | M3 |
-| Perfil de luz por mapa (light mood), névoa e céu | render | M3 |
+| Uso de `TW_ACTION` (parte conhecida: no Blood Castle e no Chaos Castle, lança da borda quem morre na célula). `TW_CAMERA_UP`, `TW_NOATTACKZONE` e `TW_ATT1` a `TW_ATT7`: **respondida em 2026-12-24**, na [spec do .att, §5.1](../formatos/atributos-de-terreno-att.md) | render / gameplay | M3 |
+| Perfil de luz por mapa (light mood), névoa e céu. **Respondida em 2026-12-27 para Lorencia no Classic:** sem light mood, sem névoa e sem céu, com o fundo liso (10, 20, 14) ([spec do chão, §9](../formatos/chao-do-mapa-map.md#9-sem-chão-fora-do-mapa-e-o-fundo)). Faltam os outros mapas e o Enhanced | render | M3 |
 | Tamanho real do `mini_map.OZT` em todos os mapas | formatos | M6 |
 | O ataque de outro jogador segue os atributos do jogador local? (P) Alguma das 9 actions sem velocidade é usada por número? (P) | render / gameplay | M4 |
 | As velocidades de cada arma, objeto e efeito que muda `Velocity` | render | Cada um ser feito |
@@ -2965,7 +2973,7 @@ Perguntas que precisam de resposta antes do marco indicado. As que já estão no
 | A tela de carregamento fica presa quando o servidor recusa um portal? (P) | protocolo | M4 |
 | Qual porta (45901 ou 45902) cabe a cada tipo de cliente (P) | protocolo | M2 |
 | O chat (porta 55980 no MuMain e 45980 no OpenMU) (P) | protocolo | M12 |
-| O `ChangeTerrainAttributes` existia no S6 original? (P) | protocolo | M11 |
+| ~~O `ChangeTerrainAttributes` existia no S6 original?~~ **Respondida em 2026-12-24:** o cliente importado em 2021 já o tratava | protocolo | M11 |
 | Tempo real do `LoadWorld` e draw calls do MuMain em Lorencia (P) | arquitetura / render | M3 (medição) |
 | Visual do Soul Barrier; efeitos de buff presos a ossos (P) | render | M10 |
 | Existência das "auras de conjunto completo" (+11, +13, +15) | render | M8 |
@@ -3092,7 +3100,8 @@ S→C = do servidor para o cliente. "Ext." = só no dialeto 106.3 do OpenMU.
 | Altura no arquivo | byte × 1,5 | ME:201 |
 | Altura especial (`TW_HEIGHT`) | 1200; câmera em 1201 | `ZzzLodTerrain.cpp:108`; `DefaultCamera.cpp:605-608` |
 | Tick de referência | 40 ms (25 por segundo) | ADR 0001; `PM:612` |
-| Pitch / yaw da câmera | -48,5° / -45° (±15°) | I.4 |
+| Pitch / yaw da câmera | -48,5° / -45° | I.4 |
+| Câmera em relação ao herói | (+919,24; −919,24; +1.150); plano próximo 20 | I.4 |
 | FOV horizontal | 40° (90° no login e na câmera livre); vertical travado em 4:3 | I.4 |
 | Plano distante | × 1,4 (3000 → 4200) | `CameraConfig.h:44`, `:163-165` |
 | Luz direcional dos modelos | luz do corpo × max(0,8·N·L + 0,4; 0,2), com L = (1,3; 0; 2) sem normalizar | `ModelLight.cpp:19-21`; `ModelLight.h:9-13` |
@@ -3202,6 +3211,8 @@ Os termos técnicos estão no [GLOSSARIO](../../GLOSSARIO.md). Os mais important
 - [Sons e músicas](../../../knowledge/audio/2026-12-01-sons-e-musicas.md)
 - [Luz e materiais dos modelos no Classic](../../../knowledge/render/2026-12-05-luz-e-materiais-dos-modelos-no-classic.md)
 - [Os 20 monstros do M1](../../../knowledge/render/2026-12-05-animacoes-dos-20-monstros-do-m1.md)
+- [O chão de Lorencia](../../../knowledge/formatos/2026-12-27-chao-de-lorencia-map-e-desenho.md) e
+  [os objetos do mapa](../../../knowledge/formatos/2026-12-27-objetos-do-mapa-obj.md)
 
 **Specs de formatos, animação e áudio** (resumem esses achados)
 

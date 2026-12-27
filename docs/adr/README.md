@@ -6,10 +6,16 @@ Cada ADR registra uma decisão importante, o motivo e as alternativas. Um ADR ac
 
 - para cada decisão do próprio Nexum (o ambiente, o fluxo, a ordem do roteiro, uma escolha que a spec não faz);
 - para cada desvio da [especificação de referência](../referencia/README.md): o Nexum decidiu diferente de uma D-xx;
-- quando a spec muda uma decisão que já tem ADR aqui: um ADR novo substitui o antigo, como os 0029 a 0031 e os 0036 a 0039;
+- quando a spec muda uma decisão que já tem ADR aqui: um ADR novo substitui o antigo, como os 0029 a 0031, os 0036 a 0039 e o 0057;
 - uma decisão nova da spec que o Nexum só segue não ganha ADR: os documentos a citam pelo número (D-xx).
 
-Os ADRs 0001 a 0020 são as decisões D-01 a D-20 da [especificação de referência](../referencia/README.md), adotadas uma por uma. Os ADRs 0021 a 0028 são decisões do Nexum, a maioria sobre o ambiente de desenvolvimento. Os ADRs 0029 a 0031 trazem as versões novas de D-04, D-09 e D-12, depois que a spec reescreveu o Enhanced. O ADR 0032 muda a ordem do roteiro da Parte VI: a rede do M2 vem antes do M1. O ADR 0033 dá um dono a cada biblioteca externa. O ADR 0034 põe o gerador do codec, o `packetgen`, em Python, rodando no build. O ADR 0035 põe o adaptador de servidor entre o protocolo e o jogo, e a gravação e o replay no módulo MU. Os ADRs 0036 a 0039 trazem as versões novas de D-08, D-16, D-19 e D-12, nessa ordem, e o 0039 substitui o 0031. O ADR 0040 cria a pasta de dados do módulo MU, uma exceção ao ADR 0022. Os ADRs 0041 a 0043 são decisões do Nexum sobre os assets e as ferramentas: o 0041 substitui o 0020, o 0042 substitui o 0036, e o 0043 põe as ferramentas de cada jogo na pasta dele, outra exceção ao ADR 0022. Os ADRs 0044 e 0045 vêm da fatia 3, o importador: o 0044 define os três formatos do cache, deixa as texturas sem compressão até o M3 e escolhe as bibliotecas do importador, e o 0045 recusa os modelos da versão `0x0E`, um desvio da IV.5. O ADR 0046 registra a revisão dos textos que o dono fez em 2026-12-03, inclusive nos ADRs aceitos, uma exceção à regra acima. O ADR 0047, da fatia 4, põe os shaders compilados pelo dev e gravados no repositório, um desvio do "no build" da D-04 que muda só esse ponto do ADR 0029. O ADR 0048, da retrospectiva da fatia 4, substitui o 0047: as ferramentas de shader ficam só no Windows, porque os termos da Microsoft no pacote do DXC permitem o uso só no Windows. O ADR 0049, da fatia 5, põe o ImGui num módulo novo, o `Engine/Authoring`, só no build de desenvolvimento, e não no `Engine/Debug`: um desvio da III.2 que muda só o dono do ImGui nos ADRs 0013 e 0033. O ADR 0050, da fatia 6, escolhe o `yyjson` como a biblioteca JSON, no lugar que o ADR 0033 reservou no `Engine/Core`, atrás de um leitor neutro: um desvio do Apêndice D, que cita outras duas. Ele também registra os dados dos personagens e dos monstros, no arquivo `Games/MuOnline/Data/characters.json`: além dos dados de animação do ADR 0037, os dados de desenho dos monstros e as peças de cada forma, com a mesma regra. O ADR 0051, também da fatia 6, registra as três regras de escolha das chaves que vieram do original (o atraso de uma chave, a amostra depois de um salto e o período N − 1 com a trava) como o modelo de pose do Classic no `Engine/Animation`, sem mudar código: outra pose, no Enhanced ou em outro jogo, pede uma escolha nova.
+Os ADRs 0001 a 0020 são as decisões D-01 a D-20 da [especificação de referência](../referencia/README.md), adotadas uma por uma, e os 0021 a 0028, quase todos, as do ambiente de desenvolvimento. Os seguintes são versões novas de uma D-xx, desvios da spec ou decisões do próprio Nexum: cada um diz no começo de onde vem, e a tabela mostra quem substituiu quem. Como cada decisão da spec virou um ADR, com os desvios, está no [README da referência](../referencia/README.md#como-a-spec-virou-o-nexum).
+
+O que a tabela não mostra:
+
+- **uma exceção à regra acima:** o ADR 0046 registra a revisão dos textos que o dono fez em 2026-12-03, também nos ADRs aceitos;
+- **ADRs que mudam só um ponto de outro, sem substituí-lo:** os 0040 e 0043, a organização das pastas do 0022; o 0048, o lugar onde os shaders do 0029 são compilados; e o 0049, o dono do ImGui nos 0013 e 0033;
+- **uma mudança sem ADR:** o 0024 diz que o `/fechar` abre o PR. Desde a P-0019, quem o abre é o `/implementar`, em rascunho, e, desde a P-0049, ele sai do rascunho na `/retrospectiva` ([WORKFLOW](../WORKFLOW.md)).
 
 | ADR | Decisão | Status |
 |---|---|---|
@@ -42,7 +48,7 @@ Os ADRs 0001 a 0020 são as decisões D-01 a D-20 da [especificação de referê
 | [0027](0027-central-de-conhecimento-e-sala-limpa.md) | Central de conhecimento em sessão separada e sala limpa vigiada | aceita |
 | [0028](0028-prova-visual-e-paridade.md) | Prova visual e paridade visual | aceita |
 | [0029](0029-sdl3-e-sdl-gpu.md) | Plataforma e GPU com SDL3 e SDL GPU, com o Vulkan como padrão no Windows | aceita |
-| [0030](0030-render-forward-classic-e-enhanced.md) | Render forward com passes fixos, Classic em espaço gama e o Enhanced do MuMain como referência | aceita |
+| [0030](0030-render-forward-classic-e-enhanced.md) | Render forward com passes fixos, Classic em espaço gama e o Enhanced do MuMain como referência | substituída pelo 0057 |
 | [0031](0031-audio-paridade-primeiro-e-audio-3d.md) | Áudio com paridade primeiro e o Áudio 3D como opção à parte | substituída pelo 0039 |
 | [0032](0032-rede-antes-do-importador.md) | A rede antes do importador, com o M2 dividido em duas partes | aceita |
 | [0033](0033-dono-de-cada-biblioteca-externa.md) | O módulo dono de cada biblioteca externa e os tipos de vocabulário | aceita |
@@ -69,3 +75,4 @@ Os ADRs 0001 a 0020 são as decisões D-01 a D-20 da [especificação de referê
 | [0054](0054-grade-de-celulas-e-resultado-novo-do-indice.md) | A grade de células do cache e o resultado "células" no índice, sem mudar a versão da conversão | aceita |
 | [0055](0055-comandos-no-contrato-e-mucap-2.md) | O comando de andar no contrato do servidor e a versão 2 da gravação | aceita |
 | [0056](0056-andar-do-personagem.md) | O que o andar do personagem faz de diferente do cliente original | aceita |
+| [0057](0057-render-forward-e-luz-das-encostas.md) | Render forward com passes fixos, o Classic com a luz das encostas à escolha e o Enhanced do MuMain como referência | aceita |
