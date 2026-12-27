@@ -9,7 +9,7 @@ atualizado-em: 2026-12-27
 
 ## Agora
 
-**A fatia 10, o chão de Lorencia em 3D, está aprovada e em andamento** ([spec](../specs/0010-chao-em-3d/spec.md) e [plano](../specs/0010-chao-em-3d/plan.md)), na branch `fatia/0010-chao-em-3d`. É a primeira do M3. Na ferramenta do mapa, o chão aparece com as texturas do jogo, a água, a luz do mapa e a câmera do original, e o mouse acerta a célula, também para mandar andar. Os consertos e as checagens já aceitos vêm antes do chão. A grama ficou para a próxima fatia do M3.
+**A fatia 10, o chão de Lorencia em 3D, está aprovada e em andamento** ([spec](../specs/0010-chao-em-3d/spec.md), [plano](../specs/0010-chao-em-3d/plan.md) e [tarefas](../specs/0010-chao-em-3d/tasks.md)), na branch `fatia/0010-chao-em-3d`. É a primeira do M3. Na ferramenta do mapa, o chão aparece com as texturas do jogo, a água, a luz do mapa e a câmera do original, e o mouse acerta a célula, também para mandar andar. Os consertos e as checagens já aceitos vêm antes do chão. A grama ficou para a próxima fatia do M3.
 
 O M0, o M1 e o M2 estão fechados, com as fatias 0 a 9 e a consolidação de 2026-12-27 na `main`. O que cada fatia entregou está em [Concluídas](ROADMAP.md#concluídas), no ROADMAP, e no report dela. Dois casos conhecidos da fatia 9 ficaram para o M4, por escolha do dono: num servidor recém-ligado, cerca de 1 em cada 7 personagens nasce preso, e basta ligar o servidor de novo ([P-0079](PROPOSALS.md)); e a marca de quem anda pelo cliente do MuMain dá pulos na ferramenta do mapa ([TD-0085](TECH_DEBT.md)).
 
@@ -19,7 +19,7 @@ O M0, o M1 e o M2 estão fechados, com as fatias 0 a 9 e a consolidação de 202
 
 ## Próxima ação
 
-1. A lista de tarefas da fatia 10 (`tasks.md`) e depois uma tarefa por vez, na ordem do [plano](../specs/0010-chao-em-3d/plan.md#abordagem): o dono abre uma conversa nova com `/orquestrar`. O andamento fica no `tasks.md`.
+1. As tarefas da fatia 10, uma por vez, na ordem da [lista](../specs/0010-chao-em-3d/tasks.md), onde fica o andamento. A sessão que coordena (`/orquestrar`) abre uma sessão nova para cada uma, e o PR fica em rascunho até a retrospectiva.
 2. Em paralelo e sem pressa, o dono leva duas perguntas à central: a posição de outro jogador, para antes do M4, pronta em ["Para levar à central"](../specs/0009-andar/tasks.md#para-levar-à-central), e a altura do personagem num exemplo da câmera, pronta no [plano da fatia 10](../specs/0010-chao-em-3d/plan.md#para-levar-à-central-sem-segurar-a-fatia).
 3. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
 

@@ -1,7 +1,7 @@
 ---
 id: 0010
 titulo: O chão de Lorencia em 3D, com as texturas, a luz do mapa, a câmera do jogo e o mouse
-status: aprovada
+status: em-andamento
 aprovada-em: 2026-12-27
 marco: M3
 ---
