@@ -1,9 +1,8 @@
-# [0009-CA-03]
 # Runs a case that does not reach its end (UnfinishedCaseTest.cpp), after one that does, and checks what the program
 # had already written: the name and the file of each case, before it started, and the text of the case that ended
-# (P-0068). With ENDS=stopped, the program is stopped in the middle of the case, as CTest does with a test that hangs.
-# With ENDS=crashed, the case crashes and doctest says nothing about it. A plain CTest test cannot check either: both
-# ends are failures, whatever the output says.
+# (P-0068, CA-03 of specs/0009-andar/spec.md). With ENDS=stopped, the program is stopped in the middle of the case, as
+# CTest does with a test that hangs. With ENDS=crashed, the case crashes and doctest says nothing about it. A plain
+# CTest test cannot check either: both ends are failures, whatever the output says.
 #
 # cmake -DPROGRAM=<path> -DENDS=<stopped|crashed> -P CheckUnfinishedCase.cmake
 
@@ -26,7 +25,7 @@ endif()
 
 foreach(limit IN LISTS limits)
     # At the limit, CMake ends the program, so it does not stay behind.
-    execute_process(COMMAND "${PROGRAM}" "--test-case=a case that ends,*${case}"
+    execute_process(COMMAND "${PROGRAM}" "--test-case=a case that ends,${case}"
         RESULT_VARIABLE result OUTPUT_VARIABLE output ERROR_VARIABLE errors TIMEOUT ${limit})
     if(errors MATCHES "the case started")
         break()
@@ -54,7 +53,7 @@ set(file "\\(UnfinishedCaseTest\\.cpp\\)\r?\n")
 string(CONCAT expected
     "running the case a case that ends ${file}"
     "the text of the case that ended\r?\n"
-    "running the case \\[0009-CA-03\\] ${case} ${file}$")
+    "running the case ${case} ${file}$")
 if(NOT output MATCHES "${expected}")
     message(FATAL_ERROR "the name of the case that did not end is not the last line of the output; ${seen}")
 endif()

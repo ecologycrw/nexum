@@ -27,7 +27,7 @@ TEST_CASE("a case that ends") {
     CHECK(true);
 }
 
-TEST_CASE("[0009-CA-03] a case that waits to be stopped") {
+TEST_CASE("a case that waits to be stopped") {
     SayThatTheCaseStarted();
     // Longer than the longest wait of the script. It has an end so that the program never stays behind, even
     // when the script itself is stopped.
@@ -35,7 +35,7 @@ TEST_CASE("[0009-CA-03] a case that waits to be stopped") {
     CHECK(true);
 }
 
-TEST_CASE("[0009-CA-03] a case that crashes without a report") {
+TEST_CASE("a case that crashes without a report") {
     SayThatTheCaseStarted();
     // doctest reports an abort, with the name of the case. Without its handler, the program ends as in the
     // crashes that doctest does not see.
