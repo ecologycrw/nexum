@@ -1,10 +1,10 @@
 ---
 id: 0030
 titulo: Render forward com passes fixos, Classic em espaço gama e o Enhanced do MuMain como referência
-status: aceita
+status: substituida
 data: 2026-11-20
 substitui: 0009
-substituida-por:
+substituida-por: 0057
 ---
 
 # ADR 0030: Render forward com passes fixos, Classic em espaço gama e o Enhanced do MuMain como referência

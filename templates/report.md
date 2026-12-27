@@ -19,6 +19,10 @@ O nível de paridade (P0 a P3) que a fatia tocou, o teste que o mede e o resulta
 
 As imagens da cena de prova, os números medidos, o tempo de quadro e o que a IA e o revisor viram. Se a fatia não muda o que aparece na tela: "não se aplica".
 
+## Desempenho
+
+A linha `time: the whole run` do `MuClient` neste computador, no mesmo uso da fatia anterior, ao lado da linha dela. Uma piora de mais de 10% diz a causa, ou vai para a decisão do dono ([definição de pronto](../docs/WORKFLOW.md#definição-de-pronto), item 5, e [TD-0087](../docs/TECH_DEBT.md)). Se a fatia não muda o que o `MuClient` faz num quadro: "não se aplica".
+
 ## Sala limpa
 
 Seção obrigatória. A checklist de sala limpa, conferida para as tarefas que implementaram comportamento do MU; o texto oficial de cada item fica no [WORKFLOW](../docs/WORKFLOW.md#sala-limpa). Se nenhuma implementou: "não se aplica: a fatia não implementa comportamento do MU".

@@ -119,10 +119,9 @@ As regras das animações e dos estados das malhas estão nas páginas do [Anima
 
 ## Invariantes relevantes
 
-- **INV-19:** a área só existe no build de desenvolvimento, e o teste da marca prova que o código dela não chega ao build de jogador.
 - **INV-08 e INV-17:** o visualizador lê só o cache, e nenhuma captura de um modelo real entra no repositório.
 - **INV-06:** o cache é montado antes da janela, a leitura do modelo fica num worker, e a arrumação é lida antes do primeiro quadro e gravada depois do último; o quadro nunca espera pelo disco.
-- **INV-19:** as ferramentas, a casca e o ImGui só existem no build de desenvolvimento, e o teste das marcas prova isso nos bytes.
+- **INV-19:** a área, as ferramentas, a casca e o ImGui só existem no build de desenvolvimento, e o teste das marcas prova, nos bytes, que nada disso chega ao build de jogador.
 - **INV-13:** com o modelo na tela, um quadro não pede memória (CA-17 da fatia 4), nem com o relatório do laço no log, nem com as ferramentas e os quatro painéis abertos, contando o que o ImGui pede (CA-14 da fatia 5), nem com os seis painéis e um personagem de 5 peças ou um monstro com brilho tocando os estados (CA-12 da fatia 6).
 - **INV-04:** o desenho só lê o estado dos ticks.
 - **INV-03:** as regras do MU ficam aqui e em `Mu/Assets`; a engine recebe só materiais e números neutros.

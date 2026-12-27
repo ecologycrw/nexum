@@ -196,6 +196,20 @@ Assert-Lines 'a field of a front matter, without its comment' @('rascunho', '') 
     (Get-FrontMatterValue @('---', 'status: rascunho   # rascunho | aprovada', '---') 'status'),
     (Get-FrontMatterValue @('---', 'id: 0007', '---') 'status'))
 
+# Claude Code cuts a long output and keeps only its beginning, and the STATUS is the part that grows.
+$printed = @(powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $PSScriptRoot '..\..\.claude\hooks\session-start.ps1'))
+$excerpt = [Array]::IndexOf($printed, 'Trecho de docs/STATUS.md:')
+$kinds = [ordered]@{
+    stage = '^(Etapa|Atencao): '; tasks = '^Tarefas'; reference = '^(Spec de referencia|ATENCAO|Central de conhecimento): '
+    proposals = '^Propostas abertas'; rules = '^Regras: '
+}
+Assert-Lines 'what a session must never miss is printed before the excerpt of the STATUS' @(
+    'stage True', 'tasks True', 'reference True', 'proposals True', 'rules True', 'the excerpt is the last part True'
+) (@(foreach ($kind in $kinds.Keys) {
+            $lines = @(for ($i = 0; $i -lt $printed.Count; $i++) { if ($printed[$i] -match $kinds[$kind]) { $i } })
+            "$kind $($lines.Count -gt 0 -and $lines[-1] -lt $excerpt)"
+        }) + "the excerpt is the last part $(@($printed | Select-Object -Skip ($excerpt + 1) | Where-Object { $_ -notmatch '^  ' }).Count -eq 0)")
+
 Write-Output "session-start tests: $($script:total - $script:failures) of $($script:total) passed."
 if ($script:failures -gt 0) { exit 1 }
 exit 0

@@ -388,7 +388,7 @@ class StructureCheckTests(TempRepositoryTest):
     def test_files_of_the_original_game_are_refused_anywhere(self) -> None:
         for path in ("Content/Player.bmd", "Content/Grass.OZJ", "docs/sample.ozt", f"{TOOL}/Tests/Light.ozb",
                      "Content/World1/EncTerrain1.att", "Content/World1/EncTerrain1.map", "Content/terrain1.att",
-                     "Content/TerrainHeight.OZB"):
+                     "Content/TerrainHeight.OZB", "Content/World74/CWScript74.cws"):
             with self.subTest(path=path):
                 self.write(path, "")
                 self.assert_refused(structure_check.run(self.root), "never enter the repository (INV-17)")

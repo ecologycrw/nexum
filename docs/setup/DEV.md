@@ -66,7 +66,7 @@ Fora da CI, os comandos mostram só um resumo de cada passo: os testes que passa
 - **A ordem sorteada** ([P-0061](../PROPOSALS.md)): cada rodada começa os testes numa ordem diferente, para dois programas que se atrapalham aparecerem mais cedo. O comando mostra o número do sorteio ("test order: seed N") e como repetir: `py scripts/dev.py --seed N test` (ou `sanitize`, ou `release`) começa os testes na mesma ordem. O momento exato em que cada um termina ainda varia. Um CTest antigo, sem essa opção, roda na ordem de sempre.
 - **O commit logo depois do `verify`:** o `verify` que passa inteiro anota em `build/verified-content.txt` o conteúdo exato que aprovou. O `quick` do commit compara: se nada mudou, roda só as checagens do repositório. Qualquer diferença, mesmo num documento, roda tudo. Por isso, atualize os documentos e o `tasks.md` antes do `verify`, e não depois.
 
-O `scripts/dev.py` encontra o Visual Studio sozinho, então os comandos funcionam em qualquer terminal.
+O `scripts/dev.py` encontra o Visual Studio sozinho, então os comandos funcionam em qualquer terminal. **Por enquanto, rode-o pelo Bash, e não pelo PowerShell:** num console em UTF-8, como o do PowerShell das sessões da IA, um build pode deixar um objeto velho, e o `verify` pode aprovar um código que não é o de agora ([Quando o `verify` cai sem erro no código](#quando-o-verify-cai-sem-erro-no-código)). O conserto é a [P-0076](../PROPOSALS.md), a primeira tarefa da fatia 10.
 
 ### Um alvo ou um teste só
 
@@ -83,7 +83,7 @@ py scripts/dev.py one --label visual-proof
 
 | O que vai depois do `one` | O que faz |
 |---|---|
-| um alvo do build | compila o alvo e roda todo teste que usa o programa dele: o próprio, a segunda rodada com o Direct3D 12 e os que o abrem por um roteiro. O `MuClient` tem quase 90 e leva cerca de 1 minuto. Um alvo sem teste só é compilado, e o comando diz que nada foi testado |
+| um alvo do build | compila o alvo e roda todo teste que usa o programa dele: o próprio, a segunda rodada com o Direct3D 12 e os que o abrem por um roteiro. O `MuClient` tem dezenas deles e leva cerca de 1 minuto. Um alvo sem teste só é compilado, e o comando diz que nada foi testado |
 | o nome de um teste do CTest | compila os programas que ele usa e roda só ele, com os testes que preparam algo para ele, como o cache de teste |
 | `--label NOME`, no lugar do alvo | roda os testes com a etiqueta: `visual-proof`, [`openmu`](#o-servidor-de-teste-do-openmu), [`real-cache`](#o-teste-do-cache-real) e [`real-data`](#o-teste-dos-arquivos-reais) |
 | `--case TEXTO` | roda só os casos do doctest com esse texto no nome, sem diferenciar maiúsculas. Nenhum caso com o texto é uma falha |
@@ -210,7 +210,7 @@ $env:NEXUM_REAL_CACHE = (Resolve-Path cache\mu).Path
 py scripts/dev.py one --label openmu
 ```
 
-**A caminhada** ([CA-19 da fatia 9](../../specs/0009-andar/spec.md)) leva cerca de 1 minuto. Primeiro, um programa só dos testes, o `openmu_wrong_walk`, entra com a `test2` e pede, uma vez, um andar que começa a 6 células de onde ela está. O servidor escreve um aviso no log, e o roteiro que lê o log precisa recusá-lo. Depois, a `test0` anda por quatro pontos, dentro e fora da zona segura, sem nenhuma correção. O programa fecha no meio de um caminho, entra de novo e anda mais, e o mesmo roteiro não pode achar nada no que veio depois do pedido errado. O roteiro pede o log ao Docker, então o servidor precisa ser o do `compose.yaml`.
+**A caminhada** ([CA-19 da fatia 9](../../specs/0009-andar/spec.md)) leva cerca de 1 minuto. Primeiro, um programa só dos testes, o `openmu_wrong_walk`, entra com a `test2` e pede, uma vez, um andar que começa a 6 células de onde ela está. O servidor escreve um aviso no log, e o roteiro que lê o log precisa recusá-lo. Depois, a `test0` anda por quatro pontos, dentro e fora da zona segura, sem nenhuma correção. O programa fecha no meio de um caminho, entra de novo e anda mais, e o mesmo roteiro não pode achar nada no que veio depois do pedido errado. O roteiro pede o log ao Docker, então o servidor precisa ser o do `compose.yaml`. Num servidor recém-ligado, este teste pode falhar sem defeito no andar: cerca de 1 em cada 7 personagens nasce numa célula bloqueada ([P-0079](../PROPOSALS.md)). Nesse caso, desligue o servidor (`down`), ligue-o de novo (`up -d`) e repita o teste.
 
 **O log do servidor.** Num andar sem problema, o OpenMU não escreve nada. O roteiro recusa qualquer aviso ou erro, de qualquer assunto, porque a linha não diz de qual conta ela é, e também a linha informativa do excesso de velocidade. Ele termina com 0 se não há nada a recusar, com 1 se há, mostrando as linhas, e com 2 se o log não serve de prova: sem as linhas do começo do servidor, por exemplo. Para ler o log inteiro, desde que o servidor ligou:
 
@@ -355,9 +355,16 @@ Os programas ficam em `build/linux-fuzz/fuzz/`, e o `targets.txt` dessa pasta di
 
 O fluxo `fuzz-hour` (`.github/workflows/fuzz-hour.yml`) roda por 1 hora, no GitHub, cada alvo que o arquivo `tests/fuzz/one-hour.txt` pede. Todos os alvos de hoje já tiveram a hora deles: os 13 do M1, na fatia 7; os dois novos da fatia 8, o `muimport_att` e o `nexum_assets_cell_field`, na própria fatia; e os oito que faltavam, os da rede, o da gravação, o da versão e o do PNG, na fatia 9. Ainda não há uma rodada toda noite ([TD-0072](../TECH_DEBT.md)).
 
-1. **Pedir.** No `tests/fuzz/one-hour.txt`, deixe só os alvos que vão rodar, um por linha, com o nome do `nexum_add_fuzz_target(`, e diga o motivo no comentário. O envio dessa mudança para uma branch `fatia/**` começa a rodada. Um envio que não muda o arquivo não começa outra nem cancela a que está rodando. Um nome desconhecido ou repetido, ou um pedido vazio, falha antes de compilar. Depois que o fluxo chegar à `main`, ele também pode ser pedido à mão, na aba "Actions".
+1. **Pedir.** No `tests/fuzz/one-hour.txt`, deixe só os alvos que vão rodar, um por linha, com o nome do `nexum_add_fuzz_target(`, e diga o motivo no comentário. O envio dessa mudança para uma branch `fatia/**` começa a rodada. Um envio que não muda o arquivo não começa outra nem cancela a que está rodando. Um nome desconhecido ou repetido, ou um pedido vazio, falha antes de compilar. Ele também pode ser pedido à mão, na aba "Actions".
 2. **Conferir.** Cada alvo tem um job, `fuzz-hour (<alvo>)`, e todos rodam ao mesmo tempo: a rodada dos 13 levou 1 h 3 min. A prova são todos os jobs verdes, e um job cancelado não conta. No fim do registro de cada um, a linha "Done N runs in N second(s)" diz quanto tempo ele rodou.
 3. **Se um alvo falhar,** os outros continuam, e a entrada que falhou fica no artefato `failing-input-<alvo>-<tentativa>` da rodada. Ela vira uma semente na pasta `FuzzSeeds` do alvo, a correção leva um teste, e um pedido novo, só com esse alvo, roda a hora de novo. Um alvo cujo leitor mudar depois da rodada também roda de novo.
+
+**Que alvo uma mudança alcança,** além do leitor que dá o nome a ele:
+
+- **`muonline_recording`:** faz o replay inteiro de cada gravação válida. Ele alcança a gravação, a tradução, a visão do mundo, o cliente online, as regras do andar e as áreas `Grid` e `Movement` do Kit: quase toda mudança no andar;
+- **`muonline_dialect_packets`:** lê também o item e a aparência, traduz a mensagem e a aplica na visão do mundo;
+- **o `PacketFields.hpp`** alcança o `muonline_frame_reader`, o `muonline_cipher`, o `muonline_dialect_packets` e o `muonline_recording`;
+- **o `MessageText.hpp` do `muimport`** alcança todos os alvos dele, e o `ByteAt.hpp`, o `muimport_att`, o `muimport_audio`, o `muimport_ozb` e o `muimport_ozt`.
 
 Com o número da rodada, estes comandos mostram os jobs, baixam a entrada que falhou e pedem de novo só os jobs que falharam ou foram cancelados, com os programas já compilados, que ficam guardados por 7 dias:
 
@@ -383,6 +390,19 @@ No Windows, um assert da biblioteca do C++, um `abort` ou uma queda abrem uma ja
 - **O caso em que o programa parou:** o `main` dos testes comuns escreve `running the case <nome> (<arquivo>)` antes de cada caso começar e entrega a saída na hora. Num teste encerrado pelo tempo limite, ou que caiu sem explicação, a última linha dessas diz qual caso foi ([P-0068](../PROPOSALS.md)). Os testes `nexum_test_main_names_the_case_that_stopped` e `nexum_test_main_names_the_case_that_crashed` param um programa no meio de um caso, derrubam outro e conferem o nome na saída.
 
 A variável e o tempo limite ficam no `CMakePresets.json`, que é uma trava.
+
+### Quando o `verify` cai sem erro no código
+
+Casos já vistos no computador do dono, nas fatias 7 a 9. Antes de rodar de novo, copie do `build/dev-last.log` o que falhou, porque cada comando o reescreve.
+
+| O que aparece | O que é | O que fazer |
+|---|---|---|
+| um teste que ninguém mexeu cai com uma falha de memória, e o `one` diz que não há nada a compilar | um objeto velho, sem a lista dos cabeçalhos que usa: ele não é refeito quando um deles muda | a [P-0076](../PROPOSALS.md) diz como achar esses objetos e consertar. Depois, rode o `scripts/dev.py` pelo Bash |
+| `LLVM ERROR: out of memory` na análise estática, ou o erro `C1060` do compilador | a memória virtual do computador está quase cheia, em geral por causa de outro programa | feche o que a sessão abriu, não rode mais nada junto e use `PYTHON_CPU_COUNT=5`, que faz 5 análises por vez. Ela não limita a compilação: se faltar memória também nela, o dono reinicia o computador |
+| `Process not started`, ou `BAD_COMMAND` | o programa de teste sumiu ou não abriu | compile só ele com o `one` e rode o `verify` outra vez |
+| `(Timeout)` | um teste parado, ou um computador ocupado demais | a última linha `running the case` diz qual caso era. Rode esse programa sozinho, com o `one`, para comparar |
+
+Uma falha que volta depois disso é um defeito: ache a causa, e não repita até passar.
 
 ## O que roda automaticamente
 

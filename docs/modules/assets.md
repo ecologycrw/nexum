@@ -182,3 +182,4 @@ Em `Engine/Assets/Tests/`:
 
 - [TD-0042](../TECH_DEBT.md): as texturas em RGBA de 8 bits, sem a compressão BCn e sem mipmaps, até o M3.
 - [TD-0049](../TECH_DEBT.md): a carga leva um modelo por vez, sem os grupos de vida e sem a contagem de referências, até o M3.
+- [TD-0057](../TECH_DEBT.md): a carga lê e envia à placa também as malhas que o jogo nunca desenha, e uma textura inválida numa delas faz o modelo falhar, até o M3.

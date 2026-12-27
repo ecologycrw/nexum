@@ -1,5 +1,5 @@
 #!/bin/sh
-# Blocks commits that contain secrets (INV-15): secret-looking files and key or token patterns.
+# Blocks commits that contain secrets (INV-18): secret-looking files and key or token patterns.
 set -eu
 
 status=0

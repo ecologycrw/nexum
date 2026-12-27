@@ -41,6 +41,7 @@ Termos usados no projeto, em português simples.
 | **Enhanced** | O modo de aparência aprimorado, criado pelo MuMain: filtragem de textura, iluminação aprimorada, luzes dinâmicas, luz do sol, light mood, pós-processamento e antialiasing, sem compromisso de paridade. Não inclui o som |
 | **Enquadramento** | Cortar o fluxo contínuo de bytes do TCP em mensagens separadas, lendo o tamanho no cabeçalho |
 | **Época** | Um número local que muda a cada conexão e a cada troca de mapa. Mensagens e eventos de uma época velha são descartados |
+| **Escada de erros** | A regra da retrospectiva para um erro que se repete: na segunda vez, vira uma regra escrita; se uma máquina puder conferi-la, vira uma trava |
 | **Estado da malha** | Como uma malha de um modelo é desenhada no Classic: opaca, com recorte e mistura (as partes transparentes, como penas e folhas) ou com brilho (somada à imagem). Fica de fora do desenho quando o nome da textura pede. O módulo MU decide o estado pelas marcas do material e pela transparência da textura |
 | **Evento neutro** | A tradução de um pacote para algo que o jogo entende sem saber de bytes, como "o objeto X entrou na visão em P" |
 | **Fatia** | Uma etapa pequena e completa do desenvolvimento, que entrega algo que dá para ver funcionando ou medir |
@@ -51,6 +52,7 @@ Termos usados no projeto, em português simples.
 | **GPU** | A placa de vídeo. A **integrada** vem junto do processador e é mais fraca que uma placa separada |
 | **Grade de alturas** | O arquivo do cache com a altura do chão de um mapa, um número por célula (`.nxheight`). O `muimport` faz uma para cada um dos 48 mapas, e o mundo em 3D vai usá-las |
 | **Grade de células** | O arquivo do cache com um número de 0 a 255 para cada célula de um mapa (`.nxcells`). O `muimport` guarda nela os atributos das células, e a ferramenta do mapa os mostra |
+| **Grade de luz** | A luz do chão de um mapa, uma cor para cada canto das células, com as luzes das tochas e das magias somadas. O chão, os personagens e os objetos leem a mesma grade |
 | **GridRpg** | O kit do gênero do Nexum: os sistemas de um RPG de ação em grade, sem nada específico do MU |
 | **Handle geracional** | Uma referência a algo que pode deixar de existir, feita de um índice e de uma "geração". Um handle velho nunca aponta para um objeto novo que ocupou o mesmo lugar |
 | **Hook** | Um script que roda automaticamente antes ou depois de uma ação (um commit, um comando da IA) e pode bloqueá-la |
@@ -64,10 +66,13 @@ Termos usados no projeto, em português simples.
 | **Linha vermelha** | A regra de que a Engine e o Kit não sabem o que é MU: nenhum nome, número ou código de pacote do jogo dentro deles. Uma checagem automática confere |
 | **Lista 2D** | O que um quadro desenha por cima da cena em 3D: triângulos com textura e cor, cada grupo só dentro de um retângulo. Hoje leva as janelas das ferramentas; no M6, também a interface do jogo |
 | **LUT de cor** | Uma tabela que troca cada cor da tela por outra, para dar um tom próprio a cada mapa. No Enhanced é opcional e nunca clareia a imagem |
+| **Luz das encostas** | Se as encostas viradas para longe do sol ficam mais escuras no modo Classic. O jogador escolhe: a do MuMain, sem essa sombra (o padrão), ou a do código de 2021, com ela ([ADR 0057](adr/0057-render-forward-e-luz-das-encostas.md)) |
 | **`main`** | A branch principal: a versão oficial, aprovada pelo dono |
+| **Malha** | A superfície de um modelo 3D, feita de triângulos. Um modelo pode ter várias, cada uma com a sua textura |
 | **Marcas do material** | O que o nome da textura de uma malha pede ao desenho, como "pode brilhar" ou "fica escondida". O `muimport` as lê do nome e as grava no modelo; a engine só as guarda, e o módulo MU sabe o que cada uma quer dizer |
 | **Marco** | Um objetivo grande do roteiro (M0 a M15), como "rede sem gráficos". Pode virar várias fatias |
 | **Merge (squash)** | Juntar uma branch na `main`. O *squash* transforma todos os commits da branch num commit só |
+| **Mipmaps** | Cópias menores de uma textura, que a placa de vídeo usa de longe para a imagem não cintilar |
 | **Modo de autoria (Authoring)** | O modo do build de desenvolvimento com as ferramentas em ImGui: inspetores, visualizadores, editores e console. Hoje ele tem o visualizador de modelos (`MuClient --authoring`) e a ferramenta do mapa (`MuClient --authoring --map`), com as ferramentas da casca |
 | **Módulo** | Uma peça da engine com função própria, guardada numa pasta com o código e os testes dela. `Core` e `Platform` são módulos |
 | **Módulo MU** | A camada de cima, em `Games/MuOnline`: tudo o que é específico do MU e do OpenMU |
@@ -77,6 +82,7 @@ Termos usados no projeto, em português simples.
 | **Ocupação** | As células de um mapa onde há alguém agora, refeitas a cada tick. O caminho desvia delas, como das paredes |
 | **OpenMU** | O servidor open source em C#, com licença MIT. É o servidor do Nexum, sem modificações |
 | **Ordem de andar** | O pedido do jogador para o personagem ir até uma célula. No jogo, é um valor simples, sem nada de bytes, que só vira um pacote na hora de sair para o servidor. A gravação guarda cada trecho pedido, e o replay o repete |
+| **Osso** | Uma peça do esqueleto invisível de um modelo. A animação move os ossos, e cada ponto da malha segue o seu |
 | **Painel** | Uma ferramenta da casca, numa janela própria, com uma linha no menu "Ferramentas" que a abre e fecha, como os painéis Modelos, Animações e Controles do visualizador e os painéis Mapa e Camadas da ferramenta do mapa |
 | **Paleta de ossos** | A lista com o lugar de cada osso de um modelo no quadro, que a placa de vídeo usa para pôr cada ponto da malha no lugar (o skinning) |
 | **Paridade (P0 a P3)** | Os níveis de fidelidade ao original: P0 protocolo, P1 comportamento, P2 visual clássico, P3 visual aprimorado. Cada nível tem um teste |
@@ -112,6 +118,8 @@ Termos usados no projeto, em português simples.
 | **Shader** | Um programa pequeno que roda na placa de vídeo e decide onde e com que cor cada ponto aparece. Os do Nexum são escritos em HLSL e compilados pelo dev, que grava o resultado no repositório; o jogo não traz o compilador |
 | **Skinning** | Deformar a malha de um personagem de acordo com os ossos do esqueleto |
 | **Spec** | Uma especificação: na central, a descrição completa de um formato ou sistema; no Nexum, o que uma fatia entrega e como saber que está pronta |
+| **Textura** | A imagem que cobre uma malha ou o chão |
+| **Thread** | Uma linha de trabalho do programa. Várias rodam ao mesmo tempo, para uma não esperar pela outra |
 | **Tick fixo** | A lógica do jogo avança em passos de 40 ms (25 por segundo), não importa o FPS |
 | **Trava** | Qualquer proteção automática: hook, permissão, teste de arquitetura, CI, regra do GitHub |
 | **Trecho** | A parte de um caminho que vai num pedido só ao servidor, de até 13 passos. Um caminho longo vira vários trechos, e o seguinte só sai com o anterior terminado e respondido. Um trecho pode ser confirmado, encurtado, corrigido ou ficar sem resposta |
