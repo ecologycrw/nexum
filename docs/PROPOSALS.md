@@ -263,6 +263,22 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (o programa usa pouco mais da metade dos 600 s; a causa, e o tempo que ela custa a cada `verify`, continuam)
 - Status: aberta
 
+### P-0080: os achados menores da revisão da fatia 9
+- Origem: a revisão da fatia 9, em 2026-12-27, com cinco revisores; cada achado está na [lista da fatia](../specs/0009-andar/tasks.md#revisão)
+- Tipo: fatia (uma tarefa de arrumação), com três partes em travas (`scripts/dev.py`, `scripts/checks/` e `.claude/hooks/`)
+- Evidência: nenhum destes muda o que o personagem faz, e nenhum esconde um erro de hoje. Eles ficaram fora da revisão, que só corrigiu os importantes:
+  - **um aviso errado no painel Mapa** (`HeroOrders::WhyNot`): se a releitura do mapa do personagem falha, o clique diz "outro estado do mapa dele", e não que a grade falta. Só acontece com o cache refeito com o programa aberto;
+  - **textos que dizem outra coisa que o código:** a mensagem do ponto de controle depois de "a tick without events" (`ReplayServer.cpp`), que desde a T15 é "without events or commands"; quem usa as sementes (`RecordingSeeds.hpp`) e a gravação de referência (o README dela, sem o `MapSessionTest.cpp`); "as duas partes do tick" do `OnlineWalkTest.cpp`, que são três; o CA-12 que falta no comentário do `CMakeLists.txt` dos testes do Kit; a medida velha do TD-0039; de quem é a grade entregue no passo 4, na ARCHITECTURE; as paradas da fatia na linha do histórico do STATUS; e uma linha de 174 colunas no `Games/MuOnline/CMakeLists.txt`;
+  - **registros que faltam:** os 10 segundos de espera do andar no TD-0027, a correção que põe o personagem na célula na hora, sem deslizar como no original, no ADR 0056 ou no TD-0083, e a fonte da coluna 169, a última da zona segura, no `WalkOnTheServer.cmake`;
+  - **cópias:** o texto "(x, y)" de uma célula, em cinco lugares, e a conta do passo entre duas células, em três. Cabem na [P-0066](#p-0066-juntar-as-cópias-escritas-com-outras-palavras-que-a-checagem-não-vê);
+  - **testes:** uma conferência vazia no `PredictedWalkTest.cpp`, três casos que afirmam uma ausência sem mostrar antes a presença ([P-0069](#p-0069-o-teste-que-diz-que-algo-não-acontece-mostra-antes-que-sabe-vê-lo)), e a etiqueta do CA-12 num caso que prova outra coisa, a célula de fora do mapa;
+  - **o tamanho de duas peças:** o `OnlineClient`, que cuida da fila, da visão e dos andares, e o `Builder.one` do `dev.py`. O primeiro vale separar antes do ataque, no M5;
+  - **as travas:** a checagem `docs` não lê as etiquetas dos `CMakeLists.txt`, então uma cena de prova pode sair sem ela ver; a guarda do terminal não vê um `ctest` dentro de um `bash -c` e recusa o do profiler com um conselho que não serve; e duas partes do `dev.py one` não têm teste;
+  - **o guia do dev** não avisa, na seção dos testes com o servidor, que a caminhada pode falhar num servidor recém-ligado ([P-0079](#p-0079-o-personagem-que-nasce-numa-célula-bloqueada-fica-parado-sem-ninguém-o-ver)).
+  - **O custo:** a mensagem do `ReplayServer.cpp` é compilada no alvo `muonline_recording`, que rodaria a hora de fuzzing de novo; ela vale juntar com a próxima mudança do replay.
+- Prioridade sugerida: baixa (decidir na `/retrospectiva` da fatia 9; os textos e os registros cabem no `/consolidar`, que vem logo depois)
+- Status: aberta
+
 ## Processadas
 
 ### P-0079: o personagem que nasce numa célula bloqueada fica parado, sem ninguém o ver
