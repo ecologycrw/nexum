@@ -606,7 +606,7 @@ TEST_CASE("[0009-CA-10] a click only waits when the hero stands and the server i
         CHECK(SureRequest(hero, field).back() == kClicked);
     }
     // Checks that the click waits this many ticks more, and is not lost.
-    const auto checkItWaits = [&hero, &field](int ticks) {
+    const auto checkItWaits = [&](int ticks) {
         for (int tick = 0; tick < ticks; ++tick) {
             CAPTURE(tick);
             CHECK(NextRequest(hero, field).empty());
