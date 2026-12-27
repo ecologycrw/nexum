@@ -30,9 +30,9 @@ Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Rules/`: `WalkNumbers.hpp`, `
 As regras da ordem:
 
 - **um pedido tem até 13 passos** e parte da célula em que o personagem está, também no meio de um passo. Um caminho maior é guardado inteiro e pedido em trechos (o `CellsToAsk` diz o que falta pedir);
-- **o primeiro pedido de uma ordem** sai no próximo `NextRequest`, no meio de outro caminho também. Ele só espera se já houver 4 pedidos sem resposta;
-- **os outros pedidos da ordem** esperam o personagem parar no fim do anterior e o servidor responder;
-- **depois de uma resposta atrasada,** qualquer pedido de quem está parado, também o de um clique novo, espera o servidor ter tido tempo de chegar ao fim do anterior ([Kit: Movement](kit-movement.md#a-previsão)). Com a resposta no tempo normal, de um tick, ninguém espera: a folga é de cerca de um passo. No meio do caminho, um clique sai na hora, com atraso ou sem ele ([TD-0084](../TECH_DEBT.md));
+- **o primeiro pedido de uma ordem nova, no meio de outro caminho,** sai na segunda metade do passo em que o personagem está. Ele espera mais só se já houver 4 pedidos sem resposta. Na primeira metade, o servidor pode ainda não ter dado esse passo: ele adota a célula do pedido, começa o caminho novo sem esperar o tempo do passo, fica à frente e corrige a volta seguinte. Foi o que o OpenMU de verdade fez com dois cliques a cerca de 0,4 segundo um do outro (revisão da fatia 9). O personagem só vira no fim do passo de qualquer jeito, então a espera não aparece nele;
+- **qualquer outro pedido,** também o primeiro de quem está parado, espera o personagem parar no fim do anterior e o servidor responder;
+- **depois de uma resposta atrasada,** quem está parado espera também o servidor ter tido tempo de chegar ao fim do anterior ([Kit: Movement](kit-movement.md#a-previsão)). Com a resposta no tempo normal, de um tick, ninguém espera: a folga é de cerca de um passo. No meio do caminho, um clique não espera um servidor atrasado ([TD-0084](../TECH_DEBT.md));
 - **o personagem continua sozinho:** no fim de um caminho que não chegou ao alvo, ele procura outro. A ordem acaba quando não há caminho: ele chegou, ou nenhuma célula fica mais perto. Isso sempre acaba, porque a segunda busca só aceita uma célula mais próxima que a de partida;
 - **sem um caminho no meio de outro andar,** a ordem espera e procura de novo no tick seguinte, de onde o personagem estiver. É o caso de um clique na própria célula, com ele andando: ele volta para ela;
 - **a ordem acaba** quando o servidor encurta o andar, conta um andar que ninguém pediu ou corrige a posição, e quando ele não responde a tempo;
@@ -114,7 +114,7 @@ Em `Games/MuOnline/Tests/` (`muonline_tests`), com mapas feitos no código (`Wal
 
 - **`WalkNumbersTest.cpp`:** cada número contra a tabela da central, escrita no teste à parte, e os ticks em que cada passo termina, os do plano;
 - **`ClickPathTest.cpp`:** os exemplos do plano, com as duas buscas em seguida, a zona segura e as células em que só o cliente andaria;
-- **`HeroWalkTest.cpp`:** os pedidos de uma ordem, a continuação e o que cada resposta do servidor faz com ela; a volta dos 30 minutos com um servidor que anda no próprio ritmo, com as regras do OpenMU para a origem de um pedido, e um em cada três pedidos chegando atrasado, sem nenhuma correção; um personagem que repete os pedidos de outro, sem o mapa, com os dois no mesmo lugar em cada tick; e milhares de pedidos sorteados, em mapas sorteados e com um servidor que responde de todo jeito. Cada um tem até 13 passos, parte da célula do personagem e só pisa em células que o servidor aceita;
+- **`HeroWalkTest.cpp`:** os pedidos de uma ordem, a continuação e o que cada resposta do servidor faz com ela; a volta dos 30 minutos com um servidor que anda no próprio ritmo, com as regras do OpenMU para a origem de um pedido, e um em cada três pedidos chegando atrasado, também com alguém que clica assim que o personagem para, sem nenhuma correção; cliques sorteados no meio do caminho, com o mesmo servidor em dia; um personagem que repete os pedidos de outro, sem o mapa, com os dois no mesmo lugar em cada tick; e milhares de pedidos sorteados, em mapas sorteados e com um servidor que responde de todo jeito. Cada um tem até 13 passos, parte da célula do personagem e só pisa em células que o servidor aceita;
 - **`WalksInViewTest.cpp`:** o exemplo do plano, com o lugar em cada tick, e cada regra do andar dos outros. Os caminhos esperados vêm de um roteiro à parte, escrito só da descrição.
 
 A memória dos três no quadro, com cada resposta do servidor e mais de duzentas pessoas andando, é medida no `FrameAllocationTest.cpp` (`muonline_frame_allocation_tests`, `[0009-CA-17]`), descrito em [MU: Online](mu-online.md#testes).
@@ -124,4 +124,4 @@ Em `RealCacheTest.cpp` (`muonline_real_cache_tests`), a caminhada de 39 células
 ## Itens provisórios
 
 - [TD-0080](../TECH_DEBT.md): todos andam no ritmo básico, também os monstros.
-- [TD-0084](../TECH_DEBT.md): um clique no meio do caminho sai na hora, também com o servidor atrasado, e pode ser corrigido.
+- [TD-0084](../TECH_DEBT.md): um clique no meio do caminho não espera um servidor atrasado, e pode ser corrigido.

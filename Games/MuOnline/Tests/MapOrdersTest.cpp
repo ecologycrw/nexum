@@ -243,10 +243,11 @@ TEST_CASE("[0009-CA-14] a new click in the middle of the way changes the cell wh
     shown.Order(kNearTarget);
     shown.walks.Tick();
     REQUIRE(shown.TakeWalk({.x = 128, .y = 128}) == Directions{3, 3, 3, 4});
-    shown.walks.Ticks(11);
+    // In the second half of the second step, where the new order goes at once.
+    shown.walks.Ticks(12);
     shown.tool.alpha = 0.5F;
     shown.tool.Frame();
-    const Vec2 hero = MiddleAt(WayOfTheOrder(), 12, 0.5F);
+    const Vec2 hero = MiddleAt(WayOfTheOrder(), 13, 0.5F);
     constexpr GridCell kOther{.x = 130, .y = 132};
     shown.Order(kOther, hero);
     const Image clicked = shown.tool.Picture();
@@ -260,7 +261,7 @@ TEST_CASE("[0009-CA-14] a new click in the middle of the way changes the cell wh
     CHECK(SamePoint(now[1], {130.5F, 128.5F}));
     CHECK(SamePoint(now[2], {130.5F, 129.5F}));
     CHECK(SamePoint(now[5], {130.5F, 132.5F}));
-    const Vec2 later = MiddleAt(WayOfTheOrder(), 13, 0.5F);
+    const Vec2 later = MiddleAt(WayOfTheOrder(), 14, 0.5F);
     const Image picture = shown.PictureAt(0.5F);
     CHECK(HasColor(picture, shown.PlaceOf({130.5F, 131.0F}, later), kHeroMarkColor));
     CHECK_FALSE(HasColor(picture, shown.PlaceOf({132.0F, 129.0F}, later), kHeroMarkColor));

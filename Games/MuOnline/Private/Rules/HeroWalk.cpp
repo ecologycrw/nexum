@@ -12,6 +12,20 @@ using nexum::gridrpg::GridCell;
 using nexum::gridrpg::Path;
 using nexum::gridrpg::ServerWalk;
 using nexum::gridrpg::TickOutcome;
+using nexum::gridrpg::WalkPosition;
+
+namespace {
+
+// Whether whoever is there may turn: in the second half of a step. In the first one, the server may not have
+// made the step yet. It takes the cell of the request for its own then, and begins the new path without
+// waiting for the time of the step, so it gets ahead, and corrects the next turn. The hero only turns at the
+// end of the step anyway, so nobody sees the wait. The half is a rule of the Nexum: it leaves the server
+// 160 ms, and more in a step by the corner.
+[[nodiscard]] bool MayTurnAt(const WalkPosition& position) noexcept {
+    return position.walked >= position.length / 2;
+}
+
+} // namespace
 
 HeroWalk::HeroWalk(GridCell cell) : m_prediction(cell, kStepLengths, kPredictionLimits) {
     m_path.reserve(kPredictionLimits.mostPathCells);
@@ -23,8 +37,10 @@ void HeroWalk::GoTo(GridCell target) noexcept {
 }
 
 std::span<const GridCell> HeroWalk::NextRequest(WalkGround* ground) noexcept {
+    // Only a new order in the middle of a path turns the hero before the server answers.
+    const bool isTurning = !m_hasAsked && Walk().IsWalking();
     const bool mayGo =
-        m_hasAsked ? m_prediction.IsSettled() : m_prediction.MayAsk() && !m_prediction.IsServerBehind();
+        isTurning ? m_prediction.MayAsk() && MayTurnAt(Walk().Position()) : m_prediction.IsSettled();
     if (!m_target || !mayGo || (CellsToAsk().empty() && !FindPath(ground))) {
         return {};
     }

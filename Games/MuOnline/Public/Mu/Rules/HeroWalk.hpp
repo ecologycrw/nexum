@@ -30,7 +30,7 @@ public:
     explicit HeroWalk(nexum::gridrpg::GridCell cell);
 
     // The player orders the hero to go to `target`. The order takes the place of the one before, and its
-    // first request may go in the next NextRequest, in the middle of a path too.
+    // first request may go before the hero ends the path of that one.
     void GoTo(nexum::gridrpg::GridCell target) noexcept;
 
     // The cell that the hero is ordered to go to, until they arrive or the order ends in another way.
@@ -39,11 +39,12 @@ public:
     // The request to send now, which the hero already walks: from the cell where they are to its last one.
     // Empty when there is nothing to ask. The cells last until the next call that changes the walk.
     //
-    // The first request of an order only waits for room among the ones without an answer. Each other one
-    // waits until the hero stands at the end of the last one and the server answered it. After an answer that
-    // came late, both also wait, with the hero standing, until the server had the time to get there
-    // (PredictedWalk::IsServerBehind): it corrects whoever starts far from where it has them. At the end of a
-    // path, the hero looks for another one, and the order is over when there is none.
+    // On the way of an older order, the first request of a new one only waits for the second half of the step
+    // that the hero is on, and for room among the ones without an answer. Any other request, also the first
+    // one of a hero who stands, waits until the hero stands at the end of the last one, the server answered
+    // it and, after an answer that came late, had the time to get there too (PredictedWalk::IsSettled): it
+    // corrects whoever starts far from where it has them. At the end of a path, the hero looks for another
+    // one, and the order is over when there is none.
     [[nodiscard]] std::span<const nexum::gridrpg::GridCell> NextRequest(WalkGround* ground) noexcept;
 
     // The hero repeats a request that left in a recorded session: the cells of its command, from 2 to

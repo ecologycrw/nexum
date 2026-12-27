@@ -341,11 +341,13 @@ TEST_CASE("[0009-CA-15] the client counts each correction of the hero since they
     REQUIRE(world.Cell() == GridCell{.x = 100, .y = 105});
     CHECK(client.CorrectionsOfHero() == 0);
 
-    // One that ends two requests, and one while the hero stands, which ends none.
+    // One that ends two requests, and one while the hero stands, which ends none. The second request goes in
+    // the second half of the first step.
     world.Order({.x = 100, .y = 110});
     world.Tick();
     world.Order({.x = 104, .y = 106});
-    world.Tick();
+    world.TicksUntil(world.tick + 5);
+    REQUIRE(world.Hero().Counts().asked == 3);
     world.Tick(HeroPlacedAt(98, 100));
     CHECK(client.CorrectionsOfHero() == 1);
     CHECK(world.Hero().Counts().corrected == 2);
@@ -441,7 +443,7 @@ TEST_CASE("[0009-CA-16] the summary of the walk has the cells, and how each requ
     CHECK(client.WalkSummary() == LineOf(expected));
     world.run.transport.refuseSends = true;
     world.Order({.x = 100, .y = 101});
-    world.Tick();
+    world.TicksUntil(world.tick + 5);
     REQUIRE(world.Status() == OnlineStatus::Failed);
     REQUIRE(world.Hero().Counts().asked == 7);
     CHECK(client.WalkSummary() == LineOf(expected));
@@ -494,10 +496,12 @@ TEST_CASE("[0009-CA-10] the hero walks what the server tells without a request, 
 TEST_CASE("[0009-CA-10] the answer to a request that a newer one replaced changes nothing of the new way") {
     InTheWorld world;
     WalkFar(world, 10);
-    // A click in the middle of a step: the request leaves in the next tick, from the cell where the hero is.
+    // A click in the middle of a step: the request leaves in the second half of it, from the cell where the
+    // hero is.
     world.Order({.x = 104, .y = 102});
     const Cells way{{.x = 100, .y = 100}, {.x = 100, .y = 101}, {.x = 100, .y = 102}, {.x = 101, .y = 102},
                     {.x = 102, .y = 102}, {.x = 103, .y = 102}, {.x = 104, .y = 102}};
+    world.CheckWalk(way, 13);
     world.Tick();
     CHECK(world.Requests() ==
           std::vector<Bytes>{FirstRequest(), Make({0xC1, 0x08, 0xD4, 0x64, 0x66, 0x34, 0x33, 0x33})});
@@ -806,7 +810,7 @@ TEST_CASE(
     world.run.client.SetMapOfHero(MakeGrid({{.left = 0, .right = 255, .top = 0, .bottom = 255}}));
     world.CheckWalk(Column(100, 100, 113), 20);
     world.Order({.x = 104, .y = 103});
-    world.Tick();
+    world.TicksUntil(22);
     CHECK(world.Requests().back() == Make({0xC1, 0x08, 0xD4, 0x64, 0x67, 0x34, 0x33, 0x33}));
 }
 
@@ -881,22 +885,32 @@ TEST_CASE("[0009-CA-11] a request goes around the walls and around who is in vie
 
 TEST_CASE("[0009-CA-11] the fifth order waits until the server answers one of the four before it") {
     InTheWorld world;
+    // The cell where the hero was when the request with this number went, at most one step after now.
+    const auto cellOfRequest = [&world](std::size_t number) {
+        GridCell cell = world.Cell();
+        for (int tick = 0; tick < 12 && world.Requests().size() < number; ++tick) {
+            cell = world.Cell();
+            world.Tick();
+        }
+        REQUIRE(world.Requests().size() == number);
+        return cell;
+    };
     std::size_t requests = 0;
     for (const GridCell target : {GridCell{.x = 100, .y = 105}, GridCell{.x = 105, .y = 100},
                                   GridCell{.x = 100, .y = 95}, GridCell{.x = 95, .y = 100}}) {
         world.Order(target);
-        world.Tick();
         ++requests;
-        CHECK(world.Requests().size() == requests);
+        static_cast<void>(cellOfRequest(requests));
     }
     world.Order({.x = 97, .y = 97});
-    world.TicksUntil(20);
+    // More than two steps, with the second half of each one.
+    world.TicksUntil(world.tick + 20);
     CHECK(world.Requests().size() == 4);
     CHECK(world.HasOrder());
-    const GridCell cell = world.Cell();
-    world.Tick(WalkedBetween(kHeroId, 100, 100, 100, 105));
+    CHECK_FALSE(world.Stands());
+    world.run.transport.Message(WalkedBetween(kHeroId, 100, 100, 100, 105));
+    const GridCell cell = cellOfRequest(5);
     const std::vector<Bytes> sent = world.Requests();
-    REQUIRE(sent.size() == 5);
     // It starts from the cell where the hero was.
     CHECK(sent.back().at(3) == static_cast<std::byte>(cell.x));
     CHECK(sent.back().at(4) == static_cast<std::byte>(cell.y));
@@ -926,16 +940,21 @@ TEST_CASE(
     "[0009-CA-12] a request that the connection refuses ends the session, and the hero does not walk it") {
     InTheWorld world;
     GridCell cell = kStart;
+    int asksAt = 1;
     int standsAt = 1;
     SUBCASE("with the hero standing") {}
     SUBCASE("with the hero on another way, who ends the step") {
         WalkFar(world, 10);
         cell = {.x = 100, .y = 102};
+        // The second half of the step.
+        asksAt = 14;
         standsAt = 17;
     }
     const std::size_t requests = world.Requests().size();
     world.run.transport.refuseSends = true;
     world.Order({.x = 105, .y = 105});
+    world.TicksUntil(asksAt - 1);
+    CHECK(world.Status() == OnlineStatus::Running);
     world.Tick();
     CHECK(world.Status() == OnlineStatus::Failed);
     CHECK(world.run.server.Status().reason ==

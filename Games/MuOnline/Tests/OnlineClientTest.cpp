@@ -602,6 +602,13 @@ TEST_CASE("[0009-CA-12] any server takes the command of a tick after its events,
     heard.push_back({.events = 3, .now = 0.2, .objectsInView = 3, .commands = 1});
     CHECK(server.applied == heard);
 
+    // Ticks without anything, which say nothing, up to the second half of the step, where the next order
+    // goes.
+    for (int idle = 0; idle < 4; ++idle) {
+        client.Tick(Seconds{0.2});
+    }
+    CHECK(server.applied == heard);
+
     // A tick with only a command ends too.
     REQUIRE(client.OrderWalk({.x = 101, .y = 102}) == OrderOutcome::Taken);
     tick(0.3);

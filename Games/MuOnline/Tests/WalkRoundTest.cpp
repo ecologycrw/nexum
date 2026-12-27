@@ -308,8 +308,9 @@ TEST_CASE("[0009-CA-16] a click is a detour: after it, the round goes on to the 
         test.TicksUntil(10);
         REQUIRE(test.Cell() == GridCell{.x = 100, .y = 102});
         test.Click(kClicked);
-        test.Tick();
-        CHECK(test.requests.back() == Request{.tick = 11, .from = {.x = 100, .y = 102}, .to = kClicked});
+        // The second half of the step.
+        test.TicksUntil(14);
+        CHECK(test.requests.back() == Request{.tick = 14, .from = {.x = 100, .y = 102}, .to = kClicked});
         const Cells ends = endsUntilTheNext();
         CHECK(ends[1] == kClicked);
         CHECK(test.requests[2].from == kClicked);

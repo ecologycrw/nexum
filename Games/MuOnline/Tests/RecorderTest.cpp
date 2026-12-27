@@ -353,12 +353,13 @@ TEST_CASE("[0009-CA-13] each walk that the player orders is recorded in the tick
     run.WalkToTheWorld();
     const std::size_t first = run.Tick(0.7);
     run.client.SetMapOfHero(walk_test_map::MakeGrid());
-    // A tick with an order, and then the hero gets there in ticks that have nothing to record.
+    // A tick with an order, and then ticks that have nothing to record, in which the hero gets to the second
+    // half of the step there. The next order goes from it, because nobody answers.
     const auto tick = [&run](double now, nexum::gridrpg::GridCell target) {
         run.Frame(now);
         CHECK(run.client.OrderWalk(target) == mu::online::OrderOutcome::Taken);
         const std::size_t events = run.Tick(now);
-        for (int idle = 0; idle < 15; ++idle) {
+        for (int idle = 0; idle < 10; ++idle) {
             run.Tick(now);
         }
         return static_cast<std::uint32_t>(events);

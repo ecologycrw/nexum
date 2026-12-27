@@ -33,7 +33,7 @@ O pacote enviado ao servidor é o do OpenMU, sem mudança. O comando que o leva 
 
 - **Melhor:** um clique longe no mapa leva o personagem até o fim, sem clicar de novo a cada trecho.
 - **Melhor:** o caminho desvia de uma célula que o servidor recusaria, em vez de o personagem ir e voltar. Onde as duas regras concordam, ele é o do original: na grade de Lorencia, a busca deu os mesmos pedidos das capturas da central.
-- **Melhor:** a origem de cada pedido é a célula onde o servidor também está, ou a vizinha dela, e nenhum trecho depende da tolerância dele.
+- **Melhor:** a origem de cada pedido é a célula onde o servidor também está, ou a vizinha dela, que cabe na tolerância de 1,5 célula que ele dá a quem anda. A exceção é um clique no meio do caminho com o servidor atrasado ([TD-0084](../TECH_DEBT.md)).
 - **Pior:** com um servidor lento, o personagem espera parado no fim de um trecho, até a resposta chegar e, se ela atrasou, até o servidor ter tido tempo de chegar também (T24 da fatia 9). O original seguiria, e o servidor poderia puxá-lo de volta.
 - **Pior:** numa célula em que só o cliente original andaria, o caminho do Nexum é outro. É uma diferença de propósito na paridade P1.
 - **Exigido:** os testes conferem que nenhum pedido passa de 13 passos nem pisa numa célula que o servidor recusa, e que cada um parte da célula do personagem.

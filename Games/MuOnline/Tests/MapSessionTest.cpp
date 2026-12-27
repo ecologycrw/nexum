@@ -1011,7 +1011,10 @@ TEST_CASE(
     CHECK_FALSE(tool.client->NeedsMapOfHero());
     const GridCell cell = tool.CellOfWalk();
     REQUIRE(tool.client->OrderWalk({.x = cell.x + 3, .y = cell.y}) == OrderOutcome::Taken);
-    tool.FrameWithATick();
+    // At the latest, in the second half of the step that the character is on.
+    for (int tick = 0; tick < 7 && walking.server->walks.empty(); ++tick) {
+        tool.FrameWithATick();
+    }
     CHECK(walking.TakeWalk() == std::vector<int>{3, 3, 3});
 }
 
