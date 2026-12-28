@@ -5,14 +5,17 @@ The rules come from docs/WORKFLOW.md and docs/adr/0026-documentacao-como-memoria
 criterion to its tests are read from the C++, Python and CMake tests, as docs/CONVENTIONS.md ("Testes") describes, and
 each one goes only in the tests of the programs that the plan cites for its criterion (P-0050). During a slice, that is
 checked for each criterion as soon as its tasks are all done (P-0082).
+
+The report of a slice says what was run before of each step that the owner tests (P-0083). The "Agora" of the STATUS
+stays short, and what tells how things are now cites only the provisional items that are still in the table (P-0085).
 """
 
 from __future__ import annotations
 
 import ast
-import itertools
 import re
 import warnings
+from collections import Counter
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
@@ -100,6 +103,36 @@ _LOCKS_AND_TESTS_MISSING = (
     "needs a '## Travas alteradas e testes removidos' section: list the locks that changed and the tests removed or "
     "weakened, with the reason, or write 'nenhuma' and 'nenhum'"
 )
+# Each numbered step of the test of the owner has a row of its own in the table of what was run before (P-0083). The
+# template has the table since the end of slice 9, so only the finished slices from the tenth on are checked. A list
+# inside a step starts at least where the text of the step does, after '1. ', and its items are not steps.
+_FIRST_SLICE_WITH_REHEARSAL = 10
+_OWNER_TEST = "O que você deve testar"
+_REHEARSAL = "O ensaio do seu teste"
+_REHEARSAL_HEADING = re.compile(rf"^###\s+{_REHEARSAL}\s*$")
+_SUBSECTION_END = re.compile(r"^\s{0,3}#{1,3}\s")
+_STEP = re.compile(r"^ {0,2}(?P<number>\d+)[.)]\s")
+_STEP_COLUMN = "passo"
+_REHEARSAL_COLUMNS = frozenset({_STEP_COLUMN, "rodado antes?", "o que foi visto, ou por que não foi rodado"})
+_ROW_OF_A_STEP = re.compile(r"^\**(?P<number>\d+)\.?\**$")
+# Every session starts by reading the "Agora" of the STATUS, and Claude Code cuts a long text there (P-0085). It had
+# 2,133 characters when the limit was set, in slice 10, and 14,797 at the end of slice 9, with five slices in it.
+_STATUS = "docs/STATUS.md"
+_NOW = "Agora"
+_LONGEST_NOW = 3000
+_STATUS_HISTORY = "Histórico"
+# An item leaves the table when it is solved, and what tells how things are now, a document or the code, cites it no
+# more (P-0085). The specs, the ADRs, the proposals and the history of the STATUS tell how things were, and may.
+_DEBT_TABLE = "docs/TECH_DEBT.md"
+_DEBT_ITEM = re.compile(r"\bTD-\d{4}\b")
+GONE_ON_PURPOSE = frozenset({
+    # The TD-0016 says that it is what was left of the TD-0006, which left when Tools/VisualProof came.
+    ("docs/TECH_DEBT.md", "TD-0006"),
+    # The tests of this check write them in their examples.
+    ("scripts/checks/tests/test_docs_check.py", "TD-0001"),
+    ("scripts/checks/tests/test_docs_check.py", "TD-0002"),
+})
+_PLACE_OF_THE_LIST = "scripts/checks/nexum_checks/docs_check.py"
 # The files cited by path in the module pages and in the reference code of CONVENTIONS must exist (consolidation of
 # 2026-12-11). Only a full path from the root with an extension counts: a folder may name a module still to come, and
 # a path with "NNNN", "*" or "<...>" is a pattern, not a file.
@@ -127,6 +160,7 @@ def run(root: Path) -> list[Finding]:
     _check_status(root, findings)
     _check_adrs(root, findings)
     _check_tech_debt(root, findings)
+    _check_gone_debts(root, findings)
     _check_proposals(root, findings)
     return findings
 
@@ -340,6 +374,8 @@ def _check_spec_folder(folder: Path, tagged: list[TaggedTest], fuzz_targets: lis
             findings.append(Finding(NAME, f"{where}/report.md", _CLEAN_ROOM_MISSING))
         if not has_locks_and_tests(report_text):
             findings.append(Finding(NAME, f"{where}/report.md", _LOCKS_AND_TESTS_MISSING))
+        if int(number) >= _FIRST_SLICE_WITH_REHEARSAL:
+            _check_rehearsal(f"{where}/report.md", report_text, findings)
 
 
 def _check_plan(where: str, text: str, findings: list[Finding]) -> None:
@@ -381,17 +417,19 @@ def _check_fuzz_targets(where: str, text: str, declared: list[re.Pattern[str]], 
                 ))
 
 
-def _section_rows(text: str, section: re.Pattern[str]) -> Iterator[tuple[int, list[str], list[str]]]:
+def _section_rows(text: str, section: re.Pattern[str],
+                  end: re.Pattern[str] = _SECTION_END) -> Iterator[tuple[int, list[str], list[str]]]:
     """Each row of data of the tables of a section, with its line, the header of its table in lower case and its cells.
 
-    The section takes its subsections in, as in has_section. The prose has no inline code, so the cells, code included,
-    come from the line itself; a table inside a code block is not read.
+    The section takes its subsections in, as in has_section; one that is a subsection itself says where it ends. The
+    prose has no inline code, so the cells, code included, come from the line itself; a table inside a code block is
+    not read.
     """
     inside = False
     header: list[str] = []
     row = 0
     for number, (prose, line) in enumerate(zip(markdown.prose_lines(text), markdown.split_lines(text)), start=1):
-        if _SECTION_END.match(prose):
+        if end.match(prose):
             inside, row = bool(section.match(prose)), 0
             continue
         if not inside or not prose.strip().startswith("|"):
@@ -572,16 +610,22 @@ def _declared_fuzz_targets(root: Path) -> list[re.Pattern[str]]:
     return declared
 
 
-def has_section(text: str, title: str) -> bool:
-    """The '## title' section must exist and say something, even if only that it does not apply."""
+def _section_lines(text: str, title: str) -> range:
+    """The index of each line under the heading '## title', up to the next heading of the same level or above.
+
+    The subsections are part of it. Without the section, there is no line.
+    """
     heading = re.compile(rf"^##\s+{re.escape(title)}\s*$")
     lines = markdown.prose_lines(text)
-    start = next((index for index, line in enumerate(lines) if heading.match(line)), None)
-    if start is None:
-        return False
-    # The section ends at the next heading of the same level or above; its subsections are part of it.
-    body = itertools.takewhile(lambda line: not _SECTION_END.match(line), lines[start + 1:])
-    return any(line.strip() and not _ANY_HEADING.match(line) for line in body)
+    start = next((index for index, line in enumerate(lines) if heading.match(line)), len(lines)) + 1
+    end = next((index for index in range(start, len(lines)) if _SECTION_END.match(lines[index])), len(lines))
+    return range(start, end)
+
+
+def has_section(text: str, title: str) -> bool:
+    """The '## title' section must exist and say something, even if only that it does not apply."""
+    lines = markdown.prose_lines(text)
+    return any(lines[index].strip() and not _ANY_HEADING.match(lines[index]) for index in _section_lines(text, title))
 
 
 def has_locks_and_tests(report: str) -> bool:
@@ -606,15 +650,64 @@ def _check_criteria_proof(
             )
 
 
+def _check_rehearsal(where: str, report: str, findings: list[Finding]) -> None:
+    """Each numbered step of the test of the owner has its own row in the table of what was run before it (P-0083).
+
+    Two steps with the same number need two rows. The machine sees that a row is there and filled in, and not that it
+    tells the truth. An optional case inside a step has no number of its own, so it stays with who writes the report.
+    """
+    rows = Counter(_rehearsed_steps(report))
+    lines = markdown.prose_lines(report)
+    is_rehearsal = False
+    for index in _section_lines(report, _OWNER_TEST):
+        if _SUBSECTION_END.match(lines[index]):
+            is_rehearsal = bool(_REHEARSAL_HEADING.match(lines[index]))
+        step = _STEP.match(lines[index])
+        if step is None or is_rehearsal:
+            continue
+        number = int(step.group("number"))
+        if rows[number] > 0:
+            rows[number] -= 1
+            continue
+        findings.append(Finding(
+            NAME, where,
+            f"line {index + 1}: the step {number} of '## {_OWNER_TEST}' has no row of its own, with every cell filled "
+            f"in, in the table of '### {_REHEARSAL}': add a row with only '{number}' in the column 'Passo', which says "
+            "whether the step was run before and what was seen, or why it was not run. The columns are the ones of "
+            "templates/report.md (P-0083)",
+        ))
+
+
+def _rehearsed_steps(report: str) -> Iterator[int]:
+    """The step of each row of the table of the rehearsal that names only a step ('3', and not '3, the optional case')
+    and has something in every column."""
+    for _, header, cells in _section_rows(report, _REHEARSAL_HEADING, _SUBSECTION_END):
+        if not _REHEARSAL_COLUMNS <= set(header) or len(cells) < len(header):
+            continue
+        step = _ROW_OF_A_STEP.match(cells[header.index(_STEP_COLUMN)])
+        if step and all(any(map(str.isalnum, cell)) for cell in cells[:len(header)]):
+            yield int(step.group("number"))
+
+
 def _check_status(root: Path, findings: list[Finding]) -> None:
-    where = "docs/STATUS.md"
-    file = root / "docs" / "STATUS.md"
+    where = _STATUS
+    file = root / _STATUS
     if not file.is_file():
         findings.append(Finding(NAME, where, "the file is missing"))
         return
-    front_matter = markdown.read_front_matter(read_text(file))
+    text = read_text(file)
+    front_matter = markdown.read_front_matter(text)
     if not front_matter.get("fase"):
         findings.append(Finding(NAME, where, "front matter 'fase' is missing"))
+    lines = markdown.split_lines(text)
+    size = len("\n".join(lines[index] for index in _section_lines(text, _NOW)).strip())
+    if size > _LONGEST_NOW:
+        findings.append(Finding(
+            NAME, where,
+            f"'## {_NOW}' has {size} characters, and the most is {_LONGEST_NOW}, because every session starts by "
+            "reading it: leave only the slice in progress or the last one, the next one and the warnings that still "
+            "hold. What a slice delivered goes to 'Concluídas', in docs/ROADMAP.md, and to its report (P-0085)",
+        ))
     spec = front_matter.get("spec-atual", "")
     if not spec:
         return
@@ -672,11 +765,67 @@ def _check_adr_front_matter(file: Path, adrs: dict[int, str], findings: list[Fin
 
 
 def _check_tech_debt(root: Path, findings: list[Finding]) -> None:
-    where = "docs/TECH_DEBT.md"
-    file = root / "docs" / "TECH_DEBT.md"
+    where = _DEBT_TABLE
+    finished = _finished_slices(root)
+    for number, item, destination in _debt_rows(root):
+        if not _DEBT_DESTINATION.match(destination):
+            findings.append(
+                Finding(
+                    NAME, where,
+                    f"line {number}: every item needs a destination like 'fatia 3' or 'M2' (found '{destination}')",
+                )
+            )
+            continue
+        reason = _passed_destination(destination, finished)
+        if reason:
+            findings.append(
+                Finding(NAME, where, f"line {number}: {item} points to '{destination}', but {reason}: {_STILL_TO_COME}")
+            )
+
+
+def _check_gone_debts(root: Path, findings: list[Finding]) -> None:
+    """What tells how things are now cites no provisional item that already left the table (P-0085).
+
+    Every file is read, whatever its type, so that a new kind of file is not left out in silence.
+    """
+    items = {item for _, item, _ in _debt_rows(root)}
+    for file in iter_files(root):
+        text = read_text(file)
+        if not _DEBT_ITEM.search(text):
+            continue
+        where = relative(root, file)
+        if _tells_how_things_were(where):
+            continue
+        known = items | _gone_on_purpose(where)
+        history = _section_lines(text, _STATUS_HISTORY) if where == _STATUS else range(0)
+        for index, line in enumerate(markdown.split_lines(text)):
+            if index in history:
+                continue
+            for item in sorted(set(_DEBT_ITEM.findall(line)) - known):
+                findings.append(Finding(
+                    NAME, where,
+                    f"line {index + 1}: {item} is not in the table of {_DEBT_TABLE}, which an item leaves when it is "
+                    "solved: say how it is now, without the item, or cite the proposal, the ADR or the report that "
+                    "tells how it was solved (P-0085)",
+                ))
+
+
+def _gone_on_purpose(where: str) -> set[str]:
+    """The items that a file cites on purpose. This one has the list, so it cites every item of it."""
+    return {item for place, item in GONE_ON_PURPOSE if where in (place, _PLACE_OF_THE_LIST)}
+
+
+def _tells_how_things_were(where: str) -> bool:
+    folder, _, name = where.rpartition("/")
+    return (where.startswith("specs/") or where == "docs/PROPOSALS.md" or is_external_copy(where)
+            or (folder == "docs/adr" and bool(_ADR_FILE.match(name))))
+
+
+def _debt_rows(root: Path) -> Iterator[tuple[int, str, str]]:
+    """Each row of the table of the provisional items, with its line, its item and its destination."""
+    file = root / _DEBT_TABLE
     if not file.is_file():
         return
-    finished = _finished_slices(root)
     column: int | None = None
     id_column = 0
     row = 0
@@ -693,21 +842,8 @@ def _check_tech_debt(root: Path, findings: list[Finding]) -> None:
             column = lowered.index("destino") if "destino" in lowered else None
             id_column = lowered.index("id") if "id" in lowered else 0
         elif row > 2 and column is not None:
-            destination = cells[column] if column < len(cells) else ""
-            if not _DEBT_DESTINATION.match(destination):
-                findings.append(
-                    Finding(
-                        NAME, where,
-                        f"line {number}: every item needs a destination like 'fatia 3' or 'M2' (found '{destination}')",
-                    )
-                )
-                continue
-            reason = _passed_destination(destination, finished)
-            if reason:
-                item = cells[id_column] if id_column < len(cells) else ""
-                findings.append(
-                    Finding(NAME, where, f"line {number}: {item} points to '{destination}', but {reason}: {_STILL_TO_COME}")
-                )
+            item = cells[id_column] if id_column < len(cells) else ""
+            yield number, item, cells[column] if column < len(cells) else ""
 
 
 def _finished_slices(root: Path) -> dict[int, str]:

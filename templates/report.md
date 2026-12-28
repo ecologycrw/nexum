@@ -37,11 +37,11 @@ Seção obrigatória. A checklist de sala limpa, conferida para as tarefas que i
 
 ## O que você deve testar
 
-Passo a passo em português simples, com os comandos prontos para copiar e o que você deve ver em cada passo.
+Passo a passo numerado (`1.`, `2.`), em português simples, com os comandos prontos para copiar e o que você deve ver em cada passo.
 
 ### O ensaio do seu teste
 
-Uma linha para cada passo numerado e para cada caso opcional dentro dele. O passo a passo só promete o que a coluna "O que foi visto" diz, com o mesmo programa do outro lado: o que só foi visto com o Nexum não vale para o cliente do MuMain, por exemplo. O que não foi rodado diz por quê, e o passo diz a você que aquilo ainda não foi testado ([P-0083](../docs/PROPOSALS.md)).
+Uma linha para cada passo numerado, só com o número dele na coluna "Passo", e uma para cada caso opcional dentro dele. A checagem `docs` recusa um passo sem a linha dele preenchida, nas fatias concluídas a partir da 10. O passo a passo só promete o que a coluna "O que foi visto" diz, com o mesmo programa do outro lado: o que só foi visto com o Nexum não vale para o cliente do MuMain, por exemplo. O que não foi rodado diz por quê, e o passo diz a você que aquilo ainda não foi testado ([P-0083](../docs/PROPOSALS.md)).
 
 | Passo | Rodado antes? | O que foi visto, ou por que não foi rodado |
 |---|---|---|

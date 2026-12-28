@@ -173,6 +173,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (junto com a P-0082 e a P-0083, que mudam a mesma checagem)
 - Status: aceita na consolidação de 2026-12-27, com o dono escolhendo "Aceito (Recomendado)", para a fatia 10.
 - Destino: uma tarefa da fatia 10, junto com a P-0082 e a P-0083, depois da tarefa que corrige os três comentários do código (a [P-0080](#p-0080-os-achados-menores-da-revisão-da-fatia-9)). A trava volta ao dono na spec.
+- Feita na T06 da fatia 10 (2026-12-28). O "Agora" tem no máximo 3.000 caracteres: o de hoje tem 2.133, e o da fatia 5, quando ele já crescia, tinha 5.481. Uma citação de um item que saiu da tabela é recusada em todo arquivo do repositório, fora os que contam o que já foi; o índice dos ADRs e o das cópias da central também são conferidos. As exceções são três, com o motivo de cada uma na própria checagem: o TD-0006, no TECH_DEBT, e o TD-0001 e o TD-0002, nos exemplos dos testes dela. Um teste recusa uma exceção que não serve mais. O limite: só o "Agora" é medido, e o aviso do início da sessão mostra também a "Próxima ação".
 
 ### P-0084: cada área do Kit usada também pelo "outro jogo" dos testes
 - Origem: escada de erros, na retrospectiva da fatia 9 (o erro voltou com as regras valendo)
@@ -194,6 +195,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média
 - Status: aceita na retrospectiva da fatia 9 (2026-12-27), com o dono escolhendo "Aceitar as quatro (Recomendado)". A tabela está no modelo do report desde ela; a checagem e a frase do `/fechar` são da fatia 10.
 - Destino: a seção "O que você deve testar" do modelo do report (`templates/report.md`), aplicada; e uma tarefa da fatia 10, junto com a P-0082, que muda a mesma checagem. As duas travas voltam ao dono na spec.
+- Feita na T06 da fatia 10 (2026-12-28). A linha de um passo tem só o número dele na coluna "Passo" e algo escrito em cada coluna: "3, o caso opcional" e "1 a 4" não valem pela linha de um passo, e dois passos com o mesmo número pedem duas linhas. O limite: um passo sem número não é visto, e por isso o modelo e o `/fechar` pedem o passo a passo numerado.
 
 ### P-0082: a checagem `docs` conferir as etiquetas durante a fatia, e não só no fim
 - Origem: escada de erros, na retrospectiva da fatia 9 (segunda ocorrência)
