@@ -42,9 +42,12 @@ public:
     // cells of the objects are cells of it.
     [[nodiscard]] bool ShowsObjects() const noexcept;
 
-    // The cells of the map of the character, when it is the one that is open, or null: with another map, and
-    // with one of a state of it, whose cells are not the ones where it walks. The pointer lasts until another
-    // map is asked for.
+    // The same, but not for one of its states, whose cells are not the ones where it walks: whether the map
+    // that was asked for last is the one where the character walks, also while its cells are not there.
+    [[nodiscard]] bool ShowsMapOfHero() const noexcept;
+
+    // The cells of the map where the character walks, or null: with another map (ShowsMapOfHero), and while
+    // that one is being read or was refused. The pointer lasts until another map is asked for.
     [[nodiscard]] const nexum::gridrpg::AttributeGrid* GridOfHero() const noexcept;
 
     // Whether the view keeps the character in its middle: from the entry in the world on, until a drag of the

@@ -63,7 +63,11 @@ if(NOT text MATCHES "${warning}")
 endif()
 read_server_log(0 text --save "${log_before}")
 
-# The walk. The first session has time to leave the safe zone by the east gate, whose last column is 169.
+# The walk. The first session has time to leave the safe zone by the east gate, where its last column is 172: the cells
+# of the rows 126 to 129 have the attribute 1 up to that column, and no cell of the map has it alone after it. It is so
+# in the map of the server, which says who is in the safe zone (Resources/Terrain1.att of OpenMU), and in the one of the
+# client, in the cache of the developer. The spec of the .att of the knowledge center says what the values mean and how
+# the file of the server is read (specs/0010-chao-em-3d/plan.md, "Fontes da central usadas").
 set(EXIT_CODE 0)
 set(PATTERNS
     "session: in the world"
@@ -72,7 +76,7 @@ set(PATTERNS
     "client: the walk of the hero: cells walked: [1-9][0-9]+, requests sent: [1-9][0-9]*, confirmed: [1-9][0-9]*, shortened: 0, corrected: 0, unanswered: 0, still waiting: [01], corrections of the position: 0")
 set(ABSENT "[error]" "was corrected to" "did not answer")
 set(cell "\\(([0-9]+, [0-9]+)\\)")
-set(last_column_of_the_safe_zone 169)
+set(last_column_of_the_safe_zone 172)
 set(last_end "")
 set(closed_on_the_way 0)
 set(left_the_safe_zone FALSE)

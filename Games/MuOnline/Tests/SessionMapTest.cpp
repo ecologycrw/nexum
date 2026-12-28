@@ -279,8 +279,10 @@ TEST_CASE("the grid of the character is the one of its map, only while that one 
     // Another map, which is there, and then is being read again.
     tool.OpenFromTheList(kSecond);
     CHECK(tool.session.GridOfHero() == nullptr);
+    CHECK_FALSE(tool.session.ShowsMapOfHero());
     tool.opening.Open(kLorencia);
     REQUIRE(tool.opening.Asked().state == AskedMapState::Reading);
+    CHECK(tool.session.ShowsMapOfHero());
     CHECK(tool.session.GridOfHero() == nullptr);
     tool.Settle();
     CHECK(isTheOpenOne());
@@ -293,7 +295,9 @@ TEST_CASE("the grid of the character is the one of its map, only while that one 
     CHECK(isTheOpenOne());
 
     // A state of its map has other cells.
+    CHECK(tool.session.ShowsMapOfHero());
     tool.OpenFromTheList(kState);
     CHECK(tool.session.ShowsObjects());
+    CHECK_FALSE(tool.session.ShowsMapOfHero());
     CHECK(tool.session.GridOfHero() == nullptr);
 }

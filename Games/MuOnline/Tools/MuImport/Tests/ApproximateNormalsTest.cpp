@@ -1,6 +1,6 @@
 // The normals that the glTF gets only approximately, and their warning (CA-13 of slice 3). The pose of one
-// key, whose tests came here with it in slice 3, is now in Engine/Animation
-// (Engine/Animation/Tests/KeyPoseTest.cpp, TD-0043).
+// key, whose tests came here with it in slice 3, is in Engine/Animation since slice 4
+// (Engine/Animation/Tests/KeyPoseTest.cpp).
 #include <cstddef>
 #include <optional>
 #include <string>

@@ -29,10 +29,11 @@ enum class WalkRefusal : std::uint8_t {
     Replay,
     // The map that is open is not the one where it is.
     OtherMap,
-    // The client does not have the grid of its map, without which nobody looks for a way.
+    // The grid of its map is missing: the client never got it, and nobody looks for a way without it, or the
+    // map was read again and refused, as when muimport makes the cache again while the tool is open.
     NoGrid,
     // The map that is open is the one of its folder in another state, with other cells than the ones where it
-    // walks (SessionMap::GridOfHero).
+    // walks (SessionMap::ShowsMapOfHero).
     OtherState,
 };
 

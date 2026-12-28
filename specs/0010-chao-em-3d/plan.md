@@ -60,6 +60,8 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `MuOnline`, `muonline_tests`, `muonline_frame_allocation_tests`, `muonline_real_cache_tests` | a área nova `Mu/Ground`; a aba em 3D no `Mu/MapTool`; o tempo do processador no `Mu/Foundation`; e as cópias da P-0066 e da P-0080 |
 | `MuClient` | as opções `--at X,Y` (a célula para onde a câmera olha) e `--ground` (a captura só do chão), só no build de desenvolvimento; e, no `CMakeLists.txt` dele, cada etiqueta das fatias 4 a 9 logo antes do teste dela (T04) |
 | `muimport_formats`, `muimport_tool`, `muimport_tests`, `muimport_allocation_tests`, `muimport_real_data_tests` | a leitura e a conversão do `.map`, o relatório, a versão da conversão, a P-0064 e a P-0066 |
+| `nexum_gridrpg` e os testes dele, `nexum_animation` (T05) | só comentários e a conferência vazia do `PredictedWalkTest.cpp` (P-0080) |
+| `tests/integration/openmu` | a última coluna da zona segura no `WalkOnTheServer.cmake`: 172, e não 169, com a fonte (T05) |
 | `tests/visual` | as cenas `visual_proof_0010_ground` (nova) e `visual_proof_0010_map_tool`, no lugar da `visual_proof_0009_map_tool`; e a etiqueta da fatia 8, que sai da cena da fatia 9 (T04) |
 
 **As áreas** (`areas.txt`), com as ligações novas:
@@ -211,6 +213,7 @@ Base: o cliente `c405ae907` e o servidor `b53c704c6`. A versão da central é a 
 | A célula sob o mouse | a spec do chão, §5 e os exemplos da §10; a spec de referência, IV.7.5 | `c405ae907` |
 | A altura de um ponto e a altura especial | `docs/specs/formatos/heightmap-ozb.md`, "Altura num ponto qualquer"; a spec de referência, I.3.1 e IV.7.1 | `c405ae907` |
 | A cor de uma célula numa foto do MuMain | a spec do chão, §6.3 | `c405ae907` |
+| Onde a zona segura de Lorencia acaba a leste, para o teste da caminhada (T05) | `docs/specs/formatos/atributos-de-terreno-att.md`, "Visão geral", §5 e §6 (o valor 1 e a leitura da cópia do servidor); a coluna 172, medida no `Terrain1.att` do OpenMU e no cache do dono | `b53c704c6` e `c405ae907` |
 
 ## Suficiência das descrições
 

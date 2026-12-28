@@ -407,18 +407,50 @@ TEST_CASE("[0009-CA-16] the round waits for the character to be in the world") {
     walking_world::WalkingWorld walks;
     const Cells points{{.x = 100, .y = 110}};
     WalkRound round(walks.client, points, walks.log);
-    round.Follow();
-    walks.Tick();
+    for (int tick = 1; tick <= 20; ++tick) {
+        round.Follow();
+        walks.Tick();
+    }
     CHECK(walks.server.orders.empty());
     CHECK(walks.sink.Entries().empty());
+
+    // Once the character enters, the same round begins.
+    world::HeroLoaded hero = world_events::Hero();
+    hero.position = kStartOfHero;
+    walks.Tick({hero, world_events::Player(kHero, "test0Dk", kStartOfHero)});
+    walks.GiveTheMap();
+    round.Follow();
+    walks.Tick();
+    REQUIRE(walks.server.orders.size() == 1);
+    CHECK(walks.server.orders.front().command.Source() == kStartOfHero);
 }
 
 TEST_CASE("[0009-CA-16] the round gives no order to a server that takes none, as a replay") {
-    RoundOfTest test({{.x = 100, .y = 110}, kStart});
+    constexpr GridCell kPoint{.x = 100, .y = 110};
+    RoundOfTest test({kPoint, kStart});
     test.walks.server.takesOrders = false;
     test.TicksUntil(50);
     CHECK(test.requests.empty());
     CHECK(test.Warnings().empty());
+    // The same round gives it to a server that takes them.
+    test.walks.server.takesOrders = true;
+    test.Tick();
+    REQUIRE(test.requests == Requests{{.tick = 51, .from = kStart, .to = kPoint}});
+
+    // In the middle of an order too, when the server ends the walk before the point: the round says nothing
+    // of the point, and gives no other order, until the server takes them again.
+    test.TicksUntil(60);
+    test.walks.server.takesOrders = false;
+    test.Tick({world::PositionCorrected{.id = kHero, .position = {100, 102}}});
+    test.TicksUntil(100);
+    REQUIRE(test.Stands());
+    CHECK(test.Cell() == GridCell{.x = 100, .y = 102});
+    CHECK(test.requests.size() == 1);
+    CHECK(test.Warnings().empty());
+    test.walks.server.takesOrders = true;
+    test.Tick();
+    CHECK(test.Warnings() == Lines{LineOfMissed("(100, 110)", "(100, 102)")});
+    CHECK(test.requests.back() == Request{.tick = 101, .from = {.x = 100, .y = 102}, .to = kStart});
 }
 
 TEST_CASE("[0009-CA-16] the session that ends in the middle of an order ends the round, with nothing more in "

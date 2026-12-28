@@ -727,8 +727,10 @@ TEST_CASE("[0009-CA-12] a path of the wrong size is not repeated, and changes no
     // The longest one is.
     CHECK(walk.Repeat(PathFrom(kElsewhere, std::vector<GridStep>(kLimits.mostRequestCells - 1, kEast))) ==
           AskOutcome::Asked);
-    CheckTicks(walk, {});
-    CHECK(walk.Walk().Cell() == kElsewhere);
+    // They stand on its first cell at once, and the step begins in the next tick, with nothing of the one
+    // that they were in.
+    CHECK(TextOf(walk.Walk().Position()) == "40,5");
+    CheckTicks(walk, {"40,5>41,5 3/7", "40,5>41,5 6/7", "41,5>42,5 2/7"});
 }
 
 TEST_CASE("[0009-CA-10] when nobody will answer any more, they stand at the end of the step") {

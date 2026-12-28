@@ -79,7 +79,12 @@ std::optional<WalkRefusal> HeroOrders::WhyNot() const noexcept {
     if (answer == OrderOutcome::NoMap) {
         return WalkRefusal::NoGrid;
     }
-    return m_session->GridOfHero() == nullptr ? std::optional(WalkRefusal::OtherState) : std::nullopt;
+    if (!m_session->ShowsMapOfHero()) {
+        return WalkRefusal::OtherState;
+    }
+    // The client keeps the grid that it got before, and the map that is open lost it: nobody sees the cells
+    // where the click goes.
+    return m_session->GridOfHero() == nullptr ? std::optional(WalkRefusal::NoGrid) : std::nullopt;
 }
 
 bool HeroOrders::AddToWay(std::span<const GridCell> cells, const MapView& view) noexcept {

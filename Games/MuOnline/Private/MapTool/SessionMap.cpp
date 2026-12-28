@@ -31,10 +31,13 @@ bool SessionMap::ShowsObjects() const noexcept {
            asked.numbers.folder == world::MapFolderOf(hero.map);
 }
 
+bool SessionMap::ShowsMapOfHero() const noexcept {
+    return ShowsObjects() && m_opening->Asked().numbers == MapOfHero();
+}
+
 const nexum::gridrpg::AttributeGrid* SessionMap::GridOfHero() const noexcept {
     const AskedMap& asked = m_opening->Asked();
-    const bool isOpen = World().HeroState().loaded && asked.numbers == MapOfHero() && asked.grid;
-    return isOpen ? &*asked.grid : nullptr;
+    return ShowsMapOfHero() && asked.grid ? &*asked.grid : nullptr;
 }
 
 void SessionMap::SetFollowsHero(bool follows) {

@@ -1,7 +1,7 @@
 // The pose of one key (CA-09 of slice 4), which came from the importer with its tests (CA-07 and CA-13 of
-// slice 3, TD-0043). The expected values come from the knowledge center (the spec of the models of the
-// original, "Vetores": the pose of three bones, with the five probable errors of the pose, and the vertex and
-// the normal in different bones, with the three wrong normals) and from the plan of slice 3 (the normal
+// slice 3). The expected values come from the knowledge center (the spec of the models of the original,
+// "Vetores": the pose of three bones, with the five probable errors of the pose, and the vertex and the
+// normal in different bones, with the three wrong normals) and from the plan of slice 3 (the normal
 // written for the bone of the vertex, calculated from the description). The values of the knowledge center
 // were also calculated apart, in Python, from the description alone.
 #include <cmath>

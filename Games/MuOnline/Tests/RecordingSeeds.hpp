@@ -1,7 +1,7 @@
 #pragma once
 
-// The small recordings that the tests of the windows of MuClient replay, by the name of their files: the
-// seeds of the fuzz target muonline_recording (Tests/FuzzSeeds/Recording).
+// The seeds of the fuzz target muonline_recording (Tests/FuzzSeeds/Recording), by the name of their files:
+// small recordings, for the tests that read them or replay them, with a window of MuClient or without one.
 
 #include <filesystem>
 #include <string>
