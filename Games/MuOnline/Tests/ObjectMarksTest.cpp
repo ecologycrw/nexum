@@ -1,8 +1,9 @@
 // The marks of the objects of the world over the map (CA-14 of slice 8), with nothing of ImGui and without
-// the GPU, and without a client, so nobody walks from cell to cell (the marks of who does are in
-// ObjectPlacesTest.cpp): which objects have one, of which kind and in which cell, with events that are
-// written here; the cells and the directions that came from outside and are not good (INV-12); too many
-// objects; and the object at a place of the screen. What the panel draws of them is in MapMarksTest.cpp.
+// the GPU: which objects have one, of which kind and in which cell, with events that are written here; the
+// cells and the directions that came from outside and are not good (INV-12); too many objects; and the
+// object at a place of the screen. Only the case of the object that walks has a client, without the map, so
+// it goes at once where the server walks it; the marks that go from cell to cell are in ObjectPlacesTest.cpp.
+// What the panel draws of them is in MapMarksTest.cpp.
 #include <doctest/doctest.h>
 
 #include <cstddef>
@@ -24,6 +25,7 @@
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 
+#include "WalkingWorld.hpp"
 #include "WorldEvents.hpp"
 
 namespace {
@@ -114,33 +116,35 @@ TEST_CASE("[0008-CA-14] each object has the mark of its kind in its cell, those 
     CHECK(marks.Marks()[2].kind == MarkKind::NpcOrMonster);
     CHECK(marks.Marks()[2].cell == GridCell{.x = 135, .y = 124});
     CHECK(marks.Marks()[2].facing == world::CellStep{.x = 1, .y = 0});
-    CHECK_FALSE(marks.Marks()[2].from.has_value());
 
     marks.Clear();
     CHECK(marks.Marks().empty());
 }
 
-TEST_CASE("[0008-CA-14] an object that walks has its mark where it goes and knows where it came from, and a "
-          "corrected one is where the server said") {
+TEST_CASE("[0008-CA-14] an object that walks has its mark where it goes, a corrected one is where the server "
+          "said, and one that leaves has none") {
     const MapView view = ViewOf(256, 256);
-    World world;
+    walking_world::WalkingWorld world;
+    const mu::maptool::ObjectPlaces places(world.client.View(), &world.client);
     ObjectMarks marks;
-    world.Apply({Monster(kMonster, 14, {135, 124}),
-                 world::ObjectStartedWalking{
-                     .id = kMonster, .source = {135, 124}, .target = {137, 125}, .rotation = 6}});
-    marks.Follow(world.places, view);
+    world.Tick({Monster(kMonster, 14, {135, 124})});
+    marks.Follow(places, view);
+    CHECK(MarkOf(marks, kMonster).cell == GridCell{.x = 135, .y = 124});
+
+    world.Tick({world::ObjectStartedWalking{
+        .id = kMonster, .source = {135, 124}, .target = {137, 125}, .rotation = 6}});
+    marks.Follow(places, view);
     CHECK(MarkOf(marks, kMonster).cell == GridCell{.x = 137, .y = 125});
-    CHECK(MarkOf(marks, kMonster).from == GridCell{.x = 135, .y = 124});
-    // The direction that came with the walk is the one before it.
-    CHECK_FALSE(MarkOf(marks, kMonster).facing.has_value());
+    CHECK(MarkOf(marks, kMonster).middle == Vec2{137.5F, 125.5F});
+    // Turned to where the server said, because nobody knows the steps.
+    CHECK(MarkOf(marks, kMonster).facing == world::CellStep{.x = -1, .y = 1});
 
-    world.Apply({world::PositionCorrected{.id = kMonster, .position = {136, 124}}});
-    marks.Follow(world.places, view);
+    world.Tick({world::PositionCorrected{.id = kMonster, .position = {136, 124}}});
+    marks.Follow(places, view);
     CHECK(MarkOf(marks, kMonster).cell == GridCell{.x = 136, .y = 124});
-    CHECK_FALSE(MarkOf(marks, kMonster).from.has_value());
 
-    world.Apply({world::ObjectLeft{.id = kMonster}});
-    marks.Follow(world.places, view);
+    world.Tick({world::ObjectLeft{.id = kMonster}});
+    marks.Follow(places, view);
     CHECK(marks.Marks().empty());
 }
 
@@ -164,8 +168,8 @@ TEST_CASE("[0008-CA-14] the character has a mark before its object comes into vi
     CHECK(marks.Marks()[0].cell == GridCell{.x = 146, .y = 123});
 }
 
-TEST_CASE("[0008-CA-14] a cell outside the map has no mark and is counted, a line never starts outside, and "
-          "a number that is no direction turns nobody") {
+TEST_CASE("[0008-CA-14] a cell outside the map has no mark and is counted, whoever walks in from outside has "
+          "the mark in the map, and a number that is no direction turns nobody") {
     const MapView view = ViewOf(140, 130);
     World world;
     ObjectMarks marks;
@@ -181,7 +185,6 @@ TEST_CASE("[0008-CA-14] a cell outside the map has no mark and is counted, a lin
     CHECK(marks.PastTheMost() == 0);
     CHECK_FALSE(MarkOf(marks, {0x0025}).facing.has_value());
     CHECK(MarkOf(marks, {0x0026}).cell == GridCell{.x = 139, .y = 129});
-    CHECK_FALSE(MarkOf(marks, {0x0026}).from.has_value());
 
     // The count is of each time, and not of all of them together.
     marks.Follow(world.places, view);

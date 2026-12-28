@@ -21,7 +21,7 @@ constexpr float kHeroPoint = 0.25F;
 // How far the line of the direction goes out of the mark.
 constexpr float kFacingLength = 7.0F;
 // How wide the lines are, and how far their dark edge goes at each side.
-constexpr float kWalkWidth = 2.0F;
+constexpr float kWayWidth = 2.0F;
 constexpr float kFacingWidth = 4.0F;
 constexpr float kLineEdge = 1.0F;
 // How far the arms of the cross of the target go from its middle along each axis, so their ends are farther
@@ -106,14 +106,10 @@ void DrawFacing(ImDrawList& list, Vec2 place, MarkKind kind, world::CellStep fac
     DrawEdgedLine(list, place, end, kFacingWidth, ColorOf(kind));
 }
 
-void DrawWalk(ImDrawList& list, Vec2 from, Vec2 to, MarkKind kind) {
-    DrawEdgedLine(list, from, to, kWalkWidth, ColorOf(kind));
-}
-
 void DrawWay(ImDrawList& list, const MapView& view, std::span<const Vec2> way) {
     // The edge of the whole line first, so it covers the color of no piece of it.
-    DrawWayIn(list, view, way, kWalkWidth + (2.0F * kLineEdge), kMarkEdgeColor);
-    DrawWayIn(list, view, way, kWalkWidth, ColorOf(MarkKind::Hero));
+    DrawWayIn(list, view, way, kWayWidth + (2.0F * kLineEdge), kMarkEdgeColor);
+    DrawWayIn(list, view, way, kWayWidth, ColorOf(MarkKind::Hero));
 }
 
 void DrawTarget(ImDrawList& list, Vec2 place) {

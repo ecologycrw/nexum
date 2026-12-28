@@ -13,11 +13,8 @@ using world::WorldObject;
 namespace {
 
 [[nodiscard]] ObjectPlace StandingOn(GridCell cell) noexcept {
-    return ObjectPlace{.cell = cell,
-                       .middle = MiddlePointOf(cell),
-                       .goal = std::nullopt,
-                       .cameFrom = std::nullopt,
-                       .direction = std::nullopt};
+    return ObjectPlace{
+        .cell = cell, .middle = MiddlePointOf(cell), .goal = std::nullopt, .direction = std::nullopt};
 }
 
 // The place of whoever walks, or stands after a walk, `alpha` after the tick before the last one.
@@ -52,17 +49,9 @@ ObjectPlaces::ObjectPlaces(const world::WorldView& world, const online::OnlineCl
     : m_world(&world), m_client(client) {}
 
 ObjectPlace ObjectPlaces::PlaceOf(const WorldObject& object) const noexcept {
-    if (const GridWalk* const walk = WalkOf(object.id)) {
-        ObjectPlace place = PlaceOn(object.id, *walk);
-        if (!place.direction) {
-            place.direction = object.rotation;
-        }
-        return place;
-    }
-    ObjectPlace place = StandingOn(GridCellOf(object.target));
-    if (object.Walking()) {
-        place.cameFrom = GridCellOf(object.position);
-    } else {
+    const GridWalk* const walk = WalkOf(object.id);
+    ObjectPlace place = walk != nullptr ? PlaceOn(object.id, *walk) : StandingOn(GridCellOf(object.target));
+    if (!place.direction) {
         place.direction = object.rotation;
     }
     return place;

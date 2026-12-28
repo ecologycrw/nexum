@@ -37,20 +37,17 @@ struct ObjectPlace {
     // The cell where it goes, while it is not there yet: the one where its walk ends or, for the character
     // with an order of the player, the one of the order, which its last request may not reach.
     std::optional<nexum::gridrpg::GridCell> goal;
-    // Only without the walks: the cell from which the server walks it to `cell`, by a way that nobody knows.
-    std::optional<nexum::gridrpg::GridCell> cameFrom;
     // The number of the direction it is turned to (Mu/World/Directions.hpp): the one of the step it is on, or
-    // of its last one, and, before any step, what the server said, which may be no direction. Nothing for the
-    // character before its object is in view, and for one with `cameFrom`, because the server only says the
-    // direction before the walk (ObjectStartedWalking).
+    // of its last one, and, before any step, what the server said, which may be no direction. Nothing only
+    // for the character before its object is in view.
     std::optional<std::uint8_t> direction;
 };
 
 class ObjectPlaces {
 public:
     // `world` is the view of the session, or an empty one without a session. `client` is the client that
-    // fills it, with the walks, or null: then nobody walks from cell to cell, and whoever the server walks is
-    // already in the last cell. Both must outlive this one.
+    // fills it, with the walks, or null: then nobody walks from cell to cell, and whoever the server walks
+    // stands already in the last cell. Both must outlive this one.
     explicit ObjectPlaces(const world::WorldView& world,
                           const online::OnlineClient* client = nullptr) noexcept;
 

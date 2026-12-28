@@ -1,9 +1,10 @@
 #pragma once
 
-// The map tool with a session in which people walk, for the tests of the marks that walk (MapWalkTest.cpp)
-// and of the orders of the player (MapOrdersTest.cpp), only in the development build: the maps, as large as
-// the ones of the game and with nothing of them, the character in the middle of the panel and a monster
-// beside it, and where a point of the map is on the screen, worked out from the place of the panel.
+// The map tool with a session in which people walk, for the tests of the marks (MapMarksTest.cpp and
+// MapWalkTest.cpp) and of the orders of the player (MapOrdersTest.cpp), only in the development build: the
+// maps, as large as the ones of the game and with nothing of them, the character in the middle of the panel
+// and a monster beside it, and where a point of the map is on the screen, worked out from the place of the
+// panel.
 
 #include <cmath>
 #include <cstddef>

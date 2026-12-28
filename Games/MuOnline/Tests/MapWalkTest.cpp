@@ -1,10 +1,10 @@
 // The walks on the map tool (CA-15 of slice 9), in a shell of the authoring tools drawn by the GPU
 // (MapShell.hpp), with the online client and a server of test, to which each tick gives the events that are
-// written here (WalkingWorld.hpp and MapWithWalks.hpp): the marks between two cells, with their short lines;
-// the map that slides under the character; the clicks; and the cells that the panel "Em volta" and the
-// Inspector say. The expected places are worked out here from the numbers of the plan and the place of the
-// panel. Each part of a tick is in ObjectPlacesTest.cpp, and the one that the program gives, in
-// MapSessionTest.cpp.
+// written here (WalkingWorld.hpp and MapWithWalks.hpp): the marks between two cells, with their short lines,
+// and nothing else of whoever walks (CA-08 of slice 10); the map that slides under the character; the clicks;
+// and the cells that the panel "Em volta" and the Inspector say. The expected places are worked out here from
+// the numbers of the plan and the place of the panel. Each part of a tick is in ObjectPlacesTest.cpp, and the
+// one that the program gives, in MapSessionTest.cpp.
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -99,6 +99,31 @@ constexpr std::array<std::array<float, 2>, 8> kSteps{{{-1.0F, -1.0F},
 
 using Directions = std::vector<std::size_t>;
 
+// How far from its middle a mark of a monster draws, along each axis: its radius, 9 pixels, its short line, 7
+// more, the dark edge of the line and the blending of a pixel cut by them.
+constexpr float kReachOfAMark = 19.0F;
+
+// How many pixels of the map differ between two pictures of the panel, outside of what a mark with its middle
+// at `mark` draws.
+[[nodiscard]] int PixelsChangedAwayFrom(Vec2 mark, const MapShell& tool, const Image& before,
+                                        const Image& after) {
+    const mu::maptool::ScreenArea area = tool.view.Area();
+    const auto columns = static_cast<int>(area.size.x);
+    const auto rows = static_cast<int>(area.size.y);
+    int changed = 0;
+    for (int row = 0; row < rows; ++row) {
+        for (int column = 0; column < columns; ++column) {
+            const Vec2 place = area.corner + Vec2{static_cast<float>(column), static_cast<float>(row)};
+            const bool isOfTheMark =
+                std::max(std::abs(place.x - mark.x), std::abs(place.y - mark.y)) <= kReachOfAMark;
+            if (!isOfTheMark && !Close(PixelAt(before, place), PixelAt(after, place))) {
+                ++changed;
+            }
+        }
+    }
+    return changed;
+}
+
 // Whether a line of the panel "Em volta" has these words, without the bars that ImGui writes around the
 // columns of a table.
 [[nodiscard]] bool HasWords(const std::vector<std::string>& lines, std::string_view words) {
@@ -165,6 +190,42 @@ TEST_CASE("[0009-CA-15] without the map of the character, the mark is at once wh
     CHECK(LinesOf(picture, end) == Directions{5});
     CHECK_FALSE(HasColor(picture, start + Vec2{2.0F, 0.0F}, kNpcOrMonsterMarkColor));
     CHECK_FALSE(HasColor(picture, (start + end) * 0.5F, kNpcOrMonsterMarkColor));
+}
+
+TEST_CASE(
+    "[0010-CA-08] of whoever walks, the panel draws only the mark with its short line, and nothing from "
+    "where they came, with the map of the character and without it") {
+    ToolWithTheMap shown;
+    // The map with only the character, which stands.
+    shown.walks.Tick({world::ObjectLeft{.id = kMonster}});
+    const Image without = shown.PictureAt(0.5F);
+    // The mark is there, and nothing of it is anywhere else.
+    const auto checkOnlyTheMark = [&](Vec2 mark) {
+        const Image picture = shown.PictureAt(0.5F);
+        CHECK(Close(PixelAt(picture, mark), kNpcOrMonsterMarkColor));
+        CHECK(PixelsChangedAwayFrom(mark, shown.tool, without, picture) == 0);
+        // The same look sees the mark, from a place far from it.
+        CHECK(PixelsChangedAwayFrom({0.0F, 0.0F}, shown.tool, without, picture) > 100);
+    };
+    shown.walks.Tick({world_events::Monster(kMonster, 14, kMonsterStart)});
+    checkOnlyTheMark(shown.PlaceOf({134.5F, 128.5F}));
+
+    SUBCASE("with the map, on every step of the way and after it") {
+        shown.walks.GiveTheMap();
+        shown.walks.Tick({WalkOfTheMonster()});
+        int tick = 1;
+        for (const int next : {4, 12, 21, 31, 45}) {
+            CAPTURE(next);
+            shown.walks.Ticks(next - tick);
+            tick = next;
+            checkOnlyTheMark(shown.PlaceOf(MiddleAt(WayOfTheMonster(), tick, 0.5F)));
+        }
+    }
+    SUBCASE("without the map, at once in the last cell") {
+        REQUIRE(shown.walks.client.NeedsMapOfHero());
+        shown.walks.Tick({WalkOfTheMonster()});
+        checkOnlyTheMark(shown.PlaceOf({138.5F, 129.5F}));
+    }
 }
 
 TEST_CASE("[0009-CA-15] the map slides under the mark of the character while it walks, stands still when it "

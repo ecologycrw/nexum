@@ -257,6 +257,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa (nada aparece errado; é código a menos para manter)
 - Status: aceita na retrospectiva da fatia 9 (2026-12-27), com o dono escolhendo "Aceito (Recomendado)", para a fatia 10.
 - Destino: uma tarefa pequena da fatia 10, antes de a ferramenta do mapa ganhar o 3D.
+- Feita na T07 da fatia 10 (2026-12-28), sem mudar a imagem aprovada. Saíram os quatro. Conferido no código antes: com um cliente online, todo objeto na visão tem a caminhada dele, e a sessão e a gravação só entram no mundo uma vez; sem um cliente, o programa mostra um mundo vazio. Saiu também a regra que escondia a direção de quem andava sem um cliente, que valia até a fatia 9: agora é a mesma de uma sessão sem a grade do mapa, a direção que o servidor disse.
 
 ### P-0077: o `muonline_tests` com os sanitizers perto do limite de tempo no computador do dono
 - Origem: fatia 9, T16, em 2026-12-26, em quatro `verify` seguidos que falharam por tempo

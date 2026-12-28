@@ -38,9 +38,6 @@ struct ObjectMark {
     // ObjectPlace::cell and ObjectPlace::middle, the point of the map where the mark is drawn.
     nexum::gridrpg::GridCell cell;
     nexum::core::Vec2 middle;
-    // The start of the line that shows a walk whose way nobody knows (ObjectPlace::cameFrom); nothing also
-    // when that cell is not in the map.
-    std::optional<nexum::gridrpg::GridCell> from;
     // Where it is turned to; nothing when nobody knows it (ObjectPlace::direction), and when the number that
     // came is no direction.
     std::optional<world::CellStep> facing;

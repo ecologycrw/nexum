@@ -1,12 +1,12 @@
 // The marks of the character and of the objects around it on the panel Map (CA-14 of slice 8), in a shell of
 // the authoring tools drawn by the GPU (MapShell.hpp), with a view of the world that is fed here with events,
-// without packets, without a network and without a client, so whoever walks is drawn at once where the server
-// said (the marks that go from cell to cell are in MapWalkTest.cpp): the map of the character, which opens by
-// itself with it in the middle; the examples of the plan; an object that comes, walks, is corrected and
-// leaves; where each one is turned to; the marks over every color of the map; a click on one; the map without
-// its grid; the cells that the server changed; and what came from outside and is not good. The expected
-// places are worked out here by hand from the place of the panel, and what the panel drew is read back from
-// the GPU and from the text of ImGui.
+// without packets and without a network: the map of the character, which opens by itself with it in the
+// middle; the examples of the plan; an object that comes, walks, is corrected and leaves, the only case with
+// a client (MapWithWalks.hpp), without the map, so it is drawn at once where the server said (the marks that
+// go from cell to cell are in MapWalkTest.cpp); where each one is turned to; the marks over every color of
+// the map; a click on one; the map without its grid; the cells that the server changed; and what came from
+// outside and is not good. The expected places are worked out here by hand from the place of the panel, and
+// what the panel drew is read back from the GPU and from the text of ImGui.
 #include <doctest/doctest.h>
 
 #include <array>
@@ -28,6 +28,7 @@
 
 #include "MapShell.hpp"
 #include "MapTestCache.hpp"
+#include "MapWithWalks.hpp"
 #include "ViewerShell.hpp"
 #include "WorldEvents.hpp"
 
@@ -211,11 +212,6 @@ TEST_CASE("[0008-CA-14] the short line of a mark goes to where the object is tur
                   (side == direction));
         }
     }
-    // A walk from 5 cells below, whose line comes from there: the direction 5, up, was the one before it.
-    tool.Apply({world::ObjectStartedWalking{
-        .id = kMonster, .source = {133, 123}, .target = {133, 128}, .rotation = 5}});
-    tool.Frame();
-    CHECK_FALSE(HasColor(tool.Picture(), OnTheShortLine(mark, kSteps[5]), kNpcOrMonsterMarkColor));
     // A number that is no direction draws no line.
     const Image picture = pictureOf(8);
     CHECK(Close(PixelAt(picture, mark), kNpcOrMonsterMarkColor));
@@ -224,10 +220,18 @@ TEST_CASE("[0008-CA-14] the short line of a mark goes to where the object is tur
     }
 }
 
-TEST_CASE("[0008-CA-14] an object that comes has a mark, one that walks has it where it goes, with a line "
-          "from where it was, a corrected one goes to the cell of the server, and one that leaves has none") {
-    MapShell tool({MapOf(kLorencia, 0)});
-    EnterAtTheMiddle(tool);
+TEST_CASE(
+    "[0008-CA-14] an object that comes has a mark, one that walks has it where it goes, a corrected one "
+    "goes to the cell of the server, and one that leaves has none") {
+    map_with_walks::ToolWithTheMap shown;
+    MapShell& tool = shown.tool;
+    // What the server says in a tick of the client, and then a frame.
+    const auto say = [&shown, &tool](const world::WorldEvent& event) {
+        shown.walks.Tick({event});
+        tool.Frame();
+    };
+    // The scene comes with a monster in the cell of this one.
+    say(world::ObjectLeft{.id = kMonster});
     const Vec2 middle = MiddleOfPanel(tool);
     // At 16 pixels for each cell: 6 cells to the right, 10 to the right, and 6 to the right and 4 below.
     const Vec2 first = Beside(middle, 96.0F, 0.0F);
@@ -239,33 +243,29 @@ TEST_CASE("[0008-CA-14] an object that comes has a mark, one that walks has it w
 
     world::ObjectEntered monster = Monster(kMonster, 14, {134, 128});
     monster.rotation = 5;
-    tool.Apply({monster});
-    tool.Frame();
+    say(monster);
     Image picture = tool.Picture();
     CHECK(Close(PixelAt(picture, first), red));
-    CHECK_FALSE(HasColor(picture, between, red));
+    CHECK_FALSE(HasColor(picture, second, red));
     const int alone = PixelsOf(tool, picture, red);
+    CHECK(alone > 0);
 
-    tool.Apply({world::ObjectStartedWalking{
-        .id = kMonster, .source = {134, 128}, .target = {138, 128}, .rotation = 5}});
-    tool.Frame();
+    say(world::ObjectStartedWalking{
+        .id = kMonster, .source = {134, 128}, .target = {138, 128}, .rotation = 5});
     picture = tool.Picture();
     CHECK(Close(PixelAt(picture, second), red));
-    CHECK(HasColor(picture, between, red));
-    CHECK(HasColor(picture, Beside(first, 2.0F, 0.0F), red));
-    // The line starts where the object was: no mark there, and nothing at its other side.
-    CHECK_FALSE(HasColor(picture, Beside(first, 0.0F, 4.0F), red));
-    CHECK_FALSE(HasColor(picture, Beside(first, -4.0F, 0.0F), red));
-
-    tool.Apply({world::PositionCorrected{.id = kMonster, .position = {134, 124}}});
-    tool.Frame();
-    picture = tool.Picture();
-    CHECK(Close(PixelAt(picture, third), red));
+    // The same mark in another place, with nothing of it where the object was nor on the way.
+    CHECK_FALSE(HasColor(picture, first, red));
     CHECK_FALSE(HasColor(picture, between, red));
     CHECK(PixelsOf(tool, picture, red) == alone);
 
-    tool.Apply({world::ObjectLeft{.id = kMonster}});
-    tool.Frame();
+    say(world::PositionCorrected{.id = kMonster, .position = {134, 124}});
+    picture = tool.Picture();
+    CHECK(Close(PixelAt(picture, third), red));
+    CHECK_FALSE(HasColor(picture, second, red));
+    CHECK(PixelsOf(tool, picture, red) == alone);
+
+    say(world::ObjectLeft{.id = kMonster});
     CHECK(PixelsOf(tool, tool.Picture(), red) == 0);
 }
 
@@ -534,11 +534,8 @@ TEST_CASE(
     for (int index = 0; index < kPlayers; ++index) {
         const world::Cell cell{static_cast<std::uint8_t>(110 + (index % kInARow)),
                                static_cast<std::uint8_t>(115 + ((index / kInARow) % 26))};
-        world::ObjectEntered player =
-            Player(world::ObjectId{static_cast<std::uint16_t>(0x1000 + index)}, "a", cell);
-        // Each one walks, so it has the most shapes that a mark may have.
-        player.target.y = static_cast<std::uint8_t>(cell.y + 1);
-        tool.Apply({player});
+        // Each one is turned to a side, so its mark has the most shapes that one may have.
+        tool.Apply({Player(world::ObjectId{static_cast<std::uint16_t>(0x1000 + index)}, "a", cell)});
     }
     // 3,000 and the character, less the 512 marks.
     CHECK(Shows(tool.ShownText(), "O mapa mostra até 512 marcas: 2489 objetos ficaram sem marca."));

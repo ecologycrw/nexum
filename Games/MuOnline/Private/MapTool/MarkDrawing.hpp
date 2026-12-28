@@ -25,9 +25,6 @@ void DrawMark(ImDrawList& list, nexum::core::Vec2 place, MarkKind kind, float ra
 // drawn before the mark, which covers its start.
 void DrawFacing(ImDrawList& list, nexum::core::Vec2 place, MarkKind kind, world::CellStep facing);
 
-// The line from the cell an object came from to its mark (ObjectMark::from), in the color of its kind.
-void DrawWalk(ImDrawList& list, nexum::core::Vec2 from, nexum::core::Vec2 to, MarkKind kind);
-
 // The line of the way that the character still has (HeroOrders::Way), whose points are of the map that `view`
 // shows. Nothing for a way without points.
 void DrawWay(ImDrawList& list, const MapView& view, std::span<const nexum::core::Vec2> way);

@@ -2,7 +2,6 @@
 
 #include <array>
 #include <cstddef>
-#include <optional>
 
 #include "Mu/Characters/Appearance.hpp"
 #include "Mu/MapTool/MapChoice.hpp"
@@ -19,7 +18,6 @@ using characters::Appearance;
 using characters::FenrirVariant;
 using characters::WornItem;
 using nexum::debug::LogLine;
-using nexum::gridrpg::GridCell;
 using world::WorldObject;
 
 namespace {
@@ -84,9 +82,7 @@ void DrawIdentity(const WorldObject& object, bool isHero,
 void DrawPlace(const WorldObject& object, const ObjectPlace& place) {
     const int x = place.cell.x;
     const int y = place.cell.y;
-    if (const std::optional<GridCell> from = place.cameFrom) {
-        ImGui::TextWrapped("Anda da célula (%d, %d) para a (%d, %d)", from->x, from->y, x, y);
-    } else if (!place.goal) {
+    if (!place.goal) {
         ImGui::TextWrapped("Parado na célula (%d, %d)", x, y);
     } else if (*place.goal == place.cell) {
         ImGui::TextWrapped("Chegando à célula (%d, %d)", x, y);

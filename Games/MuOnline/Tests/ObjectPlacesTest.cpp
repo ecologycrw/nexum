@@ -1,8 +1,8 @@
 // Where each object of the session is now, for the map tool (CA-15 of slice 9), with nothing of ImGui and
 // without the GPU: the places come from the walks of the online client, with events that are written here
 // (WalkingWorld.hpp), and are compared, tick by tick and at parts of a tick, with the ones that the numbers
-// of the plan give. Then the marks that follow them. What the panels draw and write of them is in
-// MapWalkTest.cpp, and the places without a client are also in ObjectMarksTest.cpp.
+// of the plan give. Then the marks that follow them, and the places without a client, where nobody walks from
+// cell to cell. What the panels draw and write of them is in MapWalkTest.cpp.
 #include <doctest/doctest.h>
 
 #include <array>
@@ -89,7 +89,6 @@ void CheckPlace(ObjectPlaces& places, world::ObjectId id, const Way& way, int ti
         CHECK(SamePoint(place.middle, MiddleAt(way, tick, part)));
         CHECK(place.goal == (now.walks ? std::optional(way.cells.back()) : std::nullopt));
         CHECK(place.direction == now.direction);
-        CHECK_FALSE(place.cameFrom.has_value());
     }
 }
 
@@ -105,7 +104,6 @@ void CheckStands(ObjectPlaces& places, world::ObjectId id, GridCell cell) {
     const ObjectPlace place = PlaceOf(places, id);
     CHECK(place.cell == cell);
     CHECK_FALSE(place.goal.has_value());
-    CHECK_FALSE(place.cameFrom.has_value());
 }
 
 // The view of an open map of 256 by 256 cells, at 16 pixels for each one, with the cell (130, 100) in the
@@ -266,26 +264,34 @@ TEST_CASE("[0009-CA-15] whoever the server puts on a cell is there at once, with
 
 TEST_CASE(
     "[0009-CA-15] without the map of the character, whoever walks stands at once where the server walks "
-    "them, and without a client the place says from where they came") {
+    "them") {
     WalkingWorld world;
     world.Tick({HeroAt({100, 100}), Player(kOther, "test1Dk", kStart)});
     ObjectPlaces places(world.client.View(), &world.client);
     world.Tick({Walk(kOther, kStart, kEnd)});
     CheckStands(places, kOther, {.x = 134, .y = 101});
     CHECK(PlaceOf(places, kOther).direction == std::uint8_t{6});
-
-    // The same view of the world, with nobody who walks in it.
-    const ObjectPlace alone = PlaceOf(ObjectPlaces(world.client.View()), kOther);
-    CHECK(alone.cell == GridCell{.x = 134, .y = 101});
-    CHECK(alone.middle == Vec2{134.5F, 101.5F});
-    CHECK(alone.cameFrom == GridCell{.x = 133, .y = 104});
-    CHECK_FALSE(alone.goal.has_value());
-    CHECK_FALSE(alone.direction.has_value());
 }
 
 TEST_CASE(
-    "[0009-CA-15] the mark of whoever walks goes with them between the cells, without a line from where "
-    "they came, and is what a click there finds") {
+    "[0010-CA-08] without a client, whoever the server walks stands at once in the last cell, turned to "
+    "where it said, also while the client has them on the way") {
+    WalkingWorld world;
+    world.Tick({HeroAt({100, 100}), Player(kOther, "test1Dk", kStart)});
+    world.GiveTheMap();
+    const ObjectPlaces places(world.client.View(), &world.client);
+    ObjectPlaces alone(world.client.View());
+    CheckStands(alone, kOther, {.x = 133, .y = 104});
+    world.Tick({Walk(kOther, kStart, kEnd)});
+    REQUIRE(PlaceOf(places, kOther).cell == GridCell{.x = 133, .y = 103});
+    // The same view of the world, with nobody who walks in it.
+    CheckStands(alone, kOther, {.x = 134, .y = 101});
+    CHECK(PlaceOf(alone, kOther).direction == std::uint8_t{6});
+}
+
+TEST_CASE(
+    "[0009-CA-15] the mark of whoever walks goes with them between the cells, and is what a click there "
+    "finds") {
     WalkingWorld world;
     world.Tick({HeroAt({100, 100}), Player(kOther, "test1Dk", kStart), Monster(kMonster, 14, {130, 100})});
     world.GiveTheMap();
@@ -309,7 +315,6 @@ TEST_CASE(
             const ObjectMark& mark = marks.Marks()[1];
             REQUIRE(mark.id == kOther);
             CHECK(mark.cell == After(way, tick).cell);
-            CHECK_FALSE(mark.from.has_value());
             CHECK(mark.facing ==
                   (tick < 17 ? world::CellStep{.x = 0, .y = -1} : world::CellStep{.x = 1, .y = -1}));
             // The middle of the cell (130, 100) is at (400, 300), and the mark goes 8 pixels from its own.

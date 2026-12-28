@@ -74,12 +74,10 @@ void ObjectMarks::Take(world::ObjectId id, MarkKind kind, const ObjectPlace& pla
         ++m_pastTheMost;
         return;
     }
-    const bool hasLine = place.cameFrom && view.HasCell(*place.cameFrom);
     m_marks.push_back(ObjectMark{.id = id,
                                  .kind = kind,
                                  .cell = place.cell,
                                  .middle = place.middle,
-                                 .from = hasLine ? place.cameFrom : std::nullopt,
                                  .facing = place.direction ? world::StepOf(*place.direction) : std::nullopt});
 }
 
