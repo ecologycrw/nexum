@@ -75,6 +75,10 @@ KIND_COMMANDS = {"dev": "test", "asan": "sanitize", "release": "release"}
 # The option --case for the main function of the test programs (tests/support/DoctestMain.cpp): CTest gives a program no
 # argument of its caller.
 TEST_CASE_VARIABLE = "NEXUM_TEST_CASE"
+# The language of the messages of the compiler of Windows: English, on a computer in any language (P-0076). Ninja learns
+# from a line of them which headers a file includes. With accents, as in Portuguese, the bytes of that line change with
+# the code page of the console, and an object whose line Ninja did not know would never be compiled again.
+MESSAGES_LANGUAGE = {"VSLANG": "1033"}
 # The content that the last whole verify approved, so that the commit right after it does not prove the same again.
 VERIFIED_PATH = ROOT / "build" / "verified-content.txt"
 
@@ -156,6 +160,28 @@ def read_tests(listing: str, targets: Set[str]) -> list[ListedTest]:
     return tests
 
 
+def chosen_tests(tests: Sequence[ListedTest], targets: Set[str], name: str | None, label: str | None) -> list[str]:
+    """The names of the tests that one runs: those with the label, those that use the program of the target, or the test
+    with this name."""
+    if label is not None:
+        return [test.name for test in tests if label in test.labels]
+    if name in targets:
+        return [test.name for test in tests if name in test.programs]
+    return [test.name for test in tests if test.name == name]
+
+
+def no_test_message(tests: Sequence[ListedTest], targets: Set[str], name: str | None, label: str | None) -> str:
+    """Why one has nothing to run, with the names that exist."""
+    if label is not None:
+        labels = sorted({known for test in tests for known in test.labels})
+        return f"No test has the label {label}. The labels of this build: {', '.join(labels)}."
+    if name in targets:
+        return f"No test uses {name}, so there is nothing to choose or to repeat."
+    similar = difflib.get_close_matches(name or "", {*targets, *(test.name for test in tests)})
+    hint = f" Similar names: {', '.join(similar)}." if similar else ""
+    return f"{name} is neither a target of this build nor a test of CTest.{hint}"
+
+
 def doctest_filter(text: str) -> str:
     """The filter of doctest for the cases with this text in their name. A comma separates two filters, so it is
     escaped: without that, a name with a comma would run no case and end with success."""
@@ -174,6 +200,40 @@ def refuse_an_empty_run(output: str, names: Sequence[str], case: str | None) -> 
     if set(names) <= set(_SKIPPED_TEST.findall(output)):
         raise StepFailed("Every test was skipped, and a skipped test proves nothing. docs/setup/DEV.md says what the "
                          "tests with the server and with the real files need.")
+
+
+_HEADERS_LINE = re.compile(rb"^msvc_deps_prefix = (.*)$", re.MULTILINE)
+_OBJECT_WITHOUT_HEADERS = re.compile(r"^(\S.*): #deps 0, .*\(VALID\)$", re.MULTILINE)
+_INCLUDE = re.compile(r'^\s*#\s*include\s*[<"]([^>"]+)[>"]', re.MULTILINE)
+_INCLUDE_FOLDER = re.compile(r'(?:^|\s)[-/](?:external:)?I\s*(?:"([^"]+)"|(\S+))')
+
+
+def knows_the_headers_in_any_console(folder: Path) -> bool:
+    """Whether the line that Ninja looks for in the messages of the compiler, which CMake wrote when it configured the
+    folder, has the same bytes in every code page. The other compilers write a file instead, and have no line."""
+    rules = folder / "CMakeFiles" / "rules.ninja"
+    return not rules.exists() or all(line.isascii() for line in _HEADERS_LINE.findall(rules.read_bytes()))
+
+
+def includes_a_header(command: dict[str, str]) -> bool:
+    """Whether the source of this command of compile_commands.json includes a header that can change. Ninja leaves out
+    the ones of the compiler and of Windows, which are in no folder of the command."""
+    source = Path(command["file"])
+    folders = [source.parent, *(Path(quoted or plain) for quoted, plain in _INCLUDE_FOLDER.findall(command["command"]))]
+    names = _INCLUDE.findall(source.read_text(encoding="utf-8", errors="replace"))
+    return any((folder / name).is_file() for name in names for folder in folders)
+
+
+def objects_without_headers(listing: str, folder: Path) -> list[str]:
+    """The objects in the answer of "ninja -t deps" that a change in a header would never compile again: their source
+    includes one, and Ninja knows none."""
+    empty = _OBJECT_WITHOUT_HEADERS.findall(listing)
+    if not empty:
+        return []
+    commands = {(folder / command["output"]).resolve(): command
+                for command in json.loads((folder / "compile_commands.json").read_text(encoding="utf-8"))}
+    return [name for name in empty
+            if (command := commands.get((folder / name).resolve())) is None or includes_a_header(command)]
 
 
 def content_tree(root: Path = ROOT) -> str | None:
@@ -249,6 +309,8 @@ def build_environment() -> dict[str, str]:
         # files, keep the value they have here.
         own = {name: value for name, value in environment.items() if name.startswith("NEXUM_")}
         environment = {**load_visual_studio_environment(), **own}
+    if IS_WINDOWS:
+        environment.update(MESSAGES_LANGUAGE)
     # Only the command one chooses the cases. A value left in the terminal would make the whole verify run a few cases.
     environment.pop(TEST_CASE_VARIABLE, None)
     if not environment.get("VCPKG_ROOT"):
@@ -335,6 +397,24 @@ def ask(command: Sequence[str], environment: dict[str, str]) -> str:
     return completed.stdout
 
 
+def run_rounds(command: Sequence[str], environment: dict[str, str], names: Sequence[str], case: str | None,
+               rounds: int) -> None:
+    """Runs the tests with these names, chosen by the CTest command, and stops at the first round that fails."""
+    if case is not None:
+        environment = {**environment, TEST_CASE_VARIABLE: doctest_filter(case)}
+        command = [*command, "--verbose"]  # it shows how many cases ran
+    for current in range(1, rounds + 1):
+        if rounds > 1:
+            print(f"  round {current} of {rounds}", flush=True)
+        try:
+            refuse_an_empty_run(run(command, environment, capture=True), names, case)
+        except StepFailed as failure:
+            if rounds == 1:
+                raise
+            raise StepFailed(f"Round {current} of {rounds} failed, and it was the last one to run.\n"
+                             f"{failure}") from failure
+
+
 def find_llvm_tool(name: str, environment: dict[str, str]) -> str:
     found = shutil.which(name, path=environment.get("PATH"))
     if found:
@@ -384,8 +464,17 @@ class Builder:
     def preset(self, kind: str) -> str:
         return preset_name(SYSTEM, self.compiler, kind)
 
+    def folder(self, kind: str) -> Path:
+        return ROOT / "build" / self.preset(kind)
+
     def configure(self, kind: str = "dev") -> None:
-        run(["cmake", "--preset", self.preset(kind)], build_environment())
+        # Only a configuration from zero asks the compiler again for the line of the headers. The objects stay.
+        known = knows_the_headers_in_any_console(self.folder(kind))
+        run(["cmake", *([] if known else ["--fresh"]), "--preset", self.preset(kind)], build_environment())
+        if not knows_the_headers_in_any_console(self.folder(kind)):
+            raise StepFailed("The compiler has no messages in English, and with the others a build could leave old "
+                             "objects behind. Add the English language pack in the Visual Studio Installer "
+                             "(docs/setup/DEV.md).")
         self.configured.add(kind)
 
     def configure_once(self, kind: str = "dev") -> None:
@@ -393,9 +482,22 @@ class Builder:
         if kind not in self.configured:
             self.configure(kind)
 
+    def compile(self, kind: str, environment: dict[str, str], targets: Sequence[str] = ()) -> None:
+        """Compiles these targets, or everything, and refuses a folder with an object that would stay old (P-0076)."""
+        command = ["cmake", "--build", "--preset", self.preset(kind)]
+        run([*command, "--target", *targets] if targets else command, environment)
+        folder = self.folder(kind)
+        old = objects_without_headers(ask([*command, "--", "-t", "deps"], environment), folder)
+        for name in old:
+            (folder / name).unlink(missing_ok=True)
+        if old:
+            raise StepFailed("Ninja does not know the headers of these objects, so a change in a header would never "
+                             "compile them again. They were removed, and the next build makes them again "
+                             "(docs/setup/DEV.md):\n  " + "\n  ".join(old))
+
     def build(self, kind: str = "dev") -> None:
         self.configure_once(kind)
-        run(["cmake", "--build", "--preset", self.preset(kind)], build_environment())
+        self.compile(kind, build_environment())
 
     def test(self, kind: str = "dev") -> None:
         self.build(kind)
@@ -419,6 +521,12 @@ class Builder:
             return
         self.test("release")
 
+    def listed_tests(self, kind: str, targets: Set[str], environment: dict[str, str],
+                     selection: Sequence[str] = ()) -> list[ListedTest]:
+        """The tests of this build, or only what CTest would run with this selection."""
+        listing = ask(["ctest", "--preset", self.preset(kind), "--show-only=json-v1", *selection], environment)
+        return read_tests(listing, targets)
+
     def one(self, name: str | None, label: str | None = None, case: str | None = None, sanitize: bool = False,
             rounds: int = 1) -> None:
         """Compiles one target and runs the tests that use its program, or runs one test of CTest or the tests with a
@@ -428,61 +536,29 @@ class Builder:
         kind = "asan" if sanitize else "dev"
         # CMake notices by itself a change of the CMakeLists.txt files while building, so a folder that is ready is not
         # configured again: that took half of the time of one small target.
-        if not (ROOT / "build" / self.preset(kind) / "build.ninja").exists():
+        folder = self.folder(kind)
+        if not (folder / "build.ninja").exists() or not knows_the_headers_in_any_console(folder):
             self.configure(kind)
         environment = {**build_environment(), "NEXUM_FAILURES_AS_TEXT": "1"}
-        build = ["cmake", "--build", "--preset", self.preset(kind), "--target"]
-        targets = read_targets(ask([*build, "help"], environment))
-
-        def listed(*selection: str) -> list[ListedTest]:
-            listing = ask(["ctest", "--preset", self.preset(kind), "--show-only=json-v1", *selection], environment)
-            return read_tests(listing, targets)
-
+        targets = read_targets(
+            ask(["cmake", "--build", "--preset", self.preset(kind), "--target", "help"], environment))
         if name in targets:
-            run([*build, name], environment)
-        tests = listed()
-        if label is not None:
-            names = [test.name for test in tests if label in test.labels]
-        elif name in targets:
-            names = [test.name for test in tests if name in test.programs]
-        else:
-            names = [test.name for test in tests if test.name == name]
+            self.compile(kind, environment, [name])
+        tests = self.listed_tests(kind, targets, environment)
+        names = chosen_tests(tests, targets, name, label)
         if not names:
             if name in targets and case is None and rounds == 1:
                 print(f"  {name} was compiled, and no test uses it: nothing was tested", flush=True)
                 return
-            raise StepFailed(self.no_test_message(name, label, targets, tests))
+            raise StepFailed(no_test_message(tests, targets, name, label))
 
         selection = ("--tests-regex", f"^({'|'.join(names)})$")
         # The answer has also the tests that prepare something for these ones, which CTest runs with them (fixtures).
-        others = {program for test in listed(*selection) for program in test.programs} - {name}
+        selected = self.listed_tests(kind, targets, environment, selection)
+        others = {program for test in selected for program in test.programs} - {name}
         if others:
-            run([*build, *sorted(others)], environment)
-        command = [*ctest_command(self.preset(kind), in_ci()), *selection]
-        if case is not None:
-            environment[TEST_CASE_VARIABLE] = doctest_filter(case)
-            command.append("--verbose")  # it shows how many cases ran
-        for current in range(1, rounds + 1):
-            if rounds > 1:
-                print(f"  round {current} of {rounds}", flush=True)
-            try:
-                refuse_an_empty_run(run(command, environment, capture=True), names, case)
-            except StepFailed as failure:
-                if rounds == 1:
-                    raise
-                raise StepFailed(f"Round {current} of {rounds} failed, and it was the last one to run.\n"
-                                 f"{failure}") from failure
-
-    @staticmethod
-    def no_test_message(name: str | None, label: str | None, targets: Set[str], tests: Sequence[ListedTest]) -> str:
-        if label is not None:
-            labels = sorted({known for test in tests for known in test.labels})
-            return f"No test has the label {label}. The labels of this build: {', '.join(labels)}."
-        if name in targets:
-            return f"No test uses {name}, so there is nothing to choose or to repeat."
-        similar = difflib.get_close_matches(name or "", {*targets, *(test.name for test in tests)})
-        hint = f" Similar names: {', '.join(similar)}." if similar else ""
-        return f"{name} is neither a target of this build nor a test of CTest.{hint}"
+            self.compile(kind, environment, sorted(others))
+        run_rounds([*ctest_command(self.preset(kind), in_ci()), *selection], environment, names, case, rounds)
 
     def tidy(self) -> None:
         environment = build_environment()
@@ -490,7 +566,7 @@ class Builder:
         # analysis builds first. After "Build and tests" in verify, there is nothing left to build.
         self.build("dev")
         tool = find_llvm_tool("clang-tidy", environment)
-        build_folder = ROOT / "build" / self.preset("dev")
+        build_folder = self.folder("dev")
         files = cpp_files(TIDY_FOLDERS, sources_only=True)
         tests = sum(1 for path in files if is_test_file(path))
 

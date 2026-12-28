@@ -232,7 +232,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aceita na retrospectiva da fatia 9 (2026-12-27), com o dono escolhendo "Aceito (Recomendado)", dividida.
 - Destino: quatro lugares:
   - **o `/consolidar` depois da fatia 9:** os textos da documentação (a ARCHITECTURE, o STATUS, a página [Kit: Movement](modules/kit-movement.md), o TD-0027, o TD-0039, o README da gravação de referência e o aviso do guia do dev) e a correção sem deslizar no TD-0083, e não no ADR 0056, porque um ADR não é editado. **Feito na consolidação de 2026-12-27;**
-  - **a fatia 10:** o aviso errado do painel Mapa, os comentários no código e nos `CMakeLists.txt` (também os três que citam o TD-0043, que saiu na fatia 4: o `CMakeLists.txt` do `Engine/Animation`, o `KeyPoseTest.cpp` e o `ApproximateNormalsTest.cpp`), a fonte da coluna 169 e os testes, numa tarefa só; as cópias, com a P-0066; e as travas, cada uma com a tarefa da mesma trava (a etiqueta nos `CMakeLists.txt`, com a P-0082; a guarda do terminal, com a P-0074; e os testes e a função longa do `dev.py`, com a P-0076);
+  - **a fatia 10:** o aviso errado do painel Mapa, os comentários no código e nos `CMakeLists.txt` (também os três que citam o TD-0043, que saiu na fatia 4: o `CMakeLists.txt` do `Engine/Animation`, o `KeyPoseTest.cpp` e o `ApproximateNormalsTest.cpp`), a fonte da coluna 169 e os testes, numa tarefa só; as cópias, com a P-0066; e as travas, cada uma com a tarefa da mesma trava (a etiqueta nos `CMakeLists.txt`, com a P-0082; a guarda do terminal, com a P-0074; e os testes e a função longa do `dev.py`, com a P-0076). **A parte do `dev.py` foi feita na T01 (2026-12-27);**
   - **a próxima mudança do replay:** a mensagem do `ReplayServer.cpp`, que pede a hora de fuzzing do `muonline_recording`;
   - **antes do ataque, no M5:** a divisão do `OnlineClient`.
 
@@ -274,6 +274,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: alta (o `verify` pode dar um resultado que não é o do código de agora)
 - Status: aceita na retrospectiva da fatia 9 (2026-12-27), com o dono escolhendo "Aceito (Recomendado)", para a fatia 10.
 - Destino: a primeira tarefa da fatia 10, porque todo resultado do `verify` depende dela. A trava volta ao dono na spec dela. Até lá, o `dev.py` roda pelo Bash.
+- Feita na T01 da fatia 10 (2026-12-27), com a primeira saída, o inglês (`VSLANG=1033`), e a pergunta ao ninja ([guia do dev](setup/DEV.md#quando-o-verify-cai-sem-erro-no-código)). A página fixa não bastava: numa pasta configurada num console em UTF-8, o próprio CMake grava a linha com os bytes trocados. Uma correção da evidência: o `FailingSeedTarget.cpp` inclui, sim, cabeçalhos, mas só os do compilador, que o ninja deixa de fora.
 
 ### P-0075: o build do fim do turno só quando a própria sessão mudou o código
 - Origem: a sessão que coordena a fatia 9, em 2026-12-25, durante a T12; o segundo efeito foi achado na T13

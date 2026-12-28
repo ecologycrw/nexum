@@ -15,7 +15,7 @@ O M0, o M1 e o M2 estão fechados, com as fatias 0 a 9 e a consolidação de 202
 
 **Os arquivos reais:** o dono liberou uma pasta no computador dele, e o caminho fica fora do repositório. Só o `muimport` e os testes dele a leem, e só estes arquivos: os `.bmd`, os `.OZJ` e os `.OZT`; os `TerrainHeight.OZB`, os `.cws` e os `.wav`, `.mp3` e `.ogg`, dos quais só o cabeçalho e o SHA-256 interessam (decisão 2 da [spec da fatia 7](../specs/0007-fim-do-m1/spec.md#decisões-desta-fatia)); entre os `.att`, só os `World{N}/EncTerrain{número}.att` (decisão 2 da [spec da fatia 8](../specs/0008-mapa-em-2d/spec.md#decisões-desta-fatia)); e, entre os `.map`, só os `World{N}/EncTerrain{N}.map`, com o número do arquivo igual ao da pasta (decisão 4 da [spec da fatia 10](../specs/0010-chao-em-3d/spec.md#decisões-desta-fatia)). Os arquivos de texto da pasta (como `.json`, `.rml`, `.rcss`, `.md`, `.txt` e `.ini`) podem ser do MuMain e **não devem ser abertos**. O visualizador lê só o cache convertido (INV-08). Nada dessa pasta, nem as capturas dos modelos reais, entra no repositório (INV-17).
 
-**Dois cuidados:** até a [P-0076](PROPOSALS.md) ser feita, na primeira tarefa da fatia 10, rode o `scripts/dev.py` pelo Bash, e não pelo PowerShell ([por quê](setup/DEV.md#quando-o-verify-cai-sem-erro-no-código)). E a conta de máquina é, por enquanto, a `lemuria-ci-dev` ([TD-0009](TECH_DEBT.md)).
+**Um cuidado:** a conta de máquina é, por enquanto, a `lemuria-ci-dev` ([TD-0009](TECH_DEBT.md)).
 
 ## Próxima ação
 

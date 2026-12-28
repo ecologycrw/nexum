@@ -66,7 +66,10 @@ Fora da CI, os comandos mostram só um resumo de cada passo: os testes que passa
 - **A ordem sorteada** ([P-0061](../PROPOSALS.md)): cada rodada começa os testes numa ordem diferente, para dois programas que se atrapalham aparecerem mais cedo. O comando mostra o número do sorteio ("test order: seed N") e como repetir: `py scripts/dev.py --seed N test` (ou `sanitize`, ou `release`) começa os testes na mesma ordem. O momento exato em que cada um termina ainda varia. Um CTest antigo, sem essa opção, roda na ordem de sempre.
 - **O commit logo depois do `verify`:** o `verify` que passa inteiro anota em `build/verified-content.txt` o conteúdo exato que aprovou. O `quick` do commit compara: se nada mudou, roda só as checagens do repositório. Qualquer diferença, mesmo num documento, roda tudo. Por isso, atualize os documentos e o `tasks.md` antes do `verify`, e não depois.
 
-O `scripts/dev.py` encontra o Visual Studio sozinho, então os comandos funcionam em qualquer terminal. **Por enquanto, rode-o pelo Bash, e não pelo PowerShell:** num console em UTF-8, como o do PowerShell das sessões da IA, um build pode deixar um objeto velho, e o `verify` pode aprovar um código que não é o de agora ([Quando o `verify` cai sem erro no código](#quando-o-verify-cai-sem-erro-no-código)). O conserto é a [P-0076](../PROPOSALS.md), a primeira tarefa da fatia 10.
+O `scripts/dev.py` encontra o Visual Studio sozinho, então os comandos funcionam em qualquer terminal, com o mesmo resultado ([P-0076](../PROPOSALS.md)):
+
+- **As mensagens do compilador em inglês:** é numa linha delas que o ninja descobre quais cabeçalhos cada arquivo inclui. Com acentos, os bytes dessa linha mudam com a página de código do console, e um objeto compilado em outro console ficava velho para sempre. Por isso, o `dev.py` pede o inglês (`VSLANG=1033`), seja qual for a língua do Visual Studio. Uma pasta de build configurada antes disso é configurada do zero uma vez, sozinha, sem recompilar tudo.
+- **A conferência:** depois de cada compilação, o `dev.py` pergunta ao ninja se um objeto que inclui cabeçalhos ficou sem eles. Se ficou, ele falha e diz qual ([Quando o `verify` cai sem erro no código](#quando-o-verify-cai-sem-erro-no-código)).
 
 ### Um alvo ou um teste só
 
@@ -96,14 +99,19 @@ Quando todos os testes pedidos são pulados, como os do servidor sem o endereço
 
 ### Profiler
 
-O profiler (Tracy) vem desligado e só existe no build de desenvolvimento: o build de jogador recusa a opção. Para ligar, configure uma pasta de build própria com `NEXUM_PROFILER=ON`. O vcpkg instala o Tracy na primeira vez. No Windows, rode num *Developer PowerShell* do Visual Studio:
+O profiler (Tracy) vem desligado e só existe no build de desenvolvimento: o build de jogador recusa a opção. Para ligar, configure uma pasta de build própria com `NEXUM_PROFILER=ON`. O vcpkg instala o Tracy na primeira vez. No Windows, num PowerShell, com as duas primeiras linhas preparando o Visual Studio em 64 bits:
 
-```bash
-cmake --preset windows-dev -B build/windows-profiler -DNEXUM_PROFILER=ON
+```powershell
+$vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath
+& "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation
+$env:VSLANG = "1033"
+cmake --fresh --preset windows-dev -B build/windows-profiler -DNEXUM_PROFILER=ON "-DCMAKE_CXX_COMPILER_LAUNCHER=cmake;-E;env;VSLANG=1033"
 cmake --build build/windows-profiler
 ```
 
-No Linux e no macOS, troque o preset por `linux-dev`, `linux-gcc-dev` ou `macos-dev`. Ligado, cada programa abre uma porta de rede para o visualizador do Tracy, e o Windows pede a liberação do firewall. O código marca o trabalho com as macros de `Nexum/Debug/Profiler.hpp`, nunca com o Tracy direto. Ainda não há comando no `scripts/dev.py` ([TD-0012](../TECH_DEBT.md)).
+O `VSLANG` e o fim da linha do `--fresh` fazem o que o `dev.py` faz nas pastas dele: o compilador escreve em inglês, e nenhum objeto fica velho, seja qual for o console ([P-0076](../PROPOSALS.md)). Eles ficam gravados na pasta: para compilar de novo, em outro terminal, bastam as duas primeiras linhas e a última.
+
+No Linux e no macOS, bastam `cmake --preset linux-dev -B build/profiler -DNEXUM_PROFILER=ON` e `cmake --build build/profiler`, com o preset `linux-dev`, `linux-gcc-dev` ou `macos-dev`. Ligado, cada programa abre uma porta de rede para o visualizador do Tracy, e o Windows pede a liberação do firewall. O código marca o trabalho com as macros de `Nexum/Debug/Profiler.hpp`, nunca com o Tracy direto. Ainda não há comando no `scripts/dev.py` ([TD-0012](../TECH_DEBT.md)).
 
 ### O MuClient e a prova visual
 
@@ -393,11 +401,12 @@ A variável e o tempo limite ficam no `CMakePresets.json`, que é uma trava.
 
 ### Quando o `verify` cai sem erro no código
 
-Casos já vistos no computador do dono, nas fatias 7 a 9. Antes de rodar de novo, copie do `build/dev-last.log` o que falhou, porque cada comando o reescreve.
+As duas recusas do próprio `dev.py` sobre os cabeçalhos ([P-0076](../PROPOSALS.md)) e os casos já vistos no computador do dono, nas fatias 7 a 9. Antes de rodar de novo, copie do `build/dev-last.log` o que falhou, porque cada comando o reescreve.
 
 | O que aparece | O que é | O que fazer |
 |---|---|---|
-| um teste que ninguém mexeu cai com uma falha de memória, e o `one` diz que não há nada a compilar | um objeto velho, sem a lista dos cabeçalhos que usa: ele não é refeito quando um deles muda | a [P-0076](../PROPOSALS.md) diz como achar esses objetos e consertar. Depois, rode o `scripts/dev.py` pelo Bash |
+| `Ninja does not know the headers of these objects` | esses objetos incluem cabeçalhos, mas o ninja não sabe quais: mudar um cabeçalho não os refaria | rode o mesmo comando de novo. O `dev.py` já os apagou, e eles são refeitos. Se a falha voltar, a linha `msvc_deps_prefix`, no `CMakeFiles/rules.ninja` da pasta de build, não é a que o compilador escreve |
+| `The compiler has no messages in English` | o Visual Studio não tem as mensagens em inglês, e com as outras o resultado mudaria com o console | acrescente o pacote de idioma inglês no Visual Studio Installer, na aba "Pacotes de idiomas" |
 | `LLVM ERROR: out of memory` na análise estática, ou o erro `C1060` do compilador | a memória virtual do computador está quase cheia, em geral por causa de outro programa | feche o que a sessão abriu, não rode mais nada junto e use `PYTHON_CPU_COUNT=5`, que faz 5 análises por vez. Ela não limita a compilação: se faltar memória também nela, o dono reinicia o computador |
 | `Process not started`, ou `BAD_COMMAND` | o programa de teste sumiu ou não abriu | compile só ele com o `one` e rode o `verify` outra vez |
 | `(Timeout)` | um teste parado, ou um computador ocupado demais | a última linha `running the case` diz qual caso era. Rode esse programa sozinho, com o `one`, para comparar |
