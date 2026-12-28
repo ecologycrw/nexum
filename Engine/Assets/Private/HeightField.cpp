@@ -1,15 +1,14 @@
 #include "Nexum/Assets/HeightField.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
-#include <tuple>
 #include <vector>
 
+#include "HeaderStart.hpp"
 #include "Nexum/Core/ByteReader.hpp"
 #include "Nexum/Core/ByteWriter.hpp"
 
@@ -22,15 +21,14 @@ using core::ByteWriter;
 using core::MakeError;
 using core::Result;
 
-// "NXHEIGH" and the byte 1A, which stops a text reader that opens the file by mistake.
-constexpr std::array kMark{std::byte{0x4E}, std::byte{0x58}, std::byte{0x48}, std::byte{0x45},
-                           std::byte{0x49}, std::byte{0x47}, std::byte{0x48}, std::byte{0x1A}};
+// "NXHEIGH" and the byte 1A.
+constexpr CacheFormat kFormat{.mark = {std::byte{0x4E}, std::byte{0x58}, std::byte{0x48}, std::byte{0x45},
+                                       std::byte{0x49}, std::byte{0x47}, std::byte{0x48}, std::byte{0x1A}},
+                              .version = kHeightFieldFormatVersion};
 constexpr std::size_t kBytesPerHeight = 4;
 
-// The mark, the format version, the reserved field, the conversion version, the SHA-256 of the source, the
-// column count and the row count.
-static_assert(kHeightFieldHeaderSize ==
-              kMark.size() + 2 + 2 + 4 + std::tuple_size_v<decltype(core::Sha256Digest::bytes)> + 2 + 2);
+// The start of every header, with the SHA-256 of the source, the column count and the row count.
+static_assert(kHeightFieldHeaderSize == kHeaderOriginSize + 2 + 2);
 
 // The rules that the writing and the reading share: what WriteHeightField refuses is exactly what
 // ParseHeightField refuses after the layout, with the same reason.
@@ -71,31 +69,6 @@ static_assert(kHeightFieldHeaderSize ==
 // The reading. The header is read as a part of its own, so the reads of its fields never fail once the part
 // is there.
 
-[[nodiscard]] Result<void> ReadVersions(ByteReader& header, HeightField& grid) {
-    const auto format = header.Read<std::uint16_t>("the format version");
-    if (!format) {
-        return tl::unexpected(format.error());
-    }
-    if (*format != kHeightFieldFormatVersion) {
-        return MakeError("the format version " + std::to_string(*format) +
-                         " is unknown: this Nexum reads the version " +
-                         std::to_string(kHeightFieldFormatVersion));
-    }
-    const auto reserved = header.Read<std::uint16_t>("the reserved field of the header");
-    if (!reserved) {
-        return tl::unexpected(reserved.error());
-    }
-    if (*reserved != 0) {
-        return MakeError("the reserved field of the header is " + std::to_string(*reserved) + ", not 0");
-    }
-    const auto conversion = header.Read<std::uint32_t>("the conversion version");
-    if (!conversion) {
-        return tl::unexpected(conversion.error());
-    }
-    grid.conversionVersion = *conversion;
-    return {};
-}
-
 [[nodiscard]] Result<void> ReadSides(ByteReader& header, HeightField& grid) {
     const auto columns = header.Read<std::uint16_t>("the column count");
     if (!columns) {
@@ -118,18 +91,12 @@ static_assert(kHeightFieldHeaderSize ==
     if (!header) {
         return tl::unexpected(header.error());
     }
-    const auto mark = header->ReadBytes(kMark.size(), "the mark");
-    if (!mark || !std::ranges::equal(*mark, kMark)) {
-        return MakeError("the data does not start with the mark NXHEIGH");
+    const auto origin = ReadHeaderOrigin(*header, kFormat);
+    if (!origin) {
+        return tl::unexpected(origin.error());
     }
-    if (auto versions = ReadVersions(*header, grid); !versions) {
-        return versions;
-    }
-    const auto source = header->ReadBytes(grid.source.bytes.size(), "the SHA-256 of the source");
-    if (!source) {
-        return tl::unexpected(source.error());
-    }
-    std::ranges::copy(*source, grid.source.bytes.begin());
+    grid.conversionVersion = origin->conversionVersion;
+    grid.source = origin->source;
     return ReadSides(*header, grid);
 }
 
@@ -157,11 +124,8 @@ Result<std::vector<std::byte>> WriteHeightField(const HeightField& grid) {
         return tl::unexpected(valid.error());
     }
     ByteWriter writer;
-    writer.WriteBytes(kMark);
-    writer.Write(kHeightFieldFormatVersion);
-    writer.Write(std::uint16_t{0});
-    writer.Write(grid.conversionVersion);
-    writer.WriteBytes(grid.source.bytes);
+    WriteHeaderOrigin(writer, kFormat,
+                      Origin{.conversionVersion = grid.conversionVersion, .source = grid.source});
     writer.Write(grid.columns);
     writer.Write(grid.rows);
     for (const float height : grid.heights) {

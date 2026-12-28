@@ -91,7 +91,7 @@ constexpr std::array<std::string_view, 3> kAttributeCountNames{convert::kCountAt
 
 // The attribute file of a map among the entries, by the numbers of its path.
 struct FoundMap {
-    app::AttributeFileNumbers numbers;
+    formats::AttributeFileNumbers numbers;
     std::size_t entry = 0;
 };
 
@@ -99,7 +99,7 @@ struct FoundMap {
 [[nodiscard]] std::vector<FoundMap> MapsFound(const InstallationCheck& check) {
     std::vector<FoundMap> maps;
     for (std::size_t at = 0; at < check.entries.size(); ++at) {
-        if (const std::optional<app::AttributeFileNumbers> numbers =
+        if (const std::optional<formats::AttributeFileNumbers> numbers =
                 app::AttributeFileNumbersOf(check.entries[at].source)) {
             maps.push_back(FoundMap{.numbers = *numbers, .entry = at});
         }

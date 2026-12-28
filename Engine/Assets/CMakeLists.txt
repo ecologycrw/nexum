@@ -12,6 +12,7 @@ nexum_add_library(nexum_assets
         Private/CacheIndexWriting.cpp
         Private/CellField.cpp
         Private/FolderSource.cpp
+        Private/HeaderStart.cpp
         Private/HeightField.cpp
         Private/ModelLoader.cpp
         Private/ModelReading.cpp

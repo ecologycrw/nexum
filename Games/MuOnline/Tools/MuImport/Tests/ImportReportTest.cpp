@@ -262,7 +262,7 @@ TEST_CASE(
     "[0003-CA-12] the whole report of an import shows each outcome, count and message, those of the kept "
     "files included") {
     const std::string expected = Joined({
-        "The report of muimport import, with the conversion version 2\n"
+        "The report of muimport import, with the conversion version 3\n"
         "7 files opened, 4 not opened, 1 links and other entries not followed\n",
         kOutcomes,
         kKept,
@@ -329,7 +329,7 @@ TEST_CASE("[0003-CA-12] the summary of a check shows the same, without kept file
 
 TEST_CASE("[0003-CA-12] the report of an import without files says none in each list") {
     const std::string report = muimport::report::ImportReport(InstallationImport{});
-    CHECK(report.starts_with("The report of muimport import, with the conversion version 2\n"
+    CHECK(report.starts_with("The report of muimport import, with the conversion version 3\n"
                              "0 files opened, 0 not opened, 0 links and other entries not followed\n"
                              "Outcomes, by extension:\n"
                              "  in all: 0 converted, 0 checked, 0 another content, 0 refused as the original "
@@ -472,7 +472,7 @@ TEST_CASE(
     "[0007-CA-06] the whole report shows the heights of each mode converted, kept and failed, their bits "
     "and their warnings, and not among the counts of the models") {
     const std::string expected = Joined({
-        "The report of muimport import, with the conversion version 2\n"
+        "The report of muimport import, with the conversion version 3\n"
         "8 files opened, 1 not opened, 0 links and other entries not followed\n",
         kHeightsOutcomes,
         "  converted in this import: 3\n"
@@ -729,7 +729,7 @@ constexpr std::string_view kTablesFound =
 TEST_CASE("[0007-CA-08] the whole report shows each table by profile and language, with the numbers and the "
           "differences of its check, the profiles without a file and the files without a profile") {
     const std::string expected = Joined({
-        "The report of muimport import, with the conversion version 2\n"
+        "The report of muimport import, with the conversion version 3\n"
         "13 files opened, 0 not opened, 0 links and other entries not followed\n"
         "Outcomes, by extension:\n"
         "  bmd: 1 converted, 8 checked, 1 another content, 0 refused as the original game refuses them, 1 "
@@ -948,7 +948,7 @@ constexpr std::string_view kAudioFound =
 TEST_CASE("[0007-CA-09] the whole report shows the audio files by kind, by channels and by sample rate, with "
           "their warnings and the hash of each folder, and not among the counts of the models") {
     const std::string expected = Joined({
-        "The report of muimport import, with the conversion version 2\n"
+        "The report of muimport import, with the conversion version 3\n"
         "15 files opened, 0 not opened, 0 links and other entries not followed\n",
         kAudioOutcomes,
         kAudioKept,
@@ -1135,7 +1135,7 @@ constexpr std::string_view kEveryPartMessages =
 
 TEST_CASE("[0008-CA-01] the whole report with something in every part is the same, byte by byte") {
     const std::string expected = Joined({
-        "The report of muimport import, with the conversion version 2\n"
+        "The report of muimport import, with the conversion version 3\n"
         "37 files opened, 3 not opened, 1 links and other entries not followed\n",
         kEveryPartOutcomes,
         kEveryPartKept,
@@ -1345,7 +1345,7 @@ TEST_CASE("[0008-CA-09] the whole report shows the attributes by bytes per cell 
           "each map by its numbers, with the cells that each side walks, and the warnings, and not among "
           "the counts of the models") {
     const std::string expected = Joined({
-        "The report of muimport import, with the conversion version 2\n"
+        "The report of muimport import, with the conversion version 3\n"
         "13 files opened, 2 not opened, 0 links and other entries not followed\n",
         kAttributesOutcomes,
         kAttributesKept,

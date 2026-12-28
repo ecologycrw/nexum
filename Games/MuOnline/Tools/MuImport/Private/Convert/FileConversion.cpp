@@ -328,10 +328,10 @@ ConvertedFile ConvertFile(SourceKind kind, std::span<const std::byte> file, cons
     return ConvertTextureFile(formats::OpenTgaTexture(file), source);
 }
 
-ConvertedFile ConvertAttributeFile(std::span<const std::byte> file, std::uint32_t folderNumber,
-                                   const Sha256Digest& source) {
+ConvertedFile ConvertAttributeFile(std::span<const std::byte> file,
+                                   const formats::AttributeFileNumbers& numbers, const Sha256Digest& source) {
     ConvertedFile converted;
-    auto read = formats::ReadAttributeFile(file, folderNumber);
+    auto read = formats::ReadAttributeFile(file, numbers);
     if (!read) {
         return Ended(std::move(converted), CacheOutcome::Failed, std::move(read.error().message));
     }

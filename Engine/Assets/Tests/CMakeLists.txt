@@ -2,6 +2,7 @@ nexum_add_tests(nexum_assets_tests
     SOURCES
         CacheIndexTest.cpp
         CellFieldTest.cpp
+        HeaderStartTest.cpp
         HeightFieldTest.cpp
         ModelTest.cpp
         TextureTest.cpp

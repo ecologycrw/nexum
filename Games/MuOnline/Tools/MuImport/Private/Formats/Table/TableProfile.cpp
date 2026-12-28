@@ -14,6 +14,7 @@
 #include <string_view>
 #include <vector>
 
+#include "MuImport/Formats/PathNumber.hpp"
 #include "Nexum/Core/Assert.hpp"
 
 namespace muimport::formats {
@@ -176,10 +177,6 @@ constexpr std::string_view kNumberPlace = "<N>";
     return letter >= 'A' && letter <= 'Z' ? static_cast<char>(letter - 'A' + 'a') : letter;
 }
 
-[[nodiscard]] bool IsDigit(char letter) noexcept {
-    return letter >= '0' && letter <= '9';
-}
-
 // Whether `path` has `text` at `at`, without case.
 [[nodiscard]] bool HasTextAt(std::string_view path, std::size_t at, std::string_view text) noexcept {
     if (path.size() - at < text.size()) {
@@ -188,18 +185,12 @@ constexpr std::string_view kNumberPlace = "<N>";
     return std::ranges::equal(path.substr(at, text.size()), text, {}, SmallAsciiLetter, SmallAsciiLetter);
 }
 
-// The letters of the number at `at` of `path`, as the game writes a number: "0", or decimal digits whose
-// first one is not 0. 0 when there is no such number there.
+// The letters of the number at `at` of `path`, as the game writes a number (TakePathNumber): 0 when there is
+// no such number there.
 [[nodiscard]] std::size_t NumberLengthAt(std::string_view path, std::size_t at) noexcept {
-    std::size_t end = at;
-    while (end < path.size() && IsDigit(path[end])) {
-        ++end;
-    }
-    const std::size_t length = end - at;
-    if (length > 1 && path[at] == '0') {
-        return 0;
-    }
-    return length;
+    const std::string_view text = path.substr(at);
+    std::string_view rest = text;
+    return TakePathNumber(rest) ? text.size() - rest.size() : 0;
 }
 
 // How many letters of `path`, from `at`, the start of `pattern` takes: the name of the language for <L>, a

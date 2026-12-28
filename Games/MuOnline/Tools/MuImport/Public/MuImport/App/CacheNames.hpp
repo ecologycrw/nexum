@@ -6,7 +6,6 @@
 // only the importer knows which original file gives each name (INV-08).
 
 #include <cstddef>
-#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -14,6 +13,7 @@
 #include <vector>
 
 #include "MuImport/Convert/FileConversion.hpp"
+#include "MuImport/Formats/Attributes/AttributeFile.hpp"
 
 namespace muimport::app {
 
@@ -21,19 +21,10 @@ namespace muimport::app {
 // when the last part has no dot.
 [[nodiscard]] std::string ExtensionOf(std::string_view path);
 
-// The two numbers of the path of an attribute file, World{folder}/EncTerrain{file}.att.
-struct AttributeFileNumbers {
-    std::uint32_t folder = 0;
-    std::uint32_t file = 0;
-
-    friend bool operator==(const AttributeFileNumbers&, const AttributeFileNumbers&) = default;
-};
-
 // The numbers of the attribute file at `path`, World{N}/EncTerrain{M}.att right below the data folder,
-// without case, with N and M in decimal, the first digit not 0 (the plan of slice 8, "Os atributos no
-// muimport"). Nothing for any other path, another .att included. A number that does not fit in 32 bits is not
-// the one of a map (a rule of the Nexum's own), so its path gives nothing either.
-[[nodiscard]] std::optional<AttributeFileNumbers> AttributeFileNumbersOf(std::string_view path);
+// without case, with N and M from 1 on, as the game writes a number (formats::TakePathNumber, the plan of
+// slice 8, "Os atributos no muimport"). Nothing for any other path, another .att included.
+[[nodiscard]] std::optional<formats::AttributeFileNumbers> AttributeFileNumbersOf(std::string_view path);
 
 // The files that the importer opens, without case: the data tables with a profile (formats::TableIdentityOf,
 // the plan of slice 7, "As tabelas no muimport"), each .bmd and the path of the camera at the login; the

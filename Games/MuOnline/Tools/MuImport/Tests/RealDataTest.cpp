@@ -341,10 +341,10 @@ AttributesByPath(const app::InstallationCheck& check) {
 [[nodiscard]] nexum::assets::CellField AttributeGridOf(const RealData& data, const CacheEntry& entry) {
     const std::vector<char> bytes = SourceBytesOf(data, entry);
     const auto file = std::as_bytes(std::span<const char>(bytes));
-    const std::optional<app::AttributeFileNumbers> numbers = app::AttributeFileNumbersOf(entry.source);
+    const auto numbers = app::AttributeFileNumbersOf(entry.source);
     REQUIRE(numbers.has_value());
     const convert::ConvertedFile converted =
-        convert::ConvertAttributeFile(file, numbers->folder, nexum::core::Sha256Of(file));
+        convert::ConvertAttributeFile(file, *numbers, nexum::core::Sha256Of(file));
     auto grid = nexum::assets::ParseCellField(converted.result);
     REQUIRE_MESSAGE(grid.has_value(), entry.source, ": ", (grid ? std::string() : grid.error().message));
     return std::move(*grid);
@@ -377,7 +377,7 @@ TEST_CASE("[0008-CA-19] the 59 real attribute files are converted, 47 with 2 byt
 }
 
 TEST_CASE("[0008-CA-19] the warnings of the real attribute files are the high bytes of 8 files and the map "
-          "number of another folder in 6") {
+          "number of another folder in 6, which the original game never opens") {
     const RealData* data = RealDataOrSkip();
     if (data == nullptr) {
         return;
@@ -391,24 +391,29 @@ TEST_CASE("[0008-CA-19] the warnings of the real attribute files are the high by
     std::ranges::sort(warnings);
     const std::string highByte =
         " cells have a high byte other than 0, which the reading leaves out, as the original game does";
-    const std::string closes = ": the original game closes on this file";
+    const std::string neverOpened = ": the original game never opens this file";
     const std::string world1 = "world1/encterrain7.att: ";
     // Without another warning, the header of each other file has the number of its folder, also in the four
     // variants, and the whole value of the control cell of the folders 1 to 5 is the one of the finding.
     CHECK(
         warnings ==
         std::vector<std::string>{
-            world1 + "the control cell (135, 123) has the value 8, and the folder 1 asks for 5" + closes,
-            world1 + "the header gives the map number 7, and the folder gives 1" + closes,
+            world1 + "the control cell (135, 123) has the value 8, and the folder 1 asks for 5" + neverOpened,
+            world1 + "the header gives the map number 7, and the folder gives 1" + neverOpened,
             "world31/encterrain31.att: 348" + highByte,
             "world31/encterrain312.att: 348" + highByte,
-            "world31/encterrain9.att: the header gives the map number 9, and the folder gives 31" + closes,
-            "world32/encterrain13.att: the header gives the map number 13, and the folder gives 32" + closes,
-            "world32/encterrain9.att: the header gives the map number 9, and the folder gives 32" + closes,
+            "world31/encterrain9.att: the header gives the map number 9, and the folder gives 31" +
+                neverOpened,
+            "world32/encterrain13.att: the header gives the map number 13, and the folder gives 32" +
+                neverOpened,
+            "world32/encterrain9.att: the header gives the map number 9, and the folder gives 32" +
+                neverOpened,
             "world42/encterrain42.att: 3" + highByte,
             "world43/encterrain43.att: 3" + highByte,
-            "world47/encterrain41.att: the header gives the map number 41, and the folder gives 47" + closes,
-            "world47/encterrain46.att: the header gives the map number 46, and the folder gives 47" + closes,
+            "world47/encterrain41.att: the header gives the map number 41, and the folder gives 47" +
+                neverOpened,
+            "world47/encterrain46.att: the header gives the map number 46, and the folder gives 47" +
+                neverOpened,
             "world56/encterrain56.att: 337" + highByte,
             "world69/encterrain69.att: 10" + highByte,
             "world74/encterrain74.att: 10" + highByte,

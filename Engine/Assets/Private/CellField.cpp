@@ -1,14 +1,13 @@
 #include "Nexum/Assets/CellField.hpp"
 
 #include <algorithm>
-#include <array>
 #include <cstddef>
 #include <cstdint>
 #include <span>
 #include <string>
-#include <tuple>
 #include <vector>
 
+#include "HeaderStart.hpp"
 #include "Nexum/Core/ByteReader.hpp"
 #include "Nexum/Core/ByteWriter.hpp"
 
@@ -21,14 +20,13 @@ using core::ByteWriter;
 using core::MakeError;
 using core::Result;
 
-// "NXCELLS" and the byte 1A, which stops a text reader that opens the file by mistake.
-constexpr std::array kMark{std::byte{0x4E}, std::byte{0x58}, std::byte{0x43}, std::byte{0x45},
-                           std::byte{0x4C}, std::byte{0x4C}, std::byte{0x53}, std::byte{0x1A}};
+// "NXCELLS" and the byte 1A.
+constexpr CacheFormat kFormat{.mark = {std::byte{0x4E}, std::byte{0x58}, std::byte{0x43}, std::byte{0x45},
+                                       std::byte{0x4C}, std::byte{0x4C}, std::byte{0x53}, std::byte{0x1A}},
+                              .version = kCellFieldFormatVersion};
 
-// The mark, the format version, the reserved field, the conversion version, the SHA-256 of the source, the
-// column count and the row count.
-static_assert(kCellFieldHeaderSize ==
-              kMark.size() + 2 + 2 + 4 + std::tuple_size_v<decltype(core::Sha256Digest::bytes)> + 2 + 2);
+// The start of every header, with the SHA-256 of the source, the column count and the row count.
+static_assert(kCellFieldHeaderSize == kHeaderOriginSize + 2 + 2);
 
 // Both sides go from 1 to kLargestCellFieldSide. The writing and the reading share this rule, and the reading
 // checks it before it works out the size of the cells.
@@ -44,31 +42,6 @@ static_assert(kCellFieldHeaderSize ==
 
 // The reading. The header is read as a part of its own, so the reads of its fields never fail once the part
 // is there.
-
-[[nodiscard]] Result<void> ReadVersions(ByteReader& header, CellField& grid) {
-    const auto format = header.Read<std::uint16_t>("the format version");
-    if (!format) {
-        return tl::unexpected(format.error());
-    }
-    if (*format != kCellFieldFormatVersion) {
-        return MakeError("the format version " + std::to_string(*format) +
-                         " is unknown: this Nexum reads the version " +
-                         std::to_string(kCellFieldFormatVersion));
-    }
-    const auto reserved = header.Read<std::uint16_t>("the reserved field of the header");
-    if (!reserved) {
-        return tl::unexpected(reserved.error());
-    }
-    if (*reserved != 0) {
-        return MakeError("the reserved field of the header is " + std::to_string(*reserved) + ", not 0");
-    }
-    const auto conversion = header.Read<std::uint32_t>("the conversion version");
-    if (!conversion) {
-        return tl::unexpected(conversion.error());
-    }
-    grid.conversionVersion = *conversion;
-    return {};
-}
 
 [[nodiscard]] Result<void> ReadSides(ByteReader& header, CellField& grid) {
     const auto columns = header.Read<std::uint16_t>("the column count");
@@ -92,18 +65,12 @@ static_assert(kCellFieldHeaderSize ==
     if (!header) {
         return tl::unexpected(header.error());
     }
-    const auto mark = header->ReadBytes(kMark.size(), "the mark");
-    if (!mark || !std::ranges::equal(*mark, kMark)) {
-        return MakeError("the data does not start with the mark NXCELLS");
+    const auto origin = ReadHeaderOrigin(*header, kFormat);
+    if (!origin) {
+        return tl::unexpected(origin.error());
     }
-    if (auto versions = ReadVersions(*header, grid); !versions) {
-        return versions;
-    }
-    const auto source = header->ReadBytes(grid.source.bytes.size(), "the SHA-256 of the source");
-    if (!source) {
-        return tl::unexpected(source.error());
-    }
-    std::ranges::copy(*source, grid.source.bytes.begin());
+    grid.conversionVersion = origin->conversionVersion;
+    grid.source = origin->source;
     return ReadSides(*header, grid);
 }
 
@@ -131,11 +98,8 @@ Result<std::vector<std::byte>> WriteCellField(const CellField& grid) {
                          std::to_string(cells) + ", one for each cell");
     }
     ByteWriter writer;
-    writer.WriteBytes(kMark);
-    writer.Write(kCellFieldFormatVersion);
-    writer.Write(std::uint16_t{0});
-    writer.Write(grid.conversionVersion);
-    writer.WriteBytes(grid.source.bytes);
+    WriteHeaderOrigin(writer, kFormat,
+                      Origin{.conversionVersion = grid.conversionVersion, .source = grid.source});
     writer.Write(grid.columns);
     writer.Write(grid.rows);
     writer.WriteBytes(std::as_bytes(std::span(grid.cells)));

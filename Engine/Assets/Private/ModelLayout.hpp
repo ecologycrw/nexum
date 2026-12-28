@@ -8,11 +8,16 @@
 #include <cstdint>
 #include <string_view>
 
+#include "HeaderStart.hpp"
+#include "Nexum/Assets/Model.hpp"
+
 namespace nexum::assets::model_layout {
 
-// "NXMODEL" and the byte 1A, which stops a text reader that opens the file by mistake.
-inline constexpr std::array kMark{std::byte{0x4E}, std::byte{0x58}, std::byte{0x4D}, std::byte{0x4F},
-                                  std::byte{0x44}, std::byte{0x45}, std::byte{0x4C}, std::byte{0x1A}};
+// "NXMODEL" and the byte 1A.
+inline constexpr CacheFormat kFormat{.mark = {std::byte{0x4E}, std::byte{0x58}, std::byte{0x4D},
+                                              std::byte{0x4F}, std::byte{0x44}, std::byte{0x45},
+                                              std::byte{0x4C}, std::byte{0x1A}},
+                                     .version = kModelFormatVersion};
 
 // The blocks, always all of them, in this order.
 inline constexpr std::uint32_t kBlockCount = 4;

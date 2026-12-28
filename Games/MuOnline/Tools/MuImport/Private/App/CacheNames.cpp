@@ -2,20 +2,18 @@
 
 #include <algorithm>
 #include <array>
-#include <charconv>
 #include <cstddef>
 #include <cstdint>
-#include <memory>
 #include <numeric>
 #include <optional>
 #include <span>
 #include <string>
 #include <string_view>
-#include <system_error>
 #include <vector>
 
 #include "Mu/Assets/CacheNames.hpp"
 #include "MuImport/Formats/Height/HeightFile.hpp"
+#include "MuImport/Formats/PathNumber.hpp"
 #include "MuImport/Formats/Table/TableProfile.hpp"
 #include "Nexum/Core/Assert.hpp"
 
@@ -91,23 +89,6 @@ constexpr std::string_view kAttributeFileEnd = ".att";
     return true;
 }
 
-// Takes from the start of `text` a number as the game writes one: decimal digits, the first one not 0.
-// Nothing when `text` does not start with one, or when it does not fit in 32 bits.
-[[nodiscard]] std::optional<std::uint32_t> TakeNumber(std::string_view& text) noexcept {
-    if (text.starts_with('0')) {
-        return std::nullopt;
-    }
-    // from_chars reads between two pointers and takes no sign for an unsigned number.
-    const char* const first = std::to_address(text.begin());
-    std::uint32_t number = 0;
-    const auto [end, error] = std::from_chars(first, std::to_address(text.end()), number);
-    if (error != std::errc{}) {
-        return std::nullopt;
-    }
-    text.remove_prefix(static_cast<std::size_t>(end - first));
-    return number;
-}
-
 } // namespace
 
 std::string ExtensionOf(std::string_view path) {
@@ -120,21 +101,21 @@ std::string ExtensionOf(std::string_view path) {
     return mu::assets::SmallAsciiLetters(name.substr(dot + 1));
 }
 
-std::optional<AttributeFileNumbers> AttributeFileNumbersOf(std::string_view path) {
+std::optional<formats::AttributeFileNumbers> AttributeFileNumbersOf(std::string_view path) {
     const std::string small = mu::assets::SmallAsciiLetters(path);
     std::string_view rest = small;
     if (!TakeText(rest, kAttributeFolderStart)) {
         return std::nullopt;
     }
-    const std::optional<std::uint32_t> folder = TakeNumber(rest);
-    if (!folder || !TakeText(rest, kAttributeFileStart)) {
+    const std::optional<std::uint32_t> folder = formats::TakePathNumber(rest);
+    if (!folder || *folder == 0 || !TakeText(rest, kAttributeFileStart)) {
         return std::nullopt;
     }
-    const std::optional<std::uint32_t> file = TakeNumber(rest);
-    if (!file || rest != kAttributeFileEnd) {
+    const std::optional<std::uint32_t> file = formats::TakePathNumber(rest);
+    if (!file || *file == 0 || rest != kAttributeFileEnd) {
         return std::nullopt;
     }
-    return AttributeFileNumbers{.folder = *folder, .file = *file};
+    return formats::AttributeFileNumbers{.folder = *folder, .file = *file};
 }
 
 std::optional<SourceKind> SourceKindOf(std::string_view path) {
@@ -174,7 +155,7 @@ std::string CacheNameOf(std::string_view source, SourceKind kind) {
         return mu::assets::HeightFieldCacheName(withoutExtension);
     }
     if (kind == SourceKind::Attributes) {
-        const std::optional<AttributeFileNumbers> numbers = AttributeFileNumbersOf(source);
+        const std::optional<formats::AttributeFileNumbers> numbers = AttributeFileNumbersOf(source);
         NEXUM_ASSERT(numbers.has_value());
         return mu::assets::AttributeGridCacheName(numbers->folder, numbers->file);
     }

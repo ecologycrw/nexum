@@ -6,6 +6,7 @@
 #include <string>
 #include <vector>
 
+#include "HeaderStart.hpp"
 #include "ModelLayout.hpp"
 #include "ModelRules.hpp"
 #include "Nexum/Assets/Model.hpp"
@@ -117,11 +118,8 @@ void WriteMesh(ByteWriter& writer, const ModelMesh& mesh) {
 }
 
 void WriteHeader(ByteWriter& writer, const Model& model) {
-    writer.WriteBytes(layout::kMark);
-    writer.Write(kModelFormatVersion);
-    writer.Write(std::uint16_t{0});
-    writer.Write(model.conversionVersion);
-    writer.WriteBytes(model.source.bytes);
+    WriteHeaderOrigin(writer, layout::kFormat,
+                      Origin{.conversionVersion = model.conversionVersion, .source = model.source});
     writer.Write(layout::kBlockCount);
 }
 

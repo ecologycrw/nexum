@@ -35,7 +35,9 @@
 # their name in the cache; and the attributes in the check and the import, with the import over a cache of slice 7, the
 # second import and the import cut in the middle, and the exit code of attributes that fail. CA-09 of slice 8: the part
 # of the attributes in the summaries and in the written report, by bytes per cell, with a line for each map, with the
-# cells that the client and the server let be walked on, and their warnings.
+# cells that the client and the server let be walked on, and their warnings. CA-06 of slice 10: the one rule of the
+# number of a path, in the three kinds of path that have one; the warnings of the attributes that the original game
+# never opens; and the conversion version 3, which gives them also to a file that did not change.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp
@@ -66,6 +68,7 @@ nexum_add_tests(muimport_tests
         NameEscapingTest.cpp
         OggFileTest.cpp
         OptionsTest.cpp
+        PathNumberTest.cpp
         SourceModelTest.cpp
         TableCheckTest.cpp
         TableChecksumTest.cpp

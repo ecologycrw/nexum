@@ -24,13 +24,13 @@
 
 namespace {
 
-using muimport::app::AttributeFileNumbers;
 using muimport::app::AttributeFileNumbersOf;
 using muimport::app::CacheNameOf;
 using muimport::app::ExtensionOf;
 using muimport::app::SameNames;
 using muimport::app::SourceKindOf;
 using muimport::convert::SourceKind;
+using muimport::formats::AttributeFileNumbers;
 
 TEST_CASE("[0003-CA-11] only the models and the two textures are opened, by their extensions without case") {
     CHECK(SourceKindOf("Monster/Monster97.bmd") == SourceKind::Model);

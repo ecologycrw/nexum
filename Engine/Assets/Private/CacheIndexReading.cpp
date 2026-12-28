@@ -8,6 +8,7 @@
 
 #include "CacheIndexLayout.hpp"
 #include "CacheIndexRules.hpp"
+#include "HeaderStart.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Core/ByteReader.hpp"
 #include "Text.hpp"
@@ -23,40 +24,13 @@ namespace layout = cache_index_layout;
 
 // The header.
 
-[[nodiscard]] Result<void> ReadVersions(ByteReader& reader, CacheIndex& index) {
-    const auto format = reader.Read<std::uint16_t>("the format version");
-    if (!format) {
-        return tl::unexpected(format.error());
-    }
-    if (*format != kCacheIndexFormatVersion) {
-        return MakeError("the format version " + std::to_string(*format) +
-                         " is unknown: this Nexum reads the version " +
-                         std::to_string(kCacheIndexFormatVersion));
-    }
-    const auto reserved = reader.Read<std::uint16_t>("the reserved field of the header");
-    if (!reserved) {
-        return tl::unexpected(reserved.error());
-    }
-    if (*reserved != 0) {
-        return MakeError("the reserved field of the header is " + std::to_string(*reserved) + ", not 0");
-    }
-    const auto conversion = reader.Read<std::uint32_t>("the conversion version");
-    if (!conversion) {
-        return tl::unexpected(conversion.error());
-    }
-    index.conversionVersion = *conversion;
-    return {};
-}
-
 // The entry count, checked against the bytes that are left before any memory is asked for the entries.
 [[nodiscard]] Result<std::size_t> ReadHeader(ByteReader& reader, CacheIndex& index) {
-    const auto mark = reader.ReadBytes(layout::kMark.size(), "the mark");
-    if (!mark || !std::ranges::equal(*mark, layout::kMark)) {
-        return MakeError("the data does not start with the mark NXCACHE");
+    const auto conversionVersion = ReadHeaderStart(reader, layout::kFormat);
+    if (!conversionVersion) {
+        return tl::unexpected(conversionVersion.error());
     }
-    if (auto versions = ReadVersions(reader, index); !versions) {
-        return tl::unexpected(versions.error());
-    }
+    index.conversionVersion = *conversionVersion;
     const auto count = reader.Read<std::uint32_t>("the entry count");
     if (!count) {
         return tl::unexpected(count.error());

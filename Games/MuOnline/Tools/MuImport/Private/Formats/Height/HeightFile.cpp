@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "../ByteAt.hpp"
+#include "MuImport/Formats/PathNumber.hpp"
 #include "MuImport/Text/MessageText.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Core/ByteReader.hpp"
@@ -52,8 +53,8 @@ constexpr double kTwentyFourBitOffset = 500.0;
 // The folders of the height files: "World" and the number N of the folder. The numbers whose mode is not the
 // usual one: the folders of the maps 42, 63 and 66, and the one of the map 55 ("Visão geral").
 constexpr std::string_view kFolderStart = "world";
-constexpr std::array<std::string_view, 3> kTwentyFourBitFolderNumbers{"43", "64", "67"};
-constexpr std::string_view kTimesThreeFolderNumber = "56";
+constexpr std::array<std::uint32_t, 3> kTwentyFourBitFolderNumbers{43, 64, 67};
+constexpr std::uint32_t kTimesThreeFolderNumber = 56;
 
 // The fields of the header that give a warning, in the whole file (the public format of the BMP): the
 // signature "BM" of a BMP, after the prefix of 4 bytes, and its bits per pixel, 14 bytes into the header of
@@ -65,12 +66,9 @@ constexpr std::size_t kBmpBitsPerPixelAt = 32;
     return letter >= 'A' && letter <= 'Z' ? static_cast<char>(letter - 'A' + 'a') : letter;
 }
 
-[[nodiscard]] bool IsDigit(char letter) noexcept {
-    return letter >= '0' && letter <= '9';
-}
-
-// The number N of a folder World{N}, as the game writes a number, or nothing for another folder.
-[[nodiscard]] std::optional<std::string_view> FolderNumber(std::string_view folder) noexcept {
+// The number N of a folder World{N}, as the game writes a number, or nothing for another folder. The
+// folders count from 1.
+[[nodiscard]] std::optional<std::uint32_t> FolderNumber(std::string_view folder) noexcept {
     if (folder.size() <= kFolderStart.size()) {
         return std::nullopt;
     }
@@ -79,8 +77,9 @@ constexpr std::size_t kBmpBitsPerPixelAt = 32;
             return std::nullopt;
         }
     }
-    const std::string_view number = folder.substr(kFolderStart.size());
-    if (number.front() == '0' || !std::ranges::all_of(number, IsDigit)) {
+    std::string_view rest = folder.substr(kFolderStart.size());
+    const std::optional<std::uint32_t> number = TakePathNumber(rest);
+    if (!number || *number == 0 || !rest.empty()) {
         return std::nullopt;
     }
     return number;
@@ -141,8 +140,7 @@ constexpr std::size_t kBmpBitsPerPixelAt = 32;
                std::to_string(kBmpSignatureAt + 1) +
                " are not \"BM\", and the folder alone decides how the file is read";
     }
-    const auto bitsPerPixel = static_cast<std::uint16_t>(ByteAt(file, kBmpBitsPerPixelAt) |
-                                                         (ByteAt(file, kBmpBitsPerPixelAt + 1) << 8U));
+    const auto bitsPerPixel = IntegerAt<std::uint16_t>(file, kBmpBitsPerPixelAt);
     const std::uint8_t modeBits = HeightBitsOf(mode);
     if (bitsPerPixel != modeBits) {
         return "the header of the BMP says " + std::to_string(bitsPerPixel) +
@@ -172,7 +170,7 @@ constexpr std::size_t kBmpBitsPerPixelAt = 32;
 } // namespace
 
 std::optional<HeightMode> HeightModeOfFolder(std::string_view folder) {
-    const std::optional<std::string_view> number = FolderNumber(folder);
+    const std::optional<std::uint32_t> number = FolderNumber(folder);
     if (!number) {
         return std::nullopt;
     }

@@ -374,7 +374,8 @@ O fluxo `fuzz-hour` (`.github/workflows/fuzz-hour.yml`) roda por 1 hora, no GitH
 - **`muonline_recording`:** faz o replay inteiro de cada gravação válida. Ele alcança a gravação, a tradução, a visão do mundo, o cliente online, as regras do andar e as áreas `Grid` e `Movement` do Kit: quase toda mudança no andar;
 - **`muonline_dialect_packets`:** lê também o item e a aparência, traduz a mensagem e a aplica na visão do mundo;
 - **o `PacketFields.hpp`** alcança o `muonline_frame_reader`, o `muonline_cipher`, o `muonline_dialect_packets` e o `muonline_recording`;
-- **o `MessageText.hpp` do `muimport`** alcança todos os alvos dele, e o `ByteAt.hpp`, o `muimport_att`, o `muimport_audio`, o `muimport_ozb` e o `muimport_ozt`.
+- **o `MessageText.hpp` do `muimport`** alcança todos os alvos dele, e o `ByteAt.hpp`, o `muimport_att`, o `muimport_audio`, o `muimport_ozb`, o `muimport_ozt` e o `muimport_tables`;
+- **o `HeaderStart.hpp` do Assets,** o começo do cabeçalho dos formatos do cache, alcança o `nexum_assets_model`, o `nexum_assets_cache_index`, o `nexum_assets_height_field` e o `nexum_assets_cell_field` e, no `muimport`, os três que gravam e leem de novo um desses formatos: o `muimport_model`, o `muimport_ozb` e o `muimport_att`.
 
 Com o número da rodada, estes comandos mostram os jobs, baixam a entrada que falhou e pedem de novo só os jobs que falharam ou foram cancelados, com os programas já compilados, que ficam guardados por 7 dias:
 

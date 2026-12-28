@@ -2,7 +2,8 @@
 // (cmake/NexumFuzzing.cmake), [0008-CA-07] and [0008-CA-18]: any bytes, read in folders with and without a
 // control cell, give the attributes or a refusal with a reason, never a crash. The reading keeps its promises
 // (AttributeFile.hpp): it accepts exactly the files whose size, header and cells follow the description, each
-// attribute is the low byte of its cell, and the folder changes only the warnings. The attributes are
+// attribute is the low byte of its cell, and the numbers of its path change only the warnings, which say that
+// the original game closes only on the files that it opens. The attributes are
 // converted, written as the cell grid of the engine and read back, which must give the same grid. The
 // conversion of the whole file, as the commands of the importer run it (FileConversion.hpp), gives the same
 // grid with the warnings of the reading and its counts, the bytes per cell and the cells that each rule of
@@ -15,6 +16,7 @@
 #include <optional>
 #include <span>
 #include <string>
+#include <string_view>
 #include <utility>
 #include <vector>
 
@@ -31,15 +33,31 @@
 namespace {
 
 using muimport::convert::ConvertedFile;
+using muimport::formats::AttributeFileNumbers;
 using muimport::formats::ReadAttributeFile;
 using muimport::formats::SourceAttributes;
 using nexum::assets::CacheCount;
 using nexum::assets::CacheOutcome;
 using nexum::assets::CacheResultKind;
 
-// The bytes alone do not say which folder they came from: the first five have a control cell, and the last
-// one does not fit in the byte of the header.
-constexpr std::array<std::uint32_t, 7> kFolders{1, 2, 3, 4, 5, 31, 300};
+// A path, and whether the original game opens its file.
+struct FuzzedPath {
+    AttributeFileNumbers numbers;
+    bool opened = false;
+};
+
+// The bytes alone do not say which path they came from: the first five folders have a control cell, the 300
+// does not fit in the byte of the header, and only the 312 is a file of a state that the original game opens.
+constexpr std::array kPaths{
+    FuzzedPath{.numbers = {.folder = 1, .file = 1}, .opened = true},
+    FuzzedPath{.numbers = {.folder = 1, .file = 7}, .opened = false},
+    FuzzedPath{.numbers = {.folder = 2, .file = 2}, .opened = true},
+    FuzzedPath{.numbers = {.folder = 3, .file = 3}, .opened = true},
+    FuzzedPath{.numbers = {.folder = 4, .file = 4}, .opened = true},
+    FuzzedPath{.numbers = {.folder = 5, .file = 5}, .opened = true},
+    FuzzedPath{.numbers = {.folder = 31, .file = 312}, .opened = true},
+    FuzzedPath{.numbers = {.folder = 300, .file = 9}, .opened = false},
+};
 constexpr std::uint32_t kLastFolderWithControlCell = 5;
 
 // A broken promise stops the program, which libFuzzer and the test of the seeds report as a failure.
@@ -91,14 +109,20 @@ struct Expected {
 }
 
 // The grid and the warnings of a reading: one for the high bytes and one for the map number, where the file
-// has them, and at most one more for the control cell, which only the first folders have.
-void RequireReadingPromises(const SourceAttributes& read, const Expected& expected, std::uint32_t folder) {
+// has them, and at most one more for the control cell, which only the first folders have. The last two end
+// with what the original game does with the file.
+void RequireReadingPromises(const SourceAttributes& read, const Expected& expected, const FuzzedPath& path) {
+    const std::uint32_t folder = path.numbers.folder;
     Require(read.bytesPerCell == expected.bytesPerCell);
     Require(read.cells.size() == muimport::formats::kAttributeCellCount && read.cells == expected.cells);
     Require(std::ranges::none_of(read.warnings, [](const std::string& warning) { return warning.empty(); }));
     const std::size_t sure = (expected.highBytes ? 1U : 0U) + (expected.mapNumber != folder ? 1U : 0U);
     const std::size_t most = sure + (folder <= kLastFolderWithControlCell ? 1U : 0U);
     Require(read.warnings.size() >= sure && read.warnings.size() <= most);
+    const std::string_view end =
+        path.opened ? "the original game closes on this file" : "the original game never opens this file";
+    Require(std::all_of(read.warnings.begin() + (expected.highBytes ? 1 : 0), read.warnings.end(),
+                        [end](const std::string& warning) { return warning.ends_with(end); }));
 }
 
 // The attributes of a reading, converted, written and read back: the bytes of the cell grid of the engine,
@@ -115,7 +139,7 @@ void RequireReadingPromises(const SourceAttributes& read, const Expected& expect
     return std::move(*written);
 }
 
-// The conversion of the whole file in a folder whose reading gave `warnings`: the bytes of the same grid and
+// The conversion of the whole file at a path whose reading gave `warnings`: the bytes of the same grid and
 // its three counts.
 void RequireConverted(const ConvertedFile& whole, const std::vector<std::byte>& grid,
                       const std::vector<std::string>& warnings, const Expected& expected) {
@@ -140,17 +164,17 @@ extern "C" int LLVMFuzzerTestOneInput(const std::uint8_t* data, std::size_t size
     const auto file = std::as_bytes(std::span<const std::uint8_t>(data, size));
     const nexum::core::Sha256Digest source = nexum::core::Sha256Of(file);
     const std::optional<Expected> expected = ExpectedOf(file);
-    // The grid does not depend on the folder, so it is converted apart only once.
+    // The grid does not depend on the path, so it is converted apart only once.
     std::optional<std::vector<std::byte>> grid;
-    for (const std::uint32_t folder : kFolders) {
-        const auto read = ReadAttributeFile(file, folder);
-        const ConvertedFile whole = muimport::convert::ConvertAttributeFile(file, folder, source);
+    for (const FuzzedPath& path : kPaths) {
+        const auto read = ReadAttributeFile(file, path.numbers);
+        const ConvertedFile whole = muimport::convert::ConvertAttributeFile(file, path.numbers, source);
         Require(read.has_value() == expected.has_value());
         if (!read) {
             RequireFailed(whole, read.error().message);
             continue;
         }
-        RequireReadingPromises(*read, *expected, folder);
+        RequireReadingPromises(*read, *expected, path);
         if (!grid) {
             grid = WrittenGrid(*read, *expected, source);
         }

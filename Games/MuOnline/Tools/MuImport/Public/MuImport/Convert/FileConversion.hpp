@@ -26,6 +26,7 @@
 #include <string_view>
 #include <vector>
 
+#include "MuImport/Formats/Attributes/AttributeFile.hpp"
 #include "MuImport/Formats/Audio/AudioIdentity.hpp"
 #include "MuImport/Formats/Height/HeightFile.hpp"
 #include "MuImport/Formats/Table/TableCheck.hpp"
@@ -39,10 +40,10 @@ namespace muimport::convert {
 // mode, and whoever finds the file by its path gives the kind of its folder (HeightKindOf). Nor do they say
 // the profile of a data table, which only its path gives (formats::TableIdentityOf): a table is checked by
 // formats::CheckTable, with that profile, and its check gives its entry (CheckedTableFile), and not
-// ConvertFile. Nor the number of the folder of the attributes of a map, which their reading compares with the
-// header: ConvertAttributeFile takes it, and not ConvertFile. The kind of an audio file comes from its
-// content, and its extension gives only the kind that the content should have: so an audio file has one kind
-// for each extension (AudioKindOfExtension).
+// ConvertFile. Nor the two numbers of the path of the attributes of a map, which their reading compares with
+// the header and with the files that the original game opens: ConvertAttributeFile takes them, and not
+// ConvertFile. The kind of an audio file comes from its content, and its extension gives only the kind that
+// the content should have: so an audio file has one kind for each extension (AudioKindOfExtension).
 enum class SourceKind : std::uint8_t {
     // A model (.bmd), which may also hold another content.
     Model,
@@ -150,12 +151,13 @@ static_assert(kCountAudioKind < kCountAudioBitsPerSample && kCountAudioBitsPerSa
 [[nodiscard]] ConvertedFile ConvertFile(SourceKind kind, std::span<const std::byte> file,
                                         const nexum::core::Sha256Digest& source);
 
-// Converts the bytes of a whole attribute file of the folder World{`folderNumber`}, a file of the kind
+// Converts the bytes of a whole attribute file, whose path has `numbers`, a file of the kind
 // SourceKind::Attributes, to the cell grid of the engine (AttributeConversion.hpp), with the warnings of its
 // reading (formats::ReadAttributeFile) as its messages and its three counts: the bytes per cell and the cells
 // that the client and the server let be walked on (CountAttributes). Every refusal of the reading is a
 // failure, with the reason. `source` is the SHA-256 of the bytes.
-[[nodiscard]] ConvertedFile ConvertAttributeFile(std::span<const std::byte> file, std::uint32_t folderNumber,
+[[nodiscard]] ConvertedFile ConvertAttributeFile(std::span<const std::byte> file,
+                                                 const formats::AttributeFileNumbers& numbers,
                                                  const nexum::core::Sha256Digest& source);
 
 // A whole data table after the check of its bytes against the profile that its path gave (formats::

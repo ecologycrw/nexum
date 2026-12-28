@@ -10,8 +10,8 @@
 # The readings of the original files, without converting anything: the map cipher and the BUX, the opening of the
 # models and the reading of their body, the textures, with the mark MUX and the enlargement to powers of two, the
 # heights of the maps, in the mode of their folder, the attributes of the cells of the maps, with 1 or 2 bytes for each
-# cell, the data tables: the checksum, and the profile of each table, known by
-# its path, with its check, and the identification of the audio files by their header alone, without decoding them:
+# cell, the data tables: the checksum, and the profile of each table, known by its path, with its check, the number
+# that a path has, and the identification of the audio files by their header alone, without decoding them:
 # the WAV, the MP3 and the Ogg Vorbis, and the kind that is not known. The decoder of the JPEG of the textures (the TurboJPEG part of libjpeg-turbo, the only one
 # its static build has on Windows) stays a private dependency: only Private/Formats/Texture/ includes it (INV-10,
 # ADR 0033).
@@ -28,6 +28,7 @@ nexum_add_library(muimport_formats
         Private/Formats/Model/ModelFile.cpp
         Private/Formats/Model/SourceModelChecks.cpp
         Private/Formats/Model/SourceModelReading.cpp
+        Private/Formats/PathNumber.cpp
         Private/Formats/Table/TableCheck.cpp
         Private/Formats/Table/TableChecksum.cpp
         Private/Formats/Table/TableProfile.cpp
