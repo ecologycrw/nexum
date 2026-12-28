@@ -56,12 +56,12 @@ if(NEXUM_AUTHORING)
     # image of slice 4, with its tolerance; no new image.
     visual_proof_add_scene(visual_proof_0006_puppet_parts 0004-model-viewer.png 1 CAPTURE 0006-puppet-parts.png
         PIXELS_BEYOND 5 ARGUMENTS --authoring --parts)
-    # [0008-CA-17] [0009-CA-18]
-    # CA-17 of specs/0008-mapa-em-2d/spec.md: the map tool in 1280 x 768, in its default arrangement, over a map and a
-    # session of its own, without a cache, a server and a pointer: a region of each attribute, the "F", the three kinds
-    # of mark and the five panels. Each cell has 16 whole pixels, so its edges never cut one. CA-18 of
-    # specs/0009-andar/spec.md: since slice 9, the character and a monster walk, each in the middle of a step, with the
-    # way of the character and the cross on its target, so this scene takes the place of the one of slice 8, with the
-    # image the owner approved.
+    # [0009-CA-18]
+    # CA-17 of specs/0008-mapa-em-2d/spec.md, whose tag is in muonline_tests: the map tool in 1280 x 768, in its
+    # default arrangement, over a map and a session of its own, without a cache, a server and a pointer: a region of
+    # each attribute, the "F", the three kinds of mark and the five panels. Each cell has 16 whole pixels, so its edges
+    # never cut one. CA-18 of specs/0009-andar/spec.md: since slice 9, the character and a monster walk, each in the
+    # middle of a step, with the way of the character and the cross on its target, so this scene takes the place of the
+    # one of slice 8, with the image the owner approved.
     visual_proof_add_scene(visual_proof_0009_map_tool 0009-map-tool.png 1 ARGUMENTS --authoring --map)
 endif()

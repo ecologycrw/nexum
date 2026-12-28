@@ -781,7 +781,7 @@ class TaggedProgramsTests(TempRepositoryTest):
             "a CMake script and another test": (
                 "| CA-01 | `nexum_output` | a pasta |\n",
                 {"tests/support/CheckA.cmake": "# [0007-CA-01]\nadd_test(NAME nexum_output_stays COMMAND x)\n"},
-                NOT_CITED.format(number="0007", criterion="CA-01", test="tests/support/CheckA.cmake",
+                NOT_CITED.format(number="0007", criterion="CA-01", test="tests/support/CheckA.cmake:1",
                                  program="nexum_output_stays")),
         }
         for case, (rows, files, refusal) in cases.items():
@@ -849,11 +849,11 @@ class TaggedProgramsTests(TempRepositoryTest):
                 no_program),
             "a CMake script with no command after the tag": (
                 {"tests/support/CheckA.cmake": "add_test(NAME nexum_output_stays COMMAND x) # [0007-CA-01]\n"},
-                NOT_FOUND.format(test="tests/support/CheckA.cmake",
+                NOT_FOUND.format(test="tests/support/CheckA.cmake:1",
                                  reason=f"no command follows the comment with the tag: {TAG_BEFORE}")),
             "a CMake script whose test is named with a variable": (
                 {"tests/support/CheckA.cmake": "# [0007-CA-01]\nadd_test(NAME ${name} COMMAND x)\n"},
-                NOT_FOUND.format(test="tests/support/CheckA.cmake",
+                NOT_FOUND.format(test="tests/support/CheckA.cmake:1",
                                  reason="the first command after the comment with the tag, add_test(, does not write "
                                         f"the name of a test: {TAG_BEFORE}")),
         }
@@ -863,7 +863,7 @@ class TaggedProgramsTests(TempRepositoryTest):
                 self.assert_findings(files, refusal)
 
     def test_only_a_finished_slice_from_the_seventh_on_is_checked(self) -> None:
-        """[0007-CA-01] Slices 0 to 6 came before the rule, and before the end of a slice its tests are not all there."""
+        """[0007-CA-01] Slices 0 to 6 came before the rule, and a slice in progress without a task done has no tests."""
         rows = "| CA-01 | `nexum_assets_tests` | o valor |\n"
         for number, status in (("0007", "rascunho"), ("0007", "aprovada"), ("0007", "em-andamento"),
                                ("0006", "concluida"), ("0001", "concluida")):
@@ -880,6 +880,171 @@ class TaggedProgramsTests(TempRepositoryTest):
                     NOT_CITED.format(number=number, criterion="CA-01", test="Engine/Core/Tests/JsonTest.cpp",
                                      program="nexum_core_tests"),
                 )
+
+
+TENTH_PROOFS = (
+    "| CA-01 | `nexum_core_tests` (as leituras) | o valor |\n"
+    "| CA-02 | verificação manual no fechamento, com a saída de `tests/hooks/guard-bash.tests.ps1` | a guarda |\n"
+)
+NO_PROOF = (
+    "[docs] specs/0010-tenth/tasks.md: {criterion} has no proof: every task that cites it is done, but no test carries "
+    "the tag [0010-{criterion}]: put the tag in a test that the row of {criterion} in the table 'Testes' of the plan "
+    "cites, or start its column 'Como é provado' with 'verificação manual', which leaves the proof for the report "
+    "(P-0082)"
+)
+NOT_CITED_BY_THE_TENTH = NOT_CITED.replace("seventh", "tenth").replace("{number}", "0010")
+CORE_BUILD = {"Engine/Core/Tests/CMakeLists.txt": CORE_TESTS}
+CORE_PROOF = {**CORE_BUILD, "Engine/Core/Tests/JsonTest.cpp": CPP_TEST.format(tag="0010-CA-01")}
+
+
+class CriteriaDuringTheSliceTests(TempRepositoryTest):
+    """The questions of the end of a slice, made to each criterion as soon as its tasks are all done (P-0082)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("docs/STATUS.md", STATUS)
+
+    def slice_in_progress(self, tasks: str, rows: str = TENTH_PROOFS, status: str = "em-andamento") -> None:
+        """A slice without a report, whose spec has two criteria, with these tasks and these rows of 'Testes'."""
+        self.write("specs/0010-tenth/spec.md", SEVENTH_SPEC.format(number="0010", status=status))
+        self.write("specs/0010-tenth/plan.md", PLAN + TESTS_TABLE.format(rows=rows))
+        self.write("specs/0010-tenth/tasks.md", f"# Tasks\n\n{tasks}\n## Etapas\n\n- [ ] Revisão (`/revisar`)\n")
+
+    def assert_findings(self, files: dict[str, str], *expected: str) -> None:
+        written = [self.write(path, content) for path, content in files.items()]
+        try:
+            self.assertEqual(self.messages(docs_check.run(self.root)), "\n".join(expected))
+        finally:
+            for file in written:
+                file.unlink()
+
+    def test_a_criterion_whose_tasks_are_done_needs_its_tag(self) -> None:
+        """[0010-CA-04] The task that finishes the criterion says it, and not the end of the slice."""
+        self.slice_in_progress("- [x] T01: The readings (CA-01). Verificação: the tests.\n- [ ] T02: More (CA-02).\n")
+        self.assert_findings(CORE_BUILD, NO_PROOF.format(criterion="CA-01"))
+        self.assert_findings({**CORE_BUILD, "Engine/Core/Tests/JsonTest.cpp": CPP_TEST.format(tag="0009-CA-01")},
+                             NO_PROOF.format(criterion="CA-01"))
+        self.assert_findings(CORE_PROOF)
+
+    def test_a_tag_in_the_wrong_place_is_refused_as_soon_as_the_tasks_are_done(self) -> None:
+        """[0010-CA-04] As at the end of the slice, also for a criterion proven by hand."""
+        self.slice_in_progress("- [x] T01: The readings (CA-01).\n- [x] T02: The guard (CA-02).\n")
+        self.assert_findings(
+            {"scripts/checks/tests/test_a.py": PYTHON_TEST.format(tag="0010-CA-01")},
+            NOT_CITED_BY_THE_TENTH.format(criterion="CA-01", test="scripts/checks/tests/test_a.py",
+                                          program="scripts/checks/tests/test_a.py"))
+        self.assert_findings(
+            {**CORE_PROOF, "Engine/Core/Tests/VersionTest.cpp": CPP_TEST.format(tag="0010-CA-02")},
+            NOT_CITED_BY_THE_TENTH.format(criterion="CA-02", test="Engine/Core/Tests/VersionTest.cpp",
+                                          program="nexum_core_tests"))
+
+    def test_a_criterion_waits_for_the_last_task_that_cites_it(self) -> None:
+        """[0010-CA-04] A task often only starts a criterion. Neither question is made before the last one is done."""
+        misplaced = {"scripts/checks/tests/test_a.py": PYTHON_TEST.format(tag="0010-CA-01")}
+        for mark in " ~!":
+            for tasks in (f"- [x] T01: One part (CA-01).\n- [{mark}] T02: The other (CA-02, CA-01).\n",
+                          f"- [{mark}] T01: One part (CA-01).\n- [x] T02: The other (CA-01).\n"):
+                with self.subTest(tasks=tasks):
+                    self.slice_in_progress(tasks)
+                    self.assert_findings(CORE_BUILD)
+                    self.assert_findings(misplaced)
+        self.slice_in_progress("- [x] T01: One part (CA-01).\n- [x] T02: The other (CA-02, CA-01).\n")
+        self.assert_findings(CORE_BUILD, NO_PROOF.format(criterion="CA-01"))
+
+    def test_only_the_first_line_of_a_task_cites_a_criterion(self) -> None:
+        """[0010-CA-04] The result under it, a step of the slice, an example and the tag of a test cite nothing."""
+        cases = {
+            "no task": "",
+            "the result of another task": "- [x] T01: The guard (CA-02).\n  - It prepares the CA-01.\n",
+            "a step of the slice": "- [x] Revisão (CA-01)\n",
+            "a code block": "```text\n- [x] T01: The readings (CA-01).\n```\n",
+            "only the tag, in code": "- [x] T01: The readings. Verificação: `[0010-CA-01]`.\n",
+        }
+        for case, tasks in cases.items():
+            with self.subTest(case=case):
+                self.slice_in_progress(tasks)
+                self.assert_findings(CORE_BUILD)
+        self.slice_in_progress("- [x] T01: The readings (CA-01).\n  - The rest of the CA-01 is for later.\n")
+        self.assert_findings(CORE_BUILD, NO_PROOF.format(criterion="CA-01"))
+
+    def test_a_criterion_proven_by_hand_waits_for_the_report(self) -> None:
+        """[0010-CA-04] Only when the plan starts with it: beside a program, the program still needs the tag."""
+        tasks = "- [x] T01: The readings (CA-01).\n"
+        for proof in ("verificação manual", "Verificação manual: os tempos, copiados no report"):
+            with self.subTest(proof=proof):
+                self.slice_in_progress(tasks, f"| CA-01 | {proof} | a saída |\n")
+                self.assert_findings(CORE_BUILD)
+        for rows in ("| CA-01 | `nexum_core_tests`, e verificação manual minha dos tempos | os tempos |\n",
+                     "| CA-01 | verificação manual | a janela |\n| CA-01 | `nexum_core_tests` | o valor |\n",
+                     "| CA-01 | `nexum_core_tests` | verificação manual |\n",
+                     "| CA-02 | verificação manual | a janela |\n",
+                     ""):
+            with self.subTest(rows=rows):
+                self.slice_in_progress(tasks, rows)
+                self.assert_findings(CORE_BUILD, NO_PROOF.format(criterion="CA-01"))
+
+    def test_only_a_slice_in_progress_has_its_tasks_read(self) -> None:
+        """[0010-CA-04] An approved slice has nothing done yet, and the report answers for a finished one."""
+        for status in ("rascunho", "aprovada"):
+            with self.subTest(status=status):
+                self.slice_in_progress("- [x] T01: The readings (CA-01).\n", status=status)
+                self.assert_findings(CORE_BUILD)
+
+    def test_a_tag_of_a_cmakelists_stands_for_the_command_after_it(self) -> None:
+        """[0010-CA-04] In any folder, because a program is declared where it is, and with more than one tag."""
+        scene = "# {}\n# The scene, with the image that was approved.\nvisual_proof_add_scene(visual_proof_{} a.png 1)\n"
+        run = 'muclient_add_run_test(muclient_draws_frames "--frames;300" 0 "drew")\n'
+        proofs = "| CA-01 | `visual_proof_0010_ground` | a imagem |\n| CA-02 | `muclient_draws_frames` | o log |\n"
+        self.slice_in_progress("- [x] T01: The ground (CA-01).\n- [x] T02: The log (CA-02).\n", proofs)
+        self.assert_findings({"tests/visual/CMakeLists.txt": scene.format("[0010-CA-01]", "0010_ground"),
+                              "Games/MuOnline/App/CMakeLists.txt": f"# [0009-CA-05] [0010-CA-02]\n{run}"})
+        self.assert_findings({"tests/visual/CMakeLists.txt": scene.format("[0010-CA-01]", "0010_ground"),
+                              "Games/MuOnline/App/CMakeLists.txt": f"# [0010-CA-02]  [0009-CA-05]\n{run}"})
+        self.assert_findings({"Games/MuOnline/App/CMakeLists.txt": f"# [0010-CA-02]\n{run}"},
+                             NO_PROOF.format(criterion="CA-01"))
+
+    def test_a_tag_of_a_cmakelists_in_the_wrong_place_is_refused(self) -> None:
+        """[0010-CA-04] During the slice and at its end, with the line, because one file declares many tests."""
+        run = 'muclient_add_run_test(muclient_draws_frames "--frames;300" 0 "drew")\n'
+        rows = "| CA-01 | `muclient_draws_frames` | o log |\n"
+        place = "Games/MuOnline/App/CMakeLists.txt:{}"
+        cases = {
+            "before another test": (
+                "add_test(NAME a COMMAND a)\n\n# [0010-CA-01]\nadd_test(NAME muclient_other COMMAND x)\n" + run,
+                NOT_CITED_BY_THE_TENTH.format(criterion="CA-01", test=place.format(3), program="muclient_other")),
+            "before a variable of the test": (
+                '# [0010-CA-01]\nset(frames_patterns "drew")\n' + run,
+                NOT_CITED_BY_THE_TENTH.format(criterion="CA-01", test=place.format(1), program="frames_patterns")),
+            "after the test, at the end of the file": (
+                run + "# [0010-CA-01]\n",
+                NOT_FOUND.replace("0007-seventh", "0010-tenth").replace("0007", "0010").format(
+                    test=place.format(2), reason=f"no command follows the comment with the tag: {TAG_BEFORE}")),
+        }
+        for case, (build, refusal) in cases.items():
+            for status in ("em-andamento", "concluida"):
+                with self.subTest(case=case, status=status):
+                    self.slice_in_progress("- [x] T01: The log (CA-01).\n", rows, status)
+                    self.write("specs/0010-tenth/report.md",
+                               TWO_MANUAL_PROOFS + VISUAL_PROOF + CLEAN_ROOM + LOCKS_AND_TESTS)
+                    self.assert_findings({"Games/MuOnline/App/CMakeLists.txt": build}, refusal)
+
+    def test_a_tag_among_the_words_of_a_cmake_comment_is_refused(self) -> None:
+        """[0010-CA-04] It would count for no test in silence. The text of a string is not a comment."""
+        refusal = (
+            "[docs] {path}: line {line}: the tag [0009-CA-13] shares its comment with other words, so it counts for no "
+            "test: leave only tags in the comment right before the command that declares the test, and write the words "
+            "in another one"
+        )
+        self.slice_in_progress("- [ ] T01: The log (CA-01, CA-02).\n")
+        for path in ("Games/MuOnline/App/CMakeLists.txt", "tests/support/CheckA.cmake"):
+            for comment in ("# [0009-CA-13] The same messages.", "# [0009-CA-13]: a recording.",
+                            "# [0009-CA-13], [0009-CA-13]", "# It helps the [0009-CA-13]."):
+                with self.subTest(path=path, comment=comment):
+                    self.assert_findings({path: f"set(a b)\n{comment}\nadd_test(NAME a COMMAND a)\n"},
+                                         refusal.format(path=path, line=2))
+            with self.subTest(path=path, comment="none"):
+                self.assert_findings({path: 'message("# [0009-CA-13] In a string.")\n'})
+        self.assert_findings({"Games/MuOnline/App/CheckA.cmake": "# [0009-CA-13] Not a test.\n"})
 
 
 if __name__ == "__main__":

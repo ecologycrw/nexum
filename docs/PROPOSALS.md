@@ -208,6 +208,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média
 - Status: aceita na retrospectiva da fatia 9 (2026-12-27), com o dono escolhendo "Aceitar as quatro (Recomendado)", para a fatia 10.
 - Destino: uma das primeiras tarefas da fatia 10, para valer já nos critérios dela. A trava volta ao dono na spec.
+- Feita na T04 da fatia 10 (2026-12-28). A leitura dos `CMakeLists.txt` achou 10 etiquetas das fatias 4 a 9 no meio do texto de um comentário, onde não contavam para teste nenhum, e uma da fatia 8 na cena de prova que hoje é da fatia 9. As 10 foram para antes do teste delas, a última saiu, e a checagem passou a recusar os dois casos. Um critério é provado à mão quando a coluna "Como é provado" começa com "verificação manual". O limite: ela confere que há pelo menos um teste com a etiqueta e que cada etiqueta está num programa citado, e não que cada programa citado tem a sua.
 
 ### P-0081: o servidor de verdade testado cedo, na tarefa que envia algo novo
 - Origem: escada de erros, na retrospectiva da fatia 9 (três ocorrências na mesma fatia)
@@ -241,7 +242,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aceita na retrospectiva da fatia 9 (2026-12-27), com o dono escolhendo "Aceito (Recomendado)", dividida.
 - Destino: quatro lugares:
   - **o `/consolidar` depois da fatia 9:** os textos da documentação (a ARCHITECTURE, o STATUS, a página [Kit: Movement](modules/kit-movement.md), o TD-0027, o TD-0039, o README da gravação de referência e o aviso do guia do dev) e a correção sem deslizar no TD-0083, e não no ADR 0056, porque um ADR não é editado. **Feito na consolidação de 2026-12-27;**
-  - **a fatia 10:** o aviso errado do painel Mapa, os comentários no código e nos `CMakeLists.txt` (também os três que citam o TD-0043, que saiu na fatia 4: o `CMakeLists.txt` do `Engine/Animation`, o `KeyPoseTest.cpp` e o `ApproximateNormalsTest.cpp`), a fonte da coluna 169 e os testes, numa tarefa só; as cópias, com a P-0066; e as travas, cada uma com a tarefa da mesma trava (a etiqueta nos `CMakeLists.txt`, com a P-0082; a guarda do terminal, com a P-0074; e os testes e a função longa do `dev.py`, com a P-0076). **A parte do `dev.py` foi feita na T01 (2026-12-27), e a da guarda do terminal, na T03 (2026-12-28);**
+  - **a fatia 10:** o aviso errado do painel Mapa, os comentários no código e nos `CMakeLists.txt` (também os três que citam o TD-0043, que saiu na fatia 4: o `CMakeLists.txt` do `Engine/Animation`, o `KeyPoseTest.cpp` e o `ApproximateNormalsTest.cpp`), a fonte da coluna 169 e os testes, numa tarefa só; as cópias, com a P-0066; e as travas, cada uma com a tarefa da mesma trava (a etiqueta nos `CMakeLists.txt`, com a P-0082; a guarda do terminal, com a P-0074; e os testes e a função longa do `dev.py`, com a P-0076). **A parte do `dev.py` foi feita na T01 (2026-12-27), a da guarda do terminal, na T03, e a etiqueta nos `CMakeLists.txt`, na T04 (2026-12-28);**
   - **a próxima mudança do replay:** a mensagem do `ReplayServer.cpp`, que pede a hora de fuzzing do `muonline_recording`;
   - **antes do ataque, no M5:** a divisão do `OnlineClient`.
 
