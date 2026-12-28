@@ -300,6 +300,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (acontece em toda fatia com o `/orquestrar`; até lá, a coordenadora não grava arquivos nem roda o build enquanto uma tarefa corre, mas o hook dela roda sozinho)
 - Status: aceita na retrospectiva da fatia 9 (2026-12-27), com o dono escolhendo "Aceito (Recomendado)", para a fatia 10.
 - Destino: uma das primeiras tarefas da fatia 10, logo depois da P-0076, que acaba com o segundo efeito. As duas travas voltam ao dono na spec dela. Até lá, a sessão que coordena continua sem gravar arquivos enquanto uma tarefa corre.
+- Feita na T02 da fatia 10 (2026-12-27). Um arquivo é da sessão se ela o editou, ou se ele mudou pela última vez enquanto um comando dela rodava. Nos 42 turnos reais em que uma sessão que coordena terminou com mudanças de outra na pasta, o build cairia de 34 para 12. Os 12 que sobram são dúvidas: um roteiro em segundo plano ou uma cópia de arquivos. A marca é do sistema, que a tira quando o processo termina, e o segundo comando para, em vez de esperar. O limite: um roteiro que copia, por cima de um arquivo, outro mais antigo que a sessão não escreveu, sem uma palavra de cópia no comando, não deixa rastro.
 
 ### P-0074: a guarda da central ver também o acesso pelo terminal com o caminho numa variável
 - Origem: a sessão que coordena a fatia 9, em 2026-12-25, ao conferir o aviso da P-0073

@@ -868,6 +868,109 @@ class RealBuildTests(unittest.TestCase):
         self.assertNotIn("the number is", shown)
 
 
+def stay_in_the_build_folder(root: str) -> None:
+    """A whole verify of another repository that never ends. It shows its process when the mark is taken, before the
+    first step."""
+    def stay(run_all) -> int:
+        print(dev.os.getpid(), flush=True)
+        dev.time.sleep(600)
+        return run_all()
+
+    with mock.patch.object(dev, "ROOT", Path(root)), mock.patch.object(dev, "in_ci", lambda: False), \
+            mock.patch.object(dev, "verified_whole", stay):
+        dev.main(["verify"])
+
+
+class BuildMarkTests(unittest.TestCase):
+    """Two commands never use the build folder at the same time (P-0075). Nothing here compiles."""
+
+    COMMANDS = re.findall(r"^  ([a-z-]+) +\S", dev.__doc__, re.MULTILINE)
+
+    def setUp(self) -> None:
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.root = Path(folder.name).resolve()
+        (self.root / "vcpkg-configuration.json").write_text('{"default-registry": {"baseline": "a"}}', encoding="utf-8")
+        self.mark = self.root / "build" / "in-use.txt"
+        self.started: list[tuple[str, bool]] = []
+        for name, value in (
+            ("ROOT", self.root), ("SYSTEM", "windows"), ("OUTPUT", dev.Output(summary=False)), ("in_ci", lambda: False),
+            ("run", self.start), ("build_environment", lambda: {}),
+            ("ask", lambda command, environment: '{"tests": []}' if command[0] == "ctest" else ""),
+            ("can_draw_the_order", lambda environment: False), ("find_llvm_tool", lambda name, environment: name),
+            ("cpp_files", lambda folders=(), sources_only=False: [] if sources_only else ["a.cpp"]),
+            ("verified_whole", lambda run_all: run_all()), ("already_verified", lambda: False),
+        ):
+            patch = mock.patch.object(dev, name, value)
+            patch.start()
+            self.addCleanup(patch.stop)
+
+    def taken(self) -> bool:
+        try:
+            with dev.BuildMark("another"):
+                return False
+        except dev.StepFailed:
+            return True
+
+    def start(self, command, environment=None, capture=False) -> str:
+        """A program that a command starts, and whether the mark was taken at that moment."""
+        self.started.append((command[0], self.taken()))
+        return ""
+
+    def run_command(self, command: str) -> tuple[int, str]:
+        self.started.clear()
+        shown = io.StringIO()
+        with contextlib.redirect_stdout(shown):
+            code = dev.main(["--full", command, *(["small"] if command == "one" else [])])
+        return code, shown.getvalue()
+
+    def test_every_command_that_compiles_has_the_mark_from_the_first_program_to_the_last(self) -> None:
+        """[0010-CA-02] And gives it back. The others never take it."""
+        self.assertIn("verify", self.COMMANDS)
+        for command in self.COMMANDS:
+            with self.subTest(command=command):
+                self.run_command(command)
+                compiles = any(program in ("cmake", "ctest") for program, _ in self.started)
+                self.assertEqual(compiles, command not in dev.WITHOUT_THE_BUILD_FOLDER)
+                self.assertEqual({taken for _, taken in self.started} - {compiles}, set())
+                self.assertFalse(self.taken())
+        self.assertEqual(self.mark.read_bytes(), b"")
+
+    def test_a_second_command_that_compiles_stops_with_the_name_of_the_first(self) -> None:
+        """[0010-CA-02] Before it starts anything. The commands that do not compile go on."""
+        with dev.BuildMark("verify"):
+            for command in self.COMMANDS:
+                with self.subTest(command=command):
+                    code, shown = self.run_command(command)
+                    if command in dev.WITHOUT_THE_BUILD_FOLDER:
+                        self.assertEqual(code, 0, shown)
+                        continue
+                    self.assertEqual((code, self.started), (1, []))
+                    self.assertRegex(shown, rf"^\nFAILED: {command}\nThe build folder is in use: dev\.py verify, process "
+                                            rf"{dev.os.getpid()}, since \d\d:\d\d:\d\d\. .+ run this one again")
+            self.mark.write_bytes(b"")  # the first command took the mark and did not write its name yet
+            self.assertIn("The build folder is in use: another command.", self.run_command("build")[1])
+
+    def test_the_mark_of_a_process_that_crashed_stops_nobody(self) -> None:
+        """[0010-CA-02] While the process runs, the mark is its own; after it is killed, only its name stays there."""
+        code = "import sys, test_dev; test_dev.stay_in_the_build_folder(sys.argv[1])"
+        other = subprocess.Popen([sys.executable, "-B", "-c", code, str(self.root)], cwd=Path(__file__).parent,
+                                 stdout=subprocess.PIPE, text=True)
+        for end in (other.stdout.close, other.wait, other.kill):  # in the opposite order
+            self.addCleanup(end)
+        process = int(other.stdout.readline())
+        code, shown = self.run_command("build")
+        self.assertEqual((code, self.started), (1, []))
+        self.assertIn(f"The build folder is in use: dev.py verify, process {process}, since ", shown)
+        dev.os.kill(process, 9)  # SIGKILL, a name that Windows does not have
+        other.wait()
+        self.assertIn(f"process {process}", self.mark.read_text(encoding="utf-8"))
+        with dev.BuildMark("test"):
+            self.assertIn("The build folder is in use: dev.py test, process", self.run_command("build")[1])
+        code, shown = self.run_command("build")
+        self.assertEqual(code, 0, shown)
+
+
 class EnvironmentTests(unittest.TestCase):
     def environment(self, own: dict[str, str], loaded: dict[str, str], windows: bool = True,
                     compiler: str | None = None) -> dict[str, str]:

@@ -71,6 +71,8 @@ O `scripts/dev.py` encontra o Visual Studio sozinho, então os comandos funciona
 - **As mensagens do compilador em inglês:** é numa linha delas que o ninja descobre quais cabeçalhos cada arquivo inclui. Com acentos, os bytes dessa linha mudam com a página de código do console, e um objeto compilado em outro console ficava velho para sempre. Por isso, o `dev.py` pede o inglês (`VSLANG=1033`), seja qual for a língua do Visual Studio. Uma pasta de build configurada antes disso é configurada do zero uma vez, sozinha, sem recompilar tudo.
 - **A conferência:** depois de cada compilação, o `dev.py` pergunta ao ninja se um objeto que inclui cabeçalhos ficou sem eles. Se ficou, ele falha e diz qual ([Quando o `verify` cai sem erro no código](#quando-o-verify-cai-sem-erro-no-código)).
 
+**Um comando por vez na pasta de build** ([P-0075](../PROPOSALS.md)): dois builds ao mesmo tempo estragariam um ao outro. Por isso, um comando que compila põe uma marca em `build/in-use.txt` do começo ao fim, e um segundo para antes de tocar em nada e diz qual está lá, com o número do processo e a hora. Espere o primeiro terminar e rode de novo. O sistema tira a marca quando o processo termina, mesmo que ele caia, então ninguém precisa apagar o arquivo. O `format`, o `checks` e o `pytests` não compilam e rodam a qualquer momento.
+
 ### Um alvo ou um teste só
 
 O `one` compila só o que pediram e roda só os testes disso, no mesmo ambiente dos outros comandos ([P-0072](../PROPOSALS.md)):

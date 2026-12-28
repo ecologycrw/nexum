@@ -671,6 +671,53 @@ def verify_steps(builder: Builder) -> list[tuple[str, Callable[[], None]]]:
     ]
 
 
+class BuildMark:
+    """The mark of the command that is using the build folder. A second one stops with the name of the first, instead of
+    compiling beside it, which would spoil both (P-0075). The system keeps the mark for this process and takes it back
+    when the process ends, also by a crash, so what a process that is gone left in the file stops nobody."""
+
+    def __init__(self, command: str) -> None:
+        self.command = command
+
+    def __enter__(self) -> None:
+        path = ROOT / "build" / "in-use.txt"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.file = path.open("a+b")
+        if not self.take():
+            self.file.seek(0)
+            user = self.file.read().decode(errors="replace") or "another command"
+            self.file.close()
+            raise StepFailed(f"The build folder is in use: {user}. Two commands there at the same time would spoil each "
+                             "other, so this one stopped before it touched anything. Wait for the other to end, and run "
+                             "this one again (docs/setup/DEV.md).")
+        self.file.truncate(0)
+        self.file.write(f"dev.py {self.command}, process {os.getpid()}, since {time.strftime('%H:%M:%S')}".encode())
+        self.file.flush()
+
+    def __exit__(self, *failure: object) -> None:
+        self.file.truncate(0)
+        self.file.close()
+
+    def take(self) -> bool:
+        """Whether nobody else has the mark. Each system has only its own module for this."""
+        try:
+            if IS_WINDOWS:
+                import msvcrt
+                # Nobody else can read a byte that is taken, so this one is far after the text.
+                self.file.seek(1 << 20)
+                msvcrt.locking(self.file.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+                fcntl.flock(self.file, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except (BlockingIOError, PermissionError):
+            return False
+        return True
+
+
+# The commands that do not use the build folder. Every other one, also one that is new, takes its mark.
+WITHOUT_THE_BUILD_FOLDER = ("format", "checks", "pytests", "vcpkg-baseline")
+
+
 def main(arguments: Sequence[str]) -> int:
     parser = argparse.ArgumentParser(description="Builds and verifies the Nexum.")
     parser.add_argument("command", choices=[
@@ -701,6 +748,17 @@ def main(arguments: Sequence[str]) -> int:
         OUTPUT.summary = True
         OUTPUT.log = LOG_PATH
 
+    if options.command in WITHOUT_THE_BUILD_FOLDER:
+        return run_command(options, builder)
+    try:
+        with BuildMark(options.command):
+            return run_command(options, builder)
+    except StepFailed as refused:
+        print(f"\nFAILED: {options.command}\n{refused}")
+        return 1
+
+
+def run_command(options: argparse.Namespace, builder: Builder) -> int:
     simple: dict[str, Callable[[], None]] = {
         "configure": builder.configure, "build": builder.build, "test": builder.test, "sanitize": builder.sanitize,
         "release": builder.release, "tidy": builder.tidy, "pytests": pytests,
