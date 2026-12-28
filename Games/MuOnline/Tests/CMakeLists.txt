@@ -98,6 +98,9 @@ if(NEXUM_AUTHORING)
         ViewerCameraTest.cpp ViewerCaptureTest.cpp ViewerCharacterTest.cpp ViewerCharactersFileTest.cpp
         ViewerFigureInspectorsTest.cpp ViewerFigurePanelsTest.cpp ViewerFigureStatesTest.cpp
         ViewerInspectorsTest.cpp ViewerMonsterTest.cpp ViewerPanelsTest.cpp ViewerToolsTest.cpp)
+    # The tests of the viewer and of the map tool that draw without a window open one device for each file, and not
+    # one for each case (P-0077).
+    target_sources(muonline_tests PRIVATE GpuOfTestsTest.cpp)
     nexum_add_program(muonline_viewer_test_cache
         SOURCES ViewerCacheWriterTest.cpp
         DEPS MuOnline Nexum::Assets Nexum::Platform)

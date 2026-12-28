@@ -55,7 +55,6 @@
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 #include "Nexum/Platform/Application.hpp"
 #include "Nexum/Platform/Input.hpp"
-#include "Nexum/Platform/VideoSystem.hpp"
 #include "Nexum/Platform/Window.hpp"
 #include "Nexum/Render/GpuDevice.hpp"
 #include "Nexum/Render/MeshStore.hpp"
@@ -66,6 +65,7 @@
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "Nexum/Time/Seconds.hpp"
 
+#include "GpuOfTests.hpp"
 #include "MapTestCache.hpp"
 #include "ViewerSetup.hpp"
 #include "ViewerShell.hpp"
@@ -174,9 +174,9 @@ struct SessionOfTool {
 struct MapShell {
     map_test_cache::OpenCache cache;
     nexum::platform::PixelSize targetSize;
-    nexum::platform::VideoSystem video = Require(nexum::platform::VideoSystem::Start());
-    nexum::render::GpuDevice device =
-        Require(nexum::render::GpuDevice::Create(video, nexum::render::GpuDeviceOptions{}));
+    // The device may be the one of the last case of the same file.
+    std::shared_ptr<gpu_of_tests::Gpu> gpu = gpu_of_tests::OpenGpu();
+    nexum::render::GpuDevice& device = gpu->device;
     nexum::render::MeshStore meshes = Require(nexum::render::MeshStore::Create(device, 1));
     nexum::render::TextureStore textures;
     nexum::render::OffscreenTarget target = Require(nexum::render::OffscreenTarget::Create(

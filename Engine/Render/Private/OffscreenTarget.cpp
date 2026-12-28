@@ -2,8 +2,8 @@
 
 #include <array>
 #include <cstddef>
+#include <cstring>
 #include <optional>
-#include <span>
 #include <string>
 #include <utility>
 #include <vector>
@@ -23,6 +23,7 @@ namespace {
 
 constexpr SDL_GPUTextureFormat kColorFormat = SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
 constexpr std::uint32_t kBytesPerPixel = 4;
+static_assert(sizeof(core::Rgba8) == kBytesPerPixel);
 
 [[nodiscard]] std::uint32_t ByteCount(TargetSize size) noexcept {
     return size.width * size.height * kBytesPerPixel;
@@ -68,12 +69,10 @@ constexpr std::uint32_t kBytesPerPixel = 4;
     return buffer;
 }
 
-[[nodiscard]] std::vector<core::Rgba8> ToPixels(std::span<const std::uint8_t> bytes) {
-    std::vector<core::Rgba8> pixels;
-    pixels.reserve(bytes.size() / kBytesPerPixel);
-    for (std::size_t index = 0; index + kBytesPerPixel <= bytes.size(); index += kBytesPerPixel) {
-        pixels.push_back(core::Rgba8{bytes[index], bytes[index + 1], bytes[index + 2], bytes[index + 3]});
-    }
+// The bytes of a pixel of kColorFormat are the ones of Rgba8, so they are copied at once, as the uploads do.
+[[nodiscard]] std::vector<core::Rgba8> ToPixels(const void* bytes, TargetSize size) {
+    std::vector<core::Rgba8> pixels(static_cast<std::size_t>(size.width) * size.height);
+    std::memcpy(pixels.data(), bytes, ByteCount(size));
     return pixels;
 }
 
@@ -325,8 +324,7 @@ core::Result<core::Image> OffscreenTarget::ReadImage() {
     if (mapped == nullptr) {
         return tl::unexpected(SdlFailure("could not read the download buffer"));
     }
-    std::vector<core::Rgba8> pixels =
-        ToPixels({static_cast<const std::uint8_t*>(mapped), ByteCount(m_state->size)});
+    std::vector<core::Rgba8> pixels = ToPixels(mapped, m_state->size);
     SDL_UnmapGPUTransferBuffer(m_state->device, m_state->download.get());
     return core::Image::FromPixels(m_state->size.width, m_state->size.height, std::move(pixels));
 }

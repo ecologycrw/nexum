@@ -40,6 +40,8 @@
 #include "Nexum/Render/TextureStore.hpp"
 #include "Nexum/Time/MonotonicClock.hpp"
 #include "Nexum/Time/Seconds.hpp"
+
+#include "GpuOfTests.hpp"
 #include "ViewerTestCache.hpp"
 
 namespace viewer_setup {
@@ -169,8 +171,10 @@ template <typename Sink>
 struct Setup {
     Sink sink;
     nexum::debug::Logger log{sink};
-    nexum::platform::VideoSystem video;
-    nexum::render::GpuDevice device;
+    // The video and the device, which may be the ones of the last case of the same file.
+    std::shared_ptr<gpu_of_tests::Gpu> gpu;
+    nexum::platform::VideoSystem& video;
+    nexum::render::GpuDevice& device;
     nexum::render::MeshStore meshes;
     nexum::render::TextureStore textures;
     nexum::assets::Vfs vfs;
@@ -178,9 +182,9 @@ struct Setup {
     std::unique_ptr<nexum::assets::ModelLoader> loader;
     std::unique_ptr<mu::viewer::ModelViewer> viewer;
 
-    Setup(nexum::platform::VideoSystem startedVideo, nexum::render::GpuDevice createdDevice,
-          nexum::render::MeshStore meshStore, nexum::render::TextureStore textureStore)
-        : video(std::move(startedVideo)), device(std::move(createdDevice)), meshes(std::move(meshStore)),
+    Setup(std::shared_ptr<gpu_of_tests::Gpu> openGpu, nexum::render::MeshStore meshStore,
+          nexum::render::TextureStore textureStore)
+        : gpu(std::move(openGpu)), video(gpu->video), device(gpu->device), meshes(std::move(meshStore)),
           textures(std::move(textureStore)) {}
 };
 
@@ -188,16 +192,12 @@ struct Setup {
 // the figures (FigureOpeningTest.cpp), which use the loader without a viewer.
 template <typename Sink>
 [[nodiscard]] std::unique_ptr<Setup<Sink>> MakeLoaderSetup(std::unique_ptr<nexum::assets::VfsSource> source) {
-    auto video = nexum::platform::VideoSystem::Start();
-    REQUIRE_MESSAGE(video.has_value(), (video ? "" : video.error().message));
-    auto device = nexum::render::GpuDevice::Create(*video, nexum::render::GpuDeviceOptions{});
-    REQUIRE_MESSAGE(device.has_value(), (device ? "" : device.error().message));
-    auto meshes = nexum::render::MeshStore::Create(*device, 8);
+    auto gpu = gpu_of_tests::OpenGpu();
+    auto meshes = nexum::render::MeshStore::Create(gpu->device, 8);
     REQUIRE(meshes.has_value());
-    auto textures = nexum::render::TextureStore::Create(*device, 8);
+    auto textures = nexum::render::TextureStore::Create(gpu->device, 8);
     REQUIRE(textures.has_value());
-    auto setup = std::make_unique<Setup<Sink>>(std::move(*video), std::move(*device), std::move(*meshes),
-                                               std::move(*textures));
+    auto setup = std::make_unique<Setup<Sink>>(std::move(gpu), std::move(*meshes), std::move(*textures));
     const auto mounted = setup->vfs.Mount(std::move(source), 0);
     REQUIRE_MESSAGE(mounted.has_value(), (mounted ? "" : mounted.error().message));
     auto workers = nexum::jobs::JobSystem::Start(nexum::jobs::JobSystemOptions{});

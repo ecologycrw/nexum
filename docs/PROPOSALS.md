@@ -106,6 +106,20 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (deixa a CI vermelha sem motivo, e um job que para aí não roda as checagens que vêm depois)
 - Status: aberta
 
+### P-0087: o antivírus do Windows apaga programas de teste recém-compilados
+- Origem: fatia 10, T08, em 2026-12-28, num `verify` que falhou sem erro no código
+- Tipo: decisão (a proteção do computador é do dono; a IA não a muda)
+- Evidência: os 84 testes que abrem o `MuClient` com os sanitizers, ou que dependem de um deles, falharam, quase todos com "unknown error". O histórico do Defender, só lido, diz o motivo: às 10:22, no meio do `verify`, ele pôs o `MuClient.exe` do `build/windows-asan` em quarentena, com o nome `Program:Win32/Wacapew.A!ml`. O final `!ml` é o de um palpite automático, comum num programa novo e sem assinatura, e não o de um vírus conhecido. O programa tinha sido compilado minutos antes, só com o código do repositório.
+  - **Não é a primeira vez.** O mesmo histórico tem 3 programas da mesma pasta, em 2026-12-20: o `muonline_packet_tests.exe`, às 19:38, e o `muonline_recording_seeds.exe` e o `MuClient.exe`, às 22:38. São os que "sumiram" ou "não abriram" na T09 e na T11 da [fatia 7](../specs/0007-fim-do-m1/tasks.md#notas-para-a-próxima-sessão), sem a causa achada na época.
+  - **O custo:** cada vez, um `verify` inteiro. O caminho do guia, compilar só o programa e rodar de novo, resolveu nas outras vezes.
+  - **As saídas:**
+    1. deixar como está, com o guia dizendo como reconhecer o caso, o que esta tarefa já fez;
+    2. o dono abrir uma exceção no Windows só para a pasta `build` do projeto. O que ela deixa exposto: nada do que for gravado ali seria verificado, nem um programa ruim que chegasse por uma biblioteca de fora ou por outro caminho;
+    3. o dono avisar a Microsoft do engano, no site dela. Isso manda o programa para fora, e o aviso pode ter de ser repetido, porque cada compilação gera um programa novo.
+  - **A recomendação:** a saída 1, porque foram 2 dias com quarentena em toda a vida do projeto, e a exceção custa uma proteção de verdade. Rever se ele passar a cair toda semana.
+- Prioridade sugerida: baixa
+- Status: aberta
+
 ## Processadas
 
 ### P-0066: juntar as cópias escritas com outras palavras, que a checagem não vê
@@ -274,6 +288,12 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (o programa usa pouco mais da metade dos 600 s; a causa, e o tempo que ela custa a cada `verify`, continuam)
 - Status: aceita na retrospectiva da fatia 9 (2026-12-27), com o dono escolhendo "Aceito (Recomendado)", para a fatia 10: a saída 1, medir a causa.
 - Destino: uma tarefa da fatia 10, antes dos testes novos do desenho em 3D: medir por que o programa é quase quatro vezes mais lento no computador do dono e corrigir a causa. Se não houver o que corrigir, a escolha entre a saída 2 (dividir o programa) e deixar como está volta ao dono, com os números. No último `verify` da fatia 9 com o tempo anotado, ele levou 414 s dos 600 s.
+- Feita na T08 da fatia 10 (2026-12-28). **A causa:** o programa abria 285 dispositivos de vídeo, um ou mais por caso que desenha. Aqui, quem abre é o driver da placa de verdade, e os detectores de memória anotam cada pedaço de memória que ele pede e devolve, com a lista de quem chamou: isso é três quartos do tempo da abertura, que leva cerca de 103 ms sem eles e 490 ms com eles. A CI do Windows não tem placa, e a dela é imitada por software.
+  - **O que mudou:** os casos do mapa e do visualizador que desenham sem janela dividem um dispositivo por arquivo de teste, o que tira 165 aberturas; e a imagem lida da placa é copiada de uma vez, e não ponto por ponto. Nos mesmos 36 casos, com os sanitizers: 49,0 s antes, 39,5 s só com a cópia e 14,8 s com as duas.
+  - **O programa inteiro, sozinho neste computador:** com os sanitizers, 373,8 s antes e 240,2 s depois; sem eles, 129,8 e 87,4 s. Os dois rodaram um atrás do outro. Um par anterior deu 350,7 e 226,8 s.
+  - **A independência dos casos:** com 10 erros postos de propósito no desenho, as listas dos casos que falham são iguais com um dispositivo por caso e com um por arquivo. Os 168 casos passaram também em 4 ordens sorteadas com um dispositivo só para todos.
+  - **O que não era:** o antivírus (as chamadas de arquivo, onde ele seguraria o programa, somam no máximo 3,4% do tempo), os núcleos (14,1 s com 12, 14,3 com 4 e 15,2 com 2, porque o programa usa quase sempre um só), as bibliotecas do driver lidas de novo (467 contra 491 ms por abertura) e a camada de outro programa que o Vulkan carrega sozinho (487 e 504 ms com ela, 448 e 544 ms sem ela).
+  - **O que sobra:** cerca de metade do tempo é dos 4 arquivos que abrem a janela de verdade do `MuClient`, com 72 aberturas. Elas ficam, porque são o que esses testes provam. Se um dia faltar tempo, encurtar a lista de quem chamou de 30 para 10 níveis leva os casos de janela de 30,2 para 21,3 s, mas o aviso de um erro de memória diria menos sobre a origem dele. Por isso não foi feito. O limite de 600 s continua.
 
 ### P-0076: um build num console em UTF-8 deixa objetos que nunca mais são refeitos
 - Origem: fatia 9, T13, em 2026-12-25, ao procurar por que um teste que ninguém mexeu caiu

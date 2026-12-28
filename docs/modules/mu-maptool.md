@@ -143,7 +143,7 @@ if (tools.OnEvent(event) == mu::maptool::MapToolAnswer::Close) {
 }
 ```
 
-Os testes de cada painel montam as mesmas peças à mão, no `MapShell.hpp`, para mexer em cada uma. A vista e o `SessionMap` são de quem cria os painéis, porque mais de um os usa, e um zoom ou um centro (`SetPixelsPerCell` e `CenterOn`) só vale depois que o painel desenhou o mapa.
+Os testes de cada painel montam as mesmas peças à mão, no `MapShell.hpp`, para mexer em cada uma. Só o dispositivo de vídeo é dividido entre os casos de um arquivo ([CONVENTIONS](../CONVENTIONS.md#testes)). A vista e o `SessionMap` são de quem cria os painéis, porque mais de um os usa, e um zoom ou um centro (`SetPixelsPerCell` e `CenterOn`) só vale depois que o painel desenhou o mapa.
 
 O sistema de workers para antes de o VFS ser destruído, porque um worker ainda pode estar lendo dele. A lista e o `MapOpening` podem sair antes, com uma leitura pendente.
 
