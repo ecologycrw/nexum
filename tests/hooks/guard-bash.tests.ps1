@@ -92,7 +92,18 @@ $blocked = @(
     'iex ''echo x > AGENTS.md''',
     'eval "echo x > AGENTS.md"',
     'perl -e "open(F, ''>AGENTS.md'')"',
-    'Start-Process pwsh -ArgumentList "-c echo x > AGENTS.md"'
+    'Start-Process pwsh -ArgumentList "-c echo x > AGENTS.md"',
+    # Beside the grep -c that passes: a shell in the same line or inside its quotes, the other forms of giving a text to a
+    # shell, and the program of another language that calls one.
+    'grep -c x docs/STATUS.md; bash -c "echo x > AGENTS.md"',
+    'grep -c "$(bash -c ''echo x > AGENTS.md'')" docs/STATUS.md',
+    'grep -c x docs/STATUS.md > AGENTS.md',
+    'rg --pre "bash -c ''echo x > AGENTS.md''" x docs',
+    'git grep -O"bash -c ''echo x > AGENTS.md''" x',
+    'bash -lc "echo x > AGENTS.md"',
+    'bash <<< "echo x > AGENTS.md"',
+    'echo "echo x > AGENTS.md" | bash',
+    "py - <<'EOF'`nimport subprocess`nsubprocess.run(['bash', '-c', 'echo x > AGENTS.md'])`nEOF"
 )
 
 $allowed = @(
@@ -127,7 +138,15 @@ $allowed = @(
     "py scripts/dev.py verify > $(([IO.Path]::GetTempPath()).TrimEnd('\'))\claude\verify.txt",
     "awk '`$2 >= 3' docs/ROADMAP.md",
     'Select-String -Path AGENTS.md -Pattern "a > b"',
-    'git commit -m "docs: say that a >= b in AGENTS.md"'
+    'git commit -m "docs: say that a >= b in AGENTS.md"',
+    # The -c and the -e of a program that only reads are not those of a shell (P-0080).
+    'grep -c "a > b" scripts/dev.py',
+    'grep -E "<Name>|<Type>" cmake/NexumModule.cmake',
+    'LC_ALL=C grep -e "a > b" AGENTS.md',
+    'git grep -c "a > b" -- scripts/checks',
+    'git diff main -- AGENTS.md | grep -c "^[<>]"',
+    'wc -c AGENTS.md; echo "a > b"',
+    'powershell -NoProfile -File tools/check.ps1 -Filter "a > b" AGENTS.md'
 )
 
 $failures = 0
@@ -215,7 +234,47 @@ $directRuns = @(
     @('Bash', 'NEXUM_OPENMU_ADDRESS=127.0.0.1:44406 ctest --preset windows-dev -L openmu', 'py scripts/dev.py one --label openmu'),
     @('Bash', "for round in 1 2 3; do ./$tests/muonline_tests.exe; done", 'py scripts/dev.py one muonline_tests'),
     @('Bash', 'time timeout 600 ctest --preset linux-dev', 'py scripts/dev.py test'),
-    @('Bash', "cmake \`n  --build --preset windows-dev", 'py scripts/dev.py build')
+    @('Bash', "cmake \`n  --build --preset windows-dev", 'py scripts/dev.py build'),
+    # CA-03 of specs/0010-chao-em-3d/spec.md (P-0080): inside the text that another shell runs.
+    @('Any', 'bash -c "ctest --preset windows-dev"', 'py scripts/dev.py test'),
+    @('Any', "bash -o pipefail -lc 'git status && ctest --preset windows-dev -R muonline_tests'", 'py scripts/dev.py one muonline_tests'),
+    @('Any', "& `"C:/Program Files/Git/bin/bash.exe`" -c 'ctest'", 'py scripts/dev.py test'),
+    @('Any', 'powershell -NoProfile -Command "ctest --preset windows-dev"', 'py scripts/dev.py test'),
+    @('Any', 'powershell -ExecutionPolicy Bypass "ctest --preset windows-dev"', 'py scripts/dev.py test'),
+    @('Any', 'pwsh -NoProfile -c cmake --build build/windows-dev', 'py scripts/dev.py build'),
+    @('Any', 'cmd //c "cmake --build --preset windows-dev"', 'py scripts/dev.py build'),
+    @('Any', "docker exec -e A=b box bash -lc `". /work/env.sh && xvfb-run --auto-servernum --server-args='-screen 0 1280x1024x24' ctest --preset linux-asan`"", 'py scripts/dev.py sanitize'),
+    @('Any', "wsl -d Ubuntu -- bash -c 'cmake --build --preset linux-dev'", 'py scripts/dev.py build'),
+    @('Any', 'docker exec box ctest --preset linux-asan', 'py scripts/dev.py sanitize'),
+    @('Any', 'wsl -d Ubuntu -- cmake --build --preset linux-dev --target nexum_core_tests', 'py scripts/dev.py one nexum_core_tests'),
+    @('Any', 'docker exec -e A=b box /work/build/linux-dev/Engine/Core/Tests/nexum_core_tests', 'py scripts/dev.py one nexum_core_tests'),
+    @('Any', 'echo muonline_tests | xargs -n 1 ctest --preset windows-dev -R', 'py scripts/dev.py test'),
+    @('Any', "bash -c `"bash -c 'ctest'`"", 'py scripts/dev.py test'),
+    @('Any', 'bash -c -e "ctest --preset windows-dev"', 'py scripts/dev.py test'),
+    @('Any', 'xvfb-run --auto-servernum ctest --preset linux-dev', 'py scripts/dev.py test'),
+    @('Any', "stdbuf -oL ./$tests/muonline_tests.exe", 'py scripts/dev.py one muonline_tests'),
+    @('Any', "echo `"the tests: ${dollar}(ctest --preset windows-dev)`"", 'py scripts/dev.py test'),
+    @('Any', "echo `"${dollar}(echo `"${dollar}(ctest --preset windows-dev)`")`"", 'py scripts/dev.py test'),
+    @('Any', 'echo "ctest --preset windows-dev" | bash', 'py scripts/dev.py test'),
+    @('PowerShell', "cmd /c `"call ```"${dollar}vcvars```" >nul && cmake --build --preset windows-release`"", 'py scripts/dev.py release'),
+    @('PowerShell', 'Invoke-Expression "ctest --preset windows-dev"', 'py scripts/dev.py test'),
+    @('PowerShell', 'Invoke-Expression -Command "ctest --preset windows-dev"', 'py scripts/dev.py test'),
+    @('PowerShell', "'ctest --preset windows-dev' | iex", 'py scripts/dev.py test'),
+    @('PowerShell', "bash -c '`"$tests/muonline_tests.exe`" --count'", 'py scripts/dev.py one muonline_tests'),
+    @('PowerShell', "@'`ncd build/windows-dev`nctest`n'@ | wsl bash", 'py scripts/dev.py test'),
+    @('PowerShell', "@`"`nthe tests: ${dollar}(ctest)`n`"@", 'py scripts/dev.py test'),
+    @('PowerShell', 'Start-Process ctest -ArgumentList "--preset","windows-dev"', 'py scripts/dev.py test'),
+    @('PowerShell', "Start-Process -NoNewWindow -FilePath `"$tests/muonline_tests.exe`"", 'py scripts/dev.py one muonline_tests'),
+    @('Bash', 'eval "ctest --preset windows-dev"', 'py scripts/dev.py test'),
+    @('Bash', 'echo "the tests: `ctest --preset windows-dev`"', 'py scripts/dev.py test'),
+    @('Bash', 'shown=`ctest --preset windows-dev`', 'py scripts/dev.py test'),
+    @('Bash', 'bash -c "powershell -Command \"ctest --preset windows-dev\""', 'py scripts/dev.py test'),
+    @('Bash', "bash <<'EOF'`ncd build/windows-dev`nctest`nEOF", 'py scripts/dev.py test'),
+    @('Bash', "cat <<'EOF' | bash`nctest`nEOF", 'py scripts/dev.py test'),
+    @('Bash', "bash <<< 'ctest'", 'py scripts/dev.py test'),
+    @('Bash', "cat <<EOF`n${dollar}(ctest)`nEOF", 'py scripts/dev.py test'),
+    # The build of the profiler passes, and the tests of the usual build beside it do not.
+    @('Any', 'cmake --build build/windows-profiler; ctest --preset windows-dev', 'py scripts/dev.py test')
 )
 
 $notDirectRuns = @(
@@ -260,7 +319,52 @@ $notDirectRuns = @(
     @('PowerShell', 'git commit -m "say `"ctest`"; ctest is refused"'),
     @('PowerShell', "${dollar}program = `"$tests\muonline_tests.exe`""),
     @('PowerShell', "'$tests/muonline_tests.exe' | Test-Path"),
-    @('PowerShell', 'Select-String -Path docs\*.md -Pattern "ctest"')
+    @('PowerShell', 'Select-String -Path docs\*.md -Pattern "ctest"'),
+    # The profiler of docs/setup/DEV.md since the slice 10, whole, and on Linux.
+    @('PowerShell', ((@(
+                    '$vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -property installationPath',
+                    '& "$vs\Common7\Tools\Launch-VsDevShell.ps1" -Arch amd64 -HostArch amd64 -SkipAutomaticLocation',
+                    '$env:VSLANG = "1033"',
+                    'cmake --fresh --preset windows-dev -B build/windows-profiler -DNEXUM_PROFILER=ON "-DCMAKE_CXX_COMPILER_LAUNCHER=cmake;-E;env;VSLANG=1033"',
+                    'cmake --build build/windows-profiler') -join "`n"))),
+    @('Any', 'cmake --preset linux-dev -B build/profiler -DNEXUM_PROFILER=ON && cmake --build build/profiler'),
+    @('PowerShell', "cmd /c `"call ```"${dollar}vcvars```" >nul && cmake --build build/windows-profiler`""),
+    # A text that another shell runs, with the names only inside its own quotes, its searches and its messages.
+    @('Any', 'docker exec box bash -lc "cd /work && python3 scripts/dev.py sanitize"'),
+    @('Any', "bash -c 'git commit -m `"docs: say it; ctest is refused`"'"),
+    @('Any', 'bash -c "git log --oneline | grep ctest"'),
+    @('Any', "powershell -NoProfile -Command `"Get-Process | Where-Object { `$_.Name -match 'ninja|cl|ctest' }`""),
+    @('Any', 'bash tools/run.sh ctest'),
+    @('Any', 'echo "ctest" | bash tools/run.sh'),
+    @('Any', 'echo "ctest" || bash'),
+    @('Any', "git log --oneline | grep `"ctest`"`nbash"),
+    @('Bash', 'grep -rn a\|ctest docs'),
+    @('PowerShell', "iex `"'ctest' | Out-Null`""),
+    @('Any', 'docker exec box cmake --build --preset linux-fuzz'),
+    @('Any', 'docker exec box ls -l /work/build/linux-dev/Engine/Core/Tests/nexum_core_tests'),
+    @('Any', 'wsl -d Ubuntu -- which ctest'),
+    @('Any', 'git ls-files docs | xargs grep -l ctest'),
+    @('Any', 'find build -name ctest'),
+    @('Any', 'docker compose -f tests/integration/openmu/compose.yaml exec openmu ls'),
+    # A text that names a shell with one of them inside, which no shell runs.
+    @('Any', "git commit -m `"feat(0010): see the ctest of bash -c 'ctest'; ctest`""),
+    @('Any', "grep -rn `"bash -c 'ctest'`" docs"),
+    @('Any', 'echo "bash -c; ctest" | tee notes.txt'),
+    @('Any', "echo `"${dollar}(git log --oneline --grep ctest)`""),
+    @('Any', "echo 'the text ${dollar}(ctest) runs nothing'"),
+    @('Bash', "cat <<'EOF'`n${dollar}(ctest)`nEOF"),
+    @('Bash', "echo `"\${dollar}(ctest) and \``ctest\```""),
+    @('PowerShell', "echo `"```${dollar}(ctest)`"")
+)
+
+# The folder of the profiler has no command in the script, so the refusal says the one of the guide, and the tests of the
+# usual build apart (P-0080).
+$profilerRuns = @(
+    @('ctest --test-dir build/windows-profiler --output-on-failure -L debug', 'build/windows-profiler', 'one --label debug'),
+    @('ctest --test-dir build/profiler', 'build/profiler', 'test'),
+    @('./build/windows-profiler/Engine/Debug/Tests/nexum_debug_tests.exe', 'build/windows-profiler', 'one nexum_debug_tests'),
+    @('cd build/windows-profiler && cmake --build .', 'build/windows-profiler', 'test'),
+    @('bash -c "cd build/windows-profiler && ctest"', 'build/windows-profiler', 'test')
 )
 
 function Get-ToolsOf([string] $Name) {
@@ -275,6 +379,18 @@ foreach ($case in $directRuns) {
         $reason = Get-DirectRunViolation -Command $case[1] -Tool $tool
         if (-not $reason -or -not $reason.Contains("Run: $($case[2]) (")) {
             Write-Output "FAIL ($tool, should be refused with '$($case[2])'): $($case[1]) -> $reason"
+            $failures++
+        }
+    }
+}
+foreach ($case in $profilerRuns) {
+    foreach ($tool in @('Bash', 'PowerShell')) {
+        $directCount++
+        $reason = Get-DirectRunViolation -Command $case[0] -Tool $tool
+        $right = "cmake --build $($case[1])"
+        $saysBoth = $reason -and $reason.Contains("Run: $right (") -and $reason.EndsWith("py scripts/dev.py $($case[2]).")
+        if (-not $saysBoth -or (Get-DirectRunViolation -Command $right -Tool $tool)) {
+            Write-Output "FAIL ($tool, should be refused with '$right', which passes): $($case[0]) -> $reason"
             $failures++
         }
     }
@@ -303,6 +419,30 @@ foreach ($case in @(@('Bash', 2), @('PowerShell', 0))) {
         Write-Output "FAIL (the real script, $($case[0])): exit $LASTEXITCODE, $shown"
         $failures++
     }
+}
+
+# The lock rule reads the command as its tool does: in PowerShell, the \ before a quote ends the text.
+# What the guard cannot read is refused: too many commands inside one another, and a guard without command-text.ps1.
+$deep = 'git status'
+foreach ($level in 1..10) { $deep = "echo `"${dollar}($deep)`"" }
+$alone = Join-Path ([IO.Path]::GetTempPath()) ([IO.Path]::GetRandomFileName())
+New-Item -ItemType Directory -Path $alone | Out-Null
+try {
+    Copy-Item -LiteralPath $hook -Destination $alone
+    foreach ($case in @(@($hook, 'PowerShell', 'Get-ChildItem "C:\Nexum\"; bash -lc "echo x > AGENTS.md"', 'Protected files'),
+            @($hook, 'Bash', $deep, 'could not be understood'),
+            @((Join-Path $alone 'guard-bash.ps1'), 'Bash', 'git status', 'command-text.ps1 could not be loaded'))) {
+        $directCount++
+        $payload = @{ tool_name = $case[1]; tool_input = @{ command = $case[2] } } | ConvertTo-Json -Compress
+        $shown = $payload | powershell -NoProfile -ExecutionPolicy Bypass -File $case[0] 2>&1 | Out-String
+        if ($LASTEXITCODE -ne 2 -or -not ($shown -replace '\s+', ' ').Contains($case[3])) {
+            Write-Output "FAIL (the real script, should say '$($case[3])'): exit $LASTEXITCODE, $shown"
+            $failures++
+        }
+    }
+}
+finally {
+    Remove-Item -LiteralPath $alone -Recurse -Force
 }
 
 $total = $blocked.Count + $allowed.Count + 1 + $blockedOnMain.Count + $allowedOnMain.Count + $directCount

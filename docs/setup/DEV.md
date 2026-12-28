@@ -97,7 +97,7 @@ py scripts/dev.py one --label visual-proof
 
 Quando todos os testes pedidos são pulados, como os do servidor sem o endereço dele, o comando falha e diz isso. Uma pasta de build que já existe não é configurada de novo, o que deixa o comando mais rápido. Se uma opção do `CMakePresets.json` mudar, rode antes o `py scripts/dev.py configure`.
 
-**Nunca chame direto** o `cmake --build`, o `ctest` ou um programa de teste da pasta `build/`. Fora do ambiente que o `scripts/dev.py` prepara, eles já apagaram a configuração de uma pasta de build e já abriram janelas de erro do Windows. Para a IA, o hook do terminal (`.claude/hooks/guard-bash.ps1`) recusa os três e diz o comando certo. O `MuClient`, o `muimport` e o `visualproof` não são testes e rodam direto. O [profiler](#profiler) e o [fuzzing no Linux](#fuzzing) não têm comando no `scripts/dev.py`, e os comandos deles, nas seções abaixo, passam. **O limite:** o hook olha só o começo de cada comando da linha, então não vê o que um roteiro gravado num arquivo chama.
+**Nunca chame direto** o `cmake --build`, o `ctest` ou um programa de teste da pasta `build/`. Fora do ambiente que o `scripts/dev.py` prepara, eles já apagaram a configuração de uma pasta de build e já abriram janelas de erro do Windows. Para a IA, o hook do terminal (`.claude/hooks/guard-bash.ps1`) recusa os três e diz o comando certo. O `MuClient`, o `muimport` e o `visualproof` não são testes e rodam direto. O [profiler](#profiler) e o [fuzzing no Linux](#fuzzing) não têm comando no `scripts/dev.py`, e os comandos deles, nas seções abaixo, passam. Um teste chamado na pasta do profiler é recusado com o comando dela. O hook olha o começo de cada comando da linha, também dentro do texto que outro terminal roda, como o de um `bash -c`, de um `powershell -Command` ou de um `docker exec`, e deixa passar quem só cita um nome, como uma mensagem de commit ou uma busca. **O limite:** ele não vê o que um roteiro gravado num arquivo chama, nem um comando guardado numa variável.
 
 ### Profiler
 
@@ -448,6 +448,8 @@ A central existe só no computador do dono ([ADR 0027](../adr/0027-central-de-co
 ```
 
 Sem esse arquivo, a skill `/consultar-central` só avisa que a central não está disponível, e o hook de acesso não restringe nada.
+
+A IA lê esse arquivo só com a ferramenta de leitura. Pelo terminal, o hook (`.claude/hooks/guard-central.ps1`) recusa o comando que o abre, porque o caminho lido levaria à central ([P-0074](../PROPOSALS.md)). Uma mensagem de commit ou uma busca que só cite o nome dele passa.
 
 Abra o Nexum e a central em **sessões separadas**.
 

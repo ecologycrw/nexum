@@ -100,10 +100,9 @@ class HookTests(unittest.TestCase):
                 self.assertTrue(any(f"{hook}.ps1" in command for command in self.commands()))
 
     def test_hooks_are_saved_with_a_byte_order_mark(self) -> None:
-        for path in [f".claude/hooks/{hook}.ps1" for hook in HOOKS] + [
-                str(script.relative_to(ROOT)) for script in sorted((ROOT / "tests" / "hooks").glob("*.ps1"))]:
-            with self.subTest(path=path):
-                self.assertTrue((ROOT / path).read_bytes().startswith(b"\xef\xbb\xbf"))
+        for script in [path for folder in (".claude/hooks", "tests/hooks") for path in sorted((ROOT / folder).glob("*.ps1"))]:
+            with self.subTest(path=str(script.relative_to(ROOT))):
+                self.assertTrue(script.read_bytes().startswith(b"\xef\xbb\xbf"))
 
     def test_the_central_guard_watches_every_tool_that_reaches_files(self) -> None:
         groups = settings()["hooks"]["PreToolUse"]
