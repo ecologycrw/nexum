@@ -3,6 +3,10 @@
 # An area is a folder of Public/Nexum/GridRpg and Private. Its line has the areas its files may include, as in
 # "Movement: Grid", or nothing after the colon, and the architecture check refuses the others. A new use is a decision
 # of the plan of the slice, never only a word more in this file.
+#
+# The same check refuses an area that the other game of the tests (tests/architecture/OtherGame) does not use. A new
+# area is born with its test there, with the numbers of that game, in a case where the ones of the game in Games/
+# would give another result (docs/CONVENTIONS.md). The check sees only the include, and not that case.
 
 Grid:
 Movement: Grid

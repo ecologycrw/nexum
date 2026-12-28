@@ -199,6 +199,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (antes da primeira área nova do Kit)
 - Status: aceita na retrospectiva da fatia 9 (2026-12-27), com o dono escolhendo "Aceitar as quatro (Recomendado)", para a fatia 10.
 - Destino: uma tarefa da fatia 10, antes da primeira área nova do Kit. As duas travas voltam ao dono na spec.
+- Feita na T09 da fatia 10 (2026-12-28). O "outro jogo" usa uma área quando um arquivo dele inclui um cabeçalho público dela. As áreas saem das pastas, que a checagem já compara com o `areas.txt`: assim, uma área sem linha na lista também é vista. O "outro jogo" não precisou mudar: na `Grid` e na `Movement`, os números do MU já dão outro resultado nos testes dele. A parte que a máquina não vê está em ["Padrões da casa"](CONVENTIONS.md#padrões-da-casa), que o revisor lê, e no começo do `Kit/GridRpg/areas.txt`, em que mexe quem cria uma área. O limite: ela não vê uma peça nova numa área já usada, nem a Engine.
 
 ### P-0083: o passo a passo do dono com uma tabela do que foi rodado antes
 - Origem: escada de erros, na retrospectiva da fatia 9 (o erro voltou com a regra valendo)

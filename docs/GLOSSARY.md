@@ -83,6 +83,7 @@ Termos usados no projeto, em português simples.
 | **OpenMU** | O servidor open source em C#, com licença MIT. É o servidor do Nexum, sem modificações |
 | **Ordem de andar** | O pedido do jogador para o personagem ir até uma célula. No jogo, é um valor simples, sem nada de bytes, que só vira um pacote na hora de sair para o servidor. A gravação guarda cada trecho pedido, e o replay o repete |
 | **Osso** | Uma peça do esqueleto invisível de um modelo. A animação move os ossos, e cada ponto da malha segue o seu |
+| **"Outro jogo" dos testes** | Um jogo de mentira, em `tests/architecture/OtherGame`, com regras próprias, que usa só a Engine e o Kit. Ele prova que os dois servem a um jogo que não é o MU, e uma checagem automática exige que ele use cada área do Kit |
 | **Painel** | Uma ferramenta da casca, numa janela própria, com uma linha no menu "Ferramentas" que a abre e fecha, como os painéis Modelos, Animações e Controles do visualizador e os painéis Mapa e Camadas da ferramenta do mapa |
 | **Paleta de ossos** | A lista com o lugar de cada osso de um modelo no quadro, que a placa de vídeo usa para pôr cada ponto da malha no lugar (o skinning) |
 | **Paridade (P0 a P3)** | Os níveis de fidelidade ao original: P0 protocolo, P1 comportamento, P2 visual clássico, P3 visual aprimorado. Cada nível tem um teste |
