@@ -758,21 +758,25 @@ class SmallProject:
     """A program that shows the number of a header, and another that prepares its test. On Windows, each command runs in
     a hidden console of its own, so the page of the terminal that runs the tests does not change."""
 
+    # The programs are in a folder of their own, as every one of the Nexum. In the first folder, on Linux and macOS, the
+    # file of a program has the name of its target, and CMake lists only the names that nothing else in the build uses.
     FILES = {
         "CMakeLists.txt": """cmake_minimum_required(VERSION 3.28)
 project(Small LANGUAGES CXX)
 enable_testing()
-add_executable(small small.cpp)
+add_subdirectory(Programs)
+""",
+        "Programs/CMakeLists.txt": """add_executable(small small.cpp)
 add_executable(helper helper.cpp)
 add_test(NAME helper COMMAND helper)
 add_test(NAME small COMMAND small)
 set_tests_properties(helper PROPERTIES FIXTURES_SETUP ready)
 set_tests_properties(small PROPERTIES FIXTURES_REQUIRED ready LABELS number)
 """,
-        "small.cpp": '#include "Number.hpp"\n\n#include <cstdio>\n\n'
-                     'int main() { std::printf("[doctest] test cases: 1\\nthe number is %d\\n", kNumber); }\n',
+        "Programs/small.cpp": '#include "Number.hpp"\n\n#include <cstdio>\n\nint main() {\n'
+                              '    std::printf("[doctest] test cases: 1\\nthe number is %d\\n", kNumber);\n}\n',
         # Only a header of the compiler: Ninja knows none for this object, and that is right.
-        "helper.cpp": '#include <cstdio>\n\nint main() { std::puts("the helper ran"); }\n',
+        "Programs/helper.cpp": '#include <cstdio>\n\nint main() { std::puts("the helper ran"); }\n',
     }
 
     def __init__(self, root: Path, environment: dict[str, str]) -> None:
@@ -784,13 +788,13 @@ set_tests_properties(small PROPERTIES FIXTURES_REQUIRED ready LABELS number)
         presets = {"version": 6, "buildPresets": [same], "testPresets": [same], "configurePresets": [{
             "name": preset, "generator": "Ninja", "binaryDir": "${sourceDir}/build/${presetName}",
             "cacheVariables": {"CMAKE_BUILD_TYPE": "Release", "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"}}]}
-        root.mkdir()
+        (root / "Programs").mkdir(parents=True)
         for name, text in {**self.FILES, "CMakePresets.json": json.dumps(presets)}.items():
             (root / name).write_text(text, encoding="utf-8")
 
     def run(self, number: int, page: int, *arguments: str) -> tuple[int, str]:
         """Changes the header to this number and runs the command: the exit code and what it shows."""
-        (self.root / "Number.hpp").write_text(f"constexpr int kNumber = {number};\n", encoding="utf-8")
+        (self.root / "Programs" / "Number.hpp").write_text(f"constexpr int kNumber = {number};\n", encoding="utf-8")
         code = "import sys, test_dev; sys.exit(test_dev.run_in_this_console(*sys.argv[1:]))"
         completed = subprocess.run(
             [sys.executable, "-B", "-c", code, str(page), str(self.root), *arguments],
@@ -860,7 +864,7 @@ class RealBuildTests(unittest.TestCase):
         self.assert_shows(1, repaired)
         self.assertEqual(code, 1, shown)
         self.assertRegex(shown, r"Ninja does not know the headers of these objects.*:\n  "
-                                r"CMakeFiles/small.dir/small.cpp.obj\n")
+                                r"Programs/CMakeFiles/small.dir/small.cpp.obj\n")
         self.assertNotIn("the number is", shown)
 
 

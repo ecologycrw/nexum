@@ -97,6 +97,15 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, com o estado que toca e a lista "a, b e c", para o `/planejar` da próxima fatia que mexer no visualizador, e no máximo antes do M4.
 - No `/planejar` da fatia 10 (2026-12-27), que não mexe no visualizador, continuou aberta, para a próxima fatia que mexer nele, e no máximo antes do M4.
 
+### P-0086: um teste de vídeo que às vezes não acha a tela no Linux da CI
+- Origem: checagem (a CI da T01 da fatia 10, commit `0a37122`), vista pela sessão que coordena e pela da T02, em 2026-12-27
+- Tipo: bug
+- Evidência: no job [build-test (linux-clang)](https://github.com/ecologycrw/nexum/actions/runs/52196796906/job/161409044006), um caso do `nexum_render_tests` parou no `GpuFixture.hpp:27`: "could not start the video system: No available video device". Era o `an offscreen target refuses an empty or oversized size`. Os casos logo antes e logo depois dele, no mesmo programa, abriram o vídeo, e o programa passou inteiro no job do GCC da mesma rodada. A T01 não mudou nenhum código C++, e a rodada anterior passou.
+  - **A suspeita, não provada:** a CI do Linux desenha numa tela de mentira, o Xvfb. Sem a opção `-noreset`, ele recomeça quando o último programa ligado a ele sai. Cada caso abre e fecha o vídeo, e este pode ter tentado se ligar bem nesse momento.
+  - **A proposta:** se voltar, ou na próxima mudança da CI, acrescentar o `-noreset` às opções do Xvfb no `.github/workflows/ci.yml`, que é uma trava, e contar as rodadas seguintes.
+- Prioridade sugerida: média (deixa a CI vermelha sem motivo, e um job que para aí não roda as checagens que vêm depois)
+- Status: aberta
+
 ## Processadas
 
 ### P-0066: juntar as cópias escritas com outras palavras, que a checagem não vê
