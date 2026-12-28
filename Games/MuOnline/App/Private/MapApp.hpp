@@ -117,9 +117,6 @@ private:
     [[nodiscard]] nexum::platform::AppStatus CheckSession(nexum::time::Seconds now);
     // Ends the client with this status, and the session with it, when it did not end before.
     [[nodiscard]] nexum::platform::AppStatus End(nexum::platform::AppStatus status);
-    // Waits until the next tick is due, after a frame the window did not show; `frameStart` is the monotonic
-    // time at the start of the frame.
-    void WaitForNextTick(nexum::time::Seconds frameStart);
 
     nexum::debug::Logger* m_log;
     // The first part to start and the last to stop: the others keep their textures in its store.

@@ -5,6 +5,7 @@
 #include <limits>
 #include <utility>
 
+#include "Mu/CellText.hpp"
 #include "Mu/Protocol/CharacterInformation.hpp"
 #include "Mu/Protocol/Dialect/ConnectServer.hpp"
 #include "Mu/Protocol/Dialect/Login.hpp"
@@ -520,8 +521,8 @@ void Session::OnCharacterInformation(std::span<const std::byte> message) {
                  : "the data of the character cannot be read: " + character.error().message);
         return;
     }
-    m_log->Info(kSession, "the character is on the map " + std::to_string(character->MapId()) + " at (" +
-                              std::to_string(character->X()) + ", " + std::to_string(character->Y()) + ")");
+    m_log->Info(kSession, "the character is on the map " + std::to_string(character->MapId()) + " at " +
+                              CellText({.x = character->X(), .y = character->Y()}));
     m_ping.SetSpeeds(character->AttackSpeed(), character->MagicSpeed());
     HoldWorldMessage(message);
     Await(Awaited::MapReady, Seconds{0.0});

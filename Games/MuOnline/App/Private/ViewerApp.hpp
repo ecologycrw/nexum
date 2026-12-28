@@ -81,9 +81,6 @@ private:
     // Draws the scene of the viewer, with the tools over it, into the window, and writes to the log the first
     // frame that draws the model.
     [[nodiscard]] nexum::core::Result<nexum::render::FrameOutcome> Draw();
-    // Waits until the next tick is due, after a frame the window did not show; `frameStart` is the monotonic
-    // time at the start of the frame.
-    void WaitForNextTick(nexum::time::Seconds frameStart);
 
     nexum::debug::Logger* m_log;
     // The first part to start and the last to stop: the others draw into it, and keep their meshes and

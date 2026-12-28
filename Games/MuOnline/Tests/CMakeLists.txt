@@ -3,12 +3,14 @@
 nexum_add_tests(muonline_tests
     SOURCES
         CacheNamesTest.cpp
+        CellTextTest.cpp
         CharactersDataTest.cpp
         CharactersFileTest.cpp
         CipherTest.cpp
         ClickPathTest.cpp
         ClientCodecTest.cpp
         ClientOptionsTest.cpp
+        CountTextTest.cpp
         DialectTest.cpp
         DirectionsTest.cpp
         ExtendedAppearanceTest.cpp
@@ -56,15 +58,17 @@ nexum_add_tests(muonline_tests
 # CA-09, the states of the figures in the panels Animations and Controls; and, with CA-08, the inspectors of a figure.
 #
 # The window of the authoring tools (slice 8) belongs to MuClient, a program, which no test links: the tests compile
-# its sources, with the start of the video and of the GPU that it shares with the rest of MuClient.
+# its sources, with the start of the video and of the GPU and the wait for the next tick, which the windows of MuClient
+# share.
 if(NEXUM_AUTHORING)
     set(tool_window_folder "${CMAKE_CURRENT_SOURCE_DIR}/../App/Private")
-    set(tool_window_sources "${tool_window_folder}/ClientStart.cpp" "${tool_window_folder}/ToolWindow.cpp")
+    set(tool_window_sources "${tool_window_folder}/ClientStart.cpp" "${tool_window_folder}/TickWait.cpp"
+        "${tool_window_folder}/ToolWindow.cpp")
     # The map tool in that window, the files that it reads, and its session, with the recording and the replay
     # (CA-15 of slice 8).
     set(map_app_sources "${tool_window_folder}/ClientSession.cpp" "${tool_window_folder}/MapApp.cpp"
         "${tool_window_folder}/RecordingTools.cpp" "${tool_window_folder}/ToolFiles.cpp")
-    target_sources(muonline_tests PRIVATE CountTextTest.cpp ToolWindowTest.cpp ${tool_window_sources})
+    target_sources(muonline_tests PRIVATE TickWaitTest.cpp ToolWindowTest.cpp ${tool_window_sources})
     target_include_directories(muonline_tests PRIVATE "${tool_window_folder}")
     # CA-13 of slice 8: the maps of a cache that the tests write, and the opening of one, read on a worker, the panels
     # of the list and of the layers of color, and the cell that is chosen, with its inspector; CA-12: the colors of the

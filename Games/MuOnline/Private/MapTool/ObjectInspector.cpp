@@ -3,6 +3,7 @@
 #include <array>
 #include <cstddef>
 
+#include "Mu/CellText.hpp"
 #include "Mu/Characters/Appearance.hpp"
 #include "Mu/MapTool/MapChoice.hpp"
 #include "Mu/MapTool/ObjectNames.hpp"
@@ -80,15 +81,16 @@ void DrawIdentity(const WorldObject& object, bool isHero,
 
 // Where the object is now, and where it goes: in the last step, the cell where it is is already that one.
 void DrawPlace(const WorldObject& object, const ObjectPlace& place) {
-    const int x = place.cell.x;
-    const int y = place.cell.y;
+    LogLine line;
     if (!place.goal) {
-        ImGui::TextWrapped("Parado na célula (%d, %d)", x, y);
+        AppendCell(line.Append("Parado na célula "), place.cell);
     } else if (*place.goal == place.cell) {
-        ImGui::TextWrapped("Chegando à célula (%d, %d)", x, y);
+        AppendCell(line.Append("Chegando à célula "), place.cell);
     } else {
-        ImGui::TextWrapped("Na célula (%d, %d), indo à (%d, %d)", x, y, place.goal->x, place.goal->y);
+        AppendCell(line.Append("Na célula "), place.cell);
+        AppendCell(line.Append(", indo à "), *place.goal);
     }
+    DrawWrapped(line);
     ImGui::Text("Direção: %u", static_cast<unsigned>(place.direction.value_or(object.rotation)));
 }
 

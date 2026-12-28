@@ -32,6 +32,12 @@ struct GridStep {
     return {.x = cell.x + step.x, .y = cell.y + step.y};
 }
 
+// The step that goes from a cell to another one: from + (to - from) is `to`. It does not check that the two
+// are neighbors: whoever does not know it asks first, or refuses the step.
+[[nodiscard]] constexpr GridStep operator-(GridCell to, GridCell from) noexcept {
+    return {.x = to.x - from.x, .y = to.y - from.y};
+}
+
 // How many columns and rows a grid has. What a grid keeps for each cell goes row by row, so the cell (x, y)
 // has the place y × columns + x.
 struct GridSize {

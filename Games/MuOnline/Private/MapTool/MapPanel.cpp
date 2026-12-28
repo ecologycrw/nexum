@@ -6,13 +6,14 @@
 #include <cstdint>
 #include <optional>
 #include <ranges>
-#include <string_view>
 
 #include "GuiShapes.hpp"
 #include "MarkDrawing.hpp"
+#include "Mu/CellText.hpp"
 #include "Mu/CountText.hpp"
 #include "Mu/MapTool/MapLayers.hpp"
 #include "Mu/MapTool/ObjectPlaces.hpp"
+#include "Mu/PlainText.hpp"
 #include "Mu/Rules/HeroWalk.hpp"
 #include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Authoring/GuiTexture.hpp"
@@ -170,8 +171,7 @@ void DrawMarks(const MapView& view, const ObjectMarks& marks, std::optional<worl
 void DrawCellLine(const std::optional<AttributeGrid>& grid, std::optional<GridCell> cell) {
     nexum::debug::LogLine line;
     if (cell) {
-        line.Append("Célula (").AppendNumber(static_cast<std::uint64_t>(cell->x)).Append(", ");
-        line.AppendNumber(static_cast<std::uint64_t>(cell->y)).Append(")");
+        AppendCell(line.Append("Célula "), *cell);
         if (const std::optional<std::uint8_t> value = grid ? grid->At(*cell) : std::nullopt) {
             line.Append(", valor ").AppendNumber(*value).Append(": ");
             AppendAttributeNames(line, *value);
@@ -182,8 +182,7 @@ void DrawCellLine(const std::optional<AttributeGrid>& grid, std::optional<GridCe
         line.Append(NameOfCount(cells, "célula", "células"));
         line.Append(". Passe o ponteiro sobre uma delas.");
     }
-    const std::string_view text = line.View();
-    ImGui::TextUnformatted(text.data(), text.data() + text.size());
+    DrawPlainText(line.View());
 }
 
 } // namespace

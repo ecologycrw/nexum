@@ -2,8 +2,10 @@
 
 #include <optional>
 
+#include "Mu/CellText.hpp"
 #include "Mu/MapTool/MapChoice.hpp"
 #include "Mu/MapTool/MapLayers.hpp"
+#include "Mu/PlainText.hpp"
 #include "Mu/World/MapAttributes.hpp"
 #include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Debug/LogLine.hpp"
@@ -31,7 +33,8 @@ void CellInspector::Draw(std::uint64_t value) {
         return;
     }
     const std::uint8_t attributes = chosen->value;
-    ImGui::Text("Célula (%d, %d)", static_cast<int>(chosen->cell.x), static_cast<int>(chosen->cell.y));
+    nexum::debug::LogLine title;
+    DrawPlainText(AppendCell(title.Append("Célula "), chosen->cell).View());
     ImGui::Text("Mapa: World%u, grade %u", static_cast<unsigned>(asked.numbers.folder),
                 static_cast<unsigned>(asked.numbers.grid));
     ImGui::Text("Valor: %u (0x%02X)", static_cast<unsigned>(attributes), static_cast<unsigned>(attributes));

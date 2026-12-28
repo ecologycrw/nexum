@@ -9,6 +9,7 @@
 #include <string_view>
 #include <variant>
 
+#include "Mu/CountText.hpp"
 #include "Mu/Recording/StateDigest.hpp"
 
 namespace mu::online {
@@ -36,23 +37,6 @@ constexpr std::size_t kIdDigits = 4;
 // the replay takes the clock as past the end of every recording.
 constexpr Seconds kFarthestClock{9.0e12};
 
-// "1 tick", "2 ticks".
-LogLine& AppendCount(LogLine& line, std::uint64_t count, std::string_view thing) noexcept {
-    line.AppendNumber(count).Append(" ").Append(thing);
-    if (count != 1) {
-        line.Append("s");
-    }
-    return line;
-}
-
-[[nodiscard]] std::string CountText(std::size_t count, std::string_view thing) {
-    std::string text = std::to_string(count) + " " + std::string(thing);
-    if (count != 1) {
-        text += "s";
-    }
-    return text;
-}
-
 [[nodiscard]] std::string_view HowItEnded(EndReason reason) noexcept {
     switch (reason) {
     case EndReason::Closed:
@@ -72,8 +56,8 @@ LogLine& AppendCount(LogLine& line, std::uint64_t count, std::string_view thing)
 // The state of the view as a checkpoint keeps it.
 void AppendState(LogLine& line, std::uint64_t digest, std::uint64_t objects, std::uint64_t items) noexcept {
     line.Append("the digest ").AppendHex(digest, kDigestDigits).Append(" with ");
-    AppendCount(line, objects, "object").Append(" and ");
-    AppendCount(line, items, "item");
+    AppendCounted(line, objects, "object", "objects").Append(" and ");
+    AppendCounted(line, items, "item", "items");
 }
 
 } // namespace
@@ -86,10 +70,10 @@ void ReplayServer::Start(Seconds now) {
     m_start = now;
     LogLine line;
     line.Append("replaying ");
-    AppendCount(line, m_recording->Messages(), "message").Append(", ");
-    AppendCount(line, m_recording->Commands(), "command").Append(", ");
-    AppendCount(line, m_recording->Ticks(), "tick").Append(" and ");
-    AppendCount(line, m_recording->Checkpoints(), "checkpoint");
+    AppendCounted(line, m_recording->Messages(), "message", "messages").Append(", ");
+    AppendCounted(line, m_recording->Commands(), "command", "commands").Append(", ");
+    AppendCounted(line, m_recording->Ticks(), "tick", "ticks").Append(" and ");
+    AppendCounted(line, m_recording->Checkpoints(), "checkpoint", "checkpoints");
     line.Append(", recorded by the Nexum ").Append(m_recording->Header().nexumVersion);
     line.Append(" with the server ").Append(m_recording->Header().server);
     m_log->Info(kReplay, line.View());
@@ -196,7 +180,7 @@ bool ReplayServer::Play(const TickMark& mark, world::EventQueue& /*events*/) {
         difference.Append("the checkpoint ").AppendNumber(m_checkpoints + 1);
         difference.Append(" at ")
             .AppendNumber(checkpoint->time)
-            .Append(" us follows a tick without events, ");
+            .Append(" us follows a tick without events or commands, ");
         difference.Append("which never reaches the replay, so the view cannot be compared");
         Fail(difference);
     }
@@ -265,11 +249,11 @@ bool ReplayServer::CheckTick(const TickMark& mark, const TickCounts& counts) {
     difference.Append("the tick ").AppendNumber(m_ticks + 1).Append(" at ").AppendNumber(mark.time);
     if (!sameEvents) {
         difference.Append(" us took ");
-        AppendCount(difference, mark.events, "event").Append(" in the recording, but ");
+        AppendCounted(difference, mark.events, "event", "events").Append(" in the recording, but ");
         difference.AppendNumber(counts.events);
     } else {
         difference.Append(" us gave ");
-        AppendCount(difference, mark.commands, "command").Append(" in the recording, but ");
+        AppendCounted(difference, mark.commands, "command", "commands").Append(" in the recording, but ");
         difference.AppendNumber(counts.commands);
     }
     difference.Append(" in the replay");
@@ -330,9 +314,9 @@ ServerStatus ReplayServer::Status() const noexcept {
 }
 
 std::string ReplayServer::Summary(Seconds /*now*/) const {
-    return "the replay checked " + CountText(m_messages, "message") + ", " +
-           CountText(m_commands, "command") + ", " + CountText(m_ticks, "tick") + " and " +
-           CountText(m_checkpoints, "checkpoint");
+    return "the replay checked " + Counted(m_messages, "message", "messages") + ", " +
+           Counted(m_commands, "command", "commands") + ", " + Counted(m_ticks, "tick", "ticks") + " and " +
+           Counted(m_checkpoints, "checkpoint", "checkpoints");
 }
 
 } // namespace mu::online

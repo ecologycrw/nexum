@@ -6,6 +6,7 @@ nexum_add_program(MuClient
         Private/ClientStart.cpp
         Private/FoundationApp.cpp
         Private/Main.cpp
+        Private/TickWait.cpp
     DEPS MuOnline Nexum::Platform)
 
 # The data files of the game (Games/MuOnline/Data, ADR 0040), copied by the build to the folder data next to MuClient,

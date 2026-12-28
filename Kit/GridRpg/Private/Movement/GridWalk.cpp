@@ -112,7 +112,7 @@ void GridWalk::BeginNextStep() noexcept {
     const GridCell to = m_cells[m_next];
     ++m_next;
     // Follow made sure that the two are neighbors.
-    const GridStep step{.x = to.x - from.x, .y = to.y - from.y};
+    const GridStep step = to - from;
     m_now = {.from = from, .to = to, .walked = 0, .length = m_lengths.Of(step)};
     m_direction = step;
     ++m_stepsBegun;

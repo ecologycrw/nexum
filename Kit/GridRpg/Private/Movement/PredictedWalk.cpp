@@ -147,9 +147,7 @@ void PredictedWalk::DropAll() noexcept {
 std::uint64_t PredictedWalk::WayToLastStep(std::span<const GridCell> cells) const noexcept {
     std::uint64_t way = 0;
     for (std::size_t index = 1; index + 1 < cells.size(); ++index) {
-        const GridCell from = cells[index - 1];
-        const GridCell to = cells[index];
-        way += m_lengths.Of({.x = to.x - from.x, .y = to.y - from.y});
+        way += m_lengths.Of(cells[index] - cells[index - 1]);
     }
     return way;
 }

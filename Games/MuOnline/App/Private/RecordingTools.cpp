@@ -4,9 +4,9 @@
 #include <filesystem>
 #include <memory>
 #include <string>
-#include <string_view>
 #include <utility>
 
+#include "Mu/CountText.hpp"
 #include "Mu/Online/ReplayServer.hpp"
 #include "Mu/Protocol/Dialect.hpp"
 #include "Mu/World/WorldView.hpp"
@@ -33,11 +33,6 @@ constexpr std::size_t kMebibyte = std::size_t{1024} * 1024;
         .dialectVersion = std::string(protocol::kClientIdentity.version),
         .server = options.serverVersion.value_or("unknown"),
     };
-}
-
-// "1 message", "2 messages".
-[[nodiscard]] std::string Count(std::size_t count, std::string_view thing) {
-    return std::to_string(count) + " " + std::string(thing) + (count == 1 ? "" : "s");
 }
 
 } // namespace
@@ -116,9 +111,10 @@ int RecordingTools::WriteRecording(int exitCode) {
         return kFailure;
     }
     std::string line = "wrote the recording to " + m_recordPath + ": " +
-                       Count(m_recorder->Messages(), "message") + ", " +
-                       Count(m_recorder->Commands(), "command") + ", " + Count(m_recorder->Ticks(), "tick") +
-                       " and " + Count(m_recorder->Checkpoints(), "checkpoint");
+                       Counted(m_recorder->Messages(), "message", "messages") + ", " +
+                       Counted(m_recorder->Commands(), "command", "commands") + ", " +
+                       Counted(m_recorder->Ticks(), "tick", "ticks") + " and " +
+                       Counted(m_recorder->Checkpoints(), "checkpoint", "checkpoints");
     if (m_recorder->Full()) {
         line +=
             ", until its room of " + std::to_string(recording::kRecorderRoom / kMebibyte) + " MiB filled up";

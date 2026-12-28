@@ -7,6 +7,7 @@
 #include <span>
 #include <utility>
 
+#include "Mu/CountText.hpp"
 #include "Mu/Recording/StateDigest.hpp"
 #include "Nexum/Debug/LogLine.hpp"
 
@@ -129,8 +130,8 @@ bool Recorder::Put(const Record& record, Last last, Seconds now) {
     }
     if (m_writer.Full() && !wasFull) {
         nexum::debug::LogLine line;
-        line.Append("the recording filled its room after ").AppendNumber(m_messages);
-        line.Append(m_messages == 1 ? " message" : " messages").Append(", at ");
+        line.Append("the recording filled its room after ");
+        AppendCounted(line, m_messages, "message", "messages").Append(", at ");
         line.AppendNumber(static_cast<std::uint64_t>(std::max(0.0, (now - m_entry).count())));
         line.Append(" s in the world: it stops here, and its end says it is full");
         m_log->Warning(kRecording, line.View());

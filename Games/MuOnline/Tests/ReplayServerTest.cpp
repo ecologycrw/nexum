@@ -1111,10 +1111,41 @@ TEST_CASE("[0002-CA-05] a tick of the recording whose messages give no events is
         const auto replay = replayOf(recording);
         CHECK(replay->server.Status().state == ServerState::Failed);
         CHECK(replay->server.Status().reason ==
-              "the checkpoint 1 at 50000 us follows a tick without events, "
+              "the checkpoint 1 at 50000 us follows a tick without events or commands, "
               "which never reaches the replay, so the view cannot be compared");
         CHECK(replay->server.Ticks() == 1);
     }
+}
+
+TEST_CASE("[0010-CA-06] only a tick without events or commands leaves its checkpoint without a view") {
+    const RecordedSide side;
+    // The end of the tick comes from the test, so the walk needs no hero in the world.
+    const auto replayOf = [&side](const std::vector<world::WalkCommand>& commands) {
+        HandMade recorded;
+        recorded.Add(EnteredWorld{.time = 0, .epoch = kGameServer, .hero = kHero});
+        for (const world::WalkCommand& walk : commands) {
+            recorded.Add(WalkOrdered{.time = 50'000, .walk = walk});
+        }
+        const auto count = static_cast<std::uint32_t>(commands.size());
+        recorded.Add(TickMark{.time = 50'000, .events = 0, .commands = count})
+            .Add(side.CheckpointAt(50'000, 0))
+            .Add(RecordingEnd{.time = 60'000, .reason = EndReason::Closed});
+        const recording::Recording recording = recorded.Read();
+        nexum::test_support::MemoryLogSink sink;
+        nexum::debug::Logger log{sink};
+        ReplayServer server(recording, log);
+        world::EventQueue events{64};
+        server.Start(Seconds{0.0});
+        server.TakeEvents(Seconds{0.05}, events);
+        server.TickEnded(side.view, {.events = 0, .commands = count}, Seconds{0.05});
+        server.TakeEvents(Seconds{0.06}, events);
+        return server.Status().state == ServerState::Ended ? server.Summary(Seconds{0.06})
+                                                           : std::string(server.Status().reason);
+    };
+    CHECK(replayOf({WalkThrough({{.x = 145, .y = 123}, {.x = 144, .y = 124}})}) ==
+          "the replay checked 0 messages, 1 command, 1 tick and 1 checkpoint");
+    CHECK(replayOf({}) == "the checkpoint 1 at 50000 us follows a tick without events or commands, which "
+                          "never reaches the replay, so the view cannot be compared");
 }
 
 TEST_CASE("[0002-CA-05] the end: at its time, after the last tick, and nothing is checked after it") {

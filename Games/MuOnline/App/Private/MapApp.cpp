@@ -9,7 +9,7 @@
 #include "Mu/CountText.hpp"
 #include "Mu/Viewer/ViewerTools.hpp"
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
-#include "Nexum/Platform/Wait.hpp"
+#include "TickWait.hpp"
 
 namespace mu::app {
 
@@ -140,7 +140,7 @@ AppStatus MapApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime
         return End(AppStatus::Success);
     }
     if (!*seen) {
-        WaitForNextTick(now);
+        WaitForNextTick(m_ticks, m_clock, now);
     }
     return AppStatus::Continue;
 }
@@ -201,12 +201,6 @@ AppStatus MapApp::CheckSession(nexum::time::Seconds now) {
 
 AppStatus MapApp::End(AppStatus status) {
     return m_session.End(status, m_clock.Elapsed());
-}
-
-// As in the foundation screen: a frame that is not shown waits for nothing, so it waits until the next tick
-// is due, never longer than one tick, and the session keeps its pace.
-void MapApp::WaitForNextTick(nexum::time::Seconds frameStart) {
-    platform::WaitFor(m_ticks.UntilNextTick(m_clock.Elapsed() - frameStart));
 }
 
 AppStatus MapApp::OnEvent(const platform::Event& event) {

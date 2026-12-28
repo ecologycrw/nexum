@@ -1,6 +1,7 @@
 nexum_add_tests(nexum_gridrpg_tests
     SOURCES
         AttributeGridTest.cpp
+        GridCellTest.cpp
         GridWalkTest.cpp
         KitIdentityTest.cpp
         OccupancyGridTest.cpp

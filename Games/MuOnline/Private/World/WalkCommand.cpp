@@ -5,6 +5,7 @@
 #include <optional>
 #include <string>
 
+#include "Mu/CellText.hpp"
 #include "Mu/World/Directions.hpp"
 
 namespace mu::world {
@@ -15,11 +16,6 @@ using nexum::gridrpg::GridCell;
 using nexum::gridrpg::GridStep;
 
 namespace {
-
-// "(100, 113)".
-[[nodiscard]] std::string TextOf(GridCell cell) {
-    return "(" + std::to_string(cell.x) + ", " + std::to_string(cell.y) + ")";
-}
 
 // The cell as the server names it, whose numbers have a byte each, or nothing outside of them.
 [[nodiscard]] std::optional<Cell> CellOf(GridCell cell) noexcept {
@@ -35,7 +31,7 @@ namespace {
 }
 
 [[nodiscard]] tl::unexpected<nexum::core::Error> OutsideTheMap(GridCell cell) {
-    return MakeError("the walk goes through the cell " + TextOf(cell) +
+    return MakeError("the walk goes through the cell " + CellText(cell) +
                      ", outside the cells from 0 to 255 of a map");
 }
 
@@ -68,10 +64,10 @@ Result<WalkCommand> WalkCommand::Through(std::span<const GridCell> cells) {
         if (!CellOf(to)) {
             return OutsideTheMap(to);
         }
-        const std::optional<std::uint8_t> direction = DirectionOf({.x = to.x - from.x, .y = to.y - from.y});
+        const std::optional<std::uint8_t> direction = DirectionOf(to - from);
         if (!direction) {
             return MakeError("the step " + std::to_string(step + 1) + " of the walk goes from " +
-                             TextOf(from) + " to " + TextOf(to) + ", which is not a neighbor of it");
+                             CellText(from) + " to " + CellText(to) + ", which is not a neighbor of it");
         }
         command.m_directions.at(step) = *direction;
     }

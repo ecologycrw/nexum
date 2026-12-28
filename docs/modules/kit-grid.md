@@ -17,7 +17,7 @@ Cabeçalhos públicos em `Kit/GridRpg/Public/Nexum/GridRpg/Grid/`: `GridCell.hpp
 ## Conceitos
 
 - **`GridCell`:** uma célula, pela coluna (x) e pela linha (y). Os números têm sinal, para o vizinho de uma célula da borda também ter nome: ele só está fora da grade.
-- **`GridStep` e `GridSize`:** o passo de uma célula até uma das oito vizinhas, e o tamanho de uma grade, em colunas e linhas. O tamanho diz se uma célula está dentro e o lugar dela entre todas, linha por linha: `y × colunas + x`.
+- **`GridStep` e `GridSize`:** o passo de uma célula até uma das oito vizinhas, e o tamanho de uma grade, em colunas e linhas. `para - de` é o passo de uma célula até outra, e `de + passo`, a célula onde ele termina. A conta não confere se as duas são vizinhas: isso é de quem a usa. O tamanho diz se uma célula está dentro e o lugar dela entre todas, linha por linha: `y × colunas + x`.
 - **`AttributeGrid`:** as colunas, as linhas e um valor de 0 a 255 por célula, linha por linha. O `FromValues` recusa, com o motivo, uma quantidade de valores que não bate com o tamanho.
 - **`WalkRule`:** a regra de andar, em dois números que o jogo dá: os bits que ela ignora e o primeiro valor que bloqueia. Uma célula é andável quando o valor, sem os bits ignorados, é menor que o primeiro que bloqueia. Uma regra que ninguém preencheu não deixa andar em lugar nenhum.
 - **As perguntas:** o `At` dá o valor de uma célula, ou nada para uma célula fora da grade. O `IsWalkable` aplica a regra a uma célula, e uma fora da grade nunca é andável. O `CountWalkable` conta as células andáveis pela regra. Para um valor solto, há o `WalkRule::Allows`.
@@ -50,7 +50,7 @@ Não se aplica: o kit só guarda e compara números. Os valores e as regras de c
 
 ## Testes
 
-Em `Kit/GridRpg/Tests/AttributeGridTest.cpp` (`nexum_gridrpg_tests`): o valor de cada célula no lugar certo, a recusa de cada tamanho errado com o motivo, as células fora da grade, a regra com o primeiro valor que bloqueia e com os bits ignorados, e a contagem. No `OccupancyGridTest.cpp`, do mesmo programa, as marcas, quem sai de uma célula com mais gente, a limpeza e as células fora da grade; a memória dela está no `PathFinderAllocationTest.cpp` (`nexum_gridrpg_allocation_tests`). Em `tests/architecture/OtherGame/OtherGameTest.cpp` (`other_game_tests`), a mesma grade com a regra de outro jogo.
+Em `Kit/GridRpg/Tests/GridCellTest.cpp` (`nexum_gridrpg_tests`), o passo entre duas células. No `AttributeGridTest.cpp`, do mesmo programa: o valor de cada célula no lugar certo, a recusa de cada tamanho errado com o motivo, as células fora da grade, a regra com o primeiro valor que bloqueia e com os bits ignorados, e a contagem. No `OccupancyGridTest.cpp`, do mesmo programa, as marcas, quem sai de uma célula com mais gente, a limpeza e as células fora da grade; a memória dela está no `PathFinderAllocationTest.cpp` (`nexum_gridrpg_allocation_tests`). Em `tests/architecture/OtherGame/OtherGameTest.cpp` (`other_game_tests`), a mesma grade com a regra de outro jogo.
 
 ## Itens provisórios
 

@@ -7,9 +7,9 @@
 
 #include "Mu/Assets/CacheNames.hpp"
 #include "Nexum/Core/Assert.hpp"
-#include "Nexum/Platform/Wait.hpp"
 #include "Nexum/Render/FrameStats.hpp"
 #include "Nexum/Render/SceneList.hpp"
+#include "TickWait.hpp"
 
 namespace mu::app {
 
@@ -132,7 +132,7 @@ AppStatus ViewerApp::Iterate() {
         return AppStatus::Success;
     }
     if (!*seen) {
-        WaitForNextTick(now);
+        WaitForNextTick(m_viewer->Ticks(), m_clock, now);
     }
     return AppStatus::Continue;
 }
@@ -147,12 +147,6 @@ core::Result<render::FrameOutcome> ViewerApp::Draw() {
                                  " meshes with " + std::to_string(scene.triangles) + " triangles");
     }
     return shown;
-}
-
-// As in the foundation screen: a frame that is not shown waits for nothing, so it waits until the next tick
-// is due, never longer than one tick.
-void ViewerApp::WaitForNextTick(nexum::time::Seconds frameStart) {
-    platform::WaitFor(m_viewer->Ticks().UntilNextTick(m_clock.Elapsed() - frameStart));
 }
 
 AppStatus ViewerApp::OnEvent(const platform::Event& event) {

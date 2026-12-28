@@ -8,10 +8,10 @@
 
 #include "ClientStart.hpp"
 #include "Nexum/Debug/Profiler.hpp"
-#include "Nexum/Platform/Wait.hpp"
 #include "Nexum/Render/OffscreenTarget.hpp"
 #include "Nexum/Render/TestCard.hpp"
 #include "Nexum/Time/Seconds.hpp"
+#include "TickWait.hpp"
 
 namespace mu::app {
 
@@ -124,16 +124,9 @@ AppStatus FoundationApp::Frame(nexum::time::Seconds now, nexum::time::Seconds fr
         return End(AppStatus::Success);
     }
     if (!seen) {
-        WaitForNextTick(now);
+        WaitForNextTick(m_parts.screen.Ticks(), m_clock, now);
     }
     return AppStatus::Continue;
-}
-
-// A shown frame waits for the screen. A frame that is not shown waits for nothing, and the loop would spin,
-// as it did before slice 1: it waits instead until the next tick is due, never longer than one tick, so the
-// ticks, the ping and the network keep their pace (specs/0001-rede-ate-o-mundo/plan.md, item 14).
-void FoundationApp::WaitForNextTick(nexum::time::Seconds frameStart) {
-    platform::WaitFor(m_parts.screen.Ticks().UntilNextTick(m_clock.Elapsed() - frameStart));
 }
 
 AppStatus FoundationApp::End(AppStatus status) {

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include "Mu/CellText.hpp"
 #include "Nexum/Debug/LogLine.hpp"
 
 namespace mu::world {
@@ -16,10 +17,6 @@ constexpr nexum::debug::LogCategory kWorld{"world"};
 // One entry for each value of the slot byte (section 6.12 of the protocol spec), so the inventory never
 // grows.
 constexpr std::size_t kInventorySlots = 256;
-
-void AppendCell(LogLine& line, Cell cell) noexcept {
-    line.Append("(").AppendNumber(cell.x).Append(", ").AppendNumber(cell.y).Append(")");
-}
 
 void AppendId(LogLine& line, ObjectId id) noexcept {
     line.Append("0x").AppendHex(id.value, 4);
@@ -103,7 +100,7 @@ void WorldView::On(const HeroLoaded& event) {
     line.Append("the hero ");
     AppendId(line, event.id);
     line.Append(" is on the map ").AppendNumber(event.map).Append(" at ");
-    AppendCell(line, event.position);
+    AppendCell(line, GridCellOf(event.position));
     line.Append(", with health ").AppendNumber(event.stats.health).Append(" of ");
     line.AppendNumber(event.maxima.health).Append(" and mana ").AppendNumber(event.stats.mana).Append(" of ");
     line.AppendNumber(event.maxima.mana);
@@ -128,10 +125,10 @@ void WorldView::On(const ObjectEntered& event) {
     LogLine line;
     AppendObject(line, object, m_hero);
     line.Append(event.justAppeared ? " appeared at " : " came into view at ");
-    AppendCell(line, object.position);
+    AppendCell(line, GridCellOf(object.position));
     if (object.Walking()) {
         line.Append(", walking to ");
-        AppendCell(line, object.target);
+        AppendCell(line, GridCellOf(object.target));
     }
     Log(LogLevel::Info, line.View());
 }
@@ -163,9 +160,9 @@ void WorldView::On(const ObjectStartedWalking& event) {
     LogLine line;
     AppendObject(line, *object, m_hero);
     line.Append(" walks from ");
-    AppendCell(line, event.source);
+    AppendCell(line, GridCellOf(event.source));
     line.Append(" to ");
-    AppendCell(line, event.target);
+    AppendCell(line, GridCellOf(event.target));
     Log(LogLevel::Info, line.View());
 }
 
@@ -181,7 +178,7 @@ void WorldView::On(const PositionCorrected& event) {
     line.Append("the position of ");
     AppendObject(line, *object, m_hero);
     line.Append(" was corrected to ");
-    AppendCell(line, event.position);
+    AppendCell(line, GridCellOf(event.position));
     Log(LogLevel::Info, line.View());
 }
 
@@ -212,9 +209,9 @@ void WorldView::On(const TerrainChanged& event) {
     ++m_terrainChanges;
     LogLine line;
     line.Append("the terrain from ");
-    AppendCell(line, event.start);
+    AppendCell(line, GridCellOf(event.start));
     line.Append(" to ");
-    AppendCell(line, event.end);
+    AppendCell(line, GridCellOf(event.end));
     line.Append(event.removed ? " loses the attributes 0x" : " gains the attributes 0x");
     line.AppendHex(event.attributes, 2);
     Log(LogLevel::Info, line.View());

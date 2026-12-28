@@ -68,9 +68,6 @@ private:
     // Ends the client with this status, and the session with it, whose summary goes to the log
     // (ClientSession::End).
     [[nodiscard]] nexum::platform::AppStatus End(nexum::platform::AppStatus status);
-    // Waits until the next tick is due, after a frame the window did not show; `frameStart` is the monotonic
-    // time at the start of the frame.
-    void WaitForNextTick(nexum::time::Seconds frameStart);
 
     nexum::debug::Logger* m_log;
     // Before the parts, so the screen, which points to the client of the session, goes first.

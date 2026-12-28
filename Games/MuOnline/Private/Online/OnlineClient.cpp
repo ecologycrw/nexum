@@ -8,6 +8,8 @@
 #include <utility>
 #include <variant>
 
+#include "Mu/CellText.hpp"
+#include "Mu/CountText.hpp"
 #include "Mu/Session/SessionEpoch.hpp"
 #include "Mu/World/WalkCommand.hpp"
 #include "Nexum/Debug/LogLine.hpp"
@@ -105,11 +107,9 @@ void OnlineClient::ApplyEvents() {
     if (dropped > 0) {
         m_droppedEvents += dropped;
         nexum::debug::LogLine line;
-        line.Append("the tick dropped ")
-            .AppendNumber(dropped)
-            .Append(dropped == 1 ? " event" : " events")
-            .Append(" of an epoch older than ")
-            .AppendNumber(current.value);
+        line.Append("the tick dropped ");
+        AppendCounted(line, dropped, "event", "events").Append(" of an epoch older than ");
+        line.AppendNumber(current.value);
         m_log->Info(kOnline, line.View());
     }
 }
@@ -223,14 +223,9 @@ void OnlineClient::AdvanceWalks() noexcept {
     if (!m_heroWalk || m_heroWalk->Advance() != nexum::gridrpg::TickOutcome::GaveUp) {
         return;
     }
-    // The server said this cell, so neither number is below 0.
-    const GridCell cell = m_heroWalk->Walk().Cell();
     nexum::debug::LogLine line;
-    line.Append("the server did not answer a walk in time: the hero is back at (")
-        .AppendNumber(static_cast<std::uint64_t>(cell.x))
-        .Append(", ")
-        .AppendNumber(static_cast<std::uint64_t>(cell.y))
-        .Append("), the last cell that it confirmed");
+    line.Append("the server did not answer a walk in time: the hero is back at ");
+    AppendCell(line, m_heroWalk->Walk().Cell()).Append(", the last cell that it confirmed");
     m_log->Warning(kOnline, line.View());
 }
 
