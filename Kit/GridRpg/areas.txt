@@ -8,5 +8,6 @@
 # area is born with its test there, with the numbers of that game, in a case where the ones of the game in Games/
 # would give another result (docs/CONVENTIONS.md). The check sees only the include, and not that case.
 
+Camera:
 Grid:
 Movement: Grid

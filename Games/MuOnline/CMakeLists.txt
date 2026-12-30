@@ -17,6 +17,7 @@ nexum_add_library(MuOnline
         Private/Foundation/RunTotals.cpp
         Private/Foundation/TickReportText.cpp
         Private/Foundation/TickReports.cpp
+        Private/Ground/CameraTarget.cpp
         Private/ModuleIdentity.cpp
         Private/Online/LiveServer.cpp
         Private/Online/NetworkTransport.cpp

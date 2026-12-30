@@ -66,20 +66,24 @@ float HeightGrid::HeightAt(core::Vec2 point) const noexcept {
     if (x < 0.0 || y < 0.0) {
         return m_rules.heightBefore;
     }
-    // Written so that a place that is not a number does not pass either.
-    if (!(x < m_size.columns && y < m_size.rows)) {
+    const std::optional<GridCell> cell = CellOf(point);
+    if (!cell) {
         return m_rules.heightAfter;
     }
-    const GridCell cell{.x = static_cast<std::int32_t>(x), .y = static_cast<std::int32_t>(y)};
-    if (m_special[m_size.PlaceOf(cell)]) {
+    if (m_special[m_size.PlaceOf(*cell)]) {
         return m_rules.specialHeight;
     }
-    const double alongX = x - cell.x;
-    const double alongY = y - cell.y;
-    const GridCell nextColumn = cell + kNextColumn;
-    const double here = Mix(OwnHeight(cell), OwnHeight(cell + kNextRow), alongY);
+    const double alongX = x - cell->x;
+    const double alongY = y - cell->y;
+    const GridCell nextColumn = *cell + kNextColumn;
+    const double here = Mix(OwnHeight(*cell), OwnHeight(*cell + kNextRow), alongY);
     const double next = Mix(OwnHeight(nextColumn), OwnHeight(nextColumn + kNextRow), alongY);
     return static_cast<float>(Mix(here, next, alongX));
+}
+
+bool HeightGrid::IsSpecialAt(core::Vec2 point) const noexcept {
+    const std::optional<GridCell> cell = CellOf(point);
+    return cell && m_special[m_size.PlaceOf(*cell)];
 }
 
 std::optional<float> HeightGrid::CornerHeight(GridCell corner) const noexcept {
@@ -104,6 +108,16 @@ std::optional<CellGround> HeightGrid::GroundOf(GridCell cell) const noexcept {
     }
     return CellGround{
         .corner = *corner, .cornerAlongX = *alongX, .cornerAlongY = *alongY, .cornerAcross = *across};
+}
+
+std::optional<GridCell> HeightGrid::CellOf(core::Vec2 point) const noexcept {
+    const double x = double{point.x} / m_rules.cellSide;
+    const double y = double{point.y} / m_rules.cellSide;
+    // Written so that a place that is not a number does not pass either.
+    if (!(x >= 0.0 && y >= 0.0 && x < m_size.columns && y < m_size.rows)) {
+        return std::nullopt;
+    }
+    return GridCell{.x = static_cast<std::int32_t>(x), .y = static_cast<std::int32_t>(y)};
 }
 
 double HeightGrid::OwnHeight(GridCell corner) const noexcept {

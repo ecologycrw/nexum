@@ -31,13 +31,13 @@ A mesma grade responde a várias regras. Um jogo pode ter, por exemplo, a do cli
 
 - **`HeightGrid`:** uma altura por célula, a do canto (x, y) dela. O `FromHeights` recebe também a `AttributeGrid` do mapa, que dá o tamanho e diz quais células são especiais. Ele recusa, com o motivo, outra quantidade de alturas e uma que não é um número finito.
 - **`HeightRules`:** os números do jogo: o lado da célula, a altura de um ponto antes da primeira coluna ou linha, a de um ponto depois da última, os bits que tornam uma célula especial, a altura especial, e o que fica no lugar dos cantos que faltam na última coluna e na última linha (`FarCorners`: o último canto de novo, ou o primeiro do outro lado, como se o mapa desse a volta).
-- **A altura de quem está num ponto** (`HeightAt`): a mistura dos 4 cantos da célula, primeiro em Y e depois em X. Numa célula especial, a altura especial vale na célula inteira. As células em volta dela usam a altura própria de cada canto.
+- **A altura de quem está num ponto** (`HeightAt`): a mistura dos 4 cantos da célula, primeiro em Y e depois em X. Numa célula especial, a altura especial vale na célula inteira. As células em volta dela usam a altura própria de cada canto. O `IsSpecialAt` diz se um ponto está numa delas: a altura sozinha não diz, porque pode ser igual à de fora do mapa.
 - **O chão desenhado** (`GroundOf` e `CornerHeight`): dois triângulos planos por célula, que se encontram na diagonal de (x, y) a (x + 1, y + 1). Aqui, a altura especial vale só no canto da célula especial. A última coluna e a última linha não têm os 4 cantos, então não têm chão.
 - **As duas alturas são diferentes de propósito:** dentro de uma célula torta, a mistura não coincide com os triângulos, e ao lado de uma célula especial, menos ainda. É assim no original: o personagem usa a primeira, e o mouse, a segunda.
 
 ### O chão que um raio atinge
 
-- **`GroundRay`:** uma linha reta de um ponto a outro. Até onde ela vai é do jogo.
+- **`GroundRay`:** uma linha reta de um ponto a outro. Até onde ela vai é do jogo. A do mouse vai do olho da câmera ao ponto que ela mostra ali ([Kit: Camera](kit-camera.md)).
 - **`FindGround`:** o primeiro ponto em que o raio desce no chão desenhado, e a célula dele. Percorre só as células debaixo do raio, uma depois da outra, sempre para o mesmo lado: nunca são mais que as colunas e as linhas da grade somadas.
 - **Só a face de cima conta.** Um raio que começa debaixo do chão primeiro sai dele, sem acertar nada, e um que corre exatamente em cima de um chão plano não desce nele. Uma célula sem 4 cantos, o lado de fora do mapa e um raio com um número que não é finito não dão nada.
 - **A diferença de propósito em relação ao original:** a busca dele só aceita um ponto estritamente dentro de um triângulo, então um raio que passa exatamente em cima de uma aresta não acha nada ali, ou acha o chão de trás. Aqui, a aresta e o canto contam, e nenhum raio que desce no chão passa entre dois triângulos, com qualquer arredondamento: o fim de um trecho do raio é o começo do seguinte, com a mesma altura. Fora da aresta, a célula e o ponto são os mesmos da busca triângulo por triângulo.
@@ -78,7 +78,7 @@ if (const auto hit = FindGround(*heights, {.start = eye, .end = farthestPoint}))
 
 Para os atributos e a ocupação, não se aplica: o kit só guarda e compara números. Os valores e as regras de cada jogo ficam no módulo dele, com as fontes.
 
-A mistura dos 4 cantos, a ordem dela, os casos de fora do mapa e os da altura especial vêm da spec das alturas (`docs/specs/formatos/heightmap-ozb.md`, "Altura num ponto qualquer"). A diagonal, os dois triângulos, a face de cima e a busca sob o mouse vêm da spec do chão (`docs/specs/formatos/chao-do-mapa-map.md`, §5), base `c405ae907`. O percurso só pelas células debaixo do raio é a recomendação da [spec de referência, IV.7.5](../referencia/especificacao-engine-propria-caminho-b.md). Os números do original não estão aqui: eles são do módulo MU.
+A mistura dos 4 cantos, a ordem dela, os casos de fora do mapa e os da altura especial vêm da spec das alturas (`docs/specs/formatos/heightmap-ozb.md`, "Altura num ponto qualquer"). A diagonal, os dois triângulos, a face de cima e a busca sob o mouse vêm da spec do chão (`docs/specs/formatos/chao-do-mapa-map.md`, §5), base `c405ae907`. O percurso só pelas células debaixo do raio é a recomendação da [spec de referência, IV.7.5](../referencia/especificacao-engine-propria-caminho-b.md). Os números do original não estão aqui: eles são do módulo MU ([MU: Ground](mu-ground.md)).
 
 ## Invariantes relevantes
 
@@ -96,7 +96,7 @@ O chão, no `nexum_gridrpg_tests`, com números só dos testes (`GroundMaps.hpp`
 - **`GroundRayTest.cpp`:** a comparação com outra busca, escrita no próprio teste a partir da descrição, que testa todos os triângulos: 30.000 raios sorteados em 120 mapas. Mais 8.000 raios sorteados que passam por uma aresta ou por um canto. A semente de cada mapa aparece quando algo falha, e o sorteio é igual nos três sistemas. E, um por um, os casos difíceis: vertical, ao longo do chão, uma aresta, um degrau que esconde a célula de trás, o começo dentro do mapa ou debaixo do chão, a vinda de fora, o raio que não chega, o mais longo que uma grade permite e os números que não são finitos.
 - **`GroundRayAllocationTest.cpp`** (`nexum_gridrpg_allocation_tests`): a altura e o raio, sem pedir memória.
 
-Os exemplos da central, com os números do MU, ficam nos testes do módulo dele.
+Os exemplos da central, com os números do MU, ficam nos testes da [MU: Ground](mu-ground.md#testes).
 
 ## Itens provisórios
 

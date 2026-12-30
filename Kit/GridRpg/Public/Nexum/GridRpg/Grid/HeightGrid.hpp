@@ -102,6 +102,10 @@ public:
     //   The own heights of the corners count, also when the cell of one of them is special.
     [[nodiscard]] float HeightAt(core::Vec2 point) const noexcept;
 
+    // Whether the point is in a special cell, where whoever stands has the special height. Never outside the
+    // map, whatever the height there.
+    [[nodiscard]] bool IsSpecialAt(core::Vec2 point) const noexcept;
+
     // The height of a corner of the ground that is drawn, the first one of its cell: the special height when
     // the cell is special. Nothing for a corner that the grid does not have.
     [[nodiscard]] std::optional<float> CornerHeight(GridCell corner) const noexcept;
@@ -113,6 +117,9 @@ public:
 private:
     HeightGrid(GridSize size, std::vector<float> heights, std::vector<bool> special,
                const HeightRules& rules) noexcept;
+
+    // The cell of a point, or nothing when it is outside the map.
+    [[nodiscard]] std::optional<GridCell> CellOf(core::Vec2 point) const noexcept;
 
     // The height that came with the grid for a corner, which may be one step after the last ones.
     [[nodiscard]] double OwnHeight(GridCell corner) const noexcept;

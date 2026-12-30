@@ -23,6 +23,7 @@ Termos usados no projeto, em português simples.
 | **C1, C2, C3, C4** | Os quatro tipos de pacote do protocolo do MU. C1 e C3 têm tamanho de 1 byte; C2 e C4, de 2 bytes. C3 e C4 são cifrados |
 | **CA** | Critério de aceitação: uma frase verificável que diz quando uma fatia está pronta (por exemplo, `CA-01`) |
 | **Cache convertido** | A pasta, na máquina do dev, com os arquivos originais já convertidos pelo `muimport` para os formatos da engine. Os áudios são a exceção: ficam como cópias idênticas, sem conversão |
+| **Câmera aérea** | A câmera do jogo, que olha o mapa de cima e de um lado, sempre com os mesmos ângulos, e segue o personagem. O zoom só muda a distância dela, e uma janela mais larga mostra mais dos lados, sem esticar nada |
 | **Casca das ferramentas** | A base comum de todas as ferramentas de autoria, no módulo `Engine/Authoring`: o menu "Ferramentas", as janelas dos painéis, que se arrastam, se encaixam nas bordas, se empilham em abas ou ficam soltas, a escolha única com o Inspetor e a arrumação das janelas salva no computador do dev. Só existe no build de desenvolvimento |
 | **Célula** | Um quadrado do chão de um mapa, dito por dois números, X e Y. É assim que o servidor diz onde cada um está. Um mapa do MU tem 256 × 256 células |
 | **Central de conhecimento** | Um projeto separado, só no computador do dono, que estuda o MuMain e o OpenMU e escreve specs, achados e lições |

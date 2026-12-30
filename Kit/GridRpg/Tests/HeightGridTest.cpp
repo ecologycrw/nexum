@@ -131,6 +131,11 @@ TEST_CASE("[0010-CA-15] a special cell has the special height, in the whole cell
     CHECK(grid.HeightAt(PointIn({.x = 0, .y = 0}, 0.875F, 0.875F)) == 16.0F);
     CHECK(grid.HeightAt(PointIn({.x = 1, .y = 0}, 0.0F, 0.875F)) == 16.0F);
     CHECK(grid.HeightAt(PointIn({.x = 2, .y = 1}, 0.0F, 0.0F)) == 16.0F);
+    // The same cells, asked by name: only the one with a bit of the rules is special.
+    CHECK(grid.IsSpecialAt(PointIn(special, 0.0F, 0.0F)));
+    CHECK(grid.IsSpecialAt(PointIn(special, 0.875F, 0.875F)));
+    CHECK_FALSE(grid.IsSpecialAt(PointIn({.x = 0, .y = 1}, 0.875F, 0.875F)));
+    CHECK_FALSE(grid.IsSpecialAt(PointIn({.x = 2, .y = 1}, 0.0F, 0.0F)));
 
     // The ground that is drawn has the special height at the corner of the cell, and goes down from it.
     CHECK(grid.CornerHeight(special) == kSpecial);
@@ -146,6 +151,26 @@ TEST_CASE("[0010-CA-15] a special cell has the special height, in the whole cell
     HeightRules none = kRules;
     none.specialBits = 0;
     CHECK(GridOf(map, none).HeightAt(PointIn(special, 0.5F, 0.5F)) == 16.0F);
+}
+
+TEST_CASE("[0010-CA-15] no point outside the map is in a special cell, whatever the height there") {
+    // Every cell is special, and the height after the map is the same as theirs.
+    Map map = ground_test::LevelMap({.columns = 2, .rows = 2}, 16.0F);
+    map.attributes.assign(4, ground_test::kOneBit);
+    HeightRules rules = kRules;
+    rules.heightAfter = kSpecial;
+    const HeightGrid grid = GridOf(map, rules);
+    const float end = 2.0F * kSide;
+    CHECK(grid.IsSpecialAt({0.0F, 0.0F}));
+    CHECK(grid.IsSpecialAt({end - 0.5F, end - 0.5F}));
+    CHECK(grid.HeightAt({end, 4.0F}) == kSpecial);
+    for (const Vec2 point :
+         {Vec2{end, 4.0F}, Vec2{4.0F, end}, Vec2{-0.5F, 4.0F}, Vec2{4.0F, -0.5F}, Vec2{kInfinity, 4.0F},
+          Vec2{4.0F, -kInfinity}, Vec2{kNan, 4.0F}, Vec2{4.0F, kNan}}) {
+        CAPTURE(point.x);
+        CAPTURE(point.y);
+        CHECK_FALSE(grid.IsSpecialAt(point));
+    }
 }
 
 TEST_CASE("[0010-CA-15] the game says which are the far corners of the last column and of the last row") {

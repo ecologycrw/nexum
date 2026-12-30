@@ -1,8 +1,11 @@
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <string>
 
+#include "Nexum/GridRpg/Camera/AerialCamera.hpp"
+#include "Nexum/GridRpg/Camera/CameraZoom.hpp"
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 #include "Nexum/GridRpg/Grid/HeightGrid.hpp"
 #include "Nexum/GridRpg/Movement/PathFinder.hpp"
@@ -37,6 +40,25 @@ inline constexpr nexum::gridrpg::HeightRules kLandHeights{.cellSide = 2.0F,
                                                           .farCorners =
                                                               nexum::gridrpg::FarCorners::RepeatLast};
 static_assert(kLandHeights.AreComplete());
+
+// The camera of that game, in meters: it looks 35 degrees away from straight down, more from the west of the
+// hero than from the south, and it is one and a half times its distance above them, plus 2 m. It sees 70
+// degrees from side to side in an image of 16:9, from half a meter to 90 m ahead.
+inline constexpr nexum::gridrpg::AerialCameraRules kHeroCamera{.tiltDegrees = 35.0,
+                                                               .turnDegrees = -60.0,
+                                                               .heightPerDistance = 1.5,
+                                                               .heightAdded = 2.0,
+                                                               .referenceFieldOfViewXDegrees = 70.0,
+                                                               .referenceAspect = 16.0 / 9.0,
+                                                               .nearDistance = 0.5,
+                                                               .farDistance = 90.0};
+static_assert(kHeroCamera.AreComplete());
+
+// Its zoom has five distances, starts at the one in the middle and goes half of the way at each tick.
+inline constexpr std::array<double, 5> kCameraDistances{8.0, 11.0, 16.0, 24.0, 40.0};
+inline constexpr nexum::gridrpg::ZoomRules kCameraZoom{
+    .distances = kCameraDistances, .firstLevel = 2, .partPerTick = 0.5};
+static_assert(kCameraZoom.AreComplete());
 
 // A piece of that game that walks one cell to the east on every tick of the engine's tick clock.
 class Walker {

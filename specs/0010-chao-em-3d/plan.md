@@ -54,7 +54,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `.claude/hooks/`, `tests/hooks/`, `CLAUDE.md` e `.claude/skills/fechar/` (travas) | o `stop-check.ps1` (P-0075), o `guard-central.ps1` (P-0074), o `guard-bash.ps1` (P-0080), o `command-text.ps1`, novo, que os dois usam (T03), a linha do hook no `CLAUDE.md` e a frase do ensaio (P-0083) |
 | `nexum_assets`, `nexum_assets_tests`, `nexum_assets_allocation_tests` | a grade do chão, o valor novo do índice, o começo comum dos cabeçalhos (P-0066), o cabeçalho das três grades num lugar só (T13) e a saída da carga e da fonte de uma pasta (P-0038, T12) |
 | `nexum_asset_loading` (novo), `nexum_asset_loading_tests` (novo, no lugar do `nexum_assets_loading_tests`) | o `ModelLoader` e a fonte de uma pasta (`FolderSource`, T12), sem mudar o que eles fazem |
-| `nexum_gridrpg`, `nexum_gridrpg_tests`, `nexum_gridrpg_allocation_tests` | a altura e o raio (`Grid`), a câmera (`Camera`), a grade de luz (`Light`) e as partes do chão (`Terrain`); e a conta do passo entre duas células, na `Grid` (T11) |
+| `nexum_gridrpg`, `nexum_gridrpg_tests`, `nexum_gridrpg_allocation_tests` | a altura e o raio (`Grid`), a câmera (`Camera`), a grade de luz (`Light`) e as partes do chão (`Terrain`); e, na `Grid`, a conta do passo entre duas células (T11) e a pergunta se um ponto está numa célula de altura especial, que a câmera do MU faz (T17) |
 | `other_game`, `other_game_tests` (trava) | as áreas novas, com os números dele |
 | `nexum_render`, `nexum_render_tests`, `nexum_render_allocation_tests`, `nexum_render_shaders` | o desenho do chão, os shaders dele e as contagens do quadro; quanto o quadro esperou pela tela; e a cópia de uma vez da imagem lida da placa (T08) |
 | `MuOnline`, `muonline_tests`, `muonline_frame_allocation_tests`, `muonline_real_cache_tests` | a ligação com o `nexum_asset_loading` (T12); a área nova `Mu/Ground`; a aba em 3D no `Mu/MapTool`; o tempo do processador no `Mu/Foundation`; as cópias da P-0066 e da P-0080; nos testes que desenham sem janela, um dispositivo de vídeo por arquivo (T08); e, no `Mu/Assets`, o nome da grade do chão no cache, com as listas dos modelos e dos mapas mostrando que a deixam de fora (T15) |
@@ -71,7 +71,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | Kit: `Camera` (nova) | nenhuma |
 | Kit: `Light` (nova) | `Grid` |
 | Kit: `Terrain` (nova) | `Grid` e `Light` |
-| MU: `Ground` (nova, nos dois builds) | `Assets` e `World` |
+| MU: `Ground` (nova, nos dois builds) | `Assets` e `World`. Na T17, só a `World`, pelo bit da altura especial; a `Assets` entra na lista com a carga (T22) |
 | MU: `MapTool` | as de hoje e a `Ground` |
 
 ## Os consertos e as regras
@@ -121,7 +121,11 @@ Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jog
 
 - **`Grid/HeightGrid.hpp`:** as alturas de uma grade, com o lado da célula, a altura de quem está fora e a regra da altura especial como dados do jogo. Dá a altura de um canto, a de um ponto (a mistura dos 4 cantos, primeiro em Y e depois em X) e a dos dois triângulos de uma célula. Também é um dado do jogo o que fica no lugar dos cantos que faltam na última coluna e na última linha (T16): no MU, os do outro lado, como se o mapa desse a volta. Uma célula sem os 4 cantos não tem triângulos.
 - **`Grid/GroundRay.hpp`:** a célula e o ponto que um raio atinge primeiro. Percorre só as células que o raio cruza, em vez de todas as visíveis, e testa os dois triângulos de cada uma. Um ponto em cima de uma aresta conta, ao contrário do original, que o perde. Um teste compara com a busca bruta, por todos os triângulos. O raio é uma linha de um ponto a outro, e o fim dela é o alcance que o jogo dá (T16). Como no original, só a face de cima conta.
-- **`Camera/AerialCamera.hpp`:** a posição, a vista, a projeção e o raio de um pixel, a partir de um alvo, dos ângulos, da distância, do ângulo horizontal de referência, da proporção de referência e dos dois planos. O ângulo vertical vem da proporção de referência, e nunca da janela. O zoom por níveis anda uma fração do que falta a cada tick, e o desenho interpola entre dois ticks.
+- **`Camera/AerialCamera.hpp`:** a posição, a vista, a projeção e o raio de um pixel, a partir de um alvo, dos ângulos, da distância, do ângulo horizontal de referência, da proporção de referência e dos dois planos. O ângulo vertical vem da proporção de referência, e nunca da janela. O zoom por níveis anda uma fração do que falta a cada tick, e o desenho interpola entre dois ticks. Como ficou (T17):
+  - **a altura do olho** é outra regra do jogo: uma parte da distância, medida pelo chão, mais um número fixo. No MU ela é D − 150 e não vem dos ângulos, por isso só uma distância mira os pés;
+  - **o raio de um pixel** vai do olho ao ponto que aparece naquele lugar da imagem, a uma profundidade medida para a frente. Assim a `Camera` não usa a `Grid`: quem as junta é o jogo;
+  - **tudo em `double`,** e quem entrega as matrizes à placa as arredonda uma vez. Os ângulos chegam em graus, como nas fontes;
+  - **o zoom** tem o cabeçalho dele, `Camera/CameraZoom.hpp`.
 - **`Light/LightGrid.hpp`:** uma cor por canto. A luz de base é a imagem dada pelo jogo vezes o fator da encosta, que é uma regra opcional (a direção do sol e a soma). Trocar a regra refaz só a grade. As luzes dinâmicas entram depois, por cima dela, com os valores acima de 1 guardados.
 - **`Terrain/GroundParts.hpp`:** o chão em partes de 16 × 16 células, cada uma com a malha e a caixa em volta dela, e as que uma câmera vê. O jogo diz, para cada célula, o desenho de baixo, o de cima, se cada um anda e se a célula existe. A última coluna e a última linha não são desenhadas.
 
@@ -141,6 +145,7 @@ Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jog
 | Peça | O que faz |
 |---|---|
 | `GroundNumbers` | os números da câmera, das encostas, da água, do fundo e do alcance do raio, conferidos na compilação onde der |
+| `CameraTarget` | o ponto que a câmera segue: os pés do personagem e, numa célula de altura especial, Z = 1.201 (T17) |
 | `GroundTextures` | o nome da textura de cada índice e as pastas com um chão especial, com o motivo de cada uma |
 | `GroundCells` | a regra das duas camadas: qual é a de baixo, qual é a de cima e quais andam |
 | `GroundLoading` | a carga de um mapa: num worker, as grades, a luz, as texturas e as partes; na thread principal, o envio dentro dos 2 ms do quadro |
@@ -219,7 +224,12 @@ Base: o cliente `c405ae907` e o servidor `b53c704c6`. A versão da central é a 
 
 ## Suficiência das descrições
 
-Os exemplos foram refeitos só com a descrição, num roteiro próprio fora do repositório, em 2026-12-27, e bateram com os da central. **Uma diferença,** que não muda nenhuma regra: o quarto exemplo de clique da §10 só bate com o herói na altura 219, a do canto da célula (184, 121). Pela regra das duas specs, a altura no meio dela é 213,375, e o ponto clicado seria (17.752,48; 12.122,08), na mesma célula. O teste dá a altura do herói como entrada, com os dois casos. A dúvida vai para a central [sem pressa](#para-levar-à-central-sem-segurar-a-fatia).
+Os exemplos foram refeitos só com a descrição, num roteiro próprio fora do repositório, em 2026-12-27, e bateram com os da central. **Duas diferenças,** que não mudam nenhuma regra e vão para a central [sem pressa](#para-levar-à-central-sem-segurar-a-fatia):
+
+- **o quarto exemplo de clique** da §10 só bate com o herói na altura 219, a do canto da célula (184, 121). Pela regra das duas specs, a altura no meio dela é 213,375, e o ponto clicado seria (17.752,49; 12.122,07), na mesma célula. O teste dá a altura do herói como entrada, com os dois casos;
+- **a tabela do zoom** da §10 diz de que lado do herói cai o meio da tela com os dois lados trocados em relação à posição da câmera que a própria §10 dá (T17). As distâncias batem: 39, 26, 13, 0, 13, 26, 39 e 52. O teste confere as distâncias, e não o lado.
+
+**A posição da câmera** usa o cosseno de 45°, que a central escreve como 0,7071. Com ele, os cinco pontos e os quatro cliques saem iguais aos da central em todas as casas que ela escreve. Com 0,7071 redondo, como na primeira conta deste plano, sobrava até 0,01 (T17).
 
 ### Comportamento: o arquivo do chão
 
@@ -307,7 +317,7 @@ Os exemplos foram refeitos só com a descrição, num roteiro próprio fora do r
 
 | Entrada | Resultado esperado | De onde veio |
 |---|---|---|
-| o herói em (16.650; 12.750; 165), D = 1.300 | a câmera em (17.569,23; 11.830,77; 1.315), olhando para (−0,52959; 0,52959; −0,66262) | calculado; bate com a central |
+| o herói em (16.650; 12.750; 165), D = 1.300 | a câmera em (17.569,24; 11.830,76; 1.315), olhando para (−0,52959; 0,52959; −0,66262) | calculado; bate com a central |
 | 1.280 × 768; os pontos (16.700; 12.700), (16.700; 12.800), (16.600; 12.800) e (16.600; 12.700), em Z = 165 | (640,0; 423,1), (697,3; 383,9), (640,0; 347,1) e (582,7; 383,9) | calculado; bate com a central |
 | qualquer janela | 30,54° na vertical; na horizontal, 40° em 1.024 × 768, 48,93° em 1.280 × 768 e 51,77° em 1.920 × 1.080 | calculado pela descrição |
 | de 1.300 para 1.400, tick a tick | 1.333,33; 1.355,56; 1.370,37; 1.380,25 | calculado pela descrição |
@@ -326,10 +336,10 @@ Os exemplos foram refeitos só com a descrição, num roteiro próprio fora do r
 | Entrada | Resultado esperado | De onde veio |
 |---|---|---|
 | o herói na (166, 127), pixel (640, 384) | (166, 127), em (16.650,11; 12.749,89; 165) | calculado; bate com a central |
-| o mesmo, pixel (100, 600) | (163, 121), em (16.357,41; 12.140,26; 22,5) | calculado; bate com a central em 0,01 |
-| o mesmo, pixel (1.200, 300) | (169, 135), em (16.991,75; 13.585,89; 22,5) | calculado; bate com a central em 0,01 |
-| o herói na (184, 121), em Z = 219, pixel (300, 200) | (177, 121), em (17.744,90; 12.126,25; 165) | calculado com a altura do canto; bate com a central em 0,01 |
-| o mesmo, em Z = 213,375 | (177, 121), em (17.752,48; 12.122,08; 165) | calculado pela regra da altura |
+| o mesmo, pixel (100, 600) | (163, 121), em (16.357,41; 12.140,26; 22,5) | calculado; bate com a central |
+| o mesmo, pixel (1.200, 300) | (169, 135), em (16.991,75; 13.585,89; 22,5) | calculado; bate com a central |
+| o herói na (184, 121), em Z = 219, pixel (300, 200) | (177, 121), em (17.744,90; 12.126,25; 165) | calculado com a altura do canto; bate com a central |
+| o mesmo, em Z = 213,375 | (177, 121), em (17.752,49; 12.122,07; 165) | calculado pela regra da altura |
 
 ### Comportamento: a altura de um ponto
 
@@ -367,9 +377,11 @@ Perguntas abertas para a central: nenhuma
 
 ### Para levar à central, sem segurar a fatia
 
-O dono pode copiar o texto abaixo para uma sessão aberta na pasta da central, junto com a pergunta sobre a posição de outro jogador, que está em ["Para levar à central"](../0009-andar/tasks.md#para-levar-à-central) na fatia 9. O agente certo parece ser o `render`.
+O dono pode copiar os dois textos abaixo para uma sessão aberta na pasta da central, junto com a pergunta sobre a posição de outro jogador, que está em ["Para levar à central"](../0009-andar/tasks.md#para-levar-à-central) na fatia 9. O agente certo parece ser o `render`.
 
-> Na spec `docs/specs/formatos/chao-do-mapa-map.md`, §10, o quarto exemplo de clique (pixel (300, 200), herói na célula (184, 121)) só bate com o herói em Z = 219, que é a altura do canto (184, 121). Pela consulta de altura da spec do `.OZB`, a mistura dos quatro cantos no meio da célula dá 213,375, e o ponto clicado seria (17.752,48; 12.122,08), na mesma célula. Qual Z a câmera do MuMain usa com o herói parado no meio de uma célula inclinada? Se for a mistura, corrija o exemplo. Se for a do canto, corrija a regra "Z da altura do chão sob ele". Use `/investigar`, registre o achado e atualize a spec.
+> Na spec `docs/specs/formatos/chao-do-mapa-map.md`, §10, o quarto exemplo de clique (pixel (300, 200), herói na célula (184, 121)) só bate com o herói em Z = 219, que é a altura do canto (184, 121). Pela consulta de altura da spec do `.OZB`, a mistura dos quatro cantos no meio da célula dá 213,375, e o ponto clicado seria (17.752,49; 12.122,07), na mesma célula. Qual Z a câmera do MuMain usa com o herói parado no meio de uma célula inclinada? Se for a mistura, corrija o exemplo. Se for a do canto, corrija a regra "Z da altura do chão sob ele". Use `/investigar`, registre o achado e atualize a spec.
+
+> Na mesma §10, a tabela do zoom diz que, com D = 1.000, o ponto olhado fica 39 unidades "além" do herói, do lado oposto à câmera, e, com D = 1.700, 52 "aquém", do lado dela. Pela posição da própria §10, (0,7071 D; −0,7071 D; D − 150), com o olhar 41,5° para baixo, o raio do meio da tela anda (D − 150) ÷ tan(41,5°) pelo chão. São 960,75 para D = 1.000, então ele cai 39 antes do herói, do lado da câmera; e 1.752 para D = 1.700, 52 depois dele. As distâncias batem, e só os lados estão trocados. Se a posição estiver certa, troque "além" e "aquém" na tabela. Se a tabela veio de uma medição na tela, a conta da posição é que precisa de revisão.
 
 ## Riscos
 

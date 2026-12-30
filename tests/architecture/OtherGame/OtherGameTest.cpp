@@ -3,6 +3,9 @@
 #include <cstdint>
 #include <vector>
 
+#include "Nexum/Core/Math.hpp"
+#include "Nexum/GridRpg/Camera/AerialCamera.hpp"
+#include "Nexum/GridRpg/Camera/CameraZoom.hpp"
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 #include "Nexum/GridRpg/Grid/GridCell.hpp"
 #include "Nexum/GridRpg/Grid/GroundRay.hpp"
@@ -12,6 +15,7 @@
 #include "Nexum/Time/Seconds.hpp"
 #include "OtherGame/OtherGame.hpp"
 
+using nexum::core::DVec3;
 using nexum::gridrpg::AttributeGrid;
 using nexum::gridrpg::GridCell;
 using nexum::time::Seconds;
@@ -123,4 +127,44 @@ TEST_CASE("[0010-CA-15] another game of the genre has the ground of the kit with
     CHECK(hit->cell == GridCell{.x = 1, .y = 0});
     CHECK(hit->point.x == doctest::Approx(2.5));
     CHECK(hit->point.z == doctest::Approx(4.5));
+}
+
+TEST_CASE("[0010-CA-13] another game of the genre has the camera of the kit with its own numbers") {
+    // The hero stands on the wall of a castle. The expected numbers were worked out apart from the kit, from
+    // what its header says of the camera. With any number of another game in the place of the one of this
+    // game, at least one of them would be another: the two angles, how high the eye is for its distance, how
+    // wide it sees and in which image, the two planes and the three numbers of the zoom.
+    constexpr DVec3 kHero{5.0, 3.0, 12.0};
+    constexpr nexum::gridrpg::ImageSize kWindow{.width = 1600, .height = 900};
+    nexum::gridrpg::CameraZoom zoom(other_game::kCameraZoom);
+    CHECK(zoom.DistanceAt(1.0F) == 16.0);
+    const nexum::gridrpg::AerialCamera camera(other_game::kHeroCamera, kHero, zoom.DistanceAt(1.0F));
+    CHECK(camera.Eye().x == doctest::Approx(-8.856406));
+    CHECK(camera.Eye().y == doctest::Approx(-5.0));
+    CHECK(camera.Eye().z == doctest::Approx(38.0));
+
+    // Where a flag 4 m to the east of the hero is drawn in the window.
+    const nexum::core::DMat4 drawing = camera.Projection(kWindow) * camera.View();
+    const DVec3 flag = nexum::core::ProjectPoint(drawing, kHero + DVec3{4.0, 0.0, 0.0});
+    CHECK((1.0 + flag.x) * 800.0 == doctest::Approx(870.390905));
+    CHECK((1.0 - flag.y) * 450.0 == doctest::Approx(413.710980));
+
+    // What the mouse sees 60 m ahead, and where the drawing under it starts and ends.
+    const auto seenAt = [&](double depth) {
+        return camera.PointSeenAt({400.0F, 300.0F}, kWindow, depth).value_or(DVec3{});
+    };
+    CHECK(seenAt(60.0).x == doctest::Approx(16.032619));
+    CHECK(seenAt(60.0).y == doctest::Approx(33.625586));
+    CHECK(seenAt(60.0).z == doctest::Approx(-6.630869));
+    CHECK(nexum::core::ProjectPoint(drawing, seenAt(0.4)).z < 0.0);
+    CHECK(nexum::core::ProjectPoint(drawing, seenAt(0.6)).z > 0.0);
+    CHECK(nexum::core::ProjectPoint(drawing, seenAt(89.0)).z < 1.0);
+    CHECK(nexum::core::ProjectPoint(drawing, seenAt(91.0)).z > 1.0);
+
+    // The player moves the camera away: half of the way from 16 m to 24 m, and then half of what is left.
+    zoom.Step(1);
+    zoom.Advance();
+    CHECK(zoom.DistanceAt(1.0F) == 20.0);
+    zoom.Advance();
+    CHECK(zoom.DistanceAt(1.0F) == 22.0);
 }

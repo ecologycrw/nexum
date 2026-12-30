@@ -109,7 +109,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - **Feita entre a T15 e a T16 da fatia 10** (2026-12-30), com o dono escolhendo "Os dois ajustes": o `-noreset` está nos dois jobs da CI que usam o Xvfb e no comando do [guia do dev](setup/DEV.md). A causa continua uma suspeita, por isso a proposta fica aberta até as rodadas seguintes responderem:
   - **se a mensagem "No available video device" voltar** num job do Linux, a suspeita estava errada, e a causa é outra;
   - **se ela não voltar,** a conta é esta: até a T15, ela apareceu em 2 das 13 rodadas da fatia em que o `build-test (linux-clang)` chegou ao fim. Se a chance fosse sempre essa, 18 rodadas seguidas sem ela teriam menos de 5% de chance de ser sorte. A partir daí, a proposta pode ser fechada.
-  - **a contagem:** 1 de 18. Na [primeira rodada](https://github.com/ecologycrw/nexum/actions/runs/52840851690) com a opção (`33cc0e5`, 2026-12-30), o `build-test (linux-clang)` chegou ao fim, e a mensagem não apareceu nem nele nem nos outros dois jobs do Linux.
+  - **a contagem:** 2 de 18. Na [primeira rodada](https://github.com/ecologycrw/nexum/actions/runs/52840851690) com a opção (`33cc0e5`, 2026-12-30) e na [segunda](https://github.com/ecologycrw/nexum/actions/runs/52850155216) (`cc4e893`, a T16, no mesmo dia), o `build-test (linux-clang)` chegou ao fim, e a mensagem não apareceu nem nele nem nos outros dois jobs do Linux.
 
 ### P-0087: o antivírus do Windows apaga programas de teste recém-compilados
 - Origem: fatia 10, T08, em 2026-12-28, num `verify` que falhou sem erro no código

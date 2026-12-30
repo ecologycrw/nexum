@@ -3,6 +3,8 @@
 nexum_add_library(nexum_gridrpg
     ALIAS Nexum::GridRpg
     SOURCES
+        Private/Camera/AerialCamera.cpp
+        Private/Camera/CameraZoom.cpp
         Private/Grid/AttributeGrid.cpp
         Private/Grid/GroundRay.cpp
         Private/Grid/HeightGrid.cpp
