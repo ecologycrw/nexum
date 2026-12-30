@@ -1,4 +1,4 @@
-#include "Nexum/Assets/ModelLoader.hpp"
+#include "Nexum/AssetLoading/ModelLoader.hpp"
 
 #include <algorithm>
 #include <cstddef>
@@ -13,7 +13,7 @@
 #include "Nexum/Core/Rgba8.hpp"
 #include "Nexum/Time/MonotonicClock.hpp"
 
-namespace nexum::assets {
+namespace nexum::asset_loading {
 
 namespace {
 
@@ -37,7 +37,7 @@ struct ReadMaterial {
 
 // What the worker read and checked, ready for the GPU.
 struct ReadFiles {
-    Model model;
+    assets::Model model;
     // The vertices of each mesh, as the GPU takes them.
     std::vector<std::vector<render::MeshVertex>> vertices;
     std::vector<ReadMaterial> materials;
@@ -45,10 +45,10 @@ struct ReadFiles {
     std::vector<ReadTexture> textures;
 };
 
-[[nodiscard]] std::vector<render::MeshVertex> VerticesOf(const ModelMesh& mesh) {
+[[nodiscard]] std::vector<render::MeshVertex> VerticesOf(const assets::ModelMesh& mesh) {
     std::vector<render::MeshVertex> vertices;
     vertices.reserve(mesh.vertices.size());
-    for (const ModelVertex& vertex : mesh.vertices) {
+    for (const assets::ModelVertex& vertex : mesh.vertices) {
         vertices.push_back(render::MeshVertex{.position = vertex.position,
                                               .normal = vertex.normal,
                                               .uv = vertex.uv,
@@ -60,8 +60,8 @@ struct ReadFiles {
 
 // Finds the texture of a material: the first of its names that the VFS has. Reads and checks it, unless an
 // earlier material already did.
-[[nodiscard]] core::Result<void> ReadMaterialTexture(const Vfs& vfs, const ModelRequest& request,
-                                                     const ModelMaterial& material,
+[[nodiscard]] core::Result<void> ReadMaterialTexture(const assets::Vfs& vfs, const ModelRequest& request,
+                                                     const assets::ModelMaterial& material,
                                                      std::vector<std::string>& foundNames, ReadFiles& files,
                                                      ReadMaterial& read) {
     if (request.textureNames) {
@@ -77,11 +77,11 @@ struct ReadFiles {
         read.texture = static_cast<std::size_t>(std::distance(foundNames.begin(), known));
         return {};
     }
-    auto bytes = vfs.Read(read.found, kLargestTextureFile);
+    auto bytes = vfs.Read(read.found, assets::kLargestTextureFile);
     if (!bytes) {
         return core::MakeError("could not read the texture " + read.found + ": " + bytes.error().message);
     }
-    auto texture = ParseTexture(*bytes);
+    auto texture = assets::ParseTexture(*bytes);
     if (!texture) {
         return core::MakeError("the texture " + read.found + " is not valid: " + texture.error().message);
     }
@@ -93,12 +93,12 @@ struct ReadFiles {
 }
 
 // The work of the worker: reads and checks the model, then the textures of its materials.
-[[nodiscard]] core::Result<ReadFiles> ReadModelFiles(const Vfs& vfs, const ModelRequest& request) {
+[[nodiscard]] core::Result<ReadFiles> ReadModelFiles(const assets::Vfs& vfs, const ModelRequest& request) {
     auto bytes = vfs.Read(request.model, kLargestModelFile);
     if (!bytes) {
         return core::MakeError("could not read the model " + request.model + ": " + bytes.error().message);
     }
-    auto model = ParseModel(*bytes);
+    auto model = assets::ParseModel(*bytes);
     if (!model) {
         return core::MakeError("the model " + request.model + " is not valid: " + model.error().message);
     }
@@ -107,7 +107,7 @@ struct ReadFiles {
 
     ReadFiles files;
     files.vertices.reserve(model->meshes.size());
-    for (const ModelMesh& mesh : model->meshes) {
+    for (const assets::ModelMesh& mesh : model->meshes) {
         files.vertices.push_back(VerticesOf(mesh));
     }
     files.materials.resize(model->materials.size());
@@ -131,7 +131,7 @@ struct Mailbox {
 
 class ReadJob final : public jobs::Job {
 public:
-    ReadJob(const Vfs& vfs, ModelRequest request, std::shared_ptr<Mailbox> mailbox)
+    ReadJob(const assets::Vfs& vfs, ModelRequest request, std::shared_ptr<Mailbox> mailbox)
         : m_vfs(vfs), m_request(std::move(request)), m_mailbox(std::move(mailbox)) {}
 
     void Run() override { m_result = ReadModelFiles(m_vfs, m_request); }
@@ -139,7 +139,7 @@ public:
     void Complete() override { m_mailbox->result = std::move(m_result); }
 
 private:
-    const Vfs& m_vfs;
+    const assets::Vfs& m_vfs;
     ModelRequest m_request;
     std::shared_ptr<Mailbox> m_mailbox;
     core::Result<ReadFiles> m_result = core::MakeError("the reading of the model did not run");
@@ -161,7 +161,7 @@ core::Image MissingTextureImage() {
 
 struct ModelLoader::Inner {
     jobs::JobSystem& jobs;
-    const Vfs& vfs;
+    const assets::Vfs& vfs;
     render::MeshStore& meshes;
     render::TextureStore& textures;
 
@@ -284,7 +284,7 @@ struct ModelLoader::Inner {
     }
 };
 
-ModelLoader::ModelLoader(jobs::JobSystem& jobs, const Vfs& vfs, render::MeshStore& meshes,
+ModelLoader::ModelLoader(jobs::JobSystem& jobs, const assets::Vfs& vfs, render::MeshStore& meshes,
                          render::TextureStore& textures)
     : m_inner(
           std::make_unique<Inner>(Inner{.jobs = jobs, .vfs = vfs, .meshes = meshes, .textures = textures})) {}
@@ -393,4 +393,4 @@ std::optional<render::TextureHandle> ModelLoader::MissingTexture() const noexcep
     return m_inner->missing;
 }
 
-} // namespace nexum::assets
+} // namespace nexum::asset_loading

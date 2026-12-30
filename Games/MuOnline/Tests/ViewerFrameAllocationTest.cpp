@@ -38,9 +38,9 @@
 #include "Mu/Viewer/ModelsPanel.hpp"
 #include "Mu/Viewer/MonstersPanel.hpp"
 #include "Mu/Viewer/ViewerTools.hpp"
+#include "Nexum/AssetLoading/ModelLoader.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Assets/Model.hpp"
-#include "Nexum/Assets/ModelLoader.hpp"
 #include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Authoring/Selection.hpp"
 #include "Nexum/Core/Math.hpp"
@@ -455,8 +455,9 @@ void AddFigurePanels(std::vector<Act>& acts, core::Vec2 textureLine, const Figur
 
 // The first texture sent for a figure, in the order of the textures of its models, which the Inspector lists
 // in that order (ModelInspector::TextureMiddle).
-[[nodiscard]] nexum::render::TextureHandle FirstTexture(std::span<const nexum::assets::LoadedModel> figure) {
-    for (const nexum::assets::LoadedModel& model : figure) {
+[[nodiscard]] nexum::render::TextureHandle
+FirstTexture(std::span<const nexum::asset_loading::LoadedModel> figure) {
+    for (const nexum::asset_loading::LoadedModel& model : figure) {
         if (!model.textures.empty()) {
             return model.textures.front();
         }
@@ -819,7 +820,7 @@ TEST_CASE("[0005-CA-14] after two rounds of the person as warm-up, 1000 frames o
     REQUIRE(loop.Run(viewer_shell::kSettledFrames) == 0);
     const std::optional<nexum::authoring::Selected> chosen = tools->Shell().Choice().Current();
     REQUIRE(chosen.has_value());
-    const nexum::assets::LoadedModel* const shown = setup->viewer->Shown();
+    const nexum::asset_loading::LoadedModel* const shown = setup->viewer->Shown();
     REQUIRE(shown != nullptr);
     REQUIRE_FALSE(shown->textures.empty());
     const std::optional<core::Vec2> textureLine = tools->InspectorOfModel().TextureMiddle(0);

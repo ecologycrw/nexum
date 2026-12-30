@@ -2,10 +2,10 @@
 
 // The virtual file system (IV.4 of the reference spec). The game asks for a file by its name, relative and
 // with "/" between the folders (CheckCachePath), and never knows where it comes from: each mount is a source
-// with a priority. Today the only source is a folder (FolderSource.hpp); the package of the game of P-0030
-// becomes another source, with the same interface, without changing who reads. The destination mounts the
-// mods over the converted cache, and the cache over the content of the game's own (D-08); the viewer mounts
-// only the cache.
+// with a priority. Today the only source is a folder, which Engine/AssetLoading opens
+// (Nexum/AssetLoading/FolderSource.hpp); the package of the game of P-0030 becomes another source, with the
+// same interface, without changing who reads. The destination mounts the mods over the converted cache, and
+// the cache over the content of the game's own (D-08); the viewer mounts only the cache.
 //
 // Mount runs before the reading starts. Afterwards, Find and Read only read what the mounts keep, so they run
 // on any thread at the same time, as the loading on the workers does, while no Mount runs. Reading a file

@@ -26,7 +26,7 @@
 #include "Nexum/Render/TextureStore.hpp"
 #include "Nexum/Time/Seconds.hpp"
 
-namespace nexum::assets {
+namespace nexum::asset_loading {
 
 // The largest file of a model that the loading reads, in bytes: the same limit as the export of the importer.
 inline constexpr std::size_t kLargestModelFile = std::size_t{1024} * 1024 * 1024;
@@ -60,7 +60,7 @@ struct MaterialTexture {
     std::string found;
     // The names tried, in order, for the log when none was found.
     std::vector<std::string> tried;
-    // What the file of the texture says (Texture.hpp); false for the checkerboard.
+    // What the file of the texture says (Nexum/Assets/Texture.hpp); false for the checkerboard.
     bool hasAlpha = false;
     bool hasHoles = false;
 };
@@ -70,7 +70,7 @@ struct LoadedModel {
     // The name of the model in the VFS.
     std::string name;
     // The model as its file gives it; the vertices and the indices of its meshes stay on the CPU too.
-    Model model;
+    assets::Model model;
     // One for each mesh of the model, in its order. A mesh without vertices or without triangles has nothing
     // to draw: it keeps the empty handle, which refers to nothing, and is not sent.
     std::vector<render::MeshHandle> meshes;
@@ -96,7 +96,7 @@ class ModelLoader {
 public:
     // The job system, the VFS and the stores must outlive the loader. The job system must stop before the VFS
     // is destroyed, because a worker may still be reading it.
-    ModelLoader(jobs::JobSystem& jobs, const Vfs& vfs, render::MeshStore& meshes,
+    ModelLoader(jobs::JobSystem& jobs, const assets::Vfs& vfs, render::MeshStore& meshes,
                 render::TextureStore& textures);
     ModelLoader(const ModelLoader&) = delete;
     ModelLoader& operator=(const ModelLoader&) = delete;
@@ -134,4 +134,4 @@ private:
     std::unique_ptr<Inner> m_inner;
 };
 
-} // namespace nexum::assets
+} // namespace nexum::asset_loading

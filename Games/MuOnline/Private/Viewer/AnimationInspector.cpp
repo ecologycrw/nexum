@@ -10,8 +10,8 @@
 #include "Mu/CountText.hpp"
 #include "Mu/Viewer/FigureOpening.hpp"
 #include "Nexum/Animation/FrameAdvance.hpp"
+#include "Nexum/AssetLoading/ModelLoader.hpp"
 #include "Nexum/Assets/Model.hpp"
-#include "Nexum/Assets/ModelLoader.hpp"
 #include "Nexum/Authoring/Gui.hpp"
 
 namespace mu::viewer {

@@ -6,10 +6,10 @@
 // together: a loose model of the cache, a figure of one model; a character (the model of the player, whose
 // skeleton gives the pose, and the 5 parts of its form, Mu/Viewer/CharacterFigure.hpp); or a monster (its
 // monster model, or the model of the player and the parts of its body, Mu/Viewer/MonsterFigure.hpp). The
-// loader loads one model at a time (nexum::assets::ModelLoader), so the models of a figure load one after the
-// other, in their order, and the figure opens when the last one is on the GPU. A load that fails gives back
-// what was already loaded, and the figure does not open, with the reason (CA-08 of slice 6). The viewer
-// (ModelViewer) asks for a figure, and draws it once it is open.
+// loader loads one model at a time (nexum::asset_loading::ModelLoader), so the models of a figure load one
+// after the other, in their order, and the figure opens when the last one is on the GPU. A load that fails
+// gives back what was already loaded, and the figure does not open, with the reason (CA-08 of slice 6). The
+// viewer (ModelViewer) asks for a figure, and draws it once it is open.
 
 #include <cstddef>
 #include <cstdint>
@@ -19,7 +19,7 @@
 #include <string_view>
 #include <vector>
 
-#include "Nexum/Assets/ModelLoader.hpp"
+#include "Nexum/AssetLoading/ModelLoader.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Time/MonotonicClock.hpp"
@@ -77,7 +77,7 @@ class FigureOpening {
 public:
     // Without a figure. The loader and `log` must outlive the opening; the loader must be Idle, and only the
     // opening uses it.
-    FigureOpening(nexum::assets::ModelLoader& loader, nexum::debug::Logger& log) noexcept;
+    FigureOpening(nexum::asset_loading::ModelLoader& loader, nexum::debug::Logger& log) noexcept;
     FigureOpening(const FigureOpening&) = delete;
     FigureOpening& operator=(const FigureOpening&) = delete;
     FigureOpening(FigureOpening&&) = delete;
@@ -122,7 +122,7 @@ public:
     [[nodiscard]] const std::optional<OpenFailure>& Failure() const noexcept { return m_failure; }
     // The models of the figure open, as the loader gave them, with their meshes and their textures on the
     // GPU, in the order of the figure; none without a figure open.
-    [[nodiscard]] std::span<const nexum::assets::LoadedModel> Models() const noexcept;
+    [[nodiscard]] std::span<const nexum::asset_loading::LoadedModel> Models() const noexcept;
     // The time since the first model of the figure started loading, for the log.
     [[nodiscard]] nexum::time::Seconds LoadingTime() const noexcept { return m_loadingClock.Elapsed(); }
 
@@ -131,7 +131,7 @@ private:
     // looked for, in their order.
     struct AskedModel {
         std::string name;
-        nexum::assets::ModelRequest request;
+        nexum::asset_loading::ModelRequest request;
         std::vector<std::string> textureFolders;
     };
 
@@ -164,7 +164,7 @@ private:
     // Gives the models loaded back to the loader, and forgets the rest of the queue.
     void GiveFigureBack() noexcept;
 
-    nexum::assets::ModelLoader* m_loader;
+    nexum::asset_loading::ModelLoader* m_loader;
     nexum::debug::Logger* m_log;
     // The figure asked last that does not wait: open, loading its models, or that could not be opened.
     std::string m_name;
@@ -173,7 +173,7 @@ private:
     std::vector<AskedModel> m_queue;
     std::size_t m_next = 0;
     // Its models that loaded, in their order.
-    std::vector<nexum::assets::LoadedModel> m_loaded;
+    std::vector<nexum::asset_loading::LoadedModel> m_loaded;
     bool m_open = false;
     // The model that the loader loads, or loaded last.
     std::string m_loadingModel;

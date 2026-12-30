@@ -10,7 +10,7 @@ O visualizador de modelos do modo de autoria: o `MuClient --authoring` abre um m
 
 | Alvo do build | Camada | Papel |
 |---|---|---|
-| `MuOnline` | Games | biblioteca do módulo MU; esta área fica em `Mu/Viewer` e só entra no build de desenvolvimento (`NEXUM_AUTHORING`). Nos dois builds, o `MuOnline` liga o `Nexum::Animation`, pelas regras dos clipes de `Mu/Assets`, e, por dentro, o `Nexum::Assets` e o `Nexum::Platform`. Só no build de desenvolvimento, o visualizador torna os dois públicos e liga também o `Nexum::Jobs` e o `Nexum::Authoring`, pelos painéis |
+| `MuOnline` | Games | biblioteca do módulo MU; esta área fica em `Mu/Viewer` e só entra no build de desenvolvimento (`NEXUM_AUTHORING`). Nos dois builds, o `MuOnline` liga o `Nexum::Animation`, pelas regras dos clipes de `Mu/Assets`, e, por dentro, o `Nexum::Assets` e o `Nexum::Platform`. Só no build de desenvolvimento, o visualizador torna os dois públicos e liga também o `Nexum::AssetLoading`, pela carga dos modelos, o `Nexum::Jobs` e o `Nexum::Authoring`, pelos painéis |
 | `MuClient` | Games | o programa: o visualizador na janela, com as ferramentas (`App/Private/ViewerApp.cpp`), a janela e os arquivos que toda ferramenta de autoria usa (`App/Private/ToolWindow.hpp` e `ToolFiles.hpp`) e a captura (`App/Private/ProofCapture.cpp`) |
 | `muonline_viewer_test_cache` | Games | grava na pasta de build o cache que os testes do `MuClient` abrem, com os arquivos de `Tests/ViewerTestCache.hpp` |
 

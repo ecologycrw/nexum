@@ -45,7 +45,7 @@ std::string NamedFigure(FigureKind kind, std::string_view name) {
     return std::string(what) + std::string(name);
 }
 
-FigureOpening::FigureOpening(nexum::assets::ModelLoader& loader, nexum::debug::Logger& log) noexcept
+FigureOpening::FigureOpening(nexum::asset_loading::ModelLoader& loader, nexum::debug::Logger& log) noexcept
     : m_loader(&loader), m_log(&log) {}
 
 FigureOpening::~FigureOpening() {
@@ -60,7 +60,7 @@ core::Result<void> FigureOpening::Open(FigureRequest figure) {
     GiveFigureBack();
     m_failure.reset();
     // The loader loads one model at a time: the new figure waits for its turn, in place of one that waited.
-    if (m_loader->State() != nexum::assets::LoadState::Idle) {
+    if (m_loader->State() != nexum::asset_loading::LoadState::Idle) {
         m_log->Info(kViewerCategory, NamedFigure(asked->kind, asked->name) +
                                          " waits for the loading of the model " + m_loadingModel + " to end");
         m_waiting.emplace(std::move(*asked));
@@ -95,10 +95,10 @@ core::Result<FigureOpening::AskedModel> FigureOpening::AskModel(FigureModel mode
         model.textureFolders.empty() ? std::vector<std::string>{assets::TextureFolderOfModel(model.name)}
                                      : std::move(model.textureFolders);
     // The search runs on a worker, so it keeps its own copy of the folders.
-    nexum::assets::ModelRequest request{.model = std::move(*path),
-                                        .textureNames = [folders](std::string_view texture) {
-                                            return assets::TexturePathsIn(folders, texture);
-                                        }};
+    nexum::asset_loading::ModelRequest request{.model = std::move(*path),
+                                               .textureNames = [folders](std::string_view texture) {
+                                                   return assets::TexturePathsIn(folders, texture);
+                                               }};
     return AskedModel{
         .name = std::move(model.name), .request = std::move(request), .textureFolders = std::move(folders)};
 }
@@ -125,10 +125,10 @@ void FigureOpening::StartNextModel() {
 }
 
 bool FigureOpening::MoveOn() {
-    if (m_loader->State() == nexum::assets::LoadState::Idle) {
+    if (m_loader->State() == nexum::asset_loading::LoadState::Idle) {
         return false;
     }
-    if (m_loader->Step() != nexum::assets::LoadState::Done) {
+    if (m_loader->Step() != nexum::asset_loading::LoadState::Done) {
         return false;
     }
     return TakeLoaded();
@@ -183,7 +183,7 @@ void FigureOpening::Fail(std::string reason) {
 }
 
 void FigureOpening::GiveFigureBack() noexcept {
-    for (nexum::assets::LoadedModel& model : m_loaded) {
+    for (nexum::asset_loading::LoadedModel& model : m_loaded) {
         m_loader->Release(model);
     }
     m_loaded.clear();
@@ -193,7 +193,7 @@ void FigureOpening::GiveFigureBack() noexcept {
 }
 
 bool FigureOpening::Loading() const noexcept {
-    return m_loader->State() != nexum::assets::LoadState::Idle || m_waiting.has_value();
+    return m_loader->State() != nexum::asset_loading::LoadState::Idle || m_waiting.has_value();
 }
 
 FigureKind FigureOpening::Kind() const noexcept {
@@ -204,7 +204,7 @@ std::string_view FigureOpening::Name() const noexcept {
     return m_waiting ? std::string_view(m_waiting->name) : std::string_view(m_name);
 }
 
-std::span<const nexum::assets::LoadedModel> FigureOpening::Models() const noexcept {
+std::span<const nexum::asset_loading::LoadedModel> FigureOpening::Models() const noexcept {
     if (!m_open) {
         return {};
     }

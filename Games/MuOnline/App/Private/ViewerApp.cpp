@@ -88,8 +88,8 @@ core::Result<void> ViewerApp::Start(const ClientOptions& options) {
         return core::MakeError("could not start the workers: " + workers.error().message);
     }
     m_workers = std::move(*workers);
-    m_loader = std::make_unique<nexum::assets::ModelLoader>(*m_workers, *m_vfs, m_window.Meshes(),
-                                                            m_window.Textures());
+    m_loader = std::make_unique<nexum::asset_loading::ModelLoader>(*m_workers, *m_vfs, m_window.Meshes(),
+                                                                   m_window.Textures());
     m_viewer =
         viewer::ModelViewer::Start(*m_workers, *m_loader, options.textureFolders, *m_log, m_clock.Elapsed());
     m_tools = std::make_unique<viewer::ViewerTools>(*m_viewer, *m_workers, m_vfs.get(), m_characters,

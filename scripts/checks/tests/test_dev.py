@@ -321,7 +321,7 @@ class ParallelTests(unittest.TestCase):
             self.assertRegex(source, rf'"{command}": builder\.')
 
     def test_the_programs_that_limit_a_time_run_alone(self) -> None:
-        for path, program in (("Engine/Assets/Tests", "nexum_assets_loading_tests"),
+        for path, program in (("Engine/AssetLoading/Tests", "nexum_asset_loading_tests"),
                               ("Engine/Platform/Tests", "nexum_platform_tests")):
             with self.subTest(program=program):
                 text = (ROOT / path / "CMakeLists.txt").read_text(encoding="utf-8")

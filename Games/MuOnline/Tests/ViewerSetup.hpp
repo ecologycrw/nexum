@@ -22,8 +22,8 @@
 
 #include "Mu/Assets/MaterialTags.hpp"
 #include "Mu/Viewer/ModelViewer.hpp"
+#include "Nexum/AssetLoading/ModelLoader.hpp"
 #include "Nexum/Assets/Model.hpp"
-#include "Nexum/Assets/ModelLoader.hpp"
 #include "Nexum/Assets/Texture.hpp"
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Core/Image.hpp"
@@ -179,7 +179,7 @@ struct Setup {
     nexum::render::TextureStore textures;
     nexum::assets::Vfs vfs;
     std::unique_ptr<nexum::jobs::JobSystem> workers;
-    std::unique_ptr<nexum::assets::ModelLoader> loader;
+    std::unique_ptr<nexum::asset_loading::ModelLoader> loader;
     std::unique_ptr<mu::viewer::ModelViewer> viewer;
 
     Setup(std::shared_ptr<gpu_of_tests::Gpu> openGpu, nexum::render::MeshStore meshStore,
@@ -203,8 +203,8 @@ template <typename Sink>
     auto workers = nexum::jobs::JobSystem::Start(nexum::jobs::JobSystemOptions{});
     REQUIRE_MESSAGE(workers.has_value(), (workers ? "" : workers.error().message));
     setup->workers = std::move(*workers);
-    setup->loader = std::make_unique<nexum::assets::ModelLoader>(*setup->workers, setup->vfs, setup->meshes,
-                                                                 setup->textures);
+    setup->loader = std::make_unique<nexum::asset_loading::ModelLoader>(*setup->workers, setup->vfs,
+                                                                        setup->meshes, setup->textures);
     return setup;
 }
 

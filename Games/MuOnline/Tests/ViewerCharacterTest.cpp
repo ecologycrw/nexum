@@ -28,7 +28,7 @@
 #include "Mu/Viewer/CharacterFigure.hpp"
 #include "Mu/Viewer/FigureOpening.hpp"
 #include "Mu/Viewer/ModelViewer.hpp"
-#include "Nexum/Assets/ModelLoader.hpp"
+#include "Nexum/AssetLoading/ModelLoader.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
@@ -42,6 +42,7 @@
 
 namespace {
 
+namespace asset_loading = nexum::asset_loading;
 namespace assets = nexum::assets;
 namespace core = nexum::core;
 namespace render = nexum::render;
@@ -132,9 +133,9 @@ void OpenCharacter(Setup& setup, const CharactersData& data, std::size_t charact
     return false;
 }
 
-[[nodiscard]] std::vector<std::string> NamesOf(std::span<const assets::LoadedModel> models) {
+[[nodiscard]] std::vector<std::string> NamesOf(std::span<const asset_loading::LoadedModel> models) {
     std::vector<std::string> names;
-    for (const assets::LoadedModel& model : models) {
+    for (const asset_loading::LoadedModel& model : models) {
         names.push_back(model.name);
     }
     return names;
@@ -245,7 +246,7 @@ TEST_CASE("[0006-CA-08] a character loads in a queue, the model of the player fi
         " ms: 6 of 6 meshes of its 5 parts drawn, 6 textures, 6 clips of the model test/skeleton"));
     CHECK_FALSE(setup->viewer->Failure().has_value());
 
-    const std::span<const assets::LoadedModel> models = setup->viewer->FigureModels();
+    const std::span<const asset_loading::LoadedModel> models = setup->viewer->FigureModels();
     CHECK(NamesOf(models) == PlainPaths());
     REQUIRE(models.size() == PlainPaths().size());
     for (std::size_t part = 1; part < models.size(); ++part) {
@@ -280,7 +281,7 @@ TEST_CASE(
     RunFrame(*setup, kNoTime);
 
     const render::SceneList& scene = setup->viewer->Scene();
-    const std::span<const assets::LoadedModel> models = setup->viewer->FigureModels();
+    const std::span<const asset_loading::LoadedModel> models = setup->viewer->FigureModels();
     REQUIRE(models.size() == PlainPaths().size());
     // Each mesh of each part, in the order the parts are drawn: the boots, the gloves, the pants, the armor
     // and the face and the hair of the head.

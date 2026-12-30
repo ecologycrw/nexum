@@ -161,6 +161,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aceita na aprovação da spec da fatia 10 (2026-12-27), com o dono respondendo "Aprovo a spec" às 13 decisões recomendadas, entre elas a decisão 8.
 - Destino: uma tarefa da fatia 10 ([spec](../specs/0010-chao-em-3d/spec.md), decisão 8, CA-09), antes da carga do mapa, com o ADR 0059: a carga vai para um módulo próprio, e o `nexum_assets` fica só com os formatos e o VFS.
 - Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta para o `/planejar` da fatia 10, a primeira do M3, porque a carga do mapa começa nela.
+- Feita na T12 da fatia 10 (2026-12-30), com o [ADR 0059](adr/0059-carga-num-modulo-proprio.md) e o módulo [AssetLoading](modules/asset-loading.md), sem mudar o que a carga faz. Junto com a carga foi a fonte de uma pasta (`FolderSource`), que o texto acima deixava com o VFS: ela lê pelo Platform, que leva o SDL. O `nexum_assets` liga agora só o Core, e um teste vigia isso.
 
 ### P-0008: a prova visual do M3 com as placas de vídeo por software da CI
 - Origem: feedback do dono, depois da revisão da fatia 0 (a pergunta sobre placa de vídeo nas máquinas do GitHub)

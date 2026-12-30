@@ -76,3 +76,5 @@ O que a tabela não mostra:
 | [0055](0055-comandos-no-contrato-e-mucap-2.md) | O comando de andar no contrato do servidor e a versão 2 da gravação | aceita |
 | [0056](0056-andar-do-personagem.md) | O que o andar do personagem faz de diferente do cliente original | aceita |
 | [0057](0057-render-forward-e-luz-das-encostas.md) | Render forward com passes fixos, o Classic com a luz das encostas à escolha e o Enhanced do MuMain como referência | aceita |
+| [0058](0058-grade-do-chao-e-versao-3-da-conversao.md) | A grade do chão do cache e a versão 3 da conversão | proposta |
+| [0059](0059-carga-num-modulo-proprio.md) | A carga dos arquivos num módulo próprio, o Engine/AssetLoading | aceita |

@@ -1,4 +1,4 @@
-#include "Nexum/Assets/FolderSource.hpp"
+#include "Nexum/AssetLoading/FolderSource.hpp"
 
 #include <cstddef>
 #include <filesystem>
@@ -11,7 +11,7 @@
 #include "Nexum/Platform/FileBytes.hpp"
 #include "Nexum/Platform/FolderListing.hpp"
 
-namespace nexum::assets {
+namespace nexum::asset_loading {
 
 core::Result<std::unique_ptr<FolderSource>> FolderSource::Open(const std::filesystem::path& folder,
                                                                std::size_t mostEntries) {
@@ -48,4 +48,4 @@ std::span<const std::string> FolderSource::NotFollowed() const noexcept {
     return m_notFollowed;
 }
 
-} // namespace nexum::assets
+} // namespace nexum::asset_loading

@@ -128,7 +128,7 @@ target_compile_definitions(muonline_tests PRIVATE
 # verify and in the CI, the program writes that it is skipped, and CTest reports it as skipped, never as passed.
 nexum_add_tests(muonline_real_cache_tests
     SOURCES RealCacheTest.cpp
-    DEPS MuOnline Nexum::Assets Nexum::Platform
+    DEPS MuOnline Nexum::AssetLoading Nexum::Assets Nexum::Platform
     LABELS real-cache)
 target_compile_definitions(muonline_real_cache_tests PRIVATE
     NEXUM_CHARACTERS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../Data/characters.json")

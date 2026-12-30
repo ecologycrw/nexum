@@ -52,11 +52,11 @@
 #include "Mu/Rules/ClickPath.hpp"
 #include "Mu/World/MapFolders.hpp"
 #include "Nexum/Animation/PartFit.hpp"
+#include "Nexum/AssetLoading/FolderSource.hpp"
+#include "Nexum/AssetLoading/ModelLoader.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Assets/CellField.hpp"
-#include "Nexum/Assets/FolderSource.hpp"
 #include "Nexum/Assets/Model.hpp"
-#include "Nexum/Assets/ModelLoader.hpp"
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 #include "Nexum/GridRpg/Grid/GridCell.hpp"
@@ -103,7 +103,7 @@ struct RealCache {
         return cache;
     }
     cache.named = true;
-    auto source = nexum::assets::FolderSource::Open(*folder);
+    auto source = nexum::asset_loading::FolderSource::Open(*folder);
     if (!source) {
         cache.failure = std::string("could not open the folder that ") + kRealCacheVariable +
                         " names: " + source.error().message;
@@ -139,7 +139,7 @@ struct RealCache {
 [[nodiscard]] Model ReadModel(const Vfs& vfs, std::string_view name) {
     const auto path = mu::assets::ModelPathOf(name);
     REQUIRE_MESSAGE(path.has_value(), name, " does not make a path of the cache");
-    const auto bytes = vfs.Read(*path, nexum::assets::kLargestModelFile);
+    const auto bytes = vfs.Read(*path, nexum::asset_loading::kLargestModelFile);
     REQUIRE_MESSAGE(bytes.has_value(), "the real cache has no model ", name, ": ",
                     (bytes ? std::string() : bytes.error().message));
     auto model = nexum::assets::ParseModel(*bytes);

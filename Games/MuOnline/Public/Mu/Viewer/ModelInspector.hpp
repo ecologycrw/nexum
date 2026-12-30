@@ -23,7 +23,7 @@
 
 #include "Mu/Viewer/FigureOpening.hpp"
 #include "Mu/Viewer/ModelViewer.hpp"
-#include "Nexum/Assets/ModelLoader.hpp"
+#include "Nexum/AssetLoading/ModelLoader.hpp"
 #include "Nexum/Authoring/Inspector.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Render/TextureStore.hpp"
@@ -74,16 +74,16 @@ public:
     [[nodiscard]] std::size_t LinesDrawn() const noexcept { return m_linesDrawn; }
 
 private:
-    void DrawShown(const nexum::assets::LoadedModel& shown);
+    void DrawShown(const nexum::asset_loading::LoadedModel& shown);
     void DrawBones(const nexum::assets::Model& model);
     // The parts of a character or of a body, whose meshes are drawn over the pose.
-    void DrawParts(std::span<const nexum::assets::LoadedModel> parts, FigureKind kind);
+    void DrawParts(std::span<const nexum::asset_loading::LoadedModel> parts, FigureKind kind);
     // The meshes of `drawn`, with the model of each when `withParts`.
-    void DrawMeshes(std::span<const nexum::assets::LoadedModel> drawn, bool withParts);
+    void DrawMeshes(std::span<const nexum::asset_loading::LoadedModel> drawn, bool withParts);
     // The textures of `figure`, with the model of each when `withParts`.
-    void DrawTextures(std::span<const nexum::assets::LoadedModel> figure, bool withParts);
+    void DrawTextures(std::span<const nexum::asset_loading::LoadedModel> figure, bool withParts);
     // The line `line` of the textures: the texture `texture` of `model`.
-    void DrawTexture(const nexum::assets::LoadedModel& model, std::size_t line, std::size_t texture,
+    void DrawTexture(const nexum::asset_loading::LoadedModel& model, std::size_t line, std::size_t texture,
                      bool withParts);
 
     const ModelViewer* m_viewer;

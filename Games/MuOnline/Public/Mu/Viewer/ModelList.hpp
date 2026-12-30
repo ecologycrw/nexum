@@ -57,7 +57,7 @@ public:
 
 private:
     // Shared with the job, so a list destroyed before its job completes leaves the result to nobody, and
-    // nothing points to a list that is gone, as with the mailbox of nexum::assets::ModelLoader.
+    // nothing points to a list that is gone, as with the mailbox of nexum::asset_loading::ModelLoader.
     std::shared_ptr<Shelf> m_shelf;
 };
 

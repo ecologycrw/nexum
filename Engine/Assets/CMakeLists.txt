@@ -1,9 +1,9 @@
 # The formats of the cache that the engine writes and reads: the model, the texture and the index
 # (docs/adr/0044-formatos-do-cache-e-bibliotecas-do-importador.md), the height grid (the plan of slice 7) and the
-# cell grid (the plan of slice 8); the VFS that finds the files of the game, and the loading of a model in two
-# phases: the reading on a worker (Engine/Jobs) and the sending to the GPU (Engine/Render) within a budget of time
-# of the frame (Engine/Time). Inside, it depends on Engine/Platform, which lists a folder and reads a file. It knows
-# nothing of any game (INV-03).
+# cell grid (the plan of slice 8); and the VFS that finds the files of the game in the sources that it is given. It
+# links only the core: it never opens a file, starts a thread or talks to the GPU, so a program that only reads a
+# format brings neither SDL nor the workers. What does all that is Engine/AssetLoading, above it
+# (docs/adr/0059-carga-num-modulo-proprio.md). It knows nothing of any game (INV-03).
 nexum_add_library(nexum_assets
     ALIAS Nexum::Assets
     SOURCES
@@ -11,10 +11,8 @@ nexum_add_library(nexum_assets
         Private/CacheIndexRules.cpp
         Private/CacheIndexWriting.cpp
         Private/CellField.cpp
-        Private/FolderSource.cpp
         Private/HeaderStart.cpp
         Private/HeightField.cpp
-        Private/ModelLoader.cpp
         Private/ModelReading.cpp
         Private/ModelRules.cpp
         Private/ModelWriting.cpp
@@ -23,7 +21,6 @@ nexum_add_library(nexum_assets
         Private/TextureRules.cpp
         Private/TextureWriting.cpp
         Private/Vfs.cpp
-    PUBLIC_DEPS Nexum::Core Nexum::Jobs Nexum::Render Nexum::Time
-    PRIVATE_DEPS Nexum::Platform)
+    PUBLIC_DEPS Nexum::Core)
 
 add_subdirectory(Tests)

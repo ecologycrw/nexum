@@ -22,8 +22,8 @@
 
 #include "GatedSource.hpp"
 #include "Mu/Viewer/FigureOpening.hpp"
+#include "Nexum/AssetLoading/ModelLoader.hpp"
 #include "Nexum/Assets/Model.hpp"
-#include "Nexum/Assets/ModelLoader.hpp"
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Result.hpp"
@@ -34,6 +34,7 @@
 
 namespace {
 
+namespace asset_loading = nexum::asset_loading;
 namespace assets = nexum::assets;
 namespace core = nexum::core;
 using mu::viewer::FigureModel;
@@ -171,9 +172,9 @@ void RunUntil(Setup& setup, FigureOpening& opening, const std::function<bool()>&
 }
 
 // The names in the VFS of the models of the figure open, in their order.
-[[nodiscard]] std::vector<std::string> NamesOf(std::span<const assets::LoadedModel> models) {
+[[nodiscard]] std::vector<std::string> NamesOf(std::span<const asset_loading::LoadedModel> models) {
     std::vector<std::string> names;
-    for (const assets::LoadedModel& model : models) {
+    for (const asset_loading::LoadedModel& model : models) {
         names.push_back(model.name);
     }
     return names;
@@ -333,7 +334,7 @@ TEST_CASE(
     REQUIRE(setup->loader->MissingTexture().has_value());
     CHECK(setup->meshes.Count() == 0);
     CHECK(setup->textures.Count() == 1);
-    CHECK(setup->loader->State() == assets::LoadState::Idle);
+    CHECK(setup->loader->State() == asset_loading::LoadState::Idle);
 }
 
 TEST_CASE(

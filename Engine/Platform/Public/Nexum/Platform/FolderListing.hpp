@@ -1,8 +1,8 @@
 #pragma once
 
-// The files of a folder and of the folders inside it, as the system lists them, without following a link. The
-// virtual file system mounts a folder by listing it once (Engine/Assets). The listing waits for the disk, so
-// it never runs inside the frame (INV-06).
+// The files of a folder and of the folders inside it, as the system lists them, without following a link.
+// Engine/AssetLoading lists once the folder that the virtual file system mounts. The listing waits for the
+// disk, so it never runs inside the frame (INV-06).
 
 #include <cstddef>
 #include <filesystem>

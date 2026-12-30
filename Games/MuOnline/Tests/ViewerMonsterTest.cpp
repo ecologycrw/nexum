@@ -32,7 +32,7 @@
 #include "Mu/Viewer/FigureOpening.hpp"
 #include "Mu/Viewer/ModelViewer.hpp"
 #include "Mu/Viewer/MonsterFigure.hpp"
-#include "Nexum/Assets/ModelLoader.hpp"
+#include "Nexum/AssetLoading/ModelLoader.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
@@ -44,6 +44,7 @@
 
 namespace {
 
+namespace asset_loading = nexum::asset_loading;
 namespace assets = nexum::assets;
 namespace core = nexum::core;
 namespace render = nexum::render;
@@ -140,9 +141,9 @@ void OpenMonster(Setup& setup, const CharactersData& data, std::size_t monster) 
     return false;
 }
 
-[[nodiscard]] std::vector<std::string> NamesOf(std::span<const assets::LoadedModel> models) {
+[[nodiscard]] std::vector<std::string> NamesOf(std::span<const asset_loading::LoadedModel> models) {
     std::vector<std::string> names;
-    for (const assets::LoadedModel& model : models) {
+    for (const asset_loading::LoadedModel& model : models) {
         names.push_back(model.name);
     }
     return names;
@@ -322,7 +323,7 @@ TEST_CASE("[0006-CA-08] a monster loads its monster model with the textures of t
                         " ms: 2 of 3 meshes drawn, 3 textures, 7 clips of the model test/beast"));
     CHECK_FALSE(setup->viewer->Failure().has_value());
 
-    const std::span<const assets::LoadedModel> models = setup->viewer->FigureModels();
+    const std::span<const asset_loading::LoadedModel> models = setup->viewer->FigureModels();
     CHECK(NamesOf(models) == std::vector<std::string>{"models/test/beast.nxmodel"});
     REQUIRE(models.size() == 1);
     REQUIRE(models.front().materials.size() == viewer_test_cache::kBeastPaths.size());
@@ -361,7 +362,7 @@ TEST_CASE(
     // The beast hides its head, mesh 0, and adds its patch, mesh 1, with the strength 1, at the look level 0:
     // the patch and the body are drawn, in the order of the model, with the light 0.5 + 0.2.
     std::span<const render::MeshDraw> draws = DrawsOf(*setup, data, kBeast);
-    const std::span<const assets::LoadedModel> beast = setup->viewer->FigureModels();
+    const std::span<const asset_loading::LoadedModel> beast = setup->viewer->FigureModels();
     REQUIRE(beast.size() == 1);
     REQUIRE(beast.front().meshes.size() == 3);
     CHECK(setup->viewer->MeshStates().size() == 3);
@@ -378,7 +379,7 @@ TEST_CASE(
 
     // The elite beast, with the same model, hides and adds nothing, at the look level 1: 0.5 − 0.4.
     draws = DrawsOf(*setup, data, kEliteBeast);
-    const std::span<const assets::LoadedModel> elite = setup->viewer->FigureModels();
+    const std::span<const asset_loading::LoadedModel> elite = setup->viewer->FigureModels();
     REQUIRE(elite.size() == 1);
     REQUIRE(draws.size() == 3);
     REQUIRE(elite.front().meshes.size() == 3);
@@ -436,7 +437,7 @@ TEST_CASE("[0006-CA-08] the Skeleton is the model of the player and the parts of
     CHECK(HasLineAround(
         *setup, "loaded the monster Test Bones in ",
         " ms: 1 of 1 meshes of its 1 part drawn, 1 textures, 6 clips of the model test/skeleton"));
-    const std::span<const assets::LoadedModel> models = setup->viewer->FigureModels();
+    const std::span<const asset_loading::LoadedModel> models = setup->viewer->FigureModels();
     REQUIRE(models.size() == 2);
     REQUIRE(models[1].materials.size() == 1);
     CHECK(models[1].materials[0].found == viewer_test_cache::kBonesPath);
@@ -491,8 +492,8 @@ TEST_CASE("[0006-CA-08] a monster model missing from the cache, or a part of a b
     CHECK(HasLine(*setup, LogLevel::Info,
                   "loading the model test/strayhead, with its textures looked for in textures/skill"));
     // Every model of the monster went back to the loader. Only the checkerboard stays, which belongs to the
-    // loader (Nexum/Assets/ModelLoader.hpp): the texture of the head, body.jpg, is not in the folder of the
-    // body, textures/skill.
+    // loader (Nexum/AssetLoading/ModelLoader.hpp): the texture of the head, body.jpg, is not in the folder of
+    // the body, textures/skill.
     CHECK(setup->meshes.Count() == 0);
     CHECK(setup->textures.Count() == 1);
     RunFrame(*setup, kNoTime);

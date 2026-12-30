@@ -18,7 +18,7 @@
 #include "Mu/Characters/CharactersData.hpp"
 #include "Mu/Viewer/ModelViewer.hpp"
 #include "Mu/Viewer/ViewerTools.hpp"
-#include "Nexum/Assets/ModelLoader.hpp"
+#include "Nexum/AssetLoading/ModelLoader.hpp"
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
@@ -95,7 +95,7 @@ private:
     std::unique_ptr<nexum::jobs::JobSystem> m_workers;
     // The loader gives the model back to the stores, and the viewer gives it back to the loader: the viewer
     // goes first.
-    std::unique_ptr<nexum::assets::ModelLoader> m_loader;
+    std::unique_ptr<nexum::asset_loading::ModelLoader> m_loader;
     std::unique_ptr<viewer::ModelViewer> m_viewer;
     // The tools point to the viewer and give their textures back to the store, so they go before both.
     std::unique_ptr<viewer::ViewerTools> m_tools;

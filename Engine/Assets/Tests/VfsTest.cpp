@@ -1,14 +1,11 @@
 // The virtual file system (CA-06 of slice 4): a file found without telling apart the case of the ASCII
-// letters, the mount with the larger priority winning, a name that does not exist refused with the name, a
-// refused name refused before any reading, and nothing outside the mounted folder read.
+// letters, the mount with the larger priority winning, a name that does not exist refused with the name, and
+// a refused name refused before any reading. A folder of the disk as a source, and nothing outside it read,
+// are in Engine/AssetLoading/Tests/FolderSourceTest.cpp.
 #include <doctest/doctest.h>
 
 #include <cstddef>
 #include <cstdint>
-#include <cstdlib>
-#include <filesystem>
-#include <fstream>
-#include <ios>
 #include <memory>
 #include <span>
 #include <string>
@@ -16,11 +13,8 @@
 #include <utility>
 #include <vector>
 
-#include "Nexum/Assets/FolderSource.hpp"
 #include "Nexum/Assets/Vfs.hpp"
-#include "Nexum/TestSupport/OutputFolder.hpp"
 
-using nexum::assets::FolderSource;
 using nexum::assets::Vfs;
 using nexum::assets::VfsSource;
 
@@ -103,51 +97,7 @@ std::string MountReason(Vfs& vfs, std::unique_ptr<VfsSource> source, std::int32_
     return mounted.error().message;
 }
 
-// A folder of its own inside the build folder of the tests, emptied at the start of each test.
-std::filesystem::path FreshFolder(const char* name) {
-    return nexum::test_support::FreshFolder("vfs_test_output", name);
-}
-
-// Writes the text as the whole file with the C++ library, outside the code under test, making its folders.
-void WriteFile(const std::filesystem::path& file, std::string_view text) {
-    std::filesystem::create_directories(file.parent_path());
-    std::ofstream output(file, std::ios::binary);
-    output.write(text.data(), static_cast<std::streamsize>(text.size()));
-    REQUIRE(output.good());
-}
-
-std::unique_ptr<FolderSource> OpenFolder(const std::filesystem::path& folder) {
-    auto source = FolderSource::Open(folder);
-    REQUIRE_MESSAGE(source.has_value(), (source ? std::string{} : source.error().message));
-    return std::move(*source);
-}
-
-// Makes `link` a link to the folder `target`: on Windows, a junction, which any account can create with the
-// command of the system; elsewhere, a symbolic link. The listing does not follow either
-// (Engine/Platform/Tests/FolderListingTest.cpp and FolderLinkTest.cpp).
-void LinkFolder(const std::filesystem::path& link, const std::filesystem::path& target) {
-#ifdef _WIN32
-    const std::string command = "mklink /J \"" + link.string() + "\" \"" + target.string() + "\" >NUL";
-    REQUIRE(std::system(command.c_str()) == 0);
-#else
-    std::filesystem::create_directory_symlink(target, link);
-#endif
-    REQUIRE(std::filesystem::exists(link / "secret.bin"));
-}
-
 } // namespace
-
-TEST_CASE("[0004-CA-06] a file is found without telling apart the capital and the small ASCII letters") {
-    const std::filesystem::path folder = FreshFolder("case");
-    WriteFile(folder / "Models" / "Monster" / "Monster01.nxmodel", "monster");
-    Vfs vfs;
-    MountOrFail(vfs, OpenFolder(folder), 0);
-
-    CHECK(ContentOf(vfs, "Models/Monster/Monster01.nxmodel") == "monster");
-    CHECK(ContentOf(vfs, "models/monster/monster01.nxmodel") == "monster");
-    CHECK(ContentOf(vfs, "MODELS/MONSTER/MONSTER01.NXMODEL") == "monster");
-    CHECK(vfs.Find("models/MONSTER/monster01.NXmodel").has_value());
-}
 
 TEST_CASE("[0004-CA-06] only the ASCII letters lose their case: the other bytes must be the same") {
     std::size_t reads = 0;
@@ -225,37 +175,6 @@ TEST_CASE("[0004-CA-06] a refused name is refused before any reading, with the r
     CHECK(reads == 0);
 }
 
-TEST_CASE("[0004-CA-06] a link inside the mounted folder is not followed, and nothing outside it is read") {
-    const std::filesystem::path root = FreshFolder("link");
-    const std::filesystem::path folder = root / "Cache";
-    WriteFile(folder / "real.bin", "real");
-    WriteFile(root / "Outside" / "secret.bin", "secret");
-    LinkFolder(folder / "Linked", root / "Outside");
-
-    std::unique_ptr<FolderSource> source = OpenFolder(folder);
-    CHECK(std::vector<std::string>(source->NotFollowed().begin(), source->NotFollowed().end()) ==
-          std::vector<std::string>{"Linked"});
-    Vfs vfs;
-    MountOrFail(vfs, std::move(source), 0);
-
-    CHECK(ContentOf(vfs, "real.bin") == "real");
-    CHECK(ReasonOf(vfs, "Linked/secret.bin") == "the file Linked/secret.bin does not exist");
-    CHECK(ReasonOf(vfs, "Linked") == "the file Linked does not exist");
-}
-
-TEST_CASE("a file made after the folder was opened appears only in a folder opened again") {
-    const std::filesystem::path folder = FreshFolder("later");
-    WriteFile(folder / "first.bin", "first");
-    Vfs before;
-    MountOrFail(before, OpenFolder(folder), 0);
-    WriteFile(folder / "later.bin", "later");
-
-    CHECK(ReasonOf(before, "later.bin") == "the file later.bin does not exist");
-    Vfs after;
-    MountOrFail(after, OpenFolder(folder), 0);
-    CHECK(ContentOf(after, "later.bin") == "later");
-}
-
 TEST_CASE("a source with two names that are the same apart from the case is refused, with both names") {
     std::size_t reads = 0;
     Vfs vfs;
@@ -276,31 +195,4 @@ TEST_CASE("a source with a name that the VFS refuses is not mounted") {
           "the name has a control character at its byte 1");
     CHECK(ReasonOf(vfs, "ok.bin") == "the file ok.bin does not exist");
     CHECK(reads == 0);
-}
-
-TEST_CASE("a file larger than the limit is refused before its content is read") {
-    const std::filesystem::path folder = FreshFolder("limit");
-    WriteFile(folder / "ten.bin", "0123456789");
-    Vfs vfs;
-    MountOrFail(vfs, OpenFolder(folder), 0);
-
-    CHECK(TextOf(vfs.Read("ten.bin", 10).value()) == "0123456789");
-    const auto refused = vfs.Read("ten.bin", 9);
-    REQUIRE_FALSE(refused.has_value());
-    CHECK(refused.error().message.starts_with("the file "));
-    CHECK(refused.error().message.ends_with("ten.bin has 10 bytes, more than the limit of 9"));
-}
-
-TEST_CASE("a folder that does not exist, or with more entries than allowed, is not opened") {
-    const std::filesystem::path folder = FreshFolder("open");
-    const auto missing = FolderSource::Open(folder / "missing");
-    REQUIRE_FALSE(missing.has_value());
-    CHECK(missing.error().message == "it does not exist");
-
-    WriteFile(folder / "a.bin", "a");
-    WriteFile(folder / "b" / "c.bin", "c");
-    CHECK(FolderSource::Open(folder, 3).has_value());
-    const auto tooMany = FolderSource::Open(folder, 2);
-    REQUIRE_FALSE(tooMany.has_value());
-    CHECK(tooMany.error().message == "it has more than 2 entries, counting those of the folders inside");
 }

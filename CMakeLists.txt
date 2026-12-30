@@ -51,6 +51,7 @@ add_subdirectory(Engine/Debug)
 add_subdirectory(Engine/Net)
 add_subdirectory(Engine/Platform)
 add_subdirectory(Engine/Render)
+add_subdirectory(Engine/AssetLoading)
 # The mark of the shell of the authoring tools (CA-03 of slice 5): a text that only Engine/Authoring has. The shell
 # writes it in the log when it starts, so it is in the bytes of every program that carries the shell. It is set outside
 # the if(NEXUM_AUTHORING) block, because the test of the player build looks for it too, to prove that it is absent.

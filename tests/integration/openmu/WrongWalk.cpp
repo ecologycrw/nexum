@@ -39,8 +39,8 @@
 #include "Mu/World/WalkCommand.hpp"
 #include "Mu/World/WorldEvent.hpp"
 #include "Mu/World/WorldView.hpp"
+#include "Nexum/AssetLoading/FolderSource.hpp"
 #include "Nexum/Assets/CellField.hpp"
-#include "Nexum/Assets/FolderSource.hpp"
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/LogLine.hpp"
@@ -74,7 +74,7 @@ constexpr std::uint32_t kUsualGrid = 1;
 constexpr std::int32_t kFar = 6;
 
 [[nodiscard]] core::Result<AttributeGrid> ReadLorencia(const std::filesystem::path& cache) {
-    auto source = nexum::assets::FolderSource::Open(cache);
+    auto source = nexum::asset_loading::FolderSource::Open(cache);
     if (!source) {
         return core::MakeError("could not open the cache: " + source.error().message);
     }

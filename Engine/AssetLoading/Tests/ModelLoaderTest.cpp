@@ -1,13 +1,17 @@
 // The loading of a model in two phases (CA-08 of slice 4): the files read and checked on a worker and sent to
 // the GPU on the main thread, within a budget of time per frame; a reading delayed by 2 seconds that stops no
 // frame; the checkerboard for a texture that is not in the cache; and the cut and invalid files refused with
-// their names and the reasons, without stopping the program.
+// their names and the reasons, without stopping the program. And CA-09 of slice 10: the same, from a folder
+// of the disk.
 #include <doctest/doctest.h>
 
 #include <algorithm>
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <fstream>
+#include <ios>
 #include <memory>
 #include <mutex>
 #include <span>
@@ -17,8 +21,9 @@
 #include <utility>
 #include <vector>
 
+#include "Nexum/AssetLoading/FolderSource.hpp"
+#include "Nexum/AssetLoading/ModelLoader.hpp"
 #include "Nexum/Assets/Model.hpp"
-#include "Nexum/Assets/ModelLoader.hpp"
 #include "Nexum/Assets/Texture.hpp"
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Core/Image.hpp"
@@ -30,11 +35,13 @@
 #include "Nexum/Render/GpuDevice.hpp"
 #include "Nexum/Render/MeshStore.hpp"
 #include "Nexum/Render/TextureStore.hpp"
+#include "Nexum/TestSupport/OutputFolder.hpp"
 #include "Nexum/Time/MonotonicClock.hpp"
 #include "Nexum/Time/Seconds.hpp"
 
 namespace {
 
+namespace asset_loading = nexum::asset_loading;
 namespace assets = nexum::assets;
 namespace core = nexum::core;
 namespace jobs = nexum::jobs;
@@ -42,14 +49,14 @@ namespace platform = nexum::platform;
 namespace render = nexum::render;
 namespace time = nexum::time;
 
-using assets::LoadedModel;
-using assets::LoadState;
+using asset_loading::LoadedModel;
+using asset_loading::LoadState;
+using asset_loading::ModelLoader;
+using asset_loading::ModelRequest;
 using assets::Model;
 using assets::ModelBone;
-using assets::ModelLoader;
 using assets::ModelMaterial;
 using assets::ModelMesh;
-using assets::ModelRequest;
 using assets::ModelVertex;
 using Bytes = std::vector<std::byte>;
 
@@ -161,6 +168,17 @@ private:
 [[nodiscard]] Bytes Cut(Bytes bytes) {
     bytes.resize(bytes.size() / 2);
     return bytes;
+}
+
+// Writes the bytes as the whole file with the C++ library, outside the code under test, making its folders.
+void WriteFile(const std::filesystem::path& file, const Bytes& bytes) {
+    std::filesystem::create_directories(file.parent_path());
+    std::ofstream output(file, std::ios::binary);
+    for (const std::byte unit : bytes) {
+        output.put(static_cast<char>(unit));
+    }
+    output.flush();
+    REQUIRE(output.good());
 }
 
 // Each texture is looked for in "first/" and then in "second/", with the ending of the cache.
@@ -277,7 +295,7 @@ TEST_CASE("[0004-CA-08] a model and its textures are read on a worker and reach 
     REQUIRE(loaded->textures.size() == 1);
     for (std::size_t index = 0; index < 2; ++index) {
         CAPTURE(index);
-        const assets::MaterialTexture& material = loaded->materials[index];
+        const asset_loading::MaterialTexture& material = loaded->materials[index];
         CHECK(material.texture == loaded->textures[0]);
         CHECK(material.found == "second/rock.jpg.ktx2");
         CHECK(material.tried == TwoFolders("rock.jpg"));
@@ -287,7 +305,7 @@ TEST_CASE("[0004-CA-08] a model and its textures are read on a worker and reach 
     CHECK(setup->textures.SizeOf(loaded->textures[0]) == render::TextureSize{.width = 8, .height = 4});
 
     // The third material has the checkerboard, with the names that were tried.
-    const assets::MaterialTexture& gone = loaded->materials[2];
+    const asset_loading::MaterialTexture& gone = loaded->materials[2];
     REQUIRE(setup->loader->MissingTexture().has_value());
     CHECK(gone.texture == *setup->loader->MissingTexture());
     CHECK(gone.found.empty());
@@ -295,7 +313,8 @@ TEST_CASE("[0004-CA-08] a model and its textures are read on a worker and reach 
     CHECK_FALSE(gone.hasAlpha);
     CHECK_FALSE(gone.hasHoles);
     CHECK(setup->textures.SizeOf(gone.texture) ==
-          render::TextureSize{.width = assets::kMissingTextureSide, .height = assets::kMissingTextureSide});
+          render::TextureSize{.width = asset_loading::kMissingTextureSide,
+                              .height = asset_loading::kMissingTextureSide});
     CHECK(setup->textures.Count() == 2);
 
     // Releasing the model leaves only the checkerboard, which goes with the loader.
@@ -306,6 +325,35 @@ TEST_CASE("[0004-CA-08] a model and its textures are read on a worker and reach 
     CHECK(setup->textures.Count() == 1);
     setup->loader.reset();
     CHECK(setup->textures.Count() == 0);
+}
+
+TEST_CASE("[0010-CA-09] a model and its texture go from a folder of the disk to the GPU") {
+    const Model model = ModelWith({"rock.jpg"});
+    const std::filesystem::path folder =
+        nexum::test_support::FreshFolder("model_loader_test_output", "folder");
+    WriteFile(folder / "models" / "rock.nxmodel", BytesOf(model));
+    WriteFile(folder / "second" / "rock.jpg.ktx2", TextureBytes(8, 4, true));
+    auto source = asset_loading::FolderSource::Open(folder);
+    REQUIRE_MESSAGE(source.has_value(), (source ? "" : source.error().message));
+    // The other mount of the setup has no file, so every byte comes from the disk.
+    auto setup = MakeSetup({});
+    REQUIRE(setup->vfs.Mount(std::move(*source), 1).has_value());
+
+    auto loaded = Load(*setup, "models/rock.nxmodel");
+    REQUIRE_MESSAGE(loaded.has_value(), (loaded ? "" : loaded.error().message));
+
+    CHECK(loaded->model == model);
+    REQUIRE(loaded->meshes.size() == 2);
+    CHECK(setup->meshes.BoneCountOf(loaded->meshes[0]) == 1U);
+    CHECK(loaded->meshes[1] == render::MeshHandle{});
+    REQUIRE(loaded->materials.size() == 1);
+    CHECK(loaded->materials[0].found == "second/rock.jpg.ktx2");
+    CHECK(loaded->materials[0].hasAlpha);
+    REQUIRE(loaded->textures.size() == 1);
+    CHECK(loaded->materials[0].texture == loaded->textures[0]);
+    CHECK(setup->textures.SizeOf(loaded->textures[0]) == render::TextureSize{.width = 8, .height = 4});
+    CHECK_FALSE(setup->loader->MissingTexture().has_value());
+    setup->loader->Release(*loaded);
 }
 
 TEST_CASE("[0004-CA-08] a reading delayed by 2 seconds stops no frame") {
@@ -471,9 +519,9 @@ TEST_CASE("the loader refuses a second model while one loads or waits, and gives
 }
 
 TEST_CASE("the checkerboard of a missing texture has magenta and black squares") {
-    const core::Image image = assets::MissingTextureImage();
-    REQUIRE(image.Width() == assets::kMissingTextureSide);
-    REQUIRE(image.Height() == assets::kMissingTextureSide);
+    const core::Image image = asset_loading::MissingTextureImage();
+    REQUIRE(image.Width() == asset_loading::kMissingTextureSide);
+    REQUIRE(image.Height() == asset_loading::kMissingTextureSide);
     const core::Rgba8 magenta{.r = 255, .g = 0, .b = 255, .a = 255};
     const core::Rgba8 black{.r = 0, .g = 0, .b = 0, .a = 255};
     CHECK(image.At(0, 0) == magenta);
