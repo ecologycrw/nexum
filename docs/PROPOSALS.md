@@ -101,6 +101,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Origem: checagem (a CI da T01 da fatia 10, commit `0a37122`), vista pela sessão que coordena e pela da T02, em 2026-12-27
 - Tipo: bug
 - Evidência: no job [build-test (linux-clang)](https://github.com/ecologycrw/nexum/actions/runs/52196796906/job/161409044006), um caso do `nexum_render_tests` parou no `GpuFixture.hpp:27`: "could not start the video system: No available video device". Era o `an offscreen target refuses an empty or oversized size`. Os casos logo antes e logo depois dele, no mesmo programa, abriram o vídeo, e o programa passou inteiro no job do GCC da mesma rodada. A T01 não mudou nenhum código C++, e a rodada anterior passou.
+  - **A segunda vez, na CI da T13 (`0bbb67a`), em 2026-12-30:** no job [build-test (linux-clang)](https://github.com/ecologycrw/nexum/actions/runs/52794513534/job/163416215462), um caso só do `nexum_render_tests`, o `[0004-CA-12] the camera of the scene places the meshes on the target`, parou no mesmo lugar, com a mesma mensagem, na rodada com os sanitizers. Os outros 95 passaram, o programa tinha passado inteiro na rodada sem eles do mesmo job e no job do GCC, e a T13 não mudou nada do desenho. O job parou ali, então o fuzzing de 60 segundos do Linux não rodou nesse commit.
   - **A suspeita, não provada:** a CI do Linux desenha numa tela de mentira, o Xvfb. Sem a opção `-noreset`, ele recomeça quando o último programa ligado a ele sai. Cada caso abre e fecha o vídeo, e este pode ter tentado se ligar bem nesse momento.
   - **A proposta:** se voltar, ou na próxima mudança da CI, acrescentar o `-noreset` às opções do Xvfb no `.github/workflows/ci.yml`, que é uma trava, e contar as rodadas seguintes.
 - Prioridade sugerida: média (deixa a CI vermelha sem motivo, e um job que para aí não roda as checagens que vêm depois)
@@ -118,6 +119,17 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
     3. o dono avisar a Microsoft do engano, no site dela. Isso manda o programa para fora, e o aviso pode ter de ser repetido, porque cada compilação gera um programa novo.
   - **A recomendação:** a saída 1, porque foram 2 dias com quarentena em toda a vida do projeto, e a exceção custa uma proteção de verdade. Rever se ele passar a cair toda semana.
 - Prioridade sugerida: baixa
+- Status: aberta
+
+### P-0088: o fuzzing dos arquivos grandes do `muimport` testa pouco, porque é compilado sem otimização
+- Origem: fatia 10, T14, em 2026-12-30, ao medir o ritmo do alvo novo do chão
+- Tipo: trava (`CMakePresets.json` ou `cmake/`)
+- Evidência: no job [build-test (linux-clang)](https://github.com/ecologycrw/nexum/actions/runs/52340752763) da T11 (`29adc56`), nos 60 segundos de cada alvo, o `muimport_ozb` fez 148 rodadas e o `muimport_att`, 692. O terceiro mais lento, o do layout das ferramentas, fez 14.027, e a maioria passa de 200 mil. Nesse ritmo, a hora de fuzzing do `muimport_ozb` são cerca de 9 mil rodadas.
+  - **As duas causas:** esses leitores só aceitam arquivos inteiros, de 65 mil a 197 mil bytes, e cada rodada os lê várias vezes. E o preset `linux-fuzz` herda o tipo Debug, sem nenhuma otimização.
+  - **O que a T14 já fez, só no alvo novo:** o `muimport_map` lê cada entrada menos vezes, e uma semente de poucos bytes é espalhada por um arquivo inteiro.
+  - **A proposta:** compilar o `linux-fuzz` com otimização, mantendo os asserts e os sanitizers, e medir o antes e o depois na CI. Depois, se ainda faltar, dar ao `muimport_ozb` e ao `muimport_att` as sementes pequenas do `muimport_map`.
+  - **Quando:** antes da T28, a hora de fuzzing desta fatia vale mais; depois dela, serve à próxima. A decisão 12 da fatia não cita esses arquivos, então mudá-los pede o "sim" do dono.
+- Prioridade sugerida: média (os alvos rodam e nada falhou; eles só procuram pouco)
 - Status: aberta
 
 ## Processadas

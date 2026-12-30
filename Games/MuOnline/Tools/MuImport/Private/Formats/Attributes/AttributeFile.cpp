@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "../ByteAt.hpp"
+#include "../MapFileText.hpp"
 #include "MuImport/Formats/Crypto/Bux.hpp"
 #include "MuImport/Formats/Crypto/MapCipher.hpp"
 #include "MuImport/Text/MessageText.hpp"
@@ -65,10 +66,6 @@ constexpr std::array kStateFiles{
     AttributeFileNumbers{.folder = 40, .file = 401},
 };
 
-[[nodiscard]] std::string CellName(std::size_t x, std::size_t y) {
-    return "(" + std::to_string(x) + ", " + std::to_string(y) + ")";
-}
-
 [[nodiscard]] Result<void> CheckHeaderByte(std::span<const std::byte> plain, std::size_t at,
                                            std::string_view name, std::uint8_t expected) {
     const std::uint8_t value = ByteAt(plain, at);
@@ -108,7 +105,7 @@ constexpr std::array kStateFiles{
         const auto attribute = static_cast<std::uint8_t>(value & 0xFFU);
         if (attribute >= kFirstInvalidAttribute) {
             const std::size_t cell = attributes.size();
-            return MakeError("the cell " + CellName(cell % kAttributeGridSide, cell / kAttributeGridSide) +
+            return MakeError("the cell " + CellText(cell % kAttributeGridSide, cell / kAttributeGridSide) +
                              " has the attribute " + std::to_string(attribute) +
                              ", and every attribute is below " + std::to_string(kFirstInvalidAttribute));
         }
@@ -139,8 +136,7 @@ constexpr std::array kStateFiles{
     if (mapNumber == numbers.folder) {
         return std::nullopt;
     }
-    return "the header gives the map number " + std::to_string(mapNumber) + ", and the folder gives " +
-           std::to_string(numbers.folder) + ": " + OriginalGameText(numbers);
+    return OtherMapNumberText(mapNumber, numbers.folder) + ": " + OriginalGameText(numbers);
 }
 
 // The warning of the control cell of the folder, if it has one, with another value. The value is the whole
@@ -150,7 +146,7 @@ constexpr std::array kStateFiles{
     for (const ControlCell& control : kControlCells) {
         const std::uint16_t value = values[(control.y * kAttributeGridSide) + control.x];
         if (control.folderNumber == numbers.folder && value != control.value) {
-            return "the control cell " + CellName(control.x, control.y) + " has the value " +
+            return "the control cell " + CellText(control.x, control.y) + " has the value " +
                    std::to_string(value) + ", and the folder " + std::to_string(numbers.folder) +
                    " asks for " + std::to_string(control.value) + ": " + OriginalGameText(numbers);
         }

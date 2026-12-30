@@ -4,7 +4,7 @@
 
 ## Responsabilidade
 
-O importador do MU, a ferramenta do dev ([ADR 0042](../adr/0042-conversao-offline-pelo-dev.md) e [ADR 0043](../adr/0043-ferramentas-de-cada-jogo.md)). O `muimport` lê os modelos (`.bmd`), as texturas (`.OZJ` e `.OZT`), as alturas dos mapas (`TerrainHeight.OZB`) e, desde a fatia 8, os atributos das células dos mapas (`EncTerrain{M}.att`) da instalação do jogo, converte cada um para os formatos da engine ([Assets](assets.md)) e grava o cache, com o índice e o relatório. Desde a fatia 7, ele também confere as tabelas de dados e identifica os áudios, que ficam só no índice e no relatório: nada deles é convertido nem copiado. E ele exporta um modelo do cache para glTF, para conferir no Blender. Ele nunca escreve na instalação, não desenha nada e só existe no build de desenvolvimento: o jogador recebe os assets já convertidos ([ADR 0041](../adr/0041-assets-por-conta-do-dev.md)). Dos outros arquivos, ele só olha o nome, o tamanho e a data, sem abrir nada. Os outros arquivos dos mapas, a conversão das tabelas e a cópia dos áudios chegam nas fatias deles.
+O importador do MU, a ferramenta do dev ([ADR 0042](../adr/0042-conversao-offline-pelo-dev.md) e [ADR 0043](../adr/0043-ferramentas-de-cada-jogo.md)). O `muimport` lê os modelos (`.bmd`), as texturas (`.OZJ` e `.OZT`), as alturas dos mapas (`TerrainHeight.OZB`) e, desde a fatia 8, os atributos das células dos mapas (`EncTerrain{M}.att`) da instalação do jogo, converte cada um para os formatos da engine ([Assets](assets.md)) e grava o cache, com o índice e o relatório. Desde a fatia 7, ele também confere as tabelas de dados e identifica os áudios, que ficam só no índice e no relatório: nada deles é convertido nem copiado. A leitura do chão dos mapas (`EncTerrain{N}.map`) também já existe, da fatia 10, mas nenhum comando a usa ainda: a escolha desses arquivos e a conversão deles chegam na T15 dela. E ele exporta um modelo do cache para glTF, para conferir no Blender. Ele nunca escreve na instalação, não desenha nada e só existe no build de desenvolvimento: o jogador recebe os assets já convertidos ([ADR 0041](../adr/0041-assets-por-conta-do-dev.md)). Dos outros arquivos, ele só olha o nome, o tamanho e a data, sem abrir nada. Os outros arquivos dos mapas, a conversão das tabelas e a cópia dos áudios chegam nas fatias deles.
 
 ## Onde fica
 
@@ -16,7 +16,7 @@ O importador do MU, a ferramenta do dev ([ADR 0042](../adr/0042-conversao-offlin
 | `muimport` | Ferramentas do jogo | o programa (`Private/App/Main.cpp`) |
 | `muimport_tests`, `muimport_gltf_tests`, `muimport_link_tests` e `muimport_allocation_tests` | Ferramentas do jogo | os testes |
 | `muimport_real_data_tests` | Ferramentas do jogo | o teste dos arquivos reais, só no computador do dev |
-| `muimport_model`, `muimport_ozj`, `muimport_ozt`, `muimport_ozb`, `muimport_att`, `muimport_tables` e `muimport_audio` | Ferramentas do jogo | os alvos de fuzzing das sete leituras dos arquivos originais |
+| `muimport_model`, `muimport_ozj`, `muimport_ozt`, `muimport_ozb`, `muimport_att`, `muimport_map`, `muimport_tables` e `muimport_audio` | Ferramentas do jogo | os alvos de fuzzing das oito leituras dos arquivos originais |
 
 Pasta `Games/MuOnline/Tools/MuImport/`, só dentro do bloco `if(NEXUM_AUTHORING)` do `CMakeLists.txt` principal. Os cabeçalhos públicos ficam em `Public/MuImport/`, nas mesmas áreas de `Private/`:
 
@@ -26,6 +26,7 @@ Formats/Model       a abertura do .bmd e a leitura do corpo
 Formats/Texture     as leituras do .OZJ e do .OZT e o marcador MUX
 Formats/Height      a leitura do TerrainHeight.OZB e o modo de cada pasta
 Formats/Attributes  a leitura do EncTerrain{M}.att
+Formats/Ground      a leitura do EncTerrain{N}.map
 Formats/Table       os perfis das tabelas, o checksum e a conferência
 Formats/Audio       a identificação do WAV, do MP3 e do Ogg pelo cabeçalho
 Convert             do formato do MU para os dados da engine, um arquivo inteiro por vez
@@ -37,7 +38,7 @@ Text                o texto comum das mensagens de todas as áreas, só um cabe�
 
 `Formats` e `Output` não se conhecem: só o `Convert` e o `App` juntam os dois.
 
-O texto que as mensagens de todas as áreas escrevem igual fica num cabeçalho só, o `Text/MessageText.hpp`: o "um / vários" (`Counted`), a quantidade de bytes (`BytesText`) e o hexadecimal (`HexText` e `BytesHexText`). Ele não usa nada das áreas, por isso o `Formats`, o `Output`, o `Report` e o `App` o usam sem se conhecerem. O byte numa posição (`ByteAt`), que só as leituras usam, fica no `Private/Formats/ByteAt.hpp`. Um código novo usa os deles, em vez de escrever os seus.
+O texto que as mensagens de todas as áreas escrevem igual fica num cabeçalho só, o `Text/MessageText.hpp`: o "um / vários" (`Counted`), a quantidade de bytes (`BytesText`) e o hexadecimal (`HexText` e `BytesHexText`). Ele não usa nada das áreas, por isso o `Formats`, o `Output`, o `Report` e o `App` o usam sem se conhecerem. O que só as leituras usam fica em `Private/Formats/`: o byte e o inteiro numa posição, no `ByteAt.hpp`, e os dois textos que as leituras dos atributos e do chão dividem, no `MapFileText.hpp`: a célula, "(x, y)", e o número do mapa que não é o da pasta. Um código novo usa os deles, em vez de escrever os seus.
 
 ## Conceitos
 
@@ -98,6 +99,21 @@ O `ReadAttributeFile` (`Formats/Attributes/AttributeFile.hpp`) lê o `World{N}/E
 - **O tamanho decide os bytes de cada célula:** 65.540 bytes, com 1 por célula, ou 131.076, com 2. Só o byte baixo é o atributo.
 - **As recusas,** que contam como falha, cada uma com o motivo: outro tamanho; a versão do cabeçalho diferente de 0; a largura ou a altura, menos 1, diferente de 255; e um byte baixo de 128 para cima, com a primeira célula que o tem.
 - **Os avisos,** nesta ordem: quantas células têm o byte alto diferente de 0; o número do mapa no cabeçalho diferente do N da pasta; e, nas pastas 1 a 5, a célula de controle com outro valor, comparada inteira, com o byte alto. Nos dois últimos, o aviso termina com o que o original faz: ele fecha num arquivo que abre (o `EncTerrain{N}` da pasta e as quatro variantes), e nunca abre qualquer outro. Numa variante, o original só compara o número do mapa ao carregar o mapa, e não quando um evento troca a grade. Aqui os dois só avisam, como a central recomenda.
+
+### A leitura do chão
+
+O `ReadGroundFile` (`Formats/Ground/GroundFile.hpp`) lê o `World{N}/EncTerrain{N}.map`, que diz o que cobre cada célula de um mapa de 256 × 256. Ele recebe os bytes e o N da pasta, e não diz que imagem é um número nem conhece o formato do cache.
+
+- **O arquivo** tem sempre 196.610 bytes, todos sob a cifra de mapa (`Formats/Crypto`), sem a BUX dos atributos: a versão, o número do mapa e três partes com 1 byte por célula, linha por linha a partir de y = 0:
+
+  | Parte | Começa no byte | O que diz |
+  |---|---|---|
+  | a camada de baixo | 2 | o número da textura, de 0 a 29 |
+  | a camada de cima | 65.538 | o número da textura, ou 255, nenhuma |
+  | a mistura | 131.074 | quanto a de cima cobre no **canto** (x, y) da célula: de 0, nada, a 255, tudo |
+
+- **As recusas,** cada uma com o motivo, nesta ordem: outro tamanho, conferido antes de decifrar e de pedir memória, e que o original não confere; e o número do mapa diferente do N da pasta, em que o original fecha. Um arquivo sem a cifra, ou com a BUX por baixo, cai nesta segunda.
+- **Os avisos,** nesta ordem: a versão diferente de 0; as células da camada de baixo com um número acima de 29, também o 255; e as da camada de cima com um número acima de 29 que não é o 255. Os dois últimos dizem quantas células são e a primeira delas. O original não confere nada disso, e a leitura entrega cada número como ele está no arquivo.
 
 ### A conferência das tabelas
 
@@ -185,7 +201,7 @@ O `CAMINHO_DA_PASTA` é a pasta `Data` de uma instalação do jogo. O caminho nu
 
 ## Fontes da central
 
-Todas com a base do cliente `c405ae907`, como nos planos da [fatia 3](../../specs/0003-importador/plan.md#fontes-da-central-usadas), da [fatia 4](../../specs/0004-visualizador/plan.md#fontes-da-central-usadas), da [fatia 7](../../specs/0007-fim-do-m1/plan.md#fontes-da-central-usadas) e da [fatia 8](../../specs/0008-mapa-em-2d/plan.md#fontes-da-central-usadas):
+Todas com a base do cliente `c405ae907`, como nos planos da [fatia 3](../../specs/0003-importador/plan.md#fontes-da-central-usadas), da [fatia 4](../../specs/0004-visualizador/plan.md#fontes-da-central-usadas), da [fatia 7](../../specs/0007-fim-do-m1/plan.md#fontes-da-central-usadas), da [fatia 8](../../specs/0008-mapa-em-2d/plan.md#fontes-da-central-usadas) e da [fatia 10](../../specs/0010-chao-em-3d/plan.md#fontes-da-central-usadas):
 
 | Comportamento | Fonte na central |
 |---|---|
@@ -200,6 +216,7 @@ Todas com a base do cliente `c405ae907`, como nos planos da [fatia 3](../../spec
 | Ler as alturas dos mapas, no modo de cada pasta | `docs/specs/formatos/heightmap-ozb.md` ("Visão geral", "Estrutura", "Leitura passo a passo" e os vetores) e `knowledge/formatos/2026-12-01-heightmap-ozb.md` ("Quem escolhe o modo" e "Pasta de cada mapa") |
 | Ler os atributos dos mapas: a cifra, a BUX (o Xor3), o cabeçalho, os dois tamanhos e as células de controle | `docs/specs/formatos/atributos-de-terreno-att.md` ("Visão geral", "Estrutura", "Leitura passo a passo", "Sentinelas" e §4) e `knowledge/formatos/2026-11-22-arquivo-encterrain-att.md` |
 | Quais arquivos de atributos o jogo abre | `docs/specs/formatos/atributos-de-terreno-att.md` ("Visão geral", "Quem abre cada variante") e `knowledge/formatos/2026-11-22-arquivo-encterrain-att.md` ("Quais arquivos o cliente abre") |
+| Ler o chão dos mapas: o tamanho, a cifra, o cabeçalho, as três partes e o que o original faz com um arquivo errado | `docs/specs/formatos/chao-do-mapa-map.md` ("Visão geral", §1, §2 e o vetor da §11.1), `docs/specs/formatos/atributos-de-terreno-att.md` (§4.1) e `knowledge/formatos/2026-12-27-chao-de-lorencia-map-e-desenho.md` ("Arquivo") |
 | As duas regras de andar das contagens | as do [MU: World](mu-world.md#fontes-da-central) |
 | Os perfis das tabelas, a BUX e o checksum | `docs/specs/formatos/tabelas-de-dados.md` ("Visão geral", "Estrutura", "Formatos antigos", "Leitura passo a passo" e "Criptografia e ofuscação", com os vetores) e `knowledge/formatos/2026-12-01-tabelas-de-dados.md` (2.1, 2.3 e A.4; também com a base `b53c704c6` do OpenMU) |
 | O hash de cada pasta de áudio | `docs/specs/audio/sons-e-musicas.md` ("Vetores dos áudios") |
@@ -211,26 +228,27 @@ As regras que a central não descreve, como os limites do decodificador do JPEG,
 - **INV-02 e INV-19:** fica em `Games/MuOnline/Tools/`, só no build de desenvolvimento, e nenhuma camada depende dele.
 - **INV-08:** é o único programa que abre os arquivos originais, e só os da lista de [A instalação](#a-instalação).
 - **INV-10:** a `libjpeg-turbo` só aparece em `Private/Formats/Texture/`, e a `cgltf` só nos testes.
-- **INV-12:** cada leitura confere os limites antes de pedir memória, e as sete passam por fuzzing.
+- **INV-12:** cada leitura confere os limites antes de pedir memória, e as oito passam por fuzzing.
 - **INV-14:** as exceções seriam permitidas numa ferramenta, mas o `muimport` usa erros por valor, como a engine.
 - **INV-16:** cada comportamento do original vem das fontes acima, sem nada do código do MuMain.
-- **INV-17:** nenhum arquivo original entra no repositório. As sementes do fuzzing e os arquivos dos testes são de conteúdo próprio, escritos pelos testes (como `Tests/SyntheticModel.hpp`, `Tests/JpegWriter.hpp`, `Tests/KnowledgeCenterHeights.hpp`, `Tests/KnowledgeCenterAttributes.hpp`, `Tests/TableFiles.hpp` e `Tests/AudioFiles.hpp`). O teste dos arquivos reais guarda só os números que a central mediu.
+- **INV-17:** nenhum arquivo original entra no repositório. As sementes do fuzzing e os arquivos dos testes são de conteúdo próprio, escritos pelos testes (como `Tests/SyntheticModel.hpp`, `Tests/JpegWriter.hpp`, `Tests/KnowledgeCenterHeights.hpp`, `Tests/KnowledgeCenterAttributes.hpp`, `Tests/KnowledgeCenterGround.hpp`, `Tests/TableFiles.hpp` e `Tests/AudioFiles.hpp`). O teste dos arquivos reais guarda só os números que a central mediu.
 
 ## Testes
 
 Em `Games/MuOnline/Tools/MuImport/Tests/`. Os testes que gravam arquivos criam as instalações e os caches na pasta de build dos testes, em `muimport_test_output/`, de qualquer pasta de onde o programa rode.
 
-- **`muimport_tests`:** a cifra com os vetores da central (`MapCipherTest.cpp`), a abertura e o corpo do modelo, com o modelo sintético da central (`ModelFileTest.cpp` e `SourceModelTest.cpp`), as marcas e os nomes (`MaterialTagReadingTest.cpp` e `NameEscapingTest.cpp`), a conversão e as contagens (`ModelConversionTest.cpp`, que põe o modelo sintético na pose do `Engine/Animation`, `ModelCountsTest.cpp` e `FileConversionTest.cpp`), as normais aproximadas (`ApproximateNormalsTest.cpp`), as texturas (`TgaTextureTest.cpp`, `JpegTextureTest.cpp` e `TextureConversionTest.cpp`), as alturas, com os dois arquivos sintéticos da central (`HeightFileTest.cpp` e `HeightConversionTest.cpp`), os atributos dos mapas, também com os dois arquivos sintéticos da central (`AttributeFileTest.cpp` e `AttributeConversionTest.cpp`), as tabelas, com os vetores da central e um arquivo de cada perfil (`BuxTest.cpp`, `TableChecksumTest.cpp`, `TableProfileTest.cpp`, `TableCheckTest.cpp` e `TableQuantityTest.cpp`), os áudios (`WavFileTest.cpp`, `Mp3FileTest.cpp`, `OggFileTest.cpp`, `AudioFileTest.cpp` e `AudioFoldersTest.cpp`), a linha de comando, a instalação, a impressão, os nomes, o número de um caminho, a pasta do cache, o `check` e o `import` (`OptionsTest.cpp`, `InstallationTest.cpp`, `InstallationFingerprintTest.cpp`, `CacheNamesTest.cpp`, `PathNumberTest.cpp`, `CacheFolderTest.cpp`, `InstallationCheckTest.cpp` e `InstallationImportTest.cpp`), o relatório (`ImportReportTest.cpp`), o texto comum das mensagens (`MessageTextTest.cpp`) e os códigos de saída (`CommandsTest.cpp`). As junções do Windows são testadas aqui.
+- **`muimport_tests`:** a cifra com os vetores da central (`MapCipherTest.cpp`), a abertura e o corpo do modelo, com o modelo sintético da central (`ModelFileTest.cpp` e `SourceModelTest.cpp`), as marcas e os nomes (`MaterialTagReadingTest.cpp` e `NameEscapingTest.cpp`), a conversão e as contagens (`ModelConversionTest.cpp`, que põe o modelo sintético na pose do `Engine/Animation`, `ModelCountsTest.cpp` e `FileConversionTest.cpp`), as normais aproximadas (`ApproximateNormalsTest.cpp`), as texturas (`TgaTextureTest.cpp`, `JpegTextureTest.cpp` e `TextureConversionTest.cpp`), as alturas, com os dois arquivos sintéticos da central (`HeightFileTest.cpp` e `HeightConversionTest.cpp`), os atributos dos mapas, também com os dois arquivos sintéticos da central (`AttributeFileTest.cpp` e `AttributeConversionTest.cpp`), a leitura do chão, com o arquivo sintético da central, em claro e cifrado (`GroundFileTest.cpp`, `[0010-CA-10]`), as tabelas, com os vetores da central e um arquivo de cada perfil (`BuxTest.cpp`, `TableChecksumTest.cpp`, `TableProfileTest.cpp`, `TableCheckTest.cpp` e `TableQuantityTest.cpp`), os áudios (`WavFileTest.cpp`, `Mp3FileTest.cpp`, `OggFileTest.cpp`, `AudioFileTest.cpp` e `AudioFoldersTest.cpp`), a linha de comando, a instalação, a impressão, os nomes, o número de um caminho, a pasta do cache, o `check` e o `import` (`OptionsTest.cpp`, `InstallationTest.cpp`, `InstallationFingerprintTest.cpp`, `CacheNamesTest.cpp`, `PathNumberTest.cpp`, `CacheFolderTest.cpp`, `InstallationCheckTest.cpp` e `InstallationImportTest.cpp`), o relatório (`ImportReportTest.cpp`), o texto comum das mensagens (`MessageTextTest.cpp`) e os códigos de saída (`CommandsTest.cpp`). As junções do Windows são testadas aqui.
 - **`muimport_gltf_tests`:** o `.glb` lido pela `cgltf`, que o valida, com os valores da central nos eixos do glTF e, em cada chave de cada clipe, os ossos onde a pose do `Engine/Animation` os põe (`GltfExportTest.cpp`), e o comando `export` (`ModelExportTest.cpp`).
 - **`muimport_link_tests`:** os links simbólicos na instalação e no lugar de um resultado (`InstallationLinkTest.cpp` e `CacheLinkTest.cpp`). Num Windows em que a conta não pode criar links simbólicos, o programa diz que pulou, e o CTest o conta como pulado, nunca como aprovado.
 - **`muimport_allocation_tests`:** a leitura do corpo do modelo e das duas texturas sem pedir memória antes de conferir as contagens e o tamanho, com o contador de memória.
 - **`muimport_real_data_tests`** (`RealDataTest.cpp`, `[0007-CA-11]` e `[0008-CA-19]`): as alturas, os atributos dos mapas, as tabelas e os áudios de uma instalação de verdade contra os números que a central mediu. Só roda com a variável `NEXUM_REAL_DATA`; sem ela, como no `verify` e na CI, o CTest o conta como pulado, nunca como aprovado. Como rodar está no [guia de desenvolvimento](../setup/DEV.md#o-teste-dos-arquivos-reais).
-- **O fuzzing:** um alvo por leitura. Todos rodaram 1 hora sem falha na fatia 8, que mudou as leituras antigas e trouxe a dos atributos ([como pedir](../setup/DEV.md#a-hora-de-fuzzing)):
+- **O fuzzing:** um alvo por leitura. Todos, menos o `muimport_map`, que terá a hora dele na fatia 10, rodaram 1 hora sem falha na fatia 8, que mudou as leituras antigas e trouxe a dos atributos ([como pedir](../setup/DEV.md#a-hora-de-fuzzing)):
   - `ModelFuzzTest.cpp` abre, lê, converte, grava e lê de novo cada modelo, que tem de voltar igual, e também exporta o glTF. `TgaTextureFuzzTest.cpp` e `JpegTextureFuzzTest.cpp` fazem o mesmo com as texturas (`TextureFuzzChecks.hpp`), e `HeightFuzzTest.cpp`, com as alturas, nos três modos;
   - `TableFuzzTest.cpp` confere quaisquer bytes nos 31 perfis, e `AudioFuzzTest.cpp` os identifica: cada um confere o que o cabeçalho da leitura promete;
-  - `AttributeFuzzTest.cpp` lê quaisquer bytes em caminhos que o jogo abre e que ele nunca abre, em pastas com e sem célula de controle, e compara o que foi aceito e cada célula com uma conta à parte. Cada leitura aceita também é convertida, gravada como a grade de células e lida de novo, e tem de voltar igual, com as contagens de andar iguais às da conta à parte.
+  - `AttributeFuzzTest.cpp` lê quaisquer bytes em caminhos que o jogo abre e que ele nunca abre, em pastas com e sem célula de controle, e compara o que foi aceito e cada célula com uma conta à parte. Cada leitura aceita também é convertida, gravada como a grade de células e lida de novo, e tem de voltar igual, com as contagens de andar iguais às da conta à parte;
+  - `GroundFuzzTest.cpp` lê o chão. Como só um tamanho passa da primeira conferência, uma entrada de outro tamanho é recusada e depois espalhada por um arquivo inteiro, que é cifrado e lido: assim, uma semente de poucos bytes chega a todas as partes. Cada byte das três, cada motivo e cada aviso é comparado com uma conta à parte.
 
-  As sementes ficam em `FuzzSeeds/Model`, `FuzzSeeds/TgaTexture`, `FuzzSeeds/JpegTexture`, `FuzzSeeds/Height`, `FuzzSeeds/Attributes`, `FuzzSeeds/Table` e `FuzzSeeds/Audio`.
+  As sementes ficam em `FuzzSeeds/Model`, `FuzzSeeds/TgaTexture`, `FuzzSeeds/JpegTexture`, `FuzzSeeds/Height`, `FuzzSeeds/Attributes`, `FuzzSeeds/Ground`, `FuzzSeeds/Table` e `FuzzSeeds/Audio`.
 
 Os modelos e as texturas reais e as ferramentas da Khronos foram conferidos à mão, e os números estão no report da fatia 3.
 

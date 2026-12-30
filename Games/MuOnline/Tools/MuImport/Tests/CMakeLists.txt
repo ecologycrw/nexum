@@ -37,7 +37,9 @@
 # of the attributes in the summaries and in the written report, by bytes per cell, with a line for each map, with the
 # cells that the client and the server let be walked on, and their warnings. CA-06 of slice 10: the one rule of the
 # number of a path, in the three kinds of path that have one; the warnings of the attributes that the original game
-# never opens; and the conversion version 3, which gives them also to a file that did not change.
+# never opens; and the conversion version 3, which gives them also to a file that did not change. CA-10 of slice 10:
+# the reading of the ground of the maps, with the synthetic file of the knowledge center (KnowledgeCenterGround.hpp),
+# plain and encrypted, the place of each layer, and each refusal and each warning.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp
@@ -50,6 +52,7 @@ nexum_add_tests(muimport_tests
         CacheNamesTest.cpp
         CommandsTest.cpp
         FileConversionTest.cpp
+        GroundFileTest.cpp
         HeightConversionTest.cpp
         HeightFileTest.cpp
         ImportReportTest.cpp
@@ -163,6 +166,15 @@ nexum_add_fuzz_target(muimport_att
     SOURCES AttributeFuzzTest.cpp
     SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/Attributes"
     DEPS muimport_formats muimport_tool)
+
+# CA-10 of slice 10: the fuzz target of the ground of the maps reads any bytes, as a file of the installation and
+# spread over the contents of a whole file, in the folder of its map number and in others, and the reading keeps its
+# promises: what it accepts, every byte of the three layers, and its reasons and warnings. Its seeds, all of them
+# content of the Nexum's own, run here as a test on every system.
+nexum_add_fuzz_target(muimport_map
+    SOURCES GroundFuzzTest.cpp
+    SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/Ground"
+    DEPS muimport_formats)
 
 # CA-07 and CA-10 of slice 7: the fuzz target of the data tables checks any bytes against each of the 31 profiles, and
 # the check keeps its promises: the quantities of the header, the records, the checksums and the warnings, and a file
