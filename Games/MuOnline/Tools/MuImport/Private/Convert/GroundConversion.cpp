@@ -66,7 +66,9 @@ void AddLayerCounts(std::vector<CacheCount>& counts, GroundLayer layer,
     std::uint64_t mixed = 0;
     for (std::size_t y = 0; y + 1 < grid.rows; ++y) {
         for (std::size_t x = 0; x + 1 < grid.columns; ++x) {
-            mixed += IsMixed(grid, (y * grid.columns) + x) ? 1 : 0;
+            if (IsMixed(grid, (y * grid.columns) + x)) {
+                ++mixed;
+            }
         }
     }
     return mixed;

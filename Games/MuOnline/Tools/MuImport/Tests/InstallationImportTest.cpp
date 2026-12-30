@@ -1405,7 +1405,9 @@ TEST_CASE("[0010-CA-12] the import writes the grid of the ground of each map in 
     std::size_t grids = 0;
     for (const FolderEntry& entry : FolderSnapshot(scene.cache)) {
         size += entry.size;
-        grids += GenericPath(entry).ends_with(".nxtiles") ? 1 : 0;
+        if (GenericPath(entry).ends_with(".nxtiles")) {
+            ++grids;
+        }
     }
     CHECK(imported.check.cacheSize == size);
     CHECK(grids == kMapGrounds.size());
