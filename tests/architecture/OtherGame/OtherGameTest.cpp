@@ -5,6 +5,8 @@
 
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 #include "Nexum/GridRpg/Grid/GridCell.hpp"
+#include "Nexum/GridRpg/Grid/GroundRay.hpp"
+#include "Nexum/GridRpg/Grid/HeightGrid.hpp"
 #include "Nexum/GridRpg/Grid/OccupancyGrid.hpp"
 #include "Nexum/GridRpg/Movement/PathFinder.hpp"
 #include "Nexum/Time/Seconds.hpp"
@@ -90,4 +92,35 @@ TEST_CASE("[0009-CA-08] another game of the genre finds paths with the search of
     CHECK(findCells() == overDryLand);
     query.occupiedBlocks = false;
     CHECK(findCells() == throughTheGrass);
+}
+
+TEST_CASE("[0010-CA-15] another game of the genre has the ground of the kit with its own heights") {
+    // An island of 4 x 3 cells, with the wall of a castle in (2, 1). The heights of its land, in meters:
+    //   y = 2:  1  1  1  3
+    //   y = 1:  1  2  4  3
+    //   y = 0:  0  2  4  1
+    std::vector<std::uint8_t> values(12);
+    values[6] = other_game::kCastleWall;
+    const auto attributes = AttributeGrid::FromValues(4, 3, values);
+    REQUIRE(attributes.has_value());
+    const auto land = nexum::gridrpg::HeightGrid::FromHeights(
+        *attributes, {0, 2, 4, 1, 1, 2, 4, 3, 1, 1, 1, 3}, other_game::kLandHeights);
+    REQUIRE(land.has_value());
+
+    // On the land, in the sea on both sides of the island, on the wall, and near the last beach. With the
+    // numbers of another game, each of them would be another height: a cell of 100, the height 0 before the
+    // map, another one after it and over the special cells, another bit for them, and a last column that goes
+    // on into the first one.
+    CHECK(land->HeightAt({3.0F, 1.0F}) == 3.0F);
+    CHECK(land->HeightAt({-1.0F, 1.0F}) == -5.0F);
+    CHECK(land->HeightAt({8.0F, 1.0F}) == -5.0F);
+    CHECK(land->HeightAt({5.0F, 3.0F}) == 12.0F);
+    CHECK(land->HeightAt({7.0F, 1.0F}) == 2.0F);
+
+    // An arrow flies level over the island at 4.5 m, above all of its land, and hits the foot of the wall.
+    const auto hit = nexum::gridrpg::FindGround(*land, {.start = {-1.0, 1.0, 4.5}, .end = {9.0, 1.0, 4.5}});
+    REQUIRE(hit.has_value());
+    CHECK(hit->cell == GridCell{.x = 1, .y = 0});
+    CHECK(hit->point.x == doctest::Approx(2.5));
+    CHECK(hit->point.z == doctest::Approx(4.5));
 }

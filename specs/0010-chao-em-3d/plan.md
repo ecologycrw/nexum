@@ -119,8 +119,8 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 
 Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jogo.
 
-- **`Grid/HeightGrid.hpp`:** as alturas de uma grade, com o lado da célula, a altura de quem está fora e a regra da altura especial como dados do jogo. Dá a altura de um canto, a de um ponto (a mistura dos 4 cantos, primeiro em Y e depois em X) e a dos dois triângulos de uma célula.
-- **`Grid/GroundRay.hpp`:** a célula e o ponto que um raio atinge primeiro. Percorre só as células que o raio cruza, em vez de todas as visíveis, e testa os dois triângulos de cada uma. Um ponto em cima de uma aresta conta, ao contrário do original, que o perde. Um teste compara com a busca bruta, por todos os triângulos.
+- **`Grid/HeightGrid.hpp`:** as alturas de uma grade, com o lado da célula, a altura de quem está fora e a regra da altura especial como dados do jogo. Dá a altura de um canto, a de um ponto (a mistura dos 4 cantos, primeiro em Y e depois em X) e a dos dois triângulos de uma célula. Também é um dado do jogo o que fica no lugar dos cantos que faltam na última coluna e na última linha (T16): no MU, os do outro lado, como se o mapa desse a volta. Uma célula sem os 4 cantos não tem triângulos.
+- **`Grid/GroundRay.hpp`:** a célula e o ponto que um raio atinge primeiro. Percorre só as células que o raio cruza, em vez de todas as visíveis, e testa os dois triângulos de cada uma. Um ponto em cima de uma aresta conta, ao contrário do original, que o perde. Um teste compara com a busca bruta, por todos os triângulos. O raio é uma linha de um ponto a outro, e o fim dela é o alcance que o jogo dá (T16). Como no original, só a face de cima conta.
 - **`Camera/AerialCamera.hpp`:** a posição, a vista, a projeção e o raio de um pixel, a partir de um alvo, dos ângulos, da distância, do ângulo horizontal de referência, da proporção de referência e dos dois planos. O ângulo vertical vem da proporção de referência, e nunca da janela. O zoom por níveis anda uma fração do que falta a cada tick, e o desenho interpola entre dois ticks.
 - **`Light/LightGrid.hpp`:** uma cor por canto. A luz de base é a imagem dada pelo jogo vezes o fator da encosta, que é uma regra opcional (a direção do sol e a soma). Trocar a regra refaz só a grade. As luzes dinâmicas entram depois, por cima dela, com os valores acima de 1 guardados.
 - **`Terrain/GroundParts.hpp`:** o chão em partes de 16 × 16 células, cada uma com a malha e a caixa em volta dela, e as que uma câmera vê. O jogo diz, para cada célula, o desenho de baixo, o de cima, se cada um anda e se a célula existe. A última coluna e a última linha não são desenhadas.
@@ -338,7 +338,7 @@ Os exemplos foram refeitos só com a descrição, num roteiro próprio fora do r
 | Entradas e saídas | X e Y no mundo; Z | "Altura num ponto qualquer" |
 | Ordem dos passos | a célula e a fração; os casos especiais; a mistura, primeiro em Y e depois em X | a mesma |
 | Tempos | não se aplica | — |
-| Limites e casos de erro | negativo dá 0; fora da grade ou com altura especial dá a altura especial; no desenho, a altura especial vale por canto | a mesma |
+| Limites e casos de erro | negativo dá 0; fora da grade ou com altura especial dá a altura especial; na última coluna e na última linha, os cantos dão a volta no mapa; no desenho, a altura especial vale por canto | a mesma |
 | Números | 100 por célula; 1.200 | a mesma; I.3.1 |
 | Camada (INV-03) | a conta em `Kit/GridRpg/Grid`; os números e o atributo em `Mu/World` e `Mu/Ground` | este plano |
 

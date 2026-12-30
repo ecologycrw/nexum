@@ -109,6 +109,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - **Feita entre a T15 e a T16 da fatia 10** (2026-12-30), com o dono escolhendo "Os dois ajustes": o `-noreset` está nos dois jobs da CI que usam o Xvfb e no comando do [guia do dev](setup/DEV.md). A causa continua uma suspeita, por isso a proposta fica aberta até as rodadas seguintes responderem:
   - **se a mensagem "No available video device" voltar** num job do Linux, a suspeita estava errada, e a causa é outra;
   - **se ela não voltar,** a conta é esta: até a T15, ela apareceu em 2 das 13 rodadas da fatia em que o `build-test (linux-clang)` chegou ao fim. Se a chance fosse sempre essa, 18 rodadas seguidas sem ela teriam menos de 5% de chance de ser sorte. A partir daí, a proposta pode ser fechada.
+  - **a contagem:** 1 de 18. Na [primeira rodada](https://github.com/ecologycrw/nexum/actions/runs/52840851690) com a opção (`33cc0e5`, 2026-12-30), o `build-test (linux-clang)` chegou ao fim, e a mensagem não apareceu nem nele nem nos outros dois jobs do Linux.
 
 ### P-0087: o antivírus do Windows apaga programas de teste recém-compilados
 - Origem: fatia 10, T08, em 2026-12-28, num `verify` que falhou sem erro no código
@@ -136,7 +137,18 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aberta
 - **A primeira parte foi feita entre a T15 e a T16 da fatia 10** (2026-12-30), com o dono escolhendo "Os dois ajustes": o `cmake/NexumFuzzing.cmake` compila o fuzzing com `-O1 -fno-optimize-sibling-calls`, as opções que o guia do AddressSanitizer dá para ter velocidade com um rastro de erro ainda legível. O tipo continua Debug. Um `RelWithDebInfo` definiria o `NDEBUG`, que desliga os asserts das bibliotecas, e ligaria as versões finais delas; o `NEXUM_ASSERT` não depende disso.
   - **O limite:** com otimização, o compilador pode tirar uma leitura errada cujo valor ninguém usa, e o detector de memória não a vê mais. As sementes e os testes com os sanitizers continuam sem otimização.
-  - **O que falta:** a medição na CI, com os números de antes nas [notas da fatia 10](../specs/0010-chao-em-3d/tasks.md#notas-para-a-próxima-sessão). Ela decide se as sementes pequenas do `muimport_ozb` e do `muimport_att` ainda valem a pena.
+  - **A medição, na [primeira rodada](https://github.com/ecologycrw/nexum/actions/runs/52840851690) com a otimização** (`33cc0e5`, 2026-12-30): os 25 alvos passaram, e todos fizeram mais rodadas em 60 segundos do que na melhor das duas CIs de antes, de 1,7 a 18 vezes mais. A etapa inteira levou 27 minutos, como antes. Os mais lentos:
+
+    | Alvo | CI da T14 (`a0d3250`) | CI da T15 (`4b88e58`) | Com a otimização (`33cc0e5`) | Ganho sobre a melhor |
+    |---|---|---|---|---|
+    | `muimport_ozb` | 161 | 163 | 2.991 | 18 vezes |
+    | `muimport_att` | 526 | 303 | 4.445 | 8,5 vezes |
+    | `muimport_map` | 819 | 304 | 3.555 | 4,3 vezes |
+    | `nexum_authoring_layout` | 14.409 | 10.335 | 23.935 | 1,7 vez |
+    | `nexum_core_json` | 50.729 | 19.865 | 385.309 | 7,6 vezes |
+    | `muimport_model` | 109.910 | 68.199 | 707.110 | 6,4 vezes |
+
+  - **As sementes pequenas não parecem mais precisas:** o combinado era fazê-las se o `muimport_ozb` e o `muimport_att` continuassem em poucas centenas, e eles estão em milhares. Nesse ritmo, a hora de fuzzing do `muimport_ozb` são cerca de 179 mil rodadas, e não 9 mil. A recomendação é fechar a proposta na `/retrospectiva`, sem a segunda parte.
 
 ### P-0089: o `verify` do Windows ver a soma que só o GCC recusa
 - Origem: checagem (a CI da T15 da fatia 10, commit `4b88e58`), registrada a pedido da sessão que coordena, em 2026-12-30
