@@ -363,7 +363,7 @@ Os programas ficam em `build/linux-fuzz/fuzz/`, e o `targets.txt` dessa pasta di
 
 ### A hora de fuzzing
 
-O fluxo `fuzz-hour` (`.github/workflows/fuzz-hour.yml`) roda por 1 hora, no GitHub, cada alvo que o arquivo `tests/fuzz/one-hour.txt` pede. Todos os alvos de hoje já tiveram a hora deles: os 13 do M1, na fatia 7; os dois novos da fatia 8, o `muimport_att` e o `nexum_assets_cell_field`, na própria fatia; e os oito que faltavam, os da rede, o da gravação, o da versão e o do PNG, na fatia 9. Ainda não há uma rodada toda noite ([TD-0072](../TECH_DEBT.md)).
+O fluxo `fuzz-hour` (`.github/workflows/fuzz-hour.yml`) roda por 1 hora, no GitHub, cada alvo que o arquivo `tests/fuzz/one-hour.txt` pede. Todos os alvos de hoje já tiveram a hora deles, menos o `nexum_assets_tile_field`, que é da fatia 10 e a terá nela: os 13 do M1, na fatia 7; os dois novos da fatia 8, o `muimport_att` e o `nexum_assets_cell_field`, na própria fatia; e os oito que faltavam, os da rede, o da gravação, o da versão e o do PNG, na fatia 9. Ainda não há uma rodada toda noite ([TD-0072](../TECH_DEBT.md)).
 
 1. **Pedir.** No `tests/fuzz/one-hour.txt`, deixe só os alvos que vão rodar, um por linha, com o nome do `nexum_add_fuzz_target(`, e diga o motivo no comentário. O envio dessa mudança para uma branch `fatia/**` começa a rodada. Um envio que não muda o arquivo não começa outra nem cancela a que está rodando. Um nome desconhecido ou repetido, ou um pedido vazio, falha antes de compilar. Ele também pode ser pedido à mão, na aba "Actions".
 2. **Conferir.** Cada alvo tem um job, `fuzz-hour (<alvo>)`, e todos rodam ao mesmo tempo: a rodada dos 13 levou 1 h 3 min. A prova são todos os jobs verdes, e um job cancelado não conta. No fim do registro de cada um, a linha "Done N runs in N second(s)" diz quanto tempo ele rodou.
@@ -376,7 +376,8 @@ O fluxo `fuzz-hour` (`.github/workflows/fuzz-hour.yml`) roda por 1 hora, no GitH
 - **o `PacketFields.hpp`** alcança o `muonline_frame_reader`, o `muonline_cipher`, o `muonline_dialect_packets` e o `muonline_recording`;
 - **o `CellText.hpp`,** da raiz do módulo MU, alcança o `muonline_dialect_packets` e o `muonline_recording`, pelas linhas do log da visão do mundo, e o `CountText.hpp`, só o `muonline_recording`;
 - **o `MessageText.hpp` do `muimport`** alcança todos os alvos dele, e o `ByteAt.hpp`, o `muimport_att`, o `muimport_audio`, o `muimport_ozb`, o `muimport_ozt` e o `muimport_tables`;
-- **o `HeaderStart.hpp` do Assets,** o começo do cabeçalho dos formatos do cache, alcança o `nexum_assets_model`, o `nexum_assets_cache_index`, o `nexum_assets_height_field` e o `nexum_assets_cell_field` e, no `muimport`, os três que gravam e leem de novo um desses formatos: o `muimport_model`, o `muimport_ozb` e o `muimport_att`.
+- **o `HeaderStart.hpp` do Assets,** o começo do cabeçalho dos formatos do cache, alcança o `nexum_assets_model`, o `nexum_assets_cache_index`, o `nexum_assets_height_field`, o `nexum_assets_cell_field` e o `nexum_assets_tile_field` e, no `muimport`, os três que gravam e leem de novo um desses formatos: o `muimport_model`, o `muimport_ozb` e o `muimport_att`;
+- **o `GridHeader.hpp` do Assets,** o cabeçalho das três grades, alcança o `nexum_assets_height_field`, o `nexum_assets_cell_field`, o `nexum_assets_tile_field`, o `muimport_ozb` e o `muimport_att`.
 
 Com o número da rodada, estes comandos mostram os jobs, baixam a entrada que falhou e pedem de novo só os jobs que falharam ou foram cancelados, com os programas já compilados, que ficam guardados por 7 dias:
 

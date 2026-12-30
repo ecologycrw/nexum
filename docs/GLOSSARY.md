@@ -52,6 +52,7 @@ Termos usados no projeto, em português simples.
 | **GPU** | A placa de vídeo. A **integrada** vem junto do processador e é mais fraca que uma placa separada |
 | **Grade de alturas** | O arquivo do cache com a altura do chão de um mapa, um número por célula (`.nxheight`). O `muimport` faz uma para cada um dos 48 mapas, e o mundo em 3D vai usá-las |
 | **Grade de células** | O arquivo do cache com um número de 0 a 255 para cada célula de um mapa (`.nxcells`). O `muimport` guarda nela os atributos das células, e a ferramenta do mapa os mostra |
+| **Grade do chão** | O arquivo do cache com o que cobre o chão de um mapa (`.nxtiles`): para cada célula, o desenho de baixo, o de cima e a mistura entre os dois. O chão em 3D vai usá-la |
 | **Grade de luz** | A luz do chão de um mapa, uma cor para cada canto das células, com as luzes das tochas e das magias somadas. O chão, os personagens e os objetos leem a mesma grade |
 | **GridRpg** | O kit do gênero do Nexum: os sistemas de um RPG de ação em grade, sem nada específico do MU |
 | **Handle geracional** | Uma referência a algo que pode deixar de existir, feita de um índice e de uma "geração". Um handle velho nunca aponta para um objeto novo que ocupou o mesmo lugar |

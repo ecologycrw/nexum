@@ -761,7 +761,7 @@ TEST_CASE("[0003-CA-11] the reading refuses a path that would leave its folder, 
 TEST_CASE("[0003-CA-11] the reading refuses an outcome or a result outside the rules, with the reason") {
     CHECK(Refusal(Patched(kOutcome0At, {0x06})) == "entry 0 has the outcome 6, which is unknown");
     CHECK(Refusal(Patched(kOutcome0At, {0x00})) == "entry 0 has the outcome 0, which is unknown");
-    CHECK(Refusal(Patched(kKind0At, {0x05})) == "entry 0 has the result kind 5, which is unknown");
+    CHECK(Refusal(Patched(kKind0At, {0x06})) == "entry 0 has the result kind 6, which is unknown");
     CHECK(Refusal(Patched(kKind0At, {0x00})) == "entry 0 is converted, but has no result");
     CHECK(Refusal(Patched(kOutcome0At, {0x04})) == "entry 0 is not converted, but has a result");
     CHECK(Refusal(Patched(kKind1At, {0x01})) == "entry 1 is not converted, but has a result");
@@ -981,7 +981,7 @@ TEST_CASE(
     CHECK(Refusal(Patched(kOutcome0At, {0x06})) == "entry 0 has the outcome 6, which is unknown");
     CHECK(Refusal(Patched(kOutcome1At, {0x06})) == "entry 1 has the outcome 6, which is unknown");
     CHECK(Refusal(Patched(kOutcome0At, {0xFF})) == "entry 0 has the outcome 255, which is unknown");
-    CHECK(Refusal(Patched(kKind0At, {0x05})) == "entry 0 has the result kind 5, which is unknown");
+    CHECK(Refusal(Patched(kKind0At, {0x06})) == "entry 0 has the result kind 6, which is unknown");
     CHECK(Refusal(Patched(kKind0At, {0xFF})) == "entry 0 has the result kind 255, which is unknown");
     // Entry 0, converted into a model, becomes checked with its model.
     CHECK(Refusal(Patched(kOutcome0At, {0x05})) == "entry 0 is not converted, but has a result");
@@ -1001,8 +1001,8 @@ TEST_CASE(
     index.entries[1].outcome = static_cast<CacheOutcome>(6);
     CHECK(WriteRefusal(index) == "entry 1 has the outcome 6, which is unknown");
     index = SmallIndex();
-    index.entries[2].resultKind = static_cast<CacheResultKind>(5);
-    CHECK(WriteRefusal(index) == "entry 2 has the result kind 5, which is unknown");
+    index.entries[2].resultKind = static_cast<CacheResultKind>(6);
+    CHECK(WriteRefusal(index) == "entry 2 has the result kind 6, which is unknown");
     index = SmallIndex();
     index.entries[0].outcome = CacheOutcome::Checked;
     CHECK(WriteRefusal(index) == "entry 0 is not converted, but has a result");
@@ -1073,10 +1073,10 @@ TEST_CASE("[0008-CA-06] a cell field keeps its counts and messages on the way ba
     CheckWayBack(index);
 }
 
-TEST_CASE("[0008-CA-06] the reading refuses the kinds above the cell field, and a cell field outside the "
+TEST_CASE("[0008-CA-06] the reading refuses the kinds that are unknown, and a cell field outside the "
           "rules, with the reason") {
-    CHECK(Refusal(Patched(kKind0At, {0x05})) == "entry 0 has the result kind 5, which is unknown");
-    CHECK(Refusal(Patched(kKind1At, {0x05})) == "entry 1 has the result kind 5, which is unknown");
+    CHECK(Refusal(Patched(kKind0At, {0x06})) == "entry 0 has the result kind 6, which is unknown");
+    CHECK(Refusal(Patched(kKind1At, {0x06})) == "entry 1 has the result kind 6, which is unknown");
     CHECK(Refusal(Patched(kKind0At, {0xFF})) == "entry 0 has the result kind 255, which is unknown");
     // Entry 1, another content, becomes a cell field, and then a checked one.
     CHECK(Refusal(Patched(kKind1At, {0x04})) == "entry 1 is not converted, but has a result");
@@ -1085,11 +1085,11 @@ TEST_CASE("[0008-CA-06] the reading refuses the kinds above the cell field, and 
     CHECK(Refusal(Patched(kOutcome1At, {0x01, 0x04})) == "the result path of entry 1 is empty");
 }
 
-TEST_CASE("[0008-CA-06] the writing refuses the kinds above the cell field, and a cell field outside the "
+TEST_CASE("[0008-CA-06] the writing refuses the kinds that are unknown, and a cell field outside the "
           "rules, with the reason") {
     CacheIndex index = SmallIndex();
-    index.entries[0].resultKind = static_cast<CacheResultKind>(5);
-    CHECK(WriteRefusal(index) == "entry 0 has the result kind 5, which is unknown");
+    index.entries[0].resultKind = static_cast<CacheResultKind>(6);
+    CHECK(WriteRefusal(index) == "entry 0 has the result kind 6, which is unknown");
     index = SmallIndex();
     index.entries[1].resultKind = CacheResultKind::CellField;
     CHECK(WriteRefusal(index) == "entry 1 is not converted, but has a result");
@@ -1103,6 +1103,100 @@ TEST_CASE("[0008-CA-06] the writing refuses the kinds above the cell field, and 
     CHECK(WriteRefusal(index) == "the result path of entry 1 is empty");
     index = SmallIndex();
     index.entries[2].resultKind = CacheResultKind::CellField;
+    index.entries[2].result = "m/a/rock";
+    CHECK(WriteRefusal(index) == "entries 0 and 2 have the same result path m/a/rock");
+}
+
+// Since slice 10 (CA-11), the result "tile field" of ADR 0058, in the same format version: its byte, the
+// refusals around it, and the indices made before it read the same.
+
+TEST_CASE("[0010-CA-11] the indices made before the tile field still read the same, byte by byte, in the "
+          "format version 1") {
+    CHECK(nexum::assets::kCacheIndexFormatVersion == 1);
+    // The small index of slice 3.
+    const auto first = ParseCacheIndex(SmallIndexBytes());
+    REQUIRE(first.has_value());
+    CHECK(*first == SmallIndex());
+    const auto firstAgain = WriteCacheIndex(*first);
+    REQUIRE(firstAgain.has_value());
+    CHECK(*firstAgain == SmallIndexBytes());
+
+    // The same index with the values of slices 7 and 8: entry 0 is a height field, entry 1 is checked and
+    // entry 2 is a cell field.
+    CacheIndex later = SmallIndex();
+    later.entries[0].resultKind = CacheResultKind::HeightField;
+    later.entries[1].outcome = CacheOutcome::Checked;
+    later.entries[2].resultKind = CacheResultKind::CellField;
+    Bytes bytes = Patched(kKind0At, {0x03});
+    bytes.at(kOutcome1At) = std::byte{0x05};
+    bytes.at(kResult2At - 1) = std::byte{0x04};
+    const auto second = ParseCacheIndex(bytes);
+    REQUIRE(second.has_value());
+    CHECK(*second == later);
+    const auto secondAgain = WriteCacheIndex(*second);
+    REQUIRE(secondAgain.has_value());
+    CHECK(*secondAgain == bytes);
+}
+
+TEST_CASE("[0010-CA-11] the result kind 5 is a tile field, in the byte of the kind") {
+    // Entry 0, converted into a model, becomes converted into a tile field: only the byte of its kind
+    // changes.
+    CacheIndex tiles = SmallIndex();
+    tiles.entries[0].resultKind = CacheResultKind::TileField;
+    const Bytes bytes = Patched(kKind0At, {0x05});
+    const auto written = WriteCacheIndex(tiles);
+    REQUIRE(written.has_value());
+    CHECK(*written == bytes);
+    const auto read = ParseCacheIndex(bytes);
+    REQUIRE(read.has_value());
+    CHECK(*read == tiles);
+}
+
+TEST_CASE("[0010-CA-11] a tile field keeps its counts and messages on the way back") {
+    CacheIndex index;
+    index.conversionVersion = 3;
+    // A grid of 3 x 2 has 52 + 3 x 2 x 3 bytes.
+    CacheEntry tiles = WithResult(Entry("data/tiles", 200, CacheOutcome::Converted),
+                                  CacheResultKind::TileField, "tiles/one.nxtiles", 70);
+    tiles.sourceHash = Sha256Of("abc");
+    tiles.counts = {CacheCount{.name = "count a", .value = 2}, CacheCount{.name = "count b", .value = 6}};
+    tiles.messages = {"a warning of the conversion"};
+    index.entries = {WithResult(Entry("data/cells", 200, CacheOutcome::Converted), CacheResultKind::CellField,
+                                "cells/one.nxcells", 58),
+                     tiles};
+    CheckWayBack(index);
+}
+
+TEST_CASE("[0010-CA-11] the reading refuses the kinds above the tile field, and a tile field outside the "
+          "rules, with the reason") {
+    CHECK(Refusal(Patched(kKind0At, {0x06})) == "entry 0 has the result kind 6, which is unknown");
+    CHECK(Refusal(Patched(kKind1At, {0x06})) == "entry 1 has the result kind 6, which is unknown");
+    CHECK(Refusal(Patched(kKind0At, {0xFF})) == "entry 0 has the result kind 255, which is unknown");
+    // Entry 1, another content, becomes a tile field, and then a checked one.
+    CHECK(Refusal(Patched(kKind1At, {0x05})) == "entry 1 is not converted, but has a result");
+    CHECK(Refusal(Patched(kOutcome1At, {0x05, 0x05})) == "entry 1 is not converted, but has a result");
+    // Entry 1 becomes converted into a tile field, still without a path.
+    CHECK(Refusal(Patched(kOutcome1At, {0x01, 0x05})) == "the result path of entry 1 is empty");
+}
+
+TEST_CASE("[0010-CA-11] the writing refuses the kinds above the tile field, and a tile field outside the "
+          "rules, with the reason") {
+    CacheIndex index = SmallIndex();
+    index.entries[0].resultKind = static_cast<CacheResultKind>(6);
+    CHECK(WriteRefusal(index) == "entry 0 has the result kind 6, which is unknown");
+    index = SmallIndex();
+    index.entries[1].resultKind = CacheResultKind::TileField;
+    CHECK(WriteRefusal(index) == "entry 1 is not converted, but has a result");
+    index = SmallIndex();
+    index.entries[1].outcome = CacheOutcome::Checked;
+    index.entries[1].resultKind = CacheResultKind::TileField;
+    CHECK(WriteRefusal(index) == "entry 1 is not converted, but has a result");
+    index = SmallIndex();
+    index.entries[1].outcome = CacheOutcome::Converted;
+    index.entries[1].resultKind = CacheResultKind::TileField;
+    CHECK(WriteRefusal(index) == "the result path of entry 1 is empty");
+    index = SmallIndex();
+    index.entries[2].resultKind = CacheResultKind::TileField;
     index.entries[2].result = "m/a/rock";
     CHECK(WriteRefusal(index) == "entries 0 and 2 have the same result path m/a/rock");
 }

@@ -1,9 +1,9 @@
-// The start that the headers of the model, of the index, of the height grid and of the cell grid share (CA-06
-// of slice 10): the mark, the format version, the reserved field, the conversion version and, but in the
-// index, the SHA-256 of the source. One function reads it for the four, so each format is asked here for the
-// same bytes and for the same reasons, at each byte where a start can go wrong or be cut. The bytes are
-// written out from the layouts of ADR 0044, ADR 0052 and ADR 0054, and every reason is the one that the four
-// readings gave when each one had a copy of its own.
+// The start that the headers of the model, of the index and of the three grids (of heights, of cells and of
+// tiles) share (CA-06 of slice 10): the mark, the format version, the reserved field, the conversion version
+// and, but in the index, the SHA-256 of the source. One function reads it for the five, so each format is
+// asked here for the same bytes and for the same reasons, at each byte where a start can go wrong or be cut.
+// The bytes are written out from the layouts of ADR 0044, ADR 0052, ADR 0054 and ADR 0058, and every reason
+// is the one that the first four readings gave when each one had a copy of its own.
 #include <algorithm>
 #include <array>
 #include <cstddef>
@@ -20,6 +20,7 @@
 #include "Nexum/Assets/CellField.hpp"
 #include "Nexum/Assets/HeightField.hpp"
 #include "Nexum/Assets/Model.hpp"
+#include "Nexum/Assets/TileField.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Core/Sha256.hpp"
 
@@ -51,7 +52,8 @@ template <typename Value>
 struct Format {
     std::string_view letters;
     bool hasSource = true;
-    // The two grids read their whole header, of 52 bytes, as a part, so a cut anywhere in it has one reason.
+    // The three grids read their whole header, of 52 bytes, as a part, so a cut anywhere in it has one
+    // reason.
     bool headerInOnePart = false;
     Bytes file;
     std::string (*reason)(std::span<const std::byte>);
@@ -82,6 +84,14 @@ struct Format {
     cells.columns = 1;
     cells.rows = 1;
     cells.cells = {0};
+    nexum::assets::TileField tiles;
+    tiles.conversionVersion = kConversionVersion;
+    tiles.source = SourceHash();
+    tiles.columns = 1;
+    tiles.rows = 1;
+    tiles.lower = {0};
+    tiles.upper = {0};
+    tiles.blend = {0};
     using View = std::span<const std::byte>;
     return {
         Format{.letters = "NXMODEL",
@@ -105,6 +115,12 @@ struct Format {
             .file = Written(nexum::assets::WriteCellField(cells)),
             .reason = [](View bytes) { return ReasonOf(nexum::assets::ParseCellField(bytes)); },
             .originReason = [](View bytes) { return ReasonOf(nexum::assets::ParseCellFieldOrigin(bytes)); }},
+        Format{
+            .letters = "NXTILES",
+            .headerInOnePart = true,
+            .file = Written(nexum::assets::WriteTileField(tiles)),
+            .reason = [](View bytes) { return ReasonOf(nexum::assets::ParseTileField(bytes)); },
+            .originReason = [](View bytes) { return ReasonOf(nexum::assets::ParseTileFieldOrigin(bytes)); }},
     };
 }
 
@@ -130,7 +146,7 @@ struct Format {
     return "the data does not start with the mark " + std::string(format.letters);
 }
 
-TEST_CASE("[0010-CA-06] the four formats start with the same fields, byte by byte, each one with its mark") {
+TEST_CASE("[0010-CA-06] the five formats start with the same fields, byte by byte, each one with its mark") {
     constexpr std::array<std::uint8_t, kStartWithSource - kFormatVersionAt> kAfterTheMark{
         0x01, 0x00,                                     // format version 1
         0x00, 0x00,                                     // reserved
@@ -165,6 +181,7 @@ TEST_CASE("[0010-CA-06] the origin read from the start of a header is the one th
     CHECK(nexum::assets::ParseCacheIndex(formats[1].file).value().conversionVersion == kConversionVersion);
     CHECK(nexum::assets::ParseHeightFieldOrigin(formats[2].file).value() == origin);
     CHECK(nexum::assets::ParseCellFieldOrigin(formats[3].file).value() == origin);
+    CHECK(nexum::assets::ParseTileFieldOrigin(formats[4].file).value() == origin);
 }
 
 TEST_CASE("[0010-CA-06] each format refuses any other mark, the ones of the other formats included") {

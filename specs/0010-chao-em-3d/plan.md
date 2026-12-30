@@ -52,14 +52,14 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `scripts/dev.py` (trava) | o build igual em qualquer console e a conferência das dependências (P-0076); a marca da pasta de build (P-0075); a função longa do `one` dividida, com os testes que faltavam (P-0080) |
 | `scripts/checks` (trava) | a `docs` (P-0082, P-0083 e P-0085), a `architecture` (P-0084) e os testes em Python |
 | `.claude/hooks/`, `tests/hooks/`, `CLAUDE.md` e `.claude/skills/fechar/` (travas) | o `stop-check.ps1` (P-0075), o `guard-central.ps1` (P-0074), o `guard-bash.ps1` (P-0080), o `command-text.ps1`, novo, que os dois usam (T03), a linha do hook no `CLAUDE.md` e a frase do ensaio (P-0083) |
-| `nexum_assets`, `nexum_assets_tests`, `nexum_assets_allocation_tests` | a grade do chão, o valor novo do índice, o começo comum dos cabeçalhos (P-0066) e a saída da carga e da fonte de uma pasta (P-0038, T12) |
+| `nexum_assets`, `nexum_assets_tests`, `nexum_assets_allocation_tests` | a grade do chão, o valor novo do índice, o começo comum dos cabeçalhos (P-0066), o cabeçalho das três grades num lugar só (T13) e a saída da carga e da fonte de uma pasta (P-0038, T12) |
 | `nexum_asset_loading` (novo), `nexum_asset_loading_tests` (novo, no lugar do `nexum_assets_loading_tests`) | o `ModelLoader` e a fonte de uma pasta (`FolderSource`, T12), sem mudar o que eles fazem |
 | `nexum_gridrpg`, `nexum_gridrpg_tests`, `nexum_gridrpg_allocation_tests` | a altura e o raio (`Grid`), a câmera (`Camera`), a grade de luz (`Light`) e as partes do chão (`Terrain`); e a conta do passo entre duas células, na `Grid` (T11) |
 | `other_game`, `other_game_tests` (trava) | as áreas novas, com os números dele |
 | `nexum_render`, `nexum_render_tests`, `nexum_render_allocation_tests`, `nexum_render_shaders` | o desenho do chão, os shaders dele e as contagens do quadro; quanto o quadro esperou pela tela; e a cópia de uma vez da imagem lida da placa (T08) |
 | `MuOnline`, `muonline_tests`, `muonline_frame_allocation_tests`, `muonline_real_cache_tests` | a ligação com o `nexum_asset_loading` (T12); a área nova `Mu/Ground`; a aba em 3D no `Mu/MapTool`; o tempo do processador no `Mu/Foundation`; as cópias da P-0066 e da P-0080; e, nos testes que desenham sem janela, um dispositivo de vídeo por arquivo (T08) |
 | `MuClient` | a espera pelo próximo tick das três janelas, num lugar só (T11); as opções `--at X,Y` (a célula para onde a câmera olha) e `--ground` (a captura só do chão), só no build de desenvolvimento; e, no `CMakeLists.txt` dele, cada etiqueta das fatias 4 a 9 logo antes do teste dela (T04) |
-| `muimport_formats`, `muimport_tool`, `muimport_tests`, `muimport_allocation_tests`, `muimport_real_data_tests` | a leitura e a conversão do `.map`, o relatório, a versão da conversão, a P-0064 e a P-0066 |
+| `muimport_formats`, `muimport_tool`, `muimport_tests`, `muimport_allocation_tests`, `muimport_real_data_tests` | a leitura e a conversão do `.map`, o relatório, a versão da conversão, a P-0064 e a P-0066; e, na importação, a origem de uma grade do chão, que o valor novo do índice já pede (T13) |
 | `nexum_gridrpg` e os testes dele, `nexum_animation` (T05) | só comentários e a conferência vazia do `PredictedWalkTest.cpp` (P-0080) |
 | `tests/integration/openmu` | a última coluna da zona segura no `WalkOnTheServer.cmake`: 172, e não 169, com a fonte (T05); e a ligação do `openmu_wrong_walk` com o `nexum_asset_loading` (T12) |
 | `tests/visual` | as cenas `visual_proof_0010_ground` (nova) e `visual_proof_0010_map_tool`, no lugar da `visual_proof_0009_map_tool`; e a etiqueta da fatia 8, que sai da cena da fatia 9 (T04) |
@@ -108,7 +108,8 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | a camada de cima | 1 byte por célula; 255 = nenhuma |
 | a mistura | 1 byte por **canto**, o de (x, y) de cada célula: 0 = só a de baixo, 255 = só a de cima |
 
-- O formato é neutro: ele não sabe que desenho é um número nem que tamanho tem uma célula. Um jogo com até 255 desenhos cabe nele.
+- O formato é neutro: ele não sabe que desenho é um número nem que tamanho tem uma célula. Um jogo com até 255 desenhos cabe nele. Qualquer número é aceito em cada parte, também o 255 na camada de baixo (T13): um arquivo com ele só dá aviso, e tem de caber na grade.
+- **O cabeçalho das três grades,** a de alturas, a de células e a do chão, é o mesmo, e a leitura dele, com os dois lados, fica num lugar só, sem mudar nenhum byte nem motivo das duas de hoje (T13).
 - **O nome no cache:** `ground/world{N}.nxtiles`. O índice ganha o resultado "grade do chão" (5), sem mudar o formato dele.
 - **A imagem de luz e as texturas já estão no cache,** como texturas comuns (`textures/world1/terrainlight.jpg.ktx2`, `tilegrass01.jpg.ktx2` e as outras). Nada novo é convertido para elas. O jogo confere, ao carregar, que a luz tinha 256 × 256 no arquivo original.
 - **A versão da conversão passa para a 3,** porque a P-0064 muda os avisos guardados no índice, e um arquivo sem mudança guardaria o texto velho. O cache inteiro é refeito uma vez, na tarefa 15.
@@ -394,6 +395,7 @@ O dono pode copiar o texto abaixo para uma sessão aberta na pasta da central, j
 |---|---|---|
 | O arquivo do chão da instalação | o tamanho antes de decifrar, o número do mapa, a versão e os índices | `muimport_map` |
 | A grade do chão do cache | a marca, a versão, o reservado e os lados antes de pedir memória; o tamanho das três partes; os bytes que sobram | `nexum_assets_tile_field` |
+| O índice do cache, com o valor novo, e as duas grades de hoje, que dividem o cabeçalho com a do chão (T13) | as mesmas recusas de hoje, com os mesmos motivos; no índice, o 5 passa a ser aceito, e o primeiro valor desconhecido é o 6 | `nexum_assets_cache_index`, `nexum_assets_height_field`, `nexum_assets_cell_field`, `muimport_ozb` e `muimport_att` |
 | Os quatro leitores que ganham o cabeçalho comum (P-0066) | as mesmas recusas de hoje, com os mesmos motivos | `nexum_assets_model`, `nexum_assets_cache_index`, `nexum_assets_height_field`, `nexum_assets_cell_field` |
 | Os leitores do `muimport` que ganham o inteiro e o número do caminho (P-0066 e P-0064) | as mesmas recusas de hoje; no número do caminho, uma regra só | `muimport_ozb`, `muimport_att`, `muimport_tables`, `muimport_audio` e `muimport_ozt`, que lê os lados da imagem (T10); e o `muimport_model`, só pelo cabeçalho comum, porque ele grava o modelo do cache e o lê de novo (T10) |
 | A gravação `.mucap`, lida pelo replay (a mensagem da P-0080) | a leitura de hoje, sem mudança | `muonline_recording` |
