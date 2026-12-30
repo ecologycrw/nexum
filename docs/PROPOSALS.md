@@ -106,6 +106,9 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   - **A proposta:** se voltar, ou na próxima mudança da CI, acrescentar o `-noreset` às opções do Xvfb no `.github/workflows/ci.yml`, que é uma trava, e contar as rodadas seguintes.
 - Prioridade sugerida: média (deixa a CI vermelha sem motivo, e um job que para aí não roda as checagens que vêm depois)
 - Status: aberta
+- **Feita entre a T15 e a T16 da fatia 10** (2026-12-30), com o dono escolhendo "Os dois ajustes": o `-noreset` está nos dois jobs da CI que usam o Xvfb e no comando do [guia do dev](setup/DEV.md). A causa continua uma suspeita, por isso a proposta fica aberta até as rodadas seguintes responderem:
+  - **se a mensagem "No available video device" voltar** num job do Linux, a suspeita estava errada, e a causa é outra;
+  - **se ela não voltar,** a conta é esta: até a T15, ela apareceu em 2 das 13 rodadas da fatia em que o `build-test (linux-clang)` chegou ao fim. Se a chance fosse sempre essa, 18 rodadas seguidas sem ela teriam menos de 5% de chance de ser sorte. A partir daí, a proposta pode ser fechada.
 
 ### P-0087: o antivírus do Windows apaga programas de teste recém-compilados
 - Origem: fatia 10, T08, em 2026-12-28, num `verify` que falhou sem erro no código
@@ -130,6 +133,22 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   - **A proposta:** compilar o `linux-fuzz` com otimização, mantendo os asserts e os sanitizers, e medir o antes e o depois na CI. Depois, se ainda faltar, dar ao `muimport_ozb` e ao `muimport_att` as sementes pequenas do `muimport_map`.
   - **Quando:** antes da T28, a hora de fuzzing desta fatia vale mais; depois dela, serve à próxima. A decisão 12 da fatia não cita esses arquivos, então mudá-los pede o "sim" do dono.
 - Prioridade sugerida: média (os alvos rodam e nada falhou; eles só procuram pouco)
+- Status: aberta
+- **A primeira parte foi feita entre a T15 e a T16 da fatia 10** (2026-12-30), com o dono escolhendo "Os dois ajustes": o `cmake/NexumFuzzing.cmake` compila o fuzzing com `-O1 -fno-optimize-sibling-calls`, as opções que o guia do AddressSanitizer dá para ter velocidade com um rastro de erro ainda legível. O tipo continua Debug. Um `RelWithDebInfo` definiria o `NDEBUG`, que desliga os asserts das bibliotecas, e ligaria as versões finais delas; o `NEXUM_ASSERT` não depende disso.
+  - **O limite:** com otimização, o compilador pode tirar uma leitura errada cujo valor ninguém usa, e o detector de memória não a vê mais. As sementes e os testes com os sanitizers continuam sem otimização.
+  - **O que falta:** a medição na CI, com os números de antes nas [notas da fatia 10](../specs/0010-chao-em-3d/tasks.md#notas-para-a-próxima-sessão). Ela decide se as sementes pequenas do `muimport_ozb` e do `muimport_att` ainda valem a pena.
+
+### P-0089: o `verify` do Windows ver a soma que só o GCC recusa
+- Origem: checagem (a CI da T15 da fatia 10, commit `4b88e58`), registrada a pedido da sessão que coordena, em 2026-12-30
+- Tipo: trava (`scripts/dev.py` ou `scripts/checks/`)
+- Evidência: o `build-test (linux-gcc)` da [rodada da T15](https://github.com/ecologycrw/nexum/actions/runs/52815823406) falhou numa linha que soma `? 1 : 0` a um contador sem sinal. É a terceira fatia com o mesmo aviso, o `-Wsign-conversion`: antes, a T18 da fatia 3 (`9a01628`) e a T19 da fatia 9 (`ef188df`). O `verify` daqui passou nas três vezes, porque o MSVC e o Clang aceitam a soma, e a análise com os avisos do Linux ([P-0040](#p-0040-o-verify-no-windows-confere-também-os-avisos-do-linux)) usa o Clang.
+  - **Quando o GCC recusa,** medido com o GCC 13.2 num arquivo de exemplo: o contador não tem sinal, os dois valores são inteiros comuns, e a condição chama uma função, também a comparação de duas classes. Com uma variável ou uma comparação de números, ele aceita. Com `1U : 0U` ou com um `if`, também.
+  - **O erro esconde outros:** o build para no primeiro. Na T15 havia um segundo, num teste, que só apareceria na rodada seguinte.
+  - **As saídas:**
+    1. o `verify` compilar com um GCC os arquivos em C++ que a branch mudou, quando houver um no computador. O dono já tem o 13.2, que veio com o Perl do vcpkg, e a CI usa o 13.3. Nos 22 arquivos da T15, levou 29 segundos. Ele vê também os outros avisos que só o GCC dá, como o da [P-0062](#p-0062-o-verify-avisar-do-parâmetro-com-o-nome-de-um-campo-como-o-gcc-da-ci), mas esse GCC pode sumir numa atualização do vcpkg;
+    2. a `cpp-rules` recusar pelo texto um `+=` com `? 1 : 0`. É rápido, mas o texto não diz o tipo do contador: ela recusaria também as dezenas de somas em contadores com sinal, que estão certas.
+  - **A recomendação:** a saída 1, com o caminho do GCC fora do repositório e um aviso quando ele não existir. O limite dela: o código e as bibliotecas que só existem no Linux continuam só na CI.
+- Prioridade sugerida: média (cada vez custa uma rodada vermelha da CI e um commit de conserto)
 - Status: aberta
 
 ## Processadas

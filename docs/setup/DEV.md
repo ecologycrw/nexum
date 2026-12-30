@@ -18,8 +18,10 @@ No Linux (usado na CI): Clang, GCC, CMake, Ninja, vcpkg e Python 3. O SDL precis
 ```bash
 sudo apt-get install ninja-build clang g++ libvulkan1 mesa-vulkan-drivers \
   libx11-dev libxext-dev libwayland-dev libxkbcommon-dev libegl1-mesa-dev xvfb
-xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24" python3 scripts/dev.py verify
+xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset" python3 scripts/dev.py verify
 ```
+
+O `-noreset` impede a tela do Xvfb de recomeçar cada vez que o último programa ligado a ela sai ([P-0086](../PROPOSALS.md)).
 
 O build com os detectores de erro de memória no Linux exige o CMake 3.29 ou mais novo e o lavapipe (`libvulkan_lvp.so`, do pacote `mesa-vulkan-drivers`). Sem o lavapipe, a configuração para com um erro, para a checagem de vazamentos nunca passar em silêncio. No Linux, os testes abrem janelas só no X11 ([TD-0010](../TECH_DEBT.md)), e o teste `muclient_draws_300_frames_and_closes` confere isso no log (CA-10 da fatia 0). Numa sessão Wayland, o SDL pode escolher o Wayland mesmo dentro do Xvfb: rode os testes sem a variável `WAYLAND_DISPLAY` (`env -u WAYLAND_DISPLAY xvfb-run ...`).
 
@@ -352,7 +354,7 @@ O caminho da pasta fica só no terminal, nunca num arquivo do projeto, e nenhuma
 
 ### Fuzzing
 
-Cada leitor de dados de fora tem um alvo de fuzzing (`cmake/NexumFuzzing.cmake`): um arquivo `*FuzzTest.cpp` e uma pasta de sementes em `Tests/FuzzSeeds/`. Em todo build, as sementes rodam como um teste comum (`*_seeds`). O fuzzing de verdade, com o libFuzzer, só existe no Linux com Clang, pelo preset `linux-fuzz`. A CI roda cada alvo por 60 segundos, e, antes de um marco fechar, cada alvo dele roda [1 hora](#a-hora-de-fuzzing). As sementes são sempre de conteúdo próprio, nunca um arquivo do jogo. Para rodar no Linux, como a CI:
+Cada leitor de dados de fora tem um alvo de fuzzing (`cmake/NexumFuzzing.cmake`): um arquivo `*FuzzTest.cpp` e uma pasta de sementes em `Tests/FuzzSeeds/`. Em todo build, as sementes rodam como um teste comum (`*_seeds`). O fuzzing de verdade, com o libFuzzer, só existe no Linux com Clang, pelo preset `linux-fuzz`. Ele é compilado com a otimização `-O1`, para testar mais em menos tempo, mas continua no tipo Debug, com os asserts e os sanitizers ligados ([P-0088](../PROPOSALS.md)). A CI roda cada alvo por 60 segundos, e, antes de um marco fechar, cada alvo dele roda [1 hora](#a-hora-de-fuzzing). As sementes são sempre de conteúdo próprio, nunca um arquivo do jogo. Para rodar no Linux, como a CI:
 
 ```bash
 cmake --preset linux-fuzz

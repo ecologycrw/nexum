@@ -44,7 +44,7 @@ jobs:
       # On Linux the tests open windows on a virtual screen (Xvfb), because the CI machines have none.
       - name: Build, tests, sanitizers and checks
         run: >-
-          ${{ runner.os == 'Linux' && 'xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24"' || '' }}
+          ${{ runner.os == 'Linux' && 'xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset"' || '' }}
           python scripts/dev.py --compiler ${{ matrix.compiler }} verify --no-static
       # The Tracy profiler, which only the development build may turn on (specs/0000-fundacao/spec.md, CA-05): the
       # whole project builds and links with it, and the tests of the log and the profiler run with Tracy inside.
@@ -94,7 +94,7 @@ jobs:
       - uses: ./.github/actions/setup-build
       - name: Player build and tests
         run: >-
-          ${{ runner.os == 'Linux' && 'xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24"' || '' }}
+          ${{ runner.os == 'Linux' && 'xvfb-run --auto-servernum --server-args="-screen 0 1280x1024x24 -noreset"' || '' }}
           python scripts/dev.py release
 
   static-analysis:

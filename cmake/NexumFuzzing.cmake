@@ -14,6 +14,11 @@ if(NEXUM_FUZZING)
     # target runs with the memory and undefined behavior sanitizers.
     add_compile_options(-fsanitize=fuzzer-no-link,address,undefined -fno-sanitize-recover=all
                         -fno-omit-frame-pointer)
+    # Without optimization, the targets that read whole maps ran only a few times per second (P-0088). These are the
+    # options that the guide of AddressSanitizer gives for speed with a stack of calls that can still be read. The
+    # build type stays Debug: RelWithDebInfo defines NDEBUG, which turns off the asserts of the libraries, and links
+    # their release builds. NEXUM_ASSERT does not depend on the build type (Engine/Core/CMakeLists.txt).
+    add_compile_options(-O1 -fno-optimize-sibling-calls)
     add_link_options(-fsanitize=address,undefined)
     # The list of fuzz targets and their seeds, one per line, for the CI step that runs each of them.
     set(NEXUM_FUZZ_LIST "${CMAKE_BINARY_DIR}/fuzz/targets.txt")
