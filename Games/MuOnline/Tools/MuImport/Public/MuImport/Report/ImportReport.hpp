@@ -31,7 +31,15 @@
 // before these counts has its line without them. The counts that the index keeps of the attributes are not
 // among the counts of the models. Attributes that failed are a failure of the command.
 //
-// After the attributes comes the part of the data tables (the plan of slice 7, "O relatório", and CA-08): how
+// After the attributes comes the part of the ground of the maps (the plan of slice 10, "O chão no cache", "O
+// relatório", and CA-12): how many were converted, in an import how many in it and how many kept from the
+// previous import, and how many failed, the kept ones included. The summaries show only these totals. The
+// whole report also shows each map, in the order of the numbers of its folder, with how it ended, the cells
+// where its two textures mix and, for each of its layers, the cells of each texture; and each warning of the
+// ground, with its file. The counts that the index keeps of the ground are not among the counts of the
+// models. Ground that failed is a failure of the command.
+//
+// After the ground comes the part of the data tables (the plan of slice 7, "O relatório", and CA-08): how
 // many tables were the same as their profiles, how many had differences and how many failed, so were not
 // checked; how many profiles and languages have no file, the minimap aside, which each map has or not; and
 // how many .bmd that are not models and .cws are at a path without a profile. The whole report lists them:

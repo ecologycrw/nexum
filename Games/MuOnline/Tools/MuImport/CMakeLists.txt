@@ -51,14 +51,14 @@ nexum_add_library(muimport_output
     PUBLIC_DEPS Nexum::Assets Nexum::Core Nexum::Platform
     PRIVATE_DEPS Nexum::Animation)
 
-# The conversion from the formats of MU to the data of the engine, the models, the textures, and the heights and the
-# attributes of the maps, one whole file at a time, with the counts of each model, and the check of the data tables and
-# the identification of the audio files, which stay in the index only, with the hash of each folder of audio files; the
-# report, its summary in the terminal and the whole report in the cache, with a file for each part; and
-# the commands: the options, the listing of the installation and its fingerprint, the names in the cache, the check,
-# the import and the export, which finds the model and its textures in the cache. The marks of the materials are
-# numbers of the MU module (Mu/Assets/MaterialTags.hpp), which the game will also read, and so are the two rules of
-# walking (Mu/World/MapAttributes.hpp) that count the cells of the attributes of each map.
+# The conversion from the formats of MU to the data of the engine, the models, the textures, and the heights, the
+# attributes and the ground of the maps, one whole file at a time, with the counts of each model, and the check of the
+# data tables and the identification of the audio files, which stay in the index only, with the hash of each folder of
+# audio files; the report, its summary in the terminal and the whole report in the cache, with a file for each part;
+# and the commands: the options, the listing of the installation and its fingerprint, the names in the cache, the
+# check, the import and the export, which finds the model and its textures in the cache. The marks of the materials
+# are numbers of the MU module (Mu/Assets/MaterialTags.hpp), which the game will also read, and so are the two rules
+# of walking (Mu/World/MapAttributes.hpp) that count the cells of the attributes of each map.
 nexum_add_library(muimport_tool
     SOURCES
         Private/App/AudioFolders.cpp
@@ -73,6 +73,7 @@ nexum_add_library(muimport_tool
         Private/App/SourceFiles.cpp
         Private/Convert/AttributeConversion.cpp
         Private/Convert/FileConversion.cpp
+        Private/Convert/GroundConversion.cpp
         Private/Convert/HeightConversion.cpp
         Private/Convert/MaterialTagReading.cpp
         Private/Convert/ModelConversion.cpp
@@ -83,8 +84,10 @@ nexum_add_library(muimport_tool
         Private/Report/AudioPart.cpp
         Private/Report/CountsPart.cpp
         Private/Report/FilesPart.cpp
+        Private/Report/GroundPart.cpp
         Private/Report/HeightsPart.cpp
         Private/Report/ImportReport.cpp
+        Private/Report/MapFiles.cpp
         Private/Report/ReportText.cpp
         Private/Report/TablesPart.cpp
     PUBLIC_DEPS muimport_formats muimport_output Nexum::Assets Nexum::Platform MuOnline)

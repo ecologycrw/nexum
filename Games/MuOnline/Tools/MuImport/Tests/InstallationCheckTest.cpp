@@ -13,7 +13,9 @@
 // the cache; the check gives the hash of each folder with audio files, the one of the plan included (CA-09).
 // Since slice 8, the attributes of each map right below the data folder are converted too, with the counts of
 // their bytes per cell and of the cells that the client and the server let be walked on, and their grids
-// count in the size of the cache; every other .att is not opened (CA-08).
+// count in the size of the cache; every other .att is not opened (CA-08). Since slice 10, the ground of each
+// map right below the data folder is converted too, with the cells of each texture and the ones where they
+// mix, and its grid counts in the size of the cache; every other .map is not opened (CA-12).
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
@@ -32,6 +34,7 @@
 #include "AudioFiles.hpp"
 #include "InstallationFolder.hpp"
 #include "KnowledgeCenterAttributes.hpp"
+#include "KnowledgeCenterGround.hpp"
 #include "KnowledgeCenterHeights.hpp"
 #include "KnowledgeCenterTexture.hpp"
 #include "ModelBodyWriter.hpp"
@@ -443,6 +446,95 @@ TEST_CASE("[0008-CA-08] two attribute files that would give the same name in the
               Ended("world1/encterrain1.ATT", 0, none, CacheOutcome::Failed,
                     {"gives the same name in the cache, attributes/world1/terrain1.nxcells, as "
                      "World1/EncTerrain1.att"}),
+          });
+}
+
+// The bytes of a tile grid of 256 × 256 in the cache: the header of 52 bytes and 3 for each cell.
+constexpr std::uint64_t kTileGridFileSize = 196'660;
+
+// The entry of a ground file with the cells of the synthetic file of the knowledge center.
+[[nodiscard]] CacheEntry ConvertedGround(const std::string& source, const Bytes& file,
+                                         const std::string& result, std::vector<std::string> messages) {
+    return CacheEntry{.source = source,
+                      .sourceSize = file.size(),
+                      .sourceHash = Sha256Of(file),
+                      .outcome = CacheOutcome::Converted,
+                      .resultKind = CacheResultKind::TileField,
+                      .result = result,
+                      .resultSize = kTileGridFileSize,
+                      .counts = muimport::tests::VectorGroundCounts(),
+                      .messages = std::move(messages)};
+}
+
+TEST_CASE("[0010-CA-12] the check converts the ground of each map right below the data folder, adds its "
+          "grid to the size of the cache, opens no other .map, and writes nothing") {
+    using muimport::tests::EncryptedGround;
+    using muimport::tests::PlainGroundOfMap;
+    const std::filesystem::path root = FreshFolder("check_ground");
+    const std::filesystem::path data = root / "Data";
+    const Bytes first = EncryptedGround(PlainGroundOfMap(1));
+    Bytes otherVersion = PlainGroundOfMap(2);
+    otherVersion[0] = std::byte{1};
+    const Bytes second = EncryptedGround(otherVersion);
+    Bytes cut = EncryptedGround(PlainGroundOfMap(3));
+    cut.pop_back();
+    WriteInstallationFile(data, "World1/EncTerrain1.map", first);
+    WriteInstallationFile(data, "World2/EncTerrain2.map", second);
+    WriteInstallationFile(data, "World3/EncTerrain3.map", cut);
+    // The file of the map 1 in the folder of another map, on which the original game closes.
+    WriteInstallationFile(data, "World4/EncTerrain4.map", first);
+    // The reading of these would fail or convert the map a second time: they are not opened, and count by
+    // their extension.
+    for (const char* const other :
+         {"EncTerrain1.map", "World1/EncTerrain2.map", "World1/EncTerrainTest1.map", "World1/Terrain.map",
+          "Maps/World1/EncTerrain1.map", "World01/EncTerrain01.map", "World40/EncTerrain401.map",
+          "World4294967297/EncTerrain4294967297.map"}) {
+        WriteInstallationFile(data, other, first);
+    }
+
+    const auto before = FolderSnapshot(root);
+    const auto listing = ListInstallation(data);
+    REQUIRE(listing.has_value());
+    const InstallationCheck check = Checked(data, *listing);
+    CHECK(FolderSnapshot(root) == before);
+
+    const std::vector<CacheEntry> expected{
+        ConvertedGround("World1/EncTerrain1.map", first, "ground/world1.nxtiles", {}),
+        ConvertedGround("World2/EncTerrain2.map", second, "ground/world2.nxtiles",
+                        {"byte 0 of the header, the version, is 1, and a ground file has 0: the original "
+                         "game ignores it"}),
+        Ended("World3/EncTerrain3.map", cut.size(), Sha256Of(cut), CacheOutcome::Failed,
+              {"the file has 196609 bytes, and a ground file has 196610"}),
+        Ended("World4/EncTerrain4.map", first.size(), Sha256Of(first), CacheOutcome::Failed,
+              {"the header gives the map number 1, and the folder gives 4: the original game closes on this "
+               "file"}),
+    };
+    CHECK(check.entries == expected);
+    CHECK(check.notOpened == std::map<std::string, std::uint64_t>{{"map", 8}});
+
+    // The index of these four entries has 2181 bytes, a calculation made apart, as the format of the index
+    // says: 20 of the header and, for each entry, 58 bytes, its two paths, each message with its 2 bytes of
+    // size and each count with 1 byte of size, its name and 8 bytes of value: 875, 971, 137 and 178 bytes.
+    const auto index = nexum::assets::WriteCacheIndex(nexum::assets::CacheIndex{
+        .conversionVersion = muimport::convert::kConversionVersion, .entries = expected});
+    REQUIRE(index.has_value());
+    CHECK(index->size() == 2'181);
+    CHECK(check.cacheSize == (2 * kTileGridFileSize) + 2'181);
+}
+
+TEST_CASE("[0010-CA-12] two ground files that would give the same name in the cache both fail, and are not "
+          "read") {
+    // As for the attributes, the listing is written here: the files do not exist.
+    const std::filesystem::path data = FreshFolder("same_ground");
+    const InstallationListing listing{
+        .files = {{.path = "World1/EncTerrain1.map"}, {.path = "world1/encterrain1.MAP"}}, .notFollowed = {}};
+    const nexum::core::Sha256Digest none{};
+    CHECK(Checked(data, listing).entries ==
+          std::vector<CacheEntry>{
+              Ended("World1/EncTerrain1.map", 0, none, CacheOutcome::Failed,
+                    {"gives the same name in the cache, ground/world1.nxtiles, as world1/encterrain1.MAP"}),
+              Ended("world1/encterrain1.MAP", 0, none, CacheOutcome::Failed,
+                    {"gives the same name in the cache, ground/world1.nxtiles, as World1/EncTerrain1.map"}),
           });
 }
 

@@ -11,7 +11,8 @@
 // same after a second import (CA-09 of slice 7). And attributes of a map that fail end the check and the
 // import with 1, and a warning of theirs does not (CA-08 of slice 8), and the written report shows their
 // part, byte by byte, also after a second import, and after one over a cache of before the counts of walking
-// (CA-09 of slice 8).
+// (CA-09 of slice 8). And the same with the ground of the maps (CA-12 of slice 10): one that fails ends the
+// commands with 1, without stopping the others, and its warnings do not.
 #include <cstddef>
 #include <filesystem>
 #include <functional>
@@ -25,6 +26,7 @@
 #include "AudioFiles.hpp"
 #include "InstallationFolder.hpp"
 #include "KnowledgeCenterAttributes.hpp"
+#include "KnowledgeCenterGround.hpp"
 #include "KnowledgeCenterHeights.hpp"
 #include "KnowledgeCenterTexture.hpp"
 #include "MissingTables.hpp"
@@ -366,9 +368,11 @@ constexpr std::string_view kNotBmpWarning =
     return scene;
 }
 
-// The start of the part of the attributes, which comes after the part of the heights, and the start of the
-// part of the tables, which comes after the attributes.
+// The start of the part of the attributes, which comes after the part of the heights, the start of the part
+// of the ground, which comes after the attributes, and the start of the part of the tables, which comes after
+// the ground.
 constexpr std::string_view kAttributesStart = "The attributes of the maps, by bytes per cell:\n";
+constexpr std::string_view kGroundStart = "The ground of the maps:\n";
 constexpr std::string_view kTablesStart = "The data tables, by profile and language: ";
 
 constexpr std::string_view kCutFailure = "  World2/TerrainHeight.OZB: failed: the file has 1 byte, and a "
@@ -512,7 +516,8 @@ constexpr std::string_view kWithoutProfileOfSceneTitle =
 TEST_CASE("[0007-CA-08] the written report shows each table by profile and language, the profiles without a "
           "file and the files without a profile, byte by byte, and the same after a second import") {
     const Scene scene = MakeTableScene("commands_table_report");
-    const std::string noAttributes =
+    const std::string noGround =
+        std::string(kGroundStart) +
         "  in all: 0 converted in this import, 0 kept from the previous import, 0 failed\n";
     const std::string titles = std::string(kTablesOfSceneTitle) + MissingOfTableScene(false) +
                                std::string(kWithoutProfileOfSceneTitle);
@@ -550,10 +555,10 @@ TEST_CASE("[0007-CA-08] the written report shows each table by profile and langu
 
     const Ran imported = Import(scene, scene.cache);
     CHECK(imported.exitCode == kExitFinished);
-    CHECK(imported.output.find(noAttributes + titles + std::string(kAudioStart)) != std::string::npos);
+    CHECK(imported.output.find(noGround + titles + std::string(kAudioStart)) != std::string::npos);
     const std::string report = ReportIn(scene.cache);
     CHECK(report == muimport::report::ImportReport(ImportedInto(scene, scene.root / "Same")));
-    CHECK(report.find("The warnings of the attributes of the maps, by file:\n  none\n" + tables) !=
+    CHECK(report.find("The warnings of the ground of the maps, by file:\n  none\n" + tables) !=
           std::string::npos);
     // The counts that the index keeps of the tables are not among the counts of the models.
     CHECK(report.find("  checksum: ") == std::string::npos);
@@ -566,9 +571,8 @@ TEST_CASE("[0007-CA-08] the written report shows each table by profile and langu
     CHECK(again.output.find("  converted in this import: 0\n"
                             "  kept from the previous import, without converting them again: 11\n") !=
           std::string::npos);
-    CHECK(again.output.find(noAttributes + titles + std::string(kAudioStart)) != std::string::npos);
-    CHECK(ReportIn(scene.cache)
-              .find("The warnings of the attributes of the maps, by file:\n  none\n" + tables) !=
+    CHECK(again.output.find(noGround + titles + std::string(kAudioStart)) != std::string::npos);
+    CHECK(ReportIn(scene.cache).find("The warnings of the ground of the maps, by file:\n  none\n" + tables) !=
           std::string::npos);
 }
 
@@ -714,7 +718,7 @@ TEST_CASE("[0008-CA-09] the written report shows the attributes of each map, byt
           "second import the kept ones") {
     const Scene scene = MakeAttributeScene("commands_attribute_report");
     const std::string start = std::string(kAttributesStart);
-    const std::string end = std::string(kTablesStart);
+    const std::string end = std::string(kGroundStart);
     const std::string warnings =
         "The warnings of the attributes of the maps, by file:\n"
         "  World10/EncTerrain10.att: warning: the header gives the map number 1, and the folder gives 10: "
@@ -811,6 +815,94 @@ TEST_CASE("[0008-CA-09] the maps kept from a cache of before the counts of walki
         ReportIn(other).find("  World10/EncTerrain10.att: converted in this import, 2 bytes per cell, client "
                              "walks: 64512 cells, server walks: 64505 cells, only the client walks: 7 "
                              "cells\n") != std::string::npos);
+}
+
+TEST_CASE(
+    "[0010-CA-12] the written report shows the ground of each map, byte by byte, a ground that fails "
+    "ends the check and the import with 1 without stopping the others, and a second import keeps them") {
+    using muimport::tests::EncryptedGround;
+    using muimport::tests::PlainGroundOfMap;
+    const Scene scene = MakeScene("commands_ground");
+    WriteInstallationFile(scene.data, "World1/EncTerrain1.map", EncryptedGround(PlainGroundOfMap(1)));
+    Bytes otherVersion = PlainGroundOfMap(10);
+    otherVersion[0] = std::byte{1};
+    WriteInstallationFile(scene.data, "World10/EncTerrain10.map", EncryptedGround(otherVersion));
+    // A warning does not change the exit code.
+    CHECK(Check(scene).exitCode == kExitFinished);
+    CHECK_FALSE(fs::exists(scene.cache));
+    CHECK(Import(scene, scene.root / "Warned").exitCode == kExitFinished);
+
+    WriteInstallationFile(scene.data, "World2/EncTerrain2.map", Bytes{std::byte{1}});
+    // The ground of the map 1 in the folder of another map, on which the original game closes.
+    WriteInstallationFile(scene.data, "World3/EncTerrain3.map", EncryptedGround(PlainGroundOfMap(1)));
+    const std::string failures =
+        "  World2/EncTerrain2.map: failed: the file has 1 byte, and a ground file has 196610\n"
+        "  World3/EncTerrain3.map: failed: the header gives the map number 1, and the folder gives 3: the "
+        "original game closes on this file\n";
+    const std::string start = std::string(kGroundStart);
+    const std::string end = std::string(kTablesStart);
+
+    const Ran checked = Check(scene);
+    CHECK(checked.exitCode == kExitFailed);
+    CHECK(checked.output.find(failures) != std::string::npos);
+    CHECK(checked.output.find(start + "  in all: 2 converted, 2 failed\n" + end) != std::string::npos);
+
+    const Ran imported = Import(scene, scene.cache);
+    CHECK(imported.exitCode == kExitFailed);
+    CHECK(imported.errors.empty());
+    CHECK(imported.output.find(failures) != std::string::npos);
+    const std::string totals =
+        start + "  in all: 2 converted in this import, 0 kept from the previous import, 2 failed\n";
+    CHECK(imported.output.find(totals + end) != std::string::npos);
+    CHECK(fs::exists(scene.cache / "ground" / "world1.nxtiles"));
+    CHECK(fs::exists(scene.cache / "ground" / "world10.nxtiles"));
+
+    // The two maps have the cells of the same file, whose counts were made apart (KnowledgeCenterGround.hpp).
+    const auto mapLines = [](const std::string& map, const std::string& outcome) {
+        return "  " + map + ": " + outcome +
+               ", the two textures mix in 48769 cells\n"
+               "    lower layer: texture 0: 4736 cells, texture 1: 4864 cells, texture 2: 4864 cells, "
+               "texture "
+               "3: 4864 cells, texture 4: 4736 cells, texture 5: 4608 cells, texture 6: 4608 cells, texture "
+               "7: 4608 cells, texture 8: 4608 cells, texture 9: 4608 cells, texture 10: 4608 cells, texture "
+               "11: 4608 cells, texture 12: 4608 cells, texture 13: 4608 cells\n"
+               "    upper layer: texture 0: 3510 cells, texture 1: 3511 cells, texture 2: 3512 cells, "
+               "texture "
+               "3: 3512 cells, texture 4: 3512 cells, texture 5: 3511 cells, texture 6: 3511 cells, texture "
+               "7: 3511 cells, texture 8: 3511 cells, texture 9: 3511 cells, texture 10: 3510 cells, texture "
+               "11: 3510 cells, texture 12: 3510 cells, texture 13: 3510 cells, none: 16384 cells\n";
+    };
+    const auto maps = [&mapLines, &end](const std::string& outcome) {
+        return "The ground of each map, with the cells of each texture:\n" +
+               mapLines("World1/EncTerrain1.map", outcome) +
+               "  World2/EncTerrain2.map: failed\n"
+               "  World3/EncTerrain3.map: failed\n" +
+               mapLines("World10/EncTerrain10.map", outcome) +
+               "The warnings of the ground of the maps, by file:\n"
+               "  World10/EncTerrain10.map: warning: byte 0 of the header, the version, is 1, and a ground "
+               "file has 0: the original game ignores it\n" +
+               end;
+    };
+    const std::string report = ReportIn(scene.cache);
+    CHECK(report == muimport::report::ImportReport(ImportedInto(scene, scene.root / "Same")));
+    CHECK(report.find(totals + maps("converted in this import")) != std::string::npos);
+    // The counts that the index keeps of the ground are not among the counts of the models, in any of the
+    // texts.
+    for (const std::string& text : {checked.output, imported.output, report}) {
+        CHECK(text.find("  mixed cells: ") == std::string::npos);
+        CHECK(text.find("lower texture 0") == std::string::npos);
+        CHECK(text.find("upper texture ") == std::string::npos);
+    }
+
+    // The second import keeps the ground of every map, the failed ones included, which still fail it.
+    const std::string keptTotals =
+        start + "  in all: 0 converted in this import, 2 kept from the previous import, 2 failed\n";
+    const Ran again = Import(scene, scene.cache);
+    CHECK(again.exitCode == kExitFailed);
+    CHECK(again.output.find("  converted in this import: 0\n") != std::string::npos);
+    CHECK(again.output.find(keptTotals + end) != std::string::npos);
+    CHECK(ReportIn(scene.cache).find(keptTotals + maps("kept from the previous import")) !=
+          std::string::npos);
 }
 
 } // namespace

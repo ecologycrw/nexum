@@ -57,7 +57,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `nexum_gridrpg`, `nexum_gridrpg_tests`, `nexum_gridrpg_allocation_tests` | a altura e o raio (`Grid`), a câmera (`Camera`), a grade de luz (`Light`) e as partes do chão (`Terrain`); e a conta do passo entre duas células, na `Grid` (T11) |
 | `other_game`, `other_game_tests` (trava) | as áreas novas, com os números dele |
 | `nexum_render`, `nexum_render_tests`, `nexum_render_allocation_tests`, `nexum_render_shaders` | o desenho do chão, os shaders dele e as contagens do quadro; quanto o quadro esperou pela tela; e a cópia de uma vez da imagem lida da placa (T08) |
-| `MuOnline`, `muonline_tests`, `muonline_frame_allocation_tests`, `muonline_real_cache_tests` | a ligação com o `nexum_asset_loading` (T12); a área nova `Mu/Ground`; a aba em 3D no `Mu/MapTool`; o tempo do processador no `Mu/Foundation`; as cópias da P-0066 e da P-0080; e, nos testes que desenham sem janela, um dispositivo de vídeo por arquivo (T08) |
+| `MuOnline`, `muonline_tests`, `muonline_frame_allocation_tests`, `muonline_real_cache_tests` | a ligação com o `nexum_asset_loading` (T12); a área nova `Mu/Ground`; a aba em 3D no `Mu/MapTool`; o tempo do processador no `Mu/Foundation`; as cópias da P-0066 e da P-0080; nos testes que desenham sem janela, um dispositivo de vídeo por arquivo (T08); e, no `Mu/Assets`, o nome da grade do chão no cache, com as listas dos modelos e dos mapas mostrando que a deixam de fora (T15) |
 | `MuClient` | a espera pelo próximo tick das três janelas, num lugar só (T11); as opções `--at X,Y` (a célula para onde a câmera olha) e `--ground` (a captura só do chão), só no build de desenvolvimento; e, no `CMakeLists.txt` dele, cada etiqueta das fatias 4 a 9 logo antes do teste dela (T04) |
 | `muimport_formats`, `muimport_tool`, `muimport_tests`, `muimport_allocation_tests`, `muimport_real_data_tests` | a leitura e a conversão do `.map`, o relatório, a versão da conversão, a P-0064 e a P-0066; e, na importação, a origem de uma grade do chão, que o valor novo do índice já pede (T13) |
 | `nexum_gridrpg` e os testes dele, `nexum_animation` (T05) | só comentários e a conferência vazia do `PredictedWalkTest.cpp` (P-0080) |
@@ -113,7 +113,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 - **O nome no cache:** `ground/world{N}.nxtiles`. O índice ganha o resultado "grade do chão" (5), sem mudar o formato dele.
 - **A imagem de luz e as texturas já estão no cache,** como texturas comuns (`textures/world1/terrainlight.jpg.ktx2`, `tilegrass01.jpg.ktx2` e as outras). Nada novo é convertido para elas. O jogo confere, ao carregar, que a luz tinha 256 × 256 no arquivo original.
 - **A versão da conversão passa para a 3,** porque a P-0064 muda os avisos guardados no índice, e um arquivo sem mudança guardaria o texto velho. O cache inteiro é refeito uma vez, na tarefa 15.
-- **O relatório** ganha a parte do chão: por mapa, as células de cada desenho nas duas camadas e as células com mistura.
+- **O relatório** ganha a parte do chão: por mapa, as células de cada desenho nas duas camadas e as células com mistura. Essas contagens ficam na entrada do índice, como as dos atributos, para um mapa reaproveitado também as mostrar (T15). "Com mistura" é a conta da central (§3), "base e camada 2 por cima": 20.170 células em Lorencia (T15).
 
 ## O chão no Kit
 
@@ -393,7 +393,7 @@ O dono pode copiar o texto abaixo para uma sessão aberta na pasta da central, j
 
 | Dado | Conferência do Nexum | Alvo de fuzzing |
 |---|---|---|
-| O arquivo do chão da instalação | o tamanho antes de decifrar, o número do mapa, a versão e os índices | `muimport_map`; e o `muimport_att`, cujo leitor divide com ele dois textos (T14) |
+| O arquivo do chão da instalação | o tamanho antes de decifrar, o número do mapa, a versão e os índices | `muimport_map`, que desde a T15 também converte, grava a grade do chão e a lê de novo; e o `muimport_att`, cujo leitor divide com ele dois textos (T14) |
 | A grade do chão do cache | a marca, a versão, o reservado e os lados antes de pedir memória; o tamanho das três partes; os bytes que sobram | `nexum_assets_tile_field` |
 | O índice do cache, com o valor novo, e as duas grades de hoje, que dividem o cabeçalho com a do chão (T13) | as mesmas recusas de hoje, com os mesmos motivos; no índice, o 5 passa a ser aceito, e o primeiro valor desconhecido é o 6 | `nexum_assets_cache_index`, `nexum_assets_height_field`, `nexum_assets_cell_field`, `muimport_ozb` e `muimport_att` |
 | Os quatro leitores que ganham o cabeçalho comum (P-0066) | as mesmas recusas de hoje, com os mesmos motivos | `nexum_assets_model`, `nexum_assets_cache_index`, `nexum_assets_height_field`, `nexum_assets_cell_field` |

@@ -1,11 +1,12 @@
 #pragma once
 
-// The names of the cache of MU: where a model, a texture, the height grid and the attribute grids of a map
-// are, and where the importer that writes the cache and the game that reads it look for them. The rule is the
-// Nexum's own (the plan of slice 3, "Os nomes no cache"; for the heights, the plan of slice 7, "As alturas no
-// muimport"; and, for the attributes, the plan of slice 8, "Os atributos no muimport"), and it lives in the
-// MU module so both use the same one (decision 6 of the spec of slice 4; the game never depends on a tool,
-// INV-02). It knows only the cache: which original files give each name is the importer's (INV-08).
+// The names of the cache of MU: where a model, a texture, the height grid, the attribute grids and the ground
+// grid of a map are, and where the importer that writes the cache and the game that reads it look for them.
+// The rule is the Nexum's own (the plan of slice 3, "Os nomes no cache"; for the heights, the plan of slice
+// 7, "As alturas no muimport"; for the attributes, the plan of slice 8, "Os atributos no muimport"; and, for
+// the ground, the plan of slice 10, "O chão no cache"), and it lives in the MU module so both use the same
+// one (decision 6 of the spec of slice 4; the game never depends on a tool, INV-02). It knows only the cache:
+// which original files give each name is the importer's (INV-08).
 //
 // Every path here is relative to the cache, in UTF-8, with "/" between its parts. The ASCII letters are in
 // small letters, as in the VFS, and every other byte stays as it was.
@@ -58,6 +59,10 @@ struct AttributeGridNumbers {
 // AttributeGridCacheName does not give, such as one with a 0 in front of a number, with a number that does
 // not fit in 32 bits or with a capital letter, so two paths never have the same numbers.
 [[nodiscard]] std::optional<AttributeGridNumbers> AttributeGridNumbersOf(std::string_view path);
+
+// The path of the ground grid of a map in the cache (Nexum/Assets/TileField.hpp) from the number of the
+// folder of the map: ground/world<folder>.nxtiles, in decimal. A map has only one.
+[[nodiscard]] std::string GroundGridCacheName(std::uint32_t folder);
 
 // ModelCacheName, checked: refuses, with the reason, a name that does not make a path of the cache
 // (nexum::assets::CheckCachePath).

@@ -27,6 +27,8 @@ constexpr std::string_view kHeightFieldEnding = ".nxheight";
 constexpr std::string_view kAttributesFolder = "attributes/world";
 constexpr std::string_view kAttributeGridStart = "/terrain";
 constexpr std::string_view kAttributeGridEnding = ".nxcells";
+constexpr std::string_view kGroundFolder = "ground/world";
+constexpr std::string_view kGroundGridEnding = ".nxtiles";
 
 // The decimal number right after the first `start` of the path. Nothing when the path has no `start`, or no
 // number that fits in 32 bits after it.
@@ -83,6 +85,10 @@ std::optional<AttributeGridNumbers> AttributeGridNumbersOf(std::string_view path
         return std::nullopt;
     }
     return AttributeGridNumbers{.folder = *folder, .grid = *grid};
+}
+
+std::string GroundGridCacheName(std::uint32_t folder) {
+    return std::string(kGroundFolder) + std::to_string(folder) + std::string(kGroundGridEnding);
 }
 
 nexum::core::Result<std::string> ModelPathOf(std::string_view name) {

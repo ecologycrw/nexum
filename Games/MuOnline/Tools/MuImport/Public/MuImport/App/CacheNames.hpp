@@ -6,6 +6,7 @@
 // only the importer knows which original file gives each name (INV-08).
 
 #include <cstddef>
+#include <cstdint>
 #include <optional>
 #include <span>
 #include <string>
@@ -26,6 +27,12 @@ namespace muimport::app {
 // slice 8, "Os atributos no muimport"). Nothing for any other path, another .att included.
 [[nodiscard]] std::optional<formats::AttributeFileNumbers> AttributeFileNumbersOf(std::string_view path);
 
+// The number of the ground file at `path`, World{N}/EncTerrain{N}.map right below the data folder, without
+// case, with N as in AttributeFileNumbersOf: the only .map that the original game opens has the number of its
+// folder (decision 4 of the spec of slice 10). Nothing for any other path, the .map of another number
+// included.
+[[nodiscard]] std::optional<std::uint32_t> GroundFileNumberOf(std::string_view path);
+
 // The files that the importer opens, without case: the data tables with a profile (formats::TableIdentityOf,
 // the plan of slice 7, "As tabelas no muimport"), each .bmd and the path of the camera at the login; the
 // other models (.bmd) and the textures without transparency (.OZJ) and with it (.OZT), by their extensions;
@@ -33,20 +40,22 @@ namespace muimport::app {
 // of its extension (convert::AudioKindOfExtension, the plan of slice 7, "Os áudios no muimport"); the heights
 // of a map, only World{N}/TerrainHeight.OZB right below the data folder, which is the folder of the
 // installation, with the kind of the mode of its folder (formats::HeightModeOfFolder and
-// convert::HeightKindOf); and the attributes of a map, only the files with numbers (AttributeFileNumbersOf).
-// Nothing for any other file, another .OZB or .att included, which the importer never opens.
+// convert::HeightKindOf); the attributes of a map, only the files with numbers (AttributeFileNumbersOf); and
+// the ground of a map, only the file with the number of its folder (GroundFileNumberOf). Nothing for any
+// other file, another .OZB, .att or .map included, which the importer never opens.
 [[nodiscard]] std::optional<convert::SourceKind> SourceKindOf(std::string_view path);
 
 // The path of the result of a source in the cache: models/<path>.nxmodel for a model
 // (mu::assets::ModelCacheName); textures/<path>.jpg.ktx2 or textures/<path>.tga.ktx2 for a texture, with the
 // extensions that the models ask for (mu::assets::TextureCacheName); heights/<path>.nxheight for the heights
-// of a map, in any mode (mu::assets::HeightFieldCacheName); and attributes/world<N>/terrain<M>.nxcells for
-// the attributes of a map, from its two numbers (mu::assets::AttributeGridCacheName). <path> is the path of
-// the source without its extension, with the ASCII letters in small letters, as in the VFS of destination;
-// the other bytes do not change. So two textures with the same name and different kinds stay apart. `source`
-// is a path of `kind`: with the extension .OZB, without case, for the heights, and with the two numbers for
-// the attributes. Empty for a table, a .cws without a profile and an audio file, which never have a result in
-// the cache.
+// of a map, in any mode (mu::assets::HeightFieldCacheName); attributes/world<N>/terrain<M>.nxcells for the
+// attributes of a map, from its two numbers (mu::assets::AttributeGridCacheName); and
+// ground/world<N>.nxtiles for the ground of a map, from its number (mu::assets::GroundGridCacheName). <path>
+// is the path of the source without its extension, with the ASCII letters in small letters, as in the VFS of
+// destination; the other bytes do not change. So two textures with the same name and different kinds stay
+// apart. `source` is a path of `kind`: with the extension .OZB, without case, for the heights, with the two
+// numbers for the attributes, and with its number for the ground. Empty for a table, a .cws without a profile
+// and an audio file, which never have a result in the cache.
 [[nodiscard]] std::string CacheNameOf(std::string_view source, convert::SourceKind kind);
 
 // For each name, the positions of the other names in the list that are the same, in order: empty for a name

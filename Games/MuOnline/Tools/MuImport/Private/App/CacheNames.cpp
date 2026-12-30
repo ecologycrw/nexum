@@ -47,12 +47,13 @@ constexpr std::string_view kHeightExtension = "ozb";
 // The name of the file of the heights of a map, in small letters.
 constexpr std::string_view kHeightFileName = "terrainheight.ozb";
 
-// The extension of the attributes of a map, and the parts of the path of their file, in small letters, with
-// the number of the folder after the first and the number of the file after the second.
+// The extensions of the attributes and of the ground of a map.
 constexpr std::string_view kAttributeExtension = "att";
-constexpr std::string_view kAttributeFolderStart = "world";
-constexpr std::string_view kAttributeFileStart = "/encterrain";
-constexpr std::string_view kAttributeFileEnd = ".att";
+constexpr std::string_view kGroundExtension = "map";
+// The parts of the path of both files, in small letters, with the number of the folder after the first and
+// the number of the file after the second. The extension and its dot come last.
+constexpr std::string_view kTerrainFolderStart = "world";
+constexpr std::string_view kTerrainFileStart = "/encterrain";
 
 [[nodiscard]] const OpenedKind& OpenedKindOf(SourceKind kind) noexcept {
     const auto found = std::ranges::find(kOpenedKinds, kind, &OpenedKind::kind);
@@ -89,6 +90,33 @@ constexpr std::string_view kAttributeFileEnd = ".att";
     return true;
 }
 
+// The number of a path at the start of `text`, taken from it, from 1 on. Nothing for 0 and where
+// formats::TakePathNumber gives nothing.
+[[nodiscard]] std::optional<std::uint32_t> TakeTerrainNumber(std::string_view& text) noexcept {
+    const std::optional<std::uint32_t> number = formats::TakePathNumber(text);
+    return number && *number != 0 ? number : std::nullopt;
+}
+
+// The numbers of the folder and of the file of the path World{N}/EncTerrain{M}.<extension> right below the
+// data folder, without case. Nothing for any other path.
+[[nodiscard]] std::optional<formats::AttributeFileNumbers> TerrainFileNumbersOf(std::string_view path,
+                                                                                std::string_view extension) {
+    const std::string small = mu::assets::SmallAsciiLetters(path);
+    std::string_view rest = small;
+    if (!TakeText(rest, kTerrainFolderStart)) {
+        return std::nullopt;
+    }
+    const std::optional<std::uint32_t> folder = TakeTerrainNumber(rest);
+    if (!folder || !TakeText(rest, kTerrainFileStart)) {
+        return std::nullopt;
+    }
+    const std::optional<std::uint32_t> file = TakeTerrainNumber(rest);
+    if (!file || !TakeText(rest, ".") || rest != extension) {
+        return std::nullopt;
+    }
+    return formats::AttributeFileNumbers{.folder = *folder, .file = *file};
+}
+
 } // namespace
 
 std::string ExtensionOf(std::string_view path) {
@@ -102,20 +130,12 @@ std::string ExtensionOf(std::string_view path) {
 }
 
 std::optional<formats::AttributeFileNumbers> AttributeFileNumbersOf(std::string_view path) {
-    const std::string small = mu::assets::SmallAsciiLetters(path);
-    std::string_view rest = small;
-    if (!TakeText(rest, kAttributeFolderStart)) {
-        return std::nullopt;
-    }
-    const std::optional<std::uint32_t> folder = formats::TakePathNumber(rest);
-    if (!folder || *folder == 0 || !TakeText(rest, kAttributeFileStart)) {
-        return std::nullopt;
-    }
-    const std::optional<std::uint32_t> file = formats::TakePathNumber(rest);
-    if (!file || *file == 0 || rest != kAttributeFileEnd) {
-        return std::nullopt;
-    }
-    return formats::AttributeFileNumbers{.folder = *folder, .file = *file};
+    return TerrainFileNumbersOf(path, kAttributeExtension);
+}
+
+std::optional<std::uint32_t> GroundFileNumberOf(std::string_view path) {
+    const auto numbers = TerrainFileNumbersOf(path, kGroundExtension);
+    return numbers && numbers->file == numbers->folder ? std::optional(numbers->folder) : std::nullopt;
 }
 
 std::optional<SourceKind> SourceKindOf(std::string_view path) {
@@ -125,6 +145,9 @@ std::optional<SourceKind> SourceKindOf(std::string_view path) {
     }
     if (extension == kAttributeExtension) {
         return AttributeFileNumbersOf(path) ? std::optional(SourceKind::Attributes) : std::nullopt;
+    }
+    if (extension == kGroundExtension) {
+        return GroundFileNumberOf(path) ? std::optional(SourceKind::Ground) : std::nullopt;
     }
     if ((extension == kModelExtension || extension == kScriptExtension) && formats::TableIdentityOf(path)) {
         return SourceKind::Table;
@@ -158,6 +181,11 @@ std::string CacheNameOf(std::string_view source, SourceKind kind) {
         const std::optional<formats::AttributeFileNumbers> numbers = AttributeFileNumbersOf(source);
         NEXUM_ASSERT(numbers.has_value());
         return mu::assets::AttributeGridCacheName(numbers->folder, numbers->file);
+    }
+    if (kind == SourceKind::Ground) {
+        const std::optional<std::uint32_t> number = GroundFileNumberOf(source);
+        NEXUM_ASSERT(number.has_value());
+        return mu::assets::GroundGridCacheName(*number);
     }
     const OpenedKind& opened = OpenedKindOf(kind);
     NEXUM_ASSERT(ExtensionOf(source) == opened.extension);
