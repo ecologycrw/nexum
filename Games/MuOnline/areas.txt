@@ -12,9 +12,10 @@ Session: Protocol
 # Only the epoch of the session. The world never sees a packet.
 World: Characters, Items, Session
 Rules: World
-# The numbers of the ground, of its light and of the camera over it, for the kit, what covers each cell and how its water
-# moves. Of the world, it only uses the bits of the special height and of a cell without ground.
-Ground: World
+# The numbers of the ground, of its light and of the camera over it, for the kit, what covers each cell, how its water
+# moves and the loading of a map. Of the assets, it only uses the names of the cache; and of the world, the bits of the
+# special height and of a cell without ground.
+Ground: Assets, World
 Translate: Protocol, Session, World
 Recording: Characters, Items, Protocol, Session, World
 Online: Protocol, Recording, Rules, Session, Translate, World

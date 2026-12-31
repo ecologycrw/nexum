@@ -4,17 +4,17 @@
 
 ## Responsabilidade
 
-O que o chão de um mapa, a luz dele e a câmera em cima têm do MU: os números do original, cada um com a fonte, o que cobre cada célula, como a água anda, as duas opções da luz das encostas e o ponto que a câmera segue. As contas são do kit ([Kit: Grid](kit-grid.md), [Kit: Terrain](kit-terrain.md), [Kit: Light](kit-light.md) e [Kit: Camera](kit-camera.md)), que não conhece o MU.
+O que o chão de um mapa, a luz dele e a câmera em cima têm do MU: os números do original, cada um com a fonte, o que cobre cada célula, como a água anda, as duas opções da luz das encostas, o ponto que a câmera segue e a carga de um mapa, do cache até a placa de vídeo. As contas são do kit ([Kit: Grid](kit-grid.md), [Kit: Terrain](kit-terrain.md), [Kit: Light](kit-light.md) e [Kit: Camera](kit-camera.md)), que não conhece o MU.
 
-A área cresce durante a [fatia 10](../../specs/0010-chao-em-3d/plan.md#o-chão-no-módulo-mu): falta a carga de um mapa. Hoje, o `muimport` usa a regra das duas camadas, para contar as células em que elas se misturam ([muimport](muimport.md)). O resto, só os testes usam.
+Hoje, o `muimport` usa a regra das duas camadas, para contar as células em que elas se misturam ([muimport](muimport.md)). O resto, só os testes usam, até a aba em 3D da ferramenta do mapa, na [fatia 10](../../specs/0010-chao-em-3d/plan.md#a-ferramenta-do-mapa).
 
 ## Onde fica
 
 | Alvo do build | Camada | Papel |
 |---|---|---|
-| `MuOnline` | Games | biblioteca do módulo MU; esta área fica em `Mu/Ground` e existe nos dois builds |
+| `MuOnline` | Games | biblioteca do módulo MU; esta área fica em `Mu/Ground` e existe nos dois builds; usa o `Nexum::GridRpg`, pelas contas, o `Nexum::Render`, pelo depósito do chão, e, na carga, o `Nexum::Assets`, pelo VFS e pelos formatos, o `Nexum::Jobs`, pelos workers, e o `Nexum::Time`, pelo tempo de cada quadro |
 
-Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Ground/`: `GroundNumbers.hpp`, `GroundCells.hpp`, `GroundVertices.hpp`, `GroundWater.hpp`, `GroundLight.hpp` e `CameraTarget.hpp`. Das áreas do módulo, usa só a [World](mu-world.md) (o `Games/MuOnline/areas.txt`), pelos bits da altura especial e da célula sem chão.
+Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Ground/`: `GroundNumbers.hpp`, `GroundCells.hpp`, `GroundVertices.hpp`, `GroundWater.hpp`, `GroundLight.hpp`, `CameraTarget.hpp`, `GroundTextures.hpp` e `GroundLoading.hpp`. Das áreas do módulo (o `Games/MuOnline/areas.txt`), usa a [World](mu-world.md), pelos bits da altura especial e da célula sem chão, e a [Assets](mu-assets.md), pelos nomes do cache. A tarefa do worker é a `CacheReading` (`Games/MuOnline/Private/CacheReading.hpp`), a mesma da ferramenta do mapa.
 
 ## Conceitos
 
@@ -45,7 +45,55 @@ Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Ground/`: `GroundNumbers.hpp`
 - **`kMouseReach`:** até onde o mouse acha o chão, 3.000 unidades para a frente da câmera. O desenho vai mais longe, e por isso há chão na tela que o clique não alcança, como no original.
 - **`CameraTargetAt`:** o ponto que a câmera segue quando alguém está num lugar do mapa: os pés dele. Numa célula de altura especial, a altura é a própria do original, 1.201.
 
+- **`GroundTextureCacheName` e `GroundLightCacheName`:** onde estão no cache a imagem de cada uma das 30 texturas de um mapa e a da luz dele. Os nomes são os mesmos em todos os mapas, e cada pasta tem as suas imagens. O chão usa sempre a `.jpg`: a `.tga` de mesmo nome é a da grama.
+- **`SpecialGroundOf`:** o que o chão de um mapa tem de especial, ou nada. São 17 pastas cujo chão pede uma peça que ainda não existe ([TD-0090](../TECH_DEBT.md)): a água de 32 imagens que se revezam (8 e 68), o mapa que o jogo nunca desenha (11), a superfície de água própria (25), as texturas com partes recortadas (40, 47, 52, 70 a 75, 81 e 82) e a lava que anda (64 e 67).
+
+### A carga de um mapa
+
+O `GroundLoading` leva o chão de um mapa do cache até a placa, em duas fases, sem nenhum quadro esperar pelo disco:
+
+1. **No worker,** a leitura e tudo o que dá trabalho: as três grades (chão, atributos e alturas), a luz, as texturas que as células usam, as partes do kit, os vértices e a cor de cada canto. A tarefa entrega tudo pronto para a placa.
+2. **Na thread principal,** o `Step`, uma vez por quadro, depois do `Poll` dos workers. Ele faz uma viagem até a placa por vez: a pilha das texturas, a luz e as partes, de 4 em 4. Faz pelo menos uma, e mais enquanto o tempo da chamada fica abaixo de 2 ms (`kGroundSendingBudget`). O resto fica para o quadro seguinte.
+
+- **O mapa pedido** (`Open` e `AskedGround`): nenhum, lendo, enviando, pronto ou recusado. O pedido leva o número da pasta e o da grade de atributos, como na abertura do [mapa em 2D](mu-maptool.md), porque algumas grades de um mesmo mapa têm outras células sem chão. Pedir de novo o mapa que está pronto ou a caminho não lê nada; pedir um recusado lê outra vez.
+- **Um mapa é uma peça só.** Pedir outro solta na hora as partes, as texturas e a luz do anterior, também no meio do envio. **Enquanto o novo não está inteiro na placa, não há chão para desenhar,** e aparece só o fundo: assim, o mapa de antes nunca aparece com o nome do novo, e o depósito só precisa do lugar de um mapa (`kGroundRoom`).
+- **O mapa pedido por último é o que vale.** O resultado de um pedido antigo não tem onde chegar, por mais tarde que o worker termine. Um pedido que ainda estava na fila nem é lido.
+- **As texturas são numeradas de novo,** só as que as células desenhadas usam, porque cada número gasta uma camada da pilha na placa. Lorencia usa 9 das 30.
+- **Uma textura que falta não derruba o mapa:** ela é branca, como no original, e o log diz quais são.
+- **O que recusa um mapa,** sempre com o motivo pronto para um painel, o nome do arquivo e nada deixado na placa:
+  - um chão especial, na hora e sem ler nada;
+  - uma grade, a luz ou uma textura que não dá para ler, cortada ou inválida; a grade ou a luz que falta;
+  - grades de tamanhos diferentes, um mapa com mais de 256 × 256 células e uma célula com uma textura fora das 30;
+  - uma imagem de luz de outro tamanho, também quando ela só tem o tamanho certo porque o importador a aumentou;
+  - uma textura com um lado que não é potência de 2 ou que passa de 1.024 pontos (`kLargestGroundTextureSide`, uma escolha do Nexum: a maior do jogo tem 512);
+  - a placa que recusa uma peça.
+- **O que fica no computador** (`LoadedGround`): as alturas, para a câmera, o mouse e as marcas; a luz de cada canto, para trocar a opção das encostas; e, de cada parte, a caixa e o handle. A carga usa a opção padrão das encostas.
+- **A última viagem de um quadro pode passar dos 2 ms,** e a pilha das texturas, que é uma viagem só, passa sozinha: veja [os tempos](#os-tempos-da-carga).
+- **Fechar no meio** também solta tudo. O sistema de workers para antes de o VFS ser destruído, porque um worker ainda pode estar lendo dele.
+
 ## Como usar
+
+A carga de um mapa, a cada quadro:
+
+```cpp
+auto grounds = GroundStore::Create(device, kGroundRoom);
+GroundLoading loading(workers, &cache, *grounds, log);
+loading.Open({.folder = 1, .grid = 1});
+
+// A cada quadro, no passo das cargas:
+workers.Poll();
+loading.Step();
+if (const auto& ground = loading.Asked().ground) {
+    list.SetGround({.textures = ground->textures, .light = ground->lightOnGpu, .movement = movement});
+    for (const GroundPartOnGpu& part : ground->parts) {
+        if (volume.MaySee(part.box)) {
+            list.AddGroundPart(part.mesh);
+        }
+    }
+}
+```
+
+As peças, uma a uma:
 
 ```cpp
 CameraZoom zoom(kZoomRules);
@@ -77,6 +125,7 @@ Todas na base `c405ae907`:
 
 - **as alturas:** `docs/specs/formatos/heightmap-ozb.md`, "Altura num ponto qualquer"; e a [spec de referência](../referencia/especificacao-engine-propria-caminho-b.md), I.3.1, com o valor da altura especial;
 - **o que cobre cada célula:** `docs/specs/formatos/chao-do-mapa-map.md`, §2 (os números das texturas), §3 (as duas camadas), §4 (os 64 pontos por célula), §7 (quais andam e o movimento da água) e §9 (sem chão, a borda e o fundo). Pela letra da §3, uma célula coberta por inteiro sem textura em cima não teria nenhuma. Nenhum dos 49 mapas tem uma célula assim, e o Nexum a recusa;
+- **os nomes das texturas, os mapas com um chão especial e a textura que falta:** `docs/specs/formatos/chao-do-mapa-map.md`, §2 e §3, que dão os mapas pelo número no cliente. A pasta de cada um vem da [MU: World](mu-world.md);
 - **a luz do chão e as duas opções das encostas:** `docs/specs/formatos/chao-do-mapa-map.md`, §6 e §11.3; e `docs/specs/render/luz-e-materiais-dos-modelos.md`, §3;
 - **o número do Battle Castle:** a central não o diz numa frase só. A spec do chão, §6, chama esse mapa pelo nome e também de cerco. A spec dos atributos (`docs/specs/formatos/atributos-de-terreno-att.md`, "Visão geral" e §5.1) põe a grade do cerco e as muralhas do castelo dele na pasta 31, que é a do mapa 30 ([MU: World](mu-world.md)). E os dados iniciais do OpenMU, base `b53c704c6`, têm o cerco no mapa 30;
 - **a câmera, o zoom e o alcance do mouse:** `docs/specs/formatos/chao-do-mapa-map.md`, §5 e §10; e a spec de referência, I.4 e IV.8.
@@ -89,7 +138,9 @@ A central diz também que certas montarias sobem a câmera em 30 unidades e que 
 
 - **INV-03:** é aqui que ficam os números do MU, para o kit não saber de nenhum.
 - **INV-05:** a conta do zoom vale para o tick de 40 ms, e a compilação confere que ele é esse. A água usa o relógio de parede, a cada quadro, e recebe o tempo pronto.
-- **INV-12:** as camadas e os atributos são conferidos contra o tamanho do mapa, e as texturas, contra a lista do jogo. A imagem de luz é conferida contra o tamanho do mapa antes de virar a luz dos cantos, e uma opção desconhecida vale a padrão. Um tempo negativo, infinito ou que não é um número deixa a água onde ela está no começo.
+- **INV-06:** nada é lido, conferido nem montado na thread principal: ela só envia o que o worker deixou pronto, dentro do tempo do quadro.
+- **INV-11:** o que está na placa pertence ao mapa pedido e sai junto com ele.
+- **INV-12:** na carga, cada arquivo do mapa é conferido inteiro antes do uso, com um limite de bytes, e as três grades e a luz têm de ter o mesmo tamanho. As camadas e os atributos são conferidos contra o tamanho do mapa, e as texturas, contra a lista do jogo. A imagem de luz é conferida contra o tamanho do mapa antes de virar a luz dos cantos, e uma opção desconhecida vale a padrão. Um tempo negativo, infinito ou que não é um número deixa a água onde ela está no começo.
 - **INV-13:** o `CameraTargetAt`, o `SlopeRuleOf` e o `WaterMovementAt` não pedem memória.
 
 ## Testes
@@ -101,8 +152,31 @@ No `muonline_tests`, com um mapa feito no próprio teste (`GroundOfTests.hpp`), 
 - **`GroundCellsTest.cpp`:** as células de exemplo da central, com as duas texturas, a mistura no meio e os lugares nas imagens; cada canto sozinho; o mapa sintético dela inteiro, contra a regra escrita de novo no teste; os quatro casos da água; as células sem chão; e cada recusa, com o motivo;
 - **`GroundDrawingTest.cpp`:** a corrente inteira, das células à imagem da placa. Num mapa com morros, uma torre mais alta que a câmera e células de altura especial, a imagem só com as partes que a câmera vê é igual à de todas elas, em seis lugares, na distância mais perto e na mais longe. E o fundo aparece fora do mapa, na borda e nos buracos, ponto por ponto, e em mais nenhum lugar;
 - **`GroundWaterTest.cpp`:** a tabela da central, os quatro cantos da célula (163, 121), os dois lados da volta de 20 e da de 720 segundos, os quadros depois de 83 dias e os tempos sem sentido. Na imagem da placa, dois momentos diferentes: só mudam as células em que a central diz que a água anda, e as outras saem iguais, byte a byte. E, com uma textura em que cada ponto tem a cor dele, cada pixel mostra o ponto que a conta da central dá, em dois lugares do mapa e seis momentos;
-- **`GroundLightTest.cpp`:** os quatro cantos de exemplo da central, com a cor exata nas duas opções, e as encostas da tabela dela; o fim do mapa, que dá a volta; o Battle Castle, com contas à mão; os nomes e o padrão; a troca da opção, de ida e volta; e a linha e o tamanho da imagem.
+- **`GroundLightTest.cpp`:** os quatro cantos de exemplo da central, com a cor exata nas duas opções, e as encostas da tabela dela; o fim do mapa, que dá a volta; o Battle Castle, com contas à mão; os nomes e o padrão; a troca da opção, de ida e volta; e a linha e o tamanho da imagem;
+- **`GroundTexturesTest.cpp`:** as 30 texturas e os mapas especiais, contra as tabelas da central escritas de novo no teste, pelos números dos mapas no cliente;
+- **`GroundLoadingTest.cpp`,** com um cache que o teste escreve (`GroundTestCache.hpp`) e um relógio que só o teste move:
+  - a leitura fora da thread principal, com os quadros seguindo, e o mapa que só aparece inteiro;
+  - quantas viagens cada quadro faz dentro dos 2 ms, e a que passa deles sozinha;
+  - a imagem de um mapa de 256 × 256 carregado, igual, byte a byte, à do mesmo mapa enviado à mão, com a água, uma textura que falta e uma que o importador aumentou;
+  - 50 mapas seguidos, com um e com dois workers, num depósito sem lugar para nada do mapa anterior;
+  - outro mapa pedido em cada momento da carga, e a carga fechada em cada um;
+  - cada recusa, com o motivo exato, nada deixado na placa e outro mapa abrindo depois; e o mapa em 2D de um recusado, que continua abrindo.
+
+### Os tempos da carga
+
+Medidos em 2026-12-31, na T22 da fatia 10, no computador do dev (Vulkan), com o cache de verdade e o programa sozinho, a 60 quadros por segundo. As metas estão no [guia visual](../VISUAL.md#fluidez): até 2 s para a carga e até 33 ms para o quadro mais longo dela.
+
+| | Build de desenvolvimento | Build de jogador |
+|---|---|---|
+| Lorencia, do pedido até ficar inteira na placa | 1.001 ms | 435 ms |
+| dentro disso, a leitura e a montagem no worker | 434 ms | 34 ms |
+| a pilha das texturas de Lorencia, mediana e maior de 5 envios | 4,5 e 11,9 ms | 3,7 e 9,1 ms |
+| uma viagem de 4 partes, mediana e maior de 320 | 1,5 e 5,6 ms | 0,7 e 4,9 ms |
+| o maior envio num quadro, nos 31 mapas que abrem | 16,5 ms | 10,1 ms |
+
+**O que custa é a viagem até a placa,** e não os dados. Por isso as partes vão de 4 em 4 (`UploadMeshes`, do [Render](render.md#conceitos)): uma por viagem, Lorencia levava 2,5 s no build de desenvolvimento.
 
 ## Itens provisórios
 
 - [TD-0089](../TECH_DEBT.md): a grama não é desenhada, e o campo aparece só com a textura do chão.
+- [TD-0090](../TECH_DEBT.md): os mapas com um chão especial não são desenhados em 3D.

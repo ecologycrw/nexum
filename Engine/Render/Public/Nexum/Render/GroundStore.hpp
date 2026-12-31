@@ -3,6 +3,7 @@
 #include <cstdint>
 #include <memory>
 #include <span>
+#include <vector>
 
 #include "Nexum/Core/Handle.hpp"
 #include "Nexum/Core/Math.hpp"
@@ -94,6 +95,14 @@ public:
     // The GPU has the part before it runs any later frame. A part without cells, a number of vertices that is
     // not a multiple of 4, an unknown `moving`, more than 4 GiB and a full store are refused.
     [[nodiscard]] core::Result<GroundMeshHandle> UploadMesh(std::span<const GroundVertex> vertices);
+
+    // Sends several parts of a ground in one trip to the GPU, and gives their handles in the same order. The
+    // trip is what takes time, much more than the vertices, so a ground of many parts goes several at a time.
+    // The parts are the ones of UploadMesh, with the same refusals; with more than 4 GiB in all of them, or
+    // more parts than the store has room for, they are refused too. When one of them is refused, none is
+    // sent.
+    [[nodiscard]] core::Result<std::vector<GroundMeshHandle>>
+    UploadMeshes(std::span<const std::span<const GroundVertex>> parts);
 
     // Sends the textures of a ground. The GPU has them before it runs any later frame. A full store is
     // refused.

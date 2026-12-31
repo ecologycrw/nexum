@@ -2,7 +2,8 @@
 
 // The cache of the tests of the map tool, written by the tests themselves: the index with the entries that a
 // test gives, and small attribute grids, mounted in memory with a reading that waits until the test lets it
-// go on (GatedSource.hpp), and the workers that read it. Only in the development build.
+// go on (GatedSource.hpp), and the workers that read it. The loading of the ground of a map uses it too
+// (GroundLoadingTest.cpp), in both builds.
 
 #include <doctest/doctest.h>
 
@@ -18,6 +19,7 @@
 #include <vector>
 
 #include "GatedSource.hpp"
+#include "MemorySource.hpp"
 #include "Mu/Assets/CacheNames.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Assets/CellField.hpp"
@@ -26,7 +28,6 @@
 #include "Nexum/Jobs/JobSystem.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "Nexum/Time/MonotonicClock.hpp"
-#include "ViewerSetup.hpp"
 #include "ViewerTestCache.hpp"
 
 namespace map_test_cache {
@@ -121,7 +122,7 @@ struct OpenCache {
     std::size_t PollUntil(const std::function<bool()>& done) const {
         const nexum::time::MonotonicClock clock;
         std::size_t completed = workers->Poll();
-        while (!done() && clock.Elapsed() < viewer_setup::kPatience) {
+        while (!done() && clock.Elapsed() < memory_source::kPatience) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
             completed += workers->Poll();
         }
@@ -133,7 +134,7 @@ struct OpenCache {
     void CompleteJobs(std::size_t count) const {
         const nexum::time::MonotonicClock clock;
         std::size_t completed = workers->Poll();
-        while (completed < count && clock.Elapsed() < viewer_setup::kPatience) {
+        while (completed < count && clock.Elapsed() < memory_source::kPatience) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
             completed += workers->Poll();
         }
@@ -143,17 +144,18 @@ struct OpenCache {
     // Waits for a worker to be reading the file that the gate holds.
     void WaitForTheHeldReading() const {
         const nexum::time::MonotonicClock clock;
-        while (!gate.started && clock.Elapsed() < viewer_setup::kPatience) {
+        while (!gate.started && clock.Elapsed() < memory_source::kPatience) {
             std::this_thread::sleep_for(std::chrono::milliseconds(1));
         }
         REQUIRE(gate.started);
     }
 
-    // The log, a line for each message, with its level when it is a warning.
-    [[nodiscard]] std::vector<std::string> Lines() const {
+    // The log, a line for each message of this category, the only one there, with its level when it is a
+    // warning.
+    [[nodiscard]] std::vector<std::string> Lines(std::string_view category = "map") const {
         std::vector<std::string> lines;
         for (const auto& entry : sink.Entries()) {
-            CHECK(entry.category == "map");
+            CHECK(entry.category == category);
             const bool warning = entry.level == nexum::debug::LogLevel::Warning;
             CHECK((warning || entry.level == nexum::debug::LogLevel::Info));
             lines.push_back((warning ? "warning: " : "") + entry.message);

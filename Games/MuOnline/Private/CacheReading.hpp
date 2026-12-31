@@ -1,9 +1,12 @@
 #pragma once
 
-// A reading of the cache on a worker, for something of the map tool that waits for it on the main thread: the
-// list of the maps or the map that was asked for. The job does not keep what waits for it alive. When that is
-// gone, because the tool closed or another map was asked for, a reading that did not start yet is not made,
-// and what a worker already read goes with the job, at the next JobSystem::Poll.
+// A reading of the cache on a worker, for something that waits for it on the main thread: the ground of a map
+// (Mu/Ground), or the list of the maps and the map that was asked for in the map tool (Mu/MapTool). The job
+// does not keep what waits for it alive. When that is gone, because the tool closed or another map was asked
+// for, a reading that did not start yet is not made, and what a worker already read goes with the job, at the
+// next JobSystem::Poll.
+//
+// It uses no area of the module, so every area may include it (areas.txt).
 
 #include <functional>
 #include <memory>
@@ -13,12 +16,12 @@
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Jobs/JobSystem.hpp"
 
-namespace mu::maptool {
+namespace mu {
 
 template <typename Waiting, typename Value>
 class CacheReading final : public nexum::jobs::Job {
 public:
-    // What the worker does: reads a file of the cache and checks it.
+    // What the worker does: reads the files of the cache and checks them.
     using Read = std::function<nexum::core::Result<Value>(const nexum::assets::Vfs&)>;
     // What the main thread does with it.
     using Deliver = std::function<void(Waiting&, nexum::core::Result<Value>)>;
@@ -49,4 +52,4 @@ private:
     nexum::core::Result<Value> m_result = nexum::core::MakeError("the reading of the cache did not run");
 };
 
-} // namespace mu::maptool
+} // namespace mu

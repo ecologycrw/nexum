@@ -123,6 +123,38 @@ TEST_CASE("[0010-CA-16] a part of a ground is refused without whole cells, or wi
     CHECK(store.Count().meshes == 1);
 }
 
+TEST_CASE("[0010-CA-16] several parts of a ground go together, and either all of them or none") {
+    GpuFixture gpu = StartGpu();
+    GroundStore store = MakeStore(gpu, {.meshes = 3, .textures = 1, .lights = 1});
+    const std::vector<GroundVertex> one(4);
+    const std::vector<GroundVertex> two(8);
+    const std::vector<GroundVertex> broken(6);
+    using Parts = std::vector<std::span<const GroundVertex>>;
+
+    // Nothing to send is not an error.
+    const auto none = store.UploadMeshes({});
+    REQUIRE(none.has_value());
+    CHECK(none->empty());
+
+    const auto sent = store.UploadMeshes(Parts{one, two});
+    REQUIRE_MESSAGE(sent.has_value(), (sent ? "" : sent.error().message));
+    REQUIRE(sent->size() == 2);
+    CHECK((*sent)[0] != (*sent)[1]);
+    CHECK(store.Count().meshes == 2);
+
+    // Room for one of the two is not enough, and a part that is refused stops the others.
+    CHECK(ReasonOf(store.UploadMeshes(Parts{one, two})) == "the ground store is full (3 meshes)");
+    CHECK(store.Count().meshes == 2);
+    CHECK(store.Release((*sent)[0]));
+    CHECK(ReasonOf(store.UploadMeshes(Parts{one, broken})) ==
+          "a part of a ground needs four vertices for each cell, not 6 vertices");
+    CHECK(store.Count().meshes == 1);
+    CHECK_FALSE(store.Release((*sent)[0]));
+    CHECK(store.Release((*sent)[1]));
+    CHECK(store.UploadMeshes(Parts{one, two, one}).has_value());
+    CHECK(store.Count().meshes == 3);
+}
+
 TEST_CASE("[0010-CA-16] a light is refused with an empty or oversized grid, or with another number of "
           "colors") {
     GpuFixture gpu = StartGpu();

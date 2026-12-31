@@ -56,8 +56,8 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `nexum_asset_loading` (novo), `nexum_asset_loading_tests` (novo, no lugar do `nexum_assets_loading_tests`) | o `ModelLoader` e a fonte de uma pasta (`FolderSource`, T12), sem mudar o que eles fazem |
 | `nexum_gridrpg`, `nexum_gridrpg_tests`, `nexum_gridrpg_allocation_tests` | a altura e o raio (`Grid`), a câmera (`Camera`), a grade de luz (`Light`) e as partes do chão (`Terrain`); e, na `Grid`, a conta do passo entre duas células (T11), a pergunta se um ponto está numa célula de altura especial, que a câmera do MU faz (T17), e a altura própria de um canto, que a luz das encostas usa (T18) |
 | `other_game`, `other_game_tests` (trava) | as áreas novas, com os números dele |
-| `nexum_render`, `nexum_render_tests`, `nexum_render_allocation_tests`, `nexum_render_shaders` | o desenho do chão, os shaders dele e as contagens do quadro, com o depósito das peças de um chão e a pilha de texturas, e o que os três jeitos de desenhar dividem num lugar só (T19); quanto o quadro esperou pela tela; e a cópia de uma vez da imagem lida da placa (T08) |
-| `MuOnline`, `muonline_tests`, `muonline_frame_allocation_tests`, `muonline_real_cache_tests` | a ligação com o `nexum_asset_loading` (T12); a área nova `Mu/Ground`; a aba em 3D no `Mu/MapTool`; o tempo do processador no `Mu/Foundation`; as cópias da P-0066 e da P-0080; nos testes que desenham sem janela, um dispositivo de vídeo por arquivo (T08); e, no `Mu/Assets`, o nome da grade do chão no cache, com as listas dos modelos e dos mapas mostrando que a deixam de fora (T15) |
+| `nexum_render`, `nexum_render_tests`, `nexum_render_allocation_tests`, `nexum_render_shaders` | o desenho do chão, os shaders dele e as contagens do quadro, com o depósito das peças de um chão e a pilha de texturas, e o que os três jeitos de desenhar dividem num lugar só (T19); várias partes de um chão enviadas à placa numa viagem só (T22); quanto o quadro esperou pela tela; e a cópia de uma vez da imagem lida da placa (T08) |
+| `MuOnline`, `muonline_tests`, `muonline_frame_allocation_tests`, `muonline_real_cache_tests` | a ligação com o `nexum_asset_loading` (T12); a área nova `Mu/Ground`; a ligação com o `nexum_jobs` e o `nexum_assets`, que com a carga do chão é também do build de jogador, e a tarefa que lê o cache num worker (`CacheReading`), que saiu do `Mu/MapTool` para a raiz do módulo, onde as duas áreas a usam (T22); a aba em 3D no `Mu/MapTool`; o tempo do processador no `Mu/Foundation`; as cópias da P-0066 e da P-0080; nos testes que desenham sem janela, um dispositivo de vídeo por arquivo (T08); e, no `Mu/Assets`, o nome da grade do chão no cache, com as listas dos modelos e dos mapas mostrando que a deixam de fora (T15) |
 | `MuClient` | a espera pelo próximo tick das três janelas, num lugar só (T11); as opções `--at X,Y` (a célula para onde a câmera olha) e `--ground` (a captura só do chão), só no build de desenvolvimento; e, no `CMakeLists.txt` dele, cada etiqueta das fatias 4 a 9 logo antes do teste dela (T04) |
 | `muimport_formats`, `muimport_tool`, `muimport_tests`, `muimport_allocation_tests`, `muimport_real_data_tests` | a leitura e a conversão do `.map`, o relatório, a versão da conversão, a P-0064 e a P-0066; na importação, a origem de uma grade do chão, que o valor novo do índice já pede (T13); e a contagem das células misturadas pela regra da `Mu/Ground` (T20) |
 | `nexum_gridrpg` e os testes dele, `nexum_animation` (T05) | só comentários e a conferência vazia do `PredictedWalkTest.cpp` (P-0080) |
@@ -71,7 +71,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | Kit: `Camera` (nova) | nenhuma |
 | Kit: `Light` (nova) | `Grid` |
 | Kit: `Terrain` (nova) | `Grid`. A `Light` não foi preciso: o canto da luz é o mesmo da grade, uma coluna e uma linha (T20) |
-| MU: `Ground` (nova, nos dois builds) | `Assets` e `World`. Na T17, só a `World`, pelo bit da altura especial, e na T20 também pelo da célula sem chão; a `Assets` entra na lista com a carga (T22) |
+| MU: `Ground` (nova, nos dois builds) | `Assets` e `World`. Na T17, só a `World`, pelo bit da altura especial, e na T20 também pelo da célula sem chão; a `Assets` entrou na lista com a carga, pelos nomes do cache (T22) |
 | MU: `MapTool` | as de hoje e a `Ground` |
 
 ## Os consertos e as regras
@@ -145,7 +145,7 @@ Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jog
 - **A luz por canto** vai para a placa num buffer à parte, 4 bytes por canto, já cortada em 0 a 1 e truncada em 8 bits, como o original faz no vértice. O shader de vértices a lê. Trocar a luz das encostas, e no futuro uma tocha, muda só esse buffer.
 - **Um passe só:** o shader mistura a de baixo com a de cima e multiplica pela luz. O original desenha em dois passes, e a diferença do arredondamento fica dentro de 1 nível.
 - **Dentro da cena:** o chão é uma parte da `SceneList`, desenhado antes das malhas e com a mesma profundidade. As contagens do quadro ganham os desenhos e os triângulos dele.
-- **Como ficou (T19):** as partes, a pilha e a luz ficam num depósito próprio, o `GroundStore`, cada uma com o seu handle. Quem envia uma parte dá só os 4 vértices de cada célula, em volta dela, e o módulo faz os dois triângulos: a diagonal, do primeiro canto ao terceiro, fica num lugar só. A pilha (`TextureStack`) é montada sem a placa, então um worker pode montá-la, com até 256 texturas, e um lado que não cabe um número inteiro de vezes no maior é recusado. O canto da luz é uma coluna e uma linha, o que a onda da água também usa. Cada parte sabe até que textura e que canto ela vai, e o quadro a recusa antes de a placa ler fora da pilha ou da grade. Uma luz nova vai num envio próprio ([TD-0088](../../docs/TECH_DEBT.md)).
+- **Como ficou (T19):** as partes, a pilha e a luz ficam num depósito próprio, o `GroundStore`, cada uma com o seu handle. Quem envia uma parte dá só os 4 vértices de cada célula, em volta dela, e o módulo faz os dois triângulos: a diagonal, do primeiro canto ao terceiro, fica num lugar só. A pilha (`TextureStack`) é montada sem a placa, então um worker pode montá-la, com até 256 texturas, e um lado que não cabe um número inteiro de vezes no maior é recusado. O canto da luz é uma coluna e uma linha, o que a onda da água também usa. Cada parte sabe até que textura e que canto ela vai, e o quadro a recusa antes de a placa ler fora da pilha ou da grade. Uma luz nova vai num envio próprio ([TD-0088](../../docs/TECH_DEBT.md)). Várias partes podem ir numa viagem só (T22).
 - **A água:** quatro números por quadro, a deriva, a altura da onda, a fase do tempo e a fase por coluna. O módulo não sabe que é água. Como ficou (T21): os quatro vão no `GroundDraw`, com o nome `GroundMovement`, e o shader de vértices os soma só às texturas que andam. As fases são em voltas inteiras, e não em radianos, para o shader tirar as voltas sem perder casas: a placa só promete um bom seno perto de 0. A coluna é a do canto da luz.
 
 ## O chão no módulo MU
@@ -167,6 +167,12 @@ Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jog
 - **Os mapas com um chão especial,** pela pasta: `World8` e `World68` (água animada), `World11` (o mapa não desenha o chão), `World25` (a superfície de água de Kalima), `World40`, `World47`, `World52` e `World70` a `World75` (texturas com transparência), `World64` e `World67` (lava que anda) e `World81` e `World82` (transparência). O painel diz qual é o caso. O Battle Castle usa outro sol na opção de 2021 e é o mapa 30, da pasta `World31`, conferido na central na tarefa 18. Ele tem a regra dele e não entra nesta lista.
 - **O que o mapa guarda:** um mapa aberto é uma peça só. Abrir outro solta as malhas, as texturas e a luz do anterior de uma vez.
 - **Um pedido novo durante uma carga:** o mapa pedido por último é o que vale, como na abertura do mapa em 2D.
+- **Como ficou (T22):** a carga, com os tempos medidos, está na [página da área](../../docs/modules/mu-ground.md#a-carga-de-um-mapa). O que o plano deixava em aberto:
+  - **o que se vê durante a troca:** nada, só o fundo, até o mapa novo estar inteiro na placa. É o que a troca "de uma vez" pede, e o depósito só precisa do lugar de um mapa;
+  - **o pedido** leva a pasta e a grade de atributos, como o do mapa em 2D;
+  - **as texturas** são numeradas de novo no worker, só as que as células desenhadas usam;
+  - **os limites** são os do jogo, 256 × 256 células, e uma escolha do Nexum, 1.024 pontos num lado de textura;
+  - **os 2 ms** são contados pelo relógio que a carga recebe, e o do teste é do teste. As partes vão de 4 em 4: uma por viagem, Lorencia levava 2,5 s no build de desenvolvimento, acima da meta de 2 s, e com 4 leva 1,0 s. A pilha das texturas é uma viagem só e passa dos 2 ms sozinha.
 
 ## A ferramenta do mapa
 
@@ -200,7 +206,7 @@ Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jog
 |---|---|---|
 | A luz das encostas só se troca no painel da ferramenta do mapa, e a escolha não fica salva (item novo) | a configuração do jogador chega no M7, com a chave `video.classic_slope_light` do [ADR 0057](../../docs/adr/0057-render-forward-e-luz-das-encostas.md) | M7 |
 | A grama não é desenhada: o campo aparece só com a textura do chão ([TD-0089](../../docs/TECH_DEBT.md), T20) | pede outro jeito de desenhar e o gerador de sorteios (TD-0022); combina com os tufos, que são objetos | M3 |
-| Os mapas com um chão especial não abrem em 3D (item novo) | cada caso pede uma peça própria, e nenhum é preciso para Lorencia | M4 |
+| Os mapas com um chão especial não abrem em 3D ([TD-0090](../../docs/TECH_DEBT.md), T22) | cada caso pede uma peça própria, e nenhum é preciso para Lorencia | M4 |
 | O chão em 3D só aparece na ferramenta do mapa; a tela do jogo continua com o cartão de teste ([TD-0014](../../docs/TECH_DEBT.md)) e não espera o mapa ([TD-0033](../../docs/TECH_DEBT.md)) | só o chão ainda não é o mundo | M3 |
 | Uma luz nova do chão vai à placa num envio próprio, que não serve a uma luz que muda a cada quadro ([TD-0088](../../docs/TECH_DEBT.md), T19) | nesta fatia, a luz só muda com a troca das encostas; as tochas são da fatia das luzes dinâmicas | M3 |
 | O tempo da placa é medido com uma espera por quadro, sem um relógio dentro dela (item novo) | o SDL GPU 3.4.20 não o oferece | M7 |
@@ -433,8 +439,8 @@ O dono pode copiar os três textos abaixo para uma sessão aberta na pasta da ce
 | Os leitores do `muimport` que ganham o inteiro e o número do caminho (P-0066 e P-0064) | as mesmas recusas de hoje; no número do caminho, uma regra só | `muimport_ozb`, `muimport_att`, `muimport_tables`, `muimport_audio` e `muimport_ozt`, que lê os lados da imagem (T10); e o `muimport_model`, só pelo cabeçalho comum, porque ele grava o modelo do cache e o lê de novo (T10) |
 | A gravação `.mucap`, lida pelo replay (a mensagem da P-0080) | a leitura de hoje, sem mudança | `muonline_recording` |
 | Os pacotes do servidor, que a visão do mundo diz no log com o texto comum da célula (P-0080) | a leitura de hoje, sem mudança | `muonline_dialect_packets` (T11) |
-| A imagem de luz e as texturas do chão, do cache | a leitura de hoje; na carga do mapa, os lados de cada uma, a potência de 2 e a luz do tamanho da grade | `nexum_assets_texture` |
-| As alturas e os atributos do cache | a leitura de hoje; na carga do mapa, as três grades com o mesmo tamanho | `nexum_assets_height_field`, `nexum_assets_cell_field` |
+| A imagem de luz e as texturas do chão, do cache | a leitura de hoje; na carga do mapa, os lados de cada uma, até 1.024 pontos, a potência de 2 e a luz do tamanho da grade, também no arquivo original (T22) | `nexum_assets_texture` |
+| As alturas e os atributos do cache | a leitura de hoje; na carga do mapa, as três grades com o mesmo tamanho, até 256 × 256 (T22) | `nexum_assets_height_field`, `nexum_assets_cell_field` |
 | A linha de comando, com o `--at` e o `--ground` | `ParseClientOptions`: uma célula de 0 a 255, e cada combinação errada com o motivo | não se aplica |
 | O histórico da sessão do Claude Code, lido pelo hook (P-0075) | na dúvida, o hook faz o que faz hoje | não se aplica |
 

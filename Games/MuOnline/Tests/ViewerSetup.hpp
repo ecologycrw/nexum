@@ -42,52 +42,22 @@
 #include "Nexum/Time/Seconds.hpp"
 
 #include "GpuOfTests.hpp"
+#include "MemorySource.hpp"
 #include "ViewerTestCache.hpp"
 
 namespace viewer_setup {
 
+using memory_source::kPatience;
+using memory_source::MemorySource;
 using Bytes = std::vector<std::byte>;
 
 // The model of the test, by its name and by its path in the cache, and its texture.
 inline constexpr std::string_view kModelName = "test/model";
 inline constexpr std::string_view kModelPath = "models/test/model.nxmodel";
 inline constexpr std::string_view kSkinPath = "textures/test/skin.jpg.ktx2";
-// Longer than any test waits for a worker that works.
-inline constexpr nexum::time::Seconds kPatience{60.0};
 inline constexpr nexum::time::Seconds kNoTime{0.0};
 inline constexpr nexum::render::TargetSize kTarget{.width = 64, .height = 48};
 inline constexpr nexum::core::Rgba8 kSkinColor{.r = 250, .g = 0, .b = 0, .a = 255};
-
-// A source of the test with its files in memory. The reading of each model waits `delay`.
-class MemorySource final : public nexum::assets::VfsSource {
-public:
-    using File = viewer_test_cache::CacheFile;
-
-    MemorySource(std::vector<File> files, std::chrono::milliseconds delay)
-        : m_files(std::move(files)), m_delay(delay) {
-        for (const File& file : m_files) {
-            m_names.push_back(file.name);
-        }
-    }
-
-    [[nodiscard]] std::span<const std::string> Files() const override { return m_names; }
-
-    [[nodiscard]] nexum::core::Result<Bytes> Read(std::size_t index, std::size_t limit) const override {
-        const File& file = m_files.at(index);
-        if (file.name.starts_with("models/")) {
-            std::this_thread::sleep_for(m_delay);
-        }
-        if (file.bytes.size() > limit) {
-            return nexum::core::MakeError("the test file is larger than the limit");
-        }
-        return file.bytes;
-    }
-
-private:
-    std::vector<File> m_files;
-    std::vector<std::string> m_names;
-    std::chrono::milliseconds m_delay;
-};
 
 [[nodiscard]] inline nexum::assets::ModelVertex Corner(float x, float y, float z) {
     return nexum::assets::ModelVertex{.position = nexum::core::Vec3{x, y, z},

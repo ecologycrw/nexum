@@ -10,6 +10,8 @@
 
 #include <SDL3/SDL.h>
 
+#include "Nexum/Core/Assert.hpp"
+
 #include "BufferUpload.hpp"
 #include "GpuColor.hpp"
 #include "GpuDeviceAccess.hpp"
@@ -113,9 +115,34 @@ void MeasureReach(GroundMesh& mesh, std::span<const GroundVertex> vertices) noex
     return {};
 }
 
+// The buffers of a part on the GPU, still without what goes in them.
+[[nodiscard]] core::Result<GroundMesh> MakeMesh(SDL_GPUDevice* device, std::span<const GroundVertex> vertices,
+                                                std::span<const std::uint32_t> indices) {
+    // CheckCells keeps both sizes within 32 bits.
+    auto vertexBuffer = CreateGpuBuffer(device, SDL_GPU_BUFFERUSAGE_VERTEX,
+                                        static_cast<std::uint32_t>(vertices.size_bytes()), "vertex buffer");
+    if (!vertexBuffer) {
+        return tl::unexpected(vertexBuffer.error());
+    }
+    auto indexBuffer = CreateGpuBuffer(device, SDL_GPU_BUFFERUSAGE_INDEX,
+                                       static_cast<std::uint32_t>(indices.size_bytes()), "index buffer");
+    if (!indexBuffer) {
+        return tl::unexpected(indexBuffer.error());
+    }
+    GroundMesh mesh{.vertices = std::move(*vertexBuffer),
+                    .indices = std::move(*indexBuffer),
+                    .indexCount = static_cast<std::uint32_t>(indices.size()),
+                    .textureCount = 0,
+                    .light = {}};
+    MeasureReach(mesh, vertices);
+    return mesh;
+}
+
+// Whether there is room for this many more.
 template <typename T>
-[[nodiscard]] core::Result<void> CheckRoom(const core::HandlePool<T>& pool, const char* what) {
-    if (pool.Size() == pool.Capacity()) {
+[[nodiscard]] core::Result<void> CheckRoom(const core::HandlePool<T>& pool, const char* what,
+                                           std::size_t more = 1) {
+    if (more > pool.Capacity() - pool.Size()) {
         return core::MakeError("the ground store is full (" + std::to_string(pool.Capacity()) + " " + what +
                                ")");
     }
@@ -140,39 +167,57 @@ GroundStore& GroundStore::operator=(GroundStore&& other) noexcept = default;
 GroundStore::~GroundStore() = default;
 
 core::Result<GroundMeshHandle> GroundStore::UploadMesh(std::span<const GroundVertex> vertices) {
-    if (auto valid = CheckCells(vertices); !valid) {
-        return tl::unexpected(valid.error());
-    }
-    if (auto room = CheckRoom(m_state->meshes, "meshes"); !room) {
-        return tl::unexpected(room.error());
-    }
-    SDL_GPUDevice* const device = m_state->device;
-    const std::vector<std::uint32_t> indices = TrianglesOf(vertices.size());
-    const auto vertexBytes = std::as_bytes(vertices);
-    const auto indexBytes = std::as_bytes(std::span(indices));
-    // CheckCells keeps both sizes within 32 bits.
-    auto vertexBuffer = CreateGpuBuffer(device, SDL_GPU_BUFFERUSAGE_VERTEX,
-                                        static_cast<std::uint32_t>(vertexBytes.size()), "vertex buffer");
-    if (!vertexBuffer) {
-        return tl::unexpected(vertexBuffer.error());
-    }
-    auto indexBuffer = CreateGpuBuffer(device, SDL_GPU_BUFFERUSAGE_INDEX,
-                                       static_cast<std::uint32_t>(indexBytes.size()), "index buffer");
-    if (!indexBuffer) {
-        return tl::unexpected(indexBuffer.error());
-    }
-    const std::array contents{BufferContent{.buffer = vertexBuffer->get(), .bytes = vertexBytes},
-                              BufferContent{.buffer = indexBuffer->get(), .bytes = indexBytes}};
-    if (auto sent = SubmitBufferUpload(device, contents); !sent) {
+    const std::array parts{vertices};
+    auto sent = UploadMeshes(parts);
+    if (!sent) {
         return tl::unexpected(sent.error());
     }
-    GroundMesh mesh{.vertices = std::move(*vertexBuffer),
-                    .indices = std::move(*indexBuffer),
-                    .indexCount = static_cast<std::uint32_t>(indices.size()),
-                    .textureCount = 0,
-                    .light = {}};
-    MeasureReach(mesh, vertices);
-    return m_state->meshes.Add(std::move(mesh));
+    return sent->front();
+}
+
+core::Result<std::vector<GroundMeshHandle>>
+GroundStore::UploadMeshes(std::span<const std::span<const GroundVertex>> parts) {
+    for (const std::span<const GroundVertex> vertices : parts) {
+        if (auto valid = CheckCells(vertices); !valid) {
+            return tl::unexpected(valid.error());
+        }
+    }
+    if (auto room = CheckRoom(m_state->meshes, "meshes", parts.size()); !room) {
+        return tl::unexpected(room.error());
+    }
+    if (parts.empty()) {
+        return std::vector<GroundMeshHandle>{};
+    }
+    // The triangles stay here until the GPU has a copy of them.
+    std::vector<std::vector<std::uint32_t>> indices;
+    std::vector<GroundMesh> meshes;
+    std::vector<BufferContent> contents;
+    indices.reserve(parts.size());
+    meshes.reserve(parts.size());
+    contents.reserve(parts.size() * 2);
+    for (const std::span<const GroundVertex> vertices : parts) {
+        indices.push_back(TrianglesOf(vertices.size()));
+        auto mesh = MakeMesh(m_state->device, vertices, indices.back());
+        if (!mesh) {
+            return tl::unexpected(mesh.error());
+        }
+        contents.push_back({.buffer = mesh->vertices.get(), .bytes = std::as_bytes(vertices)});
+        contents.push_back(
+            {.buffer = mesh->indices.get(), .bytes = std::as_bytes(std::span(indices.back()))});
+        meshes.push_back(*std::move(mesh));
+    }
+    if (auto sent = SubmitBufferUpload(m_state->device, contents); !sent) {
+        return tl::unexpected(sent.error());
+    }
+    std::vector<GroundMeshHandle> handles;
+    handles.reserve(meshes.size());
+    for (GroundMesh& mesh : meshes) {
+        const auto added = m_state->meshes.Add(std::move(mesh));
+        // CheckRoom counted the places.
+        NEXUM_ASSERT(added.has_value());
+        handles.push_back(*added);
+    }
+    return handles;
 }
 
 core::Result<GroundTexturesHandle> GroundStore::UploadTextures(const TextureStack& stack) {

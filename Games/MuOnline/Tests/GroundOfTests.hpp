@@ -52,6 +52,9 @@ public:
         m_attributes.at(kMapSize.PlaceOf(cell)) = value;
     }
 
+    // One for each corner, row by row from y = 0.
+    [[nodiscard]] const std::vector<float>& Heights() const { return m_heights; }
+
     [[nodiscard]] nexum::gridrpg::HeightGrid Read() const {
         const auto attributes =
             nexum::gridrpg::AttributeGrid::FromValues(kMapSize.columns, kMapSize.rows, m_attributes);

@@ -17,7 +17,7 @@ A área não lê nenhum arquivo e não converte nada.
 
 | Alvo do build | Camada | Papel |
 |---|---|---|
-| `MuOnline` | Games | biblioteca do módulo MU; esta área fica em `Mu/Assets`; usa o `Nexum::Render`, pelo material e pela luz neutros, o `Nexum::Animation`, pelas regras dos clipes, o `Nexum::Time`, pela duração do tick no pulso do cabelo, e, por dentro, o `Nexum::Assets`, que confere os caminhos do cache |
+| `MuOnline` | Games | biblioteca do módulo MU; esta área fica em `Mu/Assets`; usa o `Nexum::Render`, pelo material e pela luz neutros, o `Nexum::Animation`, pelas regras dos clipes, o `Nexum::Time`, pela duração do tick no pulso do cabelo, e o `Nexum::Assets`, que confere os caminhos do cache |
 
 Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Assets/`: `MaterialTags.hpp`, `CacheNames.hpp`, `MeshDrawing.hpp` e `ModelAnimation.hpp`. O código fica em `Games/MuOnline/Private/Assets/`.
 

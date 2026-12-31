@@ -45,7 +45,7 @@ O `ModelLoader` (`ModelLoader.hpp`) carrega um modelo do VFS em duas fases ([III
 
 ## Como usar
 
-O visualizador ([MU: Viewer](mu-viewer.md)) abre o `--cache` com o `FolderSource`, monta-o no VFS e confere que o modelo existe antes de abrir a janela (`Games/MuOnline/App/Private/ViewerApp.cpp`). Depois, ele carrega o modelo com o `ModelLoader`, com os nomes das texturas dados pela regra de [MU: Assets](mu-assets.md), e chama o `Step` a cada quadro. A ferramenta do mapa ([MU: MapTool](mu-maptool.md)) abre o `--cache` do mesmo jeito e lê os mapas com tarefas próprias nos workers.
+O visualizador ([MU: Viewer](mu-viewer.md)) abre o `--cache` com o `FolderSource`, monta-o no VFS e confere que o modelo existe antes de abrir a janela (`Games/MuOnline/App/Private/ViewerApp.cpp`). Depois, ele carrega o modelo com o `ModelLoader`, com os nomes das texturas dados pela regra de [MU: Assets](mu-assets.md), e chama o `Step` a cada quadro. A ferramenta do mapa ([MU: MapTool](mu-maptool.md)) abre o `--cache` do mesmo jeito e lê os mapas com tarefas próprias nos workers. A carga do chão de um mapa ([MU: Ground](mu-ground.md#a-carga-de-um-mapa)) segue as mesmas duas fases e o mesmo tempo por quadro, mas fica no módulo MU: ela junta as grades do cache, as contas do kit e as regras do jogo, que este módulo não conhece.
 
 ## Fontes da central
 

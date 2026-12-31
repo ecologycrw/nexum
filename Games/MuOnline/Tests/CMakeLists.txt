@@ -25,6 +25,8 @@ nexum_add_tests(muonline_tests
         GroundDrawingTest.cpp
         GroundHeightsTest.cpp
         GroundLightTest.cpp
+        GroundLoadingTest.cpp
+        GroundTexturesTest.cpp
         GroundWaterTest.cpp
         HeroWalkTest.cpp
         MapAttributesTest.cpp

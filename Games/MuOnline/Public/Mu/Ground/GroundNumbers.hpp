@@ -36,6 +36,10 @@ inline constexpr nexum::gridrpg::HeightRules kHeightRules{.cellSide = 100.0F,
                                                           .farCorners = nexum::gridrpg::FarCorners::GoAround};
 static_assert(kHeightRules.AreComplete());
 
+// The most columns and the most rows of a map: every map of the game has 256 x 256 cells (the spec, "Para que
+// serve").
+inline constexpr std::uint16_t kLargestMapSide = 256;
+
 // The textures of the ground (the spec, section 2): the numbers of the game go from 0 to 29. In the upper
 // layer of a map, 255 is no texture.
 inline constexpr std::uint8_t kGroundTextureCount = 30;

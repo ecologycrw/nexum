@@ -20,6 +20,8 @@ nexum_add_library(MuOnline
         Private/Ground/CameraTarget.cpp
         Private/Ground/GroundCells.cpp
         Private/Ground/GroundLight.cpp
+        Private/Ground/GroundLoading.cpp
+        Private/Ground/GroundTextures.cpp
         Private/Ground/GroundVertices.cpp
         Private/Ground/GroundWater.cpp
         Private/ModuleIdentity.cpp
@@ -52,8 +54,9 @@ nexum_add_library(MuOnline
         Private/World/WalkCommand.cpp
         Private/World/WorldEvent.cpp
         Private/World/WorldView.cpp
-    PUBLIC_DEPS Nexum::Animation Nexum::Core Nexum::Debug Nexum::Net Nexum::Render Nexum::Time Nexum::GridRpg
-    PRIVATE_DEPS Nexum::Assets Nexum::Platform)
+    PUBLIC_DEPS Nexum::Animation Nexum::Assets Nexum::Core Nexum::Debug Nexum::Jobs Nexum::Net Nexum::Render
+        Nexum::Time Nexum::GridRpg
+    PRIVATE_DEPS Nexum::Platform)
 
 # The model viewer of the authoring mode and its capture, with the proof scene (specs/0004-visualizador/plan.md, "O
 # visualizador"), only in the development build: the player build never carries it (INV-19). Its panels, such as the
@@ -114,8 +117,7 @@ if(NEXUM_AUTHORING)
         Private/Viewer/ViewerCamera.cpp
         Private/Viewer/ViewerCapture.cpp
         Private/Viewer/ViewerTools.cpp)
-    target_link_libraries(MuOnline PUBLIC Nexum::AssetLoading Nexum::Assets Nexum::Authoring Nexum::Jobs
-        Nexum::Platform)
+    target_link_libraries(MuOnline PUBLIC Nexum::AssetLoading Nexum::Authoring Nexum::Platform)
     target_compile_definitions(MuOnline PRIVATE NEXUM_AUTHORING_MARK="${muonline_authoring_mark}")
 endif()
 

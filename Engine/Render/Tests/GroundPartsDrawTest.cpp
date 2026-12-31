@@ -9,6 +9,7 @@
 #include <cstdint>
 #include <iterator>
 #include <set>
+#include <span>
 #include <vector>
 
 #include "GpuFixture.hpp"
@@ -103,7 +104,8 @@ struct Parts {
     std::size_t uploaded = 0;
 };
 
-Parts UploadParts(GroundSetup& setup, const TestGround& ground) {
+// Each part goes in a trip of its own, or all of them go in one.
+Parts UploadParts(GroundSetup& setup, const TestGround& ground, bool inOneTrip = false) {
     std::vector<std::vector<GroundVertex>> vertices(kPartCount);
     for (std::uint32_t row = 0; row < kRows; ++row) {
         for (std::uint32_t column = 0; column < kColumns; ++column) {
@@ -114,9 +116,15 @@ Parts UploadParts(GroundSetup& setup, const TestGround& ground) {
         }
     }
     Parts parts;
-    for (const std::vector<GroundVertex>& part : vertices) {
-        parts.meshes.push_back(part.empty() ? GroundMeshHandle{} : Taken(setup.grounds.UploadMesh(part)));
-        parts.uploaded += part.empty() ? 0U : 1U;
+    if (inOneTrip) {
+        const std::vector<std::span<const GroundVertex>> all(vertices.begin(), vertices.end());
+        parts.meshes = Taken(setup.grounds.UploadMeshes(all));
+        parts.uploaded = parts.meshes.size();
+    } else {
+        for (const std::vector<GroundVertex>& part : vertices) {
+            parts.meshes.push_back(part.empty() ? GroundMeshHandle{} : Taken(setup.grounds.UploadMesh(part)));
+            parts.uploaded += part.empty() ? 0U : 1U;
+        }
     }
     parts.ground = {.textures =
                         Taken(setup.grounds.UploadTextures(Taken(TextureStack::Create(ground.textures)))),
@@ -181,6 +189,25 @@ TEST_CASE("[0010-CA-18] a ground in many parts is drawn the same with only the p
     std::set<std::size_t> fewer = seen;
     REQUIRE(fewer.erase(PartOf(8, 3)) == 1);
     CHECK_FALSE(DrawParts(setup, parts, scene.viewProjection, fewer) == whole);
+}
+
+TEST_CASE("[0010-CA-16] the parts of a ground that went to the GPU together are the ones that went alone") {
+    const GroundScene scene = NearScene();
+    GpuFixture gpu = StartGpu();
+    GroundSetup alone = MakeGroundSetup(gpu.device);
+    GroundSetup together = MakeGroundSetup(gpu.device);
+    const Parts parts = UploadParts(alone, scene.ground);
+    const Parts same = UploadParts(together, scene.ground, true);
+    REQUIRE(same.uploaded == kPartCount);
+    // One by one, so a handle in the place of another one shows.
+    const std::set<std::size_t> seen = SeenParts(scene);
+    REQUIRE(seen.size() >= 6);
+    for (const std::size_t place : seen) {
+        CAPTURE(place);
+        const Image picture = DrawParts(alone, parts, scene.viewProjection, {place});
+        CheckSameImage(DrawParts(together, same, scene.viewProjection, {place}), picture);
+        CHECK_FALSE(picture == DrawParts(alone, parts, scene.viewProjection, {}));
+    }
 }
 
 TEST_CASE("[0010-CA-18] where the ground has no cell and beyond its sides, the picture is the clear color") {

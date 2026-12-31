@@ -69,9 +69,11 @@ LevelPointAt(const nexum::gridrpg::AerialCamera& camera, nexum::core::Vec2 place
 // textures and the light.
 class MapOnGpu {
 public:
-    // The textures of the map by their numbers, and the light of each corner, row by row from y = 0.
+    // The textures of the map by their numbers, and the light of each corner, row by row from y = 0. The
+    // originals are the sizes of the textures before they were enlarged; without them, none of them was.
     MapOnGpu(const MapOfTests& map, const LayersOfTests& layers, const std::vector<std::uint8_t>& attributes,
-             const std::vector<nexum::core::Image>& textures, const std::vector<nexum::core::Rgba8>& light)
+             const std::vector<nexum::core::Image>& textures, const std::vector<nexum::core::Rgba8>& light,
+             std::vector<nexum::render::TextureSize> originals = {})
         : m_gpu(gpu_of_tests::OpenGpu()), m_heights(map.Read()),
           m_meshes(Taken(nexum::render::MeshStore::Create(m_gpu->device, 1))),
           m_textures(Taken(nexum::render::TextureStore::Create(m_gpu->device, 1))),
@@ -79,10 +81,14 @@ public:
                                                              {.meshes = 256, .textures = 1, .lights = 1}))),
           m_target(Taken(nexum::render::OffscreenTarget::Create(
               m_gpu->device, {.width = kPicture.width, .height = kPicture.height}))) {
+        if (originals.empty()) {
+            for (const nexum::core::Image& texture : textures) {
+                originals.push_back({.width = texture.Width(), .height = texture.Height()});
+            }
+        }
         std::vector<nexum::core::Vec2> steps;
-        for (const nexum::core::Image& texture : textures) {
-            steps.push_back(
-                mu::ground::TextureStepOf({.width = texture.Width(), .height = texture.Height()}));
+        for (const nexum::render::TextureSize original : originals) {
+            steps.push_back(mu::ground::TextureStepOf(original));
         }
         const auto grid =
             Taken(nexum::gridrpg::AttributeGrid::FromValues(kMapSize.columns, kMapSize.rows, attributes));
