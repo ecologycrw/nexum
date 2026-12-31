@@ -33,6 +33,7 @@ A mesma grade responde a várias regras. Um jogo pode ter, por exemplo, a do cli
 - **`HeightRules`:** os números do jogo: o lado da célula, a altura de um ponto antes da primeira coluna ou linha, a de um ponto depois da última, os bits que tornam uma célula especial, a altura especial, e o que fica no lugar dos cantos que faltam na última coluna e na última linha (`FarCorners`: o último canto de novo, ou o primeiro do outro lado, como se o mapa desse a volta).
 - **A altura de quem está num ponto** (`HeightAt`): a mistura dos 4 cantos da célula, primeiro em Y e depois em X. Numa célula especial, a altura especial vale na célula inteira. As células em volta dela usam a altura própria de cada canto. O `IsSpecialAt` diz se um ponto está numa delas: a altura sozinha não diz, porque pode ser igual à de fora do mapa.
 - **O chão desenhado** (`GroundOf` e `CornerHeight`): dois triângulos planos por célula, que se encontram na diagonal de (x, y) a (x + 1, y + 1). Aqui, a altura especial vale só no canto da célula especial. A última coluna e a última linha não têm os 4 cantos, então não têm chão.
+- **A altura própria de um canto** (`OwnCornerHeight`): a que veio com a grade, também numa célula especial, e a dos cantos que faltam na última coluna e na última linha, pela regra do `FarCorners`. A luz das encostas usa essa ([Kit: Light](kit-light.md)).
 - **As duas alturas são diferentes de propósito:** dentro de uma célula torta, a mistura não coincide com os triângulos, e ao lado de uma célula especial, menos ainda. É assim no original: o personagem usa a primeira, e o mouse, a segunda.
 
 ### O chão que um raio atinge
@@ -92,7 +93,7 @@ Em `Kit/GridRpg/Tests/GridCellTest.cpp` (`nexum_gridrpg_tests`), o passo entre d
 
 O chão, no `nexum_gridrpg_tests`, com números só dos testes (`GroundMaps.hpp`):
 
-- **`HeightGridTest.cpp`:** a altura de um ponto, com um caso em que a ordem da mistura muda o resultado; os pontos de fora, na ordem em que valem; a altura especial na célula inteira e só no canto do desenho; os cantos que faltam na última coluna e na última linha; a diagonal; e cada recusa, com o motivo.
+- **`HeightGridTest.cpp`:** a altura de um ponto, com um caso em que a ordem da mistura muda o resultado; os pontos de fora, na ordem em que valem; a altura especial na célula inteira e só no canto do desenho; os cantos que faltam na última coluna e na última linha; a altura própria de um canto; a diagonal; e cada recusa, com o motivo.
 - **`GroundRayTest.cpp`:** a comparação com outra busca, escrita no próprio teste a partir da descrição, que testa todos os triângulos: 30.000 raios sorteados em 120 mapas. Mais 8.000 raios sorteados que passam por uma aresta ou por um canto. A semente de cada mapa aparece quando algo falha, e o sorteio é igual nos três sistemas. E, um por um, os casos difíceis: vertical, ao longo do chão, uma aresta, um degrau que esconde a célula de trás, o começo dentro do mapa ou debaixo do chão, a vinda de fora, o raio que não chega, o mais longo que uma grade permite e os números que não são finitos.
 - **`GroundRayAllocationTest.cpp`** (`nexum_gridrpg_allocation_tests`): a altura e o raio, sem pedir memória.
 

@@ -1,9 +1,11 @@
 #include <doctest/doctest.h>
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "Nexum/Core/Math.hpp"
+#include "Nexum/Core/Rgba8.hpp"
 #include "Nexum/GridRpg/Camera/AerialCamera.hpp"
 #include "Nexum/GridRpg/Camera/CameraZoom.hpp"
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
@@ -11,11 +13,13 @@
 #include "Nexum/GridRpg/Grid/GroundRay.hpp"
 #include "Nexum/GridRpg/Grid/HeightGrid.hpp"
 #include "Nexum/GridRpg/Grid/OccupancyGrid.hpp"
+#include "Nexum/GridRpg/Light/LightGrid.hpp"
 #include "Nexum/GridRpg/Movement/PathFinder.hpp"
 #include "Nexum/Time/Seconds.hpp"
 #include "OtherGame/OtherGame.hpp"
 
 using nexum::core::DVec3;
+using nexum::core::Rgba8;
 using nexum::gridrpg::AttributeGrid;
 using nexum::gridrpg::GridCell;
 using nexum::time::Seconds;
@@ -167,4 +171,44 @@ TEST_CASE("[0010-CA-13] another game of the genre has the camera of the kit with
     CHECK(zoom.DistanceAt(1.0F) == 20.0);
     zoom.Advance();
     CHECK(zoom.DistanceAt(1.0F) == 22.0);
+}
+
+TEST_CASE("[0010-CA-14] another game of the genre has the light of the kit with a sun of its own") {
+    // An island of 4 x 3 corners, of sand but for the grass of its last row. The heights of its land, in
+    // meters:
+    //   y = 2:  1  1  1  3
+    //   y = 1:  1  2  4  3
+    //   y = 0:  0  2  4  1
+    const auto attributes = AttributeGrid::FromValues(4, 3, std::vector<std::uint8_t>(12));
+    REQUIRE(attributes.has_value());
+    const auto land = nexum::gridrpg::HeightGrid::FromHeights(
+        *attributes, {0, 2, 4, 1, 1, 2, 4, 3, 1, 1, 1, 3}, other_game::kLandHeights);
+    REQUIRE(land.has_value());
+    constexpr Rgba8 kSand{.r = 240, .g = 200, .b = 150, .a = 255};
+    constexpr Rgba8 kGrass{.r = 90, .g = 200, .b = 60, .a = 255};
+    const std::vector<Rgba8> colors{kSand, kSand, kSand,  kSand,  kSand,  kSand,
+                                    kSand, kSand, kGrass, kGrass, kGrass, kGrass};
+    auto light = nexum::gridrpg::LightGrid::FromColors(*land, colors, other_game::kWesternSun);
+    REQUIRE(light.has_value());
+    const auto colorAt = [&](GridCell corner) {
+        return nexum::gridrpg::CornerColor(light->BaseAt(corner).value_or(nexum::core::Vec3{}));
+    };
+
+    // The expected colors were worked out apart from the kit, from what its header says of the light: a slope
+    // that rises to the east, one that falls to the east and rises to the north, the beach at the end of the
+    // first row, and the level land in the north. With any number of another game in the place of the one of
+    // this game, at least one of them would be another: the sun, what comes from the sky, the side of a cell,
+    // the land that goes on level after the last corners, no rule at all, and the first row of the lights at
+    // the other end of the map.
+    CHECK(colorAt({.x = 1, .y = 0}) == Rgba8{.r = 210, .g = 175, .b = 131, .a = 255});
+    CHECK(colorAt({.x = 2, .y = 0}) == Rgba8{.r = 72, .g = 60, .b = 45, .a = 255});
+    CHECK(colorAt({.x = 3, .y = 0}) == Rgba8{.r = 108, .g = 90, .b = 68, .a = 255});
+    CHECK(colorAt({.x = 0, .y = 2}) == Rgba8{.r = 72, .g = 160, .b = 48, .a = 255});
+
+    // At night there is no sun, and the land has just the light that the game gives it. A sun that stayed in
+    // the kit would darken one of these slopes: the first one rises to the east, and the second one falls.
+    light->UseSlopes(*land, std::nullopt);
+    CHECK(colorAt({.x = 1, .y = 0}) == kSand);
+    CHECK(colorAt({.x = 2, .y = 0}) == kSand);
+    CHECK(colorAt({.x = 0, .y = 2}) == kGrass);
 }

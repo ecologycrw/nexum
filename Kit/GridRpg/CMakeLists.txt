@@ -10,6 +10,7 @@ nexum_add_library(nexum_gridrpg
         Private/Grid/HeightGrid.cpp
         Private/Grid/OccupancyGrid.cpp
         Private/KitIdentity.cpp
+        Private/Light/LightGrid.cpp
         Private/Movement/GridWalk.cpp
         Private/Movement/PathFinder.cpp
         Private/Movement/PredictedWalk.cpp

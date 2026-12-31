@@ -8,6 +8,7 @@
 #include "Nexum/GridRpg/Camera/CameraZoom.hpp"
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 #include "Nexum/GridRpg/Grid/HeightGrid.hpp"
+#include "Nexum/GridRpg/Light/LightGrid.hpp"
 #include "Nexum/GridRpg/Movement/PathFinder.hpp"
 #include "Nexum/Time/Seconds.hpp"
 #include "Nexum/Time/TickClock.hpp"
@@ -40,6 +41,11 @@ inline constexpr nexum::gridrpg::HeightRules kLandHeights{.cellSide = 2.0F,
                                                           .farCorners =
                                                               nexum::gridrpg::FarCorners::RepeatLast};
 static_assert(kLandHeights.AreComplete());
+
+// The light on the slopes of that game: the sun is over the sea in the west, a little to the north, and a
+// tenth of the light comes from the sky, whichever way the land faces.
+inline constexpr nexum::gridrpg::SlopeRule kWesternSun{.toSun = {-0.4, 0.2, 0.7}, .added = 0.1};
+static_assert(kWesternSun.IsComplete());
 
 // The camera of that game, in meters: it looks 35 degrees away from straight down, more from the west of the
 // hero than from the south, and it is one and a half times its distance above them, plus 2 m. It sees 70

@@ -110,6 +110,11 @@ public:
     // the cell is special. Nothing for a corner that the grid does not have.
     [[nodiscard]] std::optional<float> CornerHeight(GridCell corner) const noexcept;
 
+    // The height that came with the grid for a corner, also when its cell is special. The far corners of the
+    // last column and of the last row have the one that the rules give them (FarCorners). Nothing for a
+    // corner beyond those.
+    [[nodiscard]] std::optional<float> OwnCornerHeight(GridCell corner) const noexcept;
+
     // The ground of a cell as it is drawn, with the heights of CornerHeight. Nothing for a cell outside the
     // grid or in its last column or its last row, which do not have their four corners.
     [[nodiscard]] std::optional<CellGround> GroundOf(GridCell cell) const noexcept;
@@ -121,8 +126,8 @@ private:
     // The cell of a point, or nothing when it is outside the map.
     [[nodiscard]] std::optional<GridCell> CellOf(core::Vec2 point) const noexcept;
 
-    // The height that came with the grid for a corner, which may be one step after the last ones.
-    [[nodiscard]] double OwnHeight(GridCell corner) const noexcept;
+    // OwnCornerHeight for a corner that has one.
+    [[nodiscard]] float OwnHeight(GridCell corner) const noexcept;
 
     GridSize m_size;
     std::vector<float> m_heights;

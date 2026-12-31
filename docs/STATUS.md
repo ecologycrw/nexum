@@ -20,7 +20,7 @@ O M0, o M1 e o M2 estão fechados, com as fatias 0 a 9 e a consolidação de 202
 ## Próxima ação
 
 1. As tarefas da fatia 10, uma por vez, na ordem da [lista](../specs/0010-chao-em-3d/tasks.md), onde fica o andamento. A sessão que coordena (`/orquestrar`) abre uma sessão nova para cada uma, e o PR fica em rascunho até a retrospectiva.
-2. Em paralelo e sem pressa, o dono leva três perguntas à central: a posição de outro jogador, para antes do M4, pronta em ["Para levar à central"](../specs/0009-andar/tasks.md#para-levar-à-central), e duas dúvidas sobre os exemplos da câmera, prontas no [plano da fatia 10](../specs/0010-chao-em-3d/plan.md#para-levar-à-central-sem-segurar-a-fatia).
+2. Em paralelo e sem pressa, o dono leva quatro perguntas à central: a posição de outro jogador, para antes do M4, pronta em ["Para levar à central"](../specs/0009-andar/tasks.md#para-levar-à-central), e três dúvidas, duas sobre os exemplos da câmera e uma sobre a luz das encostas, prontas no [plano da fatia 10](../specs/0010-chao-em-3d/plan.md#para-levar-à-central-sem-segurar-a-fatia).
 3. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
 
 ## Bloqueios

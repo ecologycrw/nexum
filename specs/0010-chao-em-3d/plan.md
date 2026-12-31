@@ -54,7 +54,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `.claude/hooks/`, `tests/hooks/`, `CLAUDE.md` e `.claude/skills/fechar/` (travas) | o `stop-check.ps1` (P-0075), o `guard-central.ps1` (P-0074), o `guard-bash.ps1` (P-0080), o `command-text.ps1`, novo, que os dois usam (T03), a linha do hook no `CLAUDE.md` e a frase do ensaio (P-0083) |
 | `nexum_assets`, `nexum_assets_tests`, `nexum_assets_allocation_tests` | a grade do chão, o valor novo do índice, o começo comum dos cabeçalhos (P-0066), o cabeçalho das três grades num lugar só (T13) e a saída da carga e da fonte de uma pasta (P-0038, T12) |
 | `nexum_asset_loading` (novo), `nexum_asset_loading_tests` (novo, no lugar do `nexum_assets_loading_tests`) | o `ModelLoader` e a fonte de uma pasta (`FolderSource`, T12), sem mudar o que eles fazem |
-| `nexum_gridrpg`, `nexum_gridrpg_tests`, `nexum_gridrpg_allocation_tests` | a altura e o raio (`Grid`), a câmera (`Camera`), a grade de luz (`Light`) e as partes do chão (`Terrain`); e, na `Grid`, a conta do passo entre duas células (T11) e a pergunta se um ponto está numa célula de altura especial, que a câmera do MU faz (T17) |
+| `nexum_gridrpg`, `nexum_gridrpg_tests`, `nexum_gridrpg_allocation_tests` | a altura e o raio (`Grid`), a câmera (`Camera`), a grade de luz (`Light`) e as partes do chão (`Terrain`); e, na `Grid`, a conta do passo entre duas células (T11), a pergunta se um ponto está numa célula de altura especial, que a câmera do MU faz (T17), e a altura própria de um canto, que a luz das encostas usa (T18) |
 | `other_game`, `other_game_tests` (trava) | as áreas novas, com os números dele |
 | `nexum_render`, `nexum_render_tests`, `nexum_render_allocation_tests`, `nexum_render_shaders` | o desenho do chão, os shaders dele e as contagens do quadro; quanto o quadro esperou pela tela; e a cópia de uma vez da imagem lida da placa (T08) |
 | `MuOnline`, `muonline_tests`, `muonline_frame_allocation_tests`, `muonline_real_cache_tests` | a ligação com o `nexum_asset_loading` (T12); a área nova `Mu/Ground`; a aba em 3D no `Mu/MapTool`; o tempo do processador no `Mu/Foundation`; as cópias da P-0066 e da P-0080; nos testes que desenham sem janela, um dispositivo de vídeo por arquivo (T08); e, no `Mu/Assets`, o nome da grade do chão no cache, com as listas dos modelos e dos mapas mostrando que a deixam de fora (T15) |
@@ -126,7 +126,11 @@ Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jog
   - **o raio de um pixel** vai do olho ao ponto que aparece naquele lugar da imagem, a uma profundidade medida para a frente. Assim a `Camera` não usa a `Grid`: quem as junta é o jogo;
   - **tudo em `double`,** e quem entrega as matrizes à placa as arredonda uma vez. Os ângulos chegam em graus, como nas fontes;
   - **o zoom** tem o cabeçalho dele, `Camera/CameraZoom.hpp`.
-- **`Light/LightGrid.hpp`:** uma cor por canto. A luz de base é a imagem dada pelo jogo vezes o fator da encosta, que é uma regra opcional (a direção do sol e a soma). Trocar a regra refaz só a grade. As luzes dinâmicas entram depois, por cima dela, com os valores acima de 1 guardados.
+- **`Light/LightGrid.hpp`:** uma cor por canto. A luz de base é a imagem dada pelo jogo vezes o fator da encosta, que é uma regra opcional (a direção do sol e a soma). Trocar a regra refaz só a grade. As luzes dinâmicas entram depois, por cima dela, com os valores acima de 1 guardados. Como ficou (T18):
+  - **a unidade é o nível da imagem de 8 bits,** de 0 a 255, e não de 0 a 1: a luz de uma imagem sem encosta é um número inteiro e fica exata. A conta é em `double` e guardada em `float`, então a última casa, que cada sistema arredonda de um jeito, não muda a cor no truncamento;
+  - **a encosta** é o triângulo dos outros três cantos da célula, como na §6.3. A altura é a que veio do arquivo, também ao lado de uma célula de altura especial, e os cantos que faltam seguem a regra das alturas do jogo: por isso a ligação da `Light` com a `Grid`;
+  - **a luz chega por canto,** linha por linha a partir de y = 0, e quem vira a imagem é o jogo;
+  - **a soma, o corte e o truncamento:** o quadro soma as luzes dele numa cópia da base, e uma função dá os 4 bytes no fim. Nada corta antes disso.
 - **`Terrain/GroundParts.hpp`:** o chão em partes de 16 × 16 células, cada uma com a malha e a caixa em volta dela, e as que uma câmera vê. O jogo diz, para cada célula, o desenho de baixo, o de cima, se cada um anda e se a célula existe. A última coluna e a última linha não são desenhadas.
 
 ## O chão no Engine/Render
@@ -145,13 +149,14 @@ Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jog
 | Peça | O que faz |
 |---|---|
 | `GroundNumbers` | os números da câmera, das encostas, da água, do fundo e do alcance do raio, conferidos na compilação onde der |
+| `GroundLight` | as duas opções da luz das encostas, com os nomes, o padrão e a regra de cada mapa; e a luz de cada canto, tirada da imagem, com a recusa de outro tamanho (T18) |
 | `CameraTarget` | o ponto que a câmera segue: os pés do personagem e, numa célula de altura especial, Z = 1.201 (T17) |
 | `GroundTextures` | o nome da textura de cada índice e as pastas com um chão especial, com o motivo de cada uma |
 | `GroundCells` | a regra das duas camadas: qual é a de baixo, qual é a de cima e quais andam |
 | `GroundLoading` | a carga de um mapa: num worker, as grades, a luz, as texturas e as partes; na thread principal, o envio dentro dos 2 ms do quadro |
 
 - **As texturas com o mesmo nome em `.jpg` e `.tga`:** o chão usa a `.jpg`. A `.tga` de mesmo nome é a da grama.
-- **Os mapas com um chão especial,** pela pasta: `World8` e `World68` (água animada), `World11` (o mapa não desenha o chão), `World25` (a superfície de água de Kalima), `World40`, `World47`, `World52` e `World70` a `World75` (texturas com transparência), `World64` e `World67` (lava que anda) e `World81` e `World82` (transparência). O painel diz qual é o caso. O número do mapa do Battle Castle, que usa outro sol na opção de 2021, é conferido na central na tarefa 18; até lá, a pasta dele entra nesta lista.
+- **Os mapas com um chão especial,** pela pasta: `World8` e `World68` (água animada), `World11` (o mapa não desenha o chão), `World25` (a superfície de água de Kalima), `World40`, `World47`, `World52` e `World70` a `World75` (texturas com transparência), `World64` e `World67` (lava que anda) e `World81` e `World82` (transparência). O painel diz qual é o caso. O Battle Castle usa outro sol na opção de 2021 e é o mapa 30, da pasta `World31`, conferido na central na tarefa 18. Ele tem a regra dele e não entra nesta lista.
 - **O que o mapa guarda:** um mapa aberto é uma peça só. Abrir outro solta as malhas, as texturas e a luz do anterior de uma vez.
 - **Um pedido novo durante uma carga:** o mapa pedido por último é o que vale, como na abertura do mapa em 2D.
 
@@ -214,6 +219,7 @@ Base: o cliente `c405ae907` e o servidor `b53c704c6`. A versão da central é a 
 | Quais arquivos de atributos o jogo abre, para o aviso do `muimport` (T10) | `docs/specs/formatos/atributos-de-terreno-att.md`, "Visão geral", "Quem abre cada variante"; `knowledge/formatos/2026-11-22-arquivo-encterrain-att.md`, "Quais arquivos o cliente abre" | `c405ae907` |
 | As texturas, a mistura, a repetição e a diagonal | a spec do chão, §2 a §5; `docs/specs/formatos/texturas-ozj-ozt.md`, "Sentido do U e do V" | `c405ae907` |
 | A luz do chão e as duas opções das encostas | a spec do chão, §6 e §11.3; `docs/specs/render/luz-e-materiais-dos-modelos.md`, §3 | `c405ae907` |
+| O número do mapa do Battle Castle (T18). A central não o diz numa frase só; são três lugares que combinam | a spec do chão, §6.1 e §6.2 (o mapa pelo nome e como "o cerco"); `docs/specs/formatos/atributos-de-terreno-att.md`, "Visão geral" e §5.1 (a grade do cerco e as muralhas do castelo dele, na pasta 31); a spec das alturas, "A pasta de cada mapa" (a pasta 31 é a do mapa 30); e, no OpenMU, o `CastleSiegeInitializer.cs`, que põe o cerco no mapa 30 | `c405ae907` e `b53c704c6` |
 | A água | a spec do chão, §7 | `c405ae907` |
 | As células sem chão, o lado de fora, o fundo e a borda | a spec do chão, §9 | `c405ae907` |
 | A câmera e o zoom | a spec do chão, §10; a spec de referência, I.4 e IV.8 | `c405ae907` |
@@ -224,10 +230,11 @@ Base: o cliente `c405ae907` e o servidor `b53c704c6`. A versão da central é a 
 
 ## Suficiência das descrições
 
-Os exemplos foram refeitos só com a descrição, num roteiro próprio fora do repositório, em 2026-12-27, e bateram com os da central. **Duas diferenças,** que não mudam nenhuma regra e vão para a central [sem pressa](#para-levar-à-central-sem-segurar-a-fatia):
+Os exemplos foram refeitos só com a descrição, num roteiro próprio fora do repositório, em 2026-12-27, e bateram com os da central. **Três diferenças,** que não mudam nenhuma regra e vão para a central [sem pressa](#para-levar-à-central-sem-segurar-a-fatia):
 
 - **o quarto exemplo de clique** da §10 só bate com o herói na altura 219, a do canto da célula (184, 121). Pela regra das duas specs, a altura no meio dela é 213,375, e o ponto clicado seria (17.752,49; 12.122,07), na mesma célula. O teste dá a altura do herói como entrada, com os dois casos;
-- **a tabela do zoom** da §10 diz de que lado do herói cai o meio da tela com os dois lados trocados em relação à posição da câmera que a própria §10 dá (T17). As distâncias batem: 39, 26, 13, 0, 13, 26, 39 e 52. O teste confere as distâncias, e não o lado.
+- **a tabela do zoom** da §10 diz de que lado do herói cai o meio da tela com os dois lados trocados em relação à posição da câmera que a própria §10 dá (T17). As distâncias batem: 39, 26, 13, 0, 13, 26, 39 e 52. O teste confere as distâncias, e não o lado;
+- **a contagem de Devias** da §6.3 (T18): ela diz 25.169 cantos que escurecem pela regra de 2021 em `World3`. A mesma conta, refeita à parte com as alturas do cache do dono, dá 29.567. Em Lorencia, ela dá exatamente os 15.310 e os 938 da central.
 
 **A posição da câmera** usa o cosseno de 45°, que a central escreve como 0,7071. Com ele, os cinco pontos e os quatro cliques saem iguais aos da central em todas as casas que ela escreve. Com 0,7071 redondo, como na primeira conta deste plano, sobrava até 0,01 (T17).
 
@@ -275,7 +282,7 @@ Os exemplos foram refeitos só com a descrição, num roteiro próprio fora do r
 | Entradas e saídas | a imagem de luz, as alturas e a opção; uma cor por canto | §6 |
 | Ordem dos passos | a imagem vezes o fator; a soma das luzes dinâmicas, que ainda não existem; o corte em 0 a 1; o truncamento em 8 bits; só depois, a mistura dentro do triângulo | §6.2; a spec de luz, §3 |
 | Tempos | a base é calculada na carga e ao trocar a opção; as luzes dinâmicas, a cada quadro, numa fatia seguinte | §6.4 |
-| Limites e casos de erro | a imagem de outro tamanho é recusada; uma opção desconhecida usa o padrão; as células do fim do mapa dão a volta | §6.1, §6.3 e §6.4 |
+| Limites e casos de erro | a imagem de outro tamanho é recusada; uma opção desconhecida usa o padrão; as células do fim do mapa dão a volta; ao lado de uma célula de altura especial, valem as alturas do arquivo, porque a central só fala da especial na consulta e no desenho (T18; Lorencia não tem nenhuma) | §6.1, §6.3 e §6.4; a spec das alturas |
 | Números | o sol (0,5; −0,5; 0,5); a soma de 0,5; a linha 255 − y da imagem | §6.1 e §6.2 |
 | Camada (INV-03) | a grade e a conta em `Kit/GridRpg/Light`; o sol, a soma, as opções e a linha da imagem em `Mu/Ground` | este plano |
 
@@ -285,6 +292,7 @@ Os exemplos foram refeitos só com a descrição, num roteiro próprio fora do r
 | o canto (160, 130): 165; 165; 22,5 e 22,5; imagem (254, 249, 243) | 2021: fator 0,37793 e (95, 94, 91) | calculado; bate com a central |
 | o canto (171, 122): 22,5; 165; 165 e 22,5; imagem (71, 94, 86) | 2021: fator 0,37793 e (26, 35, 32) | calculado; bate com a central |
 | 0, 100, 100 e 0; 100, 100, 0 e 0; 100, 0, 0 e 100 | 2021: fatores 0,5, 0,5 e 1 | calculado; bate com a central |
+| no Battle Castle, com o sol (0,5; −1; 1): 0, 0, 0 e 0; 0, 100, 100 e 0; 100, 100, 0 e 0 | 2021: fatores 1, 0,85355 e 0,5 | calculado pela descrição (T18) |
 | todos os cantos de Lorencia | com fator menor que 1: nenhum na do MuMain e 15.310 na de 2021 | fornecido pela central |
 
 ### Comportamento: a água
@@ -377,11 +385,13 @@ Perguntas abertas para a central: nenhuma
 
 ### Para levar à central, sem segurar a fatia
 
-O dono pode copiar os dois textos abaixo para uma sessão aberta na pasta da central, junto com a pergunta sobre a posição de outro jogador, que está em ["Para levar à central"](../0009-andar/tasks.md#para-levar-à-central) na fatia 9. O agente certo parece ser o `render`.
+O dono pode copiar os três textos abaixo para uma sessão aberta na pasta da central, junto com a pergunta sobre a posição de outro jogador, que está em ["Para levar à central"](../0009-andar/tasks.md#para-levar-à-central) na fatia 9. O agente certo parece ser o `render`.
 
 > Na spec `docs/specs/formatos/chao-do-mapa-map.md`, §10, o quarto exemplo de clique (pixel (300, 200), herói na célula (184, 121)) só bate com o herói em Z = 219, que é a altura do canto (184, 121). Pela consulta de altura da spec do `.OZB`, a mistura dos quatro cantos no meio da célula dá 213,375, e o ponto clicado seria (17.752,49; 12.122,07), na mesma célula. Qual Z a câmera do MuMain usa com o herói parado no meio de uma célula inclinada? Se for a mistura, corrija o exemplo. Se for a do canto, corrija a regra "Z da altura do chão sob ele". Use `/investigar`, registre o achado e atualize a spec.
 
 > Na mesma §10, a tabela do zoom diz que, com D = 1.000, o ponto olhado fica 39 unidades "além" do herói, do lado oposto à câmera, e, com D = 1.700, 52 "aquém", do lado dela. Pela posição da própria §10, (0,7071 D; −0,7071 D; D − 150), com o olhar 41,5° para baixo, o raio do meio da tela anda (D − 150) ÷ tan(41,5°) pelo chão. São 960,75 para D = 1.000, então ele cai 39 antes do herói, do lado da câmera; e 1.752 para D = 1.700, 52 depois dele. As distâncias batem, e só os lados estão trocados. Se a posição estiver certa, troque "além" e "aquém" na tabela. Se a tabela veio de uma medição na tela, a conta da posição é que precisa de revisão.
+
+> Na mesma spec, §6.3, duas dúvidas sobre a luz das encostas pela regra do código de 2021. **A primeira:** a spec diz que, em Devias (`World3`), 25.169 cantos ficam com o fator menor que 1. Refazendo a conta com a descrição e as alturas de `World3`, dão 29.567; em Lorencia, a mesma conta dá exatamente os 15.310 e os 938 da spec. Qual é o número certo de Devias, e, se for o da spec, o que muda na conta? **A segunda:** a normal do canto usa a altura do arquivo ou a altura especial, quando um dos três cantos está numa célula com o bit 0x40? O Nexum usa a do arquivo. Em Lorencia tanto faz, porque ela não tem nenhuma dessas células; no Battle Castle (`World31`), que tem 835, a escolha muda poucos cantos. Use `/investigar`, registre o achado e atualize a spec. Vale também escrever ali o número do mapa do Battle Castle (30, pasta 31), que a spec cita só pelo nome.
 
 ## Riscos
 

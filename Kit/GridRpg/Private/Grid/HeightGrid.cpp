@@ -94,6 +94,16 @@ std::optional<float> HeightGrid::CornerHeight(GridCell corner) const noexcept {
     return m_special[place] ? m_rules.specialHeight : m_heights[place];
 }
 
+std::optional<float> HeightGrid::OwnCornerHeight(GridCell corner) const noexcept {
+    const bool isNamed =
+        corner.x >= 0 && corner.y >= 0 && corner.x <= m_size.columns && corner.y <= m_size.rows;
+    // A grid without cells has no corner to put in the place of a far one.
+    if (!isNamed || m_heights.empty()) {
+        return std::nullopt;
+    }
+    return OwnHeight(corner);
+}
+
 std::optional<CellGround> HeightGrid::GroundOf(GridCell cell) const noexcept {
     // The cell first: the step to the corner across has a name only for a cell of the grid.
     if (!m_size.Contains(cell)) {
@@ -120,7 +130,7 @@ std::optional<GridCell> HeightGrid::CellOf(core::Vec2 point) const noexcept {
     return GridCell{.x = static_cast<std::int32_t>(x), .y = static_cast<std::int32_t>(y)};
 }
 
-double HeightGrid::OwnHeight(GridCell corner) const noexcept {
+float HeightGrid::OwnHeight(GridCell corner) const noexcept {
     const GridCell kept{.x = CornerOnSide(corner.x, m_size.columns, m_rules.farCorners),
                         .y = CornerOnSide(corner.y, m_size.rows, m_rules.farCorners)};
     return m_heights[m_size.PlaceOf(kept)];

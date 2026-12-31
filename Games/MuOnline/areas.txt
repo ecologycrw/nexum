@@ -12,8 +12,8 @@ Session: Protocol
 # Only the epoch of the session. The world never sees a packet.
 World: Characters, Items, Session
 Rules: World
-# The numbers of the ground and of the camera over it, for the kit. Of the world, it only uses the bit of the special
-# height.
+# The numbers of the ground, of its light and of the camera over it, for the kit. Of the world, it only uses the bit of
+# the special height.
 Ground: World
 Translate: Protocol, Session, World
 Recording: Characters, Items, Protocol, Session, World

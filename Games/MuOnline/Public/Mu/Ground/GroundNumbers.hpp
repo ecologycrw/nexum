@@ -1,8 +1,8 @@
 #pragma once
 
 // The numbers of the MU for the ground of a map and for the camera over it, which the kit takes as data
-// (Nexum/GridRpg/Grid and Nexum/GridRpg/Camera): the heights, how the camera sees, its zoom and how far the
-// mouse reaches.
+// (Nexum/GridRpg/Grid, Light and Camera): the heights, the light on the slopes, how the camera sees, its zoom
+// and how far the mouse reaches.
 //
 // Each number says where it comes from, always at the base c405ae907 of the client. "The spec" is the spec of
 // the ground of a map of the knowledge center (docs/specs/formatos/chao-do-mapa-map.md), and "the spec of the
@@ -10,11 +10,13 @@
 
 #include <array>
 #include <chrono>
+#include <cstdint>
 
 #include "Mu/World/MapAttributes.hpp"
 #include "Nexum/GridRpg/Camera/AerialCamera.hpp"
 #include "Nexum/GridRpg/Camera/CameraZoom.hpp"
 #include "Nexum/GridRpg/Grid/HeightGrid.hpp"
+#include "Nexum/GridRpg/Light/LightGrid.hpp"
 #include "Nexum/Time/TickClock.hpp"
 
 namespace mu::ground {
@@ -30,6 +32,21 @@ inline constexpr nexum::gridrpg::HeightRules kHeightRules{.cellSide = 100.0F,
                                                           .specialHeight = 1'200.0F,
                                                           .farCorners = nexum::gridrpg::FarCorners::GoAround};
 static_assert(kHeightRules.AreComplete());
+
+// The light on the slopes in the choice of the code of 2021 (the spec, section 6.2 and section 6.4): the sun
+// and the 0.5 that every corner has. Level ground keeps its whole light.
+inline constexpr nexum::gridrpg::SlopeRule kSlopeRule{.toSun = {0.5, -0.5, 0.5}, .added = 0.5};
+static_assert(kSlopeRule.IsComplete());
+
+// The same in the Battle Castle, which has another sun (the spec, section 6.2).
+inline constexpr nexum::gridrpg::SlopeRule kBattleCastleSlopeRule{.toSun = {0.5, -1.0, 1.0}, .added = 0.5};
+static_assert(kBattleCastleSlopeRule.IsComplete());
+
+// The folder of the Battle Castle, the map of the siege, whose number is 30. The knowledge center says it in
+// parts: its spec of the terrain attributes puts the walls of that castle and the grid of the siege in the
+// folder 31 (section 5.1 and "Visão geral"), and the initial data of OpenMU, base b53c704c6, has the siege in
+// the map 30.
+inline constexpr std::uint32_t kBattleCastleFolder = 31;
 
 // The camera follows the feet of the character. In a cell of the special height, it follows this height
 // instead of theirs (the spec, section 10, "Ajustes"; the reference spec, I.3.1).

@@ -240,6 +240,45 @@ TEST_CASE("[0010-CA-15] a cell without its four corners in the grid has no groun
     CHECK(grid.CornerHeight({.x = 0, .y = 2}) == std::nullopt);
 }
 
+TEST_CASE("[0010-CA-14] a corner has its own height too, also in a special cell and beyond the last ones") {
+    Map map = TwistedMap();
+    map.attributes[4] = ground_test::kOtherBit;
+    HeightRules around = kRules;
+    around.farCorners = FarCorners::GoAround;
+    const HeightGrid level = GridOf(map);
+    const HeightGrid round = GridOf(map, around);
+    // The corner (1, 1) is of the special cell.
+    REQUIRE(level.CornerHeight({.x = 1, .y = 1}) == kSpecial);
+    CHECK(level.OwnCornerHeight({.x = 1, .y = 1}) == 32.0F);
+    CHECK(level.OwnCornerHeight({.x = 0, .y = 1}) == 80.0F);
+    // The far corners: the last ones again, or the first ones of the other side.
+    CHECK(level.OwnCornerHeight({.x = 3, .y = 0}) == 8.0F);
+    CHECK(level.OwnCornerHeight({.x = 0, .y = 2}) == 80.0F);
+    CHECK(level.OwnCornerHeight({.x = 3, .y = 2}) == 8.0F);
+    CHECK(round.OwnCornerHeight({.x = 3, .y = 0}) == 16.0F);
+    CHECK(round.OwnCornerHeight({.x = 0, .y = 2}) == 16.0F);
+    CHECK(round.OwnCornerHeight({.x = 3, .y = 1}) == 80.0F);
+    CHECK(round.OwnCornerHeight({.x = 3, .y = 2}) == 16.0F);
+    constexpr std::int32_t kLeast = std::numeric_limits<std::int32_t>::min();
+    constexpr std::int32_t kGreatest = std::numeric_limits<std::int32_t>::max();
+    for (const GridCell corner : {GridCell{.x = 4, .y = 0}, GridCell{.x = 0, .y = 3},
+                                  GridCell{.x = -1, .y = 0}, GridCell{.x = 0, .y = -1},
+                                  GridCell{.x = kLeast, .y = 0}, GridCell{.x = kGreatest, .y = kGreatest}}) {
+        CAPTURE(corner.x);
+        CAPTURE(corner.y);
+        CHECK(round.OwnCornerHeight(corner) == std::nullopt);
+    }
+    // A map without cells has none, on any side.
+    for (const FarCorners far : {FarCorners::RepeatLast, FarCorners::GoAround}) {
+        HeightRules rules = kRules;
+        rules.farCorners = far;
+        CHECK(GridOf(ground_test::LevelMap({.columns = 0, .rows = 2}), rules).OwnCornerHeight({}) ==
+              std::nullopt);
+        CHECK(GridOf(ground_test::LevelMap({.columns = 2, .rows = 0}), rules).OwnCornerHeight({}) ==
+              std::nullopt);
+    }
+}
+
 TEST_CASE("[0010-CA-15] a grid needs exactly one finite height for each cell") {
     CHECK(Refusal(3, 2, {1, 2, 3, 4, 5}) == "a grid of 3 x 2 needs 6 heights, one for each cell, not 5");
     CHECK(Refusal(3, 2, {1, 2, 3, 4, 5, 6, 7}) ==
