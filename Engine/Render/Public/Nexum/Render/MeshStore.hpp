@@ -66,6 +66,8 @@ public:
 private:
     struct State;
     friend struct MeshStoreAccess;
+    template <typename Store>
+    friend struct StoreDevice;
 
     explicit MeshStore(std::unique_ptr<State> state) noexcept;
 

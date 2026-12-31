@@ -96,6 +96,7 @@ Termos usados no projeto, em português simples.
 | **Pose de referência** | A posição dos ossos em que o glTF exportado mostra o modelo parado: a primeira chave da primeira animação que tem chaves. O visualizador enquadra o modelo nela, e é ela que ele mostra numa animação sem chaves |
 | **Ponto de controle** | O retrato resumido do mundo (a impressão do estado, os objetos na visão e os itens) que a gravação guarda a cada 5 segundos e no fim. O replay confere se chegou ao mesmo retrato |
 | **Pilha de passes** | O jeito de descrever um material clássico: o modelo é desenhado mais de uma vez, com modos diferentes, e o nível do item escolhe quantos passes extras ele recebe |
+| **Pilha de texturas** | As texturas do chão de um mapa guardadas juntas na placa de vídeo, uma por camada e todas do mesmo tamanho, para o chão inteiro ser desenhado sem trocar de textura |
 | **PR** | *Pull Request*: o pedido para juntar uma branch na `main`. É onde o dono revisa e aprova |
 | **Previsão (ou predição)** | O cliente mostra uma ação antes da resposta do servidor (começar a andar, a animação de ataque), para parecer rápido. A resposta confirma, encurta ou corrige, e o cliente sempre obedece |
 | **`Private`** | A pasta de um módulo com os detalhes internos, que os outros módulos não podem usar |

@@ -9,6 +9,7 @@
 #include "Nexum/Render/DrawList.hpp"
 #include "Nexum/Render/FrameStats.hpp"
 #include "Nexum/Render/GpuDevice.hpp"
+#include "Nexum/Render/GroundStore.hpp"
 #include "Nexum/Render/MeshStore.hpp"
 #include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/SceneList.hpp"
@@ -35,9 +36,10 @@ public:
     WindowTarget& operator=(const WindowTarget&) = delete;
     ~WindowTarget();
 
-    // What the last frame sent to the window asked of the GPU: the counts of its scene and of its overlay, or
-    // 0 for a clear, for a frame of copies and for a frame the window skipped (FrameStats). A frame that was
-    // refused does not change them. In the player build, they are always 0 (kFrameStatsEnabled).
+    // What the last frame sent to the window asked of the GPU: the counts of its ground, its scene and its
+    // overlay, or 0 for a clear, for a frame of copies and for a frame the window skipped (FrameStats). A
+    // frame that was refused does not change them. In the player build, they are always 0
+    // (kFrameStatsEnabled).
     [[nodiscard]] FrameStats LastFrameStats() const noexcept;
 
     // The size in pixels of the depth of the scenes: that of the image of the window when the last scene was
@@ -56,11 +58,11 @@ public:
     // Draws a frame of 3D and shows it, as OffscreenTarget::DrawScene draws one, at the pixel size the window
     // has now: the depth of the pixels follows the size of the window. The handles of the list must come
     // from `meshes` and `textures`, stores of the same device. Nothing is drawn when the list or a store is
-    // refused, when a material has a blending the engine does not know, or when a mesh reaches beyond the
-    // bones of the list. The first scene of a window prepares what the GPU needs to draw scenes into it, the
-    // first scene with a way of drawing a mesh makes its pipeline, and the first scene after the window
-    // changed its size makes the depth of the new size; these ask for memory. The other scenes never do
-    // (INV-13).
+    // refused, when a material has a blending the engine does not know, when a mesh reaches beyond the bones
+    // of the list, or when the list has a ground, which needs the store of the forms below. The first scene
+    // of a window prepares what the GPU needs to draw scenes into it, the first scene with a way of drawing a
+    // mesh makes its pipeline, and the first scene after the window changed its size makes the depth of the
+    // new size; these ask for memory. The other scenes never do (INV-13).
     [[nodiscard]] core::Result<FrameOutcome> PresentScene(const SceneList& list, const MeshStore& meshes,
                                                           const TextureStore& textures);
 
@@ -71,6 +73,17 @@ public:
     // (INV-13).
     [[nodiscard]] core::Result<FrameOutcome> PresentScene(const SceneList& list, const MeshStore& meshes,
                                                           const TextureStore& textures,
+                                                          const OverlayList& overlay);
+
+    // The two frames above, for a scene that may have a ground, as OffscreenTarget::DrawScene draws one: its
+    // handles must come from `grounds`, a store of the same device. The first scene with a ground makes its
+    // pipeline and asks for memory; the others do not ask for more (INV-13).
+    [[nodiscard]] core::Result<FrameOutcome> PresentScene(const SceneList& list, const MeshStore& meshes,
+                                                          const TextureStore& textures,
+                                                          const GroundStore& grounds);
+    [[nodiscard]] core::Result<FrameOutcome> PresentScene(const SceneList& list, const MeshStore& meshes,
+                                                          const TextureStore& textures,
+                                                          const GroundStore& grounds,
                                                           const OverlayList& overlay);
 
 private:

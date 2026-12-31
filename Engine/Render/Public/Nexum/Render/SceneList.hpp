@@ -10,6 +10,7 @@
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Core/Rgba8.hpp"
+#include "Nexum/Render/GroundStore.hpp"
 #include "Nexum/Render/MeshStore.hpp"
 #include "Nexum/Render/TextureStore.hpp"
 
@@ -90,15 +91,30 @@ struct MeshDraw {
     MeshMaterial material;
 };
 
-// What one frame draws in 3D: the whole target filled with the clear color, then the meshes in the order of
-// DrawingOrder, seen by the camera, placed by the bones of the palette, lit by the light of the scene and
-// drawn as their materials say. The list holds a fixed number of meshes and bones: creating it asks for
-// memory once, and filling it again each frame never does (INV-13). The drawing only reads it (INV-04).
+// What every part of the ground of a scene shares: the stack of its textures and the light of its corners. A
+// pixel is the texture at the base mixed with the one on top, by how much of the top is seen there, times the
+// light; the light and that part are those of the corners, spread over each triangle. The nearest texel is
+// taken, and the light of the scene (SceneLight) does not reach the ground. The front of a cell is drawn,
+// opaque: it tests and writes its depth as a mesh with the default material does.
+struct GroundDraw {
+    GroundTexturesHandle textures;
+    GroundLightHandle light;
+
+    friend bool operator==(const GroundDraw&, const GroundDraw&) = default;
+};
+
+// What one frame draws in 3D: the whole target filled with the clear color, then the parts of the ground, and
+// then the meshes in the order of DrawingOrder, seen by the camera, placed by the bones of the palette, lit
+// by the light of the scene and drawn as their materials say. The ground and the meshes share the depth. The
+// list holds a fixed number of parts, meshes and bones: creating it asks for memory once, and filling it
+// again each frame never does (INV-13). The drawing only reads it (INV-04).
 class SceneList {
 public:
     static constexpr std::size_t kMaxDraws = 256;
     // The bones of every model of the frame; a model of the cache has at most 1,024.
     static constexpr std::size_t kMaxBones = 4096;
+    // The parts of the ground that one frame draws.
+    static constexpr std::size_t kMaxGroundParts = 1024;
 
     // Room for the place of every mesh of a list.
     using DrawOrder = std::array<std::uint16_t, kMaxDraws>;
@@ -118,6 +134,20 @@ public:
     // The light of the scene. The defaults until it is set.
     [[nodiscard]] const SceneLight& Light() const noexcept { return m_light; }
     void SetLight(const SceneLight& light) noexcept { m_light = light; }
+
+    // The textures and the light of the ground. They refer to nothing until they are set, and only a list
+    // with parts of a ground needs them.
+    [[nodiscard]] const GroundDraw& Ground() const noexcept { return m_ground; }
+    void SetGround(const GroundDraw& ground) noexcept { m_ground = ground; }
+
+    // Adds a part of the ground after the others. Returns an error, and changes nothing, when they do not
+    // fit.
+    [[nodiscard]] core::Result<void> AddGroundPart(GroundMeshHandle part);
+
+    // The parts of the ground, drawn in the order they were added.
+    [[nodiscard]] std::span<const GroundMeshHandle> GroundParts() const noexcept {
+        return std::span(m_groundParts).first(m_groundPartCount);
+    }
 
     // Adds bones after the others and returns the place of the first of them, for MeshDraw::firstBone.
     // Returns an error, and changes nothing, when they do not fit.
@@ -140,9 +170,11 @@ public:
     // never swapped (passes 3 and 6 of IV.9.1 of the reference spec). Asks for no memory.
     [[nodiscard]] std::span<const std::uint16_t> DrawingOrder(DrawOrder& order) const noexcept;
 
-    // Empties the meshes and the bones for a new frame. The camera and the light stay.
+    // Empties the ground, the meshes and the bones for a new frame. The camera and the light stay.
     void Reset(core::Rgba8 clearColor) noexcept {
         m_clearColor = clearColor;
+        m_ground = GroundDraw{};
+        m_groundPartCount = 0;
         m_count = 0;
         m_boneCount = 0;
     }
@@ -151,6 +183,9 @@ private:
     core::Rgba8 m_clearColor;
     core::Mat4 m_viewProjection{1.0F};
     SceneLight m_light;
+    GroundDraw m_ground;
+    std::array<GroundMeshHandle, kMaxGroundParts> m_groundParts{};
+    std::size_t m_groundPartCount = 0;
     std::array<MeshDraw, kMaxDraws> m_draws{};
     std::size_t m_count = 0;
     // kMaxBones bones from the start, so that filling them never asks for memory.

@@ -21,15 +21,11 @@ namespace {
 // Puts every content in one buffer the GPU can read, one after the other, in order.
 [[nodiscard]] core::Result<GpuTransferBufferPointer>
 FillTransferBuffer(SDL_GPUDevice* device, std::span<const BufferContent> contents, std::uint32_t total) {
-    SDL_GPUTransferBufferCreateInfo info{};
-    info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-    info.size = total;
-    GpuTransferBufferPointer buffer(SDL_CreateGPUTransferBuffer(device, &info),
-                                    ReleaseGpuTransferBuffer{device});
+    auto buffer = CreateUploadBuffer(device, total, "upload buffer");
     if (!buffer) {
-        return tl::unexpected(SdlFailure("could not create the upload buffer"));
+        return buffer;
     }
-    auto* const mapped = static_cast<std::byte*>(SDL_MapGPUTransferBuffer(device, buffer.get(), false));
+    auto* const mapped = static_cast<std::byte*>(SDL_MapGPUTransferBuffer(device, buffer->get(), false));
     if (mapped == nullptr) {
         return tl::unexpected(SdlFailure("could not write the upload buffer"));
     }
@@ -38,7 +34,7 @@ FillTransferBuffer(SDL_GPUDevice* device, std::span<const BufferContent> content
         std::memcpy(mapped + offset, content.bytes.data(), content.bytes.size());
         offset += content.bytes.size();
     }
-    SDL_UnmapGPUTransferBuffer(device, buffer.get());
+    SDL_UnmapGPUTransferBuffer(device, buffer->get());
     return buffer;
 }
 
@@ -50,6 +46,19 @@ core::Result<GpuBufferPointer> CreateGpuBuffer(SDL_GPUDevice* device, SDL_GPUBuf
     info.usage = usage;
     info.size = size;
     GpuBufferPointer buffer(SDL_CreateGPUBuffer(device, &info), ReleaseGpuBuffer{device});
+    if (!buffer) {
+        return tl::unexpected(SdlFailure((std::string("could not create the ") + what).c_str()));
+    }
+    return buffer;
+}
+
+core::Result<GpuTransferBufferPointer> CreateUploadBuffer(SDL_GPUDevice* device, std::uint32_t size,
+                                                          const char* what) {
+    SDL_GPUTransferBufferCreateInfo info{};
+    info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+    info.size = size;
+    GpuTransferBufferPointer buffer(SDL_CreateGPUTransferBuffer(device, &info),
+                                    ReleaseGpuTransferBuffer{device});
     if (!buffer) {
         return tl::unexpected(SdlFailure((std::string("could not create the ") + what).c_str()));
     }
@@ -88,6 +97,30 @@ core::Result<void> SubmitBufferUpload(SDL_GPUDevice* device, std::span<const Buf
     if (!SDL_SubmitGPUCommandBuffer(commands)) {
         return tl::unexpected(SdlFailure("could not submit the upload"));
     }
+    return {};
+}
+
+core::Result<void> RecordBufferUpload(SDL_GPUDevice* device, SDL_GPUCommandBuffer* commands,
+                                      SDL_GPUTransferBuffer* upload, const BufferContent& content,
+                                      const char* what) {
+    if (content.bytes.empty()) {
+        return {};
+    }
+    void* const mapped = SDL_MapGPUTransferBuffer(device, upload, true);
+    if (mapped == nullptr) {
+        return tl::unexpected(SdlFailure((std::string("could not write ") + what).c_str()));
+    }
+    std::memcpy(mapped, content.bytes.data(), content.bytes.size());
+    SDL_UnmapGPUTransferBuffer(device, upload);
+    SDL_GPUCopyPass* const copy = SDL_BeginGPUCopyPass(commands);
+    if (copy == nullptr) {
+        return tl::unexpected(SdlFailure((std::string("could not start the copy of ") + what).c_str()));
+    }
+    const SDL_GPUTransferBufferLocation source{.transfer_buffer = upload, .offset = 0};
+    const SDL_GPUBufferRegion destination{
+        .buffer = content.buffer, .offset = 0, .size = static_cast<std::uint32_t>(content.bytes.size())};
+    SDL_UploadToGPUBuffer(copy, &source, &destination, true);
+    SDL_EndGPUCopyPass(copy);
     return {};
 }
 

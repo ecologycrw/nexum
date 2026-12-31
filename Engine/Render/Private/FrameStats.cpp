@@ -13,10 +13,11 @@ constexpr debug::LogCategory kRender{"render"};
 } // namespace
 
 PassStats FrameStats::Total() const noexcept {
-    return PassStats{.samplers = scene.samplers + overlay.samplers,
-                     .draws = scene.draws + overlay.draws,
-                     .triangles = scene.triangles + overlay.triangles,
-                     .pipelineChanges = scene.pipelineChanges + overlay.pipelineChanges};
+    return PassStats{.samplers = ground.samplers + scene.samplers + overlay.samplers,
+                     .draws = ground.draws + scene.draws + overlay.draws,
+                     .triangles = ground.triangles + scene.triangles + overlay.triangles,
+                     .pipelineChanges =
+                         ground.pipelineChanges + scene.pipelineChanges + overlay.pipelineChanges};
 }
 
 void WarnAboutSamplers(const FrameStats& frame, debug::Logger& log) noexcept {

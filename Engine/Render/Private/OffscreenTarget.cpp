@@ -16,6 +16,7 @@
 #include "GpuResources.hpp"
 #include "OverlayPass.hpp"
 #include "ScenePass.hpp"
+#include "SceneStores.hpp"
 
 namespace nexum::render {
 
@@ -154,12 +155,12 @@ struct OffscreenTarget::State {
 
     // A frame of 3D, and the overlay over it when it has commands: nothing is drawn when one of them is
     // refused.
-    [[nodiscard]] core::Result<void> DrawScene(const SceneList& list, const MeshStore& meshes,
-                                               const TextureStore& textures, const OverlayList* overlayList) {
-        if (auto valid = CheckScene(device, list, meshes, textures); !valid) {
+    [[nodiscard]] core::Result<void> DrawScene(const SceneList& list, const SceneStores& stores,
+                                               const OverlayList* overlayList) {
+        if (auto valid = CheckScene(device, list, stores); !valid) {
             return valid;
         }
-        if (auto valid = CheckOverlay(overlayList, textures); !valid) {
+        if (auto valid = CheckOverlay(overlayList, stores.textures); !valid) {
             return valid;
         }
         const auto scenePass = PrepareScene(list);
@@ -178,15 +179,15 @@ struct OffscreenTarget::State {
             return tl::unexpected(SdlFailure("could not start the GPU commands"));
         }
         FrameStats stats;
-        auto drawn = (*scenePass)->Record(commands, texture.get(), list, meshes, textures);
+        auto drawn = (*scenePass)->Record(commands, texture.get(), list, stores);
         if (drawn) {
-            stats.scene = *drawn;
+            stats = *drawn;
         }
         if (drawn && *overlayPass != nullptr) {
             const auto over =
                 (*overlayPass)
                     ->Record(commands, texture.get(), TextureSize{.width = size.width, .height = size.height},
-                             *overlayList, textures);
+                             *overlayList, stores.textures);
             if (over) {
                 stats.overlay = *over;
             } else {
@@ -288,12 +289,27 @@ core::Result<void> OffscreenTarget::Draw(const DrawList& list, const TextureStor
 
 core::Result<void> OffscreenTarget::DrawScene(const SceneList& list, const MeshStore& meshes,
                                               const TextureStore& textures) {
-    return m_state->DrawScene(list, meshes, textures, nullptr);
+    return m_state->DrawScene(list, SceneStores{.meshes = meshes, .textures = textures, .grounds = nullptr},
+                              nullptr);
 }
 
 core::Result<void> OffscreenTarget::DrawScene(const SceneList& list, const MeshStore& meshes,
                                               const TextureStore& textures, const OverlayList& overlay) {
-    return m_state->DrawScene(list, meshes, textures, &overlay);
+    return m_state->DrawScene(list, SceneStores{.meshes = meshes, .textures = textures, .grounds = nullptr},
+                              &overlay);
+}
+
+core::Result<void> OffscreenTarget::DrawScene(const SceneList& list, const MeshStore& meshes,
+                                              const TextureStore& textures, const GroundStore& grounds) {
+    return m_state->DrawScene(list, SceneStores{.meshes = meshes, .textures = textures, .grounds = &grounds},
+                              nullptr);
+}
+
+core::Result<void> OffscreenTarget::DrawScene(const SceneList& list, const MeshStore& meshes,
+                                              const TextureStore& textures, const GroundStore& grounds,
+                                              const OverlayList& overlay) {
+    return m_state->DrawScene(list, SceneStores{.meshes = meshes, .textures = textures, .grounds = &grounds},
+                              &overlay);
 }
 
 core::Result<core::Image> OffscreenTarget::ReadImage() {

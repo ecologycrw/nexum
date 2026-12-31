@@ -9,6 +9,9 @@ nexum_add_library(nexum_render
         Private/FrameStats.cpp
         Private/GpuBackend.cpp
         Private/GpuDevice.cpp
+        Private/GpuPipeline.cpp
+        Private/GroundPass.cpp
+        Private/GroundStore.cpp
         Private/MeshStore.cpp
         Private/OffscreenTarget.cpp
         Private/OverlayList.cpp
@@ -18,7 +21,9 @@ nexum_add_library(nexum_render
         Private/ScenePass.cpp
         Private/ShaderCode.cpp
         Private/TestCard.cpp
+        Private/TextureStack.cpp
         Private/TextureStore.cpp
+        Private/TextureUpload.cpp
         Private/WindowTarget.cpp
     PUBLIC_DEPS Nexum::Core Nexum::Debug Nexum::Platform
     PRIVATE_DEPS SDL3::SDL3)

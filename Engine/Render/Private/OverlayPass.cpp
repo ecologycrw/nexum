@@ -11,7 +11,9 @@
 
 #include "BufferUpload.hpp"
 #include "GpuColor.hpp"
+#include "GpuPipeline.hpp"
 #include "Nexum/Core/Math.hpp"
+#include "PassCounting.hpp"
 #include "ShaderCode.hpp"
 #include "TextureStoreAccess.hpp"
 
@@ -44,9 +46,8 @@ static_assert(sizeof(TargetConstants) == 16);
 // The slot of the uniform buffer: b0 of the vertex stage.
 constexpr Uint32 kTargetSlot = 0;
 
-// Each texture is bound with the sampler of its sampling, and each command draws a list of triangles.
+// Each texture is bound with the sampler of its sampling.
 constexpr Uint32 kSamplersPerTexture = 1;
-constexpr std::uint32_t kCornersPerTriangle = 3;
 
 // The inputs of Overlay.vert.hlsl, TEXCOORD0 to TEXCOORD2, read from an OverlayVertex. The four bytes of the
 // color become numbers from 0 to 1.
@@ -66,27 +67,14 @@ constexpr std::array<SDL_GPUVertexAttribute, 3> kVertexAttributes{{
 }};
 
 // The shader of one stage, as Overlay.vert.hlsl and Overlay.frag.hlsl declare it: the constants of the target
-// in the vertex stage, the texture in the pixel stage. PipelineCache.cpp creates the shaders of the models
-// the same way: a third kind of shader makes one function of both (docs/CONVENTIONS.md, "Regra de três").
+// in the vertex stage, the texture in the pixel stage.
 [[nodiscard]] core::Result<GpuShaderPointer> CreateShader(SDL_GPUDevice* device, ShaderStage stage) {
-    const std::optional<ShaderCode> code = OverlayShader(stage, SDL_GetGPUShaderFormats(device));
-    if (!code) {
-        return core::MakeError("the GPU takes none of the formats of the shaders (SPIR-V, DXIL and MSL)");
-    }
     const bool vertex = stage == ShaderStage::Vertex;
-    SDL_GPUShaderCreateInfo info{};
-    info.code_size = code->bytes.size();
-    info.code = code->bytes.data();
-    info.entrypoint = code->entryPoint;
-    info.format = code->format;
-    info.stage = vertex ? SDL_GPU_SHADERSTAGE_VERTEX : SDL_GPU_SHADERSTAGE_FRAGMENT;
-    info.num_samplers = vertex ? 0 : kSamplersPerTexture;
-    info.num_uniform_buffers = vertex ? 1 : 0;
-    GpuShaderPointer shader(SDL_CreateGPUShader(device, &info), ReleaseGpuShader{device});
-    if (!shader) {
-        return tl::unexpected(SdlFailure("could not create a shader of the overlay"));
-    }
-    return shader;
+    return CreateGpuShader(device, OverlayShader(stage, SDL_GetGPUShaderFormats(device)), stage,
+                           ShaderResources{.samplers = vertex ? 0 : kSamplersPerTexture,
+                                           .storageBuffers = 0,
+                                           .uniformBuffers = vertex ? 1U : 0U},
+                           "the overlay");
 }
 
 // The color of a pixel mixed by its alpha with the color of the target, which keeps its own alpha: zero of
@@ -114,34 +102,18 @@ constexpr std::array<SDL_GPUVertexAttribute, 3> kVertexAttributes{{
     if (!pixelShader) {
         return tl::unexpected(pixelShader.error());
     }
-    const SDL_GPUVertexBufferDescription vertexBuffer{.slot = 0,
-                                                      .pitch = sizeof(OverlayVertex),
-                                                      .input_rate = SDL_GPU_VERTEXINPUTRATE_VERTEX,
-                                                      .instance_step_rate = 0};
-    SDL_GPUColorTargetDescription colorTarget{};
-    colorTarget.format = colorFormat;
-    colorTarget.blend_state = BlendState();
-
-    SDL_GPUGraphicsPipelineCreateInfo info{};
-    info.vertex_shader = vertexShader->get();
-    info.fragment_shader = pixelShader->get();
-    info.vertex_input_state.vertex_buffer_descriptions = &vertexBuffer;
-    info.vertex_input_state.num_vertex_buffers = 1;
-    info.vertex_input_state.vertex_attributes = kVertexAttributes.data();
-    info.vertex_input_state.num_vertex_attributes = static_cast<Uint32>(kVertexAttributes.size());
-    info.primitive_type = SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
-    info.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
-    info.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
-    info.target_info.color_target_descriptions = &colorTarget;
-    info.target_info.num_color_targets = 1;
-    info.target_info.has_depth_stencil_target = false;
-    // The pipeline keeps what it needs of the shaders, which SDL releases when this function returns.
-    GpuGraphicsPipelinePointer pipeline(SDL_CreateGPUGraphicsPipeline(device, &info),
-                                        ReleaseGpuGraphicsPipeline{device});
-    if (!pipeline) {
-        return tl::unexpected(SdlFailure("could not create the pipeline of the overlay"));
-    }
-    return pipeline;
+    SDL_GPUGraphicsPipelineCreateInfo state{};
+    state.rasterizer_state.fill_mode = SDL_GPU_FILLMODE_FILL;
+    state.rasterizer_state.cull_mode = SDL_GPU_CULLMODE_NONE;
+    return CreateGpuPipeline(device, state,
+                             PipelineParts{.vertexShader = vertexShader->get(),
+                                           .pixelShader = pixelShader->get(),
+                                           .vertexBytes = sizeof(OverlayVertex),
+                                           .attributes = kVertexAttributes,
+                                           .colorFormat = colorFormat,
+                                           .blending = BlendState(),
+                                           .depthFormat = SDL_GPU_TEXTUREFORMAT_INVALID},
+                             "the overlay");
 }
 
 // The filter for a texture drawn smaller or larger than it is, with the texture clamped to its edges beyond 0
@@ -159,18 +131,6 @@ constexpr std::array<SDL_GPUVertexAttribute, 3> kVertexAttributes{{
         return tl::unexpected(SdlFailure("could not create the sampler of the overlay"));
     }
     return sampler;
-}
-
-[[nodiscard]] core::Result<GpuTransferBufferPointer> CreateUpload(SDL_GPUDevice* device) {
-    SDL_GPUTransferBufferCreateInfo info{};
-    info.usage = SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
-    info.size = kVertexBytes + kIndexBytes;
-    GpuTransferBufferPointer buffer(SDL_CreateGPUTransferBuffer(device, &info),
-                                    ReleaseGpuTransferBuffer{device});
-    if (!buffer) {
-        return tl::unexpected(SdlFailure("could not create the upload buffer of the overlay"));
-    }
-    return buffer;
 }
 
 // The bytes of a part of the list, rounded up to the copies that Metal takes.
@@ -244,28 +204,6 @@ constexpr std::array<SDL_GPUVertexAttribute, 3> kVertexAttributes{{
                     .h = static_cast<int>(bottom - top)};
 }
 
-// Counts a texture bound, in the development build.
-void CountTexture(PassStats& stats) noexcept {
-    if constexpr (kFrameStatsEnabled) {
-        stats.samplers += kSamplersPerTexture;
-    }
-}
-
-// Counts a command drawn, in the development build.
-void CountCommand(PassStats& stats, const OverlayCommand& command) noexcept {
-    if constexpr (kFrameStatsEnabled) {
-        ++stats.draws;
-        stats.triangles += command.indexCount / kCornersPerTriangle;
-    }
-}
-
-// Counts the pipeline bound, in the development build.
-void CountPipeline(PassStats& stats) noexcept {
-    if constexpr (kFrameStatsEnabled) {
-        ++stats.pipelineChanges;
-    }
-}
-
 } // namespace
 
 core::Result<void> CheckOverlay(const OverlayList* list, const TextureStore& textures) {
@@ -302,7 +240,7 @@ core::Result<OverlayPass> OverlayPass::Create(SDL_GPUDevice* device, SDL_GPUText
     if (!indices) {
         return tl::unexpected(indices.error());
     }
-    auto upload = CreateUpload(device);
+    auto upload = CreateUploadBuffer(device, kVertexBytes + kIndexBytes, "upload buffer of the overlay");
     if (!upload) {
         return tl::unexpected(upload.error());
     }
@@ -341,7 +279,7 @@ core::Result<PassStats> OverlayPass::Record(SDL_GPUCommandBuffer* commands, SDL_
     auto drawn = RecordCommands(*pass, size, list, textures);
     SDL_EndGPURenderPass(*pass);
     if (drawn) {
-        CountPipeline(*drawn);
+        CountPipelineChange(*drawn);
     }
     return drawn;
 }
@@ -371,14 +309,14 @@ core::Result<PassStats> OverlayPass::RecordCommands(SDL_GPURenderPass* pass, Tex
             const SDL_GPUTextureSamplerBinding binding{.texture = texture->gpu.get(),
                                                        .sampler = SamplerOf(texture->sampling)};
             SDL_BindGPUFragmentSamplers(pass, 0, &binding, kSamplersPerTexture);
-            CountTexture(stats);
+            CountSampler(stats);
             bound = texture;
         }
         // The indices of a command with indices reach only vertices of the list (OverlayList::AddCommand), so
         // its offset is below OverlayList::kMaxVertices and fits in 32 bits with a sign.
         SDL_DrawGPUIndexedPrimitives(pass, command.indexCount, 1, command.firstIndex,
                                      static_cast<Sint32>(command.vertexOffset), 0);
-        CountCommand(stats, command);
+        CountDraw(stats, command.indexCount);
     }
     return stats;
 }

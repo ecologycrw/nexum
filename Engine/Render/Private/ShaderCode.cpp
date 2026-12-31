@@ -8,6 +8,24 @@ namespace {
 
 // The bytes that the target nexum_render_shaders wrote, aligned to 16 bytes: Vulkan reads SPIR-V in words of
 // 4 bytes, and SDL hands it the bytes as they are.
+alignas(16) constexpr auto kGroundVertexSpirv = std::to_array<std::uint8_t>({
+#include "Shaders/Ground.vert.spv.inc"
+});
+alignas(16) constexpr auto kGroundVertexDxil = std::to_array<std::uint8_t>({
+#include "Shaders/Ground.vert.dxil.inc"
+});
+alignas(16) constexpr auto kGroundVertexMsl = std::to_array<std::uint8_t>({
+#include "Shaders/Ground.vert.msl.inc"
+});
+alignas(16) constexpr auto kGroundPixelSpirv = std::to_array<std::uint8_t>({
+#include "Shaders/Ground.frag.spv.inc"
+});
+alignas(16) constexpr auto kGroundPixelDxil = std::to_array<std::uint8_t>({
+#include "Shaders/Ground.frag.dxil.inc"
+});
+alignas(16) constexpr auto kGroundPixelMsl = std::to_array<std::uint8_t>({
+#include "Shaders/Ground.frag.msl.inc"
+});
 alignas(16) constexpr auto kModelVertexSpirv = std::to_array<std::uint8_t>({
 #include "Shaders/Model.vert.spv.inc"
 });
@@ -86,6 +104,13 @@ std::optional<ShaderCode> ModelShader(ShaderStage stage, SDL_GPUShaderFormat acc
     const ShaderFormats formats{.spirv = {.vertex = kModelVertexSpirv, .pixel = kModelPixelSpirv},
                                 .dxil = {.vertex = kModelVertexDxil, .pixel = kModelPixelDxil},
                                 .msl = {.vertex = kModelVertexMsl, .pixel = kModelPixelMsl}};
+    return Choose(formats, stage, accepted);
+}
+
+std::optional<ShaderCode> GroundShader(ShaderStage stage, SDL_GPUShaderFormat accepted) noexcept {
+    const ShaderFormats formats{.spirv = {.vertex = kGroundVertexSpirv, .pixel = kGroundPixelSpirv},
+                                .dxil = {.vertex = kGroundVertexDxil, .pixel = kGroundPixelDxil},
+                                .msl = {.vertex = kGroundVertexMsl, .pixel = kGroundPixelMsl}};
     return Choose(formats, stage, accepted);
 }
 

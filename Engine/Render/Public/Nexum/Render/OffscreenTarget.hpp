@@ -10,6 +10,7 @@
 #include "Nexum/Render/DrawList.hpp"
 #include "Nexum/Render/FrameStats.hpp"
 #include "Nexum/Render/GpuDevice.hpp"
+#include "Nexum/Render/GroundStore.hpp"
 #include "Nexum/Render/MeshStore.hpp"
 #include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/SceneList.hpp"
@@ -48,9 +49,9 @@ public:
 
     [[nodiscard]] TargetSize Size() const noexcept;
 
-    // What the last frame sent to the GPU asked of it: the counts of its scene and of its overlay, or 0 for a
-    // clear and for a frame of copies (FrameStats). A frame that was refused does not change them. In the
-    // player build, they are always 0 (kFrameStatsEnabled).
+    // What the last frame sent to the GPU asked of it: the counts of its ground, its scene and its overlay,
+    // or 0 for a clear and for a frame of copies (FrameStats). A frame that was refused does not change them.
+    // In the player build, they are always 0 (kFrameStatsEnabled).
     [[nodiscard]] FrameStats LastFrameStats() const noexcept;
 
     // Fills the whole image with one color. It counts as a frame for kFramesInFlight.
@@ -66,7 +67,8 @@ public:
     // SceneList::DrawingOrder, placed by the bones of the list, lit by its light, seen by its camera and
     // drawn as their materials say. The handles of the list must come from `meshes` and `textures`, stores of
     // the same device. Nothing is drawn when the list or a store is refused, when a material has a blending
-    // the engine does not know, or when a mesh reaches beyond the bones of the list. The first scene of a
+    // the engine does not know, when a mesh reaches beyond the bones of the list, or when the list has a
+    // ground, which needs the store of the forms below. The first scene of a
     // target prepares what the GPU needs to draw scenes, and the first scene with a way of drawing a mesh
     // (the blending, the sides and the depth of its material) makes its pipeline; both ask for memory. The
     // other scenes never do (INV-13), and they may wait for the GPU (kFramesInFlight).
@@ -84,6 +86,17 @@ public:
     // (kFramesInFlight).
     [[nodiscard]] core::Result<void> DrawScene(const SceneList& list, const MeshStore& meshes,
                                                const TextureStore& textures, const OverlayList& overlay);
+
+    // The two frames above, for a scene that may have a ground: its handles must come from `grounds`, a store
+    // of the same device. The ground is drawn before the meshes, with the same depth (GroundDraw). Nothing is
+    // drawn when the ground is refused: a part, the textures or the light that are not in the store, a part
+    // with a texture beyond the stack, or one that reaches beyond the corners of the light. The first scene
+    // with a ground makes its pipeline and asks for memory; the others do not ask for more (INV-13).
+    [[nodiscard]] core::Result<void> DrawScene(const SceneList& list, const MeshStore& meshes,
+                                               const TextureStore& textures, const GroundStore& grounds);
+    [[nodiscard]] core::Result<void> DrawScene(const SceneList& list, const MeshStore& meshes,
+                                               const TextureStore& textures, const GroundStore& grounds,
+                                               const OverlayList& overlay);
 
     // Waits for the GPU and copies the image back, with the pixels of everything drawn before.
     [[nodiscard]] core::Result<core::Image> ReadImage();

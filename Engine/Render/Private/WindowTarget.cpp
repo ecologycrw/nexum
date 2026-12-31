@@ -11,6 +11,7 @@
 #include "GpuDeviceAccess.hpp"
 #include "OverlayPass.hpp"
 #include "ScenePass.hpp"
+#include "SceneStores.hpp"
 
 namespace nexum::render {
 
@@ -137,13 +138,12 @@ struct WindowTarget::State {
 
     // A frame of 3D, and the overlay over it when it has commands: nothing is drawn when one of them is
     // refused.
-    [[nodiscard]] core::Result<FrameOutcome> PresentScene(const SceneList& list, const MeshStore& meshes,
-                                                          const TextureStore& textures,
+    [[nodiscard]] core::Result<FrameOutcome> PresentScene(const SceneList& list, const SceneStores& stores,
                                                           const OverlayList* overlayList) {
-        if (auto valid = CheckScene(device, list, meshes, textures); !valid) {
+        if (auto valid = CheckScene(device, list, stores); !valid) {
             return tl::unexpected(valid.error());
         }
-        if (auto valid = CheckOverlay(overlayList, textures); !valid) {
+        if (auto valid = CheckOverlay(overlayList, stores.textures); !valid) {
             return tl::unexpected(valid.error());
         }
         const auto preparedScene = PrepareScene(list);
@@ -157,29 +157,28 @@ struct WindowTarget::State {
         ScenePass& scenePass = **preparedScene;
         const OverlayPass* const overlayPass = *preparedOverlay;
         FrameStats stats;
-        auto outcome =
-            PresentFrame(device, window,
-                         [&](SDL_GPUCommandBuffer* commands, SDL_GPUTexture* screen,
-                             TextureSize size) -> core::Result<void> {
-                             if (auto fitted = scenePass.FitDepth(size); !fitted) {
-                                 return fitted;
-                             }
-                             const auto drawn = scenePass.Record(commands, screen, list, meshes, textures);
-                             if (!drawn) {
-                                 return tl::unexpected(drawn.error());
-                             }
-                             stats.scene = *drawn;
-                             if (overlayPass == nullptr) {
-                                 return {};
-                             }
-                             const auto over =
-                                 overlayPass->Record(commands, screen, size, *overlayList, textures);
-                             if (!over) {
-                                 return tl::unexpected(over.error());
-                             }
-                             stats.overlay = *over;
-                             return {};
-                         });
+        auto outcome = PresentFrame(device, window,
+                                    [&](SDL_GPUCommandBuffer* commands, SDL_GPUTexture* screen,
+                                        TextureSize size) -> core::Result<void> {
+                                        if (auto fitted = scenePass.FitDepth(size); !fitted) {
+                                            return fitted;
+                                        }
+                                        const auto drawn = scenePass.Record(commands, screen, list, stores);
+                                        if (!drawn) {
+                                            return tl::unexpected(drawn.error());
+                                        }
+                                        stats = *drawn;
+                                        if (overlayPass == nullptr) {
+                                            return {};
+                                        }
+                                        const auto over = overlayPass->Record(commands, screen, size,
+                                                                              *overlayList, stores.textures);
+                                        if (!over) {
+                                            return tl::unexpected(over.error());
+                                        }
+                                        stats.overlay = *over;
+                                        return {};
+                                    });
         return Keep(std::move(outcome), stats);
     }
 
@@ -245,13 +244,30 @@ core::Result<FrameOutcome> WindowTarget::Present(const DrawList& list, const Tex
 
 core::Result<FrameOutcome> WindowTarget::PresentScene(const SceneList& list, const MeshStore& meshes,
                                                       const TextureStore& textures) {
-    return m_state->PresentScene(list, meshes, textures, nullptr);
+    return m_state->PresentScene(
+        list, SceneStores{.meshes = meshes, .textures = textures, .grounds = nullptr}, nullptr);
 }
 
 core::Result<FrameOutcome> WindowTarget::PresentScene(const SceneList& list, const MeshStore& meshes,
                                                       const TextureStore& textures,
                                                       const OverlayList& overlay) {
-    return m_state->PresentScene(list, meshes, textures, &overlay);
+    return m_state->PresentScene(
+        list, SceneStores{.meshes = meshes, .textures = textures, .grounds = nullptr}, &overlay);
+}
+
+core::Result<FrameOutcome> WindowTarget::PresentScene(const SceneList& list, const MeshStore& meshes,
+                                                      const TextureStore& textures,
+                                                      const GroundStore& grounds) {
+    return m_state->PresentScene(
+        list, SceneStores{.meshes = meshes, .textures = textures, .grounds = &grounds}, nullptr);
+}
+
+core::Result<FrameOutcome> WindowTarget::PresentScene(const SceneList& list, const MeshStore& meshes,
+                                                      const TextureStore& textures,
+                                                      const GroundStore& grounds,
+                                                      const OverlayList& overlay) {
+    return m_state->PresentScene(
+        list, SceneStores{.meshes = meshes, .textures = textures, .grounds = &grounds}, &overlay);
 }
 
 } // namespace nexum::render

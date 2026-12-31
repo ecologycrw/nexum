@@ -23,6 +23,16 @@ namespace {
 
 } // namespace
 
+core::Result<void> SceneList::AddGroundPart(GroundMeshHandle part) {
+    if (m_groundPartCount == kMaxGroundParts) {
+        return core::MakeError("the scene list has room for " + std::to_string(kMaxGroundParts) +
+                               " parts of a ground, and one more does not fit");
+    }
+    m_groundParts[m_groundPartCount] = part;
+    ++m_groundPartCount;
+    return {};
+}
+
 core::Result<std::uint32_t> SceneList::AddBones(std::span<const PaletteBone> bones) {
     if (bones.size() > kMaxBones - m_boneCount) {
         return core::MakeError("the scene list has room for " + std::to_string(kMaxBones) + " bones, and " +

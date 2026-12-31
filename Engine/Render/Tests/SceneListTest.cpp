@@ -10,6 +10,7 @@
 
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Rgba8.hpp"
+#include "Nexum/Render/GroundStore.hpp"
 #include "Nexum/Render/MeshStore.hpp"
 #include "Nexum/Render/SceneList.hpp"
 #include "Nexum/Render/TextureStore.hpp"
@@ -19,6 +20,10 @@ using nexum::core::Orthographic;
 using nexum::core::Rgba8;
 using nexum::core::Vec3;
 using nexum::render::Blending;
+using nexum::render::GroundDraw;
+using nexum::render::GroundLightHandle;
+using nexum::render::GroundMeshHandle;
+using nexum::render::GroundTexturesHandle;
 using nexum::render::MeshDraw;
 using nexum::render::MeshHandle;
 using nexum::render::MeshLight;
@@ -291,4 +296,35 @@ TEST_CASE("a scene list starts over for a new frame and keeps its camera and its
     REQUIRE(first.has_value());
     CHECK(*first == 0);
     CHECK(list.Bones()[0] == BoneNumber(7));
+}
+
+TEST_CASE(
+    "[0010-CA-16] a scene list keeps its ground and the parts in the order they were added, until it is "
+    "filled again") {
+    SceneList list;
+    CHECK(list.Ground() == GroundDraw{});
+    CHECK(list.GroundParts().empty());
+
+    const GroundDraw ground{.textures = GroundTexturesHandle{.index = 3, .generation = 5},
+                            .light = GroundLightHandle{.index = 2, .generation = 7}};
+    list.SetGround(ground);
+    for (std::uint32_t number = 0; number < SceneList::kMaxGroundParts; ++number) {
+        REQUIRE(list.AddGroundPart(GroundMeshHandle{.index = number, .generation = 1}).has_value());
+    }
+    const auto refused = list.AddGroundPart(GroundMeshHandle{.index = 9999, .generation = 1});
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().message ==
+          "the scene list has room for 1024 parts of a ground, and one more does not fit");
+    CHECK(list.Ground() == ground);
+    REQUIRE(list.GroundParts().size() == SceneList::kMaxGroundParts);
+    for (std::uint32_t number = 0; number < SceneList::kMaxGroundParts; ++number) {
+        REQUIRE(list.GroundParts()[number] == GroundMeshHandle{.index = number, .generation = 1});
+    }
+
+    list.Reset(Rgba8{});
+    CHECK(list.Ground() == GroundDraw{});
+    CHECK(list.GroundParts().empty());
+    REQUIRE(list.AddGroundPart(GroundMeshHandle{.index = 8, .generation = 1}).has_value());
+    REQUIRE(list.GroundParts().size() == 1);
+    CHECK(list.GroundParts()[0] == GroundMeshHandle{.index = 8, .generation = 1});
 }
