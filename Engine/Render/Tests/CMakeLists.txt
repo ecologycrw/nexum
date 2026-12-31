@@ -8,6 +8,7 @@ nexum_add_tests(nexum_render_tests
         GpuDriverOrderTest.cpp
         GpuDeviceTest.cpp
         GroundDrawTest.cpp
+        GroundMovementTest.cpp
         GroundPartsDrawTest.cpp
         GroundStoreTest.cpp
         MeshStoreTest.cpp

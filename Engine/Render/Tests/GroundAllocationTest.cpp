@@ -22,6 +22,7 @@ using nexum::core::Perspective;
 using nexum::core::Rgba8;
 using nexum::render::GroundDraw;
 using nexum::render::GroundMeshHandle;
+using nexum::render::MovingTextures;
 using nexum::render::SceneList;
 using nexum::render_tests::FlatGround;
 using nexum::render_tests::GpuFixture;
@@ -44,7 +45,8 @@ Mat4 CameraOf(int frame) {
                 LookAt(target + DVec3{100.0, -300.0, 400.0}, target, DVec3{0.0, 0.0, 1.0})};
 }
 
-// Fills the list again with the ground and draws it, `count` times. Returns how many frames failed: a plain
+// Fills the list again with the ground, which moves a little more at each frame, and draws it, `count` times.
+// Returns how many frames failed: a plain
 // number, so that keeping it asks for no memory.
 int DrawFrames(GroundSetup& setup, SceneList& list, const GroundDraw& ground,
                const std::array<GroundMeshHandle, 2>& parts, int count) {
@@ -52,7 +54,12 @@ int DrawFrames(GroundSetup& setup, SceneList& list, const GroundDraw& ground,
     for (int frame = 0; frame < count; ++frame) {
         list.Reset(kGroundBackground);
         list.SetViewProjection(CameraOf(frame));
-        list.SetGround(ground);
+        GroundDraw moved = ground;
+        moved.movement = {.drift = static_cast<float>(frame) / 200.0F,
+                          .waveHeight = 0.1F,
+                          .wavePhase = static_cast<float>(frame) / 70.0F,
+                          .wavePhasePerColumn = 0.3F};
+        list.SetGround(moved);
         bool drawn = list.AddGroundPart(parts[0]).has_value() && list.AddGroundPart(parts[1]).has_value();
         drawn =
             drawn && setup.target.DrawScene(list, setup.meshes, setup.textures, setup.grounds).has_value();
@@ -70,15 +77,15 @@ int DrawFrames(GroundSetup& setup, SceneList& list, const GroundDraw& ground,
 // what the target asks of SDL for the ground. It is what the drawing gives to CA-22 of slice 10, which
 // measures the whole frame of the map tool.
 TEST_CASE(
-    "after the first scene with a ground and the warm-up, drawing it again with another camera asks for "
-    "no memory, and changing its light does not either") {
+    "after the first scene with a ground and the warm-up, drawing it again with another camera and with its "
+    "textures farther asks for no memory") {
     REQUIRE(frame_allocations::CountsSdlRequests());
     GpuFixture gpu = StartGpu();
     GroundSetup setup = MakeGroundSetup(gpu.device);
-    const GroundScene scene{.ground =
-                                FlatGround(6, 6, {Image(2, 2, Rgba8{.r = 90, .g = 9, .b = 9, .a = 255})}),
-                            .viewProjection = DMat4{1.0},
-                            .squares = {}};
+    GroundScene scene{.ground = FlatGround(6, 6, {Image(2, 2, Rgba8{.r = 90, .g = 9, .b = 9, .a = 255})}),
+                      .viewProjection = DMat4{1.0},
+                      .squares = {}};
+    scene.ground.moving.assign(scene.ground.bases.size(), MovingTextures::Both);
     SceneList list = MakeGroundList(setup, scene);
     const GroundDraw ground = list.Ground();
     REQUIRE(list.GroundParts().size() == 2);

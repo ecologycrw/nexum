@@ -146,7 +146,7 @@ Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jog
 - **Um passe só:** o shader mistura a de baixo com a de cima e multiplica pela luz. O original desenha em dois passes, e a diferença do arredondamento fica dentro de 1 nível.
 - **Dentro da cena:** o chão é uma parte da `SceneList`, desenhado antes das malhas e com a mesma profundidade. As contagens do quadro ganham os desenhos e os triângulos dele.
 - **Como ficou (T19):** as partes, a pilha e a luz ficam num depósito próprio, o `GroundStore`, cada uma com o seu handle. Quem envia uma parte dá só os 4 vértices de cada célula, em volta dela, e o módulo faz os dois triângulos: a diagonal, do primeiro canto ao terceiro, fica num lugar só. A pilha (`TextureStack`) é montada sem a placa, então um worker pode montá-la, com até 256 texturas, e um lado que não cabe um número inteiro de vezes no maior é recusado. O canto da luz é uma coluna e uma linha, o que a onda da água também usa. Cada parte sabe até que textura e que canto ela vai, e o quadro a recusa antes de a placa ler fora da pilha ou da grade. Uma luz nova vai num envio próprio ([TD-0088](../../docs/TECH_DEBT.md)).
-- **A água:** quatro números por quadro, a deriva, a altura da onda, a fase do tempo e a fase por coluna. O módulo não sabe que é água.
+- **A água:** quatro números por quadro, a deriva, a altura da onda, a fase do tempo e a fase por coluna. O módulo não sabe que é água. Como ficou (T21): os quatro vão no `GroundDraw`, com o nome `GroundMovement`, e o shader de vértices os soma só às texturas que andam. As fases são em voltas inteiras, e não em radianos, para o shader tirar as voltas sem perder casas: a placa só promete um bom seno perto de 0. A coluna é a do canto da luz.
 
 ## O chão no módulo MU
 
@@ -159,6 +159,7 @@ Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jog
 | `CameraTarget` | o ponto que a câmera segue: os pés do personagem e, numa célula de altura especial, Z = 1.201 (T17) |
 | `GroundTextures` | o nome da textura de cada índice e as pastas com um chão especial, com o motivo de cada uma |
 | `GroundCells` | a regra das duas camadas: qual é a de baixo, qual é a de cima e quais andam; qual célula não tem chão; quanto da textura uma célula cobre; e a recusa de outro tamanho e de uma textura fora das 30 (T20) |
+| `GroundWater` | o tempo do quadro virado nos quatro números do desenho, com a volta de 20 s da deriva e a de 720 s do vento (T21) |
 | `GroundVertices` | os cantos do Kit como o Render os recebe, porque um não conhece o outro (T20) |
 | `GroundLoading` | a carga de um mapa: num worker, as grades, a luz, as texturas e as partes; na thread principal, o envio dentro dos 2 ms do quadro |
 
@@ -311,13 +312,14 @@ Os exemplos foram refeitos só com a descrição, num roteiro próprio fora do r
 | Entradas e saídas | o tempo em ms e a coluna do canto; o deslocamento da textura | §7 |
 | Ordem dos passos | decidir se a célula anda; somar a deriva em U e a onda em V | §7 |
 | Tempos | o relógio de verdade, a cada quadro, sem passos de 40 ms; nas cenas de prova, um tempo fixo | §7 |
-| Limites e casos de erro | o índice 5 só anda na base vinda da camada 1, ou na de cima sobre uma base que também é 5 | §7 |
+| Limites e casos de erro | o índice 5 só anda na base vinda da camada 1, ou na de cima sobre uma base que também é 5; um tempo negativo, infinito ou que não é um número é o começo, uma escolha do Nexum (T21) | §7 |
 | Números | 20 s para uma imagem inteira; 10 × sen(t × 0,002 + 5x); × 0,002 em V; a volta do tempo em 720 s | §7 |
 | Camada (INV-03) | quem anda e os números em `Mu/Ground`; no `Engine/Render`, só a deriva e a onda | este plano |
 
 | Entrada | Resultado esperado | De onde veio |
 |---|---|---|
 | t = 1.000 ms, colunas 0, 1 e 2 | deriva 0,05; ventos 9,093, 6,570 e −5,366 | calculado; bate com a central |
+| t = 719.999 e 720.000 ms, colunas 0, 1 e 2 (T21) | ventos 9,122, −1,342 e −9,883, e depois 0, −9,589 e −5,440: a onda pula, porque 1.440 radianos são 229,18 voltas; a deriva não | calculado pela letra da descrição |
 | a célula (163, 121), t = 5.000 ms | (41,00; 30,2689), (41,25; 30,2616), (41,25; 30,5116) e (41,00; 30,5189) | calculado; bate com a central |
 | Lorencia: a base 5 vinda da camada 1; a de cima 5 sobre outra base | 7.651 células andam; 193 não | fornecido pela central |
 

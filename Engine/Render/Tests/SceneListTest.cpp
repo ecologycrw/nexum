@@ -305,8 +305,10 @@ TEST_CASE(
     CHECK(list.Ground() == GroundDraw{});
     CHECK(list.GroundParts().empty());
 
-    const GroundDraw ground{.textures = GroundTexturesHandle{.index = 3, .generation = 5},
-                            .light = GroundLightHandle{.index = 2, .generation = 7}};
+    const GroundDraw ground{
+        .textures = GroundTexturesHandle{.index = 3, .generation = 5},
+        .light = GroundLightHandle{.index = 2, .generation = 7},
+        .movement = {.drift = 0.5F, .waveHeight = 0.25F, .wavePhase = 0.75F, .wavePhasePerColumn = 0.125F}};
     list.SetGround(ground);
     for (std::uint32_t number = 0; number < SceneList::kMaxGroundParts; ++number) {
         REQUIRE(list.AddGroundPart(GroundMeshHandle{.index = number, .generation = 1}).has_value());

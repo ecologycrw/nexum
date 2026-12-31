@@ -21,6 +21,7 @@ nexum_add_library(MuOnline
         Private/Ground/GroundCells.cpp
         Private/Ground/GroundLight.cpp
         Private/Ground/GroundVertices.cpp
+        Private/Ground/GroundWater.cpp
         Private/ModuleIdentity.cpp
         Private/Online/LiveServer.cpp
         Private/Online/NetworkTransport.cpp

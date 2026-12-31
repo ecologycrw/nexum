@@ -13,8 +13,8 @@
 
 namespace nexum::render {
 
-// Which of the two textures of a cell move with the time. No scene moves them yet: the numbers of the
-// movement come to the ground of the scene (GroundDraw) in slice 10, and the vertices already say who moves.
+// Which of the two textures of a cell move. The ground of the scene says how far they are at each frame
+// (GroundMovement).
 enum class MovingTextures : std::uint8_t { None = 0, Base = 1, Top = 2, Both = 3 };
 
 // A corner of a cell of a ground, as the vertex stage reads it (Private/Shaders/Ground.vert.hlsl): 36 bytes,

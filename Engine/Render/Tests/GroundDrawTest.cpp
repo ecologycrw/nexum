@@ -4,60 +4,46 @@
 #include <cstddef>
 #include <cstdint>
 #include <span>
-#include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
 #include "GpuFixture.hpp"
 #include "GroundScene.hpp"
+#include "GroundViews.hpp"
 #include "Nexum/Core/Image.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Rgba8.hpp"
-#include "Nexum/Platform/PlatformInfo.hpp"
-#include "Nexum/Platform/Png.hpp"
-#include "Nexum/Platform/VideoSystem.hpp"
 #include "Nexum/Render/FrameStats.hpp"
-#include "Nexum/Render/GpuBackend.hpp"
 #include "Nexum/Render/GpuDevice.hpp"
 #include "Nexum/Render/GroundStore.hpp"
 #include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/SceneList.hpp"
-#include "Nexum/Render/TextureStack.hpp"
-#include "Nexum/TestSupport/OutputFolder.hpp"
 
 using nexum::core::DMat4;
 using nexum::core::DVec3;
 using nexum::core::Image;
 using nexum::core::LookAt;
 using nexum::core::Orthographic;
-using nexum::core::Perspective;
 using nexum::core::Rgba8;
-using nexum::platform::CurrentOperatingSystem;
-using nexum::platform::SavePng;
-using nexum::platform::VideoSystem;
 using nexum::render::Blending;
 using nexum::render::FrameStats;
-using nexum::render::GpuBackend;
 using nexum::render::GpuDevice;
 using nexum::render::GpuDeviceOptions;
 using nexum::render::GroundCounts;
 using nexum::render::GroundDraw;
-using nexum::render::GroundMeshHandle;
 using nexum::render::GroundStore;
 using nexum::render::GroundVertex;
 using nexum::render::kFrameStatsEnabled;
-using nexum::render::LightGridSize;
 using nexum::render::OverlayList;
 using nexum::render::PassStats;
-using nexum::render::PreferredBackends;
 using nexum::render::SceneList;
-using nexum::render::TextureStack;
-using nexum::render::ToString;
+using nexum::render_tests::AerialScene;
 using nexum::render_tests::CheckGroundImage;
 using nexum::render_tests::CheckSameImage;
 using nexum::render_tests::CornerLight;
 using nexum::render_tests::DrawGround;
+using nexum::render_tests::DrawOnEveryBackend;
 using nexum::render_tests::ExpectedGround;
 using nexum::render_tests::ExpectedPicture;
 using nexum::render_tests::FlatGround;
@@ -66,43 +52,28 @@ using nexum::render_tests::GroundScene;
 using nexum::render_tests::GroundSetup;
 using nexum::render_tests::GroundVertices;
 using nexum::render_tests::kCellSide;
+using nexum::render_tests::kColumns;
+using nexum::render_tests::kEyeHeight;
 using nexum::render_tests::kGroundBackground;
 using nexum::render_tests::kGroundTarget;
+using nexum::render_tests::kPixels;
+using nexum::render_tests::kRows;
 using nexum::render_tests::LargestStep;
 using nexum::render_tests::LightColors;
-using nexum::render_tests::LightSize;
 using nexum::render_tests::MakeGroundList;
 using nexum::render_tests::MakeGroundSetup;
+using nexum::render_tests::MiddleOf;
+using nexum::render_tests::NamedScene;
+using nexum::render_tests::SeenFromAbove;
+using nexum::render_tests::SeveralTextures;
 using nexum::render_tests::StartGpu;
-using nexum::render_tests::StartVideo;
 using nexum::render_tests::Taken;
 using nexum::render_tests::TestGround;
 using nexum::render_tests::TestSquare;
-using nexum::test_support::FreshFolder;
 
 namespace {
 
 // --- The cameras -----------------------------------------------------------------------------------------
-
-// The size of the ground that fills the target from above, in cells of 16 x 16 pixels: two pixels for each
-// texel, so no center of a pixel is at a border.
-constexpr std::uint32_t kColumns = 8;
-constexpr std::uint32_t kRows = 6;
-constexpr double kEyeHeight = 500.0;
-
-// The middle of the ground in the world.
-DVec3 MiddleOf(const TestGround& ground, double z) {
-    return {(ground.firstColumn + (ground.columns / 2.0)) * kCellSide,
-            (ground.firstRow + (ground.rows / 2.0)) * kCellSide, z};
-}
-
-// Straight down, with x to the right and y up, the ground from edge to edge.
-DMat4 FromAbove(const TestGround& ground) {
-    const double halfWidth = kColumns * kCellSide / 2.0;
-    const double halfHeight = kRows * kCellSide / 2.0;
-    return Orthographic(-halfWidth, halfWidth, -halfHeight, halfHeight, 1.0, 2.0 * kEyeHeight) *
-           LookAt(MiddleOf(ground, kEyeHeight), MiddleOf(ground, 0.0), DVec3{0.0, 1.0, 0.0});
-}
 
 // The same from under the ground, looking up.
 DMat4 FromBelow(const TestGround& ground) {
@@ -112,46 +83,12 @@ DMat4 FromBelow(const TestGround& ground) {
            LookAt(MiddleOf(ground, -kEyeHeight), MiddleOf(ground, 0.0), DVec3{0.0, 1.0, 0.0});
 }
 
-// An aerial view with perspective, from one side and turned.
-DMat4 FromTheSide(const TestGround& ground) {
-    constexpr double kFieldOfView = 0.6;
-    const double aspect = static_cast<double>(kGroundTarget.width) / kGroundTarget.height;
-    const DVec3 target = MiddleOf(ground, 20.0);
-    return Perspective(kFieldOfView, aspect, 60.0, 2000.0) *
-           LookAt(target + DVec3{170.0, -390.0, 410.0}, target, DVec3{0.0, 0.0, 1.0});
-}
-
 // --- The textures ----------------------------------------------------------------------------------------
 
 constexpr Rgba8 kSand{.r = 200, .g = 160, .b = 90, .a = 255};
 constexpr Rgba8 kMoss{.r = 30, .g = 90, .b = 60, .a = 255};
 
-// Another color for each texel, so any other texel in its place shows up. The alpha says nothing.
-Image EachTexelItsOwn(std::uint32_t width, std::uint32_t height, std::uint32_t seed) {
-    Image image(width, height);
-    for (std::uint32_t y = 0; y < height; ++y) {
-        for (std::uint32_t x = 0; x < width; ++x) {
-            const std::uint32_t number = (y * width) + x + seed;
-            image.At(x, y) = Rgba8{.r = static_cast<std::uint8_t>((number * 53) % 256),
-                                   .g = static_cast<std::uint8_t>((number * 101) % 256),
-                                   .b = static_cast<std::uint8_t>((number * 197) % 256),
-                                   .a = static_cast<std::uint8_t>((number * 31) % 256)};
-        }
-    }
-    return image;
-}
-
-// Of 1 x 1 cell, 2 x 2, 1 x 2 and one that is missing, which is white.
-std::vector<Image> SeveralTextures() {
-    return {EachTexelItsOwn(8, 8, 3), EachTexelItsOwn(16, 16, 40), EachTexelItsOwn(8, 16, 90), Image{}};
-}
-
 // --- The scenes ------------------------------------------------------------------------------------------
-
-GroundScene SeenFromAbove(TestGround ground) {
-    const DMat4 camera = FromAbove(ground);
-    return {.ground = std::move(ground), .viewProjection = camera, .squares = {}};
-}
 
 // Sand with moss on top. The moss is whole at three corners away from each other, and each of them is another
 // corner of each of the four cells around it: with the diagonal the other way, two of the four show it.
@@ -197,31 +134,6 @@ GroundScene TexturedScene() {
     return SeenFromAbove(std::move(ground));
 }
 
-// A ground with everything at once, on uneven land, from the side: every texture, light and part of the top,
-// the ones out of the range of a light included.
-GroundScene AerialScene(std::uint32_t firstColumn, std::uint32_t firstRow) {
-    TestGround ground = FlatGround(kColumns, kRows, SeveralTextures());
-    ground.firstColumn = firstColumn;
-    ground.firstRow = firstRow;
-    for (std::uint32_t row = 0; row <= kRows; ++row) {
-        for (std::uint32_t column = 0; column <= kColumns; ++column) {
-            const std::size_t place = ground.CornerPlace(column, row);
-            ground.heights[place] = ((column * 3) + (row * 5)) % 7 * 9.0;
-            ground.topAlphas[place] = static_cast<std::uint8_t>(((column * 90) + (row * 70)) % 256);
-            ground.lights[place] = CornerLight{0.3 + (((column + (2 * row)) % 6) * 0.2),
-                                               0.9 - (((column + row) % 5) * 0.3), 0.7};
-        }
-    }
-    for (std::uint32_t row = 0; row < kRows; ++row) {
-        for (std::uint32_t column = 0; column < kColumns; ++column) {
-            ground.bases[ground.CellPlace(column, row)] = static_cast<std::uint8_t>((column + row) % 4);
-            ground.tops[ground.CellPlace(column, row)] = static_cast<std::uint8_t>(((2 * column) + row) % 4);
-        }
-    }
-    const DMat4 camera = FromTheSide(ground);
-    return {.ground = std::move(ground), .viewProjection = camera, .squares = {}};
-}
-
 // Squares under the ground, over it, half inside it, and three that blend with it, one of them under it. From
 // above, on a ground that goes up to the right.
 GroundScene SceneWithSquares() {
@@ -256,8 +168,6 @@ void DrawAndCheck(const GroundScene& scene, const ExpectedPicture& expected) {
     GroundSetup setup = MakeGroundSetup(gpu.device);
     CheckGroundImage(DrawGround(setup, MakeGroundList(setup, scene)), expected);
 }
-
-constexpr std::size_t kPixels = std::size_t{kGroundTarget.width} * kGroundTarget.height;
 
 } // namespace
 
@@ -356,46 +266,13 @@ TEST_CASE("[0010-CA-16] the back of the ground is not drawn") {
 }
 
 TEST_CASE("[0010-CA-16] every backend this system offers draws the ground as the description says") {
-    struct NamedScene {
-        std::string_view name;
-        GroundScene scene;
-    };
-    const std::array<NamedScene, 6> scenes{{{"mixed", MixedScene()},
-                                            {"lit", LitScene()},
-                                            {"textured", TexturedScene()},
-                                            {"aerial", AerialScene(0, 0)},
-                                            {"aerial-far", AerialScene(250, 249)},
-                                            {"squares", SceneWithSquares()}}};
-    std::vector<ExpectedPicture> pictures;
-    pictures.reserve(scenes.size());
-    for (const NamedScene& named : scenes) {
-        pictures.push_back(ExpectedGround(named.scene, kGroundTarget));
-    }
-    // The images stay in the build folder of the test, to be opened.
-    const auto folder = FreshFolder("ground");
-    const VideoSystem video = StartVideo();
-    int started = 0;
-    for (const GpuBackend backend : PreferredBackends(CurrentOperatingSystem())) {
-        CAPTURE(ToString(backend));
-        auto device = GpuDevice::Create(video, GpuDeviceOptions{.forcedBackend = backend});
-        if (!device) {
-            MESSAGE("not available here: ", device.error().message);
-            continue;
-        }
-        ++started;
-        GroundSetup setup = MakeGroundSetup(*device);
-        for (std::size_t number = 0; number < scenes.size(); ++number) {
-            const NamedScene& named = scenes.at(number);
-            CAPTURE(named.name);
-            const Image drawn = DrawGround(setup, MakeGroundList(setup, named.scene));
-            const int largest = CheckGroundImage(drawn, pictures.at(number));
-            MESSAGE(ToString(backend), ", ", named.name, ": at most ", largest, " level(s) of difference in ",
-                    pictures.at(number).SurePixels(), " pixels");
-            const std::string file = std::string(named.name) + "-" + std::string(ToString(backend)) + ".png";
-            CHECK(SavePng(drawn, folder / file).has_value());
-        }
-    }
-    CHECK(started >= 1);
+    const std::vector<NamedScene> scenes{{"mixed", MixedScene()},
+                                         {"lit", LitScene()},
+                                         {"textured", TexturedScene()},
+                                         {"aerial", AerialScene(0, 0)},
+                                         {"aerial-far", AerialScene(250, 249)},
+                                         {"squares", SceneWithSquares()}};
+    DrawOnEveryBackend(scenes, "ground");
 }
 
 // --- The light that changes ------------------------------------------------------------------------------

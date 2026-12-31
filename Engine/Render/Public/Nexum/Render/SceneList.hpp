@@ -91,14 +91,37 @@ struct MeshDraw {
     MeshMaterial material;
 };
 
-// What every part of the ground of a scene shares: the stack of its textures and the light of its corners. A
-// pixel is the texture at the base mixed with the one on top, by how much of the top is seen there, times the
-// light; the light and that part are those of the corners, spread over each triangle. The nearest texel is
-// taken, and the light of the scene (SceneLight) does not reach the ground. The front of a cell is drawn,
-// opaque: it tests and writes its depth as a mesh with the default material does.
+// How far the textures that move (MovingTextures) are, in one frame, from the places that the vertices give.
+// At a corner in the column c of the light grid, the place in the image moves by `drift` along U and by
+// waveHeight × sin(wavePhase + wavePhasePerColumn × c) along V, with the angle in whole turns, and what the
+// corners have spreads over each triangle. Only the places in the images move, never the ground.
+//
+// The game works the four numbers out from its time. They are finite, and small: a phase or a drift that
+// only grows loses its last digits in a float, and the movement goes in jerks, so the game keeps only the
+// part of the last turn and of the last image. With the defaults, nothing moves.
+struct GroundMovement {
+    // In whole images. An image that goes to larger U is seen going to the side of smaller U.
+    float drift = 0.0F;
+    // How far the wave takes a corner to each side, at most, in whole images.
+    float waveHeight = 0.0F;
+    // Where the column 0 is in the wave, and how much farther in it each column is than the one before it, in
+    // whole turns.
+    float wavePhase = 0.0F;
+    float wavePhasePerColumn = 0.0F;
+
+    friend bool operator==(const GroundMovement&, const GroundMovement&) = default;
+};
+
+// What every part of the ground of a scene shares: the stack of its textures, the light of its corners and
+// how far the textures that move are. A pixel is the texture at the base mixed with the one on top, by how
+// much of the top is seen there, times the light; the light and that part are those of the corners, spread
+// over each triangle. The nearest texel is taken, and the light of the scene (SceneLight) does not reach the
+// ground. The front of a cell is drawn, opaque: it tests and writes its depth as a mesh with the default
+// material does.
 struct GroundDraw {
     GroundTexturesHandle textures;
     GroundLightHandle light;
+    GroundMovement movement{};
 
     friend bool operator==(const GroundDraw&, const GroundDraw&) = default;
 };
@@ -135,8 +158,8 @@ public:
     [[nodiscard]] const SceneLight& Light() const noexcept { return m_light; }
     void SetLight(const SceneLight& light) noexcept { m_light = light; }
 
-    // The textures and the light of the ground. They refer to nothing until they are set, and only a list
-    // with parts of a ground needs them.
+    // What the parts of the ground share. The textures and the light refer to nothing until they are set, and
+    // only a list with parts of a ground needs them.
     [[nodiscard]] const GroundDraw& Ground() const noexcept { return m_ground; }
     void SetGround(const GroundDraw& ground) noexcept { m_ground = ground; }
 

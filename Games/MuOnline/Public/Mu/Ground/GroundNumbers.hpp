@@ -2,7 +2,8 @@
 
 // The numbers of the MU for the ground of a map and for the camera over it, which the kit takes as data
 // (Nexum/GridRpg/Grid, Light, Camera and Terrain): the heights, the textures of the cells, the background,
-// the light on the slopes, how the camera sees, its zoom and how far the mouse reaches.
+// the light on the slopes, how the camera sees, its zoom and how far the mouse reaches. And the ones of the
+// water and of the wind, for the ground of the engine (Nexum/Render/SceneList.hpp, GroundMovement).
 //
 // Each number says where it comes from, always at the base c405ae907 of the client. "The spec" is the spec of
 // the ground of a map of the knowledge center (docs/specs/formatos/chao-do-mapa-map.md), and "the spec of the
@@ -18,6 +19,7 @@
 #include "Nexum/GridRpg/Camera/CameraZoom.hpp"
 #include "Nexum/GridRpg/Grid/HeightGrid.hpp"
 #include "Nexum/GridRpg/Light/LightGrid.hpp"
+#include "Nexum/Time/Seconds.hpp"
 #include "Nexum/Time/TickClock.hpp"
 
 namespace mu::ground {
@@ -41,6 +43,21 @@ inline constexpr std::uint8_t kNoUpperTexture = 255;
 
 // The water, the only texture that moves in the maps that Nexum draws (the spec, section 7).
 inline constexpr std::uint8_t kWaterTexture = 5;
+
+// The water drifts along U, one whole image in this time (the spec, section 7, "mover").
+inline constexpr nexum::time::Seconds kWaterDriftTime{20.0};
+
+// The wind of a map (the spec, section 7, "vento"): at the column x, t milliseconds after the program
+// started, it is 10 × sin((t mod 720,000) × 0.002 + 5 × x), with the angle in radians. The time of the wind
+// starts again at 720 s, which is not a whole number of turns: by the letter of the spec, the wave jumps
+// there. The grass of the original has the same wind (section 8).
+inline constexpr double kWindStrength = 10.0;
+inline constexpr double kWindRadiansPerSecond = 2.0;
+inline constexpr double kWindRadiansPerColumn = 5.0;
+inline constexpr nexum::time::Seconds kWindTime{720.0};
+
+// How much of the wind the water takes, along V, in images (the spec, section 7): up to 0.02 to each side.
+inline constexpr double kWaterPerWind = 0.002;
 
 // The upper texture covers everything at a corner with this number in the blend of the map, whose numbers go
 // from 0 (the spec, section 1).

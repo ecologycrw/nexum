@@ -6,6 +6,7 @@
 #include <doctest/doctest.h>
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <utility>
 #include <vector>
@@ -16,6 +17,7 @@
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 #include "Nexum/GridRpg/Grid/GridCell.hpp"
 #include "Nexum/GridRpg/Grid/HeightGrid.hpp"
+#include "Nexum/GridRpg/Terrain/GroundParts.hpp"
 
 namespace ground_of_tests {
 
@@ -98,5 +100,33 @@ private:
         std::vector<std::uint8_t>(kMapSize.CellCount(), mu::ground::kNoUpperTexture);
     std::vector<std::uint8_t> m_blend = std::vector<std::uint8_t>(kMapSize.CellCount());
 };
+
+// The four corners of a cell in the parts that the kit makes of a level map, in the order of
+// MapOfTests::SetCell. The steps are how much of each texture a cell covers (mu::ground::TextureStepOf), by
+// their numbers.
+[[nodiscard]] inline std::vector<nexum::gridrpg::GroundCorner>
+CornersOf(const LayersOfTests& layers, const std::vector<nexum::core::Vec2>& steps,
+          nexum::gridrpg::GridCell cell) {
+    const std::vector<std::uint8_t> nothing(kMapSize.CellCount());
+    const auto attributes =
+        nexum::gridrpg::AttributeGrid::FromValues(kMapSize.columns, kMapSize.rows, nothing);
+    REQUIRE(attributes.has_value());
+    const auto surfaces = mu::ground::SurfacesOf(layers.View(), *attributes);
+    REQUIRE(surfaces.has_value());
+    const auto parts = nexum::gridrpg::MakeGroundParts(
+        MapOfTests(165.0F).Read(),
+        {.surfaces = *surfaces, .topAlphas = layers.View().blend, .textureSteps = steps});
+    REQUIRE(parts.has_value());
+    for (const nexum::gridrpg::GroundPart& part : *parts) {
+        for (std::size_t first = 0; first < part.corners.size(); first += 4) {
+            if (part.corners[first].column == cell.x && part.corners[first].row == cell.y) {
+                const auto start = part.corners.begin() + static_cast<std::ptrdiff_t>(first);
+                return {start, start + 4};
+            }
+        }
+    }
+    FAIL("the cell is in no part");
+    return {};
+}
 
 } // namespace ground_of_tests

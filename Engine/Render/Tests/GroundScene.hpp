@@ -4,9 +4,10 @@
 // and what draws it on the GPU.
 //
 // The picture of the CPU comes from the description of the ground (specs/0010-chao-em-3d/plan.md,
-// "Comportamento: as texturas e a mistura" and "Comportamento: a luz do chão"), and not from the shaders: it
-// follows a line from the eye through each pixel to the triangle it meets, in double, and never projects a
-// vertex. Every number here is of the tests, and none is of a game.
+// "Comportamento: as texturas e a mistura" and "Comportamento: a luz do chão"), and what moves from the words
+// of GroundMovement (SceneList.hpp), and not from the shaders: it follows a line from the eye through each
+// pixel to the triangle it meets, in double, and never projects a vertex. Every number here is of the tests,
+// and none is of a game.
 
 #include <doctest/doctest.h>
 
@@ -17,6 +18,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <iterator>
+#include <numbers>
 #include <optional>
 #include <span>
 #include <utility>
@@ -64,9 +66,15 @@ struct TestGround {
     std::vector<core::Image> textures;
     // One for each cell, row by row, or none when every cell has ground.
     std::vector<bool> holes;
+    // One for each cell, row by row, or none when every cell stands.
+    std::vector<render::MovingTextures> moving;
 
     [[nodiscard]] bool IsHole(std::uint32_t column, std::uint32_t row) const {
         return !holes.empty() && holes[CellPlace(column, row)];
+    }
+
+    [[nodiscard]] render::MovingTextures MovingAt(std::uint32_t column, std::uint32_t row) const {
+        return moving.empty() ? render::MovingTextures::None : moving[CellPlace(column, row)];
     }
 
     [[nodiscard]] std::size_t CornerPlace(std::uint32_t column, std::uint32_t row) const {
@@ -109,6 +117,7 @@ struct GroundScene {
     core::DMat4 viewProjection{1.0};
     // The ones that do not blend come first, as SceneList::DrawingOrder draws them.
     std::vector<TestSquare> squares;
+    render::GroundMovement movement{};
 };
 
 // --- The picture on the CPU ------------------------------------------------------------------------------
@@ -146,6 +155,9 @@ struct GroundPoint {
     double across = 0.0;
     double along = 0.0;
 };
+
+// The corners of a cell around it, from (x, y), in columns and rows.
+inline constexpr std::array<std::array<std::uint32_t, 2>, 4> kAroundCell{{{0, 0}, {1, 0}, {1, 1}, {0, 1}}};
 
 template <typename Value>
 std::array<double, 4> CornersOf(const TestGround& ground, std::uint32_t column, std::uint32_t row,
@@ -234,20 +246,63 @@ inline std::optional<GroundPoint> MeetGround(const TestGround& ground, const Sig
     return nearest;
 }
 
-// A place in the map in texels, from its first corner on.
+// The texel of an image that repeats over the map: its column and its row, counted from the first corner of
+// the map on.
 struct TexelPlace {
-    std::int64_t column = -1;
-    std::int64_t row = -1;
+    std::int64_t column = 0;
+    std::int64_t row = 0;
 
     friend bool operator==(const TexelPlace&, const TexelPlace&) = default;
 };
 
-inline TexelPlace TexelPlaceOf(const TestGround& ground, const GroundPoint& point) {
-    const auto texels = [](std::uint32_t cell, double part) {
-        return static_cast<std::int64_t>(std::floor((cell + part) * kTexelsPerCell));
+// How far a texture that moves is at the corners of a column of the map, in whole images.
+struct Moved {
+    double alongU = 0.0;
+    double alongV = 0.0;
+};
+
+inline Moved MovedAt(const render::GroundMovement& movement, std::uint32_t mapColumn) {
+    const double turns = double{movement.wavePhase} + (double{movement.wavePhasePerColumn} * mapColumn);
+    return {.alongU = movement.drift,
+            .alongV = movement.waveHeight * std::sin(2.0 * std::numbers::pi * turns)};
+}
+
+// The texel that a point of a cell shows of one of its textures: the places of the four corners in the image,
+// each one moved by the wave of its column when the texture moves, spread over the triangle.
+inline TexelPlace TexelPlaceOf(const TestGround& ground, const GroundPoint& point, const core::Image& image,
+                               bool moves, const render::GroundMovement& movement) {
+    std::array<double, 4> columns{};
+    std::array<double, 4> rows{};
+    for (std::size_t number = 0; number < kAroundCell.size(); ++number) {
+        const std::uint32_t mapColumn = ground.firstColumn + point.column + kAroundCell.at(number)[0];
+        const std::uint32_t mapRow = ground.firstRow + point.row + kAroundCell.at(number)[1];
+        const Moved moved = moves ? MovedAt(movement, mapColumn) : Moved{};
+        columns.at(number) = (mapColumn * kTexelsPerCell) + (moved.alongU * image.Width());
+        rows.at(number) = (mapRow * kTexelsPerCell) + (moved.alongV * image.Height());
+    }
+    const auto texel = [&point](const std::array<double, 4>& corners) {
+        return static_cast<std::int64_t>(std::floor(Spread(corners, point.below, point.across, point.along)));
     };
-    return {.column = texels(ground.firstColumn + point.column, point.across),
-            .row = texels(ground.firstRow + point.row, point.along)};
+    return {.column = texel(columns), .row = texel(rows)};
+}
+
+// The texels that a point of the ground shows, of the texture at the base and of the one on top.
+struct ShownTexels {
+    TexelPlace base;
+    TexelPlace top;
+
+    friend bool operator==(const ShownTexels&, const ShownTexels&) = default;
+};
+
+inline ShownTexels ShownTexelsOf(const TestGround& ground, const render::GroundMovement& movement,
+                                 const GroundPoint& point) {
+    const std::size_t cell = ground.CellPlace(point.column, point.row);
+    const render::MovingTextures moving = ground.MovingAt(point.column, point.row);
+    const bool both = moving == render::MovingTextures::Both;
+    return {.base = TexelPlaceOf(ground, point, ground.textures.at(ground.bases[cell]),
+                                 both || moving == render::MovingTextures::Base, movement),
+            .top = TexelPlaceOf(ground, point, ground.textures.at(ground.tops[cell]),
+                                both || moving == render::MovingTextures::Top, movement)};
 }
 
 // The color of a pixel, each channel from 0 to 255.
@@ -256,13 +311,15 @@ inline core::DVec3 LevelsOf(core::Rgba8 color) {
 }
 
 // The whole color of one texel, never mixed with the ones beside it. The columns of the image go with x, and
-// its rows, from the top one, with y. Beyond its sides the image starts again.
+// its rows, from the top one, with y. Beyond its sides, also before the first ones, the image starts again.
 inline core::DVec3 TexelColor(const core::Image& image, const TexelPlace& place) {
     if (image.Pixels().empty()) {
         return {255.0, 255.0, 255.0};
     }
-    return LevelsOf(image.At(static_cast<std::uint32_t>(place.column % image.Width()),
-                             static_cast<std::uint32_t>(place.row % image.Height())));
+    const auto within = [](std::int64_t texel, std::int64_t side) {
+        return static_cast<std::uint32_t>(((texel % side) + side) % side);
+    };
+    return LevelsOf(image.At(within(place.column, image.Width()), within(place.row, image.Height())));
 }
 
 // The light of a corner on the screen: cut to 0 and 1 and brought down to a whole level of 8 bits, before it
@@ -273,15 +330,15 @@ inline double ScreenLight(double light) {
 
 // The color of the ground at a point, from 0 to 255: the texture on top over the one at the base, by the part
 // of the top that the corners give there, times the light that the corners give there.
-inline core::DVec3 GroundColor(const TestGround& ground, const GroundPoint& point) {
+inline core::DVec3 GroundColor(const TestGround& ground, const ShownTexels& texels,
+                               const GroundPoint& point) {
     const auto spread = [&](const auto& value) {
         return Spread(CornersOf(ground, point.column, point.row, value), point.below, point.across,
                       point.along);
     };
-    const TexelPlace place = TexelPlaceOf(ground, point);
     const std::size_t cell = ground.CellPlace(point.column, point.row);
-    const core::DVec3 base = TexelColor(ground.textures.at(ground.bases[cell]), place);
-    const core::DVec3 top = TexelColor(ground.textures.at(ground.tops[cell]), place);
+    const core::DVec3 base = TexelColor(ground.textures.at(ground.bases[cell]), texels.base);
+    const core::DVec3 top = TexelColor(ground.textures.at(ground.tops[cell]), texels.top);
     const double part = spread([&](std::size_t corner) { return ground.topAlphas[corner] / 255.0; });
     const core::DVec3 light{spread([&](std::size_t corner) { return ScreenLight(ground.lights[corner].x); }),
                             spread([&](std::size_t corner) { return ScreenLight(ground.lights[corner].y); }),
@@ -318,20 +375,21 @@ inline core::DVec3 Over(const TestSquare& square, const core::DVec3& there) {
     return color;
 }
 
-// What a line shows: the color, from 0 to 255, and what it depends on in steps, the texel of the ground and
-// the squares.
+// What a line shows: the color, from 0 to 255, and what it depends on in steps, the texels of the ground, if
+// it meets the ground, and the squares.
 struct Sight {
     core::DVec3 color;
-    TexelPlace texel;
+    std::optional<ShownTexels> texels;
     std::uint32_t squares = 0;
 };
 
 inline Sight Look(const GroundScene& scene, const SightLine& line) {
-    Sight sight{.color = LevelsOf(kGroundBackground), .texel = {}, .squares = 0};
+    Sight sight{.color = LevelsOf(kGroundBackground), .texels = {}, .squares = 0};
     double nearest = 1.0;
     if (const auto point = MeetGround(scene.ground, line)) {
-        sight.color = GroundColor(scene.ground, *point);
-        sight.texel = TexelPlaceOf(scene.ground, *point);
+        const ShownTexels texels = ShownTexelsOf(scene.ground, scene.movement, *point);
+        sight.color = GroundColor(scene.ground, texels, *point);
+        sight.texels = texels;
         nearest = point->distance;
     }
     for (std::size_t number = 0; number < scene.squares.size(); ++number) {
@@ -378,7 +436,7 @@ inline ExpectedPicture ExpectedGround(const GroundScene& scene, render::TargetSi
             picture.isSure.push_back(std::ranges::all_of(kNudges, [&](const std::array<double, 2>& nudge) {
                 const Sight beside =
                     Look(scene, LineThrough(unproject, size, x + 0.5 + nudge[0], y + 0.5 + nudge[1]));
-                return beside.texel == sight.texel && beside.squares == sight.squares;
+                return beside.texels == sight.texels && beside.squares == sight.squares;
             }));
         }
     }
@@ -452,13 +510,12 @@ inline GroundSetup MakeGroundSetup(render::GpuDevice& device) {
 // The four vertices of a cell, around it from its corner (x, y).
 inline std::array<render::GroundVertex, 4> CellVertices(const TestGround& ground, std::uint32_t column,
                                                         std::uint32_t row) {
-    constexpr std::array<std::array<std::uint32_t, 2>, 4> kAround{{{0, 0}, {1, 0}, {1, 1}, {0, 1}}};
     const std::uint8_t base = ground.bases[ground.CellPlace(column, row)];
     const std::uint8_t top = ground.tops[ground.CellPlace(column, row)];
     std::array<render::GroundVertex, 4> vertices;
     for (std::size_t number = 0; number < vertices.size(); ++number) {
-        const std::uint32_t cornerColumn = column + kAround.at(number)[0];
-        const std::uint32_t cornerRow = row + kAround.at(number)[1];
+        const std::uint32_t cornerColumn = column + kAroundCell.at(number)[0];
+        const std::uint32_t cornerRow = row + kAroundCell.at(number)[1];
         const std::size_t place = ground.CornerPlace(cornerColumn, cornerRow);
         const std::uint32_t mapColumn = ground.firstColumn + cornerColumn;
         const std::uint32_t mapRow = ground.firstRow + cornerRow;
@@ -478,7 +535,7 @@ inline std::array<render::GroundVertex, 4> CellVertices(const TestGround& ground
             .baseTexture = base,
             .topTexture = top,
             .topAlpha = ground.topAlphas[place],
-            .moving = render::MovingTextures::None};
+            .moving = ground.MovingAt(column, row)};
     }
     return vertices;
 }
@@ -522,11 +579,13 @@ inline std::vector<core::Rgba8> LightColors(const TestGround& ground) {
     return colors;
 }
 
-// The ground in two parts, its textures and its light, on the GPU and in the list.
-inline void AddGround(GroundSetup& setup, render::SceneList& list, const TestGround& ground) {
+// The ground in two parts, its textures and its light, on the GPU and in the list, with how far it moved.
+inline void AddGround(GroundSetup& setup, render::SceneList& list, const TestGround& ground,
+                      const render::GroundMovement& movement) {
     list.SetGround(render::GroundDraw{
         .textures = Taken(setup.grounds.UploadTextures(Taken(render::TextureStack::Create(ground.textures)))),
-        .light = Taken(setup.grounds.UploadLight(LightSize(ground), LightColors(ground)))});
+        .light = Taken(setup.grounds.UploadLight(LightSize(ground), LightColors(ground))),
+        .movement = movement});
     const std::vector<render::GroundVertex> vertices = GroundVertices(ground);
     const std::size_t half = vertices.size() / 8 * 4;
     const std::span<const render::GroundVertex> all(vertices);
@@ -571,7 +630,7 @@ inline render::SceneList MakeGroundList(GroundSetup& setup, const GroundScene& s
     render::SceneList list(kGroundBackground);
     list.SetViewProjection(core::Mat4{scene.viewProjection});
     list.SetLight(kSquareLight);
-    AddGround(setup, list, scene.ground);
+    AddGround(setup, list, scene.ground, scene.movement);
     if (!scene.squares.empty()) {
         const std::array still{render::PaletteBone{{1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0}}};
         REQUIRE(list.AddBones(still).has_value());

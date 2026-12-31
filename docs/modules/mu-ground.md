@@ -4,9 +4,9 @@
 
 ## Responsabilidade
 
-O que o chão de um mapa, a luz dele e a câmera em cima têm do MU: os números do original, cada um com a fonte, o que cobre cada célula, as duas opções da luz das encostas e o ponto que a câmera segue. As contas são do kit ([Kit: Grid](kit-grid.md), [Kit: Terrain](kit-terrain.md), [Kit: Light](kit-light.md) e [Kit: Camera](kit-camera.md)), que não conhece o MU.
+O que o chão de um mapa, a luz dele e a câmera em cima têm do MU: os números do original, cada um com a fonte, o que cobre cada célula, como a água anda, as duas opções da luz das encostas e o ponto que a câmera segue. As contas são do kit ([Kit: Grid](kit-grid.md), [Kit: Terrain](kit-terrain.md), [Kit: Light](kit-light.md) e [Kit: Camera](kit-camera.md)), que não conhece o MU.
 
-A área cresce durante a [fatia 10](../../specs/0010-chao-em-3d/plan.md#o-chão-no-módulo-mu): faltam o movimento da água e a carga de um mapa. Hoje, o `muimport` usa a regra das duas camadas, para contar as células em que elas se misturam ([muimport](muimport.md)). O resto, só os testes usam.
+A área cresce durante a [fatia 10](../../specs/0010-chao-em-3d/plan.md#o-chão-no-módulo-mu): falta a carga de um mapa. Hoje, o `muimport` usa a regra das duas camadas, para contar as células em que elas se misturam ([muimport](muimport.md)). O resto, só os testes usam.
 
 ## Onde fica
 
@@ -14,19 +14,24 @@ A área cresce durante a [fatia 10](../../specs/0010-chao-em-3d/plan.md#o-chão-
 |---|---|---|
 | `MuOnline` | Games | biblioteca do módulo MU; esta área fica em `Mu/Ground` e existe nos dois builds |
 
-Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Ground/`: `GroundNumbers.hpp`, `GroundCells.hpp`, `GroundVertices.hpp`, `GroundLight.hpp` e `CameraTarget.hpp`. Das áreas do módulo, usa só a [World](mu-world.md) (o `Games/MuOnline/areas.txt`), pelos bits da altura especial e da célula sem chão.
+Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Ground/`: `GroundNumbers.hpp`, `GroundCells.hpp`, `GroundVertices.hpp`, `GroundWater.hpp`, `GroundLight.hpp` e `CameraTarget.hpp`. Das áreas do módulo, usa só a [World](mu-world.md) (o `Games/MuOnline/areas.txt`), pelos bits da altura especial e da célula sem chão.
 
 ## Conceitos
 
 - **`kHeightRules`:** as alturas de um mapa. Uma célula tem 100 unidades de lado. Um ponto antes do mapa tem altura 0, e um depois dele, 1.200, que é também a das células com o bit da altura especial. Os cantos que faltam na última coluna e na última linha são os do outro lado do mapa.
 - **`SurfaceOf`, a regra das duas camadas:** o mapa dá duas texturas a cada célula, a de baixo e a de cima, e um número por canto, que diz quanto a de cima cobre ali.
   - Se a de cima cobre tudo nos quatro cantos, ela é a base, e a de baixo não aparece. Senão, a base é a de baixo, e a de cima entra por cima quando existe e cobre alguma coisa em algum canto, mesmo sendo a mesma textura.
-  - **A água** é a textura 5 (`kWaterTexture`). Ela anda na base, quando vem da camada de baixo, e em cima, quando a base também é água. Aqui a célula só diz que ela anda: o movimento é da T21 da [fatia 10](../../specs/0010-chao-em-3d/tasks.md).
+  - **A água** é a textura 5 (`kWaterTexture`). Ela anda na base, quando vem da camada de baixo, e em cima, quando a base também é água. A célula só diz que ela anda; quanto, é o `WaterMovementAt`.
   - A última coluna e a última linha não têm resposta: faltam os cantos delas.
 - **`HasGround`:** uma célula com o bit 0x08 não tem chão, e ali aparece o fundo.
 - **`SurfacesOf`:** o que cobre cada célula do mapa, para o kit fazer as partes. Recusa, com o motivo, uma camada ou uma grade de atributos de outro tamanho e uma célula desenhada com uma textura fora das 30 do jogo (`kGroundTextureCount`). O original não confere isso e pega outra textura qualquer. O que não aparece não é olhado.
 - **`TextureStepOf`:** quanto da imagem uma célula cobre: sempre 64 × 64 pontos (`kTexelsPerCell`), contados na imagem original, e não na que o cache aumentou.
 - **`VerticesOf`:** os cantos do kit como a placa os recebe. O kit não conhece a engine que desenha, nem ela conhece o kit: quem junta os dois é o jogo.
+- **`WaterMovementAt`:** onde a água está num momento, nos quatro números que o desenho recebe ([Render](render.md#conceitos), `GroundMovement`). O tempo é o que passou desde que o programa abriu, pelo relógio de parede e não pelos ticks: a água anda a cada quadro. Uma cena que tem de sair sempre igual dá um tempo fixo.
+  - **A deriva:** uma imagem inteira da textura a cada 20 segundos, que são 4 células. O desenho parece ir para −X.
+  - **O vento** (`kWindStrength` e os outros `kWind`): uma onda que depende da coluna e do tempo, com uma volta a cada 3,14 segundos. A água leva 0,002 dele, até 0,02 da imagem para cada lado. No original, a grama usa o mesmo vento.
+  - **O pulo aos 12 minutos:** o tempo do vento recomeça a cada 720 segundos, e ali a onda não está no fim de uma volta (são 229,18 voltas). Pela letra da central, ela dá um pulo, e o Nexum faz igual. A deriva não pula: 720 segundos são 36 imagens inteiras.
+  - **Depois de muito tempo aberto,** ela anda tão lisa quanto no começo: a conta do tempo é em `double`, e a placa só recebe o pedaço da última volta e da última imagem.
 - **`kBackground`:** o fundo, um verde quase preto, que aparece fora do mapa, na última coluna e na última linha e nas células sem chão.
 - **As duas opções da luz das encostas** (`SlopeLight`), que o dono pediu ([ADR 0057](../adr/0057-render-forward-e-luz-das-encostas.md)):
   - **a do MuMain,** o padrão: a luz é só a da imagem do mapa, e nenhuma encosta escurece;
@@ -54,6 +59,9 @@ if (!surfaces) {
 }
 auto parts = MakeGroundParts(heights, {.surfaces = *surfaces, .topAlphas = tiles.blend, .textureSteps = steps});
 
+// A cada quadro, quanto a água andou, com o relógio do programa (Time: MonotonicClock):
+list.SetGround({.textures = textures, .light = lightOnGpu, .movement = WaterMovementAt(clock.Elapsed())});
+
 auto lights = CornerLightsOf(terrainLight, heights.Size());
 if (!lights) {
     return tl::unexpected(lights.error());
@@ -68,7 +76,7 @@ light->UseSlopes(heights, SlopeRuleOf(SlopeLight::Source2021, folder));
 Todas na base `c405ae907`:
 
 - **as alturas:** `docs/specs/formatos/heightmap-ozb.md`, "Altura num ponto qualquer"; e a [spec de referência](../referencia/especificacao-engine-propria-caminho-b.md), I.3.1, com o valor da altura especial;
-- **o que cobre cada célula:** `docs/specs/formatos/chao-do-mapa-map.md`, §2 (os números das texturas), §3 (as duas camadas), §4 (os 64 pontos por célula), §7 (quais andam) e §9 (sem chão, a borda e o fundo). Pela letra da §3, uma célula coberta por inteiro sem textura em cima não teria nenhuma. Nenhum dos 49 mapas tem uma célula assim, e o Nexum a recusa;
+- **o que cobre cada célula:** `docs/specs/formatos/chao-do-mapa-map.md`, §2 (os números das texturas), §3 (as duas camadas), §4 (os 64 pontos por célula), §7 (quais andam e o movimento da água) e §9 (sem chão, a borda e o fundo). Pela letra da §3, uma célula coberta por inteiro sem textura em cima não teria nenhuma. Nenhum dos 49 mapas tem uma célula assim, e o Nexum a recusa;
 - **a luz do chão e as duas opções das encostas:** `docs/specs/formatos/chao-do-mapa-map.md`, §6 e §11.3; e `docs/specs/render/luz-e-materiais-dos-modelos.md`, §3;
 - **o número do Battle Castle:** a central não o diz numa frase só. A spec do chão, §6, chama esse mapa pelo nome e também de cerco. A spec dos atributos (`docs/specs/formatos/atributos-de-terreno-att.md`, "Visão geral" e §5.1) põe a grade do cerco e as muralhas do castelo dele na pasta 31, que é a do mapa 30 ([MU: World](mu-world.md)). E os dados iniciais do OpenMU, base `b53c704c6`, têm o cerco no mapa 30;
 - **a câmera, o zoom e o alcance do mouse:** `docs/specs/formatos/chao-do-mapa-map.md`, §5 e §10; e a spec de referência, I.4 e IV.8.
@@ -80,18 +88,19 @@ A central diz também que certas montarias sobem a câmera em 30 unidades e que 
 ## Invariantes relevantes
 
 - **INV-03:** é aqui que ficam os números do MU, para o kit não saber de nenhum.
-- **INV-05:** a conta do zoom vale para o tick de 40 ms, e a compilação confere que ele é esse.
-- **INV-12:** as camadas e os atributos são conferidos contra o tamanho do mapa, e as texturas, contra a lista do jogo. A imagem de luz é conferida contra o tamanho do mapa antes de virar a luz dos cantos, e uma opção desconhecida vale a padrão.
-- **INV-13:** o `CameraTargetAt` e o `SlopeRuleOf` não pedem memória.
+- **INV-05:** a conta do zoom vale para o tick de 40 ms, e a compilação confere que ele é esse. A água usa o relógio de parede, a cada quadro, e recebe o tempo pronto.
+- **INV-12:** as camadas e os atributos são conferidos contra o tamanho do mapa, e as texturas, contra a lista do jogo. A imagem de luz é conferida contra o tamanho do mapa antes de virar a luz dos cantos, e uma opção desconhecida vale a padrão. Um tempo negativo, infinito ou que não é um número deixa a água onde ela está no começo.
+- **INV-13:** o `CameraTargetAt`, o `SlopeRuleOf` e o `WaterMovementAt` não pedem memória.
 
 ## Testes
 
-No `muonline_tests`, com um mapa feito no próprio teste (`GroundOfTests.hpp`):
+No `muonline_tests`, com um mapa feito no próprio teste (`GroundOfTests.hpp`), que o `GroundOnGpu.hpp` leva até a imagem da placa:
 
 - **`GroundCameraTest.cpp`:** a posição da câmera, os cinco pontos da central nos pixels que ela dá, o ângulo vertical em três janelas, os dois planos, o zoom, o ponto que a câmera segue, os quatro cliques de exemplo e o alcance do mouse. A folga de cada um é meia unidade da última casa que a central escreve;
 - **`GroundHeightsTest.cpp`:** as alturas de exemplo, dentro e fora do mapa;
 - **`GroundCellsTest.cpp`:** as células de exemplo da central, com as duas texturas, a mistura no meio e os lugares nas imagens; cada canto sozinho; o mapa sintético dela inteiro, contra a regra escrita de novo no teste; os quatro casos da água; as células sem chão; e cada recusa, com o motivo;
 - **`GroundDrawingTest.cpp`:** a corrente inteira, das células à imagem da placa. Num mapa com morros, uma torre mais alta que a câmera e células de altura especial, a imagem só com as partes que a câmera vê é igual à de todas elas, em seis lugares, na distância mais perto e na mais longe. E o fundo aparece fora do mapa, na borda e nos buracos, ponto por ponto, e em mais nenhum lugar;
+- **`GroundWaterTest.cpp`:** a tabela da central, os quatro cantos da célula (163, 121), os dois lados da volta de 20 e da de 720 segundos, os quadros depois de 83 dias e os tempos sem sentido. Na imagem da placa, dois momentos diferentes: só mudam as células em que a central diz que a água anda, e as outras saem iguais, byte a byte. E, com uma textura em que cada ponto tem a cor dele, cada pixel mostra o ponto que a conta da central dá, em dois lugares do mapa e seis momentos;
 - **`GroundLightTest.cpp`:** os quatro cantos de exemplo da central, com a cor exata nas duas opções, e as encostas da tabela dela; o fim do mapa, que dá a volta; o Battle Castle, com contas à mão; os nomes e o padrão; a troca da opção, de ida e volta; e a linha e o tamanho da imagem.
 
 ## Itens provisórios

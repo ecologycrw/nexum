@@ -28,9 +28,9 @@
 
 namespace {
 
+using ground_of_tests::CornersOf;
 using ground_of_tests::kMapSize;
 using ground_of_tests::LayersOfTests;
-using ground_of_tests::MapOfTests;
 using mu::ground::HasGround;
 using mu::ground::kNoUpperTexture;
 using mu::ground::SurfaceOf;
@@ -43,8 +43,6 @@ using nexum::gridrpg::CellSurface;
 using nexum::gridrpg::GridCell;
 using nexum::gridrpg::GridSize;
 using nexum::gridrpg::GroundCorner;
-using nexum::gridrpg::GroundPart;
-using nexum::gridrpg::MakeGroundParts;
 using nexum::render::GroundVertex;
 using nexum::render::MovingTextures;
 
@@ -98,29 +96,14 @@ void CheckRefused(const mu::ground::GroundLayers& layers, const AttributeGrid& a
     CHECK(surfaces.error().message == reason);
 }
 
-// The four corners of a cell in the parts that the kit makes of a level map, whose textures have the sizes of
-// the ones of Lorencia (section 2).
-[[nodiscard]] std::vector<GroundCorner> CornersOf(const LayersOfTests& layers, GridCell cell) {
+// The four corners of a cell in the parts of a level map (CornersOf), whose textures have the sizes of the
+// ones of Lorencia (section 2).
+[[nodiscard]] std::vector<GroundCorner> CornersInLorencia(const LayersOfTests& layers, GridCell cell) {
     constexpr nexum::render::TextureSize kSmall{.width = 128, .height = 128};
     constexpr nexum::render::TextureSize kLarge{.width = 256, .height = 256};
-    const std::array steps{TextureStepOf(kLarge), TextureStepOf(kSmall), TextureStepOf(kLarge),
-                           TextureStepOf(kSmall)};
-    const auto surfaces = SurfacesOf(layers.View(), AttributesOf(NoAttributes()));
-    REQUIRE(surfaces.has_value());
-    const auto parts =
-        MakeGroundParts(MapOfTests(165.0F).Read(),
-                        {.surfaces = *surfaces, .topAlphas = layers.View().blend, .textureSteps = steps});
-    REQUIRE(parts.has_value());
-    for (const GroundPart& part : *parts) {
-        for (std::size_t first = 0; first < part.corners.size(); first += 4) {
-            if (part.corners[first].column == cell.x && part.corners[first].row == cell.y) {
-                const auto start = part.corners.begin() + static_cast<std::ptrdiff_t>(first);
-                return {start, start + 4};
-            }
-        }
-    }
-    FAIL("the cell is in no part");
-    return {};
+    return CornersOf(
+        layers,
+        {{TextureStepOf(kLarge), TextureStepOf(kSmall), TextureStepOf(kLarge), TextureStepOf(kSmall)}}, cell);
 }
 
 } // namespace
@@ -234,12 +217,12 @@ TEST_CASE("[0010-CA-16] a cell takes 64 x 64 pixels of its texture, by its place
     // Section 4, "Exemplo": the texture 3 has 128 x 128 pixels, and the texture 0, 256 x 256.
     LayersOfTests layers;
     layers.SetCell({.x = 143, .y = 123}, 3, kNone, {0, 0, 0, 0});
-    const std::vector<GroundCorner> paving = CornersOf(layers, {.x = 143, .y = 123});
+    const std::vector<GroundCorner> paving = CornersInLorencia(layers, {.x = 143, .y = 123});
     CHECK(paving[0].baseUv == Vec2{71.5F, 61.5F});
     CHECK(paving[1].baseUv == Vec2{72.0F, 61.5F});
     CHECK(paving[2].baseUv == Vec2{72.0F, 62.0F});
     CHECK(paving[3].baseUv == Vec2{71.5F, 62.0F});
-    const std::vector<GroundCorner> grass = CornersOf(layers, {.x = 184, .y = 121});
+    const std::vector<GroundCorner> grass = CornersInLorencia(layers, {.x = 184, .y = 121});
     CHECK(grass[0].baseUv == Vec2{46.0F, 30.25F});
     CHECK(grass[1].baseUv == Vec2{46.25F, 30.25F});
     CHECK(grass[2].baseUv == Vec2{46.25F, 30.5F});
@@ -256,7 +239,7 @@ TEST_CASE("[0010-CA-16] the four alphas of a cell go to its corners, and mix by 
           "center at its middle") {
     LayersOfTests layers;
     layers.SetCell({.x = 166, .y = 127}, 3, 2, {178, 153, 153, 178});
-    const std::vector<GroundCorner> corners = CornersOf(layers, {.x = 166, .y = 127});
+    const std::vector<GroundCorner> corners = CornersInLorencia(layers, {.x = 166, .y = 127});
     CHECK(corners[0].topAlpha == 178);
     CHECK(corners[1].topAlpha == 153);
     CHECK(corners[2].topAlpha == 153);

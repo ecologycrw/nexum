@@ -26,6 +26,10 @@ static_assert(offsetof(GroundVertex, lightRow) ==
 static_assert(offsetof(GroundVertex, topTexture) == offsetof(GroundVertex, baseTexture) + 1);
 static_assert(offsetof(GroundVertex, topAlpha) == offsetof(GroundVertex, baseTexture) + 2);
 static_assert(offsetof(GroundVertex, moving) == offsetof(GroundVertex, baseTexture) + 3);
+// The vertex stage reads who moves as two bits.
+static_assert(static_cast<unsigned>(MovingTextures::Base) == 1U);
+static_assert(static_cast<unsigned>(MovingTextures::Top) == 2U);
+static_assert(static_cast<unsigned>(MovingTextures::Both) == 3U);
 constexpr std::array<SDL_GPUVertexAttribute, 5> kVertexAttributes{{
     {.location = 0,
      .buffer_slot = 0,
@@ -58,9 +62,17 @@ struct GroundConstants {
     // Column by column, as the core keeps it and the shader reads it.
     core::Mat4 viewProjection;
     std::uint32_t lightColumns = 0;
+    GroundMovement movement;
     std::array<std::uint32_t, 3> padding{};
 };
-static_assert(sizeof(GroundConstants) == 80);
+static_assert(sizeof(GroundConstants) == 96);
+// The four numbers of the movement, one after the other, from the place where the shader reads them.
+static_assert(std::is_standard_layout_v<GroundConstants>);
+static_assert(offsetof(GroundConstants, movement) == 68);
+static_assert(offsetof(GroundMovement, waveHeight) == 4);
+static_assert(offsetof(GroundMovement, wavePhase) == 8);
+static_assert(offsetof(GroundMovement, wavePhasePerColumn) == 12);
+static_assert(sizeof(GroundMovement) == 16);
 
 // The slot of the uniform buffer: b0 of the vertex stage.
 constexpr Uint32 kGroundSlot = 0;
@@ -165,8 +177,10 @@ core::Result<PassStats> GroundPass::Record(SDL_GPURenderPass* pass, SDL_GPUComma
     const SDL_GPUTextureSamplerBinding binding{.texture = textures->gpu.get(), .sampler = sampler};
     SDL_BindGPUFragmentSamplers(pass, 0, &binding, 1);
     CountSampler(stats);
-    const GroundConstants constants{
-        .viewProjection = list.ViewProjection(), .lightColumns = light->size.columns, .padding = {}};
+    const GroundConstants constants{.viewProjection = list.ViewProjection(),
+                                    .lightColumns = light->size.columns,
+                                    .movement = list.Ground().movement,
+                                    .padding = {}};
     SDL_PushGPUVertexUniformData(commands, kGroundSlot, &constants, sizeof(constants));
     for (const GroundMeshHandle part : list.GroundParts()) {
         const GroundMesh* const mesh = GroundStoreAccess::Find(store, part);
