@@ -288,7 +288,7 @@ TEST_CASE("[0010-CA-18] every part of a ground with a piece in the image stays, 
     // used.
     std::mt19937 random(20261231);
     const auto between = [&random](double least, double most) {
-        return least + ((most - least) * (random() / 4'294'967'296.0));
+        return least + ((most - least) * (static_cast<double>(random()) / 4'294'967'296.0));
     };
     constexpr std::array<ImageSize, 3> kImages{
         {{.width = 900, .height = 500}, {.width = 300, .height = 900}, {.width = 1900, .height = 300}}};
