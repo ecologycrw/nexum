@@ -62,6 +62,12 @@ struct TestGround {
     std::vector<std::uint8_t> tops;
     // An empty one is missing.
     std::vector<core::Image> textures;
+    // One for each cell, row by row, or none when every cell has ground.
+    std::vector<bool> holes;
+
+    [[nodiscard]] bool IsHole(std::uint32_t column, std::uint32_t row) const {
+        return !holes.empty() && holes[CellPlace(column, row)];
+    }
 
     [[nodiscard]] std::size_t CornerPlace(std::uint32_t column, std::uint32_t row) const {
         return (std::size_t{row} * (columns + 1)) + column;
@@ -214,6 +220,9 @@ inline std::optional<GroundPoint> MeetGround(const TestGround& ground, const Sig
     std::optional<GroundPoint> nearest;
     for (std::uint32_t row = rows.first; row < rows.end; ++row) {
         for (std::uint32_t column = columns.first; column < columns.end; ++column) {
+            if (ground.IsHole(column, row)) {
+                continue;
+            }
             for (const bool below : {true, false}) {
                 const auto point = MeetTriangle(ground, line, column, row, below);
                 if (point && (!nearest || point->distance < nearest->distance)) {

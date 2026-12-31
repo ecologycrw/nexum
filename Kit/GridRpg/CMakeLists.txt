@@ -14,6 +14,8 @@ nexum_add_library(nexum_gridrpg
         Private/Movement/GridWalk.cpp
         Private/Movement/PathFinder.cpp
         Private/Movement/PredictedWalk.cpp
+        Private/Terrain/GroundParts.cpp
+        Private/Terrain/ViewVolume.cpp
     PUBLIC_DEPS Nexum::Core)
 
 add_subdirectory(Tests)

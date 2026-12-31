@@ -10,6 +10,7 @@
 #include "Nexum/GridRpg/Grid/HeightGrid.hpp"
 #include "Nexum/GridRpg/Light/LightGrid.hpp"
 #include "Nexum/GridRpg/Movement/PathFinder.hpp"
+#include "Nexum/GridRpg/Terrain/GroundParts.hpp"
 #include "Nexum/Time/Seconds.hpp"
 #include "Nexum/Time/TickClock.hpp"
 
@@ -23,6 +24,22 @@ namespace other_game {
 inline constexpr std::uint8_t kTallGrass = 0x80;
 // The wall of a castle, which nobody walks through. Its top is level, whatever the land under it.
 inline constexpr std::uint8_t kCastleWall = 0x10;
+
+// What covers a cell of the maps of that game, by the depth of its water: the land is of sand, the sea goes
+// over it, moving, and from the depth of 5 on there is no land to see.
+inline constexpr std::uint8_t kSandTexture = 5;
+inline constexpr std::uint8_t kSeaTexture = 31;
+[[nodiscard]] constexpr nexum::gridrpg::CellSurface LandSurfaceOf(std::uint8_t value) noexcept {
+    const std::uint32_t depth = value & 0x07U;
+    nexum::gridrpg::CellSurface surface;
+    surface.hasGround = depth < 5;
+    surface.baseTexture = kSandTexture;
+    if (depth > 0) {
+        surface.topTexture = kSeaTexture;
+        surface.topMoves = true;
+    }
+    return surface;
+}
 
 // The hero of that game wades up to the depth of 3, and tall grass never stops it.
 [[nodiscard]] nexum::gridrpg::WalkRule HeroWalkRule() noexcept;

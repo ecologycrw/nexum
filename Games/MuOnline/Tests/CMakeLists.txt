@@ -21,6 +21,8 @@ nexum_add_tests(muonline_tests
         FrameReaderTest.cpp
         FoundationScreenTest.cpp
         GroundCameraTest.cpp
+        GroundCellsTest.cpp
+        GroundDrawingTest.cpp
         GroundHeightsTest.cpp
         GroundLightTest.cpp
         HeroWalkTest.cpp

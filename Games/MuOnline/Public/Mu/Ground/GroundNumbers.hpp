@@ -1,8 +1,8 @@
 #pragma once
 
 // The numbers of the MU for the ground of a map and for the camera over it, which the kit takes as data
-// (Nexum/GridRpg/Grid, Light and Camera): the heights, the light on the slopes, how the camera sees, its zoom
-// and how far the mouse reaches.
+// (Nexum/GridRpg/Grid, Light, Camera and Terrain): the heights, the textures of the cells, the background,
+// the light on the slopes, how the camera sees, its zoom and how far the mouse reaches.
 //
 // Each number says where it comes from, always at the base c405ae907 of the client. "The spec" is the spec of
 // the ground of a map of the knowledge center (docs/specs/formatos/chao-do-mapa-map.md), and "the spec of the
@@ -13,6 +13,7 @@
 #include <cstdint>
 
 #include "Mu/World/MapAttributes.hpp"
+#include "Nexum/Core/Rgba8.hpp"
 #include "Nexum/GridRpg/Camera/AerialCamera.hpp"
 #include "Nexum/GridRpg/Camera/CameraZoom.hpp"
 #include "Nexum/GridRpg/Grid/HeightGrid.hpp"
@@ -32,6 +33,26 @@ inline constexpr nexum::gridrpg::HeightRules kHeightRules{.cellSide = 100.0F,
                                                           .specialHeight = 1'200.0F,
                                                           .farCorners = nexum::gridrpg::FarCorners::GoAround};
 static_assert(kHeightRules.AreComplete());
+
+// The textures of the ground (the spec, section 2): the numbers of the game go from 0 to 29. In the upper
+// layer of a map, 255 is no texture.
+inline constexpr std::uint8_t kGroundTextureCount = 30;
+inline constexpr std::uint8_t kNoUpperTexture = 255;
+
+// The water, the only texture that moves in the maps that Nexum draws (the spec, section 7).
+inline constexpr std::uint8_t kWaterTexture = 5;
+
+// The upper texture covers everything at a corner with this number in the blend of the map, whose numbers go
+// from 0 (the spec, section 1).
+inline constexpr std::uint8_t kWholeBlend = 255;
+
+// How many pixels of a texture a cell covers, along x and along y, whatever its size (the spec, section 4).
+inline constexpr std::uint32_t kTexelsPerCell = 64;
+
+// What is seen where there is no ground: beyond the map, in its last column and its last row, and in the
+// cells without ground (the spec, section 9). The code of the original has the three divided by 256, and the
+// spec gives this color.
+inline constexpr nexum::core::Rgba8 kBackground{.r = 10, .g = 20, .b = 14, .a = 255};
 
 // The light on the slopes in the choice of the code of 2021 (the spec, section 6.2 and section 6.4): the sun
 // and the 0.5 that every corner has. Level ground keeps its whole light.

@@ -58,7 +58,8 @@ nexum_add_library(muimport_output
 # and the commands: the options, the listing of the installation and its fingerprint, the names in the cache, the
 # check, the import and the export, which finds the model and its textures in the cache. The marks of the materials
 # are numbers of the MU module (Mu/Assets/MaterialTags.hpp), which the game will also read, and so are the two rules
-# of walking (Mu/World/MapAttributes.hpp) that count the cells of the attributes of each map.
+# of walking (Mu/World/MapAttributes.hpp) that count the cells of the attributes of each map, and the one of the two
+# textures of a cell (Mu/Ground/GroundCells.hpp) that counts the ones where they mix.
 nexum_add_library(muimport_tool
     SOURCES
         Private/App/AudioFolders.cpp

@@ -1,6 +1,5 @@
 #include "MuImport/Convert/GroundConversion.hpp"
 
-#include <algorithm>
 #include <array>
 #include <charconv>
 #include <cstddef>
@@ -13,8 +12,11 @@
 #include <utility>
 #include <vector>
 
+#include "Mu/Ground/GroundCells.hpp"
+#include "Mu/Ground/GroundNumbers.hpp"
 #include "MuImport/Convert/ConversionVersion.hpp"
 #include "Nexum/Core/Assert.hpp"
+#include "Nexum/GridRpg/Grid/GridCell.hpp"
 
 namespace muimport::convert {
 
@@ -26,17 +28,16 @@ using nexum::assets::TileField;
 // The side of the grid of a ground file fits in a side of the grid of the engine.
 static_assert(formats::kGroundGridSide <= nexum::assets::kLargestTileFieldSide);
 constexpr auto kSide = static_cast<std::uint16_t>(formats::kGroundGridSide);
-// "None" is the same number in the file and in the grid, so the upper layer goes as it is.
+// "None" is the same number in the file and in the grid, so the upper layer goes as it is, and the game reads
+// it from the grid.
 static_assert(formats::kNoUpperGroundTexture == nexum::assets::kNoUpperTile);
+static_assert(mu::ground::kNoUpperTexture == nexum::assets::kNoUpperTile);
 
 // The starts of the names of the counts of each layer, before the digits of the number.
 constexpr std::string_view kLowerTextureStart = "lower texture ";
 constexpr std::string_view kUpperTextureStart = "upper texture ";
 static_assert(kLowerTextureStart < kCountGroundMixedCells && kCountGroundMixedCells < kUpperTextureStart);
 constexpr std::size_t kNumberDigits = 3;
-
-// The upper texture covers everything at a corner with this blend.
-constexpr std::uint8_t kWholeBlend = 255;
 
 void AddLayerCounts(std::vector<CacheCount>& counts, GroundLayer layer,
                     const std::vector<std::uint8_t>& cells) {
@@ -53,20 +54,18 @@ void AddLayerCounts(std::vector<CacheCount>& counts, GroundLayer layer,
     }
 }
 
-// Whether the original game draws the upper texture of the cell over the lower one. The cell is not of the
-// last column nor of the last row.
-[[nodiscard]] bool IsMixed(const TileField& grid, std::size_t cell) {
-    const std::size_t nextRow = cell + grid.columns;
-    const auto [least, most] = std::ranges::minmax(
-        std::array{grid.blend[cell], grid.blend[cell + 1], grid.blend[nextRow], grid.blend[nextRow + 1]});
-    return grid.upper[cell] != nexum::assets::kNoUpperTile && most > 0 && least < kWholeBlend;
-}
-
+// The cells that the game draws with one texture over the other, by its own rule. The last column and the
+// last row are not drawn.
 [[nodiscard]] std::uint64_t MixedCells(const TileField& grid) {
+    const mu::ground::GroundLayers layers{.size = {.columns = grid.columns, .rows = grid.rows},
+                                          .lower = grid.lower,
+                                          .upper = grid.upper,
+                                          .blend = grid.blend};
     std::uint64_t mixed = 0;
-    for (std::size_t y = 0; y + 1 < grid.rows; ++y) {
-        for (std::size_t x = 0; x + 1 < grid.columns; ++x) {
-            if (IsMixed(grid, (y * grid.columns) + x)) {
+    for (std::int32_t y = 0; y < grid.rows; ++y) {
+        for (std::int32_t x = 0; x < grid.columns; ++x) {
+            const auto surface = mu::ground::SurfaceOf(layers, {.x = x, .y = y});
+            if (surface && surface->topTexture) {
                 ++mixed;
             }
         }

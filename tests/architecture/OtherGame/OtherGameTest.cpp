@@ -1,5 +1,6 @@
 #include <doctest/doctest.h>
 
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -15,6 +16,8 @@
 #include "Nexum/GridRpg/Grid/OccupancyGrid.hpp"
 #include "Nexum/GridRpg/Light/LightGrid.hpp"
 #include "Nexum/GridRpg/Movement/PathFinder.hpp"
+#include "Nexum/GridRpg/Terrain/GroundParts.hpp"
+#include "Nexum/GridRpg/Terrain/ViewVolume.hpp"
 #include "Nexum/Time/Seconds.hpp"
 #include "OtherGame/OtherGame.hpp"
 
@@ -211,4 +214,76 @@ TEST_CASE("[0010-CA-14] another game of the genre has the light of the kit with 
     CHECK(colorAt({.x = 1, .y = 0}) == kSand);
     CHECK(colorAt({.x = 2, .y = 0}) == kSand);
     CHECK(colorAt({.x = 0, .y = 2}) == kGrass);
+}
+
+TEST_CASE("[0010-CA-18] another game of the genre has the ground of the kit in parts, with textures of its "
+          "own, and draws the ones that its own camera sees") {
+    // An island of 50 x 40 cells, 1 m above the sea, with a deep bay in its corner, a pond of one cell and
+    // the wall of a castle, whose top is at 12 m.
+    constexpr nexum::gridrpg::GridSize kIsland{.columns = 50, .rows = 40};
+    std::vector<std::uint8_t> values(kIsland.CellCount());
+    for (std::int32_t y = 0; y < 16; ++y) {
+        for (std::int32_t x = 32; x < kIsland.columns; ++x) {
+            values[kIsland.PlaceOf({.x = x, .y = y})] = 7;
+        }
+    }
+    values[kIsland.PlaceOf({.x = 3, .y = 2})] = 2;
+    values[kIsland.PlaceOf({.x = 20, .y = 20})] = other_game::kCastleWall;
+    const auto attributes = AttributeGrid::FromValues(kIsland.columns, kIsland.rows, values);
+    REQUIRE(attributes.has_value());
+    const auto land = nexum::gridrpg::HeightGrid::FromHeights(
+        *attributes, std::vector<float>(kIsland.CellCount(), 1.0F), other_game::kLandHeights);
+    REQUIRE(land.has_value());
+    std::vector<nexum::gridrpg::CellSurface> surfaces;
+    for (const std::uint8_t value : values) {
+        surfaces.push_back(other_game::LandSurfaceOf(value));
+    }
+    // An image of sand is as large as 2 x 2 cells, and one of the sea, as 8 x 4 of them.
+    std::vector<nexum::core::Vec2> steps(32, nexum::core::Vec2{1.0F, 1.0F});
+    steps[other_game::kSandTexture] = {0.5F, 0.5F};
+    steps[other_game::kSeaTexture] = {0.125F, 0.25F};
+    const std::vector<std::uint8_t> alphas(kIsland.CellCount(), 160);
+    const auto parts = nexum::gridrpg::MakeGroundParts(
+        *land, {.surfaces = surfaces, .topAlphas = alphas, .textureSteps = steps});
+    REQUIRE(parts.has_value());
+
+    // Of the 4 x 3 parts, the two of the bay do not exist. With a number of another game hidden in the kit,
+    // at least one of these would be another: a cell of 100, another height over the walls, a texture 5 that
+    // moves, a sea that moves only over the sea, no texture above 29, or 64 pixels of an image in each cell.
+    CHECK(parts->size() == 10);
+    const nexum::gridrpg::GroundPart& walled = parts->at(3);
+    CHECK(walled.firstCell == GridCell{.x = 16, .y = 16});
+    CHECK(walled.box.least == nexum::core::Vec3{32.0F, 32.0F, 1.0F});
+    CHECK(walled.box.most == nexum::core::Vec3{64.0F, 64.0F, 12.0F});
+    // The pond is in the first part, after 2 rows of 16 cells and 3 cells more.
+    const nexum::gridrpg::GroundCorner& pond = parts->front().corners.at(std::size_t{4} * 35);
+    CHECK(pond.position == nexum::core::Vec3{6.0F, 4.0F, 1.0F});
+    CHECK(pond.baseTexture == other_game::kSandTexture);
+    CHECK(pond.topTexture == other_game::kSeaTexture);
+    CHECK(pond.baseUv == nexum::core::Vec2{1.5F, 1.0F});
+    CHECK(pond.topUv == nexum::core::Vec2{0.375F, 0.5F});
+    CHECK(pond.topAlpha == 160);
+    CHECK_FALSE(pond.baseMoves);
+    CHECK(pond.topMoves);
+
+    // The parts that the camera of this game sees from the west and from near the north of the island, worked
+    // out apart from the kit, with each triangle of the land cut by the edges of the image.
+    const auto seenFrom = [&parts](const DVec3& hero, double distance) {
+        const nexum::gridrpg::AerialCamera camera(other_game::kHeroCamera, hero, distance);
+        const nexum::gridrpg::ViewVolume volume(camera.Projection({.width = 1600, .height = 900}) *
+                                                camera.View());
+        std::vector<GridCell> seen;
+        for (const nexum::gridrpg::GroundPart& part : *parts) {
+            if (volume.MaySee(part.box)) {
+                seen.push_back(part.firstCell);
+            }
+        }
+        return seen;
+    };
+    const std::vector<GridCell> fromTheWest{
+        {.x = 0, .y = 0}, {.x = 16, .y = 0}, {.x = 0, .y = 16}, {.x = 16, .y = 16}, {.x = 0, .y = 32}};
+    const std::vector<GridCell> fromTheNorth{
+        {.x = 16, .y = 16}, {.x = 32, .y = 16}, {.x = 16, .y = 32}, {.x = 32, .y = 32}};
+    CHECK(seenFrom({24.0, 30.0, 1.0}, 16.0) == fromTheWest);
+    CHECK(seenFrom({60.0, 50.0, 1.0}, 8.0) == fromTheNorth);
 }

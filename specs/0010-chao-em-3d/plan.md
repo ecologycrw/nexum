@@ -59,7 +59,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `nexum_render`, `nexum_render_tests`, `nexum_render_allocation_tests`, `nexum_render_shaders` | o desenho do chão, os shaders dele e as contagens do quadro, com o depósito das peças de um chão e a pilha de texturas, e o que os três jeitos de desenhar dividem num lugar só (T19); quanto o quadro esperou pela tela; e a cópia de uma vez da imagem lida da placa (T08) |
 | `MuOnline`, `muonline_tests`, `muonline_frame_allocation_tests`, `muonline_real_cache_tests` | a ligação com o `nexum_asset_loading` (T12); a área nova `Mu/Ground`; a aba em 3D no `Mu/MapTool`; o tempo do processador no `Mu/Foundation`; as cópias da P-0066 e da P-0080; nos testes que desenham sem janela, um dispositivo de vídeo por arquivo (T08); e, no `Mu/Assets`, o nome da grade do chão no cache, com as listas dos modelos e dos mapas mostrando que a deixam de fora (T15) |
 | `MuClient` | a espera pelo próximo tick das três janelas, num lugar só (T11); as opções `--at X,Y` (a célula para onde a câmera olha) e `--ground` (a captura só do chão), só no build de desenvolvimento; e, no `CMakeLists.txt` dele, cada etiqueta das fatias 4 a 9 logo antes do teste dela (T04) |
-| `muimport_formats`, `muimport_tool`, `muimport_tests`, `muimport_allocation_tests`, `muimport_real_data_tests` | a leitura e a conversão do `.map`, o relatório, a versão da conversão, a P-0064 e a P-0066; e, na importação, a origem de uma grade do chão, que o valor novo do índice já pede (T13) |
+| `muimport_formats`, `muimport_tool`, `muimport_tests`, `muimport_allocation_tests`, `muimport_real_data_tests` | a leitura e a conversão do `.map`, o relatório, a versão da conversão, a P-0064 e a P-0066; na importação, a origem de uma grade do chão, que o valor novo do índice já pede (T13); e a contagem das células misturadas pela regra da `Mu/Ground` (T20) |
 | `nexum_gridrpg` e os testes dele, `nexum_animation` (T05) | só comentários e a conferência vazia do `PredictedWalkTest.cpp` (P-0080) |
 | `tests/integration/openmu` | a última coluna da zona segura no `WalkOnTheServer.cmake`: 172, e não 169, com a fonte (T05); e a ligação do `openmu_wrong_walk` com o `nexum_asset_loading` (T12) |
 | `tests/visual` | as cenas `visual_proof_0010_ground` (nova) e `visual_proof_0010_map_tool`, no lugar da `visual_proof_0009_map_tool`; e a etiqueta da fatia 8, que sai da cena da fatia 9 (T04) |
@@ -70,8 +70,8 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 |---|---|
 | Kit: `Camera` (nova) | nenhuma |
 | Kit: `Light` (nova) | `Grid` |
-| Kit: `Terrain` (nova) | `Grid` e `Light` |
-| MU: `Ground` (nova, nos dois builds) | `Assets` e `World`. Na T17, só a `World`, pelo bit da altura especial; a `Assets` entra na lista com a carga (T22) |
+| Kit: `Terrain` (nova) | `Grid`. A `Light` não foi preciso: o canto da luz é o mesmo da grade, uma coluna e uma linha (T20) |
+| MU: `Ground` (nova, nos dois builds) | `Assets` e `World`. Na T17, só a `World`, pelo bit da altura especial, e na T20 também pelo da célula sem chão; a `Assets` entra na lista com a carga (T22) |
 | MU: `MapTool` | as de hoje e a `Ground` |
 
 ## Os consertos e as regras
@@ -131,7 +131,12 @@ Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jog
   - **a encosta** é o triângulo dos outros três cantos da célula, como na §6.3. A altura é a que veio do arquivo, também ao lado de uma célula de altura especial, e os cantos que faltam seguem a regra das alturas do jogo: por isso a ligação da `Light` com a `Grid`;
   - **a luz chega por canto,** linha por linha a partir de y = 0, e quem vira a imagem é o jogo;
   - **a soma, o corte e o truncamento:** o quadro soma as luzes dele numa cópia da base, e uma função dá os 4 bytes no fim. Nada corta antes disso.
-- **`Terrain/GroundParts.hpp`:** o chão em partes de 16 × 16 células, cada uma com a malha e a caixa em volta dela, e as que uma câmera vê. O jogo diz, para cada célula, o desenho de baixo, o de cima, se cada um anda e se a célula existe. A última coluna e a última linha não são desenhadas.
+- **`Terrain/GroundParts.hpp`:** o chão em partes de 16 × 16 células, cada uma com a malha e a caixa em volta dela, e as que uma câmera vê. O jogo diz, para cada célula, o desenho de baixo, o de cima, se cada um anda e se a célula existe. A última coluna e a última linha não são desenhadas. Como ficou (T20):
+  - **o que a câmera vê** tem o cabeçalho dele, `Terrain/ViewVolume.hpp`: a pergunta é sobre uma caixa qualquer, feita com a matriz da câmera, então a `Terrain` não usa a `Camera`, e os objetos do mapa podem usá-la depois. O "não" é certo, e o "sim" pode ser à toa;
+  - **a folga** da pergunta é o que o arredondamento da placa pode mover um ponto, e cresce com os números da conta: longe da origem, ela é maior;
+  - **quanto da imagem uma célula cobre** também vem do jogo, um passo para cada textura, porque o lugar na textura sai da posição no mapa inteiro;
+  - **o canto** que o Kit dá tem tudo o que o vértice da placa pede, sem ser o tipo dele. Quem copia um no outro é o jogo (`GroundVertices`);
+  - **depois da carga, só as caixas ficam** no computador: as malhas estão na placa.
 
 ## O chão no Engine/Render
 
@@ -153,7 +158,8 @@ Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jog
 | `GroundLight` | as duas opções da luz das encostas, com os nomes, o padrão e a regra de cada mapa; e a luz de cada canto, tirada da imagem, com a recusa de outro tamanho (T18) |
 | `CameraTarget` | o ponto que a câmera segue: os pés do personagem e, numa célula de altura especial, Z = 1.201 (T17) |
 | `GroundTextures` | o nome da textura de cada índice e as pastas com um chão especial, com o motivo de cada uma |
-| `GroundCells` | a regra das duas camadas: qual é a de baixo, qual é a de cima e quais andam |
+| `GroundCells` | a regra das duas camadas: qual é a de baixo, qual é a de cima e quais andam; qual célula não tem chão; quanto da textura uma célula cobre; e a recusa de outro tamanho e de uma textura fora das 30 (T20) |
+| `GroundVertices` | os cantos do Kit como o Render os recebe, porque um não conhece o outro (T20) |
 | `GroundLoading` | a carga de um mapa: num worker, as grades, a luz, as texturas e as partes; na thread principal, o envio dentro dos 2 ms do quadro |
 
 - **As texturas com o mesmo nome em `.jpg` e `.tga`:** o chão usa a `.jpg`. A `.tga` de mesmo nome é a da grama.
@@ -192,7 +198,7 @@ Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jog
 | Item provisório | Por que é provisório | Destino |
 |---|---|---|
 | A luz das encostas só se troca no painel da ferramenta do mapa, e a escolha não fica salva (item novo) | a configuração do jogador chega no M7, com a chave `video.classic_slope_light` do [ADR 0057](../../docs/adr/0057-render-forward-e-luz-das-encostas.md) | M7 |
-| A grama não é desenhada: o campo aparece só com a textura do chão (item novo) | pede outro jeito de desenhar e o gerador de sorteios (TD-0022); combina com os tufos, que são objetos | M3 |
+| A grama não é desenhada: o campo aparece só com a textura do chão ([TD-0089](../../docs/TECH_DEBT.md), T20) | pede outro jeito de desenhar e o gerador de sorteios (TD-0022); combina com os tufos, que são objetos | M3 |
 | Os mapas com um chão especial não abrem em 3D (item novo) | cada caso pede uma peça própria, e nenhum é preciso para Lorencia | M4 |
 | O chão em 3D só aparece na ferramenta do mapa; a tela do jogo continua com o cartão de teste ([TD-0014](../../docs/TECH_DEBT.md)) e não espera o mapa ([TD-0033](../../docs/TECH_DEBT.md)) | só o chão ainda não é o mundo | M3 |
 | Uma luz nova do chão vai à placa num envio próprio, que não serve a uma luz que muda a cada quadro ([TD-0088](../../docs/TECH_DEBT.md), T19) | nesta fatia, a luz só muda com a troca das encostas; as tochas são da fatia das luzes dinâmicas | M3 |
@@ -276,6 +282,7 @@ Os exemplos foram refeitos só com a descrição, num roteiro próprio fora do r
 | a célula (166, 127), camadas 3 e 2, alfas 178, 153, 153 e 178 | no centro, a = 0,649: 35,1% da de baixo e 64,9% da de cima | calculado; bate com a central |
 | a célula (150, 115), camadas 0 e 0, alfas 255, 255, 229 e 255 | a base continua sendo a camada 1, com a 2 por cima | calculado pela descrição |
 | os quatro alfas em 255, com a camada 2 = 7 | só a textura 7 | calculado pela descrição |
+| os quatro alfas em 255, sem camada 2 | pela letra da §3, a base seria "nenhuma"; nenhum dos 49 mapas tem uma célula assim, e o Nexum recusa o mapa, com o motivo | conferido no cache do dono (T20) |
 
 ### Comportamento: a luz do chão
 
@@ -418,7 +425,7 @@ O dono pode copiar os três textos abaixo para uma sessão aberta na pasta da ce
 | Dado | Conferência do Nexum | Alvo de fuzzing |
 |---|---|---|
 | O arquivo do chão da instalação | o tamanho antes de decifrar, o número do mapa, a versão e os índices | `muimport_map`, que desde a T15 também converte, grava a grade do chão e a lê de novo; e o `muimport_att`, cujo leitor divide com ele dois textos (T14) |
-| A grade do chão do cache | a marca, a versão, o reservado e os lados antes de pedir memória; o tamanho das três partes; os bytes que sobram | `nexum_assets_tile_field` |
+| A grade do chão do cache | a marca, a versão, o reservado e os lados antes de pedir memória; o tamanho das três partes; os bytes que sobram. Ao montar o chão, o tamanho contra o dos atributos e o das alturas, e cada textura desenhada contra as 30 do jogo (T20) | `nexum_assets_tile_field` |
 | O índice do cache, com o valor novo, e as duas grades de hoje, que dividem o cabeçalho com a do chão (T13) | as mesmas recusas de hoje, com os mesmos motivos; no índice, o 5 passa a ser aceito, e o primeiro valor desconhecido é o 6 | `nexum_assets_cache_index`, `nexum_assets_height_field`, `nexum_assets_cell_field`, `muimport_ozb` e `muimport_att` |
 | Os quatro leitores que ganham o cabeçalho comum (P-0066) | as mesmas recusas de hoje, com os mesmos motivos | `nexum_assets_model`, `nexum_assets_cache_index`, `nexum_assets_height_field`, `nexum_assets_cell_field` |
 | Os leitores do `muimport` que ganham o inteiro e o número do caminho (P-0066 e P-0064) | as mesmas recusas de hoje; no número do caminho, uma regra só | `muimport_ozb`, `muimport_att`, `muimport_tables`, `muimport_audio` e `muimport_ozt`, que lê os lados da imagem (T10); e o `muimport_model`, só pelo cabeçalho comum, porque ele grava o modelo do cache e o lê de novo (T10) |
@@ -452,7 +459,7 @@ O dono pode copiar os três textos abaixo para uma sessão aberta na pasta da ce
 | CA-15 | `nexum_gridrpg_tests` (a altura e a comparação com a busca bruta), `other_game_tests` e `muonline_tests` (os cliques de exemplo); os 100 pontos em `muonline_real_cache_tests`, com a sabotagem na diagonal | a célula e o ponto |
 | CA-16 | `nexum_render_tests` (a imagem da placa contra a calculada à parte, em cada backend) e `muonline_tests` (as escolhas de cada célula), com a sabotagem na diagonal, no corte da luz e na mistura | os pixels lidos da placa |
 | CA-17 | `nexum_render_tests` e `muonline_tests` (as células que andam e os exemplos) | os pixels lidos da placa |
-| CA-18 | `nexum_gridrpg_tests` (as partes vistas), `other_game_tests` e `nexum_render_tests` (a imagem com e sem o corte) | as contagens do quadro e os pixels |
+| CA-18 | `nexum_gridrpg_tests` (as partes vistas), `other_game_tests`, `nexum_render_tests` (a imagem de um chão em partes, com e sem as que não aparecem, e o que fica vazio) e `muonline_tests` (a corrente inteira: as escolhas do MU, o corte do Kit e a imagem da placa, porque os testes do Render não podem usar o Kit, T20) | as contagens do quadro e os pixels |
 | CA-19 | `muonline_tests` (a carga, os 50 mapas, as recusas e o fechamento no meio), com a sabotagem | o estado da carga, as contagens da placa e o texto do painel |
 | CA-20 | `muonline_tests` (as abas, a câmera com e sem sessão e a troca da luz) | a câmera e os pixels da cena |
 | CA-21 | `muonline_tests` (o mouse de mentira sobre o chão, comparado com o mapa em 2D) | a célula marcada, os bytes enviados e o lugar das marcas |

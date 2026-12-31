@@ -5,10 +5,12 @@
 
 #include <doctest/doctest.h>
 
+#include <array>
 #include <cstdint>
 #include <utility>
 #include <vector>
 
+#include "Mu/Ground/GroundCells.hpp"
 #include "Mu/Ground/GroundNumbers.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
@@ -60,6 +62,41 @@ public:
 private:
     std::vector<float> m_heights;
     std::vector<std::uint8_t> m_attributes;
+};
+
+// The textures of a map, to be changed: the first one everywhere, with none over it.
+class LayersOfTests {
+public:
+    void SetTextures(nexum::gridrpg::GridCell cell, std::uint8_t lower, std::uint8_t upper) {
+        m_lower.at(kMapSize.PlaceOf(cell)) = lower;
+        m_upper.at(kMapSize.PlaceOf(cell)) = upper;
+    }
+
+    void SetBlend(nexum::gridrpg::GridCell corner, std::uint8_t blend) {
+        m_blend.at(kMapSize.PlaceOf(corner)) = blend;
+    }
+
+    // The textures of a cell and how much the upper one covers at its four corners, in the order of
+    // MapOfTests::SetCell.
+    void SetCell(nexum::gridrpg::GridCell cell, std::uint8_t lower, std::uint8_t upper,
+                 const std::array<std::uint8_t, 4>& blend) {
+        SetTextures(cell, lower, upper);
+        SetBlend(cell, blend[0]);
+        SetBlend({.x = cell.x + 1, .y = cell.y}, blend[1]);
+        SetBlend({.x = cell.x + 1, .y = cell.y + 1}, blend[2]);
+        SetBlend({.x = cell.x, .y = cell.y + 1}, blend[3]);
+    }
+
+    // Only while these layers exist and do not change.
+    [[nodiscard]] mu::ground::GroundLayers View() const {
+        return {.size = kMapSize, .lower = m_lower, .upper = m_upper, .blend = m_blend};
+    }
+
+private:
+    std::vector<std::uint8_t> m_lower = std::vector<std::uint8_t>(kMapSize.CellCount());
+    std::vector<std::uint8_t> m_upper =
+        std::vector<std::uint8_t>(kMapSize.CellCount(), mu::ground::kNoUpperTexture);
+    std::vector<std::uint8_t> m_blend = std::vector<std::uint8_t>(kMapSize.CellCount());
 };
 
 } // namespace ground_of_tests

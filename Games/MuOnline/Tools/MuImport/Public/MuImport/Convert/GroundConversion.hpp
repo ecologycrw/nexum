@@ -54,9 +54,10 @@ struct GroundTexture {
 // - for each texture that the lower layer has, its cells, and the same for the upper layer
 //   (GroundTextureCountName). The cells of a layer add up to all the cells of the grid;
 // - the cells where the original game draws the upper texture over the lower one
-//   (kCountGroundMixedCells), by the knowledge center (docs/specs/formatos/chao-do-mapa-map.md, section 3):
-//   the cell has an upper texture, which covers something at one of its four corners and not everything at
-//   all of them. The last column and the last row have no corners after them, and are not drawn (section 9).
+//   (kCountGroundMixedCells), by the rule of the game (Mu/Ground/GroundCells.hpp): the cell has an upper
+//   texture, which covers something at one of its four corners and not everything at all of them. The last
+//   column and the last row have no corners after them, and are not drawn. Whether the map has ground there
+//   is not in its file, and does not count.
 [[nodiscard]] std::vector<nexum::assets::CacheCount> CountGround(const nexum::assets::TileField& grid);
 
 } // namespace muimport::convert
