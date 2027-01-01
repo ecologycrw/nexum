@@ -380,7 +380,7 @@ Os programas ficam em `build/linux-fuzz/fuzz/`, e o `targets.txt` dessa pasta di
 
 ### A hora de fuzzing
 
-O fluxo `fuzz-hour` (`.github/workflows/fuzz-hour.yml`) roda por 1 hora, no GitHub, cada alvo que o arquivo `tests/fuzz/one-hour.txt` pede. Todos os alvos de hoje já tiveram a hora deles, menos o `nexum_assets_tile_field` e o `muimport_map`, que são da fatia 10 e a terão nela: os 13 do M1, na fatia 7; os dois novos da fatia 8, o `muimport_att` e o `nexum_assets_cell_field`, na própria fatia; e os oito que faltavam, os da rede, o da gravação, o da versão e o do PNG, na fatia 9. Ainda não há uma rodada toda noite ([TD-0072](../TECH_DEBT.md)).
+O fluxo `fuzz-hour` (`.github/workflows/fuzz-hour.yml`) roda por 1 hora, no GitHub, cada alvo que o arquivo `tests/fuzz/one-hour.txt` pede. Todos os alvos de hoje já tiveram a hora deles: os 13 do M1, na fatia 7; os dois novos da fatia 8, o `muimport_att` e o `nexum_assets_cell_field`, na própria fatia; os oito que faltavam, os da rede, o da gravação, o da versão e o do PNG, na fatia 9; e os dois novos da fatia 10, o `nexum_assets_tile_field` e o `muimport_map`, nela. Ainda não há uma rodada toda noite ([TD-0072](../TECH_DEBT.md)).
 
 1. **Pedir.** No `tests/fuzz/one-hour.txt`, deixe só os alvos que vão rodar, um por linha, com o nome do `nexum_add_fuzz_target(`, e diga o motivo no comentário. O envio dessa mudança para uma branch `fatia/**` começa a rodada. Um envio que não muda o arquivo não começa outra nem cancela a que está rodando. Um nome desconhecido ou repetido, ou um pedido vazio, falha antes de compilar. Ele também pode ser pedido à mão, na aba "Actions".
 2. **Conferir.** Cada alvo tem um job, `fuzz-hour (<alvo>)`, e todos rodam ao mesmo tempo: a rodada dos 13 levou 1 h 3 min. A prova são todos os jobs verdes, e um job cancelado não conta. No fim do registro de cada um, a linha "Done N runs in N second(s)" diz quanto tempo ele rodou.
@@ -390,6 +390,7 @@ O fluxo `fuzz-hour` (`.github/workflows/fuzz-hour.yml`) roda por 1 hora, no GitH
 
 - **`muonline_recording`:** faz o replay inteiro de cada gravação válida. Ele alcança a gravação, a tradução, a visão do mundo, o cliente online, as regras do andar e as áreas `Grid` e `Movement` do Kit: quase toda mudança no andar;
 - **`muonline_dialect_packets`:** lê também o item e a aparência, traduz a mensagem e a aplica na visão do mundo;
+- **`nexum_authoring_layout`:** desenha as ferramentas depois de ler a arrumação, com três painéis comuns. Uma mudança no desenho da casca, como no `ToolPanels.cpp`, também o alcança;
 - **o `PacketFields.hpp`** alcança o `muonline_frame_reader`, o `muonline_cipher`, o `muonline_dialect_packets` e o `muonline_recording`;
 - **o `CellText.hpp`,** da raiz do módulo MU, alcança o `muonline_dialect_packets` e o `muonline_recording`, pelas linhas do log da visão do mundo, e o `CountText.hpp`, só o `muonline_recording`;
 - **o `MessageText.hpp` do `muimport`** alcança todos os alvos dele, e o `ByteAt.hpp`, o `muimport_att`, o `muimport_audio`, o `muimport_map`, o `muimport_ozb`, o `muimport_ozt` e o `muimport_tables`;
