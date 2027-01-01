@@ -171,11 +171,12 @@ nexum_add_direct3d12_run(muonline_frame_allocation_tests)
 # INV-13, since slice 8: nor does what the window of the authoring tools does at every frame around the drawing, nor
 # the panels of the map tool; and CA-16 of slice 8: nor does the whole frame of MuClient with the map tool, with a
 # replay running in it. CA-17 of slice 9: nor does that frame while the character and the others walk, live and in a
-# replay; the same without the tool, also in the build of the player, is in FrameAllocationTest.cpp.
+# replay; the same without the tool, also in the build of the player, is in FrameAllocationTest.cpp. CA-22 of slice
+# 10: nor does it with the ground in 3D in front, in a live session and without one.
 if(NEXUM_AUTHORING)
-    target_sources(muonline_frame_allocation_tests PRIVATE MapAppFrameAllocationTest.cpp
-        MapPanelFrameAllocationTest.cpp MapWalkFrameAllocationTest.cpp ToolWindowFrameAllocationTest.cpp
-        ViewerFrameAllocationTest.cpp ${map_app_sources} ${tool_window_sources})
+    target_sources(muonline_frame_allocation_tests PRIVATE GroundFrameAllocationTest.cpp
+        MapAppFrameAllocationTest.cpp MapPanelFrameAllocationTest.cpp MapWalkFrameAllocationTest.cpp
+        ToolWindowFrameAllocationTest.cpp ViewerFrameAllocationTest.cpp ${map_app_sources} ${tool_window_sources})
     target_include_directories(muonline_frame_allocation_tests PRIVATE "${tool_window_folder}")
     target_compile_definitions(muonline_frame_allocation_tests PRIVATE NEXUM_AUTHORING_ENABLED=1)
     target_link_libraries(muonline_frame_allocation_tests PRIVATE nexum_test_log nexum_test_paths)

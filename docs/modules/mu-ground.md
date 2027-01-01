@@ -145,7 +145,7 @@ A central diz também que certas montarias sobem a câmera em 30 unidades e que 
 - **INV-06:** nada é lido, conferido nem montado na thread principal: ela só envia o que o worker deixou pronto, dentro do tempo do quadro.
 - **INV-11:** o que está na placa pertence ao mapa pedido e sai junto com ele.
 - **INV-12:** na carga, cada arquivo do mapa é conferido inteiro antes do uso, com um limite de bytes, e as três grades e a luz têm de ter o mesmo tamanho. As camadas e os atributos são conferidos contra o tamanho do mapa, e as texturas, contra a lista do jogo. A imagem de luz é conferida contra o tamanho do mapa antes de virar a luz dos cantos, e uma opção desconhecida vale a padrão. Um tempo negativo, infinito ou que não é um número deixa a água onde ela está no começo.
-- **INV-13:** o `CameraTargetAt`, o `SlopeRuleOf` e o `WaterMovementAt` não pedem memória.
+- **INV-13:** o `CameraTargetAt`, o `SlopeRuleOf`, o `WaterMovementAt` e o `ShowGround` não pedem memória. A medição é a do quadro inteiro da ferramenta do mapa ([MU: MapTool](mu-maptool.md#testes)).
 
 ## Testes
 

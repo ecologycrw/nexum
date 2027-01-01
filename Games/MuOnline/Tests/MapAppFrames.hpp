@@ -1,8 +1,9 @@
 #pragma once
 
 // MuClient with the map tool, for the tests of the memory of its frames (INV-13;
-// MapAppFrameAllocationTest.cpp and MapWalkFrameAllocationTest.cpp), only in the development build: the
-// program is the real one (App/Private/MapApp.hpp), in its window, with its workers and its session, over a
+// MapAppFrameAllocationTest.cpp and MapWalkFrameAllocationTest.cpp, with the map seen from above, and
+// GroundFrameAllocationTest.cpp, with the ground in 3D), only in the development build: the program is the
+// real one (App/Private/MapApp.hpp), in its window, with its workers and its session, over a
 // cache in memory. Two things of a frame are given by the test (MapApp::Frame): its times, so nothing depends
 // on how fast the computer is, and its drawing, which goes to a target without a window of the same GPU, as
 // in the other tests of the frames (docs/modules/mu-maptool.md, "Testes").
@@ -31,12 +32,14 @@
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Authoring/ToolShell.hpp"
+#include "Nexum/Core/Image.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Platform/Application.hpp"
 #include "Nexum/Platform/EnvironmentPath.hpp"
 #include "Nexum/Platform/Window.hpp"
+#include "Nexum/Render/FrameStats.hpp"
 #include "Nexum/Render/OffscreenTarget.hpp"
 #include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/SceneList.hpp"
@@ -57,17 +60,22 @@ namespace map_app_frames {
 using nexum::core::Vec2;
 using nexum::time::Seconds;
 
-// The five panels, by the end of the names of their windows: the shell names the window of a panel with its
-// text and, after ###, its fixed name (ToolShell.hpp).
-inline constexpr std::array<std::string_view, 5> kPanelWindows{"###Inspector", "###Map", "###Maps",
-                                                               "###Layers", "###Around"};
-inline constexpr std::size_t kPanelCount = kPanelWindows.size();
+// The tab that is in front in the middle of the tools: the ground in 3D, on which they open, or the map seen
+// from above, beside it.
+enum class Tab : std::uint8_t { Ground, Map };
+
+// The five panels that are seen, by the end of the names of their windows: the shell names the window of a
+// panel with its text and, after ###, its fixed name (ToolShell.hpp).
+inline constexpr std::size_t kPanelCount = 5;
+[[nodiscard]] constexpr std::array<std::string_view, kPanelCount> PanelWindows(Tab tab) {
+    return {"###Inspector", tab == Tab::Ground ? "###Ground" : "###Map", "###Maps", "###Layers", "###Around"};
+}
 
 // What the frames showed, in plain numbers, so that counting asks for no memory.
 struct Shown {
-    // The frames in which ImGui drew the window of each panel, in the order of kPanelWindows.
+    // The frames in which ImGui drew the window of each panel, in the order of PanelWindows.
     std::array<int, kPanelCount> panels{};
-    // The frames whose drawing reached the target, with the image of the map and the tools.
+    // The frames whose drawing reached the target, with the map or its ground and the tools.
     int drawn = 0;
     // The frames that ran at least one tick.
     std::size_t withTicks = 0;
@@ -75,12 +83,12 @@ struct Shown {
 
 class ProgramInMemory {
 public:
-    // Opens the program with the session of `parts`, over a cache with `files`. The arrangement of its
-    // windows goes to a folder of the test, with this name.
+    // Opens the program with the session of `parts`, or without one, over a cache with `files`, and with this
+    // tab in front. The arrangement of its windows goes to a folder of the test, with this name.
     ProgramInMemory(std::string_view name, mu::app::ClientOptions options,
                     std::vector<map_test_cache::CacheFile> files, mu::app::OnlineParts parts,
-                    nexum::debug::Logger& log)
-        : m_client(parts.client.get()) {
+                    nexum::debug::Logger& log, Tab tab = Tab::Map)
+        : m_client(parts.client.get()), m_tab(tab) {
         // CTest may run the two runs of the program of the tests on Windows at the same time.
         const bool named =
             nexum::platform::EnvironmentPath(nexum::test_support::kExpectedGpuBackendVariable).has_value();
@@ -92,9 +100,10 @@ public:
         REQUIRE_MESSAGE(mounted.has_value(), (mounted ? "" : mounted.error().message));
         m_app = map_shell::Require(mu::app::MapApp::Create(
             options, std::move(cache), mu::app::ClientSession(std::move(parts), nullptr, log), log));
-        // The tool opens on the ground in 3D, and these tests use the map seen from above, in the tab beside
-        // it.
-        m_app->Tools().Shell().BringToFront("Map");
+        // The tool opens on the ground.
+        if (m_tab == Tab::Map) {
+            m_app->Tools().Shell().BringToFront("Map");
+        }
         const auto backend =
             nexum::test_support::CheckExpectedGpuBackend(m_app->Window().Device().Description().backend);
         REQUIRE_MESSAGE(backend.has_value(), (backend ? "" : backend.error().message));
@@ -115,20 +124,27 @@ public:
 
     [[nodiscard]] mu::maptool::MapTools& Tools() noexcept { return m_app->Tools(); }
     [[nodiscard]] const mu::maptool::MapTools& Tools() const noexcept { return m_app->Tools(); }
+    // Only with a session.
     [[nodiscard]] const mu::online::OnlineClient& Client() const noexcept { return *m_client; }
+    [[nodiscard]] Tab FrontTab() const noexcept { return m_tab; }
     [[nodiscard]] nexum::render::OffscreenTarget& Target() noexcept { return *m_target; }
     [[nodiscard]] nexum::platform::PixelSize Size() const { return m_app->Window().Size(); }
+    // What the last frame drew under the tools; null before the first one that went to the target.
+    [[nodiscard]] const nexum::render::SceneList* Scene() const noexcept { return m_scene; }
+    // How far the next frame is from the last tick to the next one: the tools place everybody with it.
+    [[nodiscard]] float Alpha() const noexcept { return m_ticks.Alpha(); }
     [[nodiscard]] const Shown& Counts() const noexcept { return m_shown; }
     void ForgetCounts() noexcept { m_shown = {}; }
 
     // The first frames, drawn into the window: the ticks that bring the character, and then frames without
-    // time, so no tick, until the workers read the list and the map and the window shows them. The session is
-    // then always at the same place, however long the workers and the window took.
+    // time, so no tick, until the workers read the list and the map, the ground is whole on the GPU and the
+    // window shows them. The session is then always at the same place, however long the workers and the
+    // window took.
     void OpenTheMap() {
         for (int frame = 0; frame < 5; ++frame) {
             FrameInWindow(Seconds{nexum::time::kTickDuration});
         }
-        REQUIRE(m_client->View().HeroState().loaded);
+        REQUIRE((m_client == nullptr || m_client->View().HeroState().loaded));
         const nexum::time::MonotonicClock clock;
         while (!ShowsTheMap() && clock.Elapsed() < viewer_setup::kPatience) {
             FrameInWindow(Seconds{0.0});
@@ -153,6 +169,15 @@ public:
         return good;
     }
 
+    // The image of the last frame, with the water of the ground as it is this much later. It reads the GPU,
+    // so it is for after the measured frames.
+    [[nodiscard]] nexum::core::Image PictureWithTheWaterAfter(Seconds later) {
+        nexum::render::SceneList scene;
+        Tools().FillScene(scene, m_now + later);
+        REQUIRE(DrawWithoutTheWindow(scene, Tools().Overlay()).has_value());
+        return map_shell::Require(m_target->ReadImage());
+    }
+
     // Gives the window an event of the person at this place, and says whether the program goes on.
     [[nodiscard]] bool Give(nexum::platform::EventKind kind, Vec2 place,
                             nexum::platform::MouseButton button = nexum::platform::MouseButton::Left,
@@ -173,10 +198,15 @@ private:
         REQUIRE(m_app->Frame(m_now, frameTime) == nexum::platform::AppStatus::Continue);
     }
 
-    // Whether the window showed the last frame, with the tools and the image of the map, and the list came.
+    // Whether this frame drew the tools and, in the tab of the ground, a ground under them.
+    [[nodiscard]] bool IsWhole(const nexum::render::FrameStats& stats) const noexcept {
+        return stats.overlay.draws > 0 && (m_tab == Tab::Map || stats.ground.triangles > 0);
+    }
+
+    // Whether the window showed the last frame, with the tools and the map, and the list came.
     [[nodiscard]] bool ShowsTheMap() {
         return Tools().List().State() == mu::maptool::MapListState::Listed && Tools().ShownMap() != nullptr &&
-               m_app->Window().LastFrameStats().overlay.draws > 0;
+               IsWhole(m_app->Window().LastFrameStats());
     }
 
     [[nodiscard]] nexum::core::Result<nexum::render::FrameOutcome>
@@ -187,20 +217,22 @@ private:
             return tl::unexpected(drawn.error());
         }
         const mu::maptool::AskedMap* const map = Tools().ShownMap();
-        const bool whole = m_target->LastFrameStats().overlay.draws > 0 && map != nullptr;
+        const bool whole = IsWhole(m_target->LastFrameStats()) && map != nullptr;
         m_shown.drawn += whole && map->opening == m_opening ? 1 : 0;
+        m_scene = &scene;
         return nexum::render::FrameOutcome::Shown;
     }
 
     // From the drawing that ImGui made in the last frame, where each window has its list
     // (ImDrawList::_OwnerName, its name).
     void CountThePanels() {
+        const std::array<std::string_view, kPanelCount> windows = PanelWindows(m_tab);
         std::array<bool, kPanelCount> drawn{};
         if (const ImDrawData* const drawData = ImGui::GetDrawData(); drawData != nullptr) {
             for (const ImDrawList* const drawList : drawData->CmdLists) {
                 const std::string_view owner = drawList->_OwnerName != nullptr ? drawList->_OwnerName : "";
                 for (std::size_t panel = 0; panel < kPanelCount; ++panel) {
-                    const bool its = owner.ends_with(kPanelWindows[panel]) && drawList->VtxBuffer.Size > 0;
+                    const bool its = owner.ends_with(windows[panel]) && drawList->VtxBuffer.Size > 0;
                     drawn[panel] = drawn[panel] || its;
                 }
             }
@@ -210,8 +242,9 @@ private:
         }
     }
 
-    // The program owns it.
+    // The program owns it; null without a session.
     const mu::online::OnlineClient* m_client;
+    Tab m_tab;
     std::unique_ptr<mu::app::MapApp> m_app;
     // It goes before the program, which has its GPU.
     std::optional<nexum::render::OffscreenTarget> m_target;
@@ -221,15 +254,17 @@ private:
     std::size_t m_nextTime = 0;
     nexum::time::TickClock m_ticks;
     std::uint64_t m_opening = 0;
+    // The program owns it, and fills it at every frame.
+    const nexum::render::SceneList* m_scene = nullptr;
     Shown m_shown;
 };
 
 // Each of the last `frames` frames, those since ForgetCounts, drew the five panels, which are still open, and
-// reached the target with the image of the map.
+// reached the target with the map, or its ground.
 inline void CheckEveryFrameDrewTheTool(ProgramInMemory& program, int frames) {
     const Shown shown = program.Counts();
     for (std::size_t panel = 0; panel < kPanelCount; ++panel) {
-        const std::string_view window = kPanelWindows[panel];
+        const std::string_view window = PanelWindows(program.FrontTab())[panel];
         CAPTURE(window);
         CHECK(shown.panels[panel] == frames);
         CHECK(program.Tools().Shell().IsPanelOpen(window.substr(3)));

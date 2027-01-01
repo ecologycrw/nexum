@@ -60,7 +60,7 @@ inline constexpr ObjectId kWanderer{0x0021};
 // who is at its end at once.
 inline constexpr ObjectId kLongWalker{0x0301};
 inline constexpr ObjectId kJumper{0x0302};
-// The others, from this id on, in rows of kCrowdInARow.
+// The others, from this id on, in rows of kCrowdInARow. A test may have fewer of them.
 inline constexpr std::uint16_t kFirstOfCrowd = 0x1000;
 inline constexpr std::size_t kCrowd = 200;
 inline constexpr std::size_t kCrowdInARow = 20;
@@ -135,7 +135,8 @@ static_assert(kAnswers[kUnansweredRequest] == Answer::None);
 // may ask for memory.
 class WalkingServer final : public mu::online::Transport {
 public:
-    WalkingServer()
+    // At most kCrowd in the crowd.
+    explicit WalkingServer(std::size_t crowd = kCrowd)
         : m_stages{
               {session_messages::Hello(), session_messages::ServerList(), session_messages::ConnectionInfo()},
               {session_messages::GameServerEntered(), session_messages::LoginResponse(1),
@@ -143,14 +144,14 @@ public:
                session_messages::CharacterInformationAt(kHome.x, kHome.y),
                session_messages::HeroEnteredAt(kHome.x, kHome.y, kHome.x, kHome.y),
                Standing(kVisitor, kVisitorStart), Standing(kStander, kStanderCell),
-               Standing(kLongWalker, kLongStart), Standing(kJumper, kJumpStart), CrowdCameIntoView()}},
+               Standing(kLongWalker, kLongStart), Standing(kJumper, kJumpStart), CrowdCameIntoView(crowd)}},
           m_visitor(ThereAndBack(kVisitor, kVisitorStart, kStanderCell)),
           m_longWalker(ThereAndBack(kLongWalker, kLongStart, kLongEnd)),
           m_jumper(ThereAndBack(kJumper, kJumpStart, kJumpEnd)),
           m_wandererEntered(session_messages::NpcEnteredAt(130, 118, 134, 119)),
           m_wandererLeft(session_messages::NpcLeftTheView()) {
-        m_crowd.reserve(kCrowd);
-        for (std::size_t index = 0; index < kCrowd; ++index) {
+        m_crowd.reserve(crowd);
+        for (std::size_t index = 0; index < crowd; ++index) {
             const Cell start = StartOfCrowd(index);
             m_crowd.push_back(
                 ThereAndBack(IdOfCrowd(index), start, Cell{static_cast<std::uint8_t>(start.x + 4), start.y}));
@@ -245,12 +246,13 @@ private:
     }
 
     // The crowd, in a C2 13 with an entry of 10 bytes for each, as the one of NpcEnteredAt.
-    [[nodiscard]] static Bytes CrowdCameIntoView() {
-        constexpr std::size_t kSize = 5 + (10 * kCrowd);
-        Bytes crowd =
-            session_messages::Make({0xC2, static_cast<std::uint8_t>(kSize >> 8U),
-                                    static_cast<std::uint8_t>(kSize & 0xFFU), 0x13, std::uint8_t{kCrowd}});
-        for (std::size_t index = 0; index < kCrowd; ++index) {
+    [[nodiscard]] static Bytes CrowdCameIntoView(std::size_t count) {
+        REQUIRE(count <= kCrowd);
+        const std::size_t size = 5 + (10 * count);
+        Bytes crowd = session_messages::Make({0xC2, static_cast<std::uint8_t>(size >> 8U),
+                                              static_cast<std::uint8_t>(size & 0xFFU), 0x13,
+                                              static_cast<std::uint8_t>(count)});
+        for (std::size_t index = 0; index < count; ++index) {
             const ObjectId id = IdOfCrowd(index);
             const Cell cell = StartOfCrowd(index);
             const Bytes one = session_messages::Make(
@@ -438,7 +440,8 @@ struct WalksSeen {
     // Those with the wanderer in view, on its way.
     int wandererWalked = 0;
 
-    void Look(const mu::online::OnlineClient& client) {
+    // `crowd` is how many the crowd of the session has.
+    void Look(const mu::online::OnlineClient& client, std::size_t crowd = kCrowd) {
         ++frames;
         if (const mu::rules::HeroWalk* const hero = client.WalkOfHero()) {
             heroWalked += hero->Walk().IsWalking() ? 1 : 0;
@@ -448,12 +451,12 @@ struct WalksSeen {
         // One in every eight says it for all.
         constexpr std::size_t kEach = 8;
         std::size_t walking = 0;
-        for (std::size_t index = 0; index < kCrowd; index += kEach) {
+        for (std::size_t index = 0; index < crowd; index += kEach) {
             if (IsWalking(client, WalkingServer::IdOfCrowd(index))) {
                 ++walking;
             }
         }
-        crowdWalked += walking * 4 > kCrowd / kEach ? 1 : 0;
+        crowdWalked += walking * 4 > crowd / kEach ? 1 : 0;
         const auto* const visitor = client.WalkOf(kVisitor);
         const bool isComing = visitor != nullptr && !visitor->CellsAhead().empty() &&
                               visitor->CellsAhead().back() == mu::world::GridCellOf(kStanderCell);

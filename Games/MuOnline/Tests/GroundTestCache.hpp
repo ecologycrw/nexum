@@ -7,6 +7,8 @@
 #include <doctest/doctest.h>
 
 #include <algorithm>
+#include <array>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -79,6 +81,32 @@ struct MapOfCache {
     map.textures = {PlainTexture(0, 4, {.r = 90, .g = 160, .b = 70, .a = 255})};
     map.light = nexum::core::Image(size.columns, size.rows,
                                    nexum::core::Rgba8{.r = 255, .g = 255, .b = 255, .a = 255});
+    return map;
+}
+
+// A map with hills, four textures in patches of a few cells and a light that is not the same everywhere, so
+// each place of it has a picture of its own.
+[[nodiscard]] inline MapOfCache HillyMap(std::uint32_t folder, nexum::gridrpg::GridSize size) {
+    MapOfCache map = PlainMap(folder, size);
+    constexpr std::array<nexum::core::Rgba8, 4> kColors{{{.r = 200, .g = 60, .b = 50, .a = 255},
+                                                         {.r = 70, .g = 190, .b = 60, .a = 255},
+                                                         {.r = 60, .g = 80, .b = 210, .a = 255},
+                                                         {.r = 210, .g = 200, .b = 70, .a = 255}}};
+    map.textures.clear();
+    for (std::size_t number = 0; number < kColors.size(); ++number) {
+        map.textures.push_back(PlainTexture(static_cast<std::uint8_t>(number), 4, kColors.at(number)));
+    }
+    for (std::int32_t y = 0; y < size.rows; ++y) {
+        for (std::int32_t x = 0; x < size.columns; ++x) {
+            const std::size_t place = size.PlaceOf({.x = x, .y = y});
+            map.lower[place] = static_cast<std::uint8_t>(((x / 3) + ((y / 2) * 3) + (x * y / 40)) % 4);
+            map.heights[place] = 165.0F + (60.0F * std::sin(static_cast<float>(x) * 0.7F)) +
+                                 (45.0F * std::cos(static_cast<float>(y) * 0.5F));
+            const auto shade = static_cast<std::uint8_t>(150 + (((x * 5) + (y * 3)) % 100));
+            map.light.At(static_cast<std::uint32_t>(x), static_cast<std::uint32_t>(size.rows - 1 - y)) = {
+                .r = shade, .g = shade, .b = shade, .a = 255};
+        }
+    }
     return map;
 }
 
