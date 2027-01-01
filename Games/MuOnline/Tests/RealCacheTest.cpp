@@ -1,9 +1,6 @@
-// The real cache of MU against the knowledge center (CA-14 of slice 6 and CA-08 of slice 9). The test runs
-// only on the computer of the developer, with the cache that muimport made from the files of the game, whose
-// folder NEXUM_REAL_CACHE names. Without the variable, as in the CI, each test writes that it is skipped, and
-// CTest reports the program as skipped, never as passed (SKIP_REGULAR_EXPRESSION in CMakeLists.txt). The
-// models are read through the VFS, as the viewer reads them, and only from the cache (INV-08): nothing of the
-// files of the game, nor the path of the cache, is in the repository (INV-17).
+// The real cache of MU against the knowledge center (CA-14 of slice 6 and CA-08 of slice 9), only on the
+// computer of the developer (RealCache.hpp). The models are read through the VFS, as the viewer reads them.
+// The ground of Lorencia is in RealGroundTest.cpp.
 //
 // What is compared in the models, with the numbers that the spec of the animations of the knowledge center
 // measured on the files of the game (sections 3.3, 8.2, 8.3, 8.5, 9 and 9.1; the plan of slice 6, "Fontes da
@@ -36,9 +33,6 @@
 #include <array>
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
-#include <filesystem>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <tuple>
@@ -52,16 +46,14 @@
 #include "Mu/Rules/ClickPath.hpp"
 #include "Mu/World/MapFolders.hpp"
 #include "Nexum/Animation/PartFit.hpp"
-#include "Nexum/AssetLoading/FolderSource.hpp"
 #include "Nexum/AssetLoading/ModelLoader.hpp"
-#include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Assets/CellField.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 #include "Nexum/GridRpg/Grid/GridCell.hpp"
 #include "Nexum/GridRpg/Movement/PathFinder.hpp"
-#include "Nexum/Platform/EnvironmentPath.hpp"
+#include "RealCache.hpp"
 #include "RepositoryCharacters.hpp"
 
 using monster_actions_table::kLockedAction;
@@ -76,64 +68,14 @@ using nexum::assets::ModelBone;
 using nexum::assets::ModelMesh;
 using nexum::assets::Vfs;
 using nexum::gridrpg::GridCell;
+using real_cache::RealCacheOrSkip;
 using repository_characters::RepositoryData;
 
 namespace {
 
-// The variable that names the folder of the real cache.
-constexpr const char* kRealCacheVariable = "NEXUM_REAL_CACHE";
-
 // The bones 0 to 50 of the parts and of the body of the Skeleton have the names and the parents of those of
 // player/player (sections 9 and 9.1).
 constexpr std::size_t kSharedBones = 51;
-
-// The cache that NEXUM_REAL_CACHE names, mounted in a VFS as the viewer mounts it.
-struct RealCache {
-    // The variable names a folder.
-    bool named = false;
-    // Why the folder could not be mounted as a cache; empty when it was.
-    std::string failure;
-    Vfs vfs;
-};
-
-[[nodiscard]] RealCache OpenRealCache() {
-    RealCache cache;
-    const std::optional<std::filesystem::path> folder = nexum::platform::EnvironmentPath(kRealCacheVariable);
-    if (!folder) {
-        return cache;
-    }
-    cache.named = true;
-    auto source = nexum::asset_loading::FolderSource::Open(*folder);
-    if (!source) {
-        cache.failure = std::string("could not open the folder that ") + kRealCacheVariable +
-                        " names: " + source.error().message;
-        return cache;
-    }
-    if (auto mounted = cache.vfs.Mount(std::move(*source), 0); !mounted) {
-        cache.failure = std::string("could not mount the folder that ") + kRealCacheVariable +
-                        " names: " + mounted.error().message;
-        return cache;
-    }
-    // Only a cache that muimport made has its index.
-    if (auto found = cache.vfs.Find(nexum::assets::kCacheIndexName); !found) {
-        cache.failure = std::string("the folder that ") + kRealCacheVariable +
-                        " names is not a cache made by muimport: " + found.error().message;
-    }
-    return cache;
-}
-
-// The VFS of the real cache, opened once for all the tests; or nothing, after writing that the test is
-// skipped, when NEXUM_REAL_CACHE names no folder. A folder that is not a cache fails the test.
-[[nodiscard]] const Vfs* RealCacheOrSkip() {
-    static const RealCache cache = OpenRealCache();
-    if (!cache.named) {
-        std::fputs("skipped: NEXUM_REAL_CACHE does not name the folder of a cache made by muimport\n",
-                   stdout);
-        return nullptr;
-    }
-    REQUIRE_MESSAGE(cache.failure.empty(), cache.failure);
-    return &cache.vfs;
-}
 
 // The model `name` of the cache, as ModelPathOf names it, read through the VFS.
 [[nodiscard]] Model ReadModel(const Vfs& vfs, std::string_view name) {

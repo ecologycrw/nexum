@@ -129,8 +129,12 @@ core::Result<bool> ToolWindow::ShowFrame(const std::function<core::Result<render
     if (!m_parts.window.IsVisible()) {
         return false;
     }
-    if (auto shown = draw(); !shown) {
+    const core::Result<render::FrameOutcome> shown = draw();
+    if (!shown) {
         return core::MakeError("could not show the frame: " + shown.error().message);
+    }
+    if (*shown == render::FrameOutcome::Shown) {
+        m_processor.EndFrame(LastScreenWait());
     }
     return true;
 }

@@ -59,7 +59,7 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `nexum_render`, `nexum_render_tests`, `nexum_render_allocation_tests`, `nexum_render_shaders` | o desenho do chão, os shaders dele e as contagens do quadro, com o depósito das peças de um chão e a pilha de texturas, e o que os três jeitos de desenhar dividem num lugar só (T19); várias partes de um chão enviadas à placa numa viagem só (T22); quanto o quadro esperou pela tela; e a cópia de uma vez da imagem lida da placa (T08) |
 | `nexum_authoring`, `nexum_authoring_tests` | o painel pelo qual a cena do programa aparece, sempre encaixado, com o fundo pintado em volta dela; o painel que a ferramenta põe na frente das outras abas; e a pergunta se um painel foi desenhado (T23) |
 | `MuOnline`, `muonline_tests`, `muonline_frame_allocation_tests`, `muonline_real_cache_tests` | a ligação com o `nexum_asset_loading` (T12); a área nova `Mu/Ground`; a ligação com o `nexum_jobs` e o `nexum_assets`, que com a carga do chão é também do build de jogador, e a tarefa que lê o cache num worker (`CacheReading`), que saiu do `Mu/MapTool` para a raiz do módulo, onde as duas áreas a usam (T22); a aba em 3D no `Mu/MapTool`; a matriz que encolhe o desenho para uma parte da janela, que saiu da `ViewerCamera` para a raiz do módulo, onde o visualizador e a ferramenta do mapa a usam (T23); o tempo do processador no `Mu/Foundation`; as cópias da P-0066 e da P-0080; nos testes que desenham sem janela, um dispositivo de vídeo por arquivo (T08); e, no `Mu/Assets`, o nome da grade do chão no cache, com as listas dos modelos e dos mapas mostrando que a deixam de fora (T15) |
-| `MuClient` | a espera pelo próximo tick das três janelas, num lugar só (T11); as opções `--at X,Y` (a célula para onde a câmera olha) e `--ground` (a captura só do chão), só no build de desenvolvimento; o depósito do chão na janela das ferramentas (T23); o `--ground` sem o `--cache`, que grava a cena de prova do chão (T26); e, no `CMakeLists.txt` dele, cada etiqueta das fatias 4 a 9 logo antes do teste dela (T04) |
+| `MuClient` | a espera pelo próximo tick das três janelas, num lugar só (T11); as opções `--at X,Y` (a célula para onde a câmera olha) e `--ground` (a captura só do chão), só no build de desenvolvimento; o depósito do chão na janela das ferramentas (T23); a linha do processador no fim das três janelas (T27); o `--ground` sem o `--cache`, que grava a cena de prova do chão (T26); e, no `CMakeLists.txt` dele, cada etiqueta das fatias 4 a 9 logo antes do teste dela (T04) |
 | `muimport_formats`, `muimport_tool`, `muimport_tests`, `muimport_allocation_tests`, `muimport_real_data_tests` | a leitura e a conversão do `.map`, o relatório, a versão da conversão, a P-0064 e a P-0066; na importação, a origem de uma grade do chão, que o valor novo do índice já pede (T13); e a contagem das células misturadas pela regra da `Mu/Ground` (T20) |
 | `nexum_gridrpg` e os testes dele, `nexum_animation` (T05) | só comentários e a conferência vazia do `PredictedWalkTest.cpp` (P-0080) |
 | `tests/integration/openmu` | a última coluna da zona segura no `WalkOnTheServer.cmake`: 172, e não 169, com a fonte (T05); e a ligação do `openmu_wrong_walk` com o `nexum_asset_loading` (T12) |
@@ -211,6 +211,11 @@ Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jog
 - **O tempo do processador por quadro** (TD-0024): do começo do quadro até ele estar pronto, sem a espera pela tela. O `WindowTarget` diz quanto esperou, e o resumo do fim da sessão ganha essa linha.
 - **O tempo do quadro na placa:** o SDL GPU não mede o tempo da placa por dentro. A medição desenha 600 quadros sem janela, em 1.920 × 1.080, esperando a placa em cada um. O número inclui o processador, então é um teto do tempo da placa, e o report diz isso.
 - **A carga:** do pedido até o mapa inteiro na placa, e o maior quadro nesse tempo, no computador do dono.
+- **Como ficou (T27):** os números estão na [página da área](../../docs/modules/mu-ground.md#os-tempos-dos-quadros), e a linha do processador, na [do tempo](../../docs/modules/time.md#o-trabalho-do-processador). O que o plano deixava em aberto:
+  - **a linha é das três janelas,** e não só da ferramenta do mapa, com o pior 1% da sessão inteira. O quadro que abre a janela fica fora dela;
+  - **a meta do processador** continua no TD-0024 até a retrospectiva, quando o dono a escolhe com os números;
+  - **os 15.310 cantos** são os que têm o fator menor que 1, como a central conta. Na tela, 14.736 escurecem, porque 574 já são pretos na imagem de luz;
+  - **os 100 pontos** comparam também o ponto, e não só a célula: numa célula pouco torta, uma diagonal errada muda um e não a outra.
 
 ## Visão de destino
 
@@ -231,7 +236,7 @@ Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jog
 | Os mapas com um chão especial não abrem em 3D ([TD-0090](../../docs/TECH_DEBT.md), T22) | cada caso pede uma peça própria, e nenhum é preciso para Lorencia | M4 |
 | O chão em 3D só aparece na ferramenta do mapa; a tela do jogo continua com o cartão de teste ([TD-0014](../../docs/TECH_DEBT.md)) e não espera o mapa ([TD-0033](../../docs/TECH_DEBT.md)) | só o chão ainda não é o mundo | M3 |
 | Uma luz nova do chão vai à placa num envio próprio, que não serve a uma luz que muda a cada quadro ([TD-0088](../../docs/TECH_DEBT.md), T19) | nesta fatia, a luz só muda com a troca das encostas; as tochas são da fatia das luzes dinâmicas | M3 |
-| O tempo da placa é medido com uma espera por quadro, sem um relógio dentro dela (item novo) | o SDL GPU 3.4.20 não o oferece | M7 |
+| O tempo da placa é medido com uma espera por quadro, sem um relógio dentro dela ([TD-0092](../../docs/TECH_DEBT.md), T27) | o SDL GPU 3.4.20 não o oferece | M7 |
 
 **Continuam com o destino no M3,** pela decisão 11 da spec: o TD-0009, o TD-0014, o TD-0016, o TD-0024, o TD-0033, o TD-0042, do TD-0045 ao TD-0051, do TD-0056 ao TD-0058, o TD-0066, o TD-0077, o TD-0079 e o TD-0086. O TD-0022 continua com a fatia do primeiro sorteio, que passa a ser a da grama.
 
@@ -495,7 +500,7 @@ O dono pode copiar os três textos abaixo para uma sessão aberta na pasta da ce
 | CA-21 | `muonline_tests` (o mouse de mentira sobre o chão, comparado com o mapa em 2D) | a célula marcada, os bytes enviados e o lugar das marcas |
 | CA-22 | `muonline_frame_allocation_tests` e `nexum_render_allocation_tests`, nas duas rodadas do Windows, com a sabotagem | a memória contada |
 | CA-23 | `visual_proof_0010_ground` e `visual_proof_0010_map_tool`; e, em `muonline_tests`, o que cada cena mostra, cada coisa no lugar que uma câmera calculada à parte dá (T26) | as imagens capturadas, comparadas com as aprovadas |
-| CA-24 | `muonline_real_cache_tests` (a cor da célula), numa rodada com o cache do dono, e verificação manual minha dos tempos, com a saída no report | a imagem de Lorencia e os tempos |
+| CA-24 | `muonline_real_cache_tests` (a cor da célula), numa rodada com o cache do dono, `muonline_tests` (a linha do processador no fim da sessão, T27) e verificação manual minha dos tempos, com a saída no report | a imagem de Lorencia, a linha no log e os tempos |
 | CA-25 | verificação manual: a rodada do fluxo `fuzz-hour`, com o link no report | os jobs da rodada |
 | CA-26 | verificação manual no fechamento | os documentos |
 

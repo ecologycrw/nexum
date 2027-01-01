@@ -1,5 +1,6 @@
 #pragma once
 
+#include <chrono>
 #include <cstdint>
 #include <memory>
 
@@ -41,6 +42,12 @@ public:
     // frame that was refused does not change them. In the player build, they are always 0
     // (kFrameStatsEnabled).
     [[nodiscard]] FrameStats LastFrameStats() const noexcept;
+
+    // How long the last frame sent to the window waited for the screen: until the window had an image to draw
+    // into, which is also until the GPU had finished the oldest of the frames on their way. The processor
+    // does nothing of the frame in that time. 0 before the first frame, and a frame that was refused before
+    // it asked for the image does not change it. In both builds, unlike the counts above.
+    [[nodiscard]] std::chrono::nanoseconds LastScreenWait() const noexcept;
 
     // The size in pixels of the depth of the scenes: that of the image of the window when the last scene was
     // drawn. 0 × 0 before the first scene.

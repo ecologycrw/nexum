@@ -22,7 +22,7 @@ nexum_add_tests(nexum_render_tests
         TextureStackTest.cpp
         TextureStoreTest.cpp
         WindowTargetTest.cpp
-    DEPS Nexum::Render nexum_test_log nexum_test_paths)
+    DEPS Nexum::Render Nexum::Time nexum_test_log nexum_test_paths)
 # CA-14 of slice 4: the frames are counted only in the development build. The tests learn which build this is from
 # the preset, apart from the definition of the module.
 target_compile_definitions(nexum_render_tests PRIVATE NEXUM_RENDER_TESTS_AUTHORING=$<BOOL:${NEXUM_AUTHORING}>)

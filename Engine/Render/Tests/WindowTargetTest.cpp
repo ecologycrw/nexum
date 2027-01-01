@@ -1,8 +1,10 @@
 #include <doctest/doctest.h>
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <utility>
 
 #include "Nexum/Core/Image.hpp"
@@ -20,6 +22,8 @@
 #include "Nexum/Render/TextureStack.hpp"
 #include "Nexum/Render/TextureStore.hpp"
 #include "Nexum/Render/WindowTarget.hpp"
+#include "Nexum/Time/MonotonicClock.hpp"
+#include "Nexum/Time/Seconds.hpp"
 
 using nexum::core::Image;
 using nexum::core::Rgba8;
@@ -450,4 +454,52 @@ TEST_CASE(
     REQUIRE_FALSE(refusedUnder.has_value());
     CHECK(refusedUnder.error().message == refused.error().message);
     CHECK(target->LastFrameStats() == expected);
+}
+
+TEST_CASE("a window says how long each frame waited for the screen") {
+    auto video = VideoSystem::Start();
+    REQUIRE_MESSAGE(video.has_value(), (video ? "" : video.error().message));
+    auto device = GpuDevice::Create(*video, GpuDeviceOptions{});
+    REQUIRE_MESSAGE(device.has_value(), (device ? "" : device.error().message));
+    const auto window =
+        Window::Open(*video, WindowOptions{.title = "Nexum GPU wait test", .width = 320, .height = 240});
+    REQUIRE_MESSAGE(window.has_value(), (window ? "" : window.error().message));
+    auto meshes = MeshStore::Create(*device, 1);
+    REQUIRE(meshes.has_value());
+    auto textures = TextureStore::Create(*device, 1);
+    REQUIRE(textures.has_value());
+    auto target = WindowTarget::Claim(*device, *window);
+    REQUIRE_MESSAGE(target.has_value(), (target ? "" : target.error().message));
+
+    // The three ways of showing a frame.
+    const DrawList copies;
+    const SceneList scene;
+    std::function<nexum::core::Result<FrameOutcome>()> show;
+    SUBCASE("a clear") {
+        show = [&] { return target->PresentClear(Rgba8{0, 64, 128, 255}); };
+    }
+    SUBCASE("copies") {
+        show = [&] { return target->Present(copies, *textures); };
+    }
+    SUBCASE("a scene") {
+        show = [&] { return target->PresentScene(scene, *meshes, *textures); };
+    }
+    CHECK(target->LastScreenWait() == std::chrono::nanoseconds{0});
+    for (int frame = 0; frame < 5; ++frame) {
+        CAPTURE(frame);
+        const nexum::time::MonotonicClock clock;
+        const auto outcome = show();
+        const nexum::time::Seconds took = clock.Elapsed();
+        REQUIRE_MESSAGE(outcome.has_value(), (outcome ? "" : outcome.error().message));
+        // The image never comes in no time at all, and the wait is a part of the time of its own frame.
+        CHECK(target->LastScreenWait() > std::chrono::nanoseconds{0});
+        CHECK(nexum::time::Seconds{target->LastScreenWait()} < took);
+    }
+
+    // A frame that is refused never asks for the image, and changes nothing of the wait.
+    const std::chrono::nanoseconds last = target->LastScreenWait();
+    DrawList refused;
+    REQUIRE(refused.Add(Blit{}).has_value());
+    CHECK_FALSE(target->Present(refused, *textures).has_value());
+    CHECK(target->LastScreenWait() == last);
 }

@@ -78,6 +78,7 @@ FoundationApp::FoundationApp(FoundationParts parts, ClientSession session, nexum
 
 FoundationApp::~FoundationApp() {
     m_parts.screen.WriteRunSummary();
+    m_processor.WriteRunSummary(*m_log);
 }
 
 AppStatus FoundationApp::Iterate() {
@@ -86,6 +87,7 @@ AppStatus FoundationApp::Iterate() {
 }
 
 AppStatus FoundationApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime) {
+    m_processor.StartFrame();
     const render::TargetSize target{.width = m_windowSize.width, .height = m_windowSize.height};
     if (auto framed = m_parts.screen.Frame(now, frameTime, target); !framed) {
         m_log->Error(kClient, "the frame failed: " + framed.error().message);
@@ -108,9 +110,13 @@ AppStatus FoundationApp::Frame(nexum::time::Seconds now, nexum::time::Seconds fr
         // it).
         seen = m_parts.window.IsVisible();
         if (seen) {
-            if (auto shown = m_parts.target.Present(m_parts.screen.Drawing(), m_parts.textures); !shown) {
+            const auto shown = m_parts.target.Present(m_parts.screen.Drawing(), m_parts.textures);
+            if (!shown) {
                 m_log->Error(kRender, "could not show the frame: " + shown.error().message);
                 return End(AppStatus::Failure);
+            }
+            if (*shown == render::FrameOutcome::Shown) {
+                m_processor.EndFrame(m_parts.target.LastScreenWait());
             }
         }
     }

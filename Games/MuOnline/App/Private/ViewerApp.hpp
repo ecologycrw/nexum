@@ -62,7 +62,8 @@ public:
     ViewerApp(ViewerApp&&) = delete;
     ViewerApp& operator=(ViewerApp&&) = delete;
     // After the last frame, however the program ended, the log gets the summary of the times of all the
-    // frames (ModelViewer::WriteRunSummary), and the window keeps the arrangement of the tools, outside the
+    // frames (ModelViewer::WriteRunSummary) and of the work of the processor on them
+    // (ToolWindow::WriteProcessorTimes), and the window keeps the arrangement of the tools, outside the
     // frames (INV-06); a writing that fails only writes a warning, and the exit code stays.
     ~ViewerApp() override;
 

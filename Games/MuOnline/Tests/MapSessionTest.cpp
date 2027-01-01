@@ -70,6 +70,7 @@
 #include "GroundTestCache.hpp"
 #include "MapShell.hpp"
 #include "MapTestCache.hpp"
+#include "ProcessorLine.hpp"
 #include "RecordingSeeds.hpp"
 #include "ScriptedTransport.hpp"
 #include "SessionMessages.hpp"
@@ -798,6 +799,30 @@ TEST_CASE("[0009-CA-05] the map tool writes the summary of its frames once, howe
     const Lines summaries = tool.RunSummaries();
     REQUIRE(summaries.size() == 1);
     CHECK_MESSAGE(summaries.front().starts_with("the whole run: " + frames), summaries.front());
+    // The work of the processor on the frames after the one that showed the window (slice 10).
+    const Lines work = processor_line::LinesIn(tool.sink);
+    REQUIRE(work.size() == 1);
+    CHECK_MESSAGE(work.front().starts_with(processor_line::StartOf(frames == "no frames" ? 0 : 3)),
+                  work.front());
+}
+
+TEST_CASE(
+    "[0010-CA-24] the work of the processor on the frames of the map tool counts from the start of each "
+    "one") {
+    ToolOfTest tool("processor_times");
+    tool.Open({});
+    constexpr int kFrames = 10;
+    Seconds framesTook{0.0};
+    for (int frame = 0; frame < kFrames; ++frame) {
+        const nexum::time::MonotonicClock clock;
+        REQUIRE(tool.app->Iterate() == AppStatus::Continue);
+        framesTook += frame > 0 ? clock.Elapsed() : Seconds{0.0};
+    }
+    tool.app.reset();
+    const Lines work = processor_line::LinesIn(tool.sink);
+    REQUIRE(work.size() == 1);
+    CHECK_MESSAGE(work.front().starts_with(processor_line::StartOf(kFrames)), work.front());
+    processor_line::CheckWorkIsWithin(work.front(), kFrames, framesTook);
 }
 
 TEST_CASE("[0008-CA-15] closing the map tool ends the session that runs, with its summary and success") {

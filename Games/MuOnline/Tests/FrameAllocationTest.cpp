@@ -15,6 +15,7 @@
 
 #include "AllocationCounter.hpp"
 #include "Mu/Foundation/FoundationScreen.hpp"
+#include "Mu/Foundation/ProcessorTimes.hpp"
 #include "Mu/Foundation/ProofScene.hpp"
 #include "Mu/Foundation/TickReports.hpp"
 #include "Mu/Online/LiveServer.hpp"
@@ -321,6 +322,29 @@ TEST_CASE(
     // About 60 seconds of frames, with a report every 5, and the summary.
     CHECK(beforeTheSummary >= 10);
     CHECK(sink.Messages() == beforeTheSummary + 1);
+}
+
+// What the line of the processor adds to the frames of the three windows, with its text, which comes after
+// the last frame.
+TEST_CASE("the work of the processor on 1000 frames and its line ask for no memory") {
+    CountingLogSink sink;
+    nexum::debug::Logger log(sink);
+    mu::foundation::ProcessorTimes times;
+    AllocationTally tally;
+    {
+        const AllocationCounter counter;
+        for (std::size_t frame = 0; frame < kMeasuredFrames; ++frame) {
+            times.StartFrame();
+            times.EndFrame(Seconds{0.0});
+        }
+        times.WriteRunSummary(log);
+        tally = counter.Tally();
+    }
+
+    const std::string origins = frame_allocations::DescribeCountedRequests();
+    CHECK_MESSAGE(tally.requests == 0, tally.requests, " requests for memory (", tally.bytes, " bytes)\n",
+                  origins);
+    CHECK(sink.Messages() == 1);
 }
 
 // The network thread of a real connection is not counted: the counter sees only the thread of the frame,

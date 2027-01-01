@@ -67,6 +67,7 @@ MapApp::MapApp(ToolWindow window, std::unique_ptr<nexum::assets::Vfs> vfs, Clien
 MapApp::~MapApp() {
     if (m_tools) {
         m_reports.WriteRunSummary();
+        m_window.WriteProcessorTimes();
         m_window.KeepArrangement(m_tools->Shell());
     }
 }
@@ -119,6 +120,7 @@ AppStatus MapApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime
 
 // The order of the frame of docs/ARCHITECTURE.md.
 AppStatus MapApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime, const FrameDrawing& draw) {
+    m_window.StartFrame();
     // 1. Input: the events reached the tools before the frame, through OnEvent, and the panels may ask for
     // another map, which a worker reads. They show the world and the walks as the ticks of the frame before
     // left them, so the part of a tick is still the one of that frame.

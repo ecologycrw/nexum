@@ -14,6 +14,7 @@
 #include <optional>
 
 #include "Mu/App/ClientOptions.hpp"
+#include "Mu/Foundation/ProcessorTimes.hpp"
 #include "Nexum/Authoring/ToolShell.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
@@ -29,6 +30,7 @@
 #include "Nexum/Render/SceneList.hpp"
 #include "Nexum/Render/TextureStore.hpp"
 #include "Nexum/Render/WindowTarget.hpp"
+#include "Nexum/Time/Seconds.hpp"
 
 namespace mu::app {
 
@@ -105,8 +107,13 @@ public:
     // draw no tools, with the reason, and once that they draw them again.
     void FollowTools(const nexum::core::Result<void>& drawn, const nexum::authoring::ToolShell& shell);
 
+    // A frame of the program starts, before the tools and everything else that it does: the time that the
+    // processor works on it counts from here.
+    void StartFrame() noexcept { m_processor.StartFrame(); }
+
     // Shows a frame, which `draw` draws with Draw. The first one shows the window, which opened hidden, and
-    // may draw twice (ShowWithFirstFrame). After it, a window that is not on the screen gets no frame.
+    // may draw twice (ShowWithFirstFrame). After it, a window that is not on the screen gets no frame, and
+    // each frame that the window shows counts for the times of the processor.
     // Returns whether the window was on the screen, or, with the reason, that the frame could not be shown.
     [[nodiscard]] nexum::core::Result<bool>
     ShowFrame(const std::function<nexum::core::Result<nexum::render::FrameOutcome>()>& draw);
@@ -117,11 +124,19 @@ public:
     [[nodiscard]] nexum::render::FrameStats LastFrameStats() const noexcept {
         return m_parts.target.LastFrameStats();
     }
+    // How long the last frame of Draw waited for the screen.
+    [[nodiscard]] nexum::time::Seconds LastScreenWait() const noexcept {
+        return m_parts.target.LastScreenWait();
+    }
 
     // Counts a frame, on the screen or not. Returns whether it is the last one that --frames asked for: the
     // program then ends, and WriteFrameCount writes to the log how many frames it drew.
     [[nodiscard]] bool CountFrame() noexcept;
     void WriteFrameCount() const;
+
+    // Writes to the log how long the processor worked on the frames, once, after the last one
+    // (ProcessorTimes::WriteRunSummary).
+    void WriteProcessorTimes() noexcept { m_processor.WriteRunSummary(*m_log); }
 
     // Takes an event of the platform and says what the program does with it. Only the events of this window
     // change it or go to the tools.
@@ -154,6 +169,7 @@ private:
     bool m_shown = false;
     std::optional<std::uint32_t> m_frameLimit;
     std::uint32_t m_frames = 0;
+    foundation::ProcessorTimes m_processor;
     // Where the arrangement of the tools is kept; nothing when the system gave no folder.
     std::optional<std::filesystem::path> m_arrangementFolder;
     // Whether the tools drew a frame, so their arrangement is worth keeping.

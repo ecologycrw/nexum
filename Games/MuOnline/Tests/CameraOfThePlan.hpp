@@ -61,6 +61,23 @@ struct Seen {
             static_cast<float>(camera.area.y + half - (seen.up / perPixel))};
 }
 
+// The other way: the point that a place on the screen, in pixels, shows at this far straight ahead of the
+// eye. At 0 ahead, it is the eye.
+[[nodiscard]] inline DVec3 PointAt(const Camera& camera, Vec2 place, double ahead) {
+    const double side = std::numbers::sqrt2 / 2.0;
+    const double tilt = 48.5 * std::numbers::pi / 180.0;
+    const double half = camera.area.height / 2.0;
+    const double perPixel = HalfHeight() * ahead / half;
+    const double right = (double{place.x} - camera.area.x - (camera.area.width / 2.0)) * perPixel;
+    const double up = (camera.area.y + half - place.y) * perPixel;
+    // How far along the ground, towards -X +Y, and up from the eye.
+    const double along = (ahead * std::sin(tilt)) + (up * std::cos(tilt));
+    const double rise = (up * std::sin(tilt)) - (ahead * std::cos(tilt));
+    return {camera.target.x + (side * (camera.distance + right - along)),
+            camera.target.y + (side * (right + along - camera.distance)),
+            camera.target.z + camera.distance - 150.0 + rise};
+}
+
 // The place of a point that the camera draws: from 20 to 4,200 ahead of the eye.
 [[nodiscard]] inline std::optional<Vec2> PlaceOf(const Camera& camera, const DVec3& point) {
     const Seen seen = Look(camera, point);

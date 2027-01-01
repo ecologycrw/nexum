@@ -167,6 +167,12 @@ No `muonline_tests`, com um mapa feito no próprio teste (`GroundOfTests.hpp`), 
   - cada recusa, com o motivo exato, nada deixado na placa e outro mapa abrindo depois; e o mapa em 2D de um recusado, que continua abrindo;
   - a luz das encostas trocada em cada momento da carga e com o mapa pronto, na cor lida da placa, sem ler nada de novo, e a escolha no mapa seguinte (`[0010-CA-20]`).
 
+No `muonline_real_cache_tests`, com a Lorencia de verdade, só no computador do dev ([guia do dev](../setup/DEV.md#o-teste-do-cache-real)), o `RealGroundTest.cpp` confere o que a carga deixou pronto:
+
+- **os cantos que as encostas escurecem:** nenhum na opção do MuMain, e 15.310 com o fator menor que 1 na de 2021, os dois números da central. Na tela, 14.736 ficam mais escuros: os outros 574 já são pretos na imagem de luz, e nenhum fator muda isso;
+- **a célula sob o mouse em 100 pontos da tela,** metade pelo mapa todo e metade nas células mais tortas, como os cantos do barranco do rio. A célula e o ponto são os que a busca do original acha, escrita de novo no teste, com a câmera do plano e as alturas lidas do arquivo. Em pelo menos 10 dos pontos, a diagonal errada daria outra célula;
+- **a cor da célula (163, 129), ao lado da ponte:** a média dos pontos dela é (123,1; 107,7; 76,8), e a da foto do MuMain, (123, 108, 78). Com a opção de 2021, ela seria (84,8; 74,2; 52,6).
+
 ### Os tempos da carga
 
 Medidos em 2026-12-31, na T22 da fatia 10, no computador do dev (Vulkan), com o cache de verdade e o programa sozinho, a 60 quadros por segundo. As metas estão no [guia visual](../VISUAL.md#fluidez): até 2 s para a carga e até 33 ms para o quadro mais longo dela.
@@ -181,7 +187,30 @@ Medidos em 2026-12-31, na T22 da fatia 10, no computador do dev (Vulkan), com o 
 
 **O que custa é a viagem até a placa,** e não os dados. Por isso as partes vão de 4 em 4 (`UploadMeshes`, do [Render](render.md#conceitos)): uma por viagem, Lorencia levava 2,5 s no build de desenvolvimento.
 
+### Os tempos dos quadros
+
+Medidos em 2027-01-01, na T27 da fatia 10, no computador do dev (GeForce GTX 1060, Ryzen 5 1600, Vulkan, tela de 60 Hz), com o cache de verdade e o programa sozinho, em 1.920 × 1.080. Cada coluna tem três rodadas, e os números vão da menor para a maior. "Só o chão" é a câmera do jogo andando da entrada até a ponte, sem nenhum painel. O pior 1% é o tempo que 99% dos quadros não passam.
+
+| | A ferramenta inteira, build de desenvolvimento | Só o chão, build de desenvolvimento | Só o chão, build de jogador | Meta do [guia visual](../VISUAL.md#fluidez) |
+|---|---|---|---|---|
+| a carga de Lorencia, do pedido até ficar inteira na placa | 967 a 1.017 ms | 950 a 1.000 ms | 201 a 252 ms | até 2 s |
+| o maior quadro durante ela | 19,8 ms | 20,7 ms | 18,6 ms | até 33 ms |
+| o processador por quadro, média | 1,8 ms | 0,4 ms | 0,3 ms | falta ([TD-0024](../TECH_DEBT.md)) |
+| o processador por quadro, pior 1% | 2,2 a 2,8 ms | 0,6 a 0,7 ms | 0,4 a 0,6 ms | falta |
+| o processador durante a carga, maior média e maior quadro | 3,6 e 10,0 ms | 2,0 e 9,8 ms | 2,9 e 5,9 ms | falta |
+| o quadro inteiro na janela, média e pior 1% | 16,7 e até 18,5 ms | 16,7 e até 18,1 ms | 16,7 e até 18,8 ms | o da tela, 16,7 ms |
+| o quadro sem janela, esperando a placa, média | 1,6 a 2,1 ms | 0,3 a 0,5 ms | 0,2 a 0,4 ms | até 6 ms, numa placa integrada |
+| o mesmo, pior 1% | 2,2 a 2,8 ms | 0,5 a 1,2 ms | 0,4 a 1,9 ms | |
+
+- **O que eles provam:** a tendência, e não o piso de hardware ([TD-0018](../TECH_DEBT.md)). A GTX 1060 é bem mais forte que a placa integrada da meta, e o mapa ainda só tem o chão.
+- **O quadro sem janela** é um teto do tempo da placa: ele inclui o processador e a própria espera ([TD-0092](../TECH_DEBT.md)).
+- **O build de desenvolvimento** é compilado sem otimização, e por isso o processador trabalha mais nele.
+- **Na ferramenta, Lorencia aparece cerca de 3 s depois da janela,** e não 1: antes de pedir o mapa, ela espera a lista dos mapas do cache, que leva quase 2 s no build de desenvolvimento.
+- **O tranco de 1.024 ms** que uma viagem até a placa levou uma vez na T22, com outros programas ao lado, não apareceu em nenhuma destas 21 cargas. A causa dele continua sem ser achada.
+- **A carga no build de jogador** levou menos que os 435 ms da T22, medidos sem nenhuma janela desenhando. O motivo não foi procurado.
+
 ## Itens provisórios
 
+- [TD-0092](../TECH_DEBT.md): o tempo da placa é medido com uma espera por quadro.
 - [TD-0089](../TECH_DEBT.md): a grama não é desenhada, e o campo aparece só com a textura do chão.
 - [TD-0090](../TECH_DEBT.md): os mapas com um chão especial não são desenhados em 3D.

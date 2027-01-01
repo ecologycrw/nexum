@@ -41,6 +41,7 @@ nexum_add_tests(muonline_tests
         PacketExamplesTest.cpp
         PacketLogTest.cpp
         PingTest.cpp
+        ProcessorTimesTest.cpp
         RecorderTest.cpp
         RecordingTest.cpp
         ReplayServerTest.cpp
@@ -138,12 +139,14 @@ target_compile_definitions(muonline_tests PRIVATE
 # CA-14 of slice 6: the real cache of MU, which muimport made from the files of the game, against the numbers that
 # the knowledge center measured: the 90 parts of the 18 forms of the data file and their bones against player/player,
 # the body of the Skeleton, and the keys of the actions of player/player and of the monster models. CA-08 of slice 9:
-# the walk of 39 cells that it measured in Lorencia, on the attribute grid of that map. It runs only on the computer
-# of the developer, with the folder of the cache in NEXUM_REAL_CACHE (docs/setup/DEV.md); without it, as in the
-# verify and in the CI, the program writes that it is skipped, and CTest reports it as skipped, never as passed.
+# the walk of 39 cells that it measured in Lorencia, on the attribute grid of that map. CA-14, CA-15 and CA-24 of slice
+# 10: the ground of Lorencia, loaded to the GPU: the corners that the slopes darken, the cell under the mouse at 100
+# points of the screen, and the color of a cell beside the bridge. It runs only on the computer of the developer, with
+# the folder of the cache in NEXUM_REAL_CACHE (docs/setup/DEV.md); without it, as in the verify and in the CI, the
+# program writes that it is skipped, and CTest reports it as skipped, never as passed.
 nexum_add_tests(muonline_real_cache_tests
-    SOURCES RealCacheTest.cpp
-    DEPS MuOnline Nexum::AssetLoading Nexum::Assets Nexum::Platform
+    SOURCES RealCacheTest.cpp RealGroundTest.cpp
+    DEPS MuOnline nexum_test_log Nexum::AssetLoading Nexum::Assets Nexum::Platform
     LABELS real-cache)
 target_compile_definitions(muonline_real_cache_tests PRIVATE
     NEXUM_CHARACTERS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../Data/characters.json")

@@ -114,3 +114,14 @@ TEST_CASE("[0009-CA-05] the largest numbers of a run still fit in its line, whol
                                  "worst 1% of the reports from 1000000000000.0 to 1000000000000.0 ms, "
                                  "longest frame 1000000000000.0 ms, 1000000000000.00 ticks dropped");
 }
+
+TEST_CASE("the largest numbers of the work of the processor still fit in its line, whole") {
+    TickReportText text;
+    const TickReport frames{.frames = std::numeric_limits<std::uint64_t>::max(),
+                            .meanFrame = Seconds{1.0e30},
+                            .worstOnePercentFrame = Seconds{1.0e30},
+                            .longestFrame = Seconds{1.0e30}};
+    CHECK(text.FormatWork(frames) ==
+          "the processor worked on 18446744073709551615 frames after the first, mean 1000000000000.0 ms, "
+          "worst 1% 1000000000000.0 ms, longest 1000000000000.0 ms, without the wait for the screen");
+}

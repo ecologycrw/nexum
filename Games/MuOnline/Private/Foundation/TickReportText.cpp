@@ -70,6 +70,24 @@ std::string_view TickReportText::Format(const RunTotals& totals) noexcept {
     return {m_text.data(), m_size};
 }
 
+std::string_view TickReportText::FormatWork(const nexum::time::TickReport& frames) noexcept {
+    m_size = 0;
+    Append("the processor worked on ");
+    if (frames.frames == 0) {
+        Append("no frame after the first");
+        return {m_text.data(), m_size};
+    }
+    AppendCount(frames.frames);
+    Append(frames.frames == 1 ? " frame after the first, mean " : " frames after the first, mean ");
+    AppendMilliseconds(frames.meanFrame);
+    Append(" ms, worst 1% ");
+    AppendMilliseconds(frames.worstOnePercentFrame);
+    Append(" ms, longest ");
+    AppendMilliseconds(frames.longestFrame);
+    Append(" ms, without the wait for the screen");
+    return {m_text.data(), m_size};
+}
+
 void TickReportText::Append(std::string_view text) noexcept {
     const std::size_t room = m_text.size() - m_size;
     const std::size_t count = std::min(text.size(), room);

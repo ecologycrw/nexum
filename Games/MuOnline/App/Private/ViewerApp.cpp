@@ -75,6 +75,7 @@ ViewerApp::ViewerApp(ToolWindow window, std::unique_ptr<nexum::assets::Vfs> vfs,
 ViewerApp::~ViewerApp() {
     if (m_tools) {
         m_viewer->WriteRunSummary();
+        m_window.WriteProcessorTimes();
         m_window.KeepArrangement(m_tools->Shell());
     }
 }
@@ -108,6 +109,7 @@ core::Result<void> ViewerApp::Start(const ClientOptions& options) {
 }
 
 AppStatus ViewerApp::Iterate() {
+    m_window.StartFrame();
     const nexum::time::Seconds frameTime = m_clock.Lap();
     const nexum::time::Seconds now = m_clock.Elapsed();
     // The panels may run the commands of the viewer, before its loads and its ticks.
