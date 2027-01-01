@@ -62,7 +62,7 @@ Cada tarefa tem a primeira linha no formato abaixo, que o hook do início da ses
 - [x] T25: Os 1.000 quadros sem pedir memória, com o chão em 3D, a câmera e as marcas andando (CA-22). Verificação: testes `[0010-CA-22]` em `muonline_frame_allocation_tests` e `nexum_render_allocation_tests`, nas duas rodadas do Windows, com a sabotagem.
   - Nenhum dos 1.000 quadros pede memória no Vulkan nem no Direct3D 12, com a aba Chão na frente, com e sem sessão, e nenhum conserto foi preciso: a câmera, a água, as partes, a célula, o caminho e as marcas andaram, e os testes conferem isso. 3 testes `[0010-CA-22]`, 59 de 59 sabotagens vistas, e o `verify` passou. A prova do Linux e do macOS é a CI deste envio. Commit: `11f8d6f`.
 - [~] T26: As cenas `visual_proof_0010_ground`, nova, e `visual_proof_0010_map_tool`, no lugar da `visual_proof_0009_map_tool`, com a folga medida nos 3 sistemas da CI e as regras da decisão 10 no `docs/VISUAL.md`; a tarefa para e espera o "sim" do dono nas imagens, que só ele copia para `tests/visual/approved/` (trava) (CA-23). Verificação: as imagens abertas e conferidas com a "Prova visual" da spec, e as duas cenas, com a etiqueta `[0010-CA-23]`, passando com as imagens aprovadas.
-  - As duas cenas estão prontas, com as imagens propostas, e saem iguais no Vulkan e no Direct3D 12 do computador do dono, fora 1 ponto da primeira. Faltam a folga da CI e o "sim" do dono. 5 testes `[0010-CA-23]` e 1 da coluna das contagens, 32 de 32 sabotagens vistas.
+  - As duas cenas estão prontas, com as imagens propostas, e saem iguais no Vulkan e no Direct3D 12 do computador do dono, fora 1 ponto da primeira. Na CI, passam de 1 nível no máximo 28 pontos da primeira e 14 da segunda. Falta o "sim" do dono, em [Bloqueios](#bloqueios). 5 testes `[0010-CA-23]` e 1 da coluna das contagens, 32 de 32 sabotagens vistas, e o `verify` passou. Commit: `05d059b`.
 - [ ] T27: Lorencia de verdade, com o cache do dono: a contagem dos cantos que escurecem, os 100 pontos e a cor da célula (163, 129); o tempo do processador por quadro no resumo do fim da sessão (TD-0024); e a medição dos tempos, com o item provisório do tempo da placa (M7) (CA-14, CA-15, CA-24). Verificação: testes `[0010-CA-14]`, `[0010-CA-15]` e `[0010-CA-24]` em `muonline_real_cache_tests`, com a sabotagem na diagonal, e os tempos copiados no corpo do commit, ao lado das metas do guia visual.
 - [ ] T28: A hora de fuzzing dos alvos do CA-25, num pedido só em `tests/fuzz/one-hour.txt`, depois de todo o código dos leitores (CA-25). Verificação: os jobs verdes do `fuzz-hour`, com o link e o tempo de cada alvo; um job cancelado não conta.
 - [ ] T29: A documentação viva que ainda faltar: a ARCHITECTURE, a CONVENTIONS, as páginas dos módulos (com as novas da Engine, do Kit e do módulo MU), o guia do dev, o glossário, o TECH_DEBT, as propostas, o STATUS e o ROADMAP (CA-26). Verificação: cada documento da lista conferido contra o código, a checagem `docs` e o `verify`.
@@ -85,7 +85,69 @@ Cada escolha que o dono fez durante a fatia, com as palavras dele e a tarefa: o 
 
 ## Bloqueios
 
-*(nenhum)*
+**T26, as duas imagens de prova do chão (2027-01-01).** A tarefa para aqui e espera a resposta do dono. As que faltam, da T27 à T29, vêm depois dela.
+
+**O que é.** São as duas imagens que passam a ser a referência. Depois do "sim", qualquer mudança que altere o desenho do chão sem querer é recusada pelos testes. Nenhuma das duas tem arte do jogo: as texturas, o mapa e os nomes são nossos. Elas estão na pasta do projeto:
+
+- `build\proposta\0010-ground.png`, só o chão;
+- `build\proposta\0010-map-tool.png`, a ferramenta do mapa.
+
+**O que olhar na primeira, só o chão:**
+
+- a letra "F" está de pé e sem espelhar;
+- o rio fica mais baixo que o campo, e as linhas da água são curvas: é a ondulação;
+- a areia entra no campo aos poucos, sem degrau;
+- há um morro no alto, um buraco à direita dele e as bordas do mapa, com o fundo verde quase preto;
+- a mancha escura à direita vem da luz do mapa. Nenhuma encosta tem sombra, porque essa é a opção do MuMain.
+
+**O que ficou feio nela:** as bordas do "F" são serrilhadas, porque o original não suaviza as texturas; o pé do "F" pega um pouco da areia; o caminho se junta com a margem larga e parece mais uma praia do que uma trilha; o morro se percebe só pela pedra e pelo contorno; e as moitas se repetem.
+
+**O que olhar na segunda, a ferramenta do mapa:**
+
+- a aba Chão está na frente da aba Mapa;
+- o personagem (amarelo) está no meio, com o caminho até a cruz; o outro jogador é azul, e os dois monstros são vermelhos;
+- **a célula sob o mouse,** embaixo, na margem da água: um losango mais claro, com um contorno branco fino. **Essas duas cores são novas, e o "sim" na imagem também as aprova;**
+- a célula escolhida tem a moldura branca e preta de antes.
+
+**O que ficou feio nela:** o morro do caminho quase não se percebe; o personagem e a linha cobrem um canto da moldura; e a água só aparece num canto.
+
+**A folga.** O GitHub não tem placa de vídeo e desenha por um programa. Por isso, alguns pontos saem de outra cor. Cada imagem tem 983.040 pontos. Estes são os que passam de 1 nível de diferença, medidos nos 3 sistemas ([rodada](https://github.com/ecologycrw/nexum/actions/runs/53100308328)):
+
+| Imagem | Windows | macOS | Linux |
+|---|---|---|---|
+| `0010-ground.png` | 5 | 6 | 28 |
+| `0010-map-tool.png` | 8 | 3 | 14 |
+
+São pontos soltos, e conferi cada um: todos estão na borda entre duas cores, onde o programa escolheu a cor do lado. Os dois jobs do Linux deram os mesmos.
+
+**As opções:**
+
+- **A (recomendo): aprovar as duas como estão, com a folga de 40 pontos na primeira e 20 na segunda,** e apagar a `0009-map-tool.png`, que a segunda substitui. A sobra acima do pior número é para o caso de o GitHub atualizar o programa que desenha: sem ela, a CI poderia falhar sem nenhuma mudança nossa. **O limite:** um erro que mude só 40 pontos, um quadradinho de 6 × 6, passaria sem ser visto. Um erro de verdade muda muito mais: só mover os números do painel Camadas 7 pontos para o lado já mudou 508.
+- **B: aprovar as duas, com a folga exata,** 28 e 14. É a mais rígida, e uma atualização do GitHub pode derrubar a CI e trazer a pergunta de volta.
+- **C: mudar alguma coisa** numa das imagens. Basta dizer o quê. A folga é medida de novo.
+
+**Se for A ou B,** os comandos, num PowerShell aberto na pasta do Nexum. Os dois primeiros copiam as imagens:
+
+```powershell
+Copy-Item "build\proposta\0010-ground.png" "tests\visual\approved\0010-ground.png"
+```
+
+```powershell
+Copy-Item "build\proposta\0010-map-tool.png" "tests\visual\approved\0010-map-tool.png"
+```
+
+O terceiro apaga a imagem da fatia 9. Ela continua no histórico do Git:
+
+```powershell
+Remove-Item "tests\visual\approved\0009-map-tool.png"
+```
+
+Depois, basta responder a letra e "já copiei". A sessão então fecha a tarefa e pede uma confirmação na tela, para mudar o guia visual (`docs/VISUAL.md`): entram os dois tipos de cena da decisão 10 e as duas imagens novas.
+
+**O SHA-256 de cada imagem,** para conferir a cópia:
+
+- `0010-ground.png`: `5769e192c082c004d36e6bb16f3252dfaf9ee03fd1cc345827dbea280b6271d0`
+- `0010-map-tool.png`: `50fd9a119877837364be7ec8316c370f44808a747aaf44cb06d81f2ebcf99e9d`
 
 ## Prova visual
 
@@ -112,8 +174,8 @@ Contexto que a próxima sessão precisa saber e que não está em outro lugar. Q
 
 Os desvios do plano e as travas alteradas não ficam aqui. Um desvio entra no quadro do plano e no corpo do commit da própria tarefa (P-0058), e os dois vão para o report no `/fechar`.
 
-- **Onde parou (2027-01-01):** da T01 à T25, todas terminaram, com os dois ajustes da CI que o dono pediu entre a T15 e a T16. A ferramenta do mapa mostra Lorencia em 3D, com o mouse, e nenhum quadro dela pede memória no Windows. A próxima tarefa é a T26, as cenas de prova, que para e espera o "sim" do dono nas imagens.
-- **A CI da T24 (`d0cfc55`, [rodada](https://github.com/ecologycrw/nexum/actions/runs/53076070052)):** toda verde, nos três sistemas. Ela prova o conserto `a179aff`, da memória que cada quadro da ferramenta pedia no Linux e no macOS desde a T23, e é a primeira com os sanitizers e o fuzzing sobre a aba do chão. Conta na [P-0086](../../docs/PROPOSALS.md), que está em 8 de 18. A da T23 (`de0e748`) falhou por esse erro e não conta.
+- **Onde parou (2027-01-01):** da T01 à T25, todas terminaram, com os dois ajustes da CI que o dono pediu entre a T15 e a T16. A T26 está no meio: as duas cenas de prova estão prontas e enviadas (`05d059b`), a folga foi medida na CI, e a tarefa espera o "sim" do dono nas imagens, em [Bloqueios](#bloqueios). A T27 não começou.
+- **A CI da T25 (`d847356`, [rodada](https://github.com/ecologycrw/nexum/actions/runs/53091738377)) e a das cenas da T26 (`05d059b`, [rodada](https://github.com/ecologycrw/nexum/actions/runs/53100308328)):** as duas todas verdes, nos três sistemas. A primeira é a prova do CA-22 no Linux e no macOS. A segunda mediu a folga. As duas contam na [P-0086](../../docs/PROPOSALS.md), que está em 10 de 18.
 - **Passar um arquivo no GCC antes do envio:** o `verify` daqui não vê esse aviso, que já derrubou a CI nas fatias 3, 9 e 10. O `ajustes-ci/gcc_check.py`, na pasta de notas das sessões da fatia, compila os arquivos dados com o GCC 13.2 deste computador e os avisos do build do Linux, em segundos e sem gravar nada no projeto. Ele tira as pastas de cada arquivo do `build/windows-dev`, então rode antes o build. Na pasta do projeto: `py <pasta de notas>/ajustes-ci/gcc_check.py ARQUIVO.cpp ...`. Passe todos os `.cpp` que a tarefa mudou, porque o build da CI para no primeiro erro. Ele não vê o que depende do tamanho dos inteiros do Linux, como o erro da T20: lá, um número do `std::mt19937` tem 64 bits, e virar `double` pede um `static_cast` escrito. Se um arquivo sorteia, passe-o também no `t21/gcc_linux.py`, que troca o sorteio pelo de 64 bits e confere antes que o erro da T20 é visto. Fazer disso uma checagem é a [P-0089](../../docs/PROPOSALS.md).
 - **Para o `/fechar`, as travas fora da decisão 12:** o `.github/workflows/ci.yml` (o `-noreset`, P-0086) e o `cmake/NexumFuzzing.cmake` (o `-O1`, P-0088), com o "sim" do dono de 2026-12-30, em "Decisões do dono". A prova de que os asserts e os sanitizers continuam está no corpo do commit, e o `ajustes-ci/fuzz_flags.py`, na pasta de notas, a refaz: ele gera no Windows os comandos de compilação do `linux-fuzz`.
 - **O cache do dono, desde a T15,** é da versão 3 da conversão e tem o chão dos 49 mapas, em `ground/world{N}.nxtiles`. A decisão 8 autorizava refazê-lo uma vez, e já foi: se uma tarefa mudar o que o `muimport` converte, refazê-lo outra vez pede o "sim" do dono. O `muonline_real_cache_tests` passa com ele.
@@ -135,20 +197,20 @@ Os desvios do plano e as travas alteradas não ficam aqui. Um desvio entra no qu
 - **Para o `/fechar`, os testes de outras fatias que a T24 mudou:** só chamadas, e nenhum valor esperado. As marcas e as ordens recebem agora o tamanho do mapa, e não a vista dele (`ObjectMarksTest.cpp`, `ObjectPlacesTest.cpp`, `MapOrdersTest.cpp` e `MapViewTest.cpp`, das fatias 8 e 9), e o `MapShell.hpp` cria as ordens que as duas abas dividem. No `GroundPanelTest.cpp`, da T23, o caso da luz das encostas tira o ponteiro de cima do chão, porque a célula embaixo dele agora acende.
 - **Para o `/fechar`, os testes de outras fatias que a T25 mudou:** só as peças que eles dividem, e nenhum valor esperado. O `MapAppFrames.hpp` recebe a aba que fica na frente, e a dos testes das fatias 8 e 9 continua a do mapa em 2D; o `WalkingSession.hpp` aceita menos gente em volta, e os testes da fatia 9 continuam com os 200. O `GroundAllocationTest.cpp`, da T19, passou de 100 para 1.000 quadros, com as partes entrando e saindo, e ganhou a etiqueta do CA-22.
 - **Medir a memória do quadro (T25):** o `t25/sabotage.py`, na pasta de notas das sessões da fatia, põe um pedido de memória em cada peça do quadro do chão, ou faz uma delas parar, e roda os casos nos dois backends do Windows, com um build só. Os casos novos levam de 15 a 18 s por rodada, e o `muonline_frame_allocation_tests` leva agora, com os sanitizers, 249 e 270 s no computador do dono, com o limite de 600 s. Na CI do Windows, antes deles, eram 239 e 241 s.
-- **Para a T26, as duas cenas de prova:**
-  - **a célula sob o mouse na cena da ferramenta** pede um ponteiro: a cena de hoje não tem nenhum. As cores da luz e do contorno dela (`kPointedCellColor` e `kPointedCellEdgeColor`, no `MapLayers.hpp`) são novas, e o dono as aprova nessa imagem;
-  - **a da ferramenta** (`CaptureMapProofScene`) cria o `MapTools` sem o depósito do chão, e por isso continua a da fatia 9. Com ele, ganha a aba e a chave da luz. O mapa dela tem 45 × 41 células, e faltam a grade do chão, as alturas, a luz e as texturas; a espera pelo worker precisa também do `SendGround` e do estado do chão;
-  - **a só do chão** é o `--ground` sem o `--cache`, que hoje é recusado com o motivo no `CheckGround`. O `CaptureGround` recebe qualquer `Vfs`, então basta dar a ele o cache da cena, com o momento da água dela;
-  - **junto com a imagem nova,** vale deixar a coluna das contagens do Camadas esticar até a borda: com a barra de rolagem, ela perde o último algarismo. Hoje, isso mudaria a imagem aprovada.
-- **Para a T26:** a cena `visual_proof_0010_map_tool` leva só a `[0010-CA-23]`. A `[0009-CA-18]` sai dela, porque o plano da fatia 9 cita a `visual_proof_0009_map_tool`, e a checagem recusaria. O CA-18 da fatia 9 continua com a etiqueta no `MapCaptureTest.cpp`. A T04 fez o mesmo com a etiqueta da fatia 8.
+- **Para fechar a T26, depois do "sim" do dono,** na ordem:
+  1. gravar a resposta em "Decisões do dono", com as palavras dele, e conferir que os arquivos copiados são os propostos, pelo SHA-256 de "Bloqueios";
+  2. no `App/Private/ProofCapture.cpp`, o `RunMapCapture` passa a pedir o `MapProofCenter::GroundAndMap`, e o `OnlyMap` fica só para o `MapCaptureTest.cpp`, das fatias 8 e 9, sem mudar nenhum valor esperado. O texto disso sai do [MU: MapTool](../../docs/modules/mu-maptool.md#conceitos);
+  3. no `tests/visual/CMakeLists.txt`, entram a `visual_proof_0010_ground` (`0010-ground.png`, `--authoring --map --ground`) e a `visual_proof_0010_map_tool` (`0010-map-tool.png`, `--authoring --map`), cada uma com a `[0010-CA-23]` logo antes e a folga aprovada, e sai a `visual_proof_0009_map_tool`. A `[0009-CA-18]` sai com ela: o plano da fatia 9 cita a cena antiga, e o CA-18 continua com a etiqueta no `MapCaptureTest.cpp`;
+  4. se uma imagem mudar antes do "sim", a folga é medida de novo: o passo provisório escreve as linhas "proof measure" no registro dos jobs `build-test` e `static-analysis`, que o `gh run view --log --job` só mostra quando a rodada inteira termina. As da primeira medição, com o lugar de cada ponto, estão na pasta de notas das sessões da fatia, em `t26/medidas-ci-05d059b.txt`. Com o "sim", saem o passo, o `ProofMeasures.cpp` e a pasta `tests/visual/proposed/`, e a frase deles no plano;
+  5. trocar uma imagem pela outra e estragar uma captura, e ver os dois testes recusarem;
+  6. os documentos: o `docs/VISUAL.md` (trava da decisão 12, numa edição só, com a explicação antes; o rascunho do texto é o `t26/visual-rascunho.md` da pasta de notas), com as regras da decisão 10, a captura e as imagens novas; o guia do dev, a ARCHITECTURE, o [VisualProof](../../docs/modules/visualproof.md) e o MU: MapTool, que citam a `visual_proof_0009_map_tool`; a P-0008, que se fecha, e a P-0009, que continua até o M7;
+  7. o `verify`, a marca `[x]`, o `checks docs` e o envio, com a CI verde nos 3 sistemas.
 - **Para o `/fechar`, a prova do CA-03:** `powershell -NoProfile -ExecutionPolicy Bypass -File tests/hooks/guard-bash.tests.ps1`, e o mesmo com o `guard-central.tests.ps1`. Na T03, a saída foi "473 of 473 passed" e "131 of 131 passed".
 - **Mudar uma guarda (T03):** as duas separam os comandos da linha no `.claude/hooks/command-text.ps1`. Antes de gravar, vale dar à guarda nova os comandos reais das sessões passadas, que estão no histórico do Claude Code, e ler cada resposta que mudou. Foi assim que apareceram um enfraquecimento e um falso alarme que os casos escritos à mão não mostravam. Os roteiros disso e da sabotagem estão na pasta de notas das sessões da fatia, em `guardas-t03`, fora do repositório.
 - **Mudar uma trava e sabotar os testes dela:** o rascunho muda num clone da pasta temporária, só com as ferramentas de edição, porque a guarda recusa um comando que cita uma trava e grava um arquivo. Depois, cada trava é gravada no projeto de uma vez só. A sabotagem de um script em Python muda o texto dele em memória: a da checagem `docs` e a mesma checagem com erros simulados nos arquivos do repositório estão na pasta de notas das sessões da fatia, em `docs-t04` e `docs-t06`, e as da `architecture`, em `arquitetura-t09`. A de um hook, ou a de um teste que abre outro processo, pede uma cópia descartável por mudança, com no máximo 4 ao mesmo tempo: com 6, uma passou de 2 minutos.
-- **Para a T26 e a T27, os testes da `Mu/Ground`** ([MU: Ground](../../docs/modules/mu-ground.md)): os números vão para o `GroundNumbers.hpp`, cada um com a fonte. O `GroundTestCache.hpp` escreve os arquivos de um mapa num cache em memória, do tamanho que o teste quiser (T22), e serve às cenas de prova; o `HillyMap`, nele desde a T25, dá um mapa com morros e texturas em retalhos. O `GroundOfTests.hpp` faz um mapa de 256 × 256 com as regras do MU, e o `SetCell` recebe os quatro cantos na ordem dos exemplos do plano, em volta da célula: (x, y), (x + 1, y), (x + 1, y + 1) e (x, y + 1). A grade os guarda linha por linha. O `LayersOfTests`, no mesmo arquivo, faz as texturas de um mapa, com a mesma ordem dos cantos (T20), e o `CornersOf` dá os quatro cantos de uma célula nas partes do Kit (T21). O `GroundOnGpu.hpp` leva um mapa desses até a imagem da placa, com a câmera do jogo, as texturas e a luz que o teste der e a água num momento (`MapOnGpu`, T21).
+- **Para a T27, os testes da `Mu/Ground`** ([MU: Ground](../../docs/modules/mu-ground.md)): os números vão para o `GroundNumbers.hpp`, cada um com a fonte. O `GroundTestCache.hpp` escreve os arquivos de um mapa num cache em memória, do tamanho que o teste quiser (T22); o `HillyMap`, nele desde a T25, dá um mapa com morros e texturas em retalhos. O `GroundOfTests.hpp` faz um mapa de 256 × 256 com as regras do MU, e o `SetCell` recebe os quatro cantos na ordem dos exemplos do plano, em volta da célula: (x, y), (x + 1, y), (x + 1, y + 1) e (x, y + 1). A grade os guarda linha por linha. O `LayersOfTests`, no mesmo arquivo, faz as texturas de um mapa, com a mesma ordem dos cantos (T20), e o `CornersOf` dá os quatro cantos de uma célula nas partes do Kit (T21). O `GroundOnGpu.hpp` leva um mapa desses até a imagem da placa, com a câmera do jogo, as texturas e a luz que o teste der e a água num momento (`MapOnGpu`, T21).
 
 - **Para a T27, os tempos da carga:** os da T22 estão na [página da área](../../docs/modules/mu-ground.md#os-tempos-da-carga), com o programa sozinho. Uma vez, no build de jogador e com outros programas de teste rodando ao lado, uma viagem de 4 partes levou 1.024 ms. Com o programa sozinho, isso não se repetiu, nem nas outras rodadas; a causa não foi achada. Se aparecer com a ferramenta aberta, é um tranco que o dono vê.
-- **Para a T26, o desenho do chão** ([Render](../../docs/modules/render.md#conceitos), [Kit: Terrain](../../docs/modules/kit-terrain.md) e [MU: Ground](../../docs/modules/mu-ground.md#o-chão-numa-cena)):
-  - **a água nas cenas de prova:** o `WaterMovementAt` com um tempo fixo. Um lugar da onda em que cada ponto da textura fique longe da borda de um pixel deixa a folga menor entre os sistemas.
 - **A Lorencia de verdade num teste provisório (T20):** o `t20/T20ProbeTest.cpp`, na pasta de notas das sessões da fatia, monta e desenha o chão do cache do dono, e grava as imagens fora do repositório. Ele entra nas fontes do `muonline_real_cache_tests` e sai antes do commit. O `t21/T21ProbeTest.cpp` faz o mesmo com a água em três momentos, e diz quantos pixels mudaram nas células que andam e nas que não andam; ele leva 4 minutos. O `t22/T22ProbeTest.cpp` leva os 49 mapas pela carga e mede cada viagem até a placa. Servem de ponto de partida para a T27. O `t23/T23ProbeTest.cpp` roda o programa inteiro com o cache do dono, sem sessão e com a gravação de referência, usa um mouse de mentira e grava o que a janela mostra; ele entra nas fontes do `muonline_tests`. O `t24/T24ProbeTest.cpp` acrescenta o mouse no chão e a caminhada no OpenMU local, por cliques no chão em 3D, com a conferência de que o personagem chegou e de que o servidor não corrigiu nada.
 - **Sabotar um shader (T19):** o `t19/sabotage.py`, na pasta de notas das sessões da fatia, leva o número da sabotagem ao shader por um lugar vazio das constantes dele, então um build só tem todas. Ele guarda também os `.inc`. Depois do `apply`, rode o alvo `nexum_render_shaders` e só então o `one --label sabotage`. O `apply` aceita números, para repetir só alguns. O `t21/sabotage.py` faz o mesmo com o shader e a `Mu/Ground` juntos, nos dois programas.
 - **Para a T27, a luz** ([Kit: Light](../../docs/modules/kit-light.md)):
@@ -164,7 +226,6 @@ Os desvios do plano e as travas alteradas não ficam aqui. Um desvio entra no qu
 - **Um roteiro longo vai pela ferramenta de escrita, e não por um heredoc (T11):** a guarda da central lê o texto dele como um comando, e um `rglob` ou um `find` no meio parece uma busca na pasta toda.
 - **Um teste que compila um projeto de exemplo** põe os programas numa subpasta. Na primeira pasta, no Linux e no macOS, o CMake não lista o nome deles, e o `one` não compila nada (T01).
 - **O que a ordem do plano deixa em aberto,** conferido ao dividir as tarefas. O plano não mudou:
-  - **a cena aprovada da fatia 9, até a T26:** a `visual_proof_0009_map_tool` roda em cada `verify` e continua com o centro de antes, só com o mapa em 2D;
   - **as imagens de Lorencia de verdade:** a spec as pede a cada tarefa visual. Desde a T23, o `--ground` as grava ([guia do dev](../../docs/setup/DEV.md#o-muclient-e-a-prova-visual)), com o `--at 143,123` (a entrada), `166,127` (a ponte) e `184,121` (o campo);
   - **os critérios em mais de uma tarefa:** a partir da T04, a `docs` cobra um critério quando a última tarefa que o cita termina. Por isso o CA-14 e o CA-15 vão até a T27. Os cliques de exemplo do CA-15 ficam na T17, porque pedem a câmera;
   - **a lista de exceções da `terms`:** ela guarda o número de linhas do `CacheIndexTest.cpp`, do `ModelTest.cpp` e do `HeightFieldTest.cpp`, e a decisão 12 não a cita. Um teste novo nesses arquivos vai depois dessas linhas, como fez a T13;
