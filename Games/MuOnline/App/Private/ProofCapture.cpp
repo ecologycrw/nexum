@@ -174,7 +174,7 @@ int RunMapCapture(const ClientOptions& options, nexum::debug::Logger& log) {
     }
     std::string what = "the proof scene of the map tool";
     SceneDrawing draw = [&log](nexum::render::GpuDevice& device) {
-        return maptool::CaptureMapProofScene(device, maptool::MapProofCenter::OnlyMap, log);
+        return maptool::CaptureMapProofScene(device, maptool::MapProofCenter::GroundAndMap, log);
     };
     if (cache) {
         what = "the ground of the first map of the cache";

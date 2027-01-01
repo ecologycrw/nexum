@@ -1,8 +1,9 @@
-// The capture of the map tool (CA-17 of slice 8 and CA-18 of slice 9): the proof scene, with a map of the
-// Nexum's own and a session on it, in which the character and a monster walk, and the image, 1280 x 768 with
-// the five panels, the colors of the map in their places, the marks of the objects, and the way and the
-// target of the character. The comparison with the approved image is the visual proof
-// visual_proof_0009_map_tool, in tests/visual; the options of the command line are in ClientOptionsTest.cpp.
+// The capture of the map tool with only the map seen from above (CA-17 of slice 8 and CA-18 of slice 9): the
+// proof scene, with a map of the Nexum's own and a session on it, in which the character and a monster walk,
+// and the image, 1280 x 768 with the five panels, the colors of the map in their places, the marks of the
+// objects, and the way and the target of the character. Since slice 10, the scene that MuClient captures, and
+// that the visual proof compares, has the ground in front: it is in ProofScenesTest.cpp. The options of the
+// command line are in ClientOptionsTest.cpp.
 #include <doctest/doctest.h>
 
 #include <algorithm>

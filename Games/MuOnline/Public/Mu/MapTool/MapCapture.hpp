@@ -18,7 +18,8 @@
 // scene comes in two: with the ground in front, as the window opens, and with only the map seen from above,
 // as before that slice. The camera over the ground sees fewer cells than the map seen from above shows, so
 // each of the two has places of its own for who is in it, and only the one with the ground has a pointer, on
-// the bank of the water, for the mark of the cell under it.
+// the bank of the water, for the mark of the cell under it. MuClient captures the one with the ground; the
+// other one is for the tests of the map seen from above.
 
 #include <cstdint>
 #include <memory>

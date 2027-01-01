@@ -204,7 +204,7 @@ Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jog
   - **o conteúdo próprio do chão** é um lugar só para as duas cenas: as texturas, as alturas, a luz e a grade, nos arquivos de um mapa do cache, lidos pela carga de verdade;
   - **a cena da ferramenta tem lugares próprios para quem está nela,** porque a câmera do jogo mostra menos células que o mapa em 2D: com os lugares da fatia 9, só o personagem apareceria. O mapa, os painéis e os nomes são os mesmos. A cena da fatia 9 continua no código, para os testes dela, sem mudar nenhum valor esperado;
   - **as contagens do Camadas** ficam inteiras ao lado da barra de rolagem;
-  - **a folga é medida por um passo provisório do build** (`visual_proof_proposed`, em `tests/visual`), que desenha as duas cenas em cada sistema da CI e escreve quantos pontos mudam em relação às imagens propostas (`tests/visual/proposed/`). A CI não mostra a saída de um teste que passa, mas mostra a de um passo do build. Ele não aprova nada e sai junto com as imagens propostas, quando o dono aprovar.
+  - **a folga foi medida por um passo provisório do build,** que desenhou as duas cenas em cada sistema da CI e escreveu quantos pontos mudavam em relação às imagens propostas: a CI não mostra a saída de um teste que passa, mas mostra a de um passo do build. Ele saiu quando o dono aprovou as imagens.
 
 ## Os tempos
 
