@@ -4,8 +4,9 @@
 // original file gives each name is tested with the importer (Tools/MuImport/Tests/CacheNamesTest.cpp). Since
 // slice 5, the name that --model takes gives the path of the model, and the path of the index of the cache
 // gives the name back, for the list of models (CA-11). Since slice 7, the height grid of a map has its name
-// too (the plan of slice 7, "As alturas no muimport"), and, since slice 8, so do its attribute grids (the
-// plan of slice 8, "Os atributos no muimport").
+// too (the plan of slice 7, "As alturas no muimport"), since slice 8, so do its attribute grids (the plan of
+// slice 8, "Os atributos no muimport"), and, since slice 10, so does its ground grid (the plan of slice 10,
+// "O chão no cache").
 #include <doctest/doctest.h>
 
 #include <cstdint>
@@ -22,6 +23,7 @@ using mu::assets::AttributeGridCacheName;
 using mu::assets::AttributeGridNumbers;
 using mu::assets::AttributeGridNumbersOf;
 using mu::assets::CanLookForTexture;
+using mu::assets::GroundGridCacheName;
 using mu::assets::HeightFieldCacheName;
 using mu::assets::ModelCacheName;
 using mu::assets::ModelNameOf;
@@ -70,6 +72,14 @@ TEST_CASE("an attribute grid of a map is in the folder of its map, with the two 
     CHECK(AttributeGridCacheName(1, 1) == "attributes/world1/terrain1.nxcells");
     CHECK(AttributeGridCacheName(31, 312) == "attributes/world31/terrain312.nxcells");
     CHECK(AttributeGridCacheName(0, 4'294'967'295U) == "attributes/world0/terrain4294967295.nxcells");
+}
+
+// It serves CA-12 of slice 10, which muimport_tests proves with the names that the importer gives.
+TEST_CASE("the ground grid of a map is in the folder of the ground, with the number of its map in decimal") {
+    // The plan of slice 10, "O chão no cache": ground/world{N}.nxtiles.
+    CHECK(GroundGridCacheName(1) == "ground/world1.nxtiles");
+    CHECK(GroundGridCacheName(82) == "ground/world82.nxtiles");
+    CHECK(GroundGridCacheName(4'294'967'295U) == "ground/world4294967295.nxtiles");
 }
 
 TEST_CASE("[0008-CA-13] the path of an attribute grid gives its two numbers back, and any other path gives "

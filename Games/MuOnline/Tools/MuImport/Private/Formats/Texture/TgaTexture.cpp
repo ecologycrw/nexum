@@ -46,10 +46,6 @@ constexpr std::uint8_t kTopToBottomBit = 0x20;
 // The border around the image of the file: black and transparent ("Aumentar até potência de 2").
 constexpr Rgba8 kTransparentBorder{.r = 0, .g = 0, .b = 0, .a = 0};
 
-[[nodiscard]] std::uint16_t Uint16At(std::span<const std::byte> bytes, std::size_t offset) noexcept {
-    return static_cast<std::uint16_t>(ByteAt(bytes, offset) | (ByteAt(bytes, offset + 1) << 8U));
-}
-
 [[nodiscard]] std::string_view FirstPixelCorner(std::uint8_t descriptor) noexcept {
     const bool right = (descriptor & kRightToLeftBit) != 0;
     if ((descriptor & kTopToBottomBit) != 0) {
@@ -115,7 +111,8 @@ TextureResult<SourceTexture> OpenTgaTexture(std::span<const std::byte> file) {
     if (auto bits = CheckBitsPerPixel(file); !bits) {
         return tl::unexpected(bits.error());
     }
-    const TextureSize size{.width = Uint16At(file, kWidthAt), .height = Uint16At(file, kHeightAt)};
+    const TextureSize size{.width = IntegerAt<std::uint16_t>(file, kWidthAt),
+                           .height = IntegerAt<std::uint16_t>(file, kHeightAt)};
     if (auto width = CheckTextureSide(size.width, "width", markScale); !width) {
         return tl::unexpected(width.error());
     }

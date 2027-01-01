@@ -60,7 +60,7 @@ constexpr std::string_view kTitle = "Nexum: model viewer";
 // in the cache, and a second copy of its mesh.
 void WarnAboutMaterial(nexum::debug::Logger& log, const std::string& model,
                        const nexum::assets::ModelMaterial& material,
-                       const nexum::assets::MaterialTexture& texture) {
+                       const nexum::asset_loading::MaterialTexture& texture) {
     if (texture.found.empty()) {
         log.Warning(kViewerCategory,
                     "the texture " + material.texture + " of the model " + model +
@@ -92,8 +92,8 @@ void WarnAboutMaterial(nexum::debug::Logger& log, const std::string& model,
 
 // The models of the figure `models` whose meshes are drawn: those after the first, which only gives the pose,
 // when `partsOverPose`, and the first alone otherwise. `models` has at least one model.
-[[nodiscard]] std::span<const nexum::assets::LoadedModel>
-DrawnOf(std::span<const nexum::assets::LoadedModel> models, bool partsOverPose) noexcept {
+[[nodiscard]] std::span<const nexum::asset_loading::LoadedModel>
+DrawnOf(std::span<const nexum::asset_loading::LoadedModel> models, bool partsOverPose) noexcept {
     return partsOverPose ? models.subspan(1) : models.first(1);
 }
 
@@ -164,14 +164,14 @@ void HoldMeshes(ModelBounds& bounds, bool& first, const nexum::assets::Model& mo
 } // namespace
 
 std::unique_ptr<ModelViewer> ModelViewer::Start(nexum::jobs::JobSystem& jobs,
-                                                nexum::assets::ModelLoader& loader,
+                                                nexum::asset_loading::ModelLoader& loader,
                                                 std::vector<std::string> textureFolders,
                                                 nexum::debug::Logger& log, Seconds now) {
     log.Info(kViewerCategory, kAuthoringMark);
     return std::make_unique<ModelViewer>(jobs, loader, std::move(textureFolders), log, now);
 }
 
-ModelViewer::ModelViewer(nexum::jobs::JobSystem& jobs, nexum::assets::ModelLoader& loader,
+ModelViewer::ModelViewer(nexum::jobs::JobSystem& jobs, nexum::asset_loading::ModelLoader& loader,
                          std::vector<std::string> textureFolders, nexum::debug::Logger& log, Seconds now)
     : m_jobs(&jobs), m_textureFolders(std::move(textureFolders)), m_log(&log), m_opening(loader, log),
       m_reports(log, now), m_scene(kBackground) {}
@@ -240,7 +240,7 @@ void ModelViewer::ForgetShown() noexcept {
 }
 
 std::span<const nexum::assets::ModelClip> ModelViewer::Clips() const noexcept {
-    const nexum::assets::LoadedModel* shown = Shown();
+    const nexum::asset_loading::LoadedModel* shown = Shown();
     if (shown == nullptr) {
         return {};
     }
@@ -254,7 +254,7 @@ std::span<const assets::MeshState> ModelViewer::MeshStates() const noexcept {
     return m_meshStates;
 }
 
-std::span<const nexum::assets::LoadedModel> ModelViewer::DrawnModels() const noexcept {
+std::span<const nexum::asset_loading::LoadedModel> ModelViewer::DrawnModels() const noexcept {
     if (Shown() == nullptr) {
         return {};
     }
@@ -328,15 +328,15 @@ void ModelViewer::MoveOpeningOn() {
     }
 }
 
-core::Result<void> ModelViewer::Show(std::span<const nexum::assets::LoadedModel> models) {
+core::Result<void> ModelViewer::Show(std::span<const nexum::asset_loading::LoadedModel> models) {
     const bool partsOverPose = m_look.partsOverPose;
-    const nexum::assets::LoadedModel& posed = models.front();
+    const nexum::asset_loading::LoadedModel& posed = models.front();
     // A loose model and a monster model draw their own meshes with their own pose; a character and a body,
     // the meshes of their parts with the pose of the model of the player, so each part must fit that
     // skeleton.
-    const std::span<const nexum::assets::LoadedModel> drawn = DrawnOf(models, partsOverPose);
+    const std::span<const nexum::asset_loading::LoadedModel> drawn = DrawnOf(models, partsOverPose);
     if (partsOverPose) {
-        for (const nexum::assets::LoadedModel& part : drawn) {
+        for (const nexum::asset_loading::LoadedModel& part : drawn) {
             if (auto fits =
                     animation::CheckPartFits(assets::ModelNameOf(part.name), part.model, posed.model.bones);
                 !fits) {
@@ -349,7 +349,7 @@ core::Result<void> ModelViewer::Show(std::span<const nexum::assets::LoadedModel>
     std::vector<std::vector<std::size_t>> drawnMeshes;
     drawnMeshes.reserve(drawn.size());
     const bool loose = m_opening.Kind() == FigureKind::Model;
-    for (const nexum::assets::LoadedModel& model : drawn) {
+    for (const nexum::asset_loading::LoadedModel& model : drawn) {
         // The textures of a loose model are named by the name Open took, as in slice 5; those of the other
         // figures, by the name of their model, since the figure is named by its form or by its monster.
         const std::string name(loose ? m_opening.Name() : assets::ModelNameOf(model.name));
@@ -379,7 +379,7 @@ core::Result<void> ModelViewer::Show(std::span<const nexum::assets::LoadedModel>
     return {};
 }
 
-std::vector<std::size_t> ModelViewer::KeepDrawnMeshes(const nexum::assets::LoadedModel& loaded,
+std::vector<std::size_t> ModelViewer::KeepDrawnMeshes(const nexum::asset_loading::LoadedModel& loaded,
                                                       const std::string& name) {
     const nexum::assets::Model& model = loaded.model;
     std::vector<bool> warned(model.materials.size(), false);
@@ -388,7 +388,7 @@ std::vector<std::size_t> ModelViewer::KeepDrawnMeshes(const nexum::assets::Loade
     for (std::size_t index = 0; index < model.meshes.size(); ++index) {
         const std::uint16_t materialIndex = model.meshes[index].material;
         const nexum::assets::ModelMaterial& material = model.materials[materialIndex];
-        const nexum::assets::MaterialTexture& texture = loaded.materials[materialIndex];
+        const nexum::asset_loading::MaterialTexture& texture = loaded.materials[materialIndex];
         // Only a monster model has meshes hidden or glowing by its data: a loose model has no data, and no
         // part of the body of a character has a hidden mesh (the knowledge center, its spec of the
         // animations, section 9), so the other figures have none.
@@ -433,8 +433,8 @@ std::vector<core::DMat4> ModelViewer::PreparePose(const nexum::assets::Model& mo
     return reference;
 }
 
-void ModelViewer::ReportShown(const nexum::assets::LoadedModel& posed,
-                              std::span<const nexum::assets::LoadedModel> drawn) {
+void ModelViewer::ReportShown(const nexum::asset_loading::LoadedModel& posed,
+                              std::span<const nexum::asset_loading::LoadedModel> drawn) {
     const nexum::assets::Model& model = posed.model;
     const bool partsOverPose = m_look.partsOverPose;
     const bool loose = m_opening.Kind() == FigureKind::Model;
@@ -443,11 +443,11 @@ void ModelViewer::ReportShown(const nexum::assets::LoadedModel& posed,
     // the player.
     const std::string name(loose ? m_opening.Name() : assets::ModelNameOf(posed.name));
     std::size_t meshes = 0;
-    for (const nexum::assets::LoadedModel& loaded : drawn) {
+    for (const nexum::asset_loading::LoadedModel& loaded : drawn) {
         meshes += loaded.model.meshes.size();
     }
     std::size_t textures = 0;
-    for (const nexum::assets::LoadedModel& loaded : m_opening.Models()) {
+    for (const nexum::asset_loading::LoadedModel& loaded : m_opening.Models()) {
         textures += loaded.textures.size();
     }
     const double milliseconds = m_opening.LoadingTime().count() * kMillisecondsPerSecond;
@@ -508,7 +508,7 @@ void ModelViewer::RunTicks(Seconds frameTime) noexcept {
     m_reports.RunTicks(frameTime, m_ticks.AdvanceFrame(frameTime), [this] {
         m_cursorBefore = m_cursor;
         m_lastTickSpeed = 0.0F;
-        const nexum::assets::LoadedModel* shown = Shown();
+        const nexum::asset_loading::LoadedModel* shown = Shown();
         if (shown != nullptr && m_drawable && (!m_paused || m_stepAsked)) {
             m_stepAsked = false;
             const float speed = Speed();
@@ -529,7 +529,7 @@ animation::ClipTiming ModelViewer::Timing(const nexum::assets::ModelClip& clip) 
 core::Result<void> ModelViewer::Draw(render::TargetSize target) {
     NEXUM_PROFILE_SCOPE("draw");
     m_scene.Reset(kBackground);
-    const nexum::assets::LoadedModel* shown = Shown();
+    const nexum::asset_loading::LoadedModel* shown = Shown();
     if (shown == nullptr || !m_skeleton || !m_camera || !m_drawable) {
         return {};
     }

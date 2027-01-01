@@ -24,7 +24,7 @@ namespace mu::viewer {
 namespace {
 
 namespace render = nexum::render;
-using nexum::assets::LoadedModel;
+using nexum::asset_loading::LoadedModel;
 
 // A list of the inspector: a header that opens and closes it, open at first, and whose lines follow it
 // without a tree under it.
@@ -180,7 +180,7 @@ void MeshText(const LoadedModel& model, std::size_t line, std::size_t mesh, asse
 
 // The name in the cache of a texture sent for the model, which a material found.
 [[nodiscard]] const char* NameOf(const LoadedModel& model, render::TextureHandle texture) noexcept {
-    for (const nexum::assets::MaterialTexture& material : model.materials) {
+    for (const nexum::asset_loading::MaterialTexture& material : model.materials) {
         if (material.texture == texture && !material.found.empty()) {
             return material.found.c_str();
         }

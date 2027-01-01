@@ -6,11 +6,13 @@
 #include <doctest/doctest.h>
 
 #include <array>
+#include <chrono>
 #include <cstddef>
 #include <filesystem>
 #include <memory>
 #include <string>
 #include <string_view>
+#include <thread>
 #include <utility>
 #include <vector>
 
@@ -29,7 +31,9 @@
 #include "Nexum/Render/WindowTarget.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "Nexum/TestSupport/OutputFolder.hpp"
+#include "Nexum/Time/MonotonicClock.hpp"
 #include "Nexum/Time/Seconds.hpp"
+#include "ProcessorLine.hpp"
 #include "ToolWindow.hpp"
 
 namespace {
@@ -335,4 +339,39 @@ TEST_CASE("the window takes text only while a field of its tools is active, and 
     tool.Frames(window, kSettledFrames);
     REQUIRE_FALSE(tool.shell.WantsText());
     CHECK_FALSE(window.PlatformWindow().IsTakingText());
+}
+
+TEST_CASE("[0010-CA-24] the work of the processor on the frames of the window has no wait for the screen") {
+    LogOfTest log;
+    ToolWindow window = OpenWindow(ClientOptions{}, log);
+    const nexum::render::SceneList scene;
+    const nexum::render::OverlayList overlay;
+    const auto show = [&] {
+        window.StartFrame();
+        const core::Result<bool> shown = window.ShowFrame([&] { return window.Draw(scene, overlay); });
+        REQUIRE_MESSAGE(shown.has_value(), (shown ? "" : shown.error().message));
+        CHECK(*shown);
+    };
+    // The first one shows the window, and does not count.
+    show();
+    constexpr int kFrames = 30;
+    nexum::time::Seconds waited{0.0};
+    const nexum::time::MonotonicClock clock;
+    for (int frame = 0; frame < kFrames; ++frame) {
+        show();
+        waited += window.LastScreenWait();
+    }
+    const nexum::time::Seconds worked = clock.Elapsed() - waited;
+    CHECK(waited > nexum::time::Seconds{0.0});
+    // Only the next start of a frame counts its time again.
+    std::this_thread::sleep_for(std::chrono::milliseconds{5});
+    window.WriteProcessorTimes();
+    const std::vector<std::string> lines = processor_line::LinesIn(log.sink);
+    REQUIRE(lines.size() == 1);
+    CHECK_MESSAGE(lines.front().starts_with(processor_line::StartOf(kFrames + 1)), lines.front());
+    // On a screen that makes the frames wait, the wait is much more than the work, and would be seen here.
+    CHECK_MESSAGE(processor_line::MeanIn(lines.front()) <=
+                      (worked / double{kFrames}) + processor_line::kRounding,
+                  lines.front(), ", with ", worked.count() * 1000.0, " ms of work and ",
+                  waited.count() * 1000.0, " ms of wait");
 }

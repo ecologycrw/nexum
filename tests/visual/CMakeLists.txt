@@ -56,12 +56,21 @@ if(NEXUM_AUTHORING)
     # image of slice 4, with its tolerance; no new image.
     visual_proof_add_scene(visual_proof_0006_puppet_parts 0004-model-viewer.png 1 CAPTURE 0006-puppet-parts.png
         PIXELS_BEYOND 5 ARGUMENTS --authoring --parts)
-    # [0008-CA-17] [0009-CA-18]
-    # CA-17 of specs/0008-mapa-em-2d/spec.md: the map tool in 1280 x 768, in its default arrangement, over a map and a
-    # session of its own, without a cache, a server and a pointer: a region of each attribute, the "F", the three kinds
-    # of mark and the five panels. Each cell has 16 whole pixels, so its edges never cut one. CA-18 of
-    # specs/0009-andar/spec.md: since slice 9, the character and a monster walk, each in the middle of a step, with the
-    # way of the character and the cross on its target, so this scene takes the place of the one of slice 8, with the
-    # image the owner approved.
-    visual_proof_add_scene(visual_proof_0009_map_tool 0009-map-tool.png 1 ARGUMENTS --authoring --map)
+    # CA-23 of specs/0010-chao-em-3d/spec.md: the two scenes with the ground in 3D, in 1280 x 768. Every texel of the
+    # ground is sharp, and the GPUs drawn by software on the CI give a few pixels where two colors meet the color
+    # beside. Measured there on 2027-01-01 (T26): in the first scene, 5 pixels on Windows, 6 on macOS and 28 on Linux;
+    # in the second, 8, 3 and 14. The owner chose 40 and 20 with the images, with room for another version of those GPUs.
+    # [0010-CA-23]
+    # The ground by itself: a map of its own, seen by the camera of the game, with a path, a river, a hill, the letter
+    # "F", a shade of the light of the map, a hole and the edges of the map.
+    visual_proof_add_scene(visual_proof_0010_ground 0010-ground.png 1 PIXELS_BEYOND 40
+        ARGUMENTS --authoring --map --ground)
+    # [0010-CA-23]
+    # The map tool in its default arrangement, over a map and a session of its own, without a cache and a server, with
+    # the tab of the ground in front: the cell under the pointer, the chosen one, the way of the character up to the
+    # cross, and the marks of everybody, in the middle of a step the ones that walk. It takes the place of the scene of
+    # slice 9, which had only the map seen from above; what that one showed is still checked in muonline_tests
+    # (MapCaptureTest.cpp), with the tags of slices 8 and 9.
+    visual_proof_add_scene(visual_proof_0010_map_tool 0010-map-tool.png 1 PIXELS_BEYOND 20
+        ARGUMENTS --authoring --map)
 endif()

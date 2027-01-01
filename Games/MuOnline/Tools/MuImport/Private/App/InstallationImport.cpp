@@ -19,6 +19,7 @@
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Origin.hpp"
 #include "Nexum/Assets/Texture.hpp"
+#include "Nexum/Assets/TileField.hpp"
 #include "SourceFiles.hpp"
 
 namespace muimport::app {
@@ -70,6 +71,9 @@ struct OriginReading {
     case CacheResultKind::CellField:
         return OriginReading{.headerSize = nexum::assets::kCellFieldHeaderSize,
                              .parse = &nexum::assets::ParseCellFieldOrigin};
+    case CacheResultKind::TileField:
+        return OriginReading{.headerSize = nexum::assets::kTileFieldHeaderSize,
+                             .parse = &nexum::assets::ParseTileFieldOrigin};
     case CacheResultKind::None:
         break;
     }

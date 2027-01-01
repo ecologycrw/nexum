@@ -1,9 +1,9 @@
 #include "Mu/MapTool/WalkRound.hpp"
 
-#include <cstdint>
 #include <optional>
 
 #include "MapLog.hpp"
+#include "Mu/CellText.hpp"
 #include "Mu/Rules/HeroWalk.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Debug/LogLine.hpp"
@@ -13,20 +13,6 @@ namespace mu::maptool {
 using nexum::debug::LogLine;
 using nexum::gridrpg::GridCell;
 using online::OrderOutcome;
-
-namespace {
-
-// Neither number is below 0: a point comes from the command line, and the cell of the character is on its map
-// or is one that the server said.
-void AppendCell(LogLine& line, GridCell cell) noexcept {
-    line.Append("(")
-        .AppendNumber(static_cast<std::uint64_t>(cell.x))
-        .Append(", ")
-        .AppendNumber(static_cast<std::uint64_t>(cell.y))
-        .Append(")");
-}
-
-} // namespace
 
 WalkRound::WalkRound(online::OnlineClient& client, std::span<const GridCell> points,
                      nexum::debug::Logger& log)
@@ -68,10 +54,8 @@ void WalkRound::EndOrder(Point& point, GridCell cell) noexcept {
     }
     LogLine line;
     line.Append("the character did not reach the point ");
-    AppendCell(line, point.cell);
-    line.Append(" of its round and stopped at ");
-    AppendCell(line, cell);
-    line.Append(": the round goes on");
+    AppendCell(line, point.cell).Append(" of its round and stopped at ");
+    AppendCell(line, cell).Append(": the round goes on");
     m_log->Warning(kMapCategory, line.View());
 }
 

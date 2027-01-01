@@ -17,8 +17,6 @@
 #include "../ByteAt.hpp"
 #include "MuImport/Formats/Audio/AudioIdentity.hpp"
 #include "MuImport/Text/MessageText.hpp"
-#include "Nexum/Core/Assert.hpp"
-#include "Nexum/Core/ByteReader.hpp"
 
 namespace muimport::formats {
 
@@ -56,15 +54,6 @@ constexpr std::uint16_t kExtensibleFormat = 0xFFFE;
 // of the GUID, the lowest byte first, and then its last 8 bytes.
 constexpr std::array<std::uint8_t, kSubformatSize> kPcmSubformat{
     0x01, 0x00, 0x00, 0x00, 0x00, 0x00, 0x10, 0x00, 0x80, 0x00, 0x00, 0xAA, 0x00, 0x38, 0x9B, 0x71};
-
-// The integer at `at` of `bytes`, which hold it, the lowest byte first.
-template <typename Value>
-[[nodiscard]] Value IntegerAt(std::span<const std::byte> bytes, std::size_t at) {
-    nexum::core::ByteReader reader(bytes.subspan(at, sizeof(Value)));
-    const auto value = reader.Read<Value>("a number of a WAV");
-    NEXUM_ASSERT(value.has_value());
-    return *value;
-}
 
 // Whether the bytes of `file` from `at`, as many as it has up to the size of `name`, are the start of `name`.
 [[nodiscard]] bool StartsName(std::span<const std::byte> file, std::size_t at,

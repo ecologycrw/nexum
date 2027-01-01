@@ -79,7 +79,7 @@ Cada dado que a fatia lê de fora: pacote, arquivo do cache ou do computador do 
 
 ## Testes
 
-Cada critério é provado onde ele diz que o efeito aparece (a janela, o arquivo gravado, o log, o pacote enviado), e a sabotagem muda o programa nesse caminho, nunca algo que o próprio teste também lê ([P-0045](../docs/PROPOSALS.md)). A etiqueta `[NNNN-CA-xx]` vai só nos testes dos programas (ou dos arquivos) que a coluna "Como é provado" cita para o critério, entre crases; um teste que só ajuda leva um comentário, sem a etiqueta ([P-0050](../docs/PROPOSALS.md)).
+Cada critério é provado onde ele diz que o efeito aparece (a janela, o arquivo gravado, o log, o pacote enviado), e a sabotagem muda o programa nesse caminho, nunca algo que o próprio teste também lê ([P-0045](../docs/PROPOSALS.md)). A etiqueta `[NNNN-CA-xx]` vai só nos testes dos programas (ou dos arquivos) que a coluna "Como é provado" cita para o critério, entre crases; um teste que só ajuda leva um comentário, sem a etiqueta ([P-0050](../docs/PROPOSALS.md)). Um critério provado à mão começa a coluna com "verificação manual": sem isso, a checagem `docs` cobra a etiqueta quando as tarefas dele terminam ([P-0082](../docs/PROPOSALS.md)).
 
 | Critério | Como é provado | Onde o efeito é observado |
 |---|---|---|

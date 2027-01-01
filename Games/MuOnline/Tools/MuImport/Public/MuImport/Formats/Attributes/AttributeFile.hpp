@@ -27,6 +27,14 @@ inline constexpr std::size_t kTwoByteAttributeFileSize = 131'076;
 // Every attribute is below this number: the original game refuses a file with another one ("Estrutura").
 inline constexpr std::uint8_t kFirstInvalidAttribute = 128;
 
+// The two numbers of the path of an attribute file, World{folder}/EncTerrain{file}.att.
+struct AttributeFileNumbers {
+    std::uint32_t folder = 0;
+    std::uint32_t file = 0;
+
+    friend bool operator==(const AttributeFileNumbers&, const AttributeFileNumbers&) = default;
+};
+
 struct SourceAttributes {
     // 1 or 2, which the size of the file decides.
     std::uint8_t bytesPerCell = 1;
@@ -39,7 +47,7 @@ struct SourceAttributes {
     std::vector<std::string> warnings;
 };
 
-// Reads the bytes of a whole attribute file of the folder World{`folderNumber`} ("Leitura passo a passo").
+// Reads the bytes of a whole attribute file, whose path has `numbers` ("Leitura passo a passo").
 // Refuses, with the reason, in this order: a size that is not one of the two, before anything else; a header
 // whose version is not 0 or whose width or height, each one minus 1, is not 255; and the first cell whose low
 // byte is not below kFirstInvalidAttribute.
@@ -47,8 +55,11 @@ struct SourceAttributes {
 // The original game also closes on a map number other than the one of the folder and, in the folders 1 to 5,
 // on a control cell without its value ("Sentinelas"), which is compared whole, with its high byte. Here both
 // are only warnings, as the knowledge center recommends: they say that the map was edited, and the grid is
-// still good.
+// still good. The warning says that the original game closes only on a file that it opens: the EncTerrain{N}
+// of the folder World{N}, and the four files of the states of maps with events, the 312, the 351, the 352 and
+// the 401 ("Visão geral", "Quem abre cada variante"), whose map number it compares only when it loads the
+// map. On any other file, the warning says that the original game never opens it.
 [[nodiscard]] nexum::core::Result<SourceAttributes> ReadAttributeFile(std::span<const std::byte> file,
-                                                                      std::uint32_t folderNumber);
+                                                                      const AttributeFileNumbers& numbers);
 
 } // namespace muimport::formats

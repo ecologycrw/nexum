@@ -16,7 +16,8 @@ description: Fecha a fatia do Nexum - escreve o report com a prova de cada crit�
    - a paridade: o nível tocado, o teste e o resultado;
    - a prova visual, se a fatia muda o que aparece na tela: as imagens para o dono aprovar, a comparação e o tempo de quadro;
    - **a "Sala limpa":** a checklist conferida tarefa a tarefa (a checagem `docs` exige a seção);
-   - **"O que você deve testar":** passo a passo para o dono, com comandos prontos e o que deve aparecer. Rode cada passo antes de escrevê-lo, com o mesmo comando; copie do que foi visto o que deve aparecer, e não da spec; e diga quais passos não deram para rodar, e por quê (P-0070);
+   - **"O que você deve testar":** passo a passo numerado para o dono, com comandos prontos e o que deve aparecer. Rode cada passo antes de escrevê-lo, com o mesmo comando; copie do que foi visto o que deve aparecer, e não da spec; e diga quais passos não deram para rodar, e por quê (P-0070);
+   - **"O ensaio do seu teste":** a tabela do modelo, com uma linha para cada passo numerado, só com o número dele na coluna "Passo", e uma para cada caso opcional. A checagem `docs` recusa um passo numerado sem a linha dele preenchida; os casos opcionais ela não vê, e a conferência deles é sua (P-0083);
    - desvios do plano, revisão, itens provisórios e propostas geradas. A lista da revisão é movida da seção "Revisão" do `tasks.md` para o report, e o `tasks.md` fica só com o link (P-0014);
    - **"Travas alteradas e testes removidos":** as travas que mudaram (`git diff --name-only main...HEAD`, comparando com a lista de travas do `AGENTS.md`) e os testes removidos ou enfraquecidos, com o motivo (a checagem `docs` exige a seção, com as duas listas).
 2. **Documentação viva.**

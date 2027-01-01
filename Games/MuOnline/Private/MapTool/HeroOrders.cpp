@@ -2,6 +2,7 @@
 
 #include <cstddef>
 
+#include "Mu/MapTool/MapView.hpp"
 #include "Mu/MapTool/ObjectPlaces.hpp"
 #include "Mu/Rules/HeroWalk.hpp"
 #include "Mu/Rules/WalkNumbers.hpp"
@@ -10,6 +11,7 @@
 namespace mu::maptool {
 
 using nexum::gridrpg::GridCell;
+using nexum::gridrpg::GridSize;
 using nexum::gridrpg::GridWalk;
 using online::OrderOutcome;
 
@@ -32,7 +34,7 @@ void HeroOrders::WalkTo(GridCell target) noexcept {
     }
 }
 
-void HeroOrders::Follow(const MapView& view) noexcept {
+void HeroOrders::Follow(GridSize map) noexcept {
     if (m_refusal != WhyNot()) {
         m_refusal.reset();
     }
@@ -48,8 +50,8 @@ void HeroOrders::Follow(const MapView& view) noexcept {
     }
     m_way.push_back(place->middle);
     const GridCell now = walk.Cell();
-    const bool isWhole = AddToWay(std::span(&now, 1), view) && AddToWay(walk.CellsAhead(), view) &&
-                         AddToWay(hero->CellsToAsk(), view);
+    const bool isWhole = AddToWay(std::span(&now, 1), map) && AddToWay(walk.CellsAhead(), map) &&
+                         AddToWay(hero->CellsToAsk(), map);
     if (!isWhole) {
         m_way.clear();
     }
@@ -79,12 +81,17 @@ std::optional<WalkRefusal> HeroOrders::WhyNot() const noexcept {
     if (answer == OrderOutcome::NoMap) {
         return WalkRefusal::NoGrid;
     }
-    return m_session->GridOfHero() == nullptr ? std::optional(WalkRefusal::OtherState) : std::nullopt;
+    if (!m_session->ShowsMapOfHero()) {
+        return WalkRefusal::OtherState;
+    }
+    // The client keeps the grid that it got before, and the map that is open lost it: nobody sees the cells
+    // where the click goes.
+    return m_session->GridOfHero() == nullptr ? std::optional(WalkRefusal::NoGrid) : std::nullopt;
 }
 
-bool HeroOrders::AddToWay(std::span<const GridCell> cells, const MapView& view) noexcept {
+bool HeroOrders::AddToWay(std::span<const GridCell> cells, GridSize map) noexcept {
     for (const GridCell cell : cells) {
-        if (!view.HasCell(cell)) {
+        if (!map.Contains(cell)) {
             return false;
         }
         // Whoever stands is already in the middle of its cell, and a line has no use for a point twice.

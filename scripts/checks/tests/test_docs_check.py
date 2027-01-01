@@ -1,6 +1,7 @@
+import shutil
 import unittest
 
-from support import TempRepositoryTest
+from support import CHECKS_FOLDER, TempRepositoryTest
 
 from nexum_checks import docs_check
 
@@ -781,7 +782,7 @@ class TaggedProgramsTests(TempRepositoryTest):
             "a CMake script and another test": (
                 "| CA-01 | `nexum_output` | a pasta |\n",
                 {"tests/support/CheckA.cmake": "# [0007-CA-01]\nadd_test(NAME nexum_output_stays COMMAND x)\n"},
-                NOT_CITED.format(number="0007", criterion="CA-01", test="tests/support/CheckA.cmake",
+                NOT_CITED.format(number="0007", criterion="CA-01", test="tests/support/CheckA.cmake:1",
                                  program="nexum_output_stays")),
         }
         for case, (rows, files, refusal) in cases.items():
@@ -849,11 +850,11 @@ class TaggedProgramsTests(TempRepositoryTest):
                 no_program),
             "a CMake script with no command after the tag": (
                 {"tests/support/CheckA.cmake": "add_test(NAME nexum_output_stays COMMAND x) # [0007-CA-01]\n"},
-                NOT_FOUND.format(test="tests/support/CheckA.cmake",
+                NOT_FOUND.format(test="tests/support/CheckA.cmake:1",
                                  reason=f"no command follows the comment with the tag: {TAG_BEFORE}")),
             "a CMake script whose test is named with a variable": (
                 {"tests/support/CheckA.cmake": "# [0007-CA-01]\nadd_test(NAME ${name} COMMAND x)\n"},
-                NOT_FOUND.format(test="tests/support/CheckA.cmake",
+                NOT_FOUND.format(test="tests/support/CheckA.cmake:1",
                                  reason="the first command after the comment with the tag, add_test(, does not write "
                                         f"the name of a test: {TAG_BEFORE}")),
         }
@@ -863,7 +864,7 @@ class TaggedProgramsTests(TempRepositoryTest):
                 self.assert_findings(files, refusal)
 
     def test_only_a_finished_slice_from_the_seventh_on_is_checked(self) -> None:
-        """[0007-CA-01] Slices 0 to 6 came before the rule, and before the end of a slice its tests are not all there."""
+        """[0007-CA-01] Slices 0 to 6 came before the rule, and a slice in progress without a task done has no tests."""
         rows = "| CA-01 | `nexum_assets_tests` | o valor |\n"
         for number, status in (("0007", "rascunho"), ("0007", "aprovada"), ("0007", "em-andamento"),
                                ("0006", "concluida"), ("0001", "concluida")):
@@ -880,6 +881,410 @@ class TaggedProgramsTests(TempRepositoryTest):
                     NOT_CITED.format(number=number, criterion="CA-01", test="Engine/Core/Tests/JsonTest.cpp",
                                      program="nexum_core_tests"),
                 )
+
+
+TENTH_PROOFS = (
+    "| CA-01 | `nexum_core_tests` (as leituras) | o valor |\n"
+    "| CA-02 | verificação manual no fechamento, com a saída de `tests/hooks/guard-bash.tests.ps1` | a guarda |\n"
+)
+NO_PROOF = (
+    "[docs] specs/0010-tenth/tasks.md: {criterion} has no proof: every task that cites it is done, but no test carries "
+    "the tag [0010-{criterion}]: put the tag in a test that the row of {criterion} in the table 'Testes' of the plan "
+    "cites, or start its column 'Como é provado' with 'verificação manual', which leaves the proof for the report "
+    "(P-0082)"
+)
+NOT_CITED_BY_THE_TENTH = NOT_CITED.replace("seventh", "tenth").replace("{number}", "0010")
+CORE_BUILD = {"Engine/Core/Tests/CMakeLists.txt": CORE_TESTS}
+CORE_PROOF = {**CORE_BUILD, "Engine/Core/Tests/JsonTest.cpp": CPP_TEST.format(tag="0010-CA-01")}
+
+
+class CriteriaDuringTheSliceTests(TempRepositoryTest):
+    """The questions of the end of a slice, made to each criterion as soon as its tasks are all done (P-0082)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("docs/STATUS.md", STATUS)
+
+    def slice_in_progress(self, tasks: str, rows: str = TENTH_PROOFS, status: str = "em-andamento") -> None:
+        """A slice without a report, whose spec has two criteria, with these tasks and these rows of 'Testes'."""
+        self.write("specs/0010-tenth/spec.md", SEVENTH_SPEC.format(number="0010", status=status))
+        self.write("specs/0010-tenth/plan.md", PLAN + TESTS_TABLE.format(rows=rows))
+        self.write("specs/0010-tenth/tasks.md", f"# Tasks\n\n{tasks}\n## Etapas\n\n- [ ] Revisão (`/revisar`)\n")
+
+    def assert_findings(self, files: dict[str, str], *expected: str) -> None:
+        written = [self.write(path, content) for path, content in files.items()]
+        try:
+            self.assertEqual(self.messages(docs_check.run(self.root)), "\n".join(expected))
+        finally:
+            for file in written:
+                file.unlink()
+
+    def test_a_criterion_whose_tasks_are_done_needs_its_tag(self) -> None:
+        """[0010-CA-04] The task that finishes the criterion says it, and not the end of the slice."""
+        self.slice_in_progress("- [x] T01: The readings (CA-01). Verificação: the tests.\n- [ ] T02: More (CA-02).\n")
+        self.assert_findings(CORE_BUILD, NO_PROOF.format(criterion="CA-01"))
+        self.assert_findings({**CORE_BUILD, "Engine/Core/Tests/JsonTest.cpp": CPP_TEST.format(tag="0009-CA-01")},
+                             NO_PROOF.format(criterion="CA-01"))
+        self.assert_findings(CORE_PROOF)
+
+    def test_a_tag_in_the_wrong_place_is_refused_as_soon_as_the_tasks_are_done(self) -> None:
+        """[0010-CA-04] As at the end of the slice, also for a criterion proven by hand."""
+        self.slice_in_progress("- [x] T01: The readings (CA-01).\n- [x] T02: The guard (CA-02).\n")
+        self.assert_findings(
+            {"scripts/checks/tests/test_a.py": PYTHON_TEST.format(tag="0010-CA-01")},
+            NOT_CITED_BY_THE_TENTH.format(criterion="CA-01", test="scripts/checks/tests/test_a.py",
+                                          program="scripts/checks/tests/test_a.py"))
+        self.assert_findings(
+            {**CORE_PROOF, "Engine/Core/Tests/VersionTest.cpp": CPP_TEST.format(tag="0010-CA-02")},
+            NOT_CITED_BY_THE_TENTH.format(criterion="CA-02", test="Engine/Core/Tests/VersionTest.cpp",
+                                          program="nexum_core_tests"))
+
+    def test_a_criterion_waits_for_the_last_task_that_cites_it(self) -> None:
+        """[0010-CA-04] A task often only starts a criterion. Neither question is made before the last one is done."""
+        misplaced = {"scripts/checks/tests/test_a.py": PYTHON_TEST.format(tag="0010-CA-01")}
+        for mark in " ~!":
+            for tasks in (f"- [x] T01: One part (CA-01).\n- [{mark}] T02: The other (CA-02, CA-01).\n",
+                          f"- [{mark}] T01: One part (CA-01).\n- [x] T02: The other (CA-01).\n"):
+                with self.subTest(tasks=tasks):
+                    self.slice_in_progress(tasks)
+                    self.assert_findings(CORE_BUILD)
+                    self.assert_findings(misplaced)
+        self.slice_in_progress("- [x] T01: One part (CA-01).\n- [x] T02: The other (CA-02, CA-01).\n")
+        self.assert_findings(CORE_BUILD, NO_PROOF.format(criterion="CA-01"))
+
+    def test_only_the_first_line_of_a_task_cites_a_criterion(self) -> None:
+        """[0010-CA-04] The result under it, a step of the slice, an example and the tag of a test cite nothing."""
+        cases = {
+            "no task": "",
+            "the result of another task": "- [x] T01: The guard (CA-02).\n  - It prepares the CA-01.\n",
+            "a step of the slice": "- [x] Revisão (CA-01)\n",
+            "a code block": "```text\n- [x] T01: The readings (CA-01).\n```\n",
+            "only the tag, in code": "- [x] T01: The readings. Verificação: `[0010-CA-01]`.\n",
+        }
+        for case, tasks in cases.items():
+            with self.subTest(case=case):
+                self.slice_in_progress(tasks)
+                self.assert_findings(CORE_BUILD)
+        self.slice_in_progress("- [x] T01: The readings (CA-01).\n  - The rest of the CA-01 is for later.\n")
+        self.assert_findings(CORE_BUILD, NO_PROOF.format(criterion="CA-01"))
+
+    def test_a_criterion_proven_by_hand_waits_for_the_report(self) -> None:
+        """[0010-CA-04] Only when the plan starts with it: beside a program, the program still needs the tag."""
+        tasks = "- [x] T01: The readings (CA-01).\n"
+        for proof in ("verificação manual", "Verificação manual: os tempos, copiados no report"):
+            with self.subTest(proof=proof):
+                self.slice_in_progress(tasks, f"| CA-01 | {proof} | a saída |\n")
+                self.assert_findings(CORE_BUILD)
+        for rows in ("| CA-01 | `nexum_core_tests`, e verificação manual minha dos tempos | os tempos |\n",
+                     "| CA-01 | verificação manual | a janela |\n| CA-01 | `nexum_core_tests` | o valor |\n",
+                     "| CA-01 | `nexum_core_tests` | verificação manual |\n",
+                     "| CA-02 | verificação manual | a janela |\n",
+                     ""):
+            with self.subTest(rows=rows):
+                self.slice_in_progress(tasks, rows)
+                self.assert_findings(CORE_BUILD, NO_PROOF.format(criterion="CA-01"))
+
+    def test_only_a_slice_in_progress_has_its_tasks_read(self) -> None:
+        """[0010-CA-04] An approved slice has nothing done yet, and the report answers for a finished one."""
+        for status in ("rascunho", "aprovada"):
+            with self.subTest(status=status):
+                self.slice_in_progress("- [x] T01: The readings (CA-01).\n", status=status)
+                self.assert_findings(CORE_BUILD)
+
+    def test_a_tag_of_a_cmakelists_stands_for_the_command_after_it(self) -> None:
+        """[0010-CA-04] In any folder, because a program is declared where it is, and with more than one tag."""
+        scene = "# {}\n# The scene, with the image that was approved.\nvisual_proof_add_scene(visual_proof_{} a.png 1)\n"
+        run = 'muclient_add_run_test(muclient_draws_frames "--frames;300" 0 "drew")\n'
+        proofs = "| CA-01 | `visual_proof_0010_ground` | a imagem |\n| CA-02 | `muclient_draws_frames` | o log |\n"
+        self.slice_in_progress("- [x] T01: The ground (CA-01).\n- [x] T02: The log (CA-02).\n", proofs)
+        self.assert_findings({"tests/visual/CMakeLists.txt": scene.format("[0010-CA-01]", "0010_ground"),
+                              "Games/MuOnline/App/CMakeLists.txt": f"# [0009-CA-05] [0010-CA-02]\n{run}"})
+        self.assert_findings({"tests/visual/CMakeLists.txt": scene.format("[0010-CA-01]", "0010_ground"),
+                              "Games/MuOnline/App/CMakeLists.txt": f"# [0010-CA-02]  [0009-CA-05]\n{run}"})
+        self.assert_findings({"Games/MuOnline/App/CMakeLists.txt": f"# [0010-CA-02]\n{run}"},
+                             NO_PROOF.format(criterion="CA-01"))
+
+    def test_a_tag_of_a_cmakelists_in_the_wrong_place_is_refused(self) -> None:
+        """[0010-CA-04] During the slice and at its end, with the line, because one file declares many tests."""
+        run = 'muclient_add_run_test(muclient_draws_frames "--frames;300" 0 "drew")\n'
+        rows = "| CA-01 | `muclient_draws_frames` | o log |\n"
+        place = "Games/MuOnline/App/CMakeLists.txt:{}"
+        cases = {
+            "before another test": (
+                "add_test(NAME a COMMAND a)\n\n# [0010-CA-01]\nadd_test(NAME muclient_other COMMAND x)\n" + run,
+                NOT_CITED_BY_THE_TENTH.format(criterion="CA-01", test=place.format(3), program="muclient_other")),
+            "before a variable of the test": (
+                '# [0010-CA-01]\nset(frames_patterns "drew")\n' + run,
+                NOT_CITED_BY_THE_TENTH.format(criterion="CA-01", test=place.format(1), program="frames_patterns")),
+            "after the test, at the end of the file": (
+                run + "# [0010-CA-01]\n",
+                NOT_FOUND.replace("0007-seventh", "0010-tenth").replace("0007", "0010").format(
+                    test=place.format(2), reason=f"no command follows the comment with the tag: {TAG_BEFORE}")),
+        }
+        for case, (build, refusal) in cases.items():
+            for status in ("em-andamento", "concluida"):
+                with self.subTest(case=case, status=status):
+                    self.slice_in_progress("- [x] T01: The log (CA-01).\n", rows, status)
+                    self.write("specs/0010-tenth/report.md",
+                               TWO_MANUAL_PROOFS + VISUAL_PROOF + CLEAN_ROOM + LOCKS_AND_TESTS)
+                    self.assert_findings({"Games/MuOnline/App/CMakeLists.txt": build}, refusal)
+
+    def test_a_tag_among_the_words_of_a_cmake_comment_is_refused(self) -> None:
+        """[0010-CA-04] It would count for no test in silence. The text of a string is not a comment."""
+        refusal = (
+            "[docs] {path}: line {line}: the tag [0009-CA-13] shares its comment with other words, so it counts for no "
+            "test: leave only tags in the comment right before the command that declares the test, and write the words "
+            "in another one"
+        )
+        self.slice_in_progress("- [ ] T01: The log (CA-01, CA-02).\n")
+        for path in ("Games/MuOnline/App/CMakeLists.txt", "tests/support/CheckA.cmake"):
+            for comment in ("# [0009-CA-13] The same messages.", "# [0009-CA-13]: a recording.",
+                            "# [0009-CA-13], [0009-CA-13]", "# It helps the [0009-CA-13]."):
+                with self.subTest(path=path, comment=comment):
+                    self.assert_findings({path: f"set(a b)\n{comment}\nadd_test(NAME a COMMAND a)\n"},
+                                         refusal.format(path=path, line=2))
+            with self.subTest(path=path, comment="none"):
+                self.assert_findings({path: 'message("# [0009-CA-13] In a string.")\n'})
+        self.assert_findings({"Games/MuOnline/App/CheckA.cmake": "# [0009-CA-13] Not a test.\n"})
+
+
+TWO_STEPS = "1. **Compile o programa:**\n\n   ```powershell\n   1. not a step\n   ```\n\n2. Abra o mapa.\n"
+REHEARSAL_HEADER = "| Passo | Rodado antes? | O que foi visto, ou por que não foi rodado |\n|---|---|---|\n"
+TWO_ROWS = "| 1 | sim | o fim diz `OK  build` |\n| 2 | não | a janela pede a sua mão |\n"
+NO_ROW = (
+    "[docs] specs/{number}-seventh/report.md: line {line}: the step {step} of '## O que você deve testar' has no row of "
+    "its own, with every cell filled in, in the table of '### O ensaio do seu teste': add a row with only '{step}' in "
+    "the column 'Passo', which says whether the step was run before and what was seen, or why it was not run. The "
+    "columns are the ones of templates/report.md (P-0083)"
+)
+
+
+class RehearsalTests(TempRepositoryTest):
+    """Each numbered step of the test of the owner has a row in the table of what was run before it (P-0083)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("docs/STATUS.md", STATUS)
+
+    def assert_steps_without_a_row(self, steps: str, rehearsal: str, *expected: tuple[int, int], number: str = "0010",
+                                   status: str = "concluida") -> None:
+        """The findings are exactly these steps, each with its line. The first line of the steps is the line 5."""
+        folder = f"specs/{number}-seventh"
+        self.write(f"{folder}/spec.md", SEVENTH_SPEC.format(number=number, status=status))
+        self.write(f"{folder}/plan.md", PLAN)
+        self.write(f"{folder}/tasks.md", "# Tasks\n")
+        self.write(f"{folder}/report.md", f"# Report\n\n## O que você deve testar\n\n{steps}\n{rehearsal}"
+                                          f"\n## Critérios\n\n{TWO_MANUAL_PROOFS}\n1. A list of another section.\n"
+                                          f"{VISUAL_PROOF}{CLEAN_ROOM}{LOCKS_AND_TESTS}")
+        found = self.messages(docs_check.run(self.root))
+        shutil.rmtree(self.root / folder)
+        self.assertEqual(found, "\n".join(NO_ROW.format(number=number, line=line, step=step) for line, step in expected))
+
+    @staticmethod
+    def rehearsal(rows: str, heading: str = "### O ensaio do seu teste", header: str = REHEARSAL_HEADER) -> str:
+        return f"{heading}\n\nRodei hoje.\n\n{header}{rows}"
+
+    def test_a_step_with_a_row_of_its_own_is_accepted(self) -> None:
+        """[0010-CA-04] The number alone, however it is written, in any order and beside the optional cases."""
+        for rows in (TWO_ROWS,
+                     "| 2 | não | a janela |\n| 1, o caso opcional | sim | o log |\n| **1.** | sim | o fim |\n"):
+            with self.subTest(rows=rows):
+                self.assert_steps_without_a_row(TWO_STEPS, self.rehearsal(rows))
+        more = "| Tempo | O que foi visto, ou por que não foi rodado | Rodado antes? | Passo |\n|---|---|---|---|\n"
+        self.assert_steps_without_a_row(
+            TWO_STEPS, self.rehearsal("| 9 s | o fim | sim | 1 |\n| 2 s | o mapa | sim | 2 |\n", header=more))
+
+    def test_a_step_without_a_row_of_its_own_is_refused(self) -> None:
+        """[0010-CA-04] The refusal says the line and the number. A row for something else is not the row of a step."""
+        cases = {
+            "no rehearsal at all": ("", (5, 1), (11, 2)),
+            "a row for only one of them": (self.rehearsal("| 1 | sim | o fim |\n"), (11, 2)),
+            "the row of an optional case": (
+                self.rehearsal("| 1 | sim | o fim |\n| 2, o caso opcional | sim | o mapa |\n"), (11, 2)),
+            "a row for the two": (self.rehearsal("| 1 e 2 | sim | tudo |\n| 1 a 2 | sim | tudo |\n"), (5, 1), (11, 2)),
+            "a longer number": (self.rehearsal("| 1 | sim | o fim |\n| 12 | sim | o mapa |\n"), (11, 2)),
+            "a row in a code block": (self.rehearsal(f"\n```text\n{REHEARSAL_HEADER}{TWO_ROWS}```\n", header=""),
+                                      (5, 1), (11, 2)),
+            "the table under another heading": (self.rehearsal(TWO_ROWS, "### Os tempos"), (5, 1), (11, 2)),
+            "the table under a heading after it": (
+                f"### O ensaio do seu teste\n\nRodei hoje.\n\n### Os tempos\n\n{REHEARSAL_HEADER}{TWO_ROWS}",
+                (5, 1), (11, 2)),
+        }
+        for case, (rehearsal, *expected) in cases.items():
+            with self.subTest(case=case):
+                self.assert_steps_without_a_row(TWO_STEPS, rehearsal, *expected)
+
+    def test_a_row_that_says_nothing_is_not_the_row_of_a_step(self) -> None:
+        """[0010-CA-04] An empty cell, the dots of the template or a table without one of its three columns."""
+        first = "| 1 | sim | o fim |\n"
+        for row in ("| 2 | | |\n", "| 2 | sim | |\n", "| 2 | | o mapa |\n", "| 2 | sim | ... |\n", "| 2 | — | o mapa |\n",
+                    "| 2 | sim |\n", "| 2 |\n"):
+            with self.subTest(row=row):
+                self.assert_steps_without_a_row(TWO_STEPS, self.rehearsal(first + row), (11, 2))
+        for header in ("| Passo | Rodado antes? | Tempo |\n|---|---|---|\n",
+                       "| Passo | Quando | O que foi visto, ou por que não foi rodado |\n|---|---|---|\n",
+                       "| Critério | Rodado antes? | O que foi visto, ou por que não foi rodado |\n|---|---|---|\n"):
+            with self.subTest(header=header):
+                self.assert_steps_without_a_row(TWO_STEPS, self.rehearsal(TWO_ROWS, header=header), (5, 1), (11, 2))
+
+    def test_two_steps_with_the_same_number_need_two_rows(self) -> None:
+        """[0010-CA-04] As in two lists, or in a list that has '1.' in every item: one row tells of one step."""
+        steps = "1. Compile.\n\n### Com o servidor\n\n1. Ligue o servidor.\n"
+        self.assert_steps_without_a_row(steps, self.rehearsal("| 1 | sim | o fim |\n"), (9, 1))
+        self.assert_steps_without_a_row(steps, self.rehearsal("| 1 | sim | o fim |\n| 1 | sim | o servidor |\n"))
+
+    def test_only_the_numbered_items_of_the_first_level_are_steps(self) -> None:
+        """[0010-CA-04] Not a list inside a step, a text with a number, a code block or the list of the rehearsal."""
+        steps = ("1) Compile.\n   1. a list inside it\n   2. with two items\n\n  2. Abra o mapa.\n- 3. um traço\n"
+                 "10 minutos bastam.\n4.5 segundos, no máximo.\n**5.** Em negrito.\n```text\n6. a saída\n```\n")
+        self.assert_steps_without_a_row(steps, "", (5, 1), (9, 2))
+        self.assert_steps_without_a_row(steps, self.rehearsal(f"{TWO_ROWS}\n1. o que vi\n2. e depois\n3. e no fim\n"))
+        self.assert_steps_without_a_row("Nada para testar.\n", "")
+        self.assert_steps_without_a_row("10. O décimo passo.\n", self.rehearsal(TWO_ROWS), (5, 10))
+
+    def test_only_a_finished_slice_from_the_tenth_on_needs_the_rehearsal(self) -> None:
+        """[0010-CA-04] The template has the table since the end of slice 9, and a slice in progress has no report."""
+        for number, status in (("0009", "concluida"), ("0001", "concluida"), ("0010", "em-andamento"),
+                               ("0010", "aprovada"), ("0010", "rascunho")):
+            with self.subTest(number=number, status=status):
+                self.assert_steps_without_a_row(TWO_STEPS, "", number=number, status=status)
+        for number in ("0010", "0011", "0100"):
+            with self.subTest(number=number, status="concluida"):
+                self.assert_steps_without_a_row(TWO_STEPS, "", (5, 1), (11, 2), number=number)
+
+
+class StatusSizeTests(TempRepositoryTest):
+    """Every session starts by reading the 'Agora' of the STATUS, so it stays short (P-0085)."""
+
+    def assert_size(self, now: str, refused: int | None = None, after: str = "\n## Próxima ação\n\nSeguir.\n") -> None:
+        self.write("docs/STATUS.md", f"{STATUS}\n## Agora\n{now}{after}")
+        expected = "" if refused is None else (
+            f"[docs] docs/STATUS.md: '## Agora' has {refused} characters, and the most is 3000, because every session "
+            "starts by reading it: leave only the slice in progress or the last one, the next one and the warnings that "
+            "still hold. What a slice delivered goes to 'Concluídas', in docs/ROADMAP.md, and to its report (P-0085)")
+        self.assertEqual(self.messages(docs_check.run(self.root)), expected)
+
+    def test_a_now_that_is_too_long_is_refused(self) -> None:
+        """[0010-CA-04] The refusal says the size and the limit. A letter with an accent is one character."""
+        self.assert_size("\n" + "ã" * 3000 + "\n")
+        self.assert_size("\n" + "ã" * 3001 + "\n", refused=3001)
+        self.assert_size("\n" + "a" * 14797 + "\n", refused=14797, after="")
+
+    def test_the_whole_section_counts_and_nothing_else(self) -> None:
+        """[0010-CA-04] Its subsections, links and code count; the blank lines around it and the other sections do not."""
+        parts = "a" * 1490 + "\n\n### Os arquivos reais\n\n" + "b" * 1485
+        self.assertEqual(len(parts), 3000)
+        self.assert_size(f"\n{parts}\n")
+        self.assert_size(f"\n{parts}b\n", refused=3001)
+        self.assert_size(f"\n\n\n{parts}\n\n\n\n")
+        code = "```text\n## Not a section\n" + "c" * 2971 + "\n```"
+        self.assertEqual(len(code), 3000)
+        self.assert_size(f"\n{code}\n")
+        self.assert_size(f"\n{code}d\n", refused=3001)
+        for title in ("Próxima ação", "Histórico"):
+            with self.subTest(title=title):
+                self.assert_size("\nCurto.\n", after=f"\n## {title}\n\n{'d' * 9000}\n")
+
+
+GONE = (
+    "[docs] {path}: line {line}: {item} is not in the table of docs/TECH_DEBT.md, which an item leaves when it is "
+    "solved: say how it is now, without the item, or cite the proposal, the ADR or the report that tells how it was "
+    "solved (P-0085)"
+)
+DEBT_TABLE = "# Items\n\n| ID | Item | Destino |\n|---|---|---|\n| TD-0001 | A thing | M7 |\n"
+
+
+class GoneDebtsTests(TempRepositoryTest):
+    """What tells how things are now cites only the provisional items that are still in the table (P-0085)."""
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write("docs/STATUS.md", STATUS)
+        self.write("docs/TECH_DEBT.md", DEBT_TABLE)
+
+    def assert_findings(self, path: str, content: str, *expected: str) -> None:
+        """With this file, the check finds exactly the expected texts. The file goes back to what it was after it."""
+        file = self.root / path
+        before = file.read_text(encoding="utf-8") if file.exists() else None
+        self.write(path, content)
+        self.assertEqual(self.messages(docs_check.run(self.root)), "\n".join(expected))
+        if before is None:
+            file.unlink()
+        else:
+            self.write(path, before)
+
+    def test_an_item_that_is_gone_is_refused_in_a_living_document_and_in_the_code(self) -> None:
+        """[0010-CA-04] In every kind of file, with the line. The same citation of an item of the table is accepted."""
+        for path in ("CLAUDE.md", "docs/ROADMAP.md", "docs/modules/a.md", "docs/adr/README.md",
+                     "docs/referencia/README.md", "templates/report.md", ".claude/skills/a/SKILL.md",
+                     "Engine/Core/Public/Nexum/Core/A.hpp", "Engine/Core/Tests/ATest.cpp", "Engine/Render/A.hlsl",
+                     "Games/MuOnline/CMakeLists.txt", "tests/integration/openmu/A.cmake", "scripts/a.py",
+                     ".claude/hooks/a.ps1", ".github/workflows/ci.yml", ".githooks/pre-push", ".clang-tidy", "vcpkg.json"):
+            with self.subTest(path=path):
+                self.assert_findings(path, "One line.\nAs the TD-0001 says.\n")
+                self.assert_findings(path, "One line.\nAs the TD-0002 says.\n",
+                                     GONE.format(path=path, line=2, item="TD-0002"))
+
+    def test_each_item_that_is_gone_is_told_once_for_each_line(self) -> None:
+        """[0010-CA-04] Also in a link, in code and in a code block, and never the ones of the table beside it."""
+        self.assert_findings(
+            "docs/A.md",
+            "TD-0002, TD-0001 and the TD-0002 again.\n\n`TD-0002` ([x](TECH_DEBT.md))\n\n```text\nTD-0002/TD-0001\n```\n",
+            *(GONE.format(path="docs/A.md", line=line, item="TD-0002") for line in (1, 3, 6)))
+        self.assert_findings("docs/A.md", "The shape is TD-NNNN, and not TD-00022 or XTD-0002.\n")
+
+    def test_what_tells_how_things_were_may_cite_an_item_that_is_gone(self) -> None:
+        """[0010-CA-04] The specs, the ADRs, the proposals, the copies of the center and the history of the STATUS."""
+        folder = "specs/0001-first"
+        self.write(f"{folder}/spec.md", "---\nid: 0001\ntitulo: First\nstatus: rascunho\n---\n")
+        self.write(f"{folder}/plan.md", PLAN)
+        for name in ("spec.md", "plan.md", "tasks.md", "report.md"):
+            with self.subTest(name=name):
+                text = "---\nid: 0001\ntitulo: First\nstatus: rascunho\n---\n" if name == "spec.md" else PLAN
+                self.assert_findings(f"{folder}/{name}", f"{text}\nThe TD-0002 is solved.\n")
+        self.write("docs/adr/README.md", "[0001](0001-decision.md)\n")
+        self.assert_findings("docs/adr/0001-decision.md", ADR.format(id="0001", status="aceita", by="") + "TD-0002\n")
+        (self.root / "docs/adr/README.md").unlink()
+        self.assert_findings("docs/PROPOSALS.md", "### P-0001: Idea\n- Status: aceita, com o TD-0002\n")
+        self.assert_findings("docs/referencia/spec.md", "The TD-0002 of the center.\n")
+        self.assert_findings(
+            "docs/STATUS.md",
+            f"{STATUS}\n## Agora\n\nTD-0002\n\n## Histórico\n\nTD-0002\n\n### 2026\n\nTD-0002\n\n## Notas\n\nTD-0002\n",
+            *(GONE.format(path="docs/STATUS.md", line=line, item="TD-0002") for line in (10, 22)))
+        self.assert_findings("docs/A.md", "## Histórico\n\nTD-0002\n",
+                             GONE.format(path="docs/A.md", line=3, item="TD-0002"))
+
+    def test_only_a_row_of_the_table_keeps_an_item(self) -> None:
+        """[0010-CA-04] An item cited inside the row of another one, or in the text around the table, is gone."""
+        self.assert_findings("docs/TECH_DEBT.md", DEBT_TABLE.replace("A thing", "What was left of the TD-0002"),
+                             GONE.format(path="docs/TECH_DEBT.md", line=5, item="TD-0002"))
+        self.assert_findings("docs/TECH_DEBT.md", f"{DEBT_TABLE}\nThe TD-0002 is solved.\n",
+                             GONE.format(path="docs/TECH_DEBT.md", line=7, item="TD-0002"))
+        self.assert_findings("docs/TECH_DEBT.md", f"{DEBT_TABLE}| TD-0002 | Another | M7 |\n\nThe TD-0002 waits.\n")
+        (self.root / "docs/TECH_DEBT.md").unlink()
+        self.assert_findings("docs/A.md", "TD-0001\n", GONE.format(path="docs/A.md", line=1, item="TD-0001"))
+
+    def test_an_item_that_is_gone_on_purpose_is_accepted_only_where_the_list_says(self) -> None:
+        """[0010-CA-04] In that file and in the one of the list. Any other item there, and that item elsewhere, are not."""
+        self.write("docs/TECH_DEBT.md", "# Items\n")
+        for place, item in sorted(docs_check.GONE_ON_PURPOSE):
+            with self.subTest(place=place, item=item):
+                for accepted in (place, "scripts/checks/nexum_checks/docs_check.py"):
+                    self.assert_findings(accepted, f"# The {item}.\n")
+                self.assert_findings(place, "# The TD-0002, or the TD-0001.\n", *(
+                    GONE.format(path=place, line=1, item=other) for other in ("TD-0001", "TD-0002")
+                    if (place, other) not in docs_check.GONE_ON_PURPOSE))
+                for refused in ("docs/A.md", "scripts/checks/nexum_checks/other_check.py"):
+                    self.assert_findings(refused, f"# The {item}.\n", GONE.format(path=refused, line=1, item=item))
+
+    def test_the_list_of_the_items_gone_on_purpose_has_no_old_line(self) -> None:
+        """[0010-CA-04] In the files of the project, each one is still cited there and is still out of the table."""
+        project = CHECKS_FOLDER.parent.parent
+        table = (project / "docs/TECH_DEBT.md").read_text(encoding="utf-8")
+        for place, item in sorted(docs_check.GONE_ON_PURPOSE):
+            with self.subTest(place=place, item=item):
+                self.assertIn(item, (project / place).read_text(encoding="utf-8"))
+                self.assertNotIn(f"\n| {item} |", table)
 
 
 if __name__ == "__main__":

@@ -121,7 +121,7 @@ endif()
 if(NEXUM_AUTHORING)
     nexum_add_program(openmu_wrong_walk
         SOURCES WrongWalk.cpp
-        DEPS MuOnline Nexum::Assets Nexum::Platform)
+        DEPS MuOnline Nexum::AssetLoading Nexum::Assets Nexum::Platform)
     set(openmu_walk_folder "${openmu_test_dir}/walk")
     file(MAKE_DIRECTORY "${openmu_walk_folder}/user")
     add_test(NAME openmu_muclient_walks

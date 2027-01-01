@@ -10,7 +10,7 @@
 
 #include "Mu/Viewer/FigureOpening.hpp"
 #include "Mu/Viewer/ViewerTools.hpp"
-#include "Nexum/Assets/ModelLoader.hpp"
+#include "Nexum/AssetLoading/ModelLoader.hpp"
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Jobs/JobSystem.hpp"
@@ -58,7 +58,7 @@ struct CaptureParts {
     render::MeshStore meshes;
     render::TextureStore textures;
     std::unique_ptr<nexum::jobs::JobSystem> workers;
-    std::unique_ptr<nexum::assets::ModelLoader> loader;
+    std::unique_ptr<nexum::asset_loading::ModelLoader> loader;
     std::unique_ptr<ModelViewer> viewer;
     // Only in the capture with the tools.
     std::unique_ptr<ViewerTools> tools;
@@ -97,8 +97,8 @@ StartParts(render::GpuDevice& device, nexum::assets::Vfs& vfs, const std::vector
         .tools = nullptr,
         .size = withTools ? kToolsCaptureSize : kCaptureSize,
     });
-    parts->loader =
-        std::make_unique<nexum::assets::ModelLoader>(*parts->workers, vfs, parts->meshes, parts->textures);
+    parts->loader = std::make_unique<nexum::asset_loading::ModelLoader>(*parts->workers, vfs, parts->meshes,
+                                                                        parts->textures);
     parts->viewer = ModelViewer::Start(*parts->workers, *parts->loader, textureFolders, log, kNoTime);
     if (withTools) {
         parts->tools = std::make_unique<ViewerTools>(*parts->viewer, *parts->workers, nullptr, *toolsData,

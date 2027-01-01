@@ -9,7 +9,9 @@
 // hash of each folder; an installation with something in every part of slice 7, whose report and summaries
 // are fixed whole (CA-01 of slice 8); and the part of the attributes of the maps (CA-09 of slice 8), by bytes
 // per cell, with the kept and the failed ones, a line for each map, with the cells that the client and the
-// server let be walked on, and their warnings.
+// server let be walked on, and their warnings; and the part of the ground of the maps (CA-12 of slice 10),
+// with the kept and the failed ones, the cells of each texture in the two layers of each map, the ones where
+// they mix, and their warnings.
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
@@ -187,6 +189,22 @@ constexpr std::string_view kNoAttributesChecked = "The attributes of the maps, b
                                                   "  2 bytes per cell: 0 converted, 0 failed\n"
                                                   "  in all: 0 converted, 0 failed\n";
 
+// The part of the ground of the maps of an installation without it, in the same three texts.
+constexpr std::string_view kNoGroundImported =
+    "The ground of the maps:\n"
+    "  in all: 0 converted in this import, 0 kept from the previous import, 0 failed\n";
+
+constexpr std::string_view kNoGroundReported =
+    "The ground of the maps:\n"
+    "  in all: 0 converted in this import, 0 kept from the previous import, 0 failed\n"
+    "The ground of each map, with the cells of each texture:\n"
+    "  none\n"
+    "The warnings of the ground of the maps, by file:\n"
+    "  none\n";
+
+constexpr std::string_view kNoGroundChecked = "The ground of the maps:\n"
+                                              "  in all: 0 converted, 0 failed\n";
+
 [[nodiscard]] std::string Joined(std::initializer_list<std::string_view> parts) {
     std::string text;
     for (const std::string_view part : parts) {
@@ -262,7 +280,7 @@ TEST_CASE(
     "[0003-CA-12] the whole report of an import shows each outcome, count and message, those of the kept "
     "files included") {
     const std::string expected = Joined({
-        "The report of muimport import, with the conversion version 2\n"
+        "The report of muimport import, with the conversion version 3\n"
         "7 files opened, 4 not opened, 1 links and other entries not followed\n",
         kOutcomes,
         kKept,
@@ -285,6 +303,7 @@ TEST_CASE(
         "  models/old/gone.nxmodel\n",
         kNoHeightsImported,
         kNoAttributesReported,
+        kNoGroundReported,
         NoTables({"Monster/Table.BMD"}, true),
         kSoundWithoutKind,
         "The cache has 1572864 bytes (1.5 MiB).\n",
@@ -303,6 +322,7 @@ TEST_CASE("[0003-CA-12] the summary of an import shows the outcomes, the kept fi
         "Warnings: 3, in 3 files. The whole report lists them.\n",
         kNoHeightsImported,
         kNoAttributesImported,
+        kNoGroundImported,
         NoTables({"Monster/Table.BMD"}, false),
         kSoundWithoutKind,
         "The cache has 1572864 bytes (1.5 MiB).\n",
@@ -320,6 +340,7 @@ TEST_CASE("[0003-CA-12] the summary of a check shows the same, without kept file
         "Warnings: 3, in 3 files.\n",
         kNoHeightsChecked,
         kNoAttributesChecked,
+        kNoGroundChecked,
         NoTables({"Monster/Table.BMD"}, false),
         kSoundWithoutKind,
         "The cache would have 1572864 bytes (1.5 MiB). Nothing was written.\n",
@@ -329,7 +350,7 @@ TEST_CASE("[0003-CA-12] the summary of a check shows the same, without kept file
 
 TEST_CASE("[0003-CA-12] the report of an import without files says none in each list") {
     const std::string report = muimport::report::ImportReport(InstallationImport{});
-    CHECK(report.starts_with("The report of muimport import, with the conversion version 2\n"
+    CHECK(report.starts_with("The report of muimport import, with the conversion version 3\n"
                              "0 files opened, 0 not opened, 0 links and other entries not followed\n"
                              "Outcomes, by extension:\n"
                              "  in all: 0 converted, 0 checked, 0 another content, 0 refused as the original "
@@ -349,8 +370,8 @@ TEST_CASE("[0003-CA-12] the report of an import without files says none in each 
                                    "  none\n"
                                    "Results of the previous import removed:\n"
                                    "  none\n",
-                                   kNoHeightsImported, kNoAttributesReported, NoTables({}, true), kNoAudio,
-                                   "The cache has 0 bytes (0.0 MiB).\n"})));
+                                   kNoHeightsImported, kNoAttributesReported, kNoGroundReported,
+                                   NoTables({}, true), kNoAudio, "The cache has 0 bytes (0.0 MiB).\n"})));
     CHECK(muimport::report::CheckSummary(InstallationCheck{}).find("Refused and failed files:\n  none\n") !=
           std::string::npos);
 }
@@ -472,7 +493,7 @@ TEST_CASE(
     "[0007-CA-06] the whole report shows the heights of each mode converted, kept and failed, their bits "
     "and their warnings, and not among the counts of the models") {
     const std::string expected = Joined({
-        "The report of muimport import, with the conversion version 2\n"
+        "The report of muimport import, with the conversion version 3\n"
         "8 files opened, 1 not opened, 0 links and other entries not followed\n",
         kHeightsOutcomes,
         "  converted in this import: 3\n"
@@ -497,6 +518,7 @@ TEST_CASE(
         kHeightsImported,
         kHeightBitsAndWarnings,
         kNoAttributesReported,
+        kNoGroundReported,
         NoTables({}, true),
         kNoAudio,
         "The cache has 1048576 bytes (1.0 MiB).\n",
@@ -520,6 +542,7 @@ TEST_CASE("[0007-CA-06] the summary of an import shows the part of the heights, 
         kHeightsImported,
         kHeightBitsAndWarnings,
         kNoAttributesImported,
+        kNoGroundImported,
         NoTables({}, false),
         kNoAudio,
         "The cache has 1048576 bytes (1.0 MiB).\n",
@@ -540,6 +563,7 @@ TEST_CASE("[0007-CA-06] the summary of an import shows the part of the heights, 
         "  in all: 4 converted, 2 failed, 1 with another outcome\n",
         kHeightBitsAndWarnings,
         kNoAttributesChecked,
+        kNoGroundChecked,
         NoTables({}, false),
         kNoAudio,
         "The cache would have 1048576 bytes (1.0 MiB). Nothing was written.\n",
@@ -729,7 +753,7 @@ constexpr std::string_view kTablesFound =
 TEST_CASE("[0007-CA-08] the whole report shows each table by profile and language, with the numbers and the "
           "differences of its check, the profiles without a file and the files without a profile") {
     const std::string expected = Joined({
-        "The report of muimport import, with the conversion version 2\n"
+        "The report of muimport import, with the conversion version 3\n"
         "13 files opened, 0 not opened, 0 links and other entries not followed\n"
         "Outcomes, by extension:\n"
         "  bmd: 1 converted, 8 checked, 1 another content, 0 refused as the original game refuses them, 1 "
@@ -762,6 +786,7 @@ TEST_CASE("[0007-CA-08] the whole report shows each table by profile and languag
         "  none\n",
         kNoHeightsImported,
         kNoAttributesReported,
+        kNoGroundReported,
         kTablesFound,
         MissingOfTables(true),
         "The .bmd and .cws without a profile, the models aside: 2\n"
@@ -778,12 +803,12 @@ TEST_CASE("[0007-CA-08] the summaries of an import and of a check show the count
     const InstallationImport imported = ImportOfTables();
     const std::string summary = muimport::report::ImportSummary(imported);
     CHECK(summary.find(Joined({" The whole report lists them.\n", kNoHeightsImported, kNoAttributesImported,
-                               TableTitles(), kNoAudio, "The cache has 1048576 bytes (1.0 MiB).\n"})) !=
-          std::string::npos);
+                               kNoGroundImported, TableTitles(), kNoAudio,
+                               "The cache has 1048576 bytes (1.0 MiB).\n"})) != std::string::npos);
     const std::string checked = muimport::report::CheckSummary(imported.check);
-    CHECK(checked.find(
-              Joined({"Warnings: 3, in 3 files.\n", kNoHeightsChecked, kNoAttributesChecked, TableTitles(),
-                      kNoAudio, "The cache would have 1048576 bytes (1.0 MiB). Nothing was written.\n"})) !=
+    CHECK(checked.find(Joined({"Warnings: 3, in 3 files.\n", kNoHeightsChecked, kNoAttributesChecked,
+                               kNoGroundChecked, TableTitles(), kNoAudio,
+                               "The cache would have 1048576 bytes (1.0 MiB). Nothing was written.\n"})) !=
           std::string::npos);
     for (const std::string& text : {summary, checked}) {
         CHECK(text.find("  Gate: ") == std::string::npos);
@@ -948,7 +973,7 @@ constexpr std::string_view kAudioFound =
 TEST_CASE("[0007-CA-09] the whole report shows the audio files by kind, by channels and by sample rate, with "
           "their warnings and the hash of each folder, and not among the counts of the models") {
     const std::string expected = Joined({
-        "The report of muimport import, with the conversion version 2\n"
+        "The report of muimport import, with the conversion version 3\n"
         "15 files opened, 0 not opened, 0 links and other entries not followed\n",
         kAudioOutcomes,
         kAudioKept,
@@ -971,6 +996,7 @@ TEST_CASE("[0007-CA-09] the whole report shows the audio files by kind, by chann
         "  none\n",
         kNoHeightsImported,
         kNoAttributesReported,
+        kNoGroundReported,
         NoTables({}, true),
         kAudioFound,
         "The cache has 1048576 bytes (1.0 MiB).\n",
@@ -993,6 +1019,7 @@ TEST_CASE("[0007-CA-09] the summaries of an import and of a check show the same 
         "Warnings: 6, in 5 files. The whole report lists them.\n",
         kNoHeightsImported,
         kNoAttributesImported,
+        kNoGroundImported,
         NoTables({}, false),
         kAudioFound,
         "The cache has 1048576 bytes (1.0 MiB).\n",
@@ -1008,6 +1035,7 @@ TEST_CASE("[0007-CA-09] the summaries of an import and of a check show the same 
         "Warnings: 6, in 5 files.\n",
         kNoHeightsChecked,
         kNoAttributesChecked,
+        kNoGroundChecked,
         NoTables({}, false),
         kAudioFound,
         "The cache would have 1048576 bytes (1.0 MiB). Nothing was written.\n",
@@ -1033,7 +1061,8 @@ void Append(InstallationImport& all, const InstallationImport& other) {
 
 // An import with something in every part of the report of slice 7 at once: a refused texture and then the
 // entries of ImportOfHeights, of ImportOfTables and of ImportOfAudio, with files not opened, an entry not
-// followed and a result removed. It has no attributes of maps: ImportOfAttributes has them.
+// followed and a result removed. It has neither attributes nor ground of maps: ImportOfAttributes and
+// ImportOfGround have them.
 [[nodiscard]] InstallationImport ImportOfEveryPart() {
     InstallationImport imported;
     imported.check.entries = {
@@ -1135,7 +1164,7 @@ constexpr std::string_view kEveryPartMessages =
 
 TEST_CASE("[0008-CA-01] the whole report with something in every part is the same, byte by byte") {
     const std::string expected = Joined({
-        "The report of muimport import, with the conversion version 2\n"
+        "The report of muimport import, with the conversion version 3\n"
         "37 files opened, 3 not opened, 1 links and other entries not followed\n",
         kEveryPartOutcomes,
         kEveryPartKept,
@@ -1152,6 +1181,7 @@ TEST_CASE("[0008-CA-01] the whole report with something in every part is the sam
         kHeightsImported,
         kHeightBitsAndWarnings,
         kNoAttributesReported,
+        kNoGroundReported,
         kTablesFound,
         MissingOfTables(true),
         "The .bmd and .cws without a profile, the models aside: 2\n"
@@ -1175,6 +1205,7 @@ TEST_CASE("[0008-CA-01] the summaries with something in every part are the same,
         kHeightsImported,
         kHeightBitsAndWarnings,
         kNoAttributesImported,
+        kNoGroundImported,
         TableTitles(),
         kAudioFound,
         "The cache has 1572864 bytes (1.5 MiB).\n",
@@ -1194,6 +1225,7 @@ TEST_CASE("[0008-CA-01] the summaries with something in every part are the same,
         "  in all: 4 converted, 2 failed, 1 with another outcome\n",
         kHeightBitsAndWarnings,
         kNoAttributesChecked,
+        kNoGroundChecked,
         TableTitles(),
         kAudioFound,
         "The cache would have 1572864 bytes (1.5 MiB). Nothing was written.\n",
@@ -1345,7 +1377,7 @@ TEST_CASE("[0008-CA-09] the whole report shows the attributes by bytes per cell 
           "each map by its numbers, with the cells that each side walks, and the warnings, and not among "
           "the counts of the models") {
     const std::string expected = Joined({
-        "The report of muimport import, with the conversion version 2\n"
+        "The report of muimport import, with the conversion version 3\n"
         "13 files opened, 2 not opened, 0 links and other entries not followed\n",
         kAttributesOutcomes,
         kAttributesKept,
@@ -1396,6 +1428,7 @@ TEST_CASE("[0008-CA-09] the whole report shows the attributes by bytes per cell 
         "  World34/EncTerrain341.att: warning: another map number\n"
         "  World34/EncTerrain341.att: warning: another control cell\n"
         "  World9/EncTerrain9.att: warning: another map number\n",
+        kNoGroundReported,
         NoTables({}, true),
         kNoAudio,
         "The cache has 1048576 bytes (1.0 MiB).\n",
@@ -1416,6 +1449,7 @@ TEST_CASE("[0008-CA-09] the summary of an import shows the totals of the attribu
         "Warnings: 6, in 5 files. The whole report lists them.\n",
         kNoHeightsImported,
         kAttributesImported,
+        kNoGroundImported,
         NoTables({}, false),
         kNoAudio,
         "The cache has 1048576 bytes (1.0 MiB).\n",
@@ -1435,6 +1469,7 @@ TEST_CASE("[0008-CA-09] the summary of an import shows the totals of the attribu
         "  2 bytes per cell: 3 converted, 2 failed\n"
         "  not known: 0 converted, 1 failed\n"
         "  in all: 7 converted, 4 failed, 1 with another outcome\n",
+        kNoGroundChecked,
         NoTables({}, false),
         kNoAudio,
         "The cache would have 1048576 bytes (1.0 MiB). Nothing was written.\n",
@@ -1447,13 +1482,13 @@ TEST_CASE("[0008-CA-09] the report and the summaries of an installation without 
     InstallationImport imported;
     imported.check.entries = {Entry("World1/Text.bmd", CacheOutcome::OtherContent, {}, {})};
     CHECK(muimport::report::ImportReport(imported).find(
-              Joined({kNoHeightsImported, kNoAttributesReported, NoTables({"World1/Text.bmd"}, true)})) !=
-          std::string::npos);
+              Joined({kNoHeightsImported, kNoAttributesReported, kNoGroundReported,
+                      NoTables({"World1/Text.bmd"}, true)})) != std::string::npos);
     CHECK(muimport::report::ImportSummary(imported).find(
-              Joined({kNoHeightsImported, kNoAttributesImported, NoTables({"World1/Text.bmd"}, false)})) !=
-          std::string::npos);
+              Joined({kNoHeightsImported, kNoAttributesImported, kNoGroundImported,
+                      NoTables({"World1/Text.bmd"}, false)})) != std::string::npos);
     CHECK(muimport::report::CheckSummary(imported.check)
-              .find(Joined({kNoHeightsChecked, kNoAttributesChecked,
+              .find(Joined({kNoHeightsChecked, kNoAttributesChecked, kNoGroundChecked,
                             NoTables({"World1/Text.bmd"}, false)})) != std::string::npos);
 }
 
@@ -1472,6 +1507,170 @@ TEST_CASE(
               "  world1/encterrain1.ATT: failed\n"
               "The warnings of the attributes of the maps, by file:\n"
               "  none\n") != std::string::npos);
+}
+
+// The converted ground of a map, with the counts that the index keeps of it.
+[[nodiscard]] CacheEntry ConvertedGround(std::string source, std::string result,
+                                         std::vector<CacheCount> counts, std::vector<std::string> messages) {
+    return Converted(std::move(source), CacheResultKind::TileField, std::move(result), std::move(counts),
+                     std::move(messages));
+}
+
+// An import with the ground of maps of each case, in the order of the listing: a model with counts named as
+// the ones of the ground, which a previous index kept; a ground converted with a warning, with every kind of
+// count; one kept, whose cells have no upper texture; one that failed, and one kept with its failure; one
+// that a previous index kept with another outcome; and one kept with two warnings whose index has only one of
+// its counts, which only an index that came from outside does. The .map of the folder 8 has another number,
+// so it is not of a map, and its count is among the ones of the models.
+[[nodiscard]] InstallationImport ImportOfGround() {
+    InstallationImport imported;
+    imported.check.entries = {
+        Converted("Monster/Synthetic.bmd", CacheResultKind::Model, "models/monster/synthetic.nxmodel",
+                  {{.name = "lower texture 000", .value = 3},
+                   {.name = "meshes", .value = 1},
+                   {.name = "mixed cells", .value = 4},
+                   {.name = "upper texture 255", .value = 5}},
+                  {}),
+        ConvertedGround("World1/EncTerrain1.map", "ground/world1.nxtiles",
+                        {{.name = "lower texture 000", .value = 53'106},
+                         {.name = "lower texture 005", .value = 12'429},
+                         {.name = "lower texture 030", .value = 1},
+                         {.name = "mixed cells", .value = 20'170},
+                         {.name = "upper texture 013", .value = 21'751},
+                         {.name = "upper texture 255", .value = 43'785}},
+                        {"1 cell has another texture"}),
+        ConvertedGround("World10/EncTerrain10.map", "ground/world10.nxtiles",
+                        {{.name = "lower texture 255", .value = 65'536},
+                         {.name = "mixed cells", .value = 0},
+                         {.name = "upper texture 255", .value = 65'536}},
+                        {}),
+        Entry("World2/EncTerrain2.map", CacheOutcome::Failed, {}, {"the file is cut"}),
+        Entry("World3/EncTerrain3.map", CacheOutcome::Failed, {}, {"a failure kept in the index"}),
+        Entry("World4/EncTerrain4.map", CacheOutcome::OtherContent, {}, {}),
+        ConvertedGround("World5/EncTerrain5.map", "ground/world5.nxtiles",
+                        {{.name = "mixed cells", .value = 1}}, {"another version", "another texture"}),
+        ConvertedGround("World8/EncTerrain5.map", "ground/world8.nxtiles",
+                        {{.name = "mixed cells", .value = 7}}, {"a warning that is not of a map"}),
+    };
+    imported.check.notOpened = {{"map", 2}};
+    imported.check.cacheSize = 1'048'576;
+    imported.kept = {2, 4, 5, 6};
+    return imported;
+}
+
+constexpr std::string_view kGroundOutcomes =
+    "Outcomes, by extension:\n"
+    "  bmd: 1 converted, 0 checked, 0 another content, 0 refused as the original game refuses them, 0 "
+    "failed\n"
+    "  map: 4 converted, 0 checked, 1 another content, 0 refused as the original game refuses them, 2 "
+    "failed\n"
+    "  in all: 5 converted, 0 checked, 1 another content, 0 refused as the original game refuses them, 2 "
+    "failed\n";
+
+constexpr std::string_view kGroundKept = "  converted in this import: 3\n"
+                                         "  kept from the previous import, without converting them again: 4\n"
+                                         "  results of the previous import removed: 0\n";
+
+// The other counts of the models of ImportOfGround: the ones of the model and of the .map that is not of a
+// map, and none of the ground of a map.
+constexpr std::string_view kModelCountsNamedAsTheGround = "  lower texture 000: 3, in 1 file\n"
+                                                          "  mixed cells: 11, in 2 files\n"
+                                                          "  upper texture 255: 5, in 1 file\n";
+
+constexpr std::string_view kGroundImported =
+    "The ground of the maps:\n"
+    "  in all: 1 converted in this import, 2 kept from the previous import, 2 failed, 1 with another "
+    "outcome\n";
+
+TEST_CASE("[0010-CA-12] the whole report shows the ground converted, kept and failed, each map by its "
+          "number, with the cells of each texture in the two layers and the ones where they mix, and the "
+          "warnings, and not among the counts of the models") {
+    const std::string expected = Joined({
+        "The report of muimport import, with the conversion version 3\n"
+        "8 files opened, 2 not opened, 0 links and other entries not followed\n",
+        kGroundOutcomes,
+        kGroundKept,
+        kCountsOfOneMesh,
+        kModelCountsNamedAsTheGround,
+        "Warnings: 4, in 3 files.\n"
+        "Refusals, failures and warnings, by file:\n"
+        "  World1/EncTerrain1.map: warning: 1 cell has another texture\n"
+        "  World2/EncTerrain2.map: failed: the file is cut\n"
+        "  World3/EncTerrain3.map: failed: a failure kept in the index\n"
+        "  World5/EncTerrain5.map: warning: another version\n"
+        "  World5/EncTerrain5.map: warning: another texture\n"
+        "  World8/EncTerrain5.map: warning: a warning that is not of a map\n"
+        "Files not opened, by extension:\n"
+        "  map: 2\n"
+        "Links and other entries not followed:\n"
+        "  none\n"
+        "Results of the previous import removed:\n"
+        "  none\n",
+        kNoHeightsImported,
+        kNoAttributesReported,
+        kGroundImported,
+        "The ground of each map, with the cells of each texture:\n"
+        "  World1/EncTerrain1.map: converted in this import, the two textures mix in 20170 cells\n"
+        "    lower layer: texture 0: 53106 cells, texture 5: 12429 cells, texture 30: 1 cell\n"
+        "    upper layer: texture 13: 21751 cells, none: 43785 cells\n"
+        "  World2/EncTerrain2.map: failed\n"
+        "  World3/EncTerrain3.map: failed\n"
+        "  World4/EncTerrain4.map: with another outcome\n"
+        "  World5/EncTerrain5.map: kept from the previous import, the two textures mix in 1 cell\n"
+        "  World10/EncTerrain10.map: kept from the previous import, the two textures mix in 0 cells\n"
+        "    lower layer: texture 255: 65536 cells\n"
+        "    upper layer: none: 65536 cells\n"
+        "The warnings of the ground of the maps, by file:\n"
+        "  World1/EncTerrain1.map: warning: 1 cell has another texture\n"
+        "  World5/EncTerrain5.map: warning: another version\n"
+        "  World5/EncTerrain5.map: warning: another texture\n",
+        NoTables({}, true),
+        kNoAudio,
+        "The cache has 1048576 bytes (1.0 MiB).\n",
+    });
+    CHECK(muimport::report::ImportReport(ImportOfGround()) == expected);
+}
+
+TEST_CASE("[0010-CA-12] the summary of an import shows the totals of the ground, and the one of a check the "
+          "same without kept ground") {
+    constexpr std::string_view kGroundEnded =
+        "Refused and failed files:\n"
+        "  World2/EncTerrain2.map: failed: the file is cut\n"
+        "  World3/EncTerrain3.map: failed: a failure kept in the index\n";
+    const InstallationImport imported = ImportOfGround();
+    const std::string summary = Joined({
+        "muimport import: 8 files opened, 2 not opened, 0 links and other entries not followed\n",
+        kGroundOutcomes,
+        kGroundKept,
+        kCountsOfOneMesh,
+        kModelCountsNamedAsTheGround,
+        kGroundEnded,
+        "Warnings: 4, in 3 files. The whole report lists them.\n",
+        kNoHeightsImported,
+        kNoAttributesImported,
+        kGroundImported,
+        NoTables({}, false),
+        kNoAudio,
+        "The cache has 1048576 bytes (1.0 MiB).\n",
+    });
+    CHECK(muimport::report::ImportSummary(imported) == summary);
+
+    const std::string checked = Joined({
+        "muimport check: 8 files opened, 2 not opened, 0 links and other entries not followed\n",
+        kGroundOutcomes,
+        kCountsOfOneMesh,
+        kModelCountsNamedAsTheGround,
+        kGroundEnded,
+        "Warnings: 4, in 3 files.\n",
+        kNoHeightsChecked,
+        kNoAttributesChecked,
+        "The ground of the maps:\n"
+        "  in all: 3 converted, 2 failed, 1 with another outcome\n",
+        NoTables({}, false),
+        kNoAudio,
+        "The cache would have 1048576 bytes (1.0 MiB). Nothing was written.\n",
+    });
+    CHECK(muimport::report::CheckSummary(imported.check) == checked);
 }
 
 } // namespace

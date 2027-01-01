@@ -214,7 +214,7 @@ TEST_CASE(
     for (const nexum::render::TextureHandle texture : guiTextures) {
         CHECK_FALSE(fixture.setup->textures.SizeOf(texture).has_value());
     }
-    const nexum::assets::LoadedModel* const shown = fixture.Viewer().Shown();
+    const nexum::asset_loading::LoadedModel* const shown = fixture.Viewer().Shown();
     REQUIRE(shown != nullptr);
     REQUIRE_FALSE(shown->textures.empty());
     CHECK(fixture.setup->textures.SizeOf(shown->textures.front()).has_value());

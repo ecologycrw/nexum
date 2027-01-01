@@ -1,8 +1,9 @@
-// The capture of the map tool (CA-17 of slice 8 and CA-18 of slice 9): the proof scene, with a map of the
-// Nexum's own and a session on it, in which the character and a monster walk, and the image, 1280 x 768 with
-// the five panels, the colors of the map in their places, the marks of the objects, and the way and the
-// target of the character. The comparison with the approved image is the visual proof
-// visual_proof_0009_map_tool, in tests/visual; the options of the command line are in ClientOptionsTest.cpp.
+// The capture of the map tool with only the map seen from above (CA-17 of slice 8 and CA-18 of slice 9): the
+// proof scene, with a map of the Nexum's own and a session on it, in which the character and a monster walk,
+// and the image, 1280 x 768 with the five panels, the colors of the map in their places, the marks of the
+// objects, and the way and the target of the character. Since slice 10, the scene that MuClient captures, and
+// that the visual proof compares, has the ground in front: it is in ProofScenesTest.cpp. The options of the
+// command line are in ClientOptionsTest.cpp.
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -40,6 +41,7 @@ namespace {
 
 using map_shell::Close;
 using map_shell::Require;
+using mu::maptool::MapProofCenter;
 using mu::maptool::MapProofScene;
 using nexum::core::Image;
 using nexum::core::Rgba8;
@@ -141,7 +143,7 @@ struct Area {
 [[nodiscard]] Image Capture(nexum::debug::Logger& log) {
     const auto video = Require(nexum::platform::VideoSystem::Start());
     auto device = Require(nexum::render::GpuDevice::Create(video, nexum::render::GpuDeviceOptions{}));
-    return Require(mu::maptool::CaptureMapProofScene(device, log));
+    return Require(mu::maptool::CaptureMapProofScene(device, MapProofCenter::OnlyMap, log));
 }
 
 } // namespace
@@ -149,7 +151,7 @@ struct Area {
 TEST_CASE(
     "[0008-CA-17] the map of the proof scene has a region of each attribute, cells with two of them and "
     "cells where only the client walks, with the character in its middle") {
-    const MapProofScene scene = Require(mu::maptool::MakeMapProofScene());
+    const MapProofScene scene = Require(mu::maptool::MakeMapProofScene(MapProofCenter::OnlyMap));
     const auto grid = GridOf(scene);
     CHECK(grid.Columns() == (2 * scene.heroCell.x) + 1);
     CHECK(grid.Rows() == (2 * scene.heroCell.y) + 1);
@@ -188,7 +190,7 @@ TEST_CASE(
 
 TEST_CASE("[0008-CA-17] the session of the proof scene has the character, another player, a monster that "
           "stands and one that walks, with names of the scene") {
-    const MapProofScene scene = Require(mu::maptool::MakeMapProofScene());
+    const MapProofScene scene = Require(mu::maptool::MakeMapProofScene(MapProofCenter::OnlyMap));
     nexum::test_support::MemoryLogSink sink;
     nexum::debug::Logger log(sink);
     mu::world::WorldView world(log);
@@ -227,7 +229,7 @@ TEST_CASE("[0008-CA-17] the session of the proof scene has the character, anothe
 TEST_CASE(
     "[0009-CA-18] at the moment of the capture, the character of the proof scene is half way between "
     "two cells, with the rest of its way to the target ahead, and the monster in the middle of a step") {
-    const MapProofScene scene = Require(mu::maptool::MakeMapProofScene());
+    const MapProofScene scene = Require(mu::maptool::MakeMapProofScene(MapProofCenter::OnlyMap));
     walking_world::WalkingWorld walks;
     walks.Tick(scene.entry);
     walks.GiveTheMap(GridOf(scene));
@@ -286,7 +288,7 @@ TEST_CASE(
     // Each cell of the map that the panel shows whole has its color in its middle, but the ones that have
     // something over it: the way of the character, with the target at its end; its mark, over two cells; and
     // the ones of the other player and of the two monsters, whose short lines end in the middle of a cell.
-    const MapProofScene scene = Require(mu::maptool::MakeMapProofScene());
+    const MapProofScene scene = Require(mu::maptool::MakeMapProofScene(MapProofCenter::OnlyMap));
     const auto grid = GridOf(scene);
     std::vector<GridCell> covered = CellsAhead();
     covered.insert(covered.end(), {{.x = 21, .y = 20},

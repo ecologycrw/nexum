@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "Mu/PartOfTarget.hpp"
+
 namespace mu::viewer {
 
 namespace core = nexum::core;
@@ -56,21 +58,8 @@ core::Mat4 ViewerCamera::ViewProjection(float aspect) const noexcept {
 }
 
 core::Mat4 ViewerCamera::ViewProjection(render::TargetSize target, render::ClipRect area) const noexcept {
-    const auto targetWidth = static_cast<float>(target.width);
-    const auto targetHeight = static_cast<float>(target.height);
-    const auto left = static_cast<float>(area.x);
-    const auto top = static_cast<float>(area.y);
-    const auto width = static_cast<float>(area.width);
-    const auto height = static_cast<float>(area.height);
-    // The clip space of the GPU goes from −1 to 1 across the target, with Y up, and the pixels go down from
-    // the top: the squeeze takes the whole clip space to the area. It moves x and y by multiples of w, so the
-    // division by w that follows keeps them in the area.
-    core::Mat4 squeeze{1.0F};
-    squeeze[0][0] = width / targetWidth;
-    squeeze[1][1] = height / targetHeight;
-    squeeze[3][0] = (((2.0F * left) + width) / targetWidth) - 1.0F;
-    squeeze[3][1] = 1.0F - (((2.0F * top) + height) / targetHeight);
-    return squeeze * ViewProjection(width / height);
+    const float aspect = static_cast<float>(area.width) / static_cast<float>(area.height);
+    return SqueezeInto<core::Mat4>(target, area) * ViewProjection(aspect);
 }
 
 } // namespace mu::viewer

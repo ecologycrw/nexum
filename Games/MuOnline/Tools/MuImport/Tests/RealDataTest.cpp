@@ -1,14 +1,14 @@
-// The real files of the game against the knowledge center (CA-11 of slice 7, and CA-19 of slice 8 for the
-// attributes of the maps). The test runs only on the computer of the developer, with the data folder of an
-// installation of the game, which NEXUM_REAL_DATA names. Without the variable, as in the verify and in the
-// CI, each test writes that it is skipped, and CTest reports the program as skipped, never as passed
-// (SKIP_REGULAR_EXPRESSION in CMakeLists.txt). The folder is only read, by the check of the importer
-// (CheckInstallation), and no text file in it is opened. Only the numbers that the knowledge center measured
-// are here: nothing of the files of the game, nor the path of the folder, is in the repository (INV-17), and
-// no message of a failure shows that path.
+// The real files of the game against the knowledge center (CA-11 of slice 7, CA-19 of slice 8 for the
+// attributes of the maps, and CA-12 of slice 10 for their ground). The test runs only on the computer of the
+// developer, with the data folder of an installation of the game, which NEXUM_REAL_DATA names. Without the
+// variable, as in the verify and in the CI, each test writes that it is skipped, and CTest reports the
+// program as skipped, never as passed (SKIP_REGULAR_EXPRESSION in CMakeLists.txt). The folder is only read,
+// by the check and, for the ground, by the import of the importer, and no text file in it is opened. Only the
+// numbers that the knowledge center measured are here: nothing of the files of the game, nor the path of the
+// folder, is in the repository (INV-17), and no message of a failure shows that path.
 //
 // What is compared, with the numbers of the copy that the knowledge center analyzed (the plans of the slices
-// 7 and 8, "Fontes da central usadas"), written here apart from the readers:
+// 7, 8 and 10, "Fontes da central usadas"), written here apart from the readers:
 // - the heights: the spec of the heights ("Medições nos arquivos reais") and its finding ("Medições nos 48
 //   arquivos"): the 48 files, the size of each mode, the grids of World11 and of World19, and their headers;
 //   the four grids with one height, World73 and World74 too, are the ones of "Grades com um valor só";
@@ -16,6 +16,10 @@
 //   again on 2026-12-24 with only the files that the importer opens, World{N}/EncTerrain{M}.att without
 //   case: the 59 files by their names, the bytes of each cell, the cells with a high byte, the map number in
 //   the header, the 5 control cells, the mark of a character in each file and the largest attribute;
+// - the ground of the maps: the spec of the ground (docs/specs/formatos/chao-do-mapa-map.md, "Visão geral"
+//   and sections 2, 3, 11.2 and 11.4): the 49 files that the game opens and the 14 that it does not, the
+//   texture numbers of every map and, of Lorencia, the SHA-256 of the file, the cells of each texture, the
+//   cells of each kind of mix, five cells and the values of the blend;
 // - the data tables: the finding of the tables (2.1 and 2.2, 4.1 and 4.2): each of the 96 .bmd and the .cws
 //   with a profile, with its size, its quantities, its checksum and its SHA-256, where the finding gives
 //   them; and the files without a profile. The spec of the models counts 156 .bmd that are not models: the 96
@@ -24,7 +28,8 @@
 //   effects and the 47 songs, by kind, channels and sample rate, and the hash of each folder.
 //
 // The models and the textures are not converted here: the CA-15 of slice 3 has their numbers, and the import
-// of the same folder shows them (CA-12 of slice 7).
+// of the same folder shows them (CA-12 of slice 7). Only the ground is also imported, twice, into a cache in
+// the build folder, which the test removes.
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -36,25 +41,31 @@
 #include <fstream>
 #include <map>
 #include <optional>
+#include <set>
 #include <span>
 #include <string>
 #include <string_view>
 #include <utility>
 #include <vector>
 
+#include "InstallationFolder.hpp"
 #include "MuImport/App/AudioFolders.hpp"
 #include "MuImport/App/CacheNames.hpp"
 #include "MuImport/App/Installation.hpp"
 #include "MuImport/App/InstallationCheck.hpp"
+#include "MuImport/App/InstallationImport.hpp"
 #include "MuImport/Convert/AttributeConversion.hpp"
 #include "MuImport/Convert/ConversionVersion.hpp"
 #include "MuImport/Convert/FileConversion.hpp"
+#include "MuImport/Convert/GroundConversion.hpp"
 #include "MuImport/Formats/Audio/AudioIdentity.hpp"
 #include "MuImport/Formats/Height/HeightFile.hpp"
 #include "MuImport/Formats/Table/TableCheck.hpp"
+#include "MuImport/Output/CacheFolder.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Assets/CellField.hpp"
 #include "Nexum/Assets/HeightField.hpp"
+#include "Nexum/Assets/TileField.hpp"
 #include "Nexum/Core/Sha256.hpp"
 #include "Nexum/Platform/EnvironmentPath.hpp"
 
@@ -107,9 +118,13 @@ struct RealData {
     // Why the folder could not be checked; empty when it was.
     std::string failure;
     std::filesystem::path folder;
-    // The heights, the attributes of the maps, the data tables, every other .bmd and .cws that is not a
-    // model, and the audio files, as the importer checks them.
+    // The heights, the attributes and the ground of the maps, the data tables, every other .bmd and .cws that
+    // is not a model, and the audio files, as the importer checks them.
     app::InstallationCheck check;
+    // The files of the ground of the maps, as the listing of the installation gives them.
+    app::InstallationListing grounds;
+    // The .map that the importer does not open, in small letters and in the order of their bytes.
+    std::vector<std::string> closedMaps;
 };
 
 // The start of a model, "BMD": a .bmd without it is another content (the spec of the models, "Começo do
@@ -132,6 +147,21 @@ struct RealData {
     return *kind != SourceKind::Model || !StartsAsModel(app::InstallationPath(folder, path));
 }
 
+// Keeps the files of the ground and the .map that the importer leaves closed, from the whole listing.
+void KeepMaps(RealData& data, const app::InstallationListing& listing) {
+    for (const app::InstallationFile& file : listing.files) {
+        if (app::ExtensionOf(file.path) != "map") {
+            continue;
+        }
+        if (app::SourceKindOf(file.path)) {
+            data.grounds.files.push_back(file);
+        } else {
+            data.closedMaps.push_back(InSmallLetters(file.path));
+        }
+    }
+    std::ranges::sort(data.closedMaps);
+}
+
 [[nodiscard]] RealData CheckRealData() {
     RealData data;
     const std::optional<std::filesystem::path> folder = nexum::platform::EnvironmentPath(kRealDataVariable);
@@ -146,6 +176,7 @@ struct RealData {
                        " names: " + listing.error().message;
         return data;
     }
+    KeepMaps(data, *listing);
     std::erase_if(listing->files,
                   [&data](const app::InstallationFile& file) { return !IsChecked(data.folder, file.path); });
     auto check = app::CheckInstallation(data.folder, *listing);
@@ -341,10 +372,10 @@ AttributesByPath(const app::InstallationCheck& check) {
 [[nodiscard]] nexum::assets::CellField AttributeGridOf(const RealData& data, const CacheEntry& entry) {
     const std::vector<char> bytes = SourceBytesOf(data, entry);
     const auto file = std::as_bytes(std::span<const char>(bytes));
-    const std::optional<app::AttributeFileNumbers> numbers = app::AttributeFileNumbersOf(entry.source);
+    const auto numbers = app::AttributeFileNumbersOf(entry.source);
     REQUIRE(numbers.has_value());
     const convert::ConvertedFile converted =
-        convert::ConvertAttributeFile(file, numbers->folder, nexum::core::Sha256Of(file));
+        convert::ConvertAttributeFile(file, *numbers, nexum::core::Sha256Of(file));
     auto grid = nexum::assets::ParseCellField(converted.result);
     REQUIRE_MESSAGE(grid.has_value(), entry.source, ": ", (grid ? std::string() : grid.error().message));
     return std::move(*grid);
@@ -377,7 +408,7 @@ TEST_CASE("[0008-CA-19] the 59 real attribute files are converted, 47 with 2 byt
 }
 
 TEST_CASE("[0008-CA-19] the warnings of the real attribute files are the high bytes of 8 files and the map "
-          "number of another folder in 6") {
+          "number of another folder in 6, which the original game never opens") {
     const RealData* data = RealDataOrSkip();
     if (data == nullptr) {
         return;
@@ -391,24 +422,29 @@ TEST_CASE("[0008-CA-19] the warnings of the real attribute files are the high by
     std::ranges::sort(warnings);
     const std::string highByte =
         " cells have a high byte other than 0, which the reading leaves out, as the original game does";
-    const std::string closes = ": the original game closes on this file";
+    const std::string neverOpened = ": the original game never opens this file";
     const std::string world1 = "world1/encterrain7.att: ";
     // Without another warning, the header of each other file has the number of its folder, also in the four
     // variants, and the whole value of the control cell of the folders 1 to 5 is the one of the finding.
     CHECK(
         warnings ==
         std::vector<std::string>{
-            world1 + "the control cell (135, 123) has the value 8, and the folder 1 asks for 5" + closes,
-            world1 + "the header gives the map number 7, and the folder gives 1" + closes,
+            world1 + "the control cell (135, 123) has the value 8, and the folder 1 asks for 5" + neverOpened,
+            world1 + "the header gives the map number 7, and the folder gives 1" + neverOpened,
             "world31/encterrain31.att: 348" + highByte,
             "world31/encterrain312.att: 348" + highByte,
-            "world31/encterrain9.att: the header gives the map number 9, and the folder gives 31" + closes,
-            "world32/encterrain13.att: the header gives the map number 13, and the folder gives 32" + closes,
-            "world32/encterrain9.att: the header gives the map number 9, and the folder gives 32" + closes,
+            "world31/encterrain9.att: the header gives the map number 9, and the folder gives 31" +
+                neverOpened,
+            "world32/encterrain13.att: the header gives the map number 13, and the folder gives 32" +
+                neverOpened,
+            "world32/encterrain9.att: the header gives the map number 9, and the folder gives 32" +
+                neverOpened,
             "world42/encterrain42.att: 3" + highByte,
             "world43/encterrain43.att: 3" + highByte,
-            "world47/encterrain41.att: the header gives the map number 41, and the folder gives 47" + closes,
-            "world47/encterrain46.att: the header gives the map number 46, and the folder gives 47" + closes,
+            "world47/encterrain41.att: the header gives the map number 41, and the folder gives 47" +
+                neverOpened,
+            "world47/encterrain46.att: the header gives the map number 46, and the folder gives 47" +
+                neverOpened,
             "world56/encterrain56.att: 337" + highByte,
             "world69/encterrain69.att: 10" + highByte,
             "world74/encterrain74.att: 10" + highByte,
@@ -477,6 +513,298 @@ TEST_CASE(
         REQUIRE(grid != grids.end());
         CHECK(int{grid->second.cells[control.cell]} == control.value);
     }
+}
+
+// ---------------------------------------------------------------------------------------------------------
+// The ground of the maps.
+
+constexpr std::size_t kGroundFiles = 49;
+constexpr std::uint64_t kGroundFileSize = 196'610;
+constexpr std::size_t kGroundSide = 256;
+// The largest number of a texture in the 49 files, in both layers.
+constexpr std::uint8_t kLastUsedTexture = 13;
+constexpr std::uint8_t kNoTexture = 255;
+constexpr std::string_view kLorenciaGround = "world1/encterrain1.map";
+
+// The EncTerrain*.map that the game does not open: the eight of a test, the one of a state of the map of the
+// folder 40, and the five copies with the number of another map.
+constexpr std::array<std::string_view, 14> kClosedGroundFiles{
+    "world3/encterraintest3.map",   "world31/encterrain9.map",       "world31/encterraintest31.map",
+    "world32/encterrain13.map",     "world32/encterrain9.map",       "world34/encterraintest34.map",
+    "world35/encterraintest35.map", "world38/encterraintest38.map",  "world40/encterrain401.map",
+    "world40/encterraintest40.map", "world40/encterraintest401.map", "world47/encterrain41.map",
+    "world47/encterrain46.map",     "world9/encterraintest9.map"};
+
+// The cells of a texture number in each layer of Lorencia, as the table of section 2 gives them.
+struct LorenciaTexture {
+    std::uint8_t number;
+    std::uint64_t lower;
+    std::uint64_t upper;
+};
+constexpr std::array<LorenciaTexture, 10> kLorenciaTextures{{
+    {.number = 0, .lower = 53'106, .upper = 909},
+    {.number = 1, .lower = 2'155, .upper = 11'184},
+    {.number = 2, .lower = 65, .upper = 1'969},
+    {.number = 3, .lower = 1'866, .upper = 387},
+    {.number = 4, .lower = 194, .upper = 0},
+    {.number = 5, .lower = 7'939, .upper = 289},
+    {.number = 6, .lower = 54, .upper = 0},
+    {.number = 7, .lower = 59, .upper = 3'673},
+    {.number = 8, .lower = 98, .upper = 3'340},
+    {.number = kNoTexture, .lower = 0, .upper = 43'785},
+}};
+
+// The entries of the ground of the maps, by their paths in small letters.
+[[nodiscard]] std::map<std::string, const CacheEntry*, std::less<>>
+GroundsByPath(const app::InstallationCheck& check) {
+    std::map<std::string, const CacheEntry*, std::less<>> grounds;
+    for (const CacheEntry& entry : check.entries) {
+        if (app::SourceKindOf(entry.source) == SourceKind::Ground) {
+            grounds.emplace(InSmallLetters(entry.source), &entry);
+        }
+    }
+    return grounds;
+}
+
+// The tile grid that the importer makes of a ground file of the installation, read back from its bytes.
+[[nodiscard]] nexum::assets::TileField GroundGridOf(const RealData& data, const CacheEntry& entry) {
+    const std::vector<char> bytes = SourceBytesOf(data, entry);
+    const auto file = std::as_bytes(std::span<const char>(bytes));
+    const auto number = app::GroundFileNumberOf(entry.source);
+    REQUIRE(number.has_value());
+    const convert::ConvertedFile converted =
+        convert::ConvertGroundFile(file, *number, nexum::core::Sha256Of(file));
+    auto grid = nexum::assets::ParseTileField(converted.result);
+    REQUIRE_MESSAGE(grid.has_value(), entry.source, ": ", (grid ? std::string() : grid.error().message));
+    return std::move(*grid);
+}
+
+using CellsOfNumber = std::map<std::uint8_t, std::uint64_t>;
+
+// The cells of a layer with each number.
+[[nodiscard]] CellsOfNumber CellsOfEachNumber(const std::vector<std::uint8_t>& layer) {
+    CellsOfNumber cells;
+    for (const std::uint8_t number : layer) {
+        ++cells[number];
+    }
+    return cells;
+}
+
+// The counts of the entry of a map are the cells of each number of the layer.
+void CheckLayerCounts(const CacheEntry& entry, convert::GroundLayer layer, const CellsOfNumber& cells) {
+    for (const auto& [number, count] : cells) {
+        const std::string name = convert::GroundTextureCountName({.layer = layer, .number = number});
+        CAPTURE(name);
+        CHECK(TextOf(CountOf(entry, name)) == TextOf(count));
+    }
+}
+
+TEST_CASE("[0010-CA-12] the 49 real ground files are converted without a failure or a warning, and the 14 "
+          "other EncTerrain .map stay closed, as every other .map") {
+    const RealData* data = RealDataOrSkip();
+    if (data == nullptr) {
+        return;
+    }
+    // The folders with a ground of their own are the ones with attributes of their own.
+    std::vector<std::string> expected;
+    for (const int folder : kAttributeFolders) {
+        const std::string number = std::to_string(folder);
+        expected.push_back("world" + number + "/encterrain" + number + ".map");
+    }
+    std::ranges::sort(expected);
+    std::vector<std::string> paths;
+    for (const auto& [path, entry] : GroundsByPath(data->check)) {
+        CAPTURE(path);
+        paths.push_back(path);
+        CHECK(entry->outcome == CacheOutcome::Converted);
+        CHECK(entry->resultKind == CacheResultKind::TileField);
+        CHECK(entry->sourceSize == kGroundFileSize);
+        // So the version is 0, and every number is of a texture or none.
+        CHECK(entry->messages.empty());
+    }
+    CHECK(paths.size() == kGroundFiles);
+    CHECK(paths == expected);
+
+    // Of the .map that are not opened, the EncTerrain are these 14, and the others are the loose Terrain.
+    std::vector<std::string> closed;
+    for (const std::string& path : data->closedMaps) {
+        CAPTURE(path);
+        const std::string_view name = std::string_view(path).substr(path.find('/') + 1);
+        if (name.starts_with("encterrain")) {
+            closed.push_back(path);
+        } else {
+            CHECK(name.starts_with("terrain"));
+        }
+    }
+    CHECK(closed == std::vector<std::string>(kClosedGroundFiles.begin(), kClosedGroundFiles.end()));
+}
+
+TEST_CASE("[0010-CA-12] the grid of each real ground file is read back, with only the textures from 0 to 13, "
+          "and none in the upper layer, and its entry counts every cell") {
+    const RealData* data = RealDataOrSkip();
+    if (data == nullptr) {
+        return;
+    }
+    std::size_t grids = 0;
+    for (const auto& [path, entry] : GroundsByPath(data->check)) {
+        CAPTURE(path);
+        ++grids;
+        const nexum::assets::TileField grid = GroundGridOf(*data, *entry);
+        CHECK(grid.conversionVersion == convert::kConversionVersion);
+        CHECK(grid.source == entry->sourceHash);
+        CHECK(grid.columns == kGroundSide);
+        CHECK(grid.rows == kGroundSide);
+        const CellsOfNumber lower = CellsOfEachNumber(grid.lower);
+        const CellsOfNumber upper = CellsOfEachNumber(grid.upper);
+        CHECK(lower.rbegin()->first <= kLastUsedTexture);
+        CHECK(std::ranges::all_of(upper, [](const auto& cells) {
+            return cells.first <= kLastUsedTexture || cells.first == kNoTexture;
+        }));
+        CheckLayerCounts(*entry, convert::GroundLayer::Lower, lower);
+        CheckLayerCounts(*entry, convert::GroundLayer::Upper, upper);
+        // Nothing else but the mixed cells.
+        CHECK(CountOf(*entry, convert::kCountGroundMixedCells).has_value());
+        CHECK(entry->counts.size() == lower.size() + upper.size() + 1);
+    }
+    CHECK(grids == kGroundFiles);
+}
+
+// How many cells of a ground, of the ones with x and y from 0 to 254, are of each case of the table of
+// section 3.
+struct MixOfCells {
+    std::uint64_t onlyLower = 0;
+    std::uint64_t both = 0;
+    std::uint64_t blendWithoutUpper = 0;
+    std::uint64_t onlyUpper = 0;
+
+    friend bool operator==(const MixOfCells&, const MixOfCells&) = default;
+};
+
+// The blends of the corners (x, y), (x+1, y), (x+1, y+1) and (x, y+1) of a cell.
+[[nodiscard]] std::array<int, 4> CornersOf(const nexum::assets::TileField& grid, std::size_t x,
+                                           std::size_t y) {
+    const std::size_t cell = (y * kGroundSide) + x;
+    return {grid.blend[cell], grid.blend[cell + 1], grid.blend[cell + kGroundSide + 1],
+            grid.blend[cell + kGroundSide]};
+}
+
+[[nodiscard]] MixOfCells MixOf(const nexum::assets::TileField& grid) {
+    MixOfCells mix;
+    for (std::size_t y = 0; y < kGroundSide - 1; ++y) {
+        for (std::size_t x = 0; x < kGroundSide - 1; ++x) {
+            const std::array<int, 4> corners = CornersOf(grid, x, y);
+            const int sum = corners[0] + corners[1] + corners[2] + corners[3];
+            if (sum == 0) {
+                ++mix.onlyLower;
+            } else if (sum == 4 * 255) {
+                ++mix.onlyUpper;
+            } else if (grid.upper[(y * kGroundSide) + x] == kNoTexture) {
+                ++mix.blendWithoutUpper;
+            } else {
+                ++mix.both;
+            }
+        }
+    }
+    return mix;
+}
+
+// The grid of Lorencia, whose file is the one that the knowledge center measured.
+[[nodiscard]] nexum::assets::TileField LorenciaGrid(const RealData& data, const CacheEntry& entry) {
+    CHECK(nexum::core::ToString(entry.sourceHash) ==
+          "0a41f3349c3b50efcbfc7559bf389b611668ad4cba315dfee13310c00af81a54");
+    return GroundGridOf(data, entry);
+}
+
+TEST_CASE(
+    "[0010-CA-12] the ground of Lorencia has the cells of each texture and of each kind of mix that the "
+    "knowledge center measured") {
+    const RealData* data = RealDataOrSkip();
+    if (data == nullptr) {
+        return;
+    }
+    const auto grounds = GroundsByPath(data->check);
+    REQUIRE(grounds.contains(kLorenciaGround));
+    const CacheEntry& entry = *grounds.find(kLorenciaGround)->second;
+    const nexum::assets::TileField grid = LorenciaGrid(*data, entry);
+
+    CellsOfNumber lower;
+    CellsOfNumber upper;
+    for (const LorenciaTexture& texture : kLorenciaTextures) {
+        if (texture.lower > 0) {
+            lower.emplace(texture.number, texture.lower);
+        }
+        if (texture.upper > 0) {
+            upper.emplace(texture.number, texture.upper);
+        }
+    }
+    CHECK(CellsOfEachNumber(grid.lower) == lower);
+    CHECK(CellsOfEachNumber(grid.upper) == upper);
+    CHECK(MixOf(grid) ==
+          MixOfCells{.onlyLower = 43'097, .both = 20'170, .blendWithoutUpper = 203, .onlyUpper = 1'555});
+    CHECK(TextOf(CountOf(entry, convert::kCountGroundMixedCells)) == "20170");
+}
+
+TEST_CASE(
+    "[0010-CA-12] the ground of Lorencia has the example cells and the blends of the knowledge center") {
+    const RealData* data = RealDataOrSkip();
+    if (data == nullptr) {
+        return;
+    }
+    const auto grounds = GroundsByPath(data->check);
+    REQUIRE(grounds.contains(kLorenciaGround));
+    const nexum::assets::TileField grid = LorenciaGrid(*data, *grounds.find(kLorenciaGround)->second);
+
+    struct Example {
+        std::size_t x;
+        std::size_t y;
+        int lower;
+        int upper;
+        std::array<int, 4> corners;
+    };
+    for (const Example& example :
+         {Example{.x = 143, .y = 123, .lower = 3, .upper = 255, .corners = {0, 0, 0, 0}},
+          Example{.x = 166, .y = 127, .lower = 3, .upper = 2, .corners = {178, 153, 153, 178}},
+          Example{.x = 181, .y = 126, .lower = 0, .upper = 2, .corners = {0, 0, 255, 255}},
+          Example{.x = 150, .y = 115, .lower = 0, .upper = 0, .corners = {255, 255, 229, 255}},
+          Example{.x = 184, .y = 121, .lower = 0, .upper = 255, .corners = {0, 0, 0, 0}}}) {
+        CAPTURE(example.x);
+        CAPTURE(example.y);
+        const std::size_t cell = (example.y * kGroundSide) + example.x;
+        CHECK(int{grid.lower[cell]} == example.lower);
+        CHECK(int{grid.upper[cell]} == example.upper);
+        CHECK(CornersOf(grid, example.x, example.y) == example.corners);
+    }
+    CHECK(std::set<int>(grid.blend.begin(), grid.blend.end()) ==
+          std::set<int>{0, 25, 50, 51, 76, 101, 102, 127, 152, 153, 178, 203, 204, 228, 229, 254, 255});
+}
+
+TEST_CASE("[0010-CA-12] a second import of the 49 real ground files keeps them all, and writes no grid "
+          "again") {
+    const RealData* data = RealDataOrSkip();
+    if (data == nullptr) {
+        return;
+    }
+    const std::filesystem::path root = muimport::tests::FreshFolder("real_ground");
+    const std::filesystem::path place = root / "Cache";
+    auto cache = muimport::output::CacheFolder::Check(data->folder, place);
+    REQUIRE(cache.has_value());
+    REQUIRE(cache->Create().has_value());
+    const auto first = app::ImportInstallation(data->folder, data->grounds, *cache);
+    REQUIRE(first.has_value());
+    CHECK(first->check.entries.size() == kGroundFiles);
+    CHECK(first->kept.empty());
+    const auto written = muimport::tests::FolderSnapshot(place / "ground");
+    CHECK(written.size() == kGroundFiles);
+
+    const auto second = app::ImportInstallation(data->folder, data->grounds, *cache);
+    REQUIRE(second.has_value());
+    CHECK(second->kept.size() == kGroundFiles);
+    CHECK(second->removed.empty());
+    CHECK(second->check.entries == first->check.entries);
+    // The snapshot has the size and the time of the last write of each grid.
+    CHECK(muimport::tests::FolderSnapshot(place / "ground") == written);
+    // Nothing made from the files of the game stays behind.
+    std::filesystem::remove_all(root);
 }
 
 // ---------------------------------------------------------------------------------------------------------

@@ -18,7 +18,7 @@
 #include "Mu/Characters/CharactersData.hpp"
 #include "Mu/Viewer/ModelViewer.hpp"
 #include "Mu/Viewer/ViewerTools.hpp"
-#include "Nexum/Assets/ModelLoader.hpp"
+#include "Nexum/AssetLoading/ModelLoader.hpp"
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
@@ -62,7 +62,8 @@ public:
     ViewerApp(ViewerApp&&) = delete;
     ViewerApp& operator=(ViewerApp&&) = delete;
     // After the last frame, however the program ended, the log gets the summary of the times of all the
-    // frames (ModelViewer::WriteRunSummary), and the window keeps the arrangement of the tools, outside the
+    // frames (ModelViewer::WriteRunSummary) and of the work of the processor on them
+    // (ToolWindow::WriteProcessorTimes), and the window keeps the arrangement of the tools, outside the
     // frames (INV-06); a writing that fails only writes a warning, and the exit code stays.
     ~ViewerApp() override;
 
@@ -81,9 +82,6 @@ private:
     // Draws the scene of the viewer, with the tools over it, into the window, and writes to the log the first
     // frame that draws the model.
     [[nodiscard]] nexum::core::Result<nexum::render::FrameOutcome> Draw();
-    // Waits until the next tick is due, after a frame the window did not show; `frameStart` is the monotonic
-    // time at the start of the frame.
-    void WaitForNextTick(nexum::time::Seconds frameStart);
 
     nexum::debug::Logger* m_log;
     // The first part to start and the last to stop: the others draw into it, and keep their meshes and
@@ -98,7 +96,7 @@ private:
     std::unique_ptr<nexum::jobs::JobSystem> m_workers;
     // The loader gives the model back to the stores, and the viewer gives it back to the loader: the viewer
     // goes first.
-    std::unique_ptr<nexum::assets::ModelLoader> m_loader;
+    std::unique_ptr<nexum::asset_loading::ModelLoader> m_loader;
     std::unique_ptr<viewer::ModelViewer> m_viewer;
     // The tools point to the viewer and give their textures back to the store, so they go before both.
     std::unique_ptr<viewer::ViewerTools> m_tools;

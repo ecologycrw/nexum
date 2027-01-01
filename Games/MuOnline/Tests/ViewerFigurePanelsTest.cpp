@@ -26,7 +26,7 @@
 #include "Mu/Viewer/ModelViewer.hpp"
 #include "Mu/Viewer/ModelsPanel.hpp"
 #include "Mu/Viewer/MonstersPanel.hpp"
-#include "Nexum/Assets/ModelLoader.hpp"
+#include "Nexum/AssetLoading/ModelLoader.hpp"
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Authoring/Panel.hpp"
@@ -66,9 +66,9 @@ constexpr FormPlace kPulse{.characterClass = 1, .form = 0};
     return std::move(*files);
 }
 
-[[nodiscard]] std::vector<std::string> NamesOf(std::span<const nexum::assets::LoadedModel> models) {
+[[nodiscard]] std::vector<std::string> NamesOf(std::span<const nexum::asset_loading::LoadedModel> models) {
     std::vector<std::string> names;
-    for (const nexum::assets::LoadedModel& model : models) {
+    for (const nexum::asset_loading::LoadedModel& model : models) {
         names.push_back(model.name);
     }
     return names;

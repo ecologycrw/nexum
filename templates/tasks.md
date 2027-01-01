@@ -4,7 +4,7 @@ Este arquivo é a memória entre sessões: quem chegar depois lê aqui o que foi
 
 Legenda: `[ ]` pendente · `[~]` em andamento · `[x]` concluída · `[!]` bloqueada
 
-Cada tarefa tem a primeira linha no formato abaixo, que o hook do início da sessão lê, e no máximo 2 linhas depois dela: o resultado em uma frase e o commit.
+Cada tarefa tem a primeira linha no formato abaixo, que o hook do início da sessão lê, e no máximo 2 linhas depois dela: o resultado em uma frase e o commit. Entre parênteses, a primeira linha cita cada critério que a tarefa começa ou termina: quando a última tarefa que cita um critério fica `[x]`, a checagem `docs` cobra o teste com a etiqueta dele ([P-0082](../docs/PROPOSALS.md)).
 
 - [ ] T01: O que fazer (CA-01). Verificação: como saber que terminou.
 - [ ] T02: O que fazer (CA-02). Verificação: como saber que terminou.

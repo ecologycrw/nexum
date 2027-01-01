@@ -8,6 +8,7 @@
 #include <utility>
 #include <vector>
 
+#include "HeaderStart.hpp"
 #include "ModelLayout.hpp"
 #include "ModelRules.hpp"
 #include "Nexum/Assets/Model.hpp"
@@ -102,43 +103,13 @@ template <typename Count>
 
 // The header.
 
-[[nodiscard]] Result<void> ReadVersions(ByteReader& reader, Model& model) {
-    const auto format = reader.Read<std::uint16_t>("the format version");
-    if (!format) {
-        return tl::unexpected(format.error());
-    }
-    if (*format != kModelFormatVersion) {
-        return MakeError("the format version " + std::to_string(*format) +
-                         " is unknown: this Nexum reads the version " + std::to_string(kModelFormatVersion));
-    }
-    const auto reserved = reader.Read<std::uint16_t>("the reserved field of the header");
-    if (!reserved) {
-        return tl::unexpected(reserved.error());
-    }
-    if (*reserved != 0) {
-        return MakeError("the reserved field of the header is " + std::to_string(*reserved) + ", not 0");
-    }
-    const auto conversion = reader.Read<std::uint32_t>("the conversion version");
-    if (!conversion) {
-        return tl::unexpected(conversion.error());
-    }
-    model.conversionVersion = *conversion;
-    return {};
-}
-
 [[nodiscard]] Result<void> ReadHeader(ByteReader& reader, Model& model) {
-    const auto mark = reader.ReadBytes(layout::kMark.size(), "the mark");
-    if (!mark || !std::ranges::equal(*mark, layout::kMark)) {
-        return MakeError("the data does not start with the mark NXMODEL");
+    const auto origin = ReadHeaderOrigin(reader, layout::kFormat);
+    if (!origin) {
+        return tl::unexpected(origin.error());
     }
-    if (auto versions = ReadVersions(reader, model); !versions) {
-        return versions;
-    }
-    const auto source = reader.ReadBytes(model.source.bytes.size(), "the SHA-256 of the source");
-    if (!source) {
-        return tl::unexpected(source.error());
-    }
-    std::ranges::copy(*source, model.source.bytes.begin());
+    model.conversionVersion = origin->conversionVersion;
+    model.source = origin->source;
     const auto blocks = reader.Read<std::uint32_t>("the block count");
     if (!blocks) {
         return tl::unexpected(blocks.error());
@@ -405,10 +376,8 @@ Result<Model> ParseModel(std::span<const std::byte> bytes) {
     return model;
 }
 
-// The mark, the format version, the reserved field, the conversion version, the SHA-256 of the source and
-// the block count.
-static_assert(kModelHeaderSize ==
-              layout::kMark.size() + 2 + 2 + 4 + std::tuple_size_v<decltype(core::Sha256Digest::bytes)> + 4);
+// The start of every header, with the SHA-256 of the source, and the block count.
+static_assert(kModelHeaderSize == kHeaderOriginSize + 4);
 
 Result<Origin> ParseModelOrigin(std::span<const std::byte> start) {
     ByteReader reader(start);

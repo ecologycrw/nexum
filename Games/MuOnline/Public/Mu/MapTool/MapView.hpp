@@ -3,7 +3,7 @@
 // What the panel of the map shows of a map (the plan of slice 8, "A ferramenta do mapa"), only in the
 // development build and with nothing of ImGui: the map that is open, how near it is seen, the point of it in
 // the middle of the panel and the layers of color that are on; and the conversion between the cells of the
-// map and the places of the screen, which everything drawn over the map uses.
+// map and the places of the screen, which everything drawn over the map uses (MapPicture.hpp).
 //
 // A point of the map is counted in cells, from its corner: the cell (x, y) goes from the point (x, y) to the
 // point (x + 1, y + 1). X grows to the right and Y grows up, as in the game without the turn of its camera.
@@ -17,6 +17,8 @@
 
 #include "Mu/MapTool/MapLayers.hpp"
 #include "Mu/MapTool/MapOpening.hpp"
+#include "Mu/MapTool/MapPicture.hpp"
+#include "Mu/World/Directions.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 
@@ -39,7 +41,7 @@ struct CellRange {
 // The point of the map in the middle of a cell.
 [[nodiscard]] nexum::core::Vec2 MiddlePointOf(nexum::gridrpg::GridCell cell) noexcept;
 
-class MapView {
+class MapView final : public MapPicture {
 public:
     // The nearest view. The farthest one shows the whole map in its area, or is this one for a map so small
     // that it fits there this near.
@@ -61,8 +63,8 @@ public:
     // the server may say has a place in it.
     void FollowEmpty(std::uint64_t opening) noexcept;
     [[nodiscard]] bool HasMap() const noexcept { return m_columns > 0 && m_rows > 0; }
-    // Whether the map has this cell.
-    [[nodiscard]] bool HasCell(nexum::gridrpg::GridCell cell) const noexcept;
+    // The columns and the rows of the map; none without one.
+    [[nodiscard]] nexum::gridrpg::GridSize Size() const noexcept;
 
     // Where the map is drawn, which the panel gives at every frame. A map that was whole in the middle of the
     // area before is whole in the new one, and so is one that would be farther than the farthest view of it.
@@ -92,6 +94,12 @@ public:
     [[nodiscard]] nexum::core::Vec2 PlaceOf(nexum::core::Vec2 point) const noexcept;
     // Where the middle of a cell is, inside the area and the map or not.
     [[nodiscard]] nexum::core::Vec2 MiddleOf(nexum::gridrpg::GridCell cell) const noexcept;
+    // For what is drawn over the map: every point has a place (PlaceOf), a step goes up on the screen as on
+    // the map, and a line on the map is straight on the screen.
+    [[nodiscard]] std::optional<nexum::core::Vec2> SeenAt(nexum::core::Vec2 point) const noexcept override;
+    [[nodiscard]] std::optional<nexum::core::Vec2> StepSeenFrom(nexum::core::Vec2 point,
+                                                                world::CellStep step) const noexcept override;
+    [[nodiscard]] int PartsOfStep() const noexcept override { return 1; }
     // The cell of the map at a place of the screen, or nothing when the map is not there.
     [[nodiscard]] std::optional<nexum::gridrpg::GridCell> CellAt(nexum::core::Vec2 place) const noexcept;
     // The cells of the map that the area shows, whole or in part.

@@ -14,7 +14,6 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 ```
 
 ## Abertas
-- Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta até o ponto de decisão, como em todas as anteriores.
 
 ### P-0001: separar os jogos em repositórios próprios no ponto de decisão do M7
 - Origem: feedback do dono, depois do merge da preparação
@@ -23,22 +22,6 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa (decidir no ponto de decisão do M7)
 - Status: aberta
 - Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta até o ponto de decisão, como em todas as anteriores.
-
-### P-0008: a prova visual do M3 com as placas de vídeo por software da CI
-- Origem: feedback do dono, depois da revisão da fatia 0 (a pergunta sobre placa de vídeo nas máquinas do GitHub)
-- Tipo: decisão
-- Evidência: o dono perguntou "o Github tem GPU para o meu plano free ? Tanto windows quanto linux ? E o que essa resposta impacta em nosso projeto ?" e, depois da resposta, pediu "Sim, registrar". As máquinas gratuitas do GitHub não têm placa de vídeo: a CI desenha com placas feitas por software, o lavapipe no Linux, o WARP no Windows e a placa virtual do macOS ([TD-0018](TECH_DEBT.md)). Na fatia 0, a imagem aprovada foi tirada no computador do dono (NVIDIA, Vulkan), e a captura da CI bateu com ela, com no máximo 1 nível de diferença, porque o cartão de teste só copia pixels. A partir do M3, com luz, névoa, texturas suavizadas e shaders, uma placa por software e uma placa de verdade podem desenhar pixels um pouco diferentes, e a mesma imagem aprovada pode não servir para as duas. Nem o [VISUAL](VISUAL.md) nem o TD-0016 (a comparação perceptual, M3) dizem onde a imagem aprovada é gerada, nem qual tolerância vale entre uma placa de verdade e uma por software. A decisão cabe no que o M3 manda investigar antes. Opções a comparar:
-  - a imagem aprovada gerada na CI e conferida pelo dono;
-  - uma imagem aprovada por tipo de placa;
-  - a comparação perceptual com uma tolerância por cena, medida nas duas placas.
-
-  As opções de ter uma placa de verdade na CI estão na P-0009.
-- Prioridade sugerida: média (decidir antes do M3)
-- Status: aberta
-- Na T28 da fatia 4 (2026-12-11), a primeira cena com texturas em 3D, o boneco do visualizador, bateu pixel a pixel no Vulkan e no Direct3D 12 da placa do dono e na placa virtual do macOS, mas o llvmpipe do Linux desenhou 5 dos 307.200 pixels com outro texel, onde dois texels se encontram. O dono escolheu aceitar até 30 pixels acima da tolerância só nessa cena ([TD-0056](TECH_DEBT.md)); a decisão de fundo continua aberta até o planejamento do M3.
-- Na T24 da fatia 5 (2026-12-15), a cena da casca das ferramentas, o mesmo boneco com os painéis por cima, também bateu pixel a pixel no Windows e no macOS, e o llvmpipe desenhou 1 pixel com outra cor na borda do brilho da mão. O dono escolheu até 5 pixels nas duas cenas do boneco, com a volta das duas para 30 se uma delas falhar de novo por esse motivo.
-- Nas fatias 6, 8 e 9, as cenas novas passaram nos 3 sistemas da CI, sem falha nova da placa por software: as do boneco, com a tolerância de até 5 pixels, e a da ferramenta do mapa, sem 3D, sem nenhum pixel de folga.
-- Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta para o `/planejar` da fatia 10, a primeira do M3, porque a cena de prova dela já terá luz e texturas em 3D.
 
 ### P-0009: as opções para a CI ter uma placa de vídeo de verdade
 - Origem: feedback do dono, na mesma conversa da P-0008
@@ -52,6 +35,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa (rever no M3 e no M7)
 - Status: aberta
 - Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, para rever junto com a P-0008, como em todas as anteriores.
+- Revista na aprovação da spec da fatia 10 (2026-12-27, decisão 10): a CI continua sem placa de verdade, como hoje. Continua aberta, para rever no M7, com a medição do piso de hardware ([TD-0018](TECH_DEBT.md)).
 
 ### P-0028: a queda intermitente do teste do replay sem memória no Windows da CI
 - Origem: checagem (a CI do PR #17, na fatia 3, execução 47188494824, commit `237ccf2`), durante o aviso automático da CI
@@ -103,14 +87,6 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Na fatia 4 (T10, `2c5afbb`): o VFS do `Engine/Assets` nasceu com as montagens por prioridade, e cada montagem é uma fonte com a mesma interface (`VfsSource`). Hoje só existe a fonte de uma pasta; o pacote vira outra fonte, sem mudar quem lê ([Assets](modules/assets.md#o-vfs)). A parte de média prioridade desta proposta está feita, e o resto continua aberto.
 - Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta só com o pacote, com o destino no ponto de decisão depois do M7.
 
-### P-0038: a carga de modelos num alvo próprio, para os formatos não dependerem da placa de vídeo
-- Origem: revisão da fatia 4 (achado M-3 do revisor), em 2026-12-11
-- Tipo: decisão
-- Evidência: o `ModelLoader` da T20 fica no `Engine/Assets`, que por isso liga o `Nexum::Jobs` e o `Nexum::Render` (`Engine/Assets/CMakeLists.txt`). Todo programa que só lê um formato do cache, como os alvos de fuzzing `nexum_assets_*`, passa a levar o Render, o SDL e as threads. E o `Engine/Render` nunca vai poder usar o VFS sem criar um ciclo, o que a recompilação dos shaders com o programa aberto ([TD-0047](TECH_DEBT.md), no M3) pode pedir. A sugestão do revisor: separar a carga num alvo próprio (por exemplo, `nexum_asset_loading`), acima do Render, e deixar o `nexum_assets` só com os formatos e o VFS. É uma mudança de arquitetura (um ADR, com a aprovação do dono), e o plano aprovado da fatia 4 põe a carga no `Engine/Assets`.
-- Prioridade sugerida: média (analisar antes do M3, quando a carga ganhar os grupos de vida e os mapas)
-- Status: aberta
-- Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta para o `/planejar` da fatia 10, a primeira do M3, porque a carga do mapa começa nela.
-
 ### P-0053: o visualizador mais leve antes do M4: o estado que toca numa classe própria e um ajudante para os textos
 - Origem: revisão da fatia 6 (achados 7 e 8 do revisor), em 2026-12-20, levada à retrospectiva da fatia 6
 - Tipo: decisão
@@ -119,19 +95,87 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aberta
 - A parte dos textos "um / vários" foi aceita na aprovação da spec da fatia 8 (2026-12-23, decisão 10) e está feita, na T15 dela: o `Counted` e o `NameOfCount`, em `Games/MuOnline/Public/Mu/CountText.hpp`, no lugar das cópias do `Mu/Viewer`. Continuam abertos o estado que toca numa classe própria e a lista "a, b e c", que tem duas cópias, no máximo antes do M4.
 - Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta, com o estado que toca e a lista "a, b e c", para o `/planejar` da próxima fatia que mexer no visualizador, e no máximo antes do M4.
+- No `/planejar` da fatia 10 (2026-12-27), que não mexe no visualizador, continuou aberta, para a próxima fatia que mexer nele, e no máximo antes do M4.
 
-### P-0064: o aviso do `muimport` não dizer que o jogo fecha num arquivo que ele nunca abre
-- Origem: a T25 da fatia 8, em 2026-12-24, ao conferir os `.att` de verdade contra a central
-- Tipo: bug, só no texto (`Games/MuOnline/Tools/MuImport/Private/Formats/Attributes/AttributeFile.cpp`)
-- Evidência: o aviso do número do mapa e o da célula de controle terminam com "the original game closes on this file". A central conferiu que o jogo só abre o `EncTerrain{M}` cujo M é o N da pasta, N × 10 + 1 ou N × 10 + 2 (o achado `knowledge/formatos/2026-11-22-arquivo-encterrain-att.md`, "Quais arquivos o cliente abre").
-  - **Na pasta do dono:** seis arquivos têm outro M, o `EncTerrain7` da pasta 1 e cinco das pastas 31, 32 e 47. São os únicos com esses avisos, sete ao todo, e em todos a frase está errada: o jogo não fecha neles, porque nunca os abre.
-  - **As variantes de estado:** pela central, o jogo só compara o número do cabeçalho ao carregar o mapa, e não quando um evento troca a grade. A frase também precisaria dizer isso, se um dia uma variante tiver outro número.
-  - **A proposta:** num arquivo com outro M, o aviso diz que o jogo não o abre, e não que ele fecha. A leitura recebe hoje só o N da pasta, então ou ela passa a receber o M, ou o comando escreve o fim da frase. Mudam só os textos fixados nos testes, também os do teste dos arquivos reais: nenhuma grade nem contagem muda.
-  - **O que não é a proposta:** abrir só os três tipos de M, como a central sugere. O dono escolheu, na T25, continuar convertendo todos ([decisões da fatia 8](../specs/0008-mapa-em-2d/tasks.md#decisões-do-dono)).
-- Prioridade sugerida: baixa (a grade está certa e o aviso aparece; só a explicação engana). Se mudar a leitura, o alvo `muimport_att` precisa de outra hora de fuzzing
+### P-0086: um teste de vídeo que às vezes não acha a tela no Linux da CI
+- Origem: checagem (a CI da T01 da fatia 10, commit `0a37122`), vista pela sessão que coordena e pela da T02, em 2026-12-27
+- Tipo: bug
+- Evidência: no job [build-test (linux-clang)](https://github.com/ecologycrw/nexum/actions/runs/52196796906/job/161409044006), um caso do `nexum_render_tests` parou no `GpuFixture.hpp:27`: "could not start the video system: No available video device". Era o `an offscreen target refuses an empty or oversized size`. Os casos logo antes e logo depois dele, no mesmo programa, abriram o vídeo, e o programa passou inteiro no job do GCC da mesma rodada. A T01 não mudou nenhum código C++, e a rodada anterior passou.
+  - **A segunda vez, na CI da T13 (`0bbb67a`), em 2026-12-30:** no job [build-test (linux-clang)](https://github.com/ecologycrw/nexum/actions/runs/52794513534/job/163416215462), um caso só do `nexum_render_tests`, o `[0004-CA-12] the camera of the scene places the meshes on the target`, parou no mesmo lugar, com a mesma mensagem, na rodada com os sanitizers. Os outros 95 passaram, o programa tinha passado inteiro na rodada sem eles do mesmo job e no job do GCC, e a T13 não mudou nada do desenho. O job parou ali, então o fuzzing de 60 segundos do Linux não rodou nesse commit.
+  - **A suspeita, não provada:** a CI do Linux desenha numa tela de mentira, o Xvfb. Sem a opção `-noreset`, ele recomeça quando o último programa ligado a ele sai. Cada caso abre e fecha o vídeo, e este pode ter tentado se ligar bem nesse momento.
+  - **A proposta:** se voltar, ou na próxima mudança da CI, acrescentar o `-noreset` às opções do Xvfb no `.github/workflows/ci.yml`, que é uma trava, e contar as rodadas seguintes.
+- Prioridade sugerida: média (deixa a CI vermelha sem motivo, e um job que para aí não roda as checagens que vêm depois)
 - Status: aberta
-- Na revisão da fatia 8 (2026-12-24, achado M-4), o revisor achou mais dois lugares com a mesma frase, que mudam junto: o comentário do `ReadAttributeFile`, em `Games/MuOnline/Tools/MuImport/Public/MuImport/Formats/Attributes/AttributeFile.hpp`, e "Nos dois últimos, o original fecha o jogo", na página [MuImport](modules/muimport.md).
-- Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta para o `/planejar` da fatia 10, junto com a P-0066: as duas podem mudar as mesmas leituras do `muimport`, e um pedido só da hora de fuzzing serve às duas.
+- **Feita entre a T15 e a T16 da fatia 10** (2026-12-30), com o dono escolhendo "Os dois ajustes": o `-noreset` está nos dois jobs da CI que usam o Xvfb e no comando do [guia do dev](setup/DEV.md). A causa continua uma suspeita, por isso a proposta fica aberta até as rodadas seguintes responderem:
+  - **se a mensagem "No available video device" voltar** num job do Linux, a suspeita estava errada, e a causa é outra;
+  - **se ela não voltar,** a conta é esta: até a T15, ela apareceu em 2 das 13 rodadas da fatia em que o `build-test (linux-clang)` chegou ao fim. Se a chance fosse sempre essa, 18 rodadas seguidas sem ela teriam menos de 5% de chance de ser sorte. A partir daí, a proposta pode ser fechada.
+  - **a contagem:** 15 de 18. Na [primeira rodada](https://github.com/ecologycrw/nexum/actions/runs/52840851690) com a opção (`33cc0e5`, 2026-12-30), na [segunda](https://github.com/ecologycrw/nexum/actions/runs/52850155216) (`cc4e893`, a T16), na [terceira](https://github.com/ecologycrw/nexum/actions/runs/52860081444) (`de9d068`, a T17), as três no mesmo dia, e na [quarta](https://github.com/ecologycrw/nexum/actions/runs/52990314094) (`1c3b31c`, a T18), na [quinta](https://github.com/ecologycrw/nexum/actions/runs/53002005960) (`f009045`, a T19), na [sexta](https://github.com/ecologycrw/nexum/actions/runs/53036739226) (`0eec579`, a T21), na [sétima](https://github.com/ecologycrw/nexum/actions/runs/53050063228) (`4390694`, a T22) e na [oitava](https://github.com/ecologycrw/nexum/actions/runs/53076070052) (`d0cfc55`, a T24), as cinco em 2026-12-31, e na [nona](https://github.com/ecologycrw/nexum/actions/runs/53091738377) (`d847356`, a T25), na [décima](https://github.com/ecologycrw/nexum/actions/runs/53100308328) (`05d059b`, a T26), na [décima primeira](https://github.com/ecologycrw/nexum/actions/runs/53108741521) (`e794247`) e na [décima segunda](https://github.com/ecologycrw/nexum/actions/runs/53116179765) (`e8a4b45`), as duas também da T26, na [décima terceira](https://github.com/ecologycrw/nexum/actions/runs/53131625542) (`4bc9415`, a T27), na [décima quarta](https://github.com/ecologycrw/nexum/actions/runs/53138035169) (`71fef1e`) e na [décima quinta](https://github.com/ecologycrw/nexum/actions/runs/53145750994) (`c925efe`), as duas da T28, as sete em 2027-01-01, o `build-test (linux-clang)` chegou ao fim, e a mensagem não apareceu nem nele nem nos outros dois jobs do Linux.
+
+### P-0087: o antivírus do Windows apaga programas de teste recém-compilados
+- Origem: fatia 10, T08, em 2026-12-28, num `verify` que falhou sem erro no código
+- Tipo: decisão (a proteção do computador é do dono; a IA não a muda)
+- Evidência: os 84 testes que abrem o `MuClient` com os sanitizers, ou que dependem de um deles, falharam, quase todos com "unknown error". O histórico do Defender, só lido, diz o motivo: às 10:22, no meio do `verify`, ele pôs o `MuClient.exe` do `build/windows-asan` em quarentena, com o nome `Program:Win32/Wacapew.A!ml`. O final `!ml` é o de um palpite automático, comum num programa novo e sem assinatura, e não o de um vírus conhecido. O programa tinha sido compilado minutos antes, só com o código do repositório.
+  - **Não é a primeira vez.** O mesmo histórico tem 3 programas da mesma pasta, em 2026-12-20: o `muonline_packet_tests.exe`, às 19:38, e o `muonline_recording_seeds.exe` e o `MuClient.exe`, às 22:38. São os que "sumiram" ou "não abriram" na T09 e na T11 da [fatia 7](../specs/0007-fim-do-m1/tasks.md#notas-para-a-próxima-sessão), sem a causa achada na época.
+  - **O custo:** cada vez, um `verify` inteiro. O caminho do guia, compilar só o programa e rodar de novo, resolveu nas outras vezes.
+  - **As saídas:**
+    1. deixar como está, com o guia dizendo como reconhecer o caso, o que esta tarefa já fez;
+    2. o dono abrir uma exceção no Windows só para a pasta `build` do projeto. O que ela deixa exposto: nada do que for gravado ali seria verificado, nem um programa ruim que chegasse por uma biblioteca de fora ou por outro caminho;
+    3. o dono avisar a Microsoft do engano, no site dela. Isso manda o programa para fora, e o aviso pode ter de ser repetido, porque cada compilação gera um programa novo.
+  - **A recomendação:** a saída 1, porque foram 2 dias com quarentena em toda a vida do projeto, e a exceção custa uma proteção de verdade. Rever se ele passar a cair toda semana.
+- Prioridade sugerida: baixa
+- Status: aberta
+
+### P-0088: o fuzzing dos arquivos grandes do `muimport` testa pouco, porque é compilado sem otimização
+- Origem: fatia 10, T14, em 2026-12-30, ao medir o ritmo do alvo novo do chão
+- Tipo: trava (`CMakePresets.json` ou `cmake/`)
+- Evidência: no job [build-test (linux-clang)](https://github.com/ecologycrw/nexum/actions/runs/52340752763) da T11 (`29adc56`), nos 60 segundos de cada alvo, o `muimport_ozb` fez 148 rodadas e o `muimport_att`, 692. O terceiro mais lento, o do layout das ferramentas, fez 14.027, e a maioria passa de 200 mil. Nesse ritmo, a hora de fuzzing do `muimport_ozb` são cerca de 9 mil rodadas.
+  - **As duas causas:** esses leitores só aceitam arquivos inteiros, de 65 mil a 197 mil bytes, e cada rodada os lê várias vezes. E o preset `linux-fuzz` herda o tipo Debug, sem nenhuma otimização.
+  - **O que a T14 já fez, só no alvo novo:** o `muimport_map` lê cada entrada menos vezes, e uma semente de poucos bytes é espalhada por um arquivo inteiro.
+  - **A proposta:** compilar o `linux-fuzz` com otimização, mantendo os asserts e os sanitizers, e medir o antes e o depois na CI. Depois, se ainda faltar, dar ao `muimport_ozb` e ao `muimport_att` as sementes pequenas do `muimport_map`.
+  - **Quando:** antes da T28, a hora de fuzzing desta fatia vale mais; depois dela, serve à próxima. A decisão 12 da fatia não cita esses arquivos, então mudá-los pede o "sim" do dono.
+- Prioridade sugerida: média (os alvos rodam e nada falhou; eles só procuram pouco)
+- Status: aberta
+- **A primeira parte foi feita entre a T15 e a T16 da fatia 10** (2026-12-30), com o dono escolhendo "Os dois ajustes": o `cmake/NexumFuzzing.cmake` compila o fuzzing com `-O1 -fno-optimize-sibling-calls`, as opções que o guia do AddressSanitizer dá para ter velocidade com um rastro de erro ainda legível. O tipo continua Debug. Um `RelWithDebInfo` definiria o `NDEBUG`, que desliga os asserts das bibliotecas, e ligaria as versões finais delas; o `NEXUM_ASSERT` não depende disso.
+  - **O limite:** com otimização, o compilador pode tirar uma leitura errada cujo valor ninguém usa, e o detector de memória não a vê mais. As sementes e os testes com os sanitizers continuam sem otimização.
+  - **A medição, na [primeira rodada](https://github.com/ecologycrw/nexum/actions/runs/52840851690) com a otimização** (`33cc0e5`, 2026-12-30): os 25 alvos passaram, e todos fizeram mais rodadas em 60 segundos do que na melhor das duas CIs de antes, de 1,7 a 18 vezes mais. A etapa inteira levou 27 minutos, como antes. Os mais lentos:
+
+    | Alvo | CI da T14 (`a0d3250`) | CI da T15 (`4b88e58`) | Com a otimização (`33cc0e5`) | Ganho sobre a melhor |
+    |---|---|---|---|---|
+    | `muimport_ozb` | 161 | 163 | 2.991 | 18 vezes |
+    | `muimport_att` | 526 | 303 | 4.445 | 8,5 vezes |
+    | `muimport_map` | 819 | 304 | 3.555 | 4,3 vezes |
+    | `nexum_authoring_layout` | 14.409 | 10.335 | 23.935 | 1,7 vez |
+    | `nexum_core_json` | 50.729 | 19.865 | 385.309 | 7,6 vezes |
+    | `muimport_model` | 109.910 | 68.199 | 707.110 | 6,4 vezes |
+
+  - **As sementes pequenas não parecem mais precisas:** o combinado era fazê-las se o `muimport_ozb` e o `muimport_att` continuassem em poucas centenas, e eles estão em milhares. Nesse ritmo, a hora de fuzzing do `muimport_ozb` são cerca de 179 mil rodadas, e não 9 mil. A recomendação é fechar a proposta na `/retrospectiva`, sem a segunda parte.
+  - **A hora de verdade, na T28** ([rodada 53138029944](https://github.com/ecologycrw/nexum/actions/runs/53138029944), 2027-01-01): o `muimport_ozb` fez 152.632 rodadas, contra 11.837 na hora dele da fatia 8; o `muimport_att`, 130.504, contra 21.637; e o `muimport_map`, 104.088. A recomendação continua a mesma.
+
+### P-0089: o `verify` do Windows ver a soma que só o GCC recusa
+- Origem: checagem (a CI da T15 da fatia 10, commit `4b88e58`), registrada a pedido da sessão que coordena, em 2026-12-30
+- Tipo: trava (`scripts/dev.py` ou `scripts/checks/`)
+- Evidência: o `build-test (linux-gcc)` da [rodada da T15](https://github.com/ecologycrw/nexum/actions/runs/52815823406) falhou numa linha que soma `? 1 : 0` a um contador sem sinal. É a terceira fatia com o mesmo aviso, o `-Wsign-conversion`: antes, a T18 da fatia 3 (`9a01628`) e a T19 da fatia 9 (`ef188df`). O `verify` daqui passou nas três vezes, porque o MSVC e o Clang aceitam a soma, e a análise com os avisos do Linux ([P-0040](#p-0040-o-verify-no-windows-confere-também-os-avisos-do-linux)) usa o Clang.
+  - **Quando o GCC recusa,** medido com o GCC 13.2 num arquivo de exemplo: o contador não tem sinal, os dois valores são inteiros comuns, e a condição chama uma função, também a comparação de duas classes. Com uma variável ou uma comparação de números, ele aceita. Com `1U : 0U` ou com um `if`, também.
+  - **O erro esconde outros:** o build para no primeiro. Na T15 havia um segundo, num teste, que só apareceria na rodada seguinte.
+  - **As saídas:**
+    1. o `verify` compilar com um GCC os arquivos em C++ que a branch mudou, quando houver um no computador. O dono já tem o 13.2, que veio com o Perl do vcpkg, e a CI usa o 13.3. Nos 22 arquivos da T15, levou 29 segundos. Ele vê também os outros avisos que só o GCC dá, como o da [P-0062](#p-0062-o-verify-avisar-do-parâmetro-com-o-nome-de-um-campo-como-o-gcc-da-ci), mas esse GCC pode sumir numa atualização do vcpkg;
+    2. a `cpp-rules` recusar pelo texto um `+=` com `? 1 : 0`. É rápido, mas o texto não diz o tipo do contador: ela recusaria também as dezenas de somas em contadores com sinal, que estão certas.
+  - **A recomendação:** a saída 1, com o caminho do GCC fora do repositório e um aviso quando ele não existir. O limite dela: o código e as bibliotecas que só existem no Linux continuam só na CI.
+  - **Outro limite dela, que a T20 da fatia 10 mostrou em 2026-12-31:** o GCC deste computador é o do Windows, em que o `unsigned long` tem 32 bits. No Linux ele tem 64, e é o tipo dos números do `std::mt19937`. Um teste da T20 usava um deles numa conta em `double` sem escrever a conversão, e os três jobs do Linux da [rodada dela](https://github.com/ecologycrw/nexum/actions/runs/53022810128) pararam ali, os do Clang e o do GCC. Nem o `verify` nem a saída 1 veem esse tipo de erro: só um Linux de verdade, como o da CI. Para os sorteios há um remendo, medido na T21: compilar com o `std::mt19937_64` no lugar do `std::mt19937`. O GCC daqui então recusa o teste de antes, no mesmo ponto da linha.
+- Prioridade sugerida: média (cada vez custa uma rodada vermelha da CI e um commit de conserto)
+- Status: aberta
+
+### P-0090: o fuzzing da arrumação das janelas com o painel por onde se vê o chão
+- Origem: fatia 10, T28, em 2027-01-01, ao conferir contra o código que alvos pedem a hora de fuzzing
+- Tipo: fatia (uma tarefa pequena, com a hora de fuzzing do alvo no fim)
+- Evidência: o alvo `nexum_authoring_layout` dá textos estragados de arrumação a uma casca com três painéis comuns. Nenhum deles mostra a cena (`showsScene`), e nenhum é pedido na frente (`BringToFront`). A T23 fez as duas coisas para a aba do chão, e o código delas no `ToolPanels.cpp` (`KeepDocked` e `ChooseTab`) usa o encaixe que o arquivo da arrumação diz. Nenhum alvo passa por ele, e os testes só lhe dão arrumações que a própria casca gravou.
+  - **Por que importa:** a hora da fatia 7 achou uma queda desse tipo nesse alvo, um encaixe estragado, e só aos 42 minutos. Desde então, a casca confere o encaixe antes do ImGui, e por isso o risco é menor.
+  - **Uma prova curta, na T28:** um alvo de fora do repositório, em que um dos três painéis mostra a cena e pode ser pedido na frente, rodou 15 minutos no Windows, com as sementes de hoje. Testou 80.465 textos, sem nenhuma falha. Não substitui a hora com os sanitizers do Linux.
+  - **A proposta:** o alvo passa a dar o mesmo texto também a uma casca com o painel da cena e com uma aba pedida na frente, com uma semente gravada por ela, e roda a hora de novo, sozinho.
+- Prioridade sugerida: baixa (o arquivo é do computador de quem desenvolve, e a casca não existe no build de jogador)
+- Status: aberta
+
+## Processadas
 
 ### P-0066: juntar as cópias escritas com outras palavras, que a checagem não vê
 - Origem: a revisão da fatia 8 (achados M-2, M-3, M-9 e M-16), em 2026-12-24
@@ -143,10 +187,54 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
   - **nos painéis do módulo MU,** a linha que mostra um texto sem formato, em cinco lugares (`MapPanel.cpp`, `WrappedLine.hpp`, `AroundPanel.cpp`, `CharactersPanel.cpp` e `ModelsPanel.cpp`).
   - **O custo:** os dois primeiros mudam leitores de dados de fora, e cada alvo tocado roda a hora de fuzzing de novo: os quatro do Assets e cinco do `muimport`. Por isso a revisão não juntou nada, e a sugestão é fazer tudo numa tarefa só, com um pedido de fuzzing só.
 - Prioridade sugerida: média (antes do próximo formato do cache, que seria a quinta cópia do cabeçalho: no `/planejar` da fatia do M3 que o criar)
-- Status: aberta
+- Status: aceita na aprovação da spec da fatia 10 (2026-12-27), com o dono respondendo "Aprovo a spec" às 13 decisões recomendadas, entre elas a decisão 9.
+- Destino: duas tarefas da fatia 10 ([spec](../specs/0010-chao-em-3d/spec.md), decisão 9, CA-06), antes do formato novo do cache: os leitores, junto com a P-0064, e o resto, com as cópias e a mensagem do replay da [P-0080](#p-0080-os-achados-menores-da-revisão-da-fatia-9). Um pedido só da hora de fuzzing serve às duas.
 - Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta para o `/planejar` da fatia 10, que cria o próximo formato do cache, o do chão, antes de ele copiar o cabeçalho mais uma vez. As duas cópias que a revisão da fatia 9 achou (o texto "(x, y)" de uma célula e a conta do passo entre duas células) vão junto ([P-0080](#p-0080-os-achados-menores-da-revisão-da-fatia-9)).
+- **A parte dos leitores foi feita na T10 da fatia 10** (2026-12-28), sem mudar nenhum byte nem nenhum motivo dos quatro formatos: o teste novo passa também com o código de antes. O começo do cabeçalho fica no `Engine/Assets/Private/HeaderStart.hpp`; o número de um caminho, no `TakePathNumber`; e o inteiro numa posição, no `IntegerAt` do `ByteAt.hpp`. Eram sete lugares, e não cinco: também a célula de 2 bytes dos atributos e os bits por pixel das alturas. Um `World4294967297` fica fechado nas alturas, nos atributos e nos minimapas.
+- **O resto foi feito na T11 da fatia 10** (2026-12-28), com as duas cópias da P-0080: a espera pelo próximo tick fica no `App/Private/TickWait.hpp` do `MuClient`; o "1 message / 2 messages", no `Mu/CountText.hpp`, com mais duas cópias que a lista não tinha (`OnlineClient.cpp` e `Recorder.cpp`); a linha dos painéis, no `Mu/PlainText.hpp`; o "(x, y)" de uma célula, no `Mu/CellText.hpp`; e a conta do passo, no `GridCell.hpp` do Kit. Nenhum texto do cliente mudou, só a mensagem do replay. Ficam fora, por serem de outras camadas, o "(x, y)" e o "um / vários" das leituras do `muimport` e os da engine. **A proposta está completa.**
 
-## Processadas
+### P-0064: o aviso do `muimport` não dizer que o jogo fecha num arquivo que ele nunca abre
+- Origem: a T25 da fatia 8, em 2026-12-24, ao conferir os `.att` de verdade contra a central
+- Tipo: bug, só no texto (`Games/MuOnline/Tools/MuImport/Private/Formats/Attributes/AttributeFile.cpp`)
+- Evidência: o aviso do número do mapa e o da célula de controle terminam com "the original game closes on this file". A central conferiu que o jogo só abre o `EncTerrain{M}` cujo M é o N da pasta, N × 10 + 1 ou N × 10 + 2 (o achado `knowledge/formatos/2026-11-22-arquivo-encterrain-att.md`, "Quais arquivos o cliente abre").
+  - **Na pasta do dono:** seis arquivos têm outro M, o `EncTerrain7` da pasta 1 e cinco das pastas 31, 32 e 47. São os únicos com esses avisos, sete ao todo, e em todos a frase está errada: o jogo não fecha neles, porque nunca os abre.
+  - **As variantes de estado:** pela central, o jogo só compara o número do cabeçalho ao carregar o mapa, e não quando um evento troca a grade. A frase também precisaria dizer isso, se um dia uma variante tiver outro número.
+  - **A proposta:** num arquivo com outro M, o aviso diz que o jogo não o abre, e não que ele fecha. A leitura recebe hoje só o N da pasta, então ou ela passa a receber o M, ou o comando escreve o fim da frase. Mudam só os textos fixados nos testes, também os do teste dos arquivos reais: nenhuma grade nem contagem muda.
+  - **O que não é a proposta:** abrir só os três tipos de M, como a central sugere. O dono escolheu, na T25, continuar convertendo todos ([decisões da fatia 8](../specs/0008-mapa-em-2d/tasks.md#decisões-do-dono)).
+- Prioridade sugerida: baixa (a grade está certa e o aviso aparece; só a explicação engana). Se mudar a leitura, o alvo `muimport_att` precisa de outra hora de fuzzing
+- Status: aceita na aprovação da spec da fatia 10 (2026-12-27), com o dono respondendo "Aprovo a spec" às 13 decisões recomendadas, entre elas a decisão 9.
+- Destino: uma tarefa da fatia 10 ([spec](../specs/0010-chao-em-3d/spec.md), decisão 9, CA-06), junto com a parte dos leitores da P-0066. A versão da conversão sobe, para o aviso novo valer também nos arquivos que não mudaram.
+- Na revisão da fatia 8 (2026-12-24, achado M-4), o revisor achou mais dois lugares com a mesma frase, que mudam junto: o comentário do `ReadAttributeFile`, em `Games/MuOnline/Tools/MuImport/Public/MuImport/Formats/Attributes/AttributeFile.hpp`, e "Nos dois últimos, o original fecha o jogo", na página [MuImport](modules/muimport.md).
+- Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta para o `/planejar` da fatia 10, junto com a P-0066: as duas podem mudar as mesmas leituras do `muimport`, e um pedido só da hora de fuzzing serve às duas.
+- Feita na T10 da fatia 10 (2026-12-28): o aviso termina com "the original game never opens this file", e a versão da conversão é a 3. A spec da central é mais exata que a evidência acima: além do `EncTerrain{N}`, o jogo só abre o 312, o 351, o 352 e o 401, cada um na pasta do seu mapa. A leitura segue essa lista, então um `World1/EncTerrain11` também recebe o aviso novo. Numa variante, o aviso continua o de antes, porque o jogo compara o número ao carregar o mapa.
+
+### P-0038: a carga de modelos num alvo próprio, para os formatos não dependerem da placa de vídeo
+- Origem: revisão da fatia 4 (achado M-3 do revisor), em 2026-12-11
+- Tipo: decisão
+- Evidência: o `ModelLoader` da T20 fica no `Engine/Assets`, que por isso liga o `Nexum::Jobs` e o `Nexum::Render` (`Engine/Assets/CMakeLists.txt`). Todo programa que só lê um formato do cache, como os alvos de fuzzing `nexum_assets_*`, passa a levar o Render, o SDL e as threads. E o `Engine/Render` nunca vai poder usar o VFS sem criar um ciclo, o que a recompilação dos shaders com o programa aberto ([TD-0047](TECH_DEBT.md), no M3) pode pedir. A sugestão do revisor: separar a carga num alvo próprio (por exemplo, `nexum_asset_loading`), acima do Render, e deixar o `nexum_assets` só com os formatos e o VFS. É uma mudança de arquitetura (um ADR, com a aprovação do dono), e o plano aprovado da fatia 4 põe a carga no `Engine/Assets`.
+- Prioridade sugerida: média (analisar antes do M3, quando a carga ganhar os grupos de vida e os mapas)
+- Status: aceita na aprovação da spec da fatia 10 (2026-12-27), com o dono respondendo "Aprovo a spec" às 13 decisões recomendadas, entre elas a decisão 8.
+- Destino: uma tarefa da fatia 10 ([spec](../specs/0010-chao-em-3d/spec.md), decisão 8, CA-09), antes da carga do mapa, com o ADR 0059: a carga vai para um módulo próprio, e o `nexum_assets` fica só com os formatos e o VFS.
+- Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta para o `/planejar` da fatia 10, a primeira do M3, porque a carga do mapa começa nela.
+- Feita na T12 da fatia 10 (2026-12-30), com o [ADR 0059](adr/0059-carga-num-modulo-proprio.md) e o módulo [AssetLoading](modules/asset-loading.md), sem mudar o que a carga faz. Junto com a carga foi a fonte de uma pasta (`FolderSource`), que o texto acima deixava com o VFS: ela lê pelo Platform, que leva o SDL. O `nexum_assets` liga agora só o Core, e um teste vigia isso.
+
+### P-0008: a prova visual do M3 com as placas de vídeo por software da CI
+- Origem: feedback do dono, depois da revisão da fatia 0 (a pergunta sobre placa de vídeo nas máquinas do GitHub)
+- Tipo: decisão
+- Evidência: o dono perguntou "o Github tem GPU para o meu plano free ? Tanto windows quanto linux ? E o que essa resposta impacta em nosso projeto ?" e, depois da resposta, pediu "Sim, registrar". As máquinas gratuitas do GitHub não têm placa de vídeo: a CI desenha com placas feitas por software, o lavapipe no Linux, o WARP no Windows e a placa virtual do macOS ([TD-0018](TECH_DEBT.md)). Na fatia 0, a imagem aprovada foi tirada no computador do dono (NVIDIA, Vulkan), e a captura da CI bateu com ela, com no máximo 1 nível de diferença, porque o cartão de teste só copia pixels. A partir do M3, com luz, névoa, texturas suavizadas e shaders, uma placa por software e uma placa de verdade podem desenhar pixels um pouco diferentes, e a mesma imagem aprovada pode não servir para as duas. Nem o [VISUAL](VISUAL.md) nem o TD-0016 (a comparação perceptual, M3) dizem onde a imagem aprovada é gerada, nem qual tolerância vale entre uma placa de verdade e uma por software. A decisão cabe no que o M3 manda investigar antes. Opções a comparar:
+  - a imagem aprovada gerada na CI e conferida pelo dono;
+  - uma imagem aprovada por tipo de placa;
+  - a comparação perceptual com uma tolerância por cena, medida nas duas placas.
+
+  As opções de ter uma placa de verdade na CI estão na P-0009.
+- Prioridade sugerida: média (decidir antes do M3)
+- Status: aceita na aprovação da spec da fatia 10 (2026-12-27), com o dono respondendo "Aprovo a spec" às 13 decisões recomendadas, entre elas a decisão 10.
+- Destino: a fatia 10 ([spec](../specs/0010-chao-em-3d/spec.md), decisão 10), na tarefa das cenas de prova, que muda o [guia visual](VISUAL.md). São dois tipos de cena: a de conteúdo próprio tem a imagem aprovada feita no computador do dono e comparada na CI, com a folga medida lá e aprovada junto com a imagem; e a comparada com o original roda só no computador do dono, com a comparação perceptual ([TD-0016](TECH_DEBT.md)), no fim do M3.
+- Na T28 da fatia 4 (2026-12-11), a primeira cena com texturas em 3D, o boneco do visualizador, bateu pixel a pixel no Vulkan e no Direct3D 12 da placa do dono e na placa virtual do macOS, mas o llvmpipe do Linux desenhou 5 dos 307.200 pixels com outro texel, onde dois texels se encontram. O dono escolheu aceitar até 30 pixels acima da tolerância só nessa cena ([TD-0056](TECH_DEBT.md)); a decisão de fundo continua aberta até o planejamento do M3.
+- Na T24 da fatia 5 (2026-12-15), a cena da casca das ferramentas, o mesmo boneco com os painéis por cima, também bateu pixel a pixel no Windows e no macOS, e o llvmpipe desenhou 1 pixel com outra cor na borda do brilho da mão. O dono escolheu até 5 pixels nas duas cenas do boneco, com a volta das duas para 30 se uma delas falhar de novo por esse motivo.
+- Nas fatias 6, 8 e 9, as cenas novas passaram nos 3 sistemas da CI, sem falha nova da placa por software: as do boneco, com a tolerância de até 5 pixels, e a da ferramenta do mapa, sem 3D, sem nenhum pixel de folga.
+- Última revisão: retrospectiva da fatia 9 (2026-12-27), com o dono aceitando a recomendação ("Aceito (Recomendado)"): continua aberta para o `/planejar` da fatia 10, a primeira do M3, porque a cena de prova dela já terá luz e texturas em 3D.
+- Feita na T26 da fatia 10 (2027-01-01), com as regras no [guia visual](VISUAL.md#prova-visual). Nas duas cenas do chão, cheias de bordas de textura, os pontos que passam de 1 nível foram 5 e 8 no Windows, 6 e 3 no macOS e 28 e 14 no Linux, de 983.040. O dono escolheu a folga de 40 e 20. A cena comparada com o original continua para o fim do M3 (TD-0016).
 
 ### P-0085: a checagem `docs` recusar um "Agora" grande demais e um item provisório que não existe mais
 - Origem: a consolidação de 2026-12-27 (achados I-4 e M-6 do `auditor`), pela escada de erros
@@ -159,6 +247,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (junto com a P-0082 e a P-0083, que mudam a mesma checagem)
 - Status: aceita na consolidação de 2026-12-27, com o dono escolhendo "Aceito (Recomendado)", para a fatia 10.
 - Destino: uma tarefa da fatia 10, junto com a P-0082 e a P-0083, depois da tarefa que corrige os três comentários do código (a [P-0080](#p-0080-os-achados-menores-da-revisão-da-fatia-9)). A trava volta ao dono na spec.
+- Feita na T06 da fatia 10 (2026-12-28). O "Agora" tem no máximo 3.000 caracteres: o de hoje tem 2.133, e o da fatia 5, quando ele já crescia, tinha 5.481. Uma citação de um item que saiu da tabela é recusada em todo arquivo do repositório, fora os que contam o que já foi; o índice dos ADRs e o das cópias da central também são conferidos. As exceções são três, com o motivo de cada uma na própria checagem: o TD-0006, no TECH_DEBT, e o TD-0001 e o TD-0002, nos exemplos dos testes dela. Um teste recusa uma exceção que não serve mais. O limite: só o "Agora" é medido, e o aviso do início da sessão mostra também a "Próxima ação".
 
 ### P-0084: cada área do Kit usada também pelo "outro jogo" dos testes
 - Origem: escada de erros, na retrospectiva da fatia 9 (o erro voltou com as regras valendo)
@@ -170,6 +259,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (antes da primeira área nova do Kit)
 - Status: aceita na retrospectiva da fatia 9 (2026-12-27), com o dono escolhendo "Aceitar as quatro (Recomendado)", para a fatia 10.
 - Destino: uma tarefa da fatia 10, antes da primeira área nova do Kit. As duas travas voltam ao dono na spec.
+- Feita na T09 da fatia 10 (2026-12-28). O "outro jogo" usa uma área quando um arquivo dele inclui um cabeçalho público dela. As áreas saem das pastas, que a checagem já compara com o `areas.txt`: assim, uma área sem linha na lista também é vista. O "outro jogo" não precisou mudar: na `Grid` e na `Movement`, os números do MU já dão outro resultado nos testes dele. A parte que a máquina não vê está em ["Padrões da casa"](CONVENTIONS.md#padrões-da-casa), que o revisor lê, e no começo do `Kit/GridRpg/areas.txt`, em que mexe quem cria uma área. O limite: ela não vê uma peça nova numa área já usada, nem a Engine.
 
 ### P-0083: o passo a passo do dono com uma tabela do que foi rodado antes
 - Origem: escada de erros, na retrospectiva da fatia 9 (o erro voltou com a regra valendo)
@@ -180,6 +270,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média
 - Status: aceita na retrospectiva da fatia 9 (2026-12-27), com o dono escolhendo "Aceitar as quatro (Recomendado)". A tabela está no modelo do report desde ela; a checagem e a frase do `/fechar` são da fatia 10.
 - Destino: a seção "O que você deve testar" do modelo do report (`templates/report.md`), aplicada; e uma tarefa da fatia 10, junto com a P-0082, que muda a mesma checagem. As duas travas voltam ao dono na spec.
+- Feita na T06 da fatia 10 (2026-12-28). A linha de um passo tem só o número dele na coluna "Passo" e algo escrito em cada coluna: "3, o caso opcional" e "1 a 4" não valem pela linha de um passo, e dois passos com o mesmo número pedem duas linhas. O limite: um passo sem número não é visto, e por isso o modelo e o `/fechar` pedem o passo a passo numerado.
 
 ### P-0082: a checagem `docs` conferir as etiquetas durante a fatia, e não só no fim
 - Origem: escada de erros, na retrospectiva da fatia 9 (segunda ocorrência)
@@ -194,6 +285,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média
 - Status: aceita na retrospectiva da fatia 9 (2026-12-27), com o dono escolhendo "Aceitar as quatro (Recomendado)", para a fatia 10.
 - Destino: uma das primeiras tarefas da fatia 10, para valer já nos critérios dela. A trava volta ao dono na spec.
+- Feita na T04 da fatia 10 (2026-12-28). A leitura dos `CMakeLists.txt` achou 10 etiquetas das fatias 4 a 9 no meio do texto de um comentário, onde não contavam para teste nenhum, e uma da fatia 8 na cena de prova que hoje é da fatia 9. As 10 foram para antes do teste delas, a última saiu, e a checagem passou a recusar os dois casos. Um critério é provado à mão quando a coluna "Como é provado" começa com "verificação manual". O limite: ela confere que há pelo menos um teste com a etiqueta e que cada etiqueta está num programa citado, e não que cada programa citado tem a sua.
 
 ### P-0081: o servidor de verdade testado cedo, na tarefa que envia algo novo
 - Origem: escada de erros, na retrospectiva da fatia 9 (três ocorrências na mesma fatia)
@@ -227,8 +319,8 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Status: aceita na retrospectiva da fatia 9 (2026-12-27), com o dono escolhendo "Aceito (Recomendado)", dividida.
 - Destino: quatro lugares:
   - **o `/consolidar` depois da fatia 9:** os textos da documentação (a ARCHITECTURE, o STATUS, a página [Kit: Movement](modules/kit-movement.md), o TD-0027, o TD-0039, o README da gravação de referência e o aviso do guia do dev) e a correção sem deslizar no TD-0083, e não no ADR 0056, porque um ADR não é editado. **Feito na consolidação de 2026-12-27;**
-  - **a fatia 10:** o aviso errado do painel Mapa, os comentários no código e nos `CMakeLists.txt` (também os três que citam o TD-0043, que saiu na fatia 4: o `CMakeLists.txt` do `Engine/Animation`, o `KeyPoseTest.cpp` e o `ApproximateNormalsTest.cpp`), a fonte da coluna 169 e os testes, numa tarefa só; as cópias, com a P-0066; e as travas, cada uma com a tarefa da mesma trava (a etiqueta nos `CMakeLists.txt`, com a P-0082; a guarda do terminal, com a P-0074; e os testes e a função longa do `dev.py`, com a P-0076);
-  - **a próxima mudança do replay:** a mensagem do `ReplayServer.cpp`, que pede a hora de fuzzing do `muonline_recording`;
+  - **a fatia 10:** o aviso errado do painel Mapa, os comentários no código e nos `CMakeLists.txt` (também os três que citam o TD-0043, que saiu na fatia 4: o `CMakeLists.txt` do `Engine/Animation`, o `KeyPoseTest.cpp` e o `ApproximateNormalsTest.cpp`), a fonte da coluna 169 e os testes, numa tarefa só; as cópias, com a P-0066; e as travas, cada uma com a tarefa da mesma trava (a etiqueta nos `CMakeLists.txt`, com a P-0082; a guarda do terminal, com a P-0074; e os testes e a função longa do `dev.py`, com a P-0076). **A parte do `dev.py` foi feita na T01 (2026-12-27), a da guarda do terminal, na T03, a etiqueta nos `CMakeLists.txt`, na T04, e o aviso, os comentários, a coluna e os testes, na T05 (2026-12-28). A coluna estava errada: a zona segura vai até a 172, no servidor e no cliente. As cópias foram juntadas na T11 (2026-12-28), com o resto da P-0066. O "(x, y)" estava em sete arquivos do módulo MU, e não em cinco, e também dentro das frases de três painéis. Nada mais falta da parte da fatia 10;**
+  - **a próxima mudança do replay:** a mensagem do `ReplayServer.cpp`, que pede a hora de fuzzing do `muonline_recording`. **Feita na T11 da fatia 10** (2026-12-28), e a hora passou na T28;
   - **antes do ataque, no M5:** a divisão do `OnlineClient`.
 
 ### P-0078: tirar da ferramenta do mapa o desenho de quem anda sem um cliente online
@@ -240,6 +332,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: baixa (nada aparece errado; é código a menos para manter)
 - Status: aceita na retrospectiva da fatia 9 (2026-12-27), com o dono escolhendo "Aceito (Recomendado)", para a fatia 10.
 - Destino: uma tarefa pequena da fatia 10, antes de a ferramenta do mapa ganhar o 3D.
+- Feita na T07 da fatia 10 (2026-12-28), sem mudar a imagem aprovada. Saíram os quatro. Conferido no código antes: com um cliente online, todo objeto na visão tem a caminhada dele, e a sessão e a gravação só entram no mundo uma vez; sem um cliente, o programa mostra um mundo vazio. Saiu também a regra que escondia a direção de quem andava sem um cliente, que valia até a fatia 9: agora é a mesma de uma sessão sem a grade do mapa, a direção que o servidor disse.
 
 ### P-0077: o `muonline_tests` com os sanitizers perto do limite de tempo no computador do dono
 - Origem: fatia 9, T16, em 2026-12-26, em quatro `verify` seguidos que falharam por tempo
@@ -256,6 +349,12 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (o programa usa pouco mais da metade dos 600 s; a causa, e o tempo que ela custa a cada `verify`, continuam)
 - Status: aceita na retrospectiva da fatia 9 (2026-12-27), com o dono escolhendo "Aceito (Recomendado)", para a fatia 10: a saída 1, medir a causa.
 - Destino: uma tarefa da fatia 10, antes dos testes novos do desenho em 3D: medir por que o programa é quase quatro vezes mais lento no computador do dono e corrigir a causa. Se não houver o que corrigir, a escolha entre a saída 2 (dividir o programa) e deixar como está volta ao dono, com os números. No último `verify` da fatia 9 com o tempo anotado, ele levou 414 s dos 600 s.
+- Feita na T08 da fatia 10 (2026-12-28). **A causa:** o programa abria 285 dispositivos de vídeo, um ou mais por caso que desenha. Aqui, quem abre é o driver da placa de verdade, e os detectores de memória anotam cada pedaço de memória que ele pede e devolve, com a lista de quem chamou: isso é três quartos do tempo da abertura, que leva cerca de 103 ms sem eles e 490 ms com eles. A CI do Windows não tem placa, e a dela é imitada por software.
+  - **O que mudou:** os casos do mapa e do visualizador que desenham sem janela dividem um dispositivo por arquivo de teste, o que tira 165 aberturas; e a imagem lida da placa é copiada de uma vez, e não ponto por ponto. Nos mesmos 36 casos, com os sanitizers: 49,0 s antes, 39,5 s só com a cópia e 14,8 s com as duas.
+  - **O programa inteiro, sozinho neste computador:** com os sanitizers, 373,8 s antes e 240,2 s depois; sem eles, 129,8 e 87,4 s. Os dois rodaram um atrás do outro. Um par anterior deu 350,7 e 226,8 s.
+  - **A independência dos casos:** com 10 erros postos de propósito no desenho, as listas dos casos que falham são iguais com um dispositivo por caso e com um por arquivo. Os 168 casos passaram também em 4 ordens sorteadas com um dispositivo só para todos.
+  - **O que não era:** o antivírus (as chamadas de arquivo, onde ele seguraria o programa, somam no máximo 3,4% do tempo), os núcleos (14,1 s com 12, 14,3 com 4 e 15,2 com 2, porque o programa usa quase sempre um só), as bibliotecas do driver lidas de novo (467 contra 491 ms por abertura) e a camada de outro programa que o Vulkan carrega sozinho (487 e 504 ms com ela, 448 e 544 ms sem ela).
+  - **O que sobra:** cerca de metade do tempo é dos 4 arquivos que abrem a janela de verdade do `MuClient`, com 72 aberturas. Elas ficam, porque são o que esses testes provam. Se um dia faltar tempo, encurtar a lista de quem chamou de 30 para 10 níveis leva os casos de janela de 30,2 para 21,3 s, mas o aviso de um erro de memória diria menos sobre a origem dele. Por isso não foi feito. O limite de 600 s continua.
 
 ### P-0076: um build num console em UTF-8 deixa objetos que nunca mais são refeitos
 - Origem: fatia 9, T13, em 2026-12-25, ao procurar por que um teste que ninguém mexeu caiu
@@ -269,6 +368,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: alta (o `verify` pode dar um resultado que não é o do código de agora)
 - Status: aceita na retrospectiva da fatia 9 (2026-12-27), com o dono escolhendo "Aceito (Recomendado)", para a fatia 10.
 - Destino: a primeira tarefa da fatia 10, porque todo resultado do `verify` depende dela. A trava volta ao dono na spec dela. Até lá, o `dev.py` roda pelo Bash.
+- Feita na T01 da fatia 10 (2026-12-27), com a primeira saída, o inglês (`VSLANG=1033`), e a pergunta ao ninja ([guia do dev](setup/DEV.md#quando-o-verify-cai-sem-erro-no-código)). A página fixa não bastava: numa pasta configurada num console em UTF-8, o próprio CMake grava a linha com os bytes trocados. Uma correção da evidência: o `FailingSeedTarget.cpp` inclui, sim, cabeçalhos, mas só os do compilador, que o ninja deixa de fora.
 
 ### P-0075: o build do fim do turno só quando a própria sessão mudou o código
 - Origem: a sessão que coordena a fatia 9, em 2026-12-25, durante a T12; o segundo efeito foi achado na T13
@@ -285,6 +385,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (acontece em toda fatia com o `/orquestrar`; até lá, a coordenadora não grava arquivos nem roda o build enquanto uma tarefa corre, mas o hook dela roda sozinho)
 - Status: aceita na retrospectiva da fatia 9 (2026-12-27), com o dono escolhendo "Aceito (Recomendado)", para a fatia 10.
 - Destino: uma das primeiras tarefas da fatia 10, logo depois da P-0076, que acaba com o segundo efeito. As duas travas voltam ao dono na spec dela. Até lá, a sessão que coordena continua sem gravar arquivos enquanto uma tarefa corre.
+- Feita na T02 da fatia 10 (2026-12-27). Um arquivo é da sessão se ela o editou, ou se ele mudou pela última vez enquanto um comando dela rodava. Nos 42 turnos reais em que uma sessão que coordena terminou com mudanças de outra na pasta, o build cairia de 34 para 12. Os 12 que sobram são dúvidas: um roteiro em segundo plano ou uma cópia de arquivos. A marca é do sistema, que a tira quando o processo termina, e o segundo comando para, em vez de esperar. O limite: um roteiro que copia, por cima de um arquivo, outro mais antigo que a sessão não escreveu, sem uma palavra de cópia no comando, não deixa rastro.
 
 ### P-0074: a guarda da central ver também o acesso pelo terminal com o caminho numa variável
 - Origem: a sessão que coordena a fatia 9, em 2026-12-25, ao conferir o aviso da P-0073
@@ -298,6 +399,7 @@ Formato de cada entrada (o modelo completo fica em `templates/proposal.md`):
 - Prioridade sugerida: média (a regra já proíbe, e o bloqueio só falha para quem lê o caminho de um arquivo; cabe junto com a próxima mudança em `.claude/hooks/`)
 - Status: aceita na retrospectiva da fatia 9 (2026-12-27), com o dono escolhendo "Aceito (Recomendado)", para a fatia 10.
 - Destino: uma das primeiras tarefas da fatia 10, junto com a parte da guarda do terminal da P-0080. A trava volta ao dono na spec dela.
+- Feita na T03 da fatia 10 (2026-12-28). Nos 18.283 comandos de terminal das sessões passadas, a guarda nova recusa os 42 que liam o arquivo local e deixa passar todos os que só citavam o nome dele. Não era um caso raro: muitas sessões começavam por essa leitura, que agora é da ferramenta Read. O limite: além do roteiro gravado num arquivo, ela não vê uma busca na pasta `.claude/` inteira, que mostra o caminho sem citar o arquivo.
 
 ### P-0073: trocar a cópia da spec de referência pela versão da central de 2026-12-24
 - Origem: o hook do início da sessão, em 2026-12-25, na fatia 9 antes da T01 ("a spec de referencia mudou na central")

@@ -27,8 +27,8 @@
 #include "Mu/Viewer/ModelViewer.hpp"
 #include "Mu/Viewer/ModelsPanel.hpp"
 #include "Nexum/Animation/FrameAdvance.hpp"
+#include "Nexum/AssetLoading/ModelLoader.hpp"
 #include "Nexum/Assets/Model.hpp"
-#include "Nexum/Assets/ModelLoader.hpp"
 #include "Nexum/Assets/Texture.hpp"
 #include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Authoring/GuiTexture.hpp"
@@ -48,6 +48,7 @@
 
 namespace {
 
+namespace asset_loading = nexum::asset_loading;
 namespace assets = nexum::assets;
 namespace authoring = nexum::authoring;
 namespace core = nexum::core;
@@ -191,9 +192,9 @@ struct InspectorsFixture : viewer_shell::ViewerShell {
 
     // The texture of the model shown whose name in the cache is `found`.
     [[nodiscard]] nexum::render::TextureHandle TextureNamed(std::string_view found) const {
-        const assets::LoadedModel* const shown = Viewer().Shown();
+        const asset_loading::LoadedModel* const shown = Viewer().Shown();
         REQUIRE(shown != nullptr);
-        for (const assets::MaterialTexture& material : shown->materials) {
+        for (const asset_loading::MaterialTexture& material : shown->materials) {
             if (material.found == found) {
                 return material.texture;
             }

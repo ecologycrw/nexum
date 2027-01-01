@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "MuImport/Convert/AttributeConversion.hpp"
+#include "MuImport/Convert/GroundConversion.hpp"
 #include "MuImport/Convert/HeightConversion.hpp"
 #include "MuImport/Convert/ModelConversion.hpp"
 #include "MuImport/Convert/ModelCounts.hpp"
@@ -21,6 +22,7 @@
 #include "MuImport/Formats/Attributes/AttributeFile.hpp"
 #include "MuImport/Formats/Audio/AudioFile.hpp"
 #include "MuImport/Formats/Audio/AudioIdentity.hpp"
+#include "MuImport/Formats/Ground/GroundFile.hpp"
 #include "MuImport/Formats/Height/HeightFile.hpp"
 #include "MuImport/Formats/Model/ModelFile.hpp"
 #include "MuImport/Formats/Model/SourceModel.hpp"
@@ -31,6 +33,7 @@
 #include "Nexum/Assets/HeightField.hpp"
 #include "Nexum/Assets/Model.hpp"
 #include "Nexum/Assets/Texture.hpp"
+#include "Nexum/Assets/TileField.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Core/Result.hpp"
 
@@ -266,6 +269,7 @@ std::optional<formats::HeightMode> HeightModeOf(SourceKind kind) noexcept {
     case SourceKind::JpegTexture:
     case SourceKind::TgaTexture:
     case SourceKind::Attributes:
+    case SourceKind::Ground:
     case SourceKind::Table:
     case SourceKind::ScriptWithoutProfile:
     case SourceKind::WavAudio:
@@ -306,7 +310,7 @@ std::optional<AudioKind> AudioKindOfCode(std::uint64_t code) noexcept {
 }
 
 ConvertedFile ConvertFile(SourceKind kind, std::span<const std::byte> file, const Sha256Digest& source) {
-    NEXUM_ASSERT(kind != SourceKind::Table && kind != SourceKind::Attributes);
+    NEXUM_ASSERT(kind != SourceKind::Table && kind != SourceKind::Attributes && kind != SourceKind::Ground);
     if (const std::optional<formats::HeightMode> mode = HeightModeOf(kind)) {
         return ConvertHeightFile(file, *mode, source);
     }
@@ -328,10 +332,10 @@ ConvertedFile ConvertFile(SourceKind kind, std::span<const std::byte> file, cons
     return ConvertTextureFile(formats::OpenTgaTexture(file), source);
 }
 
-ConvertedFile ConvertAttributeFile(std::span<const std::byte> file, std::uint32_t folderNumber,
-                                   const Sha256Digest& source) {
+ConvertedFile ConvertAttributeFile(std::span<const std::byte> file,
+                                   const formats::AttributeFileNumbers& numbers, const Sha256Digest& source) {
     ConvertedFile converted;
-    auto read = formats::ReadAttributeFile(file, folderNumber);
+    auto read = formats::ReadAttributeFile(file, numbers);
     if (!read) {
         return Ended(std::move(converted), CacheOutcome::Failed, std::move(read.error().message));
     }
@@ -342,6 +346,23 @@ ConvertedFile ConvertAttributeFile(std::span<const std::byte> file, std::uint32_
                            nexum::assets::WriteCellField(grid), "cell grid");
     if (converted.outcome == CacheOutcome::Converted) {
         converted.counts = CountAttributes(std::move(grid), bytesPerCell);
+    }
+    return converted;
+}
+
+ConvertedFile ConvertGroundFile(std::span<const std::byte> file, std::uint32_t folderNumber,
+                                const Sha256Digest& source) {
+    ConvertedFile converted;
+    auto read = formats::ReadGroundFile(file, folderNumber);
+    if (!read) {
+        return Ended(std::move(converted), CacheOutcome::Failed, std::move(read.error().message));
+    }
+    converted.messages = std::move(read->warnings);
+    const nexum::assets::TileField grid = ConvertGround(std::move(*read), source);
+    converted = WithResult(std::move(converted), CacheResultKind::TileField,
+                           nexum::assets::WriteTileField(grid), "tile grid");
+    if (converted.outcome == CacheOutcome::Converted) {
+        converted.counts = CountGround(grid);
     }
     return converted;
 }

@@ -10,6 +10,7 @@
 #include <string_view>
 
 #include "Mu/ItemMiddle.hpp"
+#include "Mu/PlainText.hpp"
 #include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Core/Assert.hpp"
 
@@ -102,7 +103,7 @@ void ModelsPanel::DrawLines() {
                 Choose(place);
             }
             ImGui::SameLine(left);
-            ImGui::TextUnformatted(name.data(), name.data() + name.size());
+            DrawPlainText(name);
             ImGui::PopID();
             ++m_linesDrawn;
         }

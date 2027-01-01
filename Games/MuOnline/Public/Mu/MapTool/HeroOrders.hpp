@@ -11,7 +11,6 @@
 #include <span>
 #include <vector>
 
-#include "Mu/MapTool/MapView.hpp"
 #include "Mu/MapTool/SessionMap.hpp"
 #include "Mu/Online/OnlineClient.hpp"
 #include "Nexum/Core/Math.hpp"
@@ -29,10 +28,11 @@ enum class WalkRefusal : std::uint8_t {
     Replay,
     // The map that is open is not the one where it is.
     OtherMap,
-    // The client does not have the grid of its map, without which nobody looks for a way.
+    // The grid of its map is missing: the client never got it, and nobody looks for a way without it, or the
+    // map was read again and refused, as when muimport makes the cache again while the tool is open.
     NoGrid,
     // The map that is open is the one of its folder in another state, with other cells than the ones where it
-    // walks (SessionMap::GridOfHero).
+    // walks (SessionMap::ShowsMapOfHero).
     OtherState,
 };
 
@@ -46,9 +46,9 @@ public:
     // When it cannot walk, nothing changes but the reason that Refusal gives.
     void WalkTo(nexum::gridrpg::GridCell target) noexcept;
 
-    // Takes the way that the character has now, on the map that `view` shows, and forgets a refusal whose
-    // reason is over. The panel of the map calls it at every frame, before it shows them.
-    void Follow(const MapView& view) noexcept;
+    // Takes the way that the character has now, on a map of this size, and forgets a refusal whose reason is
+    // over. A panel that shows them calls it at every frame, before it draws.
+    void Follow(nexum::gridrpg::GridSize map) noexcept;
 
     // Why the last order was refused, until another one is taken or that is no longer the reason.
     [[nodiscard]] std::optional<WalkRefusal> Refusal() const noexcept { return m_refusal; }
@@ -66,7 +66,7 @@ private:
     [[nodiscard]] std::optional<WalkRefusal> WhyNot() const noexcept;
     // Adds the middles of these cells to the way, and says whether the map has all of them.
     [[nodiscard]] bool AddToWay(std::span<const nexum::gridrpg::GridCell> cells,
-                                const MapView& view) noexcept;
+                                nexum::gridrpg::GridSize map) noexcept;
 
     online::OnlineClient* m_client;
     const SessionMap* m_session;

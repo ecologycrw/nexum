@@ -107,10 +107,11 @@ public:
     [[nodiscard]] bool MayAsk() const noexcept { return m_waiting < m_requests.size(); }
 
     // Whether they stand, but the server may still have them on another cell, because its answer to the last
-    // request came late. It tells about a walk when it begins it, so from the answer on it takes at most the
+    // request came late. It tells about a walk when it begins it, so from the answer on it takes about the
     // time of the walk, and it has them on the last cell from the start of the last step on. A request from
     // here, before that, would start far from where the server has them, and it would put them back there.
-    // Never while they walk: a new target in the middle of a path does not wait.
+    // The count is not exact: the server may still take up to one step more, which has to fit in how far it
+    // lets a request start. Never while they walk: a new target in the middle of a path does not wait.
     [[nodiscard]] bool IsServerBehind() const noexcept { return !m_walk.IsWalking() && m_serverWay > 0; }
 
     // Whether they stand, every request ended and the server has them there too. A longer way that goes in

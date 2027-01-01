@@ -8,6 +8,7 @@
 
 #include "AttributesPart.hpp"
 #include "AudioPart.hpp"
+#include "GroundPart.hpp"
 #include "HeightsPart.hpp"
 #include "MuImport/Convert/ModelCounts.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
@@ -38,8 +39,8 @@ using CountSums = std::map<std::string, CountSum, std::less<>>;
     CountSums sums;
     for (const CacheEntry& entry : check.entries) {
         for (const auto& count : entry.counts) {
-            if (IsHeightBits(entry, count) || IsAttributeCount(entry, count) || IsTableCount(entry, count) ||
-                IsAudioCount(entry, count)) {
+            if (IsHeightBits(entry, count) || IsAttributeCount(entry, count) || IsGroundCount(entry, count) ||
+                IsTableCount(entry, count) || IsAudioCount(entry, count)) {
                 continue;
             }
             CountSum& sum = sums[count.name];

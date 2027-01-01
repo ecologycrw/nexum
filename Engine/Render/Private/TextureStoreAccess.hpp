@@ -7,6 +7,7 @@
 #include "GpuResources.hpp"
 #include "Nexum/Core/HandlePool.hpp"
 #include "Nexum/Render/TextureStore.hpp"
+#include "StoreDevice.hpp"
 
 namespace nexum::render {
 
@@ -25,11 +26,7 @@ struct TextureStore::State {
 
 // Gives the other parts of this module the SDL objects behind a store, which the public header hides
 // (INV-10).
-struct TextureStoreAccess {
-    [[nodiscard]] static SDL_GPUDevice* Device(const TextureStore& store) noexcept {
-        return store.m_state->device;
-    }
-
+struct TextureStoreAccess : StoreDevice<TextureStore> {
     [[nodiscard]] static const Texture* Find(const TextureStore& store, TextureHandle texture) noexcept {
         return store.m_state->textures.Find(texture);
     }

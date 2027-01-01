@@ -1,15 +1,17 @@
 #include "Mu/MapTool/AroundPanel.hpp"
 
 #include <algorithm>
-#include <cstdint>
+#include <cstddef>
 #include <cstdlib>
 #include <limits>
 #include <tuple>
 
 #include "MarkDrawing.hpp"
+#include "Mu/CellText.hpp"
 #include "Mu/CountText.hpp"
 #include "Mu/ItemMiddle.hpp"
 #include "Mu/MapTool/ObjectNames.hpp"
+#include "Mu/PlainText.hpp"
 #include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Debug/LogLine.hpp"
 
@@ -27,10 +29,6 @@ constexpr int kColumns = 3;
 // The widest cell that the server may say, which the column of the cells has room for.
 constexpr const char* kWidestCell = "255, 255";
 constexpr const char* kStepsTitle = "Passos";
-
-void DrawText(std::string_view text) {
-    ImGui::TextUnformatted(text.data(), text.data() + text.size());
-}
 
 } // namespace
 
@@ -92,11 +90,12 @@ void AroundPanel::DrawHero(const world::Hero& hero) {
     const world::WorldView& world = m_session->World();
     const std::optional<ObjectPlace> place = m_session->Places().PlaceOf(hero.id);
     // Where it goes is in the title, so no line of the panel moves when it starts or ends a walk.
+    LogLine title;
+    title.Append("Seu personagem");
     if (place && place->goal) {
-        ImGui::Text("Seu personagem, indo à (%d, %d):", place->goal->x, place->goal->y);
-    } else {
-        ImGui::TextUnformatted("Seu personagem:");
+        AppendCell(title.Append(", indo à "), *place->goal);
     }
+    DrawPlainText(title.Append(":").View());
     const WorldObject* const object = world.Find(hero.id);
     LogLine line;
     if (object != nullptr) {
@@ -105,8 +104,7 @@ void AroundPanel::DrawHero(const world::Hero& hero) {
         line.Append("ainda fora da visão");
     }
     if (place) {
-        line.Append(" (").AppendNumber(static_cast<std::uint64_t>(place->cell.x)).Append(", ");
-        line.AppendNumber(static_cast<std::uint64_t>(place->cell.y)).Append(")");
+        AppendCell(line.Append(" "), place->cell);
     }
     m_heroLine = DrawnLine{.id = hero.id, .middle = DrawLine(hero.id, MarkKind::Hero, line.View())};
     bool follows = m_session->FollowsHero();
@@ -193,7 +191,7 @@ Vec2 AroundPanel::DrawLine(world::ObjectId id, MarkKind kind, std::string_view t
     DrawMark(*ImGui::GetWindowDrawList(), Vec2{corner.x + radius, corner.y + radius}, kind, radius);
     ImGui::Dummy(ImVec2{height, height});
     ImGui::SameLine();
-    DrawText(text);
+    DrawPlainText(text);
     ImGui::PopID();
     return middle;
 }

@@ -6,6 +6,7 @@ nexum_add_program(MuClient
         Private/ClientStart.cpp
         Private/FoundationApp.cpp
         Private/Main.cpp
+        Private/TickWait.cpp
     DEPS MuOnline Nexum::Platform)
 
 # The data files of the game (Games/MuOnline/Data, ADR 0040), copied by the build to the folder data next to MuClient,
@@ -111,7 +112,7 @@ function(muclient_add_run_test name arguments exit_code patterns)
             -P "${CMAKE_CURRENT_SOURCE_DIR}/CheckClientRun.cmake")
 endfunction()
 
-# [0004-CA-16] The GPU starts before the window, which opens hidden and appears only with its first frame ready:
+# CA-16 of slice 4: the GPU starts before the window, which opens hidden and appears only with its first frame ready:
 # after drawing it, when the GPU backend draws into a hidden window, or just before sending it, when the backend
 # does not, as Vulkan on Windows. The pattern checks the order of the lines of the log, and takes either way.
 set(first_frame_order
@@ -133,7 +134,7 @@ set(frames_patterns "render: GPU backend (vulkan|direct3d12|metal) on .;client: 
 if(CMAKE_SYSTEM_NAME STREQUAL "Linux")
     list(APPEND frames_patterns "platform: video driver x11")
 endif()
-# [0009-CA-05]
+# [0004-CA-16] [0009-CA-05]
 muclient_add_run_test(muclient_draws_300_frames_and_closes "--frames;300" 0
     "${frames_patterns};${run_summary_start}300 frames, ${run_summary_times}"
     ONCE "${run_summary_start}")
@@ -141,6 +142,7 @@ muclient_add_run_test(muclient_draws_300_frames_and_closes "--frames;300" 0
 # CA-06: on Windows, when Vulkan is missing, the default order falls to Direct3D 12. The Vulkan loader finds no
 # driver when its list of drivers names only a file that does not exist, so Vulkan cannot start in this test.
 if(WIN32)
+    # [0004-CA-16]
     muclient_add_run_test(muclient_falls_back_to_direct3d12_without_vulkan "--frames;30" 0
         "render: GPU backend direct3d12 on .;client: drew 30 frames;${first_frame_order}")
     set(no_vulkan_driver "${CMAKE_CURRENT_BINARY_DIR}/no-vulkan-driver/none.json")
@@ -231,15 +233,15 @@ if(NEXUM_AUTHORING)
         "viewer: loaded the model test/model in [0-9]+ ms: 3 of 4 meshes drawn, 1 textures, 1 clips"
         "viewer: the texture missing\\.jpg of the model test/model is not in the cache, so its meshes show the checkerboard: looked for textures/test/missing\\.jpg\\.ktx2"
         "viewer: the texture sub/outside\\.jpg of the model test/model is not in the cache, so its meshes show the checkerboard: there was no name to look for"
-        # [0006-CA-11] The first frame has the tools over the model: the line counts only the scene, without the
-        # commands of the overlay (P-0047).
+        # CA-11 of slice 6: the first frame has the tools over the model, and the line counts only the scene, without
+        # the commands of the overlay (P-0047).
         "viewer: the first frame of the model drew 3 meshes with 4 triangles"
-        # [0005-CA-13] The title is given once, before the first frame, and the ticks of the clip that plays do not
-        # change it: the window still has it at the end.
+        # CA-13 of slice 5: the title is given once, before the first frame, and the ticks of the clip that plays do
+        # not change it: the window still has it at the end.
         "viewer: after [1-9][0-9]* ticks, the window has the title 'Nexum: model viewer'"
         "client: drew 150 frames, as --frames asked"
         "${first_frame_order}")
-    # [0009-CA-05]
+    # [0004-CA-16] [0005-CA-13] [0006-CA-11] [0009-CA-05]
     muclient_add_run_test(muclient_opens_the_model_viewer "${viewer_arguments}" 0
         "${viewer_patterns};${run_summary_start}150 frames, ${run_summary_times}"
         OWN_USER_FOLDER
@@ -275,13 +277,14 @@ if(NEXUM_AUTHORING)
         "client: could not open the cache .*missing: it does not exist"
         ABSENT "video driver")
 
-    # [0005-CA-13] Without --model, the viewer opens without a model: the window shows only its background, and
+    # CA-13 of slice 5: without --model, the viewer opens without a model: the window shows only its background, and
     # nothing loads. The folders of --textures wait for the models opened while it runs.
     set(viewer_empty_patterns
         "viewer: ${muonline_authoring_mark}"
         "viewer: the viewer opened without a model"
         "client: drew 30 frames, as --frames asked"
         "${first_frame_order}")
+    # [0005-CA-13]
     muclient_add_run_test(muclient_viewer_opens_without_a_model
         "--authoring;--cache;${viewer_cache};--textures;test;--frames;30" 0
         "${viewer_empty_patterns}"
@@ -316,7 +319,7 @@ if(NEXUM_AUTHORING)
     set_tests_properties(muclient_viewer_reads_the_data_file_next_to_it PROPERTIES
         FIXTURES_REQUIRED muclient_viewer_cache)
 
-    # [0005-CA-08] The tools keep the arrangement of their windows in the folder of --user-folder: a run without
+    # CA-08 of slice 5: the tools keep the arrangement of their windows in the folder of --user-folder: a run without
     # the file opens them in the default arrangement and writes the file after its last frame, and the next run
     # reads it before its first frame, both without a warning of the shell. A file that is not an arrangement
     # leaves the default arrangement, and so does a folder where the file cannot be written, each with a warning
@@ -334,6 +337,7 @@ if(NEXUM_AUTHORING)
         COMMAND "${CMAKE_COMMAND}" -E rm -f "${layout_kept}/authoring-layout.ini")
     set_tests_properties(muclient_layout_folder_starts_without_the_file PROPERTIES
         FIXTURES_SETUP muclient_layout_without_file)
+    # [0005-CA-08]
     muclient_add_run_test(muclient_viewer_writes_the_arrangement_of_its_tools
         "--authoring;--cache;${viewer_cache};--frames;30;--user-folder;${layout_kept}" 0
         "authoring: ${nexum_authoring_shell_mark};${layout_kept_line}"
@@ -341,6 +345,7 @@ if(NEXUM_AUTHORING)
     set_tests_properties(muclient_viewer_writes_the_arrangement_of_its_tools PROPERTIES
         FIXTURES_REQUIRED "muclient_viewer_cache;muclient_layout_without_file"
         FIXTURES_SETUP muclient_layout_kept)
+    # [0005-CA-08]
     muclient_add_run_test(muclient_viewer_reads_the_arrangement_of_its_tools
         "--authoring;--cache;${viewer_cache};--frames;30;--user-folder;${layout_kept}" 0
         "${layout_read_line};${layout_kept_line}"
@@ -352,6 +357,7 @@ if(NEXUM_AUTHORING)
             "${layout_dir}/not-an-arrangement.ini" "${layout_bad}/authoring-layout.ini")
     set_tests_properties(muclient_layout_folder_gets_a_file_that_is_not_an_arrangement PROPERTIES
         FIXTURES_SETUP muclient_layout_not_an_arrangement)
+    # [0005-CA-08]
     muclient_add_run_test(muclient_viewer_leaves_out_a_file_that_is_not_an_arrangement
         "--authoring;--cache;${viewer_cache};--frames;30;--user-folder;${layout_bad}" 0
         "authoring: the tools open in the default arrangement: ${layout_file} was left out, because the arrangement does not start with the line ;${layout_kept_line}"
@@ -360,6 +366,7 @@ if(NEXUM_AUTHORING)
         FIXTURES_REQUIRED "muclient_viewer_cache;muclient_layout_not_an_arrangement")
     # The folder "missing" never exists.
     # The warning names the file only by its name, never the folder, which has the name of the user's account.
+    # [0005-CA-08]
     muclient_add_run_test(muclient_viewer_goes_on_when_it_cannot_keep_the_arrangement
         "--authoring;--cache;${viewer_cache};--frames;30;--user-folder;${layout_dir}/missing" 0
         "client: drew 30 frames, as --frames asked;authoring: the arrangement of the tools was not kept: could not write the file authoring-layout\\.ini\\.new: "
@@ -367,18 +374,20 @@ if(NEXUM_AUTHORING)
     set_tests_properties(muclient_viewer_goes_on_when_it_cannot_keep_the_arrangement PROPERTIES
         FIXTURES_REQUIRED muclient_viewer_cache)
 
-    # [0005-CA-11] A model that cannot be opened leaves the window open, without a model, and the log says which
+    # CA-11 of slice 5: a model that cannot be opened leaves the window open, without a model, and the log says which
     # and why (the decision of the owner in slice 5, T19); only its capture ends with 1, so the proof fails.
     set(viewer_broken_patterns
         "viewer: loading the model test/broken, with its textures looked for in textures/test"
         "viewer: could not open the model test/broken: the model models/test/broken\\.nxmodel is not valid: "
         "client: drew 30 frames, as --frames asked"
         "${first_frame_order}")
+    # [0005-CA-11]
     muclient_add_run_test(muclient_viewer_stays_open_for_a_model_that_cannot_be_opened
         "--authoring;--cache;${viewer_cache};--model;test/broken;--frames;30" 0
         "${viewer_broken_patterns}"
         OWN_USER_FOLDER
         ABSENT "[error];the first frame of the model")
+    # [0005-CA-11]
     muclient_add_run_test(muclient_capture_ends_for_a_model_that_cannot_be_opened
         "--capture;${CMAKE_CURRENT_BINARY_DIR}/capture_viewer_test/broken.png;--authoring;--cache;${viewer_cache};--model;test/broken"
         1 "client: could not capture the model test/broken: the model models/test/broken\\.nxmodel is not valid: ")
@@ -413,7 +422,6 @@ if(NEXUM_AUTHORING)
     set_tests_properties(muclient_captures_a_model_of_the_cache
         muclient_capture_ends_without_the_gpu_for_a_model_not_in_the_cache PROPERTIES
         FIXTURES_REQUIRED muclient_viewer_cache)
-    # [0005-CA-15] [0006-CA-13]
     # With --tools, the capture draws the proof scene of the viewer with the tools of the viewer over it, without a
     # cache, and the visual proof of tests/visual compares it with the approved image. Since slice 6, the tools
     # have the panels Characters and Monsters, with the data file of the characters, which the capture reads before
@@ -424,6 +432,7 @@ if(NEXUM_AUTHORING)
         "viewer: the list of models is empty: no cache is open"
         "viewer: the capture of the model proof/puppet drew 3 meshes with 26 triangles, at tick 10 with alpha 0\\.5, and the tools over it drew [0-9]+ commands"
         "client: wrote the proof scene of the model viewer with its tools to .*viewer-tools\\.png")
+    # [0005-CA-15] [0006-CA-13]
     muclient_add_run_test(muclient_captures_the_proof_scene_with_the_tools
         "--capture;${capture_viewer_dir}/viewer-tools.png;--authoring;--tools" 0 "${capture_tools_patterns}"
         ABSENT "[error];[warning];checkerboard")
@@ -434,7 +443,6 @@ if(NEXUM_AUTHORING)
     muclient_add_run_test(muclient_capture_with_the_tools_comes_without_a_model
         "--capture;${capture_viewer_dir}/tools-model.png;--authoring;--tools;--cache;${viewer_cache};--model;test/model" 2
         "--tools draws the proof scene of the viewer, a model of its own, so it comes without --cache;Usage: MuClient")
-    # [0006-CA-07]
     # With --parts, the capture draws the puppet of the proof scene in parts, without a cache: the skeleton without
     # meshes and then the three parts, opened as the body of a monster, with their textures in the folder of the
     # data. The visual proof of tests/visual compares it with the approved image of slice 4.
@@ -442,6 +450,7 @@ if(NEXUM_AUTHORING)
         "viewer: loaded the monster Proof Puppet in Parts in [0-9]+ ms: 3 of 3 meshes of its 3 parts drawn, 3 textures, 1 clips of the model proof/puppet_bones"
         "viewer: the capture of the monster Proof Puppet in Parts drew 3 meshes with 26 triangles, at tick 10 with alpha 0\\.5"
         "client: wrote the proof scene of the model viewer in parts to .*viewer-parts\\.png")
+    # [0006-CA-07]
     muclient_add_run_test(muclient_captures_the_proof_scene_in_parts
         "--capture;${capture_viewer_dir}/viewer-parts.png;--authoring;--parts" 0 "${capture_parts_patterns}"
         ABSENT "[error];checkerboard")
@@ -482,8 +491,11 @@ if(NEXUM_AUTHORING)
             ABSENT "Password of the account")
     endforeach()
 else()
-    # [0009-CA-16] The one of --walk.
-    foreach(option IN ITEMS authoring map walk cache model textures user-folder tools parts)
+    # The one of --walk is out of the loop, because the tag of a criterion needs the name of its test written.
+    # [0009-CA-16]
+    muclient_add_run_test(muclient_player_build_refuses_walk "--walk;test/model" 2
+        "--walk exists only in the development build;Usage: MuClient")
+    foreach(option IN ITEMS authoring map at ground cache model textures user-folder tools parts)
         muclient_add_run_test(muclient_player_build_refuses_${option} "--${option};test/model" 2
             "--${option} exists only in the development build;Usage: MuClient")
     endforeach()
@@ -505,6 +517,7 @@ if(NEXUM_AUTHORING)
     set(map_patterns
         "authoring: ${nexum_authoring_shell_mark}"
         "map: read the data of the characters from characters\\.json: 16 actions of the player, 7 classes, 17 monster models and 20 monsters"
+        "\\[warning\\] ground: the ground of world1 is not drawn: could not read the ground grid ground/world1\\.nxtiles"
         "map: the map tool opened without a session.*map: the list of maps has 5 maps, read from cache\\.nxindex.*map: the map ${map_grid} is open, with 48 x 40 cells.*map: the first frame of the map ${map_grid} drew the tools with [1-9][0-9]* commands.*client: drew 150 frames, as --frames asked.*authoring: the arrangement of the tools was kept in map-layout\\.ini"
         "${first_frame_order}")
     # [0008-CA-15] [0009-CA-05]
@@ -627,6 +640,18 @@ if(NEXUM_AUTHORING)
     muclient_add_run_test(muclient_capture_of_the_map_tool_comes_without_a_cache
         "--capture;${map_capture_dir}/cache.png;--authoring;--map;--cache;${map_cache}" 2
         "--capture with --map draws the proof scene of the map tool, with a map of its own, so it comes without --cache;Usage: MuClient")
+
+    # For CA-20 of slice 10, whose proof is in muonline_tests (Tests/GroundCaptureTest.cpp): the capture of the ground of
+    # the first map of a cache opens the cache before the video, and ends with the reason when the ground cannot be
+    # drawn. The maps of the cache of the tests have none.
+    muclient_add_run_test(muclient_reports_a_ground_it_cannot_capture
+        "--capture;${map_capture_dir}/ground.png;--authoring;--map;--ground;--cache;${map_cache};--at;12,9" 1
+        "client: could not capture the ground of the first map of the cache: the ground of the first map cannot be drawn: could not read the ground grid ground/world1\\.nxtiles")
+    set_tests_properties(muclient_reports_a_ground_it_cannot_capture PROPERTIES FIXTURES_REQUIRED muclient_map_cache)
+    muclient_add_run_test(muclient_captures_no_ground_of_a_cache_that_does_not_exist
+        "--capture;${map_capture_dir}/ground.png;--authoring;--map;--ground;--cache;${map_problem_dir}/missing" 1
+        "client: could not open the cache .*missing: it does not exist"
+        ABSENT "video driver")
 endif()
 
 # CA-04, CA-05 and CA-08 of slice 2: the recording and the replay, only in the development build. A session that
@@ -665,14 +690,14 @@ if(NEXUM_AUTHORING)
         "client: the session ends: [0-9]+ s in the world, the replay checked 3 messages, 0 commands, 2 ticks and 1 checkpoint")
     muclient_add_run_test(muclient_replays_a_recording_to_its_end "--replay;${recordings}/two-ticks.bin" 0
         "${whole_replay_patterns}")
-    # [0009-CA-13] [0009-CA-16] The same messages, with two walks of the player, the second one in a tick of its own. The
-    # recording has no answer to them, and the pace of the frames decides how many cells the character walks before its
-    # end.
+    # The same messages, with two walks of the player, the second one in a tick of its own. The recording has no answer
+    # to them, and the pace of the frames decides how many cells the character walks before its end.
     set(walks_replay_patterns
         "replay: replaying 3 messages, 2 commands, 3 ticks and 1 checkpoint, recorded by"
         "replay: the replay reached the end of the recording, where the client ended it: every tick and checkpoint"
         "client: the session ends: [0-9]+ s in the world, the replay checked 3 messages, 2 commands, 3 ticks and 1 checkpoint"
         "client: the walk of the hero: cells walked: [1-9][0-9]*, requests sent: 2, confirmed: 0, shortened: 0, corrected: 0, unanswered: 0, still waiting: 2, corrections of the position: 0")
+    # [0009-CA-13] [0009-CA-16]
     muclient_add_run_test(muclient_replays_the_walks_of_a_recording "--replay;${recordings}/two-ticks-with-walks.bin" 0
         "${walks_replay_patterns}"
         ABSENT "[error]"
@@ -798,9 +823,10 @@ if(NEXUM_AUTHORING)
     muclient_add_run_test(muclient_refuses_a_file_that_is_not_a_recording
         "--replay;${record_test_dir}/not-a-recording.txt" 1 "${not_a_recording_patterns}"
         ABSENT "video driver")
-    # [0009-CA-13]: a recording of the slice 2, whose reason says what to do.
+    # A recording of the slice 2, whose reason says what to do.
     set(previous_recording_patterns
         "client: could not read the recording .*previous-format-version\\.bin: the recording is of the format version 1, .*: this Nexum reads only the version 2, so record the session again")
+    # [0009-CA-13]
     muclient_add_run_test(muclient_refuses_a_recording_of_the_previous_version
         "--replay;${recordings}/previous-format-version.bin" 1 "${previous_recording_patterns}"
         ABSENT "video driver")

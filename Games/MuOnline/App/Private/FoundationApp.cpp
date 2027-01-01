@@ -8,10 +8,10 @@
 
 #include "ClientStart.hpp"
 #include "Nexum/Debug/Profiler.hpp"
-#include "Nexum/Platform/Wait.hpp"
 #include "Nexum/Render/OffscreenTarget.hpp"
 #include "Nexum/Render/TestCard.hpp"
 #include "Nexum/Time/Seconds.hpp"
+#include "TickWait.hpp"
 
 namespace mu::app {
 
@@ -78,6 +78,7 @@ FoundationApp::FoundationApp(FoundationParts parts, ClientSession session, nexum
 
 FoundationApp::~FoundationApp() {
     m_parts.screen.WriteRunSummary();
+    m_processor.WriteRunSummary(*m_log);
 }
 
 AppStatus FoundationApp::Iterate() {
@@ -86,6 +87,7 @@ AppStatus FoundationApp::Iterate() {
 }
 
 AppStatus FoundationApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime) {
+    m_processor.StartFrame();
     const render::TargetSize target{.width = m_windowSize.width, .height = m_windowSize.height};
     if (auto framed = m_parts.screen.Frame(now, frameTime, target); !framed) {
         m_log->Error(kClient, "the frame failed: " + framed.error().message);
@@ -108,9 +110,13 @@ AppStatus FoundationApp::Frame(nexum::time::Seconds now, nexum::time::Seconds fr
         // it).
         seen = m_parts.window.IsVisible();
         if (seen) {
-            if (auto shown = m_parts.target.Present(m_parts.screen.Drawing(), m_parts.textures); !shown) {
+            const auto shown = m_parts.target.Present(m_parts.screen.Drawing(), m_parts.textures);
+            if (!shown) {
                 m_log->Error(kRender, "could not show the frame: " + shown.error().message);
                 return End(AppStatus::Failure);
+            }
+            if (*shown == render::FrameOutcome::Shown) {
+                m_processor.EndFrame(m_parts.target.LastScreenWait());
             }
         }
     }
@@ -124,16 +130,9 @@ AppStatus FoundationApp::Frame(nexum::time::Seconds now, nexum::time::Seconds fr
         return End(AppStatus::Success);
     }
     if (!seen) {
-        WaitForNextTick(now);
+        WaitForNextTick(m_parts.screen.Ticks(), m_clock, now);
     }
     return AppStatus::Continue;
-}
-
-// A shown frame waits for the screen. A frame that is not shown waits for nothing, and the loop would spin,
-// as it did before slice 1: it waits instead until the next tick is due, never longer than one tick, so the
-// ticks, the ping and the network keep their pace (specs/0001-rede-ate-o-mundo/plan.md, item 14).
-void FoundationApp::WaitForNextTick(nexum::time::Seconds frameStart) {
-    platform::WaitFor(m_parts.screen.Ticks().UntilNextTick(m_clock.Elapsed() - frameStart));
 }
 
 AppStatus FoundationApp::End(AppStatus status) {

@@ -973,8 +973,10 @@ TEST_CASE("[0009-CA-12] the end of the session takes the last events, and sends 
     world.Order(kFarTarget);
     world.run.transport.Message(HeroPlacedAt(98, 100));
     world.run.Frame(0.8);
-    // The two parts of the tick that the end runs (App/Private/ClientSession.cpp).
+    // The three parts of the tick that the end runs, in its order (App/Private/ClientSession.cpp). The end
+    // itself, with its window, is in MapSessionTest.cpp.
     world.run.client.ApplyEvents();
+    world.run.client.RepeatCommands();
     world.run.client.EndTick(Seconds{0.8});
     CHECK(world.run.client.PendingEvents() == 0);
     CHECK(world.Cell() == GridCell{.x = 98, .y = 100});

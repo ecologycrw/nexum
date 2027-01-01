@@ -52,7 +52,7 @@ using nexum::core::Sha256Of;
 constexpr std::size_t kGridFileSize = 65'588;
 
 [[nodiscard]] ConvertedFile Converted(const Bytes& file, std::uint32_t folderNumber) {
-    return ConvertAttributeFile(file, folderNumber, Sha256Of(file));
+    return ConvertAttributeFile(file, {.folder = folderNumber, .file = folderNumber}, Sha256Of(file));
 }
 
 // The grid that a converted file keeps, read again from its bytes, which have a single way to be written.
@@ -90,7 +90,7 @@ TEST_CASE("[0008-CA-08] the attributes read become a grid of 256 × 256, in thei
           "version and the SHA-256 of the file") {
     const Bytes file = EncryptedAttributes(PlainVectorAttributes(1));
     const nexum::core::Sha256Digest source = Sha256Of(file);
-    auto read = ReadAttributeFile(file, 1);
+    auto read = ReadAttributeFile(file, {.folder = 1, .file = 1});
     REQUIRE(read.has_value());
 
     const CellField grid = ConvertAttributes(std::move(*read), source);

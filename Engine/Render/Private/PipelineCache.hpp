@@ -21,6 +21,11 @@ namespace nexum::render {
 // Refuses a mesh whose blending the engine does not know, with its number.
 [[nodiscard]] core::Result<void> CheckBlending(const MeshMaterial& material);
 
+// The sides of the triangles and the test of the depth of a material: the front of a triangle is the side
+// where the corners 0, 1 and 2 turn counterclockwise on the screen, and the depth is always tested "less or
+// equal".
+[[nodiscard]] SDL_GPUGraphicsPipelineCreateInfo MaterialState(const MeshMaterial& material) noexcept;
+
 // The pipelines of the models, one for each way of drawing a mesh that the scenes have used (IV.9.3 of the
 // reference spec): the blending, the sides and whether the depth is written. All of them have the same
 // shaders (Private/Shaders/Model.vert.hlsl and Model.frag.hlsl), the same color and depth formats, and the

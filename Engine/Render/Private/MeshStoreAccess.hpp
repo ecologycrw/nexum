@@ -7,6 +7,7 @@
 #include "GpuResources.hpp"
 #include "Nexum/Core/HandlePool.hpp"
 #include "Nexum/Render/MeshStore.hpp"
+#include "StoreDevice.hpp"
 
 namespace nexum::render {
 
@@ -26,11 +27,7 @@ struct MeshStore::State {
 
 // Gives the other parts of this module the SDL objects behind a store, which the public header hides
 // (INV-10).
-struct MeshStoreAccess {
-    [[nodiscard]] static SDL_GPUDevice* Device(const MeshStore& store) noexcept {
-        return store.m_state->device;
-    }
-
+struct MeshStoreAccess : StoreDevice<MeshStore> {
     [[nodiscard]] static const Mesh* Find(const MeshStore& store, MeshHandle mesh) noexcept {
         return store.m_state->meshes.Find(mesh);
     }

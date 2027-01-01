@@ -3,10 +3,11 @@
 // The map tool of the authoring mode in a window, only in the development build (the plan of slice 8, "A
 // ferramenta do mapa"): MuClient --authoring --map --cache FOLDER. It opens in the window of the tools
 // (ToolWindow.hpp), reads the same files as the model viewer (ToolFiles.hpp) and shows the panels of the map
-// tool (Mu/MapTool/MapTools.hpp), with the arrangement of their windows in a file of its own. With --connect
-// or --replay, its frames also run the session (ClientSession.hpp), and the panels show the character and
-// the objects around it; without them, the panels get a view of the world that stays empty. With --walk, the
-// character of a live session goes around by itself (Mu/MapTool/WalkRound.hpp).
+// tool (Mu/MapTool/MapTools.hpp), with the arrangement of their windows in a file of its own, over the ground
+// of the open map in 3D, which is the scene of the window. With --connect or --replay, its frames also run
+// the session (ClientSession.hpp), and the panels show the character and the objects around it; without them,
+// the panels get a view of the world that stays empty. With --walk, the character of a live session goes
+// around by itself (Mu/MapTool/WalkRound.hpp). With --at, the camera starts over a cell of the map.
 
 #include <cstdint>
 #include <functional>
@@ -19,7 +20,6 @@
 #include "Mu/Foundation/TickReports.hpp"
 #include "Mu/MapTool/MapTools.hpp"
 #include "Mu/MapTool/WalkRound.hpp"
-#include "Mu/Viewer/ModelViewer.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Core/Result.hpp"
@@ -70,9 +70,10 @@ public:
     MapApp(MapApp&&) = delete;
     MapApp& operator=(MapApp&&) = delete;
     // After the last frame, however the program ended, the log gets the summary of the times of all the
-    // frames (TickReports::WriteRunSummary), also of those that came after the end of the session, and the
-    // window keeps the arrangement of the tools, outside the frames (INV-06); a writing that fails only
-    // writes a warning, and the exit code stays.
+    // frames (TickReports::WriteRunSummary), also of those that came after the end of the session, and of the
+    // work of the processor on them (ToolWindow::WriteProcessorTimes), and the window keeps the arrangement
+    // of the tools, outside the frames (INV-06); a writing that fails only writes a warning, and the exit
+    // code stays.
     ~MapApp() override;
 
     // A frame at the time of the clock of the program, drawn into the window.
@@ -110,16 +111,16 @@ private:
     // of --walk right before it. They go on after the end of the session, when no event comes and no command
     // leaves, so the character ends the step that it was on.
     void RunTicks(nexum::time::Seconds now, nexum::time::Seconds frameTime);
-    // Draws the tools with `draw`, and writes to the log the first frame that shows each map opened.
-    [[nodiscard]] nexum::core::Result<nexum::render::FrameOutcome> Draw(const FrameDrawing& draw);
+    // Draws the ground at `now`, with the tools over it, with `draw`, and writes to the log the first frame
+    // that shows each map opened, and the first one that shows its ground.
+    [[nodiscard]] nexum::core::Result<nexum::render::FrameOutcome> Draw(nexum::time::Seconds now,
+                                                                        const FrameDrawing& draw);
+    void WriteFirstFrames();
     // Ends the session when it is over, and gives what the program does: it ends with the session when the
     // command line said when to end, and stays open when it did not.
     [[nodiscard]] nexum::platform::AppStatus CheckSession(nexum::time::Seconds now);
     // Ends the client with this status, and the session with it, when it did not end before.
     [[nodiscard]] nexum::platform::AppStatus End(nexum::platform::AppStatus status);
-    // Waits until the next tick is due, after a frame the window did not show; `frameStart` is the monotonic
-    // time at the start of the frame.
-    void WaitForNextTick(nexum::time::Seconds frameStart);
 
     nexum::debug::Logger* m_log;
     // The first part to start and the last to stop: the others keep their textures in its store.
@@ -144,10 +145,12 @@ private:
     nexum::time::TickClock m_ticks;
     // The ticks and the times of the frames in the log. The clock of the program starts with it, at 0.
     foundation::TickReports m_reports;
-    // The panels cover the window: under them there is only the background, the one of the viewer.
-    nexum::render::SceneList m_scene{viewer::kBackground};
-    // The opening of the last map whose first frame the log has (maptool::AskedMap::opening).
+    // The ground, under the panels (maptool::MapTools::FillScene).
+    nexum::render::SceneList m_scene;
+    // The openings of the last map whose first frame the log has, and of the last one whose ground the log
+    // has (maptool::AskedMap::opening).
     std::uint64_t m_openingInLog = 0;
+    std::uint64_t m_groundInLog = 0;
     // Started after the window and the GPU, so the first frame counts only the end of the start (Start): the
     // data, the workers and the tools.
     nexum::time::MonotonicClock m_clock;

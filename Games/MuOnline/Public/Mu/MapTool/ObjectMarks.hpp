@@ -14,13 +14,13 @@
 #include <span>
 #include <vector>
 
-#include "Mu/MapTool/MapView.hpp"
+#include "Mu/MapTool/MapPicture.hpp"
 #include "Mu/MapTool/ObjectPlaces.hpp"
 #include "Mu/World/Directions.hpp"
 #include "Mu/World/WorldEvent.hpp"
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/Core/Math.hpp"
-#include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
+#include "Nexum/GridRpg/Grid/GridCell.hpp"
 
 namespace mu::maptool {
 
@@ -38,9 +38,6 @@ struct ObjectMark {
     // ObjectPlace::cell and ObjectPlace::middle, the point of the map where the mark is drawn.
     nexum::gridrpg::GridCell cell;
     nexum::core::Vec2 middle;
-    // The start of the line that shows a walk whose way nobody knows (ObjectPlace::cameFrom); nothing also
-    // when that cell is not in the map.
-    std::optional<nexum::gridrpg::GridCell> from;
     // Where it is turned to; nothing when nobody knows it (ObjectPlace::direction), and when the number that
     // came is no direction.
     std::optional<world::CellStep> facing;
@@ -54,10 +51,10 @@ public:
 
     ObjectMarks();
 
-    // Takes the marks of the objects of `places` whose cell is in the map that `view` shows, those of the
-    // first kinds first. The character of the session has one from the moment it is on its map, before its
-    // object comes into view. It asks for no memory (INV-13).
-    void Follow(const ObjectPlaces& places, const MapView& view) noexcept;
+    // Takes the marks of the objects of `places` whose cell is in a map of this size, those of the first
+    // kinds first. The character of the session has one from the moment it is on its map, before its object
+    // comes into view. It asks for no memory (INV-13).
+    void Follow(const ObjectPlaces& places, nexum::gridrpg::GridSize map) noexcept;
     // Leaves no marks, for a map that is not the one of the objects.
     void Clear() noexcept;
 
@@ -68,14 +65,16 @@ public:
     // How many have none because there are more than kMost.
     [[nodiscard]] std::size_t PastTheMost() const noexcept { return m_pastTheMost; }
 
-    // The object whose mark is at a place of the screen: the one with the nearest middle, and, of two in the
-    // same cell, the one that is drawn over the other. Nothing where there is no mark.
+    // The object whose mark is at a place of the screen, with the marks where `picture` has them: the one
+    // with the nearest middle, and, of two in the same cell, the one that is drawn over the other. Nothing
+    // where there is no mark.
     [[nodiscard]] std::optional<world::ObjectId> At(nexum::core::Vec2 place,
-                                                    const MapView& view) const noexcept;
+                                                    const MapPicture& picture) const noexcept;
 
 private:
-    void TakeKind(MarkKind kind, const ObjectPlaces& places, const MapView& view) noexcept;
-    void Take(world::ObjectId id, MarkKind kind, const ObjectPlace& place, const MapView& view) noexcept;
+    void TakeKind(MarkKind kind, const ObjectPlaces& places, nexum::gridrpg::GridSize map) noexcept;
+    void Take(world::ObjectId id, MarkKind kind, const ObjectPlace& place,
+              nexum::gridrpg::GridSize map) noexcept;
 
     // With room for kMost from the start.
     std::vector<ObjectMark> m_marks;

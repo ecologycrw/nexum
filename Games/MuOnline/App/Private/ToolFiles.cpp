@@ -6,7 +6,7 @@
 #include <utility>
 
 #include "Mu/Viewer/CharactersFile.hpp"
-#include "Nexum/Assets/FolderSource.hpp"
+#include "Nexum/AssetLoading/FolderSource.hpp"
 #include "Nexum/Core/Assert.hpp"
 #include "Nexum/Platform/ProgramFolder.hpp"
 
@@ -32,7 +32,7 @@ constexpr std::string_view kDataFolder = "data";
     if (!program) {
         return tl::unexpected(program.error());
     }
-    auto source = nexum::assets::FolderSource::Open(*program / kDataFolder);
+    auto source = nexum::asset_loading::FolderSource::Open(*program / kDataFolder);
     if (!source) {
         return core::MakeError("could not open the folder data next to the program: " +
                                source.error().message);
@@ -57,7 +57,7 @@ core::Result<std::unique_ptr<nexum::assets::Vfs>>
 OpenToolCache(const ClientOptions& options, const ToolName& tool, nexum::debug::Logger& log) {
     NEXUM_ASSERT(options.cachePath.has_value());
     const std::string& folder = *options.cachePath;
-    auto source = nexum::assets::FolderSource::Open(std::filesystem::path(folder));
+    auto source = nexum::asset_loading::FolderSource::Open(std::filesystem::path(folder));
     if (!source) {
         return core::MakeError("could not open the cache " + folder + ": " + source.error().message);
     }

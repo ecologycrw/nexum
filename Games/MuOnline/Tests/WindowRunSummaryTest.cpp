@@ -22,10 +22,12 @@
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "Nexum/TestSupport/OutputFolder.hpp"
 #include "Nexum/Time/MonotonicClock.hpp"
+#include "Nexum/Time/Seconds.hpp"
 #include "RecordingTools.hpp"
 #include "ViewerApp.hpp"
 
 #include "MapShell.hpp"
+#include "ProcessorLine.hpp"
 #include "RecordingSeeds.hpp"
 #include "ScriptedTransport.hpp"
 #include "ViewerSetup.hpp"
@@ -47,10 +49,17 @@ struct ProgramOfTest {
     std::optional<RecordingTools> recording;
     std::unique_ptr<platform::Application> app;
     int frames = 0;
+    // The time of the frames after the first one, measured around each of them.
+    nexum::time::Seconds framesTook{0.0};
 
     [[nodiscard]] AppStatus Frame() {
         ++frames;
-        return app->Iterate();
+        const nexum::time::MonotonicClock clock;
+        const AppStatus status = app->Iterate();
+        if (frames > 1) {
+            framesTook += clock.Elapsed();
+        }
+        return status;
     }
 
     void Frames(int count) {
@@ -91,12 +100,20 @@ struct ProgramOfTest {
     // the frames that the test ran.
     void CheckTheSummaryAtTheEnd() {
         CHECK(RunSummaries().empty());
+        CHECK(processor_line::LinesIn(sink).empty());
         app.reset();
         const std::vector<std::string> summaries = RunSummaries();
         REQUIRE(summaries.size() == 1);
         const std::string counted =
             frames == 0 ? "no frames" : std::to_string(frames) + " frames, mean frame ";
         CHECK_MESSAGE(summaries.front().starts_with("the whole run: " + counted), summaries.front());
+        // The work of the processor on the same frames (slice 10).
+        const std::vector<std::string> work = processor_line::LinesIn(sink);
+        REQUIRE(work.size() == 1);
+        CHECK_MESSAGE(work.front().starts_with(processor_line::StartOf(frames)), work.front());
+        if (frames > 1) {
+            processor_line::CheckWorkIsWithin(work.front(), frames, framesTook);
+        }
     }
 };
 

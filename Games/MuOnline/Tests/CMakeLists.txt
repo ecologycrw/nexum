@@ -3,12 +3,14 @@
 nexum_add_tests(muonline_tests
     SOURCES
         CacheNamesTest.cpp
+        CellTextTest.cpp
         CharactersDataTest.cpp
         CharactersFileTest.cpp
         CipherTest.cpp
         ClickPathTest.cpp
         ClientCodecTest.cpp
         ClientOptionsTest.cpp
+        CountTextTest.cpp
         DialectTest.cpp
         DirectionsTest.cpp
         ExtendedAppearanceTest.cpp
@@ -18,6 +20,14 @@ nexum_add_tests(muonline_tests
         FoundationSceneTest.cpp
         FrameReaderTest.cpp
         FoundationScreenTest.cpp
+        GroundCameraTest.cpp
+        GroundCellsTest.cpp
+        GroundDrawingTest.cpp
+        GroundHeightsTest.cpp
+        GroundLightTest.cpp
+        GroundLoadingTest.cpp
+        GroundTexturesTest.cpp
+        GroundWaterTest.cpp
         HeroWalkTest.cpp
         MapAttributesTest.cpp
         MapFoldersTest.cpp
@@ -31,6 +41,7 @@ nexum_add_tests(muonline_tests
         PacketExamplesTest.cpp
         PacketLogTest.cpp
         PingTest.cpp
+        ProcessorTimesTest.cpp
         RecorderTest.cpp
         RecordingTest.cpp
         ReplayServerTest.cpp
@@ -56,15 +67,17 @@ nexum_add_tests(muonline_tests
 # CA-09, the states of the figures in the panels Animations and Controls; and, with CA-08, the inspectors of a figure.
 #
 # The window of the authoring tools (slice 8) belongs to MuClient, a program, which no test links: the tests compile
-# its sources, with the start of the video and of the GPU that it shares with the rest of MuClient.
+# its sources, with the start of the video and of the GPU and the wait for the next tick, which the windows of MuClient
+# share.
 if(NEXUM_AUTHORING)
     set(tool_window_folder "${CMAKE_CURRENT_SOURCE_DIR}/../App/Private")
-    set(tool_window_sources "${tool_window_folder}/ClientStart.cpp" "${tool_window_folder}/ToolWindow.cpp")
+    set(tool_window_sources "${tool_window_folder}/ClientStart.cpp" "${tool_window_folder}/TickWait.cpp"
+        "${tool_window_folder}/ToolWindow.cpp")
     # The map tool in that window, the files that it reads, and its session, with the recording and the replay
     # (CA-15 of slice 8).
     set(map_app_sources "${tool_window_folder}/ClientSession.cpp" "${tool_window_folder}/MapApp.cpp"
         "${tool_window_folder}/RecordingTools.cpp" "${tool_window_folder}/ToolFiles.cpp")
-    target_sources(muonline_tests PRIVATE CountTextTest.cpp ToolWindowTest.cpp ${tool_window_sources})
+    target_sources(muonline_tests PRIVATE TickWaitTest.cpp ToolWindowTest.cpp ${tool_window_sources})
     target_include_directories(muonline_tests PRIVATE "${tool_window_folder}")
     # CA-13 of slice 8: the maps of a cache that the tests write, and the opening of one, read on a worker, the panels
     # of the list and of the layers of color, and the cell that is chosen, with its inspector; CA-12: the colors of the
@@ -90,6 +103,13 @@ if(NEXUM_AUTHORING)
     # CA-14 of slice 9: the clicks of the player that have the character walk, and what the map shows of them; and
     # CA-12: the same clicks in a replay.
     target_sources(muonline_tests PRIVATE MapOrdersTest.cpp)
+    # CA-19 and CA-20 of slice 10: the ground in 3D in the map tool, the camera over it and the capture of it; and
+    # CA-21: where the cells and the people are over it, and the mouse. In the window of MuClient, the cases are in
+    # MapSessionTest.cpp.
+    target_sources(muonline_tests PRIVATE GroundCaptureTest.cpp GroundMouseTest.cpp GroundPanelTest.cpp
+        GroundPictureTest.cpp GroundViewTest.cpp)
+    # CA-23 of slice 10: what the two proof scenes with the ground have; their images are compared in tests/visual.
+    target_sources(muonline_tests PRIVATE ProofScenesTest.cpp)
     # CA-16 of slice 9: the character that goes around the points of --walk; in the window of MuClient, the case is in
     # MapSessionTest.cpp.
     target_sources(muonline_tests PRIVATE WalkRoundTest.cpp)
@@ -98,6 +118,9 @@ if(NEXUM_AUTHORING)
         ViewerCameraTest.cpp ViewerCaptureTest.cpp ViewerCharacterTest.cpp ViewerCharactersFileTest.cpp
         ViewerFigureInspectorsTest.cpp ViewerFigurePanelsTest.cpp ViewerFigureStatesTest.cpp
         ViewerInspectorsTest.cpp ViewerMonsterTest.cpp ViewerPanelsTest.cpp ViewerToolsTest.cpp)
+    # The tests of the viewer and of the map tool that draw without a window open one device for each file, and not
+    # one for each case (P-0077).
+    target_sources(muonline_tests PRIVATE GpuOfTestsTest.cpp)
     nexum_add_program(muonline_viewer_test_cache
         SOURCES ViewerCacheWriterTest.cpp
         DEPS MuOnline Nexum::Assets Nexum::Platform)
@@ -116,12 +139,14 @@ target_compile_definitions(muonline_tests PRIVATE
 # CA-14 of slice 6: the real cache of MU, which muimport made from the files of the game, against the numbers that
 # the knowledge center measured: the 90 parts of the 18 forms of the data file and their bones against player/player,
 # the body of the Skeleton, and the keys of the actions of player/player and of the monster models. CA-08 of slice 9:
-# the walk of 39 cells that it measured in Lorencia, on the attribute grid of that map. It runs only on the computer
-# of the developer, with the folder of the cache in NEXUM_REAL_CACHE (docs/setup/DEV.md); without it, as in the
-# verify and in the CI, the program writes that it is skipped, and CTest reports it as skipped, never as passed.
+# the walk of 39 cells that it measured in Lorencia, on the attribute grid of that map. CA-14, CA-15 and CA-24 of slice
+# 10: the ground of Lorencia, loaded to the GPU: the corners that the slopes darken, the cell under the mouse at 100
+# points of the screen, and the color of a cell beside the bridge. It runs only on the computer of the developer, with
+# the folder of the cache in NEXUM_REAL_CACHE (docs/setup/DEV.md); without it, as in the verify and in the CI, the
+# program writes that it is skipped, and CTest reports it as skipped, never as passed.
 nexum_add_tests(muonline_real_cache_tests
-    SOURCES RealCacheTest.cpp
-    DEPS MuOnline Nexum::Assets Nexum::Platform
+    SOURCES RealCacheTest.cpp RealGroundTest.cpp
+    DEPS MuOnline nexum_test_log Nexum::AssetLoading Nexum::Assets Nexum::Platform
     LABELS real-cache)
 target_compile_definitions(muonline_real_cache_tests PRIVATE
     NEXUM_CHARACTERS_FILE="${CMAKE_CURRENT_SOURCE_DIR}/../Data/characters.json")
@@ -151,11 +176,12 @@ nexum_add_direct3d12_run(muonline_frame_allocation_tests)
 # INV-13, since slice 8: nor does what the window of the authoring tools does at every frame around the drawing, nor
 # the panels of the map tool; and CA-16 of slice 8: nor does the whole frame of MuClient with the map tool, with a
 # replay running in it. CA-17 of slice 9: nor does that frame while the character and the others walk, live and in a
-# replay; the same without the tool, also in the build of the player, is in FrameAllocationTest.cpp.
+# replay; the same without the tool, also in the build of the player, is in FrameAllocationTest.cpp. CA-22 of slice
+# 10: nor does it with the ground in 3D in front, in a live session and without one.
 if(NEXUM_AUTHORING)
-    target_sources(muonline_frame_allocation_tests PRIVATE MapAppFrameAllocationTest.cpp
-        MapPanelFrameAllocationTest.cpp MapWalkFrameAllocationTest.cpp ToolWindowFrameAllocationTest.cpp
-        ViewerFrameAllocationTest.cpp ${map_app_sources} ${tool_window_sources})
+    target_sources(muonline_frame_allocation_tests PRIVATE GroundFrameAllocationTest.cpp
+        MapAppFrameAllocationTest.cpp MapPanelFrameAllocationTest.cpp MapWalkFrameAllocationTest.cpp
+        ToolWindowFrameAllocationTest.cpp ViewerFrameAllocationTest.cpp ${map_app_sources} ${tool_window_sources})
     target_include_directories(muonline_frame_allocation_tests PRIVATE "${tool_window_folder}")
     target_compile_definitions(muonline_frame_allocation_tests PRIVATE NEXUM_AUTHORING_ENABLED=1)
     target_link_libraries(muonline_frame_allocation_tests PRIVATE nexum_test_log nexum_test_paths)

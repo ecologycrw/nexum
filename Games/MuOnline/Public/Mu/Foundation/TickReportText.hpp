@@ -25,6 +25,12 @@ public:
     // frames". It stays valid until the next line.
     [[nodiscard]] std::string_view Format(const RunTotals& totals) noexcept;
 
+    // The line of the work of the processor (ProcessorTimes.hpp), whose frames a report has, such as "the
+    // processor worked on 299 frames after the first, mean 0.6 ms, worst 1% 1.2 ms, longest 3.4 ms, without
+    // the wait for the screen", or "the processor worked on no frame after the first". It stays valid until
+    // the next line.
+    [[nodiscard]] std::string_view FormatWork(const nexum::time::TickReport& frames) noexcept;
+
 private:
     void Append(std::string_view text) noexcept;
     void AppendCount(std::uint64_t value) noexcept;

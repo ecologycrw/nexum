@@ -1,12 +1,16 @@
-# The device, texture, mesh, target, scene and overlay drawing tests use the real graphics card: a hardware one on the
-# developer's computer and a software one on the CI machines (specs/0000-fundacao/plan.md). The draw list, scene
-# list, overlay list, frame statistics and test card tests need no GPU.
+# The device, texture, mesh, target, and scene, ground and overlay drawing tests use the real graphics card: a hardware
+# one on the developer's computer and a software one on the CI machines (specs/0000-fundacao/plan.md). The draw list,
+# scene list, overlay list, texture stack, frame statistics and test card tests need no GPU.
 nexum_add_tests(nexum_render_tests
     SOURCES
         DrawListTest.cpp
         FrameStatsTest.cpp
         GpuDriverOrderTest.cpp
         GpuDeviceTest.cpp
+        GroundDrawTest.cpp
+        GroundMovementTest.cpp
+        GroundPartsDrawTest.cpp
+        GroundStoreTest.cpp
         MeshStoreTest.cpp
         OffscreenTargetTest.cpp
         OverlayDrawTest.cpp
@@ -15,20 +19,24 @@ nexum_add_tests(nexum_render_tests
         SceneListTest.cpp
         TestCardTest.cpp
         TextureCopyTest.cpp
+        TextureStackTest.cpp
         TextureStoreTest.cpp
         WindowTargetTest.cpp
-    DEPS Nexum::Render nexum_test_log)
+    DEPS Nexum::Render Nexum::Time nexum_test_log nexum_test_paths)
 # CA-14 of slice 4: the frames are counted only in the development build. The tests learn which build this is from
 # the preset, apart from the definition of the module.
 target_compile_definitions(nexum_render_tests PRIVATE NEXUM_RENDER_TESTS_AUTHORING=$<BOOL:${NEXUM_AUTHORING}>)
 
 # CA-05 of slice 5: filling a full overlay list again for a new frame asks for no memory, and drawing it over a scene
-# does not either, after the first frame with it, on the graphics card. It is a test program of its own, because the
+# does not either, after the first frame with it, on the graphics card. The same for a scene with a ground, which
+# serves CA-22 of slice 10. It is a test program of its own, because the
 # allocation counter replaces the global allocation functions of C++ for the whole program that links it
 # (tests/architecture/frame_allocations). CA-02 of slice 7: on Windows, it runs a second time, with Vulkan hidden,
 # and checks that its device opened on Direct3D 12 (P-0051).
 nexum_add_tests(nexum_render_allocation_tests
-    SOURCES OverlayListAllocationTest.cpp
+    SOURCES
+        GroundAllocationTest.cpp
+        OverlayListAllocationTest.cpp
     DEPS Nexum::Render nexum_test_allocation_counter nexum_test_gpu_backend)
 include("${PROJECT_SOURCE_DIR}/tests/support/Direct3D12Run.cmake")
 nexum_add_direct3d12_run(nexum_render_allocation_tests)

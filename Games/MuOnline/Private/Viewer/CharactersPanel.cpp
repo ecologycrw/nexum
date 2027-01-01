@@ -7,6 +7,7 @@
 
 #include "Mu/CountText.hpp"
 #include "Mu/ItemMiddle.hpp"
+#include "Mu/PlainText.hpp"
 #include "Mu/Viewer/FigureOpening.hpp"
 #include "Nexum/Authoring/Gui.hpp"
 #include "Nexum/Core/Assert.hpp"
@@ -85,7 +86,7 @@ void CharactersPanel::DrawForms(const characters::CharactersData& data,
             m_middles[line] = LastItemMiddle();
             ImGui::SameLine(left);
             const std::string& name = read.forms[form].name;
-            ImGui::TextUnformatted(name.data(), name.data() + name.size());
+            DrawPlainText(name);
             ImGui::PopID();
         }
         ImGui::Unindent();

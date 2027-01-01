@@ -14,6 +14,7 @@
 #include <optional>
 
 #include "Mu/App/ClientOptions.hpp"
+#include "Mu/Foundation/ProcessorTimes.hpp"
 #include "Nexum/Authoring/ToolShell.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
@@ -23,11 +24,13 @@
 #include "Nexum/Platform/Window.hpp"
 #include "Nexum/Render/FrameStats.hpp"
 #include "Nexum/Render/GpuDevice.hpp"
+#include "Nexum/Render/GroundStore.hpp"
 #include "Nexum/Render/MeshStore.hpp"
 #include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/SceneList.hpp"
 #include "Nexum/Render/TextureStore.hpp"
 #include "Nexum/Render/WindowTarget.hpp"
+#include "Nexum/Time/Seconds.hpp"
 
 namespace mu::app {
 
@@ -54,6 +57,8 @@ struct ToolWindowOptions {
     // The places of the stores of what the tool draws: its meshes, and its textures with those of ImGui.
     std::uint32_t meshCapacity = 0;
     std::uint32_t textureCapacity = 0;
+    // The places of the store of the ground of a map; nothing for a tool whose scene never has one.
+    std::optional<nexum::render::GroundCounts> groundRoom = std::nullopt;
     // The category of the lines of the log about the tools of this window.
     nexum::debug::LogCategory category;
 };
@@ -81,6 +86,10 @@ public:
     [[nodiscard]] nexum::render::GpuDevice& Device() noexcept { return m_parts.device; }
     [[nodiscard]] nexum::render::MeshStore& Meshes() noexcept { return m_parts.meshes; }
     [[nodiscard]] nexum::render::TextureStore& Textures() noexcept { return m_parts.textures; }
+    // Null when the tool asked for no room for a ground.
+    [[nodiscard]] nexum::render::GroundStore* Grounds() noexcept {
+        return m_parts.grounds ? &*m_parts.grounds : nullptr;
+    }
     // The size in pixels of the drawing area, as the last WindowResized event gave it.
     [[nodiscard]] nexum::platform::PixelSize Size() const noexcept { return m_size; }
 
@@ -98,8 +107,13 @@ public:
     // draw no tools, with the reason, and once that they draw them again.
     void FollowTools(const nexum::core::Result<void>& drawn, const nexum::authoring::ToolShell& shell);
 
+    // A frame of the program starts, before the tools and everything else that it does: the time that the
+    // processor works on it counts from here.
+    void StartFrame() noexcept { m_processor.StartFrame(); }
+
     // Shows a frame, which `draw` draws with Draw. The first one shows the window, which opened hidden, and
-    // may draw twice (ShowWithFirstFrame). After it, a window that is not on the screen gets no frame.
+    // may draw twice (ShowWithFirstFrame). After it, a window that is not on the screen gets no frame, and
+    // each frame that the window shows counts for the times of the processor.
     // Returns whether the window was on the screen, or, with the reason, that the frame could not be shown.
     [[nodiscard]] nexum::core::Result<bool>
     ShowFrame(const std::function<nexum::core::Result<nexum::render::FrameOutcome>()>& draw);
@@ -110,11 +124,19 @@ public:
     [[nodiscard]] nexum::render::FrameStats LastFrameStats() const noexcept {
         return m_parts.target.LastFrameStats();
     }
+    // How long the last frame of Draw waited for the screen.
+    [[nodiscard]] nexum::time::Seconds LastScreenWait() const noexcept {
+        return m_parts.target.LastScreenWait();
+    }
 
     // Counts a frame, on the screen or not. Returns whether it is the last one that --frames asked for: the
     // program then ends, and WriteFrameCount writes to the log how many frames it drew.
     [[nodiscard]] bool CountFrame() noexcept;
     void WriteFrameCount() const;
+
+    // Writes to the log how long the processor worked on the frames, once, after the last one
+    // (ProcessorTimes::WriteRunSummary).
+    void WriteProcessorTimes() noexcept { m_processor.WriteRunSummary(*m_log); }
 
     // Takes an event of the platform and says what the program does with it. Only the events of this window
     // change it or go to the tools.
@@ -131,6 +153,7 @@ private:
         nexum::platform::Window window;
         nexum::render::MeshStore meshes;
         nexum::render::TextureStore textures;
+        std::optional<nexum::render::GroundStore> grounds;
         nexum::render::WindowTarget target;
     };
 
@@ -146,6 +169,7 @@ private:
     bool m_shown = false;
     std::optional<std::uint32_t> m_frameLimit;
     std::uint32_t m_frames = 0;
+    foundation::ProcessorTimes m_processor;
     // Where the arrangement of the tools is kept; nothing when the system gave no folder.
     std::optional<std::filesystem::path> m_arrangementFolder;
     // Whether the tools drew a frame, so their arrangement is worth keeping.

@@ -76,6 +76,16 @@ bool IsKept(const std::vector<bool>* kept, std::size_t at) {
     return kept != nullptr && at < kept->size() && (*kept)[at];
 }
 
+std::string_view EndText(CacheOutcome outcome, bool keptBefore) noexcept {
+    if (outcome == CacheOutcome::Failed) {
+        return "failed";
+    }
+    if (outcome != CacheOutcome::Converted) {
+        return "with another outcome";
+    }
+    return keptBefore ? "kept from the previous import" : "converted in this import";
+}
+
 void ConversionOutcomes::Add(CacheOutcome outcome, bool keptBefore) {
     if (outcome == CacheOutcome::Failed) {
         ++failed;

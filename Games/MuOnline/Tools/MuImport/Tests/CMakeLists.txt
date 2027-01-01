@@ -35,7 +35,15 @@
 # their name in the cache; and the attributes in the check and the import, with the import over a cache of slice 7, the
 # second import and the import cut in the middle, and the exit code of attributes that fail. CA-09 of slice 8: the part
 # of the attributes in the summaries and in the written report, by bytes per cell, with a line for each map, with the
-# cells that the client and the server let be walked on, and their warnings.
+# cells that the client and the server let be walked on, and their warnings. CA-06 of slice 10: the one rule of the
+# number of a path, in the three kinds of path that have one; the warnings of the attributes that the original game
+# never opens; and the conversion version 3, which gives them also to a file that did not change. CA-10 of slice 10:
+# the reading of the ground of the maps, with the synthetic file of the knowledge center (KnowledgeCenterGround.hpp),
+# plain and encrypted, the place of each layer, and each refusal and each warning. CA-12 of slice 10: which .map are
+# opened and their name in the cache; the conversion of the ground to the tile grid of the engine, read again, with the
+# cells of each texture and the ones where they mix; the ground in the check and the import, with the second import, a
+# ground that fails and the import cut in the middle, also over a cache of the conversion version 2; and the part of
+# the ground in the summaries and in the written report, with its warnings and the exit code of a ground that fails.
 nexum_add_tests(muimport_tests
     SOURCES
         ApproximateNormalsTest.cpp
@@ -48,6 +56,8 @@ nexum_add_tests(muimport_tests
         CacheNamesTest.cpp
         CommandsTest.cpp
         FileConversionTest.cpp
+        GroundConversionTest.cpp
+        GroundFileTest.cpp
         HeightConversionTest.cpp
         HeightFileTest.cpp
         ImportReportTest.cpp
@@ -66,6 +76,7 @@ nexum_add_tests(muimport_tests
         NameEscapingTest.cpp
         OggFileTest.cpp
         OptionsTest.cpp
+        PathNumberTest.cpp
         SourceModelTest.cpp
         TableCheckTest.cpp
         TableChecksumTest.cpp
@@ -115,13 +126,15 @@ nexum_add_tests(muimport_allocation_tests
     DEPS muimport_formats nexum_test_allocation_counter)
 
 # CA-11 of slice 7: the real files of the game against the numbers that the knowledge center measured: the 48 heights of
-# the maps, the data tables with and without a profile, and the audio files, with the hash of each of their folders. It
-# runs only on the computer of the developer, with the data folder of the installation in NEXUM_REAL_DATA; without it, as
-# in the verify and in the CI, the program writes that it is skipped, and CTest reports it as skipped, never as passed.
-# It leaves the models and the textures out, whose conversion takes minutes.
+# the maps, the data tables with and without a profile, and the audio files, with the hash of each of their folders.
+# CA-12 of slice 10: the ground of the 49 maps, with the cells of each texture of Lorencia, the .map that stay closed,
+# and a second import of the ground that does nothing again, into a cache of the test in the build folder. It runs only
+# on the computer of the developer, with the data folder of the installation in NEXUM_REAL_DATA; without it, as in the
+# verify and in the CI, the program writes that it is skipped, and CTest reports it as skipped, never as passed. It
+# leaves the models and the textures out, whose conversion takes minutes.
 nexum_add_tests(muimport_real_data_tests
     SOURCES RealDataTest.cpp
-    DEPS muimport_formats muimport_tool Nexum::Assets Nexum::Platform
+    DEPS muimport_formats muimport_output muimport_tool Nexum::Assets Nexum::Platform nexum_test_paths
     LABELS real-data)
 set_tests_properties(muimport_real_data_tests PROPERTIES SKIP_REGULAR_EXPRESSION "skipped: NEXUM_REAL_DATA")
 
@@ -159,6 +172,16 @@ nexum_add_fuzz_target(muimport_ozb
 nexum_add_fuzz_target(muimport_att
     SOURCES AttributeFuzzTest.cpp
     SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/Attributes"
+    DEPS muimport_formats muimport_tool)
+
+# CA-10 of slice 10: the fuzz target of the ground of the maps reads any bytes, as a file of the installation and
+# spread over the contents of a whole file, in the folder of its map number and in others, and the reading keeps its
+# promises: what it accepts, every byte of the three layers, and its reasons and warnings. Since CA-12, it converts
+# each ground that the reading accepts, writes it as the tile grid of the engine and reads it back. Its seeds, all of
+# them content of the Nexum's own, run here as a test on every system.
+nexum_add_fuzz_target(muimport_map
+    SOURCES GroundFuzzTest.cpp
+    SEEDS "${CMAKE_CURRENT_SOURCE_DIR}/FuzzSeeds/Ground"
     DEPS muimport_formats muimport_tool)
 
 # CA-07 and CA-10 of slice 7: the fuzz target of the data tables checks any bytes against each of the 31 profiles, and

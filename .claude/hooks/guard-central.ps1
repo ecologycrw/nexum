@@ -7,6 +7,12 @@
 # The location of the knowledge center comes from .claude/central.local.json, which stays out of Git.
 # Tests: tests/hooks/guard-central.tests.ps1. This file is a protected "trava".
 
+try { . (Join-Path $PSScriptRoot 'command-text.ps1') }
+catch {
+    [Console]::Error.WriteLine('Blocked by guard-central.ps1: command-text.ps1 could not be loaded, so the request was blocked for safety.')
+    exit 2
+}
+
 # The parts of the knowledge center that the Nexum may read, in lower case (paths are compared in lower case).
 $script:ReadableParts = @('docs', 'knowledge', 'licoes', 'server')
 $script:CleanRoomPart = 'client'
@@ -86,13 +92,100 @@ function Get-PathDecision {
     return New-Decision 'none'
 }
 
+# The local file with the path of the knowledge center, also with a wildcard in its name.
+$script:LocalFile = '(?:central\.local\.json|\.claude[\\/]+central[\w.]*[*?\[])'
+
+# True for the path of the local file. A sentence that names the file is no path: it has spaces, and the only spaces of a
+# path are in the names of its folders.
+function Test-LocalFilePath([string] $Text) {
+    $folderWithSpace = '(?:[a-z]:[\\/]|[\\/.~$%])[^\n]*\s(?!\.claude|central)\S*'
+    return $Text.Trim() -match ('^(?:\S*|' + $folderWithSpace + ')' + $script:LocalFile + '\S*$')
+}
+
+# The words of a command that are only text for it: what a search looks for, and the message of a commit or of a pull
+# request. Returns their positions.
+function Get-TextPositions([string[]] $Values) {
+    $name = $Values[0] -replace '^.*[/\\]', '' -replace '\.exe$', ''
+    $start = 1
+    $options = ''
+    $withValue = ''
+    if ($name -eq 'git') {
+        while ($start -lt $Values.Count -and $Values[$start] -match '^-') { $start += $(if ($Values[$start] -cmatch '^-[cC]$') { 2 } else { 1 }) }
+        if ($start -ge $Values.Count) { return }
+        $name = $Values[$start]
+        $start++
+        if ($name -ne 'grep') { $options = '^(?:-[a-z]*m|--message|--grep|-S|-G)$' }
+    }
+    elseif ($name -eq 'gh') { $options = '^(?:-t|--title|-b|--body)$' }
+    if ($name -match '^(?:[ef]?grep|rg)$') {
+        $options = '^(?:-e|--regexp)$'
+        $withValue = '^(?:-[ABCmgtTdD]|--(?:glob|type|include|exclude|exclude-dir|max-count|context|after-context|before-context))$'
+    }
+    elseif ($name -match '^(?:Select-String|sls)$') {
+        $options = '^-Pattern$'
+        $withValue = '^-(?:Path|LiteralPath|Include|Exclude|Context|Encoding|InputObject)$'
+    }
+    elseif (-not $options) { return }
+
+    $positions = @()
+    $first = -1
+    for ($index = $start; $index -lt $Values.Count; $index++) {
+        if ($Values[$index] -cmatch $options) { $index++; $positions += $index }
+        elseif ($withValue -and $Values[$index] -cmatch $withValue) { $index++ }
+        elseif ($first -lt 0 -and $Values[$index] -notmatch '^-') { $first = $index }
+    }
+    # Without the option, a search looks for its first word.
+    if ($withValue -and $positions.Count -eq 0 -and $first -ge 0) { return $first }
+    return $positions
+}
+
+# P-0074: a command that reads the local file can reach the knowledge center without writing its path. The name of the
+# file inside a message, a search or a sentence passes, and so does asking whether the file exists.
+function Test-ReadsLocalFile {
+    param([string] $Command, [string] $Tool)
+
+    if ($Command -notmatch $script:LocalFile) { return $false }
+    foreach ($part in (Get-RunParts -Command $Command -Tool $Tool)) {
+        $text = $part.Text -replace $script:BeforeProgram, ''
+        if ($text -match '^(?:Test-Path|test|\[\[?|git\s+check-ignore)(?=\s)') { continue }
+
+        $words = @(Get-CommandWords -Text $part.Text -Tool $part.Tool)
+        # An assignment or an "if" before the program is read too, so the positions come from the words without them.
+        $skipped = $words.Count - @(Get-CommandWords -Text $text -Tool $part.Tool).Count
+        $values = @($words | ForEach-Object { Get-WordValue -Word $_ -Tool $part.Tool })
+        $onlyText = @()
+        if ($skipped -lt $values.Count) {
+            $onlyText = @(Get-TextPositions ([string[]]$values[$skipped..($values.Count - 1)]) | ForEach-Object { $_ + $skipped })
+        }
+        # The program of another language, given in the line or in a here-document, opens the file by a text of its own.
+        $isProgram = @($values | Where-Object { $_ -match '(?:^|[/\\])(?:py|python[\d.]*|node|perl|ruby)(?:\.exe)?$' }).Count -gt 0
+
+        for ($index = 0; $index -lt $words.Count; $index++) {
+            if ($onlyText -contains $index) { continue }
+            $texts = @($values[$index]) + @([regex]::Matches($words[$index], '"[^"]*"|''[^'']*''') |
+                    ForEach-Object { Get-WordValue -Word $_.Value -Tool $part.Tool })
+            if ($isProgram) {
+                $texts += @([regex]::Matches($values[$index], '"[^"\n]*"|''[^''\n]*''') | ForEach-Object { $_.Value.Trim('"', "'") })
+            }
+            foreach ($candidate in $texts) {
+                if (Test-LocalFilePath $candidate) { return $true }
+            }
+        }
+    }
+    return $false
+}
+
 function Get-CommandDecision {
-    param([string] $Command, [string] $Central)
+    param([string] $Command, [string] $Central, [string] $Tool = 'Bash')
 
     $text = ($Command -replace '\\', '/').ToLowerInvariant()
     $leaf = $Central.Substring($Central.LastIndexOf('/') + 1)
+    $refusal = 'The knowledge center cannot be reached from the terminal. Use the Read and Grep tools, or /consultar-central.'
     if ($text.Contains($leaf)) {
-        return New-Decision 'deny' 'The knowledge center cannot be reached from the terminal. Use the Read and Grep tools, or /consultar-central.'
+        return New-Decision 'deny' $refusal
+    }
+    if (Test-ReadsLocalFile -Command $Command -Tool $Tool) {
+        return New-Decision 'deny' "$refusal The file with its path, .claude/central.local.json, is for the Read tool only."
     }
 
     $recursive = '(\bgrep\b[^;&|]*\s-[a-z]*r|\brg\b|\bfind\b|\btree\b|\bls\b[^;&|]*\s-[a-z]*r|\bget-childitem\b[^;&|]*-recurse|\bgci\b[^;&|]*-recurse|\bdir\b[^;&|]*-recurse)'
@@ -127,7 +220,7 @@ function Get-CentralDecision {
     $central = ConvertTo-NormalPath -Path $CentralPath
 
     if ($ToolName -eq 'Bash' -or $ToolName -eq 'PowerShell') {
-        return Get-CommandDecision -Command ([string]$ToolInput.command) -Central $central
+        return Get-CommandDecision -Command ([string]$ToolInput.command) -Central $central -Tool $ToolName
     }
 
     $isWrite = @('Edit', 'Write', 'MultiEdit', 'NotebookEdit') -contains $ToolName
@@ -195,8 +288,13 @@ if ($MyInvocation.InvocationName -ne '.') {
         Stop-WithBlock '.claude/central.local.json is invalid: it needs a "path" field. Ask the owner to fix it.'
     }
 
-    $decision = Get-CentralDecision -ToolName ([string]$payload.tool_name) -ToolInput $payload.tool_input `
-        -CentralPath $centralPath -WorkingDirectory ([string]$payload.cwd)
+    try {
+        $decision = Get-CentralDecision -ToolName ([string]$payload.tool_name) -ToolInput $payload.tool_input `
+            -CentralPath $centralPath -WorkingDirectory ([string]$payload.cwd)
+    }
+    catch {
+        Stop-WithBlock "the request could not be understood, so it was blocked for safety: $($_.Exception.Message)"
+    }
 
     switch ($decision.Decision) {
         'deny' { Stop-WithBlock $decision.Reason }

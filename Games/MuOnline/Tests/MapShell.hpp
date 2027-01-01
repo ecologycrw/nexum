@@ -27,12 +27,14 @@
 #include "Mu/Characters/CharactersData.hpp"
 #include "Mu/MapTool/AroundPanel.hpp"
 #include "Mu/MapTool/CellInspector.hpp"
+#include "Mu/MapTool/HeroOrders.hpp"
 #include "Mu/MapTool/LayersPanel.hpp"
 #include "Mu/MapTool/MapArrangement.hpp"
 #include "Mu/MapTool/MapChoice.hpp"
 #include "Mu/MapTool/MapList.hpp"
 #include "Mu/MapTool/MapOpening.hpp"
 #include "Mu/MapTool/MapPanel.hpp"
+#include "Mu/MapTool/MapPeople.hpp"
 #include "Mu/MapTool/MapView.hpp"
 #include "Mu/MapTool/MapsPanel.hpp"
 #include "Mu/MapTool/ObjectInspector.hpp"
@@ -55,7 +57,6 @@
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 #include "Nexum/Platform/Application.hpp"
 #include "Nexum/Platform/Input.hpp"
-#include "Nexum/Platform/VideoSystem.hpp"
 #include "Nexum/Platform/Window.hpp"
 #include "Nexum/Render/GpuDevice.hpp"
 #include "Nexum/Render/MeshStore.hpp"
@@ -66,6 +67,7 @@
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "Nexum/Time/Seconds.hpp"
 
+#include "GpuOfTests.hpp"
 #include "MapTestCache.hpp"
 #include "ViewerSetup.hpp"
 #include "ViewerShell.hpp"
@@ -174,9 +176,9 @@ struct SessionOfTool {
 struct MapShell {
     map_test_cache::OpenCache cache;
     nexum::platform::PixelSize targetSize;
-    nexum::platform::VideoSystem video = Require(nexum::platform::VideoSystem::Start());
-    nexum::render::GpuDevice device =
-        Require(nexum::render::GpuDevice::Create(video, nexum::render::GpuDeviceOptions{}));
+    // The device may be the one of the last case of the same file.
+    std::shared_ptr<gpu_of_tests::Gpu> gpu = gpu_of_tests::OpenGpu();
+    nexum::render::GpuDevice& device = gpu->device;
     nexum::render::MeshStore meshes = Require(nexum::render::MeshStore::Create(device, 1));
     nexum::render::TextureStore textures;
     nexum::render::OffscreenTarget target = Require(nexum::render::OffscreenTarget::Create(
@@ -196,6 +198,7 @@ struct MapShell {
     const mu::world::WorldView* seenWorld = &world;
     mu::maptool::ObjectPlaces places;
     mu::maptool::SessionMap session;
+    mu::maptool::HeroOrders orders;
     // How far each frame is from the last tick to the next one.
     float alpha = 0.0F;
     const mu::maptool::MapPanel* mapPanel = nullptr;
@@ -219,8 +222,9 @@ struct MapShell {
         : cache(std::move(files), held), targetSize(pixels),
           textures(Require(nexum::render::TextureStore::Create(device, storeRoom))),
           seenWorld(client != nullptr ? &client->View() : &world), places(*seenWorld, client),
-          session(places, opening, view), shell(std::make_unique<nexum::authoring::ToolShell>(Require(
-                                              nexum::authoring::ToolShell::Create(shellLog, arrangement)))) {
+          session(places, opening, view), orders(client, session),
+          shell(std::make_unique<nexum::authoring::ToolShell>(
+              Require(nexum::authoring::ToolShell::Create(shellLog, arrangement)))) {
         const auto cellKind = Require(shell->AddSelectionKind(
             mu::maptool::kCellKindTitle, std::make_unique<mu::maptool::CellInspector>(opening)));
         const auto objectKind = Require(
@@ -228,8 +232,8 @@ struct MapShell {
                                     std::make_unique<mu::maptool::ObjectInspector>(places, characters)));
         choice.emplace(shell->Choice(), cellKind, objectKind);
         mapPanel = Add(std::make_unique<mu::maptool::MapPanel>(
-            opening, view, mu::maptool::SessionOnMap{.map = &session, .client = client}, *choice, textures,
-            cache.log));
+            opening, view, mu::maptool::SessionOnMap{.map = &session, .client = client, .orders = &orders},
+            *choice, textures, cache.log));
     }
 
     // The same with the list of the maps, whose reading starts here, and the panels Maps and Layers.

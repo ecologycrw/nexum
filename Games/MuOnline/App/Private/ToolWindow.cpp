@@ -61,12 +61,20 @@ core::Result<ToolWindow> ToolWindow::Open(const ClientOptions& options, const To
     if (!textures) {
         return tl::unexpected(textures.error());
     }
+    std::optional<render::GroundStore> grounds;
+    if (choices.groundRoom) {
+        auto made = render::GroundStore::Create(*device, *choices.groundRoom);
+        if (!made) {
+            return tl::unexpected(made.error());
+        }
+        grounds.emplace(std::move(*made));
+    }
     auto target = render::WindowTarget::Claim(*device, *window);
     if (!target) {
         return tl::unexpected(target.error());
     }
     return ToolWindow(Parts{std::move(sdlLog), std::move(*video), std::move(*device), std::move(*window),
-                            std::move(*meshes), std::move(*textures), std::move(*target)},
+                            std::move(*meshes), std::move(*textures), std::move(grounds), std::move(*target)},
                       options, choices, log);
 }
 
@@ -121,15 +129,22 @@ core::Result<bool> ToolWindow::ShowFrame(const std::function<core::Result<render
     if (!m_parts.window.IsVisible()) {
         return false;
     }
-    if (auto shown = draw(); !shown) {
+    const core::Result<render::FrameOutcome> shown = draw();
+    if (!shown) {
         return core::MakeError("could not show the frame: " + shown.error().message);
+    }
+    if (*shown == render::FrameOutcome::Shown) {
+        m_processor.EndFrame(LastScreenWait());
     }
     return true;
 }
 
 core::Result<render::FrameOutcome> ToolWindow::Draw(const render::SceneList& scene,
                                                     const render::OverlayList& overlay) {
-    auto shown = m_parts.target.PresentScene(scene, m_parts.meshes, m_parts.textures, overlay);
+    auto shown =
+        m_parts.grounds
+            ? m_parts.target.PresentScene(scene, m_parts.meshes, m_parts.textures, *m_parts.grounds, overlay)
+            : m_parts.target.PresentScene(scene, m_parts.meshes, m_parts.textures, overlay);
     if (shown) {
         render::WarnAboutSamplers(LastFrameStats(), *m_log);
     }

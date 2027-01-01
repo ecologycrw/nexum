@@ -3,6 +3,12 @@
 # Exit code 2 blocks the command; the message on stderr is shown to the agent.
 # Tests: tests/hooks/guard-bash.tests.ps1. This file is a protected "trava".
 
+try { . (Join-Path $PSScriptRoot 'command-text.ps1') }
+catch {
+    [Console]::Error.WriteLine('Blocked by guard-bash.ps1: command-text.ps1 could not be loaded, so the command was blocked for safety.')
+    exit 2
+}
+
 # A redirect (>, >>, Out-File) into the Windows temporary folder: $env:TEMP, $env:TMP or the folder's literal path.
 function Get-TemporaryRedirectPattern {
     $roots = @('\$env:TEMP', '\$env:TMP', '\$\{env:TEMP\}', '\$\{env:TMP\}')
@@ -19,7 +25,8 @@ function Get-TemporaryRedirectPattern {
 function Get-GuardViolation {
     param(
         [Parameter(Mandatory = $true)] [AllowEmptyString()] [string] $Command,
-        [string] $CurrentBranch = ''
+        [string] $CurrentBranch = '',
+        [string] $Tool = 'Bash'
     )
 
     $c = ($Command -replace '\s+', ' ').Trim()
@@ -84,6 +91,7 @@ function Get-GuardViolation {
 
     # Protected files ("travas") must be changed with the editing tools, which ask the owner first.
     $protected = '(\.(claude|githooks|github)([/\\\s"'']|$)|\bAGENTS\.md|\bCLAUDE\.md|\bcmake[/\\]|CMakePresets\.json|vcpkg(-configuration)?\.json|\.clang-(format|tidy)|\.editorconfig|scripts[/\\]dev\.py|scripts[/\\]checks|tests[/\\]architecture|tests[/\\]hooks|tests[/\\]visual[/\\]approved|docs[/\\]referencia|docs[/\\](VISION|ROADMAP|VISUAL)\.md)'
+    if ($c -notmatch $protected) { return $null }
     # Not writes: discarded output, arrows in code, and e-mail addresses such as the Co-Authored-By line.
     $withoutHarmlessRedirects = $c -replace '\d?>&\d|\d?>\s*(/dev/null|\$null|nul)\b|=>|->|<[^<>\s]+@[^<>\s]+>', ' '
     # Not writes either: saving output in the Windows temporary folder with > or Out-File. Only a literal path is
@@ -91,58 +99,43 @@ function Get-GuardViolation {
     # Moving, copying or deleting into that folder is still a write (P-0012).
     $withoutHarmlessRedirects = $withoutHarmlessRedirects -replace (Get-TemporaryRedirectPattern), ' '
     # A > inside quotes is text, such as the >= of a filter, unless the command runs another command from that text.
+    # The -c and the -e of a program that only reads, such as grep -c, are not those of bash -c. Two of them have an
+    # option that runs another program (rg --pre and git grep -O), and with it they are like any other.
     $runsInnerCommand = '(^|[\s"''])-(c|e|Command|EncodedCommand|ec|ArgumentList)\b|--eval\b|\b(eval|iex|Invoke-Expression|Start-Process)\b|\bcmd(\.exe)?\s+/c\b'
-    if ($withoutHarmlessRedirects -notmatch $runsInnerCommand) {
+    $onlyReads = '^(?:git\s+(?:-C\s+(?:"[^"]*"|''[^'']*''|\S+)\s+)?grep|[ef]?grep|rg|wc|cut|head|tail|uniq)(?=\s)(?!.*(?:--pre\b|--open-files|(?-i:\s-O)))'
+    $runs = $false
+    foreach ($part in (Get-RunParts -Command $Command -Tool $Tool)) {
+        $reads = ($part.Text -replace $script:BeforeProgram, '') -match $onlyReads
+        if ($part.RunsText -or (-not $reads -and (ConvertFrom-PlainText $part.Text) -match $runsInnerCommand)) { $runs = $true }
+    }
+    if (-not $runs) {
         $withoutHarmlessRedirects = [regex]::Replace($withoutHarmlessRedirects, '''[^'']*''|"[^"]*"',
             [System.Text.RegularExpressions.MatchEvaluator] { param($quoted) $quoted.Value.Replace('>', '_') })
     }
     $write = '(>|\bsed\s[^;&|]*-i|\btee\b|\b(rm|mv|cp|truncate|del|rmdir)\s|Set-Content|Add-Content|Out-File|Remove-Item|Move-Item|Copy-Item|New-Item|Rename-Item|' + $git + '(rm|mv|checkout|restore|apply)\b)'
-    if ($c -match $protected -and $withoutHarmlessRedirects -match $write) {
+    if ($withoutHarmlessRedirects -match $write) {
         return 'Protected files (travas) cannot be changed from the terminal. Use the editing tools, which ask the owner first, and explain why the change is needed.'
     }
 
     return $null
 }
 
-# The commands of a line, each from its first word, without what only names a command: the body of a here-document or of
-# a here-string, the comments and the separators inside quotes. Each tool has its own escape character.
-function Get-CommandParts {
-    param([AllowEmptyString()] [string] $Command, [string] $Tool)
-
-    $escape = if ($Tool -eq 'PowerShell') { '`' } else { '\\' }
-    $text = $Command -replace '\r\n?', "`n"
-    $text = $text -replace '(<<-?\s*(["'']?)(\w+)\2[^\n]*)(?:\n[\s\S]*?)??\n[ \t]*\3[ \t]*(?=\n|$)', '$1'
-    $pieces = '@''\n[\s\S]*?\n''@|@"\n[\s\S]*?\n"@|(?<=^|[\s;])#[^\n]*|' + $escape + '[\s\S]|''[^'']*''|"(?:[^"' +
-        $escape + ']|' + $escape + '[\s\S])*"'
-    $text = [regex]::Replace($text, $pieces, [System.Text.RegularExpressions.MatchEvaluator] {
-            param($piece)
-            $value = $piece.Value
-            if ($value[0] -eq '@') { return "''" }
-            if ($value[0] -eq '#') { return '' }
-            if ($value[0] -eq '"' -or $value[0] -eq "'") { return $value -replace '[;|&(){}\n]', '_' }
-            if ($value[1] -eq "`n") { return ' ' }
-            return $value
-        })
-    # A single & runs the program that comes after it in PowerShell, so it stays at the start of the part.
-    return @(($text -replace '&&', ';' -replace '&', ';&') -split '[;|(){}\n]' | ForEach-Object { $_.Trim() } |
-            Where-Object { $_ })
-}
-
 # P-0072: cmake --build, ctest and the test programs run only through scripts/dev.py, which prepares their environment.
-# Only the first word of each command counts, so a text that names them passes. MuClient, muimport and visualproof are
-# not tests. The profiler and the fuzzing of Linux have no command in the script (docs/setup/DEV.md), so they pass too.
+# Only the first word of each command counts, so a text that names them passes, unless another shell runs that text.
+# MuClient, muimport and visualproof are not tests. The build with the profiler and the fuzzing of Linux have no command
+# in the script (docs/setup/DEV.md), so they pass too.
 function Get-DirectRunViolation {
     param([AllowEmptyString()] [string] $Command, [string] $Tool = 'Bash')
 
-    $before = '^(?:(?:if|while|until|do|then|else|time|exec|nohup|command|env|!)\s+|timeout\s+(?:-\S+\s+)*\S+\s+' +
-        '|[A-Za-z_]\w*=(?:"[^"]*"|''[^'']*''|[^\s"''])*\s+|\$[\w:]+\s*=\s*)+'
-    foreach ($part in (Get-CommandParts -Command $Command -Tool $Tool)) {
-        $called = $part.StartsWith('&')
-        $part = ($part -replace '^&\s*', '') -replace $before, ''
+    $folderOfProfiler = 'build[\\/][\w-]*profiler\b'
+    $profiler = if ($Command -match $folderOfProfiler) { $Matches[0].Replace('\', '/') } else { '' }
+    foreach ($run in (Get-RunParts -Command $Command -Tool $Tool)) {
+        $part = $run.Text -replace $script:BeforeProgram, ''
+        $called = $run.Text.Substring(0, $run.Text.Length - $part.Length) -match '&|Start-Process'
         if ($part -notmatch '^(?:"[^"]*"|''[^'']*''|[^\s"''])+') { continue }
         $word = $Matches[0]
         # In PowerShell, a text between quotes is only a text, unless & runs it.
-        if ($Tool -eq 'PowerShell' -and -not $called -and $word -match '^["'']') { continue }
+        if ($run.Tool -eq 'PowerShell' -and -not $called -and $word -match '^["'']') { continue }
         $path = ($word -replace '["'']', '').Replace('\', '/')
         if ($path -notmatch '^(?<folder>[^=,]*/)?(?<name>[\w-]+)(\.exe)?$') { continue }
         $folder = $Matches['folder']
@@ -170,9 +163,14 @@ function Get-DirectRunViolation {
         }
         if (-not $right) { continue }
 
+        # The script does not know the folder of the profiler, so its commands would answer for another build.
+        if ($profiler -and ($part -match $folderOfProfiler -or $part -notmatch '\s--preset\b|build[\\/]')) {
+            if ($right -eq 'build') { $right = 'test' }
+            return "The folder of the profiler has no command in scripts/dev.py, and its tests run only in the CI (docs/TECH_DEBT.md, TD-0012). Run: cmake --build $profiler (from the folder of the project; docs/setup/DEV.md, `"Profiler`"), and then the MuClient of that folder. To test, use the usual build: py scripts/dev.py $right."
+        }
         if ($part -match '-release\b') { $right = 'release' }
         elseif ($part -match '-asan\b') { $right = if ($right -like 'one *') { "$right --sanitize" } else { 'sanitize' } }
-        return "Do not call cmake --build, ctest or a test program directly: outside the environment that scripts/dev.py prepares, they have already erased the configuration of a build folder and opened error windows on the owner's screen. Run: py scripts/dev.py $right (one takes a target or a test, or --label NAME, with --case TEXT, --sanitize and --repeat N; docs/setup/DEV.md)."
+        return "Do not call cmake --build, ctest or a test program directly: outside the environment that scripts/dev.py prepares, they have already erased the configuration of a build folder and opened error windows on the owner's screen. Run: py scripts/dev.py $right (one takes a target or a test, or --label NAME, with --case TEXT, --sanitize and --repeat N; on Linux, python3 in the place of py; docs/setup/DEV.md)."
     }
     return $null
 }
@@ -200,9 +198,15 @@ if ($MyInvocation.InvocationName -ne '.') {
         $branch = ''
     }
 
-    $reason = Get-GuardViolation -Command $command -CurrentBranch $branch.Trim()
-    if (-not $reason) {
-        $reason = Get-DirectRunViolation -Command $command -Tool ([string]$payload.tool_name)
+    try {
+        $tool = [string]$payload.tool_name
+        $reason = Get-GuardViolation -Command $command -CurrentBranch $branch.Trim() -Tool $tool
+        if (-not $reason) {
+            $reason = Get-DirectRunViolation -Command $command -Tool $tool
+        }
+    }
+    catch {
+        $reason = "the command could not be understood, so it was blocked for safety: $($_.Exception.Message)"
     }
     if ($reason) {
         [Console]::Error.WriteLine("Blocked by .claude/hooks/guard-bash.ps1: $reason")

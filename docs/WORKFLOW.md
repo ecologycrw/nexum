@@ -50,11 +50,11 @@ Cada fatia tem uma pasta `specs/NNNN-nome/`. A fatia N fica na pasta de número 
 | `spec.md` | O quê e por quê; critérios de aceitação `CA-xx`; o nível de paridade tocado | dono | quase nunca depois de aprovada |
 | `plan.md` | Como; a visão de destino; as simplificações provisórias; **as fontes da central usadas e a suficiência de cada descrição** | dono, pelo resumo | pouco |
 | `tasks.md` | Em que passos; é a memória entre sessões | — | o tempo todo |
-| `report.md` | O que aconteceu; a prova de cada CA; **a checklist de sala limpa**; o que o dono deve testar | dono, junto com o PR | não, depois de concluída |
+| `report.md` | O que aconteceu; a prova de cada CA; **a checklist de sala limpa**; o que o dono deve testar, com o ensaio de cada passo ([P-0083](PROPOSALS.md)) | dono, junto com o PR | não, depois de concluída |
 
 - O status fica no front matter do `spec.md`: `rascunho` → `aprovada` → `em-andamento` → `concluida`.
 - O andamento das tarefas fica só no `tasks.md`. O STATUS aponta para ele e não repete números de tarefa nem contagens, porque uma cópia envelhece na tarefa seguinte. O hook do início da sessão conta as tarefas e mostra a próxima a partir do `tasks.md` ([P-0003](PROPOSALS.md)).
-- Todo CA tem uma prova: um teste com a etiqueta `[NNNN-CA-xx]` ([Testes](CONVENTIONS.md#testes)) ou uma verificação manual descrita no report.
+- Todo CA tem uma prova: um teste com a etiqueta `[NNNN-CA-xx]` ([Testes](CONVENTIONS.md#testes)) ou uma verificação manual descrita no report. A checagem `docs` cobra a etiqueta assim que termina a última tarefa que cita o critério ([P-0082](PROPOSALS.md)).
 - A spec aprovada não é editada em silêncio. Uma mudança de escopo é registrada no report ou volta para a aprovação do dono.
 - Uma fatia grande demais vira duas fatias, nunca specs dentro de specs.
 - Toda fatia que muda o que aparece na tela tem uma **prova visual** ([guia visual](VISUAL.md#prova-visual)).
@@ -181,7 +181,7 @@ flowchart LR
 
 A seção "Histórico" do [STATUS](STATUS.md) ganha uma linha quando a spec de uma fatia é aprovada, quando a fatia é fechada e quando o dono faz o merge. A linha do merge é escrita pela etapa seguinte, o `/planejar` ou o `/consolidar`, porque o merge acontece no navegador, fora de qualquer sessão. Uma consolidação e uma resposta da central que destrava uma fatia também ganham uma linha.
 
-Cada linha tem uma ou duas frases e o link do report: o detalhe fica nele e nos commits. A seção "Agora" tem só a fatia em andamento ou a última, a próxima e os avisos que ainda valem. As fatias anteriores ficam em "Concluídas", no ROADMAP. O hook do início da sessão mostra essa seção em toda sessão, e um texto longo é cortado pelo Claude Code.
+Cada linha tem uma ou duas frases e o link do report: o detalhe fica nele e nos commits. A seção "Agora" tem só a fatia em andamento ou a última, a próxima e os avisos que ainda valem. As fatias anteriores ficam em "Concluídas", no ROADMAP. O hook do início da sessão mostra essa seção em toda sessão, e um texto longo é cortado pelo Claude Code. Por isso, a checagem `docs` recusa um "Agora" com mais de 3.000 caracteres ([P-0085](PROPOSALS.md)).
 
 ## Tipos de documento
 

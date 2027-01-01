@@ -11,6 +11,8 @@
 //   the heights has only these two outcomes (the plan of slice 7, "O relatório");
 // - the attributes of a map (World{N}/EncTerrain{M}.att) are converted to a cell grid, or fail (the plan of
 //   slice 8, "Os atributos no muimport");
+// - the ground of a map (World{N}/EncTerrain{N}.map) is converted to a tile grid, or fails (the plan of slice
+//   10, "O chão no cache");
 // - a data table with a profile is only checked, and never fails: a difference from its profile is a warning
 //   (the plan of slice 7, "As tabelas no muimport", and decision 3); a .cws without a profile is another
 //   content;
@@ -26,6 +28,7 @@
 #include <string_view>
 #include <vector>
 
+#include "MuImport/Formats/Attributes/AttributeFile.hpp"
 #include "MuImport/Formats/Audio/AudioIdentity.hpp"
 #include "MuImport/Formats/Height/HeightFile.hpp"
 #include "MuImport/Formats/Table/TableCheck.hpp"
@@ -39,10 +42,12 @@ namespace muimport::convert {
 // mode, and whoever finds the file by its path gives the kind of its folder (HeightKindOf). Nor do they say
 // the profile of a data table, which only its path gives (formats::TableIdentityOf): a table is checked by
 // formats::CheckTable, with that profile, and its check gives its entry (CheckedTableFile), and not
-// ConvertFile. Nor the number of the folder of the attributes of a map, which their reading compares with the
-// header: ConvertAttributeFile takes it, and not ConvertFile. The kind of an audio file comes from its
-// content, and its extension gives only the kind that the content should have: so an audio file has one kind
-// for each extension (AudioKindOfExtension).
+// ConvertFile. Nor the two numbers of the path of the attributes of a map, which their reading compares with
+// the header and with the files that the original game opens: ConvertAttributeFile takes them, and not
+// ConvertFile. Nor the number of the path of the ground of a map, which its reading compares with the header:
+// ConvertGroundFile takes it. The kind of an audio file comes from its content, and its extension gives only
+// the kind that the content should have: so an audio file has one kind for each extension
+// (AudioKindOfExtension).
 enum class SourceKind : std::uint8_t {
     // A model (.bmd), which may also hold another content.
     Model,
@@ -58,6 +63,8 @@ enum class SourceKind : std::uint8_t {
     TwentyFourBitHeights,
     // The attributes of the cells of a map, World{N}/EncTerrain{M}.att.
     Attributes,
+    // The ground of a map, World{N}/EncTerrain{N}.map.
+    Ground,
     // A data table with a profile, a .bmd or the path of the camera at the login, World74/CWScript74.cws.
     Table,
     // A .cws at another path, such as World78/CWScript78.cws, which the game does not read: another content,
@@ -87,23 +94,25 @@ enum class SourceKind : std::uint8_t {
 
 struct ConvertedFile {
     nexum::assets::CacheOutcome outcome = nexum::assets::CacheOutcome::Failed;
-    // The kind of the result, and its bytes in the format of the engine: a model, a texture, a height grid or
-    // a cell grid. Only a converted file has one.
+    // The kind of the result, and its bytes in the format of the engine: a model, a texture, a height grid, a
+    // cell grid or a tile grid. Only a converted file has one.
     nexum::assets::CacheResultKind resultKind = nexum::assets::CacheResultKind::None;
     std::vector<std::byte> result;
     // The warnings, in the order they came, and then the reason of a refusal or of a failure. For a model:
     // the ones of the opening, of the reading of the body and of the conversion, and the warning of the
     // approximate normals, with the corners of every mesh. When the body is refused, only the warnings of
     // the opening come before the reason: the reading of the body gives its warnings only with the model.
-    // For the heights and the attributes of a map: the warnings of the reading, and a refused reading gives
-    // none. For a table: each difference from its profile. For an audio file: the warning of a content that
-    // is not the one of its extension, and then the ones of the identification (formats::AudioIdentity).
+    // For the heights, the attributes and the ground of a map: the warnings of the reading, and a refused
+    // reading gives none. For a table: each difference from its profile. For an audio file: the warning of a
+    // content that is not the one of its extension, and then the ones of the identification
+    // (formats::AudioIdentity).
     std::vector<std::string> messages;
     // The counts of a converted file, as the index keeps them: the ones of a model for the report
-    // (ModelCounts.hpp), the bits of converted heights (HeightConversion.hpp, kCountHeightBits), and the ones
-    // of converted attributes (AttributeConversion.hpp, CountAttributes); the ones of a checked table
-    // (kCountTableChecksum and kCountTableRecords); and the ones of an identified audio file (kCountAudioKind
-    // and the numbers of its header). None for anything else.
+    // (ModelCounts.hpp), the bits of converted heights (HeightConversion.hpp, kCountHeightBits), the ones of
+    // converted attributes (AttributeConversion.hpp, CountAttributes) and the ones of a converted ground
+    // (GroundConversion.hpp, CountGround); the ones of a checked table (kCountTableChecksum and
+    // kCountTableRecords); and the ones of an identified audio file (kCountAudioKind and the numbers of its
+    // header). None for anything else.
     std::vector<nexum::assets::CacheCount> counts;
 };
 
@@ -142,21 +151,30 @@ static_assert(kCountAudioKind < kCountAudioBitsPerSample && kCountAudioBitsPerSa
 
 // Converts the bytes of a whole file of the kind given. `source` is their SHA-256, which the result keeps.
 // `kind` is not SourceKind::Table, whose entry CheckedTableFile gives, nor SourceKind::Attributes, which
-// ConvertAttributeFile converts. An audio file is only identified
-// (formats::IdentifyAudio), without a result: it is checked, with the counts of its kind and of the numbers
-// of its header. When its content is a WAV, an MP3 or an Ogg, but not the one of its extension, the first
-// message says so; a kind that is not known has only the warning of the identification, which already says
-// that the content is none of the three.
+// ConvertAttributeFile converts, nor SourceKind::Ground, which ConvertGroundFile converts. An audio file is
+// only identified (formats::IdentifyAudio), without a result: it is checked, with the counts of its kind and
+// of the numbers of its header. When its content is a WAV, an MP3 or an Ogg, but not the one of its
+// extension, the first message says so; a kind that is not known has only the warning of the identification,
+// which already says that the content is none of the three.
 [[nodiscard]] ConvertedFile ConvertFile(SourceKind kind, std::span<const std::byte> file,
                                         const nexum::core::Sha256Digest& source);
 
-// Converts the bytes of a whole attribute file of the folder World{`folderNumber`}, a file of the kind
+// Converts the bytes of a whole attribute file, whose path has `numbers`, a file of the kind
 // SourceKind::Attributes, to the cell grid of the engine (AttributeConversion.hpp), with the warnings of its
 // reading (formats::ReadAttributeFile) as its messages and its three counts: the bytes per cell and the cells
 // that the client and the server let be walked on (CountAttributes). Every refusal of the reading is a
 // failure, with the reason. `source` is the SHA-256 of the bytes.
-[[nodiscard]] ConvertedFile ConvertAttributeFile(std::span<const std::byte> file, std::uint32_t folderNumber,
+[[nodiscard]] ConvertedFile ConvertAttributeFile(std::span<const std::byte> file,
+                                                 const formats::AttributeFileNumbers& numbers,
                                                  const nexum::core::Sha256Digest& source);
+
+// Converts the bytes of a whole ground file of the folder World{folderNumber}, a file of the kind
+// SourceKind::Ground, to the tile grid of the engine (GroundConversion.hpp), with the warnings of its reading
+// (formats::ReadGroundFile) as its messages and its counts, the cells of each texture in the two layers and
+// the ones where the two mix (CountGround). Every refusal of the reading is a failure, with the reason.
+// `source` is the SHA-256 of the bytes.
+[[nodiscard]] ConvertedFile ConvertGroundFile(std::span<const std::byte> file, std::uint32_t folderNumber,
+                                              const nexum::core::Sha256Digest& source);
 
 // A whole data table after the check of its bytes against the profile that its path gave (formats::
 // CheckTable), without converting them: the file is checked, without a result, with the warnings of the

@@ -56,7 +56,7 @@
 #include "Nexum/Animation/BonePalette.hpp"
 #include "Nexum/Animation/FrameAdvance.hpp"
 #include "Nexum/Animation/Skeleton.hpp"
-#include "Nexum/Assets/ModelLoader.hpp"
+#include "Nexum/AssetLoading/ModelLoader.hpp"
 #include "Nexum/Core/Math.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Core/Rgba8.hpp"
@@ -108,10 +108,10 @@ public:
     // each in the folder of its own model (mu::assets::TextureFolderOfModel). The job system, the loader and
     // `log` must outlive the viewer; the loader must be Idle, and only the viewer uses it.
     [[nodiscard]] static std::unique_ptr<ModelViewer>
-    Start(nexum::jobs::JobSystem& jobs, nexum::assets::ModelLoader& loader,
+    Start(nexum::jobs::JobSystem& jobs, nexum::asset_loading::ModelLoader& loader,
           std::vector<std::string> textureFolders, nexum::debug::Logger& log, nexum::time::Seconds now);
 
-    ModelViewer(nexum::jobs::JobSystem& jobs, nexum::assets::ModelLoader& loader,
+    ModelViewer(nexum::jobs::JobSystem& jobs, nexum::asset_loading::ModelLoader& loader,
                 std::vector<std::string> textureFolders, nexum::debug::Logger& log, nexum::time::Seconds now);
     ModelViewer(const ModelViewer&) = delete;
     ModelViewer& operator=(const ModelViewer&) = delete;
@@ -262,20 +262,20 @@ public:
     // The model shown, as the loader gave it, with its meshes and its textures on the GPU, for the inspector
     // of the model: for a character or a monster with a body, the model of the player, whose skeleton gives
     // the pose; nothing without a model shown.
-    [[nodiscard]] const nexum::assets::LoadedModel* Shown() const noexcept {
+    [[nodiscard]] const nexum::asset_loading::LoadedModel* Shown() const noexcept {
         return m_opening.Opened() ? &m_opening.Models().front() : nullptr;
     }
     // The models of the figure shown, as the loader gave them, in the order of the figure: the model alone,
     // or the model of the player and then the parts of a character, in the order they are drawn, or of the
     // body of a monster; none without a figure shown.
-    [[nodiscard]] std::span<const nexum::assets::LoadedModel> FigureModels() const noexcept {
+    [[nodiscard]] std::span<const nexum::asset_loading::LoadedModel> FigureModels() const noexcept {
         return m_opening.Models();
     }
     // The models of the figure shown whose meshes are drawn, in the order of the figure: the model alone, for
     // a loose model or a monster model, or the parts of a character or of a body, after the model of the
     // player, which only gives the pose (Shown); none without a figure shown. MeshStates has their meshes,
     // in this order.
-    [[nodiscard]] std::span<const nexum::assets::LoadedModel> DrawnModels() const noexcept;
+    [[nodiscard]] std::span<const nexum::asset_loading::LoadedModel> DrawnModels() const noexcept;
     // Where the data of the figure shown come from: the source of the class of a character, or of the
     // monster, as the data give it (ADR 0037); empty for a loose model, which has no data, and without a
     // figure shown.
@@ -362,20 +362,20 @@ private:
     // the skeleton of the first model and the room of its pose, and the camera; then writes to the log what
     // was loaded, and plays its first clip. Refuses a part of a character or of a body that does not fit the
     // skeleton, and a figure with more meshes to draw than a scene holds.
-    [[nodiscard]] nexum::core::Result<void> Show(std::span<const nexum::assets::LoadedModel> models);
+    [[nodiscard]] nexum::core::Result<void> Show(std::span<const nexum::asset_loading::LoadedModel> models);
     // Keeps, after those of the models before, the state of each mesh of the model, with the meshes of the
     // data of the figure, and the meshes that the viewer draws, each with its state, and writes to the log
     // what it cannot draw of their materials, naming the model `name`. Gives the numbers of those meshes in
     // the model.
-    [[nodiscard]] std::vector<std::size_t> KeepDrawnMeshes(const nexum::assets::LoadedModel& loaded,
+    [[nodiscard]] std::vector<std::size_t> KeepDrawnMeshes(const nexum::asset_loading::LoadedModel& loaded,
                                                            const std::string& name);
     // Makes the skeleton, the room of the pose and the pose of the reference key, and finds whether some clip
     // has keys. Gives the reference pose, which frames the camera.
     [[nodiscard]] std::vector<nexum::core::DMat4> PreparePose(const nexum::assets::Model& model);
     // Writes to the log what was loaded, and the clips of `posed`, the model whose skeleton gives the pose,
     // that it cannot play; `drawn` are the models whose meshes are drawn.
-    void ReportShown(const nexum::assets::LoadedModel& posed,
-                     std::span<const nexum::assets::LoadedModel> drawn);
+    void ReportShown(const nexum::asset_loading::LoadedModel& posed,
+                     std::span<const nexum::asset_loading::LoadedModel> drawn);
     // Plays `clip` from key 0, with nothing of the tick before.
     void StartClip(std::size_t clip) noexcept;
     // Plays the state at `state`, which the model can play, from key 0, at the speed and with the end of the

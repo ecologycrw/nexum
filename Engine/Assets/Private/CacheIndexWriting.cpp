@@ -5,6 +5,7 @@
 
 #include "CacheIndexLayout.hpp"
 #include "CacheIndexRules.hpp"
+#include "HeaderStart.hpp"
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Core/ByteWriter.hpp"
 #include "Text.hpp"
@@ -62,10 +63,7 @@ core::Result<std::vector<std::byte>> WriteCacheIndex(const CacheIndex& index) {
         return tl::unexpected(valid.error());
     }
     ByteWriter writer;
-    writer.WriteBytes(layout::kMark);
-    writer.Write(kCacheIndexFormatVersion);
-    writer.Write(std::uint16_t{0});
-    writer.Write(index.conversionVersion);
+    WriteHeaderStart(writer, layout::kFormat, index.conversionVersion);
     // Fewer than 2^32: the size of the file passed kLargestCacheIndex.
     writer.Write(static_cast<std::uint32_t>(index.entries.size()));
     for (const CacheEntry& entry : index.entries) {

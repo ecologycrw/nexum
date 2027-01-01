@@ -1,7 +1,10 @@
 #include <doctest/doctest.h>
 
 #include <array>
+#include <chrono>
+#include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <utility>
 
 #include "Nexum/Core/Image.hpp"
@@ -12,11 +15,15 @@
 #include "Nexum/Render/DrawList.hpp"
 #include "Nexum/Render/FrameStats.hpp"
 #include "Nexum/Render/GpuDevice.hpp"
+#include "Nexum/Render/GroundStore.hpp"
 #include "Nexum/Render/MeshStore.hpp"
 #include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/SceneList.hpp"
+#include "Nexum/Render/TextureStack.hpp"
 #include "Nexum/Render/TextureStore.hpp"
 #include "Nexum/Render/WindowTarget.hpp"
+#include "Nexum/Time/MonotonicClock.hpp"
+#include "Nexum/Time/Seconds.hpp"
 
 using nexum::core::Image;
 using nexum::core::Rgba8;
@@ -31,6 +38,11 @@ using nexum::render::FrameOutcome;
 using nexum::render::FrameStats;
 using nexum::render::GpuDevice;
 using nexum::render::GpuDeviceOptions;
+using nexum::render::GroundCounts;
+using nexum::render::GroundDraw;
+using nexum::render::GroundStore;
+using nexum::render::GroundVertex;
+using nexum::render::LightGridSize;
 using nexum::render::MeshDraw;
 using nexum::render::MeshStore;
 using nexum::render::MeshVertex;
@@ -42,6 +54,7 @@ using nexum::render::PaletteBone;
 using nexum::render::PassStats;
 using nexum::render::SceneList;
 using nexum::render::TextureSize;
+using nexum::render::TextureStack;
 using nexum::render::TextureStore;
 using nexum::render::WindowTarget;
 
@@ -371,4 +384,122 @@ TEST_CASE("[0006-CA-11] a window counts the scene of a frame apart from the over
     REQUIRE_MESSAGE(alone.has_value(), (alone ? "" : alone.error().message));
     CHECK(*alone == FrameOutcome::Shown);
     CHECK(target->LastFrameStats() == FrameStats{.scene = expected.scene, .overlay = PassStats{}});
+}
+
+TEST_CASE(
+    "[0010-CA-16] a window shows a scene with a ground, alone and under an overlay, and refuses it without "
+    "its store") {
+    auto video = VideoSystem::Start();
+    REQUIRE_MESSAGE(video.has_value(), (video ? "" : video.error().message));
+    auto device = GpuDevice::Create(*video, GpuDeviceOptions{});
+    REQUIRE_MESSAGE(device.has_value(), (device ? "" : device.error().message));
+    auto window =
+        Window::Open(*video, WindowOptions{.title = "Nexum GPU ground test", .width = 320, .height = 240});
+    REQUIRE_MESSAGE(window.has_value(), (window ? "" : window.error().message));
+    auto meshes = MeshStore::Create(*device, 1);
+    REQUIRE(meshes.has_value());
+    auto textures = TextureStore::Create(*device, 1);
+    REQUIRE(textures.has_value());
+    auto grounds = GroundStore::Create(*device, GroundCounts{.meshes = 1, .textures = 1, .lights = 1});
+    REQUIRE(grounds.has_value());
+    auto target = WindowTarget::Claim(*device, *window);
+    REQUIRE_MESSAGE(target.has_value(), (target ? "" : target.error().message));
+
+    // One cell across the middle of the view, with one texture and the same light at its corners.
+    const std::array<MeshVertex, 4> corners = SquareCorners();
+    std::array<GroundVertex, 4> cell;
+    for (std::size_t corner = 0; corner < cell.size(); ++corner) {
+        cell.at(corner).position = corners.at(corner).position;
+    }
+    const std::array images{Image(1, 1, Rgba8{.r = 90, .g = 150, .b = 60, .a = 255})};
+    const auto stack = TextureStack::Create(images);
+    REQUIRE(stack.has_value());
+    const std::array light{Rgba8{.r = 200, .g = 200, .b = 200, .a = 255}};
+    const auto part = grounds->UploadMesh(cell);
+    REQUIRE_MESSAGE(part.has_value(), (part ? "" : part.error().message));
+    const auto pile = grounds->UploadTextures(*stack);
+    REQUIRE_MESSAGE(pile.has_value(), (pile ? "" : pile.error().message));
+    const auto lit = grounds->UploadLight(LightGridSize{.columns = 1, .rows = 1}, light);
+    REQUIRE_MESSAGE(lit.has_value(), (lit ? "" : lit.error().message));
+    SceneList list(Rgba8{.r = 0, .g = 0, .b = 64, .a = 255});
+    list.SetViewProjection(
+        nexum::core::Orthographic(-1.0F, 1.0F, -1.0F, 1.0F, 1.0F, 3.0F) *
+        nexum::core::LookAt(Vec3{0.0F, 0.0F, 2.0F}, Vec3{0.0F, 0.0F, 0.0F}, Vec3{0.0F, 1.0F, 0.0F}));
+    list.SetGround(GroundDraw{.textures = *pile, .light = *lit});
+    REQUIRE(list.AddGroundPart(*part).has_value());
+
+    const FrameStats expected =
+        nexum::render::kFrameStatsEnabled
+            ? FrameStats{.ground = PassStats{.samplers = 1, .draws = 1, .triangles = 2, .pipelineChanges = 1},
+                         .scene = PassStats{},
+                         .overlay = PassStats{}}
+            : FrameStats{};
+    const OverlayList empty;
+    for (int frame = 0; frame < 3; ++frame) {
+        CAPTURE(frame);
+        const auto alone = target->PresentScene(list, *meshes, *textures, *grounds);
+        REQUIRE_MESSAGE(alone.has_value(), (alone ? "" : alone.error().message));
+        CHECK(*alone == FrameOutcome::Shown);
+        CHECK(target->LastFrameStats() == expected);
+        const auto under = target->PresentScene(list, *meshes, *textures, *grounds, empty);
+        REQUIRE_MESSAGE(under.has_value(), (under ? "" : under.error().message));
+        CHECK(*under == FrameOutcome::Shown);
+        CHECK(target->LastFrameStats() == expected);
+    }
+
+    const auto refused = target->PresentScene(list, *meshes, *textures);
+    REQUIRE_FALSE(refused.has_value());
+    CHECK(refused.error().message == "the scene draws a ground, but it came without a store of grounds");
+    const auto refusedUnder = target->PresentScene(list, *meshes, *textures, empty);
+    REQUIRE_FALSE(refusedUnder.has_value());
+    CHECK(refusedUnder.error().message == refused.error().message);
+    CHECK(target->LastFrameStats() == expected);
+}
+
+TEST_CASE("a window says how long each frame waited for the screen") {
+    auto video = VideoSystem::Start();
+    REQUIRE_MESSAGE(video.has_value(), (video ? "" : video.error().message));
+    auto device = GpuDevice::Create(*video, GpuDeviceOptions{});
+    REQUIRE_MESSAGE(device.has_value(), (device ? "" : device.error().message));
+    const auto window =
+        Window::Open(*video, WindowOptions{.title = "Nexum GPU wait test", .width = 320, .height = 240});
+    REQUIRE_MESSAGE(window.has_value(), (window ? "" : window.error().message));
+    auto meshes = MeshStore::Create(*device, 1);
+    REQUIRE(meshes.has_value());
+    auto textures = TextureStore::Create(*device, 1);
+    REQUIRE(textures.has_value());
+    auto target = WindowTarget::Claim(*device, *window);
+    REQUIRE_MESSAGE(target.has_value(), (target ? "" : target.error().message));
+
+    // The three ways of showing a frame.
+    const DrawList copies;
+    const SceneList scene;
+    std::function<nexum::core::Result<FrameOutcome>()> show;
+    SUBCASE("a clear") {
+        show = [&] { return target->PresentClear(Rgba8{0, 64, 128, 255}); };
+    }
+    SUBCASE("copies") {
+        show = [&] { return target->Present(copies, *textures); };
+    }
+    SUBCASE("a scene") {
+        show = [&] { return target->PresentScene(scene, *meshes, *textures); };
+    }
+    CHECK(target->LastScreenWait() == std::chrono::nanoseconds{0});
+    for (int frame = 0; frame < 5; ++frame) {
+        CAPTURE(frame);
+        const nexum::time::MonotonicClock clock;
+        const auto outcome = show();
+        const nexum::time::Seconds took = clock.Elapsed();
+        REQUIRE_MESSAGE(outcome.has_value(), (outcome ? "" : outcome.error().message));
+        // The image never comes in no time at all, and the wait is a part of the time of its own frame.
+        CHECK(target->LastScreenWait() > std::chrono::nanoseconds{0});
+        CHECK(nexum::time::Seconds{target->LastScreenWait()} < took);
+    }
+
+    // A frame that is refused never asks for the image, and changes nothing of the wait.
+    const std::chrono::nanoseconds last = target->LastScreenWait();
+    DrawList refused;
+    REQUIRE(refused.Add(Blit{}).has_value());
+    CHECK_FALSE(target->Present(refused, *textures).has_value());
+    CHECK(target->LastScreenWait() == last);
 }

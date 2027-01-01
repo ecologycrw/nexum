@@ -68,6 +68,8 @@ public:
 private:
     struct State;
     friend struct TextureStoreAccess;
+    template <typename Store>
+    friend struct StoreDevice;
 
     explicit TextureStore(std::unique_ptr<State> state) noexcept;
 

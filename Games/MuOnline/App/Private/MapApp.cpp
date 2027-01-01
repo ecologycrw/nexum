@@ -1,15 +1,18 @@
 #include "MapApp.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
 
 #include "Mu/Assets/CacheNames.hpp"
 #include "Mu/CountText.hpp"
+#include "Mu/Ground/GroundLoading.hpp"
 #include "Mu/Viewer/ViewerTools.hpp"
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
-#include "Nexum/Platform/Wait.hpp"
+#include "Nexum/Render/FrameStats.hpp"
+#include "TickWait.hpp"
 
 namespace mu::app {
 
@@ -40,6 +43,7 @@ core::Result<std::unique_ptr<MapApp>> MapApp::Create(const ClientOptions& option
                                                      .height = kWindowHeight,
                                                      .meshCapacity = kMeshCapacity,
                                                      .textureCapacity = kTextureCapacity,
+                                                     .groundRoom = ground::kGroundRoom,
                                                      .category = kMap},
                                    log);
     if (!window) {
@@ -63,6 +67,7 @@ MapApp::MapApp(ToolWindow window, std::unique_ptr<nexum::assets::Vfs> vfs, Clien
 MapApp::~MapApp() {
     if (m_tools) {
         m_reports.WriteRunSummary();
+        m_window.WriteProcessorTimes();
         m_window.KeepArrangement(m_tools->Shell());
     }
 }
@@ -82,7 +87,10 @@ core::Result<void> MapApp::Start(const ClientOptions& options) {
         maptool::SessionInView{.server = m_session.Server(),
                                .world = client != nullptr ? &client->View() : &m_emptyWorld,
                                .client = client},
-        m_characters, m_window.Textures(), *m_log);
+        m_characters,
+        maptool::ToolsOnGpu{
+            .textures = &m_window.Textures(), .grounds = m_window.Grounds(), .start = options.at},
+        *m_log);
     m_window.ReadArrangement(options, m_tools->Shell());
     m_log->Info(kMap, client != nullptr ? "the map tool opened with a session"
                                         : "the map tool opened without a session");
@@ -112,6 +120,7 @@ AppStatus MapApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime
 
 // The order of the frame of docs/ARCHITECTURE.md.
 AppStatus MapApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime, const FrameDrawing& draw) {
+    m_window.StartFrame();
     // 1. Input: the events reached the tools before the frame, through OnEvent, and the panels may ask for
     // another map, which a worker reads. They show the world and the walks as the ticks of the frame before
     // left them, so the part of a tick is still the one of that frame.
@@ -119,14 +128,18 @@ AppStatus MapApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime
     // 2. Network and 3. wall clocks, of the session and of the reports.
     RunNetwork(now);
     m_reports.WriteWhenDue(now);
-    // 4. Loads: the list and the map that the workers read, for the tools of the next frame, and the map of
-    // the character, for the ticks of this one.
+    // 4. Loads: the list and the map that the workers read, for the tools of the next frame, a little of the
+    // ground to the GPU, and the map of the character, for the ticks of this one.
     m_workers->Poll();
+    m_tools->SendGround();
     GiveMapOfHero();
     // 5. Fixed ticks, with the events of the session.
     RunTicks(now, frameTime);
-    // 6. Drawing: only reads.
-    const core::Result<bool> seen = m_window.ShowFrame([this, &draw] { return Draw(draw); });
+    // 6. Drawing: only reads. ShowFrame gets a reference to it, which a std::function keeps in itself: what
+    // the drawing takes along is more than that of the C++ libraries of Linux and of macOS has room for, and
+    // it would ask for memory at every frame (INV-13).
+    const auto drawFrame = [this, now, &draw] { return Draw(now, draw); };
+    const core::Result<bool> seen = m_window.ShowFrame(std::cref(drawFrame));
     if (!seen) {
         m_log->Error(kRender, seen.error().message);
         return End(AppStatus::Failure);
@@ -140,7 +153,7 @@ AppStatus MapApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime
         return End(AppStatus::Success);
     }
     if (!*seen) {
-        WaitForNextTick(now);
+        WaitForNextTick(m_ticks, m_clock, now);
     }
     return AppStatus::Continue;
 }
@@ -168,20 +181,37 @@ void MapApp::RunTicks(nexum::time::Seconds now, nexum::time::Seconds frameTime) 
         if (online::OnlineClient* const client = m_session.Client()) {
             client->Tick(now);
         }
+        m_tools->Tick();
     });
 }
 
-core::Result<render::FrameOutcome> MapApp::Draw(const FrameDrawing& draw) {
+core::Result<render::FrameOutcome> MapApp::Draw(nexum::time::Seconds now, const FrameDrawing& draw) {
+    // The water has the clock of the program, which started before any map was open.
+    m_tools->FillScene(m_scene, now);
     auto shown = draw(m_scene, m_tools->Overlay());
+    if (shown && *shown == render::FrameOutcome::Shown) {
+        WriteFirstFrames();
+    }
+    return shown;
+}
+
+void MapApp::WriteFirstFrames() {
     const maptool::AskedMap* const map = m_tools->ShownMap();
-    if (shown && *shown == render::FrameOutcome::Shown && map != nullptr && map->opening != m_openingInLog) {
+    if (map != nullptr && map->opening != m_openingInLog) {
         m_openingInLog = map->opening;
         m_log->Info(kMap, "the first frame of the map " +
                               assets::AttributeGridCacheName(map->numbers.folder, map->numbers.grid) +
                               " drew the tools with " +
                               Counted(m_window.LastFrameStats().overlay.draws, "command", "commands"));
     }
-    return shown;
+    const maptool::AskedMap& asked = m_tools->Opening().Asked();
+    if (m_tools->ShowsGround() && asked.opening != m_groundInLog) {
+        m_groundInLog = asked.opening;
+        const render::PassStats ground = m_window.LastFrameStats().ground;
+        m_log->Info(kMap, "the first frame of the ground of world" + std::to_string(asked.numbers.folder) +
+                              " drew " + Counted(ground.draws, "part", "parts") + " with " +
+                              std::to_string(ground.triangles) + " triangles");
+    }
 }
 
 AppStatus MapApp::CheckSession(nexum::time::Seconds now) {
@@ -201,12 +231,6 @@ AppStatus MapApp::CheckSession(nexum::time::Seconds now) {
 
 AppStatus MapApp::End(AppStatus status) {
     return m_session.End(status, m_clock.Elapsed());
-}
-
-// As in the foundation screen: a frame that is not shown waits for nothing, so it waits until the next tick
-// is due, never longer than one tick, and the session keeps its pace.
-void MapApp::WaitForNextTick(nexum::time::Seconds frameStart) {
-    platform::WaitFor(m_ticks.UntilNextTick(m_clock.Elapsed() - frameStart));
 }
 
 AppStatus MapApp::OnEvent(const platform::Event& event) {

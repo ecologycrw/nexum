@@ -33,8 +33,8 @@
 #include "Mu/Viewer/MonsterFigure.hpp"
 #include "Mu/Viewer/ViewerCapture.hpp"
 #include "Nexum/Animation/PartFit.hpp"
+#include "Nexum/AssetLoading/ModelLoader.hpp"
 #include "Nexum/Assets/Model.hpp"
-#include "Nexum/Assets/ModelLoader.hpp"
 #include "Nexum/Assets/Texture.hpp"
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Core/Image.hpp"
@@ -181,7 +181,7 @@ TEST_CASE("[0004-CA-18] the capture draws tick 10 with alpha 0.5, where the arm 
     REQUIRE(textures.has_value());
     auto workers = nexum::jobs::JobSystem::Start(nexum::jobs::JobSystemOptions{});
     REQUIRE_MESSAGE(workers.has_value(), (workers ? "" : workers.error().message));
-    nexum::assets::ModelLoader loader(**workers, *source.vfs, *meshes, *textures);
+    nexum::asset_loading::ModelLoader loader(**workers, *source.vfs, *meshes, *textures);
     const auto viewer =
         mu::viewer::ModelViewer::Start(**workers, loader, source.textureFolders, gpu->log, Seconds{0.0});
     const auto opened = viewer->Open(source.name);

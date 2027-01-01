@@ -45,11 +45,15 @@ void AddList(std::string& text, std::string_view title, const std::vector<std::s
 // (FilesPart.hpp), and is null in a check.
 [[nodiscard]] bool IsKept(const std::vector<bool>* kept, std::size_t at);
 
-// How the files of a kind that is always converted or fails ended, the heights and the attributes of the
-// maps: the ones converted in this import, which in a check are all the converted ones; the converted ones
-// kept from the previous import; the failed ones, the kept ones included, because a file that failed fails
-// every import until it changes; and the ones with another outcome, which the conversion never gives and only
-// a previous index can keep, so that every file counts.
+// How one file of a kind that is always converted or fails ended in an import, with the words of
+// ConversionOutcomes::Text.
+[[nodiscard]] std::string_view EndText(nexum::assets::CacheOutcome outcome, bool keptBefore) noexcept;
+
+// How the files of a kind that is always converted or fails ended, the heights, the attributes and the ground
+// of the maps: the ones converted in this import, which in a check are all the converted ones; the converted
+// ones kept from the previous import; the failed ones, the kept ones included, because a file that failed
+// fails every import until it changes; and the ones with another outcome, which the conversion never gives
+// and only a previous index can keep, so that every file counts.
 struct ConversionOutcomes {
     std::uint64_t converted = 0;
     std::uint64_t kept = 0;

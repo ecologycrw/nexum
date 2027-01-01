@@ -2,9 +2,10 @@
 // the shell of the tests of the map tool (MapShell.hpp), with a view of the world that is fed here with
 // events, without packets and without a network: the character of the session, another player and a monster,
 // each with what the server said of it; the names, that of a monster from the data file of the repository;
-// the walk and the correction; and the object that left the view. The test chooses the object with the
-// command of the tool; the clicks that choose one are in MapMarksTest.cpp, on its mark, and in
-// AroundPanelTest.cpp, on the list. What the Inspector shows is read from the text of ImGui.
+// the walk and the correction, with the online client and a server of test (WalkingWorld.hpp); and the object
+// that left the view. The test chooses the object with the command of the tool; the clicks that choose one
+// are in MapMarksTest.cpp, on its mark, and in AroundPanelTest.cpp, on the list. What the Inspector shows is
+// read from the text of ImGui.
 #include <doctest/doctest.h>
 
 #include <cstddef>
@@ -24,6 +25,7 @@
 #include "MapTestCache.hpp"
 #include "RepositoryCharacters.hpp"
 #include "ViewerShell.hpp"
+#include "WalkingWorld.hpp"
 #include "WorldEvents.hpp"
 
 namespace {
@@ -56,6 +58,17 @@ void CheckHas(const Lines& shown, const Lines& expected) {
         CAPTURE(line);
         CHECK(HasLine(shown, line));
     }
+}
+
+// The tool with a session, whose walks the client of `walks` has.
+[[nodiscard]] MapShell ToolOver(walking_world::WalkingWorld& walks) {
+    return MapShell({}, {}, map_shell::kStoreRoom, map_shell::kTarget, &walks.client);
+}
+
+// The server walks the monster from (135, 124) to (137, 125), turned to the direction 6, which none of its
+// steps has.
+[[nodiscard]] world::ObjectStartedWalking WalkOfTheMonster() {
+    return {.id = kMonster, .source = {135, 124}, .target = {137, 125}, .rotation = 6};
 }
 
 [[nodiscard]] bool AnyStartsWith(const Lines& shown, std::string_view start) {
@@ -188,24 +201,37 @@ TEST_CASE(
 TEST_CASE(
     "[0008-CA-14] the Inspector follows an object that walks and is corrected, and shows nothing of one "
     "that left the view, nor of the next one with its id") {
-    MapShell tool({});
-    tool.Apply({Hero(), Monster(kMonster, 14, {135, 124})});
+    walking_world::WalkingWorld walks;
+    MapShell tool = ToolOver(walks);
+    walks.Tick({Hero(), Monster(kMonster, 14, {135, 124})});
+    walks.GiveTheMap();
     CHECK(HasLine(ShownWith(tool, kMonster), "Parado na célula (135, 124)"));
-    tool.Apply({world::ObjectStartedWalking{
-        .id = kMonster, .source = {135, 124}, .target = {137, 125}, .rotation = 6}});
-    CheckHas(tool.ShownLines(), {"Anda da célula (135, 124) para a (137, 125)", "Direção: 6"});
-    tool.Apply({world::PositionCorrected{.id = kMonster, .position = {136, 124}}});
-    CHECK(HasLine(tool.ShownLines(), "Parado na célula (136, 124)"));
+    // The first step goes to the right.
+    walks.Tick({WalkOfTheMonster()});
+    CheckHas(tool.ShownLines(), {"Na célula (136, 124), indo à (137, 125)", "Direção: 3"});
+    walks.Tick({world::PositionCorrected{.id = kMonster, .position = {135, 126}}});
+    CHECK(HasLine(tool.ShownLines(), "Parado na célula (135, 126)"));
 
-    tool.Apply({world::ObjectLeft{.id = kMonster}});
+    walks.Tick({world::ObjectLeft{.id = kMonster}});
     CHECK(viewer_shell::Shows(tool.ShownText(), kGone));
     tool.Frame();
     CHECK_FALSE(tool.shell->Choice().Current().has_value());
     CHECK(HasLine(tool.ShownLines(), kNothing));
     // The server gives the id to another object, which nobody chose.
-    tool.Apply({Monster(kMonster, 3, {10, 10})});
+    walks.Tick({Monster(kMonster, 3, {10, 10})});
     CHECK(HasLine(tool.ShownLines(), kNothing));
-    CHECK(tool.world.Objects().size() == 1);
+    CHECK(walks.client.View().Objects().size() == 1);
+}
+
+TEST_CASE("[0010-CA-08] without the map of the character, the Inspector says that whoever the server walks "
+          "stands in the last cell, turned to where the server said") {
+    walking_world::WalkingWorld walks;
+    MapShell tool = ToolOver(walks);
+    walks.Tick({Hero(), Monster(kMonster, 14, {135, 124})});
+    CheckHas(ShownWith(tool, kMonster), {"Parado na célula (135, 124)", "Direção: 3"});
+    REQUIRE(walks.client.NeedsMapOfHero());
+    walks.Tick({WalkOfTheMonster()});
+    CheckHas(tool.ShownLines(), {"Parado na célula (137, 125)", "Direção: 6"});
 }
 
 TEST_CASE("[0008-CA-14] a cell and an object are never chosen together") {

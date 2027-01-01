@@ -1,7 +1,8 @@
 // The attributes of the maps (CA-07 of slice 8), from docs/specs/formatos/atributos-de-terreno-att.md of the
 // knowledge center ("Estrutura", "Leitura passo a passo", "Sentinelas" and the vectors of section 4.3): the
 // vectors of the two steps of the encryption and of the start of a file; the two synthetic files, with their
-// SHA-256 and the same grid; each refusal and each warning, with its exact text. The files come from
+// SHA-256 and the same grid; each refusal and each warning, with its exact text, also of a file that the
+// original game never opens (CA-06 of slice 10, "Quem abre cada variante"). The files come from
 // KnowledgeCenterAttributes.hpp, changed here before the encryption, with the offsets written out and not
 // taken from the reader.
 #include <array>
@@ -26,6 +27,7 @@
 namespace {
 
 using Bytes = std::vector<std::byte>;
+using muimport::formats::AttributeFileNumbers;
 using muimport::formats::ReadAttributeFile;
 using muimport::formats::SourceAttributes;
 using muimport::tests::CountingBytes;
@@ -55,11 +57,16 @@ using muimport::tests::VectorAttribute;
     return plain;
 }
 
-[[nodiscard]] SourceAttributes Read(const Bytes& plain, std::uint32_t folderNumber) {
-    auto read = ReadAttributeFile(EncryptedAttributes(plain), folderNumber);
+[[nodiscard]] SourceAttributes Read(const Bytes& plain, const AttributeFileNumbers& numbers) {
+    auto read = ReadAttributeFile(EncryptedAttributes(plain), numbers);
     REQUIRE(read.has_value());
     REQUIRE(read->cells.size() == kAttributeCells);
     return std::move(*read);
+}
+
+// The reading of the file EncTerrain{N} of the folder World{N}, the one that the original game opens.
+[[nodiscard]] SourceAttributes Read(const Bytes& plain, std::uint32_t folderNumber) {
+    return Read(plain, AttributeFileNumbers{.folder = folderNumber, .file = folderNumber});
 }
 
 [[nodiscard]] std::string WarningsOf(const Bytes& plain, std::uint32_t folderNumber) {
@@ -68,7 +75,7 @@ using muimport::tests::VectorAttribute;
 
 // The reason of the refusal of the bytes of a file, as they are in the installation.
 [[nodiscard]] std::string FileRefusal(std::span<const std::byte> file) {
-    const auto read = ReadAttributeFile(file, 1);
+    const auto read = ReadAttributeFile(file, AttributeFileNumbers{.folder = 1, .file = 1});
     REQUIRE_FALSE(read.has_value());
     return read.error().message;
 }
@@ -280,6 +287,58 @@ TEST_CASE("[0008-CA-07] the control cell is compared whole, with its high byte, 
               "the header gives the map number 9, and the folder gives 1: the original game closes on this "
               "file\n" +
               control);
+}
+
+TEST_CASE(
+    "[0010-CA-06] the warnings say that the original game never opens a file with another number, and that "
+    "it closes only on the ones that it opens") {
+    // The map number 9 is the one of no folder here, and the control cell of the folder 1 has the value 8.
+    const Bytes plain = With(With(PlainVectorAttributes(1), 1, 9), kAttributesStart + std::size_t{31'623}, 8);
+    const auto expected = [](const AttributeFileNumbers& numbers, std::string_view game) {
+        std::string lines = "the header gives the map number 9, and the folder gives " +
+                            std::to_string(numbers.folder) + ": the original game " + std::string(game) +
+                            "\n";
+        if (numbers.folder == 1) {
+            lines += "the control cell (135, 123) has the value 8, and the folder 1 asks for 5: the original "
+                     "game " +
+                     std::string(game) + "\n";
+        }
+        return lines;
+    };
+    // The file of the number of the folder, and the four of the states of maps with events.
+    for (const AttributeFileNumbers& opened : {
+             AttributeFileNumbers{.folder = 1, .file = 1},
+             AttributeFileNumbers{.folder = 31, .file = 31},
+             AttributeFileNumbers{.folder = 300, .file = 300},
+             AttributeFileNumbers{.folder = 31, .file = 312},
+             AttributeFileNumbers{.folder = 35, .file = 351},
+             AttributeFileNumbers{.folder = 35, .file = 352},
+             AttributeFileNumbers{.folder = 40, .file = 401},
+         }) {
+        CAPTURE(opened.folder);
+        CAPTURE(opened.file);
+        CHECK(Lines(Read(plain, opened).warnings) == expected(opened, "closes on this file"));
+    }
+    // Any other number: the one of another map, the one of a state that its map does not have, and the number
+    // of the file of a state in the folder of another map.
+    for (const AttributeFileNumbers& other : {
+             AttributeFileNumbers{.folder = 1, .file = 7},
+             AttributeFileNumbers{.folder = 1, .file = 9},
+             AttributeFileNumbers{.folder = 1, .file = 11},
+             AttributeFileNumbers{.folder = 7, .file = 1},
+             AttributeFileNumbers{.folder = 31, .file = 311},
+             AttributeFileNumbers{.folder = 40, .file = 402},
+             AttributeFileNumbers{.folder = 32, .file = 312},
+         }) {
+        CAPTURE(other.folder);
+        CAPTURE(other.file);
+        CHECK(Lines(Read(plain, other).warnings) == expected(other, "never opens this file"));
+        // The number of the file changes nothing else.
+        CHECK(Read(plain, other).cells == Read(plain, other.folder).cells);
+    }
+    // A file with the right number and the right control cell has no warning, whether the game opens it or
+    // not.
+    CHECK(Read(PlainVectorAttributes(1), {.folder = 1, .file = 7}).warnings.empty());
 }
 
 } // namespace

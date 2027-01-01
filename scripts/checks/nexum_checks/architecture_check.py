@@ -11,8 +11,8 @@ Four kinds of rules:
   headers never expose them, but for the math header of the core, whose GLM types are the vocabulary of the engine,
   and the single header of Engine/Authoring, through which the panels of each game use ImGui (ADR 0049). The
   internals of ImGui (imgui_internal.h and its stb files) stay in the Private folder of Engine/Authoring;
-- areas: inside the kit and inside each game, an area only uses the ones its line of areas.txt declares (ADR 0053).
-  These rules live in module_areas.py.
+- areas: inside the kit and inside each game, an area only uses the ones its line of areas.txt declares (ADR 0053),
+  and tests/architecture/OtherGame uses every area of the kit (P-0084). These rules live in module_areas.py.
 
 Every C++ file and every CMake file of Engine, Kit, Games and tests is checked. In Tools/, only the rule of the tools
 of the games: the tools of Tools/ may use anything else. The rest of tests/ may use the games and the tools.
@@ -117,7 +117,8 @@ _LAYERS: tuple[tuple[str, frozenset[str]], ...] = (
 _GAMES_FOLDER = "Games"
 _TOOLS_FOLDER = "Tools"
 # The fixture of another game, built with the engine and the kit alone (INV-02).
-_FIXTURE_GAMES = ("tests/architecture/OtherGame",)
+_OTHER_GAME = "tests/architecture/OtherGame"
+_FIXTURE_GAMES = (_OTHER_GAME,)
 _SCANNED_FOLDERS = ("Engine", "Kit", "Games", "Tools", "tests")
 
 # The commands that declare a target, and the name they give it. A name may hold variables, as in
@@ -297,6 +298,7 @@ def run(root: Path) -> list[Finding]:
         for file in iter_files(root / folder, *_CMAKE_FILES):
             _check_targets(root, file, parts, findings)
     findings.extend(module_areas.findings(NAME, root))
+    findings.extend(module_areas.unused_by_the_other_game(NAME, root, _OTHER_GAME))
     return findings
 
 

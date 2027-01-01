@@ -1,7 +1,8 @@
 // The list of the maps of the cache in the map tool (CA-13 of slice 8, the part of the list): the index of a
 // cache that the test writes (MapTestCache.hpp), read on a worker, with only its attribute grids, in the
 // order of their numbers; each cache with a problem, with the exact reason; and the tool closed while the
-// index is still being read. The panel that shows the list has its own tests.
+// index is still being read. Since slice 10, the list also leaves out the tile fields of the ground of the
+// maps (ADR 0058). The panel that shows the list has its own tests.
 #include <doctest/doctest.h>
 
 #include <memory>
@@ -101,6 +102,18 @@ TEST_CASE("[0008-CA-13] the list has only the attribute grids of the index, read
                 "the list of maps has 9 maps, read from cache.nxindex"});
     // Only the index was read: no grid.
     CHECK(cache.gate.reads == 1);
+}
+
+// ADR 0058 asks for it: who reads the index covers the result of slice 10.
+TEST_CASE("the list leaves out the tile fields of the ground of the maps, without a warning") {
+    // The second tile field has the path of attributes: the kind of the result decides, and not its path.
+    OpenCache cache({IndexFile({{CacheResultKind::TileField, "ground/world1.nxtiles"},
+                                {CacheResultKind::TileField, "attributes/world2/terrain2.nxcells"},
+                                {CacheResultKind::CellField, "attributes/world1/terrain1.nxcells"}})});
+    const MapList list(*cache.workers, &cache.vfs, cache.log);
+    cache.PollUntil([&list] { return list.State() != MapListState::Reading; });
+    CHECK(MapsOf(list) == std::vector<AttributeGridNumbers>{{.folder = 1, .grid = 1}});
+    CHECK(cache.Lines() == Lines{"the list of maps has 1 map, read from cache.nxindex"});
 }
 
 TEST_CASE("[0008-CA-13] a cache without a map, or whose index is missing or not valid, gives the exact "

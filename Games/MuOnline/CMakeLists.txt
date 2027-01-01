@@ -7,15 +7,25 @@ nexum_add_library(MuOnline
         Private/App/ClientOptions.cpp
         Private/Assets/CacheNames.cpp
         Private/Assets/MeshDrawing.cpp
+        Private/CellText.cpp
         Private/Characters/CharactersData.cpp
         Private/Characters/FigureStates.cpp
         Private/Characters/MonsterDrawing.cpp
         Private/Foundation/FoundationScene.cpp
         Private/Foundation/FoundationScreen.cpp
+        Private/Foundation/ProcessorTimes.cpp
         Private/Foundation/ProofScene.cpp
         Private/Foundation/RunTotals.cpp
         Private/Foundation/TickReportText.cpp
         Private/Foundation/TickReports.cpp
+        Private/Ground/CameraTarget.cpp
+        Private/Ground/GroundCells.cpp
+        Private/Ground/GroundLight.cpp
+        Private/Ground/GroundLoading.cpp
+        Private/Ground/GroundScene.cpp
+        Private/Ground/GroundTextures.cpp
+        Private/Ground/GroundVertices.cpp
+        Private/Ground/GroundWater.cpp
         Private/ModuleIdentity.cpp
         Private/Online/LiveServer.cpp
         Private/Online/NetworkTransport.cpp
@@ -46,8 +56,9 @@ nexum_add_library(MuOnline
         Private/World/WalkCommand.cpp
         Private/World/WorldEvent.cpp
         Private/World/WorldView.cpp
-    PUBLIC_DEPS Nexum::Animation Nexum::Core Nexum::Debug Nexum::Net Nexum::Render Nexum::Time Nexum::GridRpg
-    PRIVATE_DEPS Nexum::Assets Nexum::Platform)
+    PUBLIC_DEPS Nexum::Animation Nexum::Assets Nexum::Core Nexum::Debug Nexum::Jobs Nexum::Net Nexum::Render
+        Nexum::Time Nexum::GridRpg
+    PRIVATE_DEPS Nexum::Platform)
 
 # The model viewer of the authoring mode and its capture, with the proof scene (specs/0004-visualizador/plan.md, "O
 # visualizador"), only in the development build: the player build never carries it (INV-19). Its panels, such as the
@@ -58,7 +69,8 @@ nexum_add_library(MuOnline
 # cache and the opening of one, both read on a worker, the panel that shows it from above, with the marks of the
 # objects of the session, the one that lists the maps, the one of the layers of color, the one of the objects around
 # the character, the inspectors of a cell and of an object of the view of the world, the character that goes around by
-# itself (--walk, slice 9), the tools with all of them, and their capture, with a proof scene of its own. The two proof scenes keep their files in memory (Mu/ProofFiles.hpp).
+# itself (--walk, slice 9), the tools with all of them, and their capture, with a proof scene of its own. The two proof
+# scenes keep their files in memory (Mu/ProofFiles.hpp).
 #
 # The mark of the authoring mode (CA-19 of slice 4): a text that only the code of the authoring mode has. The model
 # viewer writes it in the log when it starts, so the linker keeps it wherever the viewer goes, and a test of MuClient
@@ -69,6 +81,10 @@ if(NEXUM_AUTHORING)
     target_sources(MuOnline PRIVATE
         Private/MapTool/AroundPanel.cpp
         Private/MapTool/CellInspector.cpp
+        Private/MapTool/GroundCapture.cpp
+        Private/MapTool/GroundPanel.cpp
+        Private/MapTool/GroundPicture.cpp
+        Private/MapTool/GroundView.cpp
         Private/MapTool/HeroOrders.cpp
         Private/MapTool/LayersPanel.cpp
         Private/MapTool/MapCapture.cpp
@@ -78,6 +94,8 @@ if(NEXUM_AUTHORING)
         Private/MapTool/MapList.cpp
         Private/MapTool/MapOpening.cpp
         Private/MapTool/MapPanel.cpp
+        Private/MapTool/MapPeople.cpp
+        Private/MapTool/MapPointer.cpp
         Private/MapTool/MapsPanel.cpp
         Private/MapTool/MapTools.cpp
         Private/MapTool/MapView.cpp
@@ -86,7 +104,9 @@ if(NEXUM_AUTHORING)
         Private/MapTool/ObjectMarks.cpp
         Private/MapTool/ObjectNames.cpp
         Private/MapTool/ObjectPlaces.cpp
+        Private/MapTool/ProofGround.cpp
         Private/MapTool/ProofMap.cpp
+        Private/MapTool/ProofTerrain.cpp
         Private/MapTool/SessionMap.cpp
         Private/MapTool/WalkRound.cpp
         Private/ProofFiles.cpp
@@ -107,7 +127,7 @@ if(NEXUM_AUTHORING)
         Private/Viewer/ViewerCamera.cpp
         Private/Viewer/ViewerCapture.cpp
         Private/Viewer/ViewerTools.cpp)
-    target_link_libraries(MuOnline PUBLIC Nexum::Assets Nexum::Authoring Nexum::Jobs Nexum::Platform)
+    target_link_libraries(MuOnline PUBLIC Nexum::AssetLoading Nexum::Authoring Nexum::Platform)
     target_compile_definitions(MuOnline PRIVATE NEXUM_AUTHORING_MARK="${muonline_authoring_mark}")
 endif()
 

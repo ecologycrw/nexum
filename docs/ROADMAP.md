@@ -34,7 +34,7 @@
 
 ## Agora
 
-Nenhuma fatia em andamento. A próxima é a fatia 10, o chão de Lorencia em 3D, que começa pelo `/planejar`.
+- **Fatia 10, o chão de Lorencia em 3D** (M3): [spec](../specs/0010-chao-em-3d/spec.md). Na ferramenta do mapa, o chão aparece com as texturas do jogo, a água, a luz do mapa e a câmera do original, e o mouse acerta a célula, também para mandar andar. Antes do chão entram os consertos e as checagens aceitos na retrospectiva da fatia 9 e na consolidação de 2026-12-27.
 
 ## Próximas
 
@@ -42,10 +42,7 @@ Nenhuma fatia em andamento. A próxima é a fatia 10, o chão de Lorencia em 3D,
 
 A ordem segue o [ADR 0032](adr/0032-rede-antes-do-importador.md): a rede, a primeira parte do M2, veio antes do M1. O M0, o M1 e o M2 estão fechados, com as fatias 0 a 9.
 
-O próximo marco é o M3, em mais de uma fatia. A primeira foi escolhida pelo dono na retrospectiva da fatia 9:
-
-- **a fatia 10, o chão de Lorencia em 3D:** o `muimport` lê o arquivo do chão e a luz do mapa, e o chão aparece com as texturas, a luz e a câmera do jogo, com o mouse acertando a célula. A central já descreveu o que ela precisa. Traz também os consertos e as checagens aceitos nessa retrospectiva e na consolidação de 2026-12-27, que estão em "Processadas" nas [propostas](PROPOSALS.md);
-- **depois dela,** os objetos do mapa, as luzes dinâmicas e a cena comparada com o original. A divisão exata é decidida na retrospectiva da fatia 10.
+O próximo marco é o M3, em mais de uma fatia. A primeira, a fatia 10, está em "Agora". **Depois dela,** os objetos do mapa, com a grama, as luzes dinâmicas, o mundo em 3D na tela do jogo e a cena comparada com o original (decisões 2 e 5 da [spec da fatia 10](../specs/0010-chao-em-3d/spec.md#decisões-desta-fatia)). A divisão exata é decidida na retrospectiva da fatia 10.
 
 | Marco | Tamanho | O que entrega, do ponto de vista de quem testa | Investigar antes (central) |
 |---|---|---|---|

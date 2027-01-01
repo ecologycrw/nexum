@@ -13,7 +13,7 @@
 #include "Nexum/Assets/CacheIndex.hpp"
 #include "Nexum/Core/Result.hpp"
 
-#include "CacheReading.hpp"
+#include "../CacheReading.hpp"
 #include "MapLog.hpp"
 
 namespace mu::maptool {

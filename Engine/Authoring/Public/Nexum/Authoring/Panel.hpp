@@ -3,6 +3,8 @@
 #include <cstdint>
 #include <string_view>
 
+#include "Nexum/Render/OverlayList.hpp"
+
 namespace nexum::authoring {
 
 // The side of the default arrangement of the shell where a panel goes. The shell builds the default
@@ -35,6 +37,11 @@ struct PanelEntry {
     std::string_view title;
     // Where the default arrangement puts it.
     PanelSide side = PanelSide::Left;
+    // Whether the scene of the program is seen through the panel, in the part of its window that it says
+    // (Panel::SceneArea). A shell has at most one such panel. Its window is always docked, so nothing is
+    // between it and the scene: it is not dragged out, and an arrangement that does not have it, such as one
+    // kept before the panel existed, gets it in the center.
+    bool showsScene = false;
 };
 
 // One tool of the shell: a window that the Tools menu opens and closes, which the developer drags, docks on
@@ -49,6 +56,11 @@ public:
     // shell calls it between ToolShell::BeginFrame and ToolShell::EndFrame, so it never runs during the
     // drawing of the frame (INV-04).
     virtual void Draw() = 0;
+
+    // The part of its window where the scene of the program is seen, in pixels of the target, as the last
+    // Draw left it. The shell asks it only of a panel that shows the scene (PanelEntry::showsScene), after
+    // each Draw, and paints the rest of the window under what the panel drew. An empty one shows no scene.
+    [[nodiscard]] virtual render::ClipRect SceneArea() const noexcept { return {}; }
 
 protected:
     Panel() = default;

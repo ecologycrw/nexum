@@ -8,7 +8,8 @@
 // files that the spec of the tables leaves out are not opened (CA-07). Each .wav, .mp3 and .ogg is opened in
 // any folder, with the kind of its extension and no name in the cache (CA-09). Since slice 8, only
 // World{N}/EncTerrain{M}.att right below the data folder is opened among the .att, and its two numbers give
-// its name in the cache (CA-08).
+// its name in the cache (CA-08). Since slice 10, only World{N}/EncTerrain{N}.map, with the number of its
+// folder, is opened among the .map, and that number gives its name in the cache (CA-12).
 #include <cstddef>
 #include <cstdint>
 #include <optional>
@@ -24,13 +25,14 @@
 
 namespace {
 
-using muimport::app::AttributeFileNumbers;
 using muimport::app::AttributeFileNumbersOf;
 using muimport::app::CacheNameOf;
 using muimport::app::ExtensionOf;
+using muimport::app::GroundFileNumberOf;
 using muimport::app::SameNames;
 using muimport::app::SourceKindOf;
 using muimport::convert::SourceKind;
+using muimport::formats::AttributeFileNumbers;
 
 TEST_CASE("[0003-CA-11] only the models and the two textures are opened, by their extensions without case") {
     CHECK(SourceKindOf("Monster/Monster97.bmd") == SourceKind::Model);
@@ -243,7 +245,7 @@ TEST_CASE("[0007-CA-09] the extension of each kind of audio file gives that kind
     for (const SourceKind kind :
          {SourceKind::Model, SourceKind::JpegTexture, SourceKind::TgaTexture, SourceKind::EightBitHeights,
           SourceKind::EightBitHeightsTimesThree, SourceKind::TwentyFourBitHeights, SourceKind::Attributes,
-          SourceKind::Table, SourceKind::ScriptWithoutProfile}) {
+          SourceKind::Ground, SourceKind::Table, SourceKind::ScriptWithoutProfile}) {
         CHECK(AudioExtensionOf(kind) == std::nullopt);
     }
     // The extension is the one that ExtensionOf gives, in small letters.
@@ -310,7 +312,8 @@ TEST_CASE("[0008-CA-08] only the attributes of a map right below the data folder
     }
     // The same name with another extension is not opened, or is what its extension says.
     CHECK(SourceKindOf("World1/EncTerrain1") == std::nullopt);
-    CHECK(SourceKindOf("World1/EncTerrain1.map") == std::nullopt);
+    CHECK(AttributeFileNumbersOf("World1/EncTerrain1.map") == std::nullopt);
+    CHECK(SourceKindOf("World1/EncTerrain1.map") == SourceKind::Ground);
     CHECK(SourceKindOf("World1/EncTerrain1.att.txt") == std::nullopt);
     CHECK(SourceKindOf("World1/EncTerrain1.OZJ") == SourceKind::JpegTexture);
 }
@@ -330,6 +333,79 @@ TEST_CASE("[0008-CA-08] the attributes of a map have their name in the cache fro
                                            CacheNameOf("World1/EncTerrain11.att", SourceKind::Attributes),
                                            CacheNameOf("world1/encterrain1.att", SourceKind::Attributes),
                                            CacheNameOf("World11/EncTerrain1.att", SourceKind::Attributes)}) ==
+        std::vector<std::vector<std::size_t>>{{2}, {}, {0}, {}});
+}
+
+TEST_CASE("[0010-CA-12] only the ground of a map with the number of its folder, right below the data folder, "
+          "is opened among the .map, without case") {
+    struct Example {
+        std::string path;
+        std::uint32_t number;
+    };
+    for (const Example& opened : {
+             Example{.path = "World1/EncTerrain1.map", .number = 1},
+             Example{.path = "world82/encterrain82.MAP", .number = 82},
+             Example{.path = "WORLD10/ENCTERRAIN10.Map", .number = 10},
+             Example{.path = "World4294967295/EncTerrain4294967295.map", .number = 4'294'967'295U},
+         }) {
+        CAPTURE(opened.path);
+        CHECK(GroundFileNumberOf(opened.path) == opened.number);
+        CHECK(SourceKindOf(opened.path) == SourceKind::Ground);
+    }
+
+    // Every other .map is not opened: the ones with the number of another map, a state of a map included,
+    // the ones with another name, and the ones in another place.
+    for (const std::string other : {"World1/EncTerrain2.map",
+                                    "World1/EncTerrain11.map",
+                                    "World11/EncTerrain1.map",
+                                    "World40/EncTerrain401.map",
+                                    "World1/EncTerrainTest1.map",
+                                    "World1/EncTerrain1_SERVER.map",
+                                    "World1/Terrain.map",
+                                    "World1/Terrain1.map",
+                                    "World1/EncTerrain.map",
+                                    "World1/EncTerrain1a.map",
+                                    "World1/EncTerrain1.map.map",
+                                    "World1/EncTerrain1 .map",
+                                    "World1/Sub/EncTerrain1.map",
+                                    "Data/World1/EncTerrain1.map",
+                                    "World/EncTerrain.map",
+                                    "World-1/EncTerrain-1.map",
+                                    "World+1/EncTerrain+1.map",
+                                    "EncTerrain1.map",
+                                    "/EncTerrain1.map",
+                                    "a.map",
+                                    ".map"}) {
+        CAPTURE(other);
+        CHECK(GroundFileNumberOf(other) == std::nullopt);
+        CHECK(SourceKindOf(other) == std::nullopt);
+    }
+    // Nor is the same number in both places when the game would not write it so, or when it does not fit in
+    // 32 bits: the second one is 1 in its 32 lowest bits.
+    for (const std::string number : {"0", "01", "001", "4294967296", "4294967297", "18446744073709551617"}) {
+        CAPTURE(number);
+        CHECK(SourceKindOf("World" + number + "/EncTerrain" + number + ".map") == std::nullopt);
+        CHECK(SourceKindOf("World1/EncTerrain" + number + ".map") == std::nullopt);
+        CHECK(SourceKindOf("World" + number + "/EncTerrain1.map") == std::nullopt);
+    }
+    // The ground is not taken for the attributes, nor they for it.
+    CHECK(GroundFileNumberOf("World1/EncTerrain1.att") == std::nullopt);
+    CHECK(SourceKindOf("World1/EncTerrain1.map.txt") == std::nullopt);
+}
+
+TEST_CASE(
+    "[0010-CA-12] the ground of a map has its name in the cache from its number, the same that the game "
+    "asks for") {
+    CHECK(CacheNameOf("World1/EncTerrain1.map", SourceKind::Ground) == "ground/world1.nxtiles");
+    CHECK(CacheNameOf("WORLD31/encterrain31.MAP", SourceKind::Ground) == "ground/world31.nxtiles");
+    CHECK(CacheNameOf("World31/EncTerrain31.map", SourceKind::Ground) == mu::assets::GroundGridCacheName(31));
+    // Two paths that differ only in the case of their letters give the same name, which the importer refuses,
+    // and the attributes of the same map stay apart.
+    CHECK(
+        SameNames(std::vector<std::string>{CacheNameOf("World1/EncTerrain1.map", SourceKind::Ground),
+                                           CacheNameOf("World11/EncTerrain11.map", SourceKind::Ground),
+                                           CacheNameOf("world1/encterrain1.map", SourceKind::Ground),
+                                           CacheNameOf("World1/EncTerrain1.att", SourceKind::Attributes)}) ==
         std::vector<std::vector<std::size_t>>{{2}, {}, {0}, {}});
 }
 

@@ -79,6 +79,79 @@ Assert-Decision 'deny' 'Bash' @{ command = 'grep -r secret "C:/Estudos"' }
 Assert-Decision 'deny' 'Bash' @{ command = 'rg secret /c/Estudos/' }
 Assert-Decision 'deny' 'PowerShell' @{ command = 'Get-ChildItem -Recurse ..' }
 
+# CA-03 of specs/0010-chao-em-3d/spec.md (P-0074): a command that reads the local file, which has the path, reaches it too.
+$local = '.claude/central.local.json'
+$readsOfTheFile = @(
+    @('Bash', "cat $local"),
+    @('Bash', "cat `"C:/Estudos/Nexum Novo/$local`""),
+    @('Bash', 'cd .claude && cat central.local.json'),
+    @('Bash', 'cat .claude/central*'),
+    @('Bash', "jq -r .path < $local"),
+    @('Bash', "git commit -m `"docs: say it`" && cat $local"),
+    @('Bash', "git commit -F $local"),
+    @('Bash', "for file in AGENTS.md $local; do cat `"`$file`"; done"),
+    @('Bash', "git diff --no-index docs `"`$(jq -r .path `"$local`")/docs`""),
+    @('Bash', "central=`$(py -c `"import json;print(json.load(open('$local'))['path'])`"); ls `"`$central/docs`""),
+    @('Bash', "py - <<'EOF'`nimport json`nprint(json.load(open('$local')))`nEOF"),
+    @('Bash', "bash -c 'cat $local'"),
+    @('Bash', "grep path $local"),
+    @('Bash', "grep -e path $local"),
+    @('Bash', "grep -A 1 path $local"),
+    @('Bash', 'rg path -g central.local.json .claude'),
+    @('Bash', 'rg -g central.local.json path .claude'),
+    @('Bash', "echo `"$local is here`"; cat $local"),
+    @('PowerShell', "`$central = (Get-Content $local -Raw | ConvertFrom-Json).path; git diff --no-index docs/referencia `"`$central/docs/specs`""),
+    @('PowerShell', "git diff --no-index docs `"`$((Get-Content $local | ConvertFrom-Json).path)/docs`""),
+    @('PowerShell', "`$file = `"$local`"; Get-Content `$file"),
+    @('PowerShell', 'Get-Content "$env:CLAUDE_PROJECT_DIR\.claude\central.local.json"'),
+    @('PowerShell', "[IO.File]::ReadAllText('C:\Estudos\Nexum Novo\.claude\central.local.json')"),
+    @('PowerShell', "'AGENTS.md','$local' | Get-Content"),
+    @('PowerShell', "Get-Content 'my notes.md','$local'"),
+    @('PowerShell', "Select-String -Path $local path"),
+    @('PowerShell', "if (Test-Path $local) { Get-Content $local }"),
+    @('PowerShell', "Select-String -Path $local -Pattern path"),
+    @('PowerShell', "Select-String path $local"),
+    @('PowerShell', "powershell -NoProfile -Command `"Get-Content $local`"")
+)
+foreach ($case in $readsOfTheFile) { Assert-Decision 'deny' $case[0] @{ command = $case[1] } }
+
+# What only names the file passes: a message, a search, a sentence, a list in a here-document and the question whether it
+# exists. The Read tool still reads it: the skills start there.
+$namesOfTheFile = @(
+    @('Bash', "git commit -m `"feat(0010): refuse a command that reads $local`""),
+    @('Bash', "git commit -m '$local'"),
+    @('Bash', "git commit -F - <<'EOF'`nfeat(0010): refuse it`n`n$local`nEOF"),
+    @('Bash', "git commit -m `"`$(cat <<'EOF'`nfeat(0010): refuse `"$local`"`nEOF`n)`""),
+    @('Bash', "gh pr create --title `"Fatia 10`" --body `"$local`""),
+    @('Bash', "grep -rn `"$local`" docs"),
+    @('Bash', "grep -rn -A 2 central.local.json docs"),
+    @('Bash', "grep -rn -e central.local.json docs"),
+    @('Bash', "grep -rn -e path -e central.local.json docs"),
+    @('Bash', "LC_ALL=C grep -rn central.local.json docs"),
+    @('Bash', "echo `"`$number: $local`""),
+    @('PowerShell', "git commit -m `"docs: say ```"$local```" to it`""),
+    @('Bash', "git grep -n central.local.json | cut -c1-200"),
+    @('Bash', "git -C . log --oneline --grep central.local.json"),
+    @('Bash', "git -C . grep -n central.local.json docs"),
+    @('Bash', 'rg -n "central\.local" docs'),
+    @('Bash', "echo `"$local stays out of Git`""),
+    @('Bash', "echo `"the file $local`""),
+    @('Bash', "git check-ignore -v $local"),
+    @('Bash', "[ -f $local ] && echo yes"),
+    @('Bash', "cat > notes.md <<'EOF'`n.claude/settings.local.json`n$local`nEOF"),
+    @('Bash', "py - <<'EOF'`nprint('the file $local stays out of Git')`nEOF"),
+    @('Bash', 'cat .claude/settings.local.json'),
+    @('PowerShell', "git commit -m @'`nfeat(0010): refuse it`n`n$local`n'@"),
+    @('PowerShell', "Select-String -Path docs\*.md -Pattern `"$local`""),
+    @('PowerShell', "Select-String `"$local`" docs\*.md"),
+    @('PowerShell', "Select-String docs\*.md -Pattern `"$local`""),
+    @('PowerShell', "echo `"see ```" $local ```" there`""),
+    @('PowerShell', "Test-Path $local")
+)
+foreach ($case in $namesOfTheFile) { Assert-Decision 'none' $case[0] @{ command = $case[1] } }
+Assert-Decision 'none' 'Read' @{ file_path = $local }
+Assert-Decision 'none' 'Read' @{ file_path = "$project/$local" }
+
 # Normal work is not affected.
 Assert-Decision 'none' 'Read' @{ file_path = "$project/docs/VISION.md" }
 Assert-Decision 'none' 'Read' @{ file_path = 'docs/referencia/especificacao-engine-propria-caminho-b.md' }
@@ -94,10 +167,10 @@ Assert-Decision 'none' 'Bash' @{ command = 'grep -r x "C:/Estudos/Nexum/Engine"'
 
 # The real script: what it prints and how it exits.
 function Invoke-Hook {
-    param([string] $ProjectDirectory, [string] $Json)
+    param([string] $ProjectDirectory, [string] $Json, [string] $Script = $hook)
     $start = New-Object System.Diagnostics.ProcessStartInfo
     $start.FileName = 'powershell'
-    $start.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$hook`""
+    $start.Arguments = "-NoProfile -ExecutionPolicy Bypass -File `"$Script`""
     $start.UseShellExecute = $false
     $start.RedirectStandardInput = $true
     $start.RedirectStandardOutput = $true
@@ -136,6 +209,19 @@ try {
     Assert-Hook 'specs are allowed' (Invoke-Hook $temporary ($read -replace '%s', 'docs/specs/a.md')) 0 '"permissionDecision":"allow"'
     Assert-Hook 'the rest is blocked' (Invoke-Hook $temporary ($read -replace '%s', 'graphify-out/a.json')) 2 'Only docs/'
     Assert-Hook 'unreadable request' (Invoke-Hook $temporary 'not json') 2 'blocked for safety'
+
+    $run = '{"tool_name":"PowerShell","cwd":"C:/Estudos/Nexum","tool_input":{"command":"%s"}}'
+    $reads = $run -replace '%s', "Get-Content $local"
+    Assert-Hook 'the local file is blocked' (Invoke-Hook $temporary $reads) 2 'cannot be reached from the terminal. Use the Read'
+    Assert-Hook 'the local file is for the Read tool' (Invoke-Hook $temporary $reads) 2 'is for the Read tool only'
+    Assert-Hook 'a message with its name is allowed' (Invoke-Hook $temporary ($run -replace '%s', "git commit -m '$local'")) 0 ''
+    $deep = "cat $local"
+    foreach ($level in 1..10) { $deep = "echo `"`$($deep)`"" }
+    $deep = @{ tool_name = 'Bash'; cwd = $project; tool_input = @{ command = $deep } } | ConvertTo-Json -Compress
+    Assert-Hook 'too many commands inside one another' (Invoke-Hook $temporary $deep) 2 'could not be understood'
+    $alone = Join-Path $temporary 'guard-central.ps1'
+    Copy-Item -LiteralPath $hook -Destination $alone
+    Assert-Hook 'a guard without command-text.ps1' (Invoke-Hook $temporary ($run -replace '%s', 'git status') $alone) 2 'command-text.ps1 could not be loaded'
 
     Set-Content -LiteralPath $configuration -Value 'not json' -Encoding UTF8
     Assert-Hook 'invalid configuration' (Invoke-Hook $temporary ($read -replace '%s', 'knowledge/a.md')) 2 'central.local.json is invalid'

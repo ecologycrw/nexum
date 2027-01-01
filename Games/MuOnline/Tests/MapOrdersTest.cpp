@@ -1,16 +1,19 @@
 // The orders of the player on the map tool (CA-14 of slice 9), in a shell of the authoring tools drawn by the
 // GPU (MapShell.hpp and MapWithWalks.hpp), with the online client and a server of test that keeps what
 // reaches it (OnlineRun.hpp): the click with the right button, the way and the cell of the order over the
-// map, the target that changes, the wall, each reason why the character does not walk, and everything that is
-// no order. Then what the panel counts of the server (CA-15) and the click in a replay (CA-12).
+// map, the target that changes, the wall, each reason why the character does not walk, with the one of the
+// grid that was lost (CA-08 of slice 10), and everything that is no order. Then what the panel counts of the
+// server (CA-15) and the click in a replay (CA-12).
 //
 // The ways are the examples of the plan, moved to the cell of the character, and each place is worked out
 // here. The clicks on the window of MuClient, with the bytes that leave, are in MapSessionTest.cpp.
 #include <doctest/doctest.h>
 
+#include <chrono>
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <memory>
 #include <optional>
 #include <string>
 #include <string_view>
@@ -20,6 +23,7 @@
 #include "Mu/Assets/CacheNames.hpp"
 #include "Mu/MapTool/HeroOrders.hpp"
 #include "Mu/MapTool/MapLayers.hpp"
+#include "Mu/MapTool/MapOpening.hpp"
 #include "Mu/Online/OnlineClient.hpp"
 #include "Mu/Online/ServerAdapter.hpp"
 #include "Mu/Rules/HeroWalk.hpp"
@@ -35,6 +39,7 @@
 #include "MapTestCache.hpp"
 #include "MapWithWalks.hpp"
 #include "OnlineRun.hpp"
+#include "ViewerSetup.hpp"
 #include "WalkTestMap.hpp"
 #include "WalkingWorld.hpp"
 #include "WorldEvents.hpp"
@@ -128,7 +133,7 @@ struct OrderedTool : ToolWithTheMap {
     [[nodiscard]] Points WayNow() {
         HeroOrders orders(&walks.client, tool.session);
         tool.Frame();
-        orders.Follow(tool.view);
+        orders.Follow(tool.view.Size());
         return {orders.Way().begin(), orders.Way().end()};
     }
 
@@ -432,6 +437,12 @@ TEST_CASE("[0009-CA-14] only a click with the right button on a cell is an order
     CHECK(tool.session.FollowsHero());
     CHECK(tool.view.PlaceOf({0.0F, 0.0F}) == corner);
     CHECK(shown.SaysNothing());
+
+    // At the same place, a click with the right button alone is an order, so what was missing was the click.
+    tool.LetGo(place);
+    tool.Click(place, MouseButton::Right);
+    CHECK(shown.Hero().Target() == GridCell{.x = 132, .y = 131});
+    CHECK_FALSE(shown.NothingLeft());
 }
 
 TEST_CASE("[0009-CA-14] the left button and the wheel go on as before, and give no order") {
@@ -520,6 +531,52 @@ TEST_CASE("[0009-CA-14] without the grid of the map of the character, the click 
     CHECK(says());
     shown.walks.Ticks(2);
     CHECK(shown.walks.server.orders.empty());
+}
+
+TEST_CASE(
+    "[0010-CA-08] when the map of the character is read again and refused, the click says that its grid is "
+    "missing, and not that the map is in another state") {
+    ToolWithTheMap shown({MapWith(kLorencia), MapWith(kSecond)}, kFarMonster);
+    MapShell& tool = shown.tool;
+    shown.walks.client.SetMapOfHero(*tool.session.GridOfHero());
+    const auto putInTheCache = [&tool](map_test_cache::CacheFile file, std::int32_t priority) {
+        REQUIRE(tool.cache.vfs
+                    .Mount(std::make_unique<viewer_setup::MemorySource>(
+                               std::vector<map_test_cache::CacheFile>{std::move(file)},
+                               std::chrono::milliseconds{0}),
+                           priority)
+                    .has_value());
+    };
+    // While the tool shows another map, and no worker reads, the cache is made again, and the map of the
+    // character is cut.
+    tool.Open(kSecond);
+    map_test_cache::CacheFile cut = MapWith(kLorencia);
+    cut.bytes.pop_back();
+    putInTheCache(std::move(cut), 1);
+    tool.session.SetFollowsHero(true);
+    tool.WaitForTheMap();
+    REQUIRE(tool.opening.Asked().state == mu::maptool::AskedMapState::Refused);
+    REQUIRE(tool.ShownText().find("Falta a grade do mapa do personagem (World1, grade 1): the map ") !=
+            std::string::npos);
+    // The client keeps the grid that it got before, so only the tool can refuse the click.
+    REQUIRE(shown.walks.client.CheckOrder() == mu::online::OrderOutcome::Taken);
+    CHECK(tool.ShownText().find(kDoesNotWalk) == std::string::npos);
+
+    const Vec2 place = shown.PlaceOf({132.5F, 128.5F});
+    tool.Click(place, MouseButton::Right);
+    CHECK(HasLine(tool.ShownLines(), "O personagem não anda: falta a grade do mapa dele."));
+    CHECK(tool.ShownText().find("outro estado") == std::string::npos);
+    shown.walks.Ticks(2);
+    CHECK(shown.walks.server.orders.empty());
+
+    // With the map whole again, the reason is gone, and the same click has it walk.
+    putInTheCache(MapWith(kLorencia), 2);
+    tool.Open(kLorencia);
+    REQUIRE(tool.session.GridOfHero() != nullptr);
+    CHECK(tool.ShownText().find(kDoesNotWalk) == std::string::npos);
+    tool.Click(shown.PlaceOf({132.5F, 128.5F}), MouseButton::Right);
+    shown.walks.Tick();
+    CHECK(shown.walks.server.orders.size() == 1);
 }
 
 TEST_CASE("[0009-CA-14] the panel says why the character of a session that is over, or of a replay, does not "
@@ -659,7 +716,9 @@ TEST_CASE(
     CHECK(shown.walks.server.orders.empty());
 }
 
-TEST_CASE("[0009-CA-12] a way with a cell that the open map does not have is not drawn") {
+// The cells of a recording come from outside (INV-12). It serves CA-12 of slice 9, whose proof is the case
+// before this one and the ones of the replay.
+TEST_CASE("a way with a cell that the open map does not have is not drawn") {
     WalkingWorld walks;
     MapShell tool(
         {map_test_cache::GridFile(kLorencia, 131, 131, std::vector<std::uint8_t>(std::size_t{131} * 131))},
@@ -671,11 +730,18 @@ TEST_CASE("[0009-CA-12] a way with a cell that the open map does not have is not
         walks.server.toRepeat = {map_shell::Require(world::WalkCommand::Through(cells))};
         walks.Tick();
         tool.Frame();
-        orders.Follow(tool.view);
+        orders.Follow(tool.view.Size());
         return orders.Way().size();
     };
+    // Beyond the short line of the mark, which is still in its first step, and before the end of both ways.
+    const auto isDrawn = [&tool] {
+        return HasColor(tool.Picture(), tool.view.PlaceOf({130.2F, 128.5F}), kHeroMarkColor);
+    };
+    CHECK_FALSE(isDrawn());
     CHECK(wayAfter({{.x = 128, .y = 128}, {.x = 129, .y = 128}, {.x = 130, .y = 128}}) == 3);
+    CHECK(isDrawn());
     // The column 131 is already outside.
     CHECK(wayAfter(
               {{.x = 128, .y = 128}, {.x = 129, .y = 128}, {.x = 130, .y = 128}, {.x = 131, .y = 128}}) == 0);
+    CHECK_FALSE(isDrawn());
 }

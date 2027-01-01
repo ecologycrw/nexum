@@ -39,10 +39,11 @@ inline constexpr std::size_t kTwentyFourBitHeightFileSize = 196'666;
 
 // The mode of the height file in the folder `folder`, the name of a folder right below the data folder, such
 // as "World43" ("Visão geral" and, in the finding of the knowledge center, "Pasta de cada mapa"). The name is
-// "World" without case and the number N of the folder as the game writes a number: decimal digits, the first
-// one not 0. The folders World43, World64 and World67, of the maps 42, 63 and 66, keep 24 bits; World56, of
-// the map 55 alone, keeps 8 bits times 3.0; and every other one keeps 8 bits times 1.5, also the folders that
-// several maps share, which hold only maps of that mode. Nothing for a folder that is not World{N}.
+// "World" without case and the number N of the folder, from 1 on, as the game writes a number
+// (TakePathNumber). The folders World43, World64 and World67, of the maps 42, 63 and 66, keep 24 bits;
+// World56, of the map 55 alone, keeps 8 bits times 3.0; and every other one keeps 8 bits times 1.5, also the
+// folders that several maps share, which hold only maps of that mode. Nothing for a folder that is not
+// World{N}.
 [[nodiscard]] std::optional<HeightMode> HeightModeOfFolder(std::string_view folder);
 
 // The bits per cell of a mode: 8 or 24.

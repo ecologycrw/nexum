@@ -48,14 +48,6 @@ struct Packet {
     std::size_t size = 0;
 };
 
-[[nodiscard]] std::uint32_t U32At(std::span<const std::byte> bytes, std::size_t at) noexcept {
-    std::uint32_t value = 0;
-    for (std::size_t place = 0; place < 4; ++place) {
-        value |= static_cast<std::uint32_t>(ByteAt(bytes, at + place) << (8U * place));
-    }
-    return value;
-}
-
 [[nodiscard]] bool IsName(std::span<const std::byte> bytes, std::size_t at, std::string_view name) noexcept {
     if (at + name.size() > bytes.size()) {
         return false;
@@ -124,13 +116,13 @@ struct Packet {
                " does not start with the type 1 and \"vorbis\" of the identification of a Vorbis, so " +
                "the file is another Ogg";
     }
-    if (const std::uint32_t version = U32At(fields, kVorbisVersionAt); version != 0) {
+    if (const std::uint32_t version = IntegerAt<std::uint32_t>(fields, kVorbisVersionAt); version != 0) {
         return "the version " + std::to_string(version) +
                " of the identification of the Vorbis is not 0, the one of Vorbis I, so the file is another "
                "Ogg";
     }
     vorbis.channels = ByteAt(fields, kVorbisChannelsAt);
-    vorbis.sampleRate = U32At(fields, kVorbisSampleRateAt);
+    vorbis.sampleRate = IntegerAt<std::uint32_t>(fields, kVorbisSampleRateAt);
     if (vorbis.channels == 0) {
         return std::string("the identification of the Vorbis has 0 channels, so the file is another Ogg");
     }

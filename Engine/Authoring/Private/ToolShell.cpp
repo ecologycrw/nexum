@@ -170,6 +170,14 @@ bool ToolShell::IsPanelOpen(std::string_view name) const noexcept {
     return m_state->panels.IsOpen(name);
 }
 
+bool ToolShell::IsPanelSeen(std::string_view name) const noexcept {
+    return m_state->panels.IsSeen(name);
+}
+
+void ToolShell::BringToFront(std::string_view name) noexcept {
+    m_state->panels.BringToFront(name);
+}
+
 core::Result<SelectionKind> ToolShell::AddSelectionKind(std::string_view title,
                                                         std::unique_ptr<Inspector> inspector) {
     // The first kind brings the Inspector, which the first frame arranges with the other panels.

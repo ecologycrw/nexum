@@ -89,3 +89,15 @@ TEST_CASE("[0006-CA-11] a frame keeps the work of its scene apart from that of i
     CHECK(FrameStats{.scene = scene, .overlay = {}} != FrameStats{.scene = {}, .overlay = scene});
     CHECK(FrameStats{}.Total() == PassStats{});
 }
+
+TEST_CASE("[0010-CA-16] a frame keeps the work of its ground apart, and its total has it") {
+    const PassStats ground{.samplers = 1, .draws = 20, .triangles = 5'000'000'000, .pipelineChanges = 1};
+    const PassStats scene{.samplers = 5, .draws = 5, .triangles = 12, .pipelineChanges = 4};
+    const PassStats overlay{.samplers = 2, .draws = 3, .triangles = 6, .pipelineChanges = 1};
+    const FrameStats frame{.ground = ground, .scene = scene, .overlay = overlay};
+    CHECK(frame.ground == ground);
+    CHECK(frame.Total() ==
+          PassStats{.samplers = 8, .draws = 28, .triangles = 5'000'000'018, .pipelineChanges = 6});
+    CHECK(FrameStats{.ground = ground, .scene = {}, .overlay = {}} !=
+          FrameStats{.ground = {}, .scene = ground, .overlay = {}});
+}

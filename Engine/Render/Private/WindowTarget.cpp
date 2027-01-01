@@ -1,6 +1,7 @@
 #include "Nexum/Render/WindowTarget.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <optional>
 #include <utility>
 
@@ -11,6 +12,7 @@
 #include "GpuDeviceAccess.hpp"
 #include "OverlayPass.hpp"
 #include "ScenePass.hpp"
+#include "SceneStores.hpp"
 
 namespace nexum::render {
 
@@ -18,11 +20,12 @@ namespace {
 
 // Gets the image of the window, lets `record` draw into it, and shows it. When the window has nothing to show
 // into, as when it is minimized, nothing is drawn. The commands are submitted even when `record` fails,
-// because SDL forbids cancelling commands that hold the image of a window. `record` is a template parameter,
-// not a std::function, so a frame asks for no memory (INV-13).
+// because SDL forbids cancelling commands that hold the image of a window. `waited` gets how long the image
+// took to come. `record` is a template parameter, not a std::function, so a frame asks for no memory
+// (INV-13).
 template <typename Record>
 [[nodiscard]] core::Result<FrameOutcome> PresentFrame(SDL_GPUDevice* device, SDL_Window* window,
-                                                      Record record) {
+                                                      std::chrono::nanoseconds& waited, Record record) {
     SDL_GPUCommandBuffer* const commands = SDL_AcquireGPUCommandBuffer(device);
     if (commands == nullptr) {
         return tl::unexpected(SdlFailure("could not start the GPU commands"));
@@ -30,7 +33,11 @@ template <typename Record>
     SDL_GPUTexture* screen = nullptr;
     Uint32 width = 0;
     Uint32 height = 0;
-    if (!SDL_WaitAndAcquireGPUSwapchainTexture(commands, window, &screen, &width, &height)) {
+    // The monotonic clock of SDL (INV-05).
+    const Uint64 asked = SDL_GetTicksNS();
+    const bool acquired = SDL_WaitAndAcquireGPUSwapchainTexture(commands, window, &screen, &width, &height);
+    waited = std::chrono::nanoseconds{SDL_GetTicksNS() - asked};
+    if (!acquired) {
         const core::Error error = SdlFailure("could not get the window's image");
         SDL_CancelGPUCommandBuffer(commands);
         return tl::unexpected(error);
@@ -67,6 +74,8 @@ struct WindowTarget::State {
     std::optional<OverlayPass> overlay;
     // What the last frame sent to the window asked of the GPU.
     FrameStats lastFrame;
+    // How long the last frame waited for its image.
+    std::chrono::nanoseconds lastWait{0};
 
     State() = default;
     State(const State&) = delete;
@@ -137,13 +146,12 @@ struct WindowTarget::State {
 
     // A frame of 3D, and the overlay over it when it has commands: nothing is drawn when one of them is
     // refused.
-    [[nodiscard]] core::Result<FrameOutcome> PresentScene(const SceneList& list, const MeshStore& meshes,
-                                                          const TextureStore& textures,
+    [[nodiscard]] core::Result<FrameOutcome> PresentScene(const SceneList& list, const SceneStores& stores,
                                                           const OverlayList* overlayList) {
-        if (auto valid = CheckScene(device, list, meshes, textures); !valid) {
+        if (auto valid = CheckScene(device, list, stores); !valid) {
             return tl::unexpected(valid.error());
         }
-        if (auto valid = CheckOverlay(overlayList, textures); !valid) {
+        if (auto valid = CheckOverlay(overlayList, stores.textures); !valid) {
             return tl::unexpected(valid.error());
         }
         const auto preparedScene = PrepareScene(list);
@@ -157,29 +165,28 @@ struct WindowTarget::State {
         ScenePass& scenePass = **preparedScene;
         const OverlayPass* const overlayPass = *preparedOverlay;
         FrameStats stats;
-        auto outcome =
-            PresentFrame(device, window,
-                         [&](SDL_GPUCommandBuffer* commands, SDL_GPUTexture* screen,
-                             TextureSize size) -> core::Result<void> {
-                             if (auto fitted = scenePass.FitDepth(size); !fitted) {
-                                 return fitted;
-                             }
-                             const auto drawn = scenePass.Record(commands, screen, list, meshes, textures);
-                             if (!drawn) {
-                                 return tl::unexpected(drawn.error());
-                             }
-                             stats.scene = *drawn;
-                             if (overlayPass == nullptr) {
-                                 return {};
-                             }
-                             const auto over =
-                                 overlayPass->Record(commands, screen, size, *overlayList, textures);
-                             if (!over) {
-                                 return tl::unexpected(over.error());
-                             }
-                             stats.overlay = *over;
-                             return {};
-                         });
+        auto outcome = PresentFrame(device, window, lastWait,
+                                    [&](SDL_GPUCommandBuffer* commands, SDL_GPUTexture* screen,
+                                        TextureSize size) -> core::Result<void> {
+                                        if (auto fitted = scenePass.FitDepth(size); !fitted) {
+                                            return fitted;
+                                        }
+                                        const auto drawn = scenePass.Record(commands, screen, list, stores);
+                                        if (!drawn) {
+                                            return tl::unexpected(drawn.error());
+                                        }
+                                        stats = *drawn;
+                                        if (overlayPass == nullptr) {
+                                            return {};
+                                        }
+                                        const auto over = overlayPass->Record(commands, screen, size,
+                                                                              *overlayList, stores.textures);
+                                        if (!over) {
+                                            return tl::unexpected(over.error());
+                                        }
+                                        stats.overlay = *over;
+                                        return {};
+                                    });
         return Keep(std::move(outcome), stats);
     }
 
@@ -218,13 +225,17 @@ FrameStats WindowTarget::LastFrameStats() const noexcept {
     return m_state->lastFrame;
 }
 
+std::chrono::nanoseconds WindowTarget::LastScreenWait() const noexcept {
+    return m_state->lastWait;
+}
+
 TextureSize WindowTarget::SceneSize() const noexcept {
     return m_state->scene ? m_state->scene->Size() : TextureSize{};
 }
 
 core::Result<FrameOutcome> WindowTarget::PresentClear(core::Rgba8 color) {
     return m_state->Keep(
-        PresentFrame(m_state->device, m_state->window,
+        PresentFrame(m_state->device, m_state->window, m_state->lastWait,
                      [color](SDL_GPUCommandBuffer* commands, SDL_GPUTexture* screen, TextureSize /*size*/) {
                          return RecordClear(commands, screen, color);
                      }),
@@ -235,7 +246,7 @@ core::Result<FrameOutcome> WindowTarget::Present(const DrawList& list, const Tex
     if (auto valid = CheckDrawList(m_state->device, list, store); !valid) {
         return tl::unexpected(valid.error());
     }
-    return m_state->Keep(PresentFrame(m_state->device, m_state->window,
+    return m_state->Keep(PresentFrame(m_state->device, m_state->window, m_state->lastWait,
                                       [&list, &store](SDL_GPUCommandBuffer* commands, SDL_GPUTexture* screen,
                                                       TextureSize size) {
                                           return RecordDrawList(commands, screen, size, list, store);
@@ -245,13 +256,30 @@ core::Result<FrameOutcome> WindowTarget::Present(const DrawList& list, const Tex
 
 core::Result<FrameOutcome> WindowTarget::PresentScene(const SceneList& list, const MeshStore& meshes,
                                                       const TextureStore& textures) {
-    return m_state->PresentScene(list, meshes, textures, nullptr);
+    return m_state->PresentScene(
+        list, SceneStores{.meshes = meshes, .textures = textures, .grounds = nullptr}, nullptr);
 }
 
 core::Result<FrameOutcome> WindowTarget::PresentScene(const SceneList& list, const MeshStore& meshes,
                                                       const TextureStore& textures,
                                                       const OverlayList& overlay) {
-    return m_state->PresentScene(list, meshes, textures, &overlay);
+    return m_state->PresentScene(
+        list, SceneStores{.meshes = meshes, .textures = textures, .grounds = nullptr}, &overlay);
+}
+
+core::Result<FrameOutcome> WindowTarget::PresentScene(const SceneList& list, const MeshStore& meshes,
+                                                      const TextureStore& textures,
+                                                      const GroundStore& grounds) {
+    return m_state->PresentScene(
+        list, SceneStores{.meshes = meshes, .textures = textures, .grounds = &grounds}, nullptr);
+}
+
+core::Result<FrameOutcome> WindowTarget::PresentScene(const SceneList& list, const MeshStore& meshes,
+                                                      const TextureStore& textures,
+                                                      const GroundStore& grounds,
+                                                      const OverlayList& overlay) {
+    return m_state->PresentScene(
+        list, SceneStores{.meshes = meshes, .textures = textures, .grounds = &grounds}, &overlay);
 }
 
 } // namespace nexum::render

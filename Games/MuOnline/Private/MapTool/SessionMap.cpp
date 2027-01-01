@@ -17,7 +17,7 @@ void SessionMap::FollowWorld() {
         // Whatever was dragged before the session says nothing of it.
         m_followsHero = m_followsHero || !m_map;
         m_map = hero.map;
-        m_toShow = hero.id;
+        AskToShow(hero.id);
         OpenMapOfHero();
         return;
     }
@@ -31,10 +31,13 @@ bool SessionMap::ShowsObjects() const noexcept {
            asked.numbers.folder == world::MapFolderOf(hero.map);
 }
 
+bool SessionMap::ShowsMapOfHero() const noexcept {
+    return ShowsObjects() && m_opening->Asked().numbers == MapOfHero();
+}
+
 const nexum::gridrpg::AttributeGrid* SessionMap::GridOfHero() const noexcept {
     const AskedMap& asked = m_opening->Asked();
-    const bool isOpen = World().HeroState().loaded && asked.numbers == MapOfHero() && asked.grid;
-    return isOpen ? &*asked.grid : nullptr;
+    return ShowsMapOfHero() && asked.grid ? &*asked.grid : nullptr;
 }
 
 void SessionMap::SetFollowsHero(bool follows) {
@@ -46,7 +49,7 @@ void SessionMap::SetFollowsHero(bool follows) {
 
 void SessionMap::ShowObject(world::ObjectId id) {
     m_followsHero = m_followsHero && IsHero(World().HeroState(), id);
-    m_toShow = id;
+    AskToShow(id);
     if (!ShowsObjects()) {
         OpenMapOfHero();
     }
@@ -59,11 +62,7 @@ void SessionMap::PlaceView() noexcept {
     const std::uint64_t opening = m_opening->Asked().opening;
     const bool isNew = opening != m_placedOpening;
     m_placedOpening = opening;
-    if (!m_toShow && m_followsHero) {
-        m_toShow = World().HeroState().id;
-    }
-    const std::optional<ObjectPlace> place = m_toShow ? m_places->PlaceOf(*m_toShow) : std::nullopt;
-    m_toShow.reset();
+    const std::optional<ObjectPlace> place = TakePlace(m_toShow);
     if (!place) {
         return;
     }
@@ -71,6 +70,29 @@ void SessionMap::PlaceView() noexcept {
         m_view->SetPixelsPerCell(kPixelsPerCell);
     }
     m_view->CenterOn(place->middle);
+}
+
+void SessionMap::PlaceCamera(GroundView& view) noexcept {
+    if (!ShowsObjects()) {
+        return;
+    }
+    if (const std::optional<ObjectPlace> place = TakePlace(m_toShowOnGround)) {
+        view.LookAt(place->middle);
+    }
+}
+
+void SessionMap::AskToShow(world::ObjectId id) noexcept {
+    m_toShow = id;
+    m_toShowOnGround = id;
+}
+
+std::optional<ObjectPlace> SessionMap::TakePlace(std::optional<world::ObjectId>& toShow) const noexcept {
+    if (!toShow && m_followsHero) {
+        toShow = World().HeroState().id;
+    }
+    const std::optional<ObjectPlace> place = toShow ? m_places->PlaceOf(*toShow) : std::nullopt;
+    toShow.reset();
+    return place;
 }
 
 assets::AttributeGridNumbers SessionMap::MapOfHero() const noexcept {

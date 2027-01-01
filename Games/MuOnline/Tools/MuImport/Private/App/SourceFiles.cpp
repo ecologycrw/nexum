@@ -1,6 +1,7 @@
 #include "SourceFiles.hpp"
 
 #include <cstddef>
+#include <cstdint>
 #include <filesystem>
 #include <optional>
 #include <span>
@@ -11,6 +12,7 @@
 
 #include "MuImport/App/CacheNames.hpp"
 #include "MuImport/Convert/ConversionVersion.hpp"
+#include "MuImport/Formats/Attributes/AttributeFile.hpp"
 #include "MuImport/Formats/Table/TableCheck.hpp"
 #include "MuImport/Formats/Table/TableProfile.hpp"
 #include "Nexum/Core/Assert.hpp"
@@ -48,7 +50,7 @@ constexpr std::string_view kSourcePathName = "the path of the file";
 }
 
 // The entry of a table, from its check, or the conversion of any other file: the one of the attributes of a
-// map with the number of its folder, which its path gives.
+// map with the two numbers of its path, and the one of the ground of a map with its number.
 [[nodiscard]] convert::ConvertedFile ReadingOf(const OpenedFile& opened, std::span<const std::byte> bytes,
                                                const std::optional<formats::TableCheck>& table,
                                                const core::Sha256Digest& hash) {
@@ -57,9 +59,15 @@ constexpr std::string_view kSourcePathName = "the path of the file";
         return convert::CheckedTableFile(*table);
     }
     if (opened.kind == convert::SourceKind::Attributes) {
-        const std::optional<AttributeFileNumbers> numbers = AttributeFileNumbersOf(opened.file->path);
+        const std::optional<formats::AttributeFileNumbers> numbers =
+            AttributeFileNumbersOf(opened.file->path);
         NEXUM_ASSERT(numbers.has_value());
-        return convert::ConvertAttributeFile(bytes, numbers->folder, hash);
+        return convert::ConvertAttributeFile(bytes, *numbers, hash);
+    }
+    if (opened.kind == convert::SourceKind::Ground) {
+        const std::optional<std::uint32_t> number = GroundFileNumberOf(opened.file->path);
+        NEXUM_ASSERT(number.has_value());
+        return convert::ConvertGroundFile(bytes, *number, hash);
     }
     return convert::ConvertFile(opened.kind, bytes, hash);
 }

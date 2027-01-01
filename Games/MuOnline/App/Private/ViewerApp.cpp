@@ -7,9 +7,9 @@
 
 #include "Mu/Assets/CacheNames.hpp"
 #include "Nexum/Core/Assert.hpp"
-#include "Nexum/Platform/Wait.hpp"
 #include "Nexum/Render/FrameStats.hpp"
 #include "Nexum/Render/SceneList.hpp"
+#include "TickWait.hpp"
 
 namespace mu::app {
 
@@ -75,6 +75,7 @@ ViewerApp::ViewerApp(ToolWindow window, std::unique_ptr<nexum::assets::Vfs> vfs,
 ViewerApp::~ViewerApp() {
     if (m_tools) {
         m_viewer->WriteRunSummary();
+        m_window.WriteProcessorTimes();
         m_window.KeepArrangement(m_tools->Shell());
     }
 }
@@ -88,8 +89,8 @@ core::Result<void> ViewerApp::Start(const ClientOptions& options) {
         return core::MakeError("could not start the workers: " + workers.error().message);
     }
     m_workers = std::move(*workers);
-    m_loader = std::make_unique<nexum::assets::ModelLoader>(*m_workers, *m_vfs, m_window.Meshes(),
-                                                            m_window.Textures());
+    m_loader = std::make_unique<nexum::asset_loading::ModelLoader>(*m_workers, *m_vfs, m_window.Meshes(),
+                                                                   m_window.Textures());
     m_viewer =
         viewer::ModelViewer::Start(*m_workers, *m_loader, options.textureFolders, *m_log, m_clock.Elapsed());
     m_tools = std::make_unique<viewer::ViewerTools>(*m_viewer, *m_workers, m_vfs.get(), m_characters,
@@ -108,6 +109,7 @@ core::Result<void> ViewerApp::Start(const ClientOptions& options) {
 }
 
 AppStatus ViewerApp::Iterate() {
+    m_window.StartFrame();
     const nexum::time::Seconds frameTime = m_clock.Lap();
     const nexum::time::Seconds now = m_clock.Elapsed();
     // The panels may run the commands of the viewer, before its loads and its ticks.
@@ -132,7 +134,7 @@ AppStatus ViewerApp::Iterate() {
         return AppStatus::Success;
     }
     if (!*seen) {
-        WaitForNextTick(now);
+        WaitForNextTick(m_viewer->Ticks(), m_clock, now);
     }
     return AppStatus::Continue;
 }
@@ -147,12 +149,6 @@ core::Result<render::FrameOutcome> ViewerApp::Draw() {
                                  " meshes with " + std::to_string(scene.triangles) + " triangles");
     }
     return shown;
-}
-
-// As in the foundation screen: a frame that is not shown waits for nothing, so it waits until the next tick
-// is due, never longer than one tick.
-void ViewerApp::WaitForNextTick(nexum::time::Seconds frameStart) {
-    platform::WaitFor(m_viewer->Ticks().UntilNextTick(m_clock.Elapsed() - frameStart));
 }
 
 AppStatus ViewerApp::OnEvent(const platform::Event& event) {

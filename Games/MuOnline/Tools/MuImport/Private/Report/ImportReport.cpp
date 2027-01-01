@@ -8,6 +8,7 @@
 #include "AudioPart.hpp"
 #include "CountsPart.hpp"
 #include "FilesPart.hpp"
+#include "GroundPart.hpp"
 #include "HeightsPart.hpp"
 #include "MuImport/Convert/ConversionVersion.hpp"
 #include "ReportText.hpp"
@@ -38,6 +39,7 @@ std::string CheckSummary(const InstallationCheck& check) {
     AddLine(text, WarningsText(check));
     AddHeights(text, check, nullptr);
     AddAttributeTotals(text, check, nullptr);
+    AddGroundTotals(text, check, nullptr);
     AddTables(text, check, false);
     AddAudioFiles(text, check);
     AddLine(text, "The cache would have " + SizeText(check.cacheSize) + ". Nothing was written.");
@@ -55,6 +57,7 @@ std::string ImportSummary(const InstallationImport& imported) {
     AddLine(text, WarningsText(imported.check) + " The whole report lists them.");
     AddHeights(text, imported.check, &kept);
     AddAttributeTotals(text, imported.check, &kept);
+    AddGroundTotals(text, imported.check, &kept);
     AddTables(text, imported.check, false);
     AddAudioFiles(text, imported.check);
     AddLine(text, "The cache has " + SizeText(imported.check.cacheSize) + ".");
@@ -77,6 +80,7 @@ std::string ImportReport(const InstallationImport& imported) {
     AddList(text, "Results of the previous import removed:", imported.removed);
     AddHeights(text, imported.check, &kept);
     AddAttributes(text, imported.check, kept);
+    AddGround(text, imported.check, kept);
     AddTables(text, imported.check, true);
     AddAudioFiles(text, imported.check);
     AddLine(text, "The cache has " + SizeText(imported.check.cacheSize) + ".");

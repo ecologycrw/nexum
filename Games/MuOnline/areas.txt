@@ -12,6 +12,10 @@ Session: Protocol
 # Only the epoch of the session. The world never sees a packet.
 World: Characters, Items, Session
 Rules: World
+# The numbers of the ground, of its light and of the camera over it, for the kit, what covers each cell, how its water
+# moves and the loading of a map. Of the assets, it only uses the names of the cache; and of the world, the bits of the
+# special height and of a cell without ground.
+Ground: Assets, World
 Translate: Protocol, Session, World
 Recording: Characters, Items, Protocol, Session, World
 Online: Protocol, Recording, Rules, Session, Translate, World
@@ -20,4 +24,4 @@ App: Assets, Protocol, Recording, Session
 # Only in the development build. The map tool shows the neutral world and never sees a packet. Of the session, it only
 # uses the epoch, which the server of its proof scene gives.
 Viewer: Assets, Characters, Foundation
-MapTool: Assets, Characters, Online, Rules, Session, World
+MapTool: Assets, Characters, Ground, Online, Rules, Session, World

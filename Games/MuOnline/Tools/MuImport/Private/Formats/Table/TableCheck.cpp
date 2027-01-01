@@ -17,12 +17,12 @@
 #include <string_view>
 #include <utility>
 
+#include "../ByteAt.hpp"
 #include "MuImport/Formats/Crypto/Bux.hpp"
 #include "MuImport/Formats/Table/TableChecksum.hpp"
 #include "MuImport/Formats/Table/TableProfile.hpp"
 #include "MuImport/Text/MessageText.hpp"
 #include "Nexum/Core/Assert.hpp"
-#include "Nexum/Core/ByteReader.hpp"
 
 namespace muimport::formats {
 
@@ -188,15 +188,6 @@ constexpr std::string_view kChecksumNotChecked = ", so its checksum is not check
 // "1 byte remains" or "N bytes remain".
 [[nodiscard]] std::string BytesRemainText(std::uint64_t count) {
     return BytesText(count) + (count == 1 ? " remains" : " remain");
-}
-
-// The integer at `at` of `bytes`, which hold it, the lowest byte first.
-template <typename Value>
-[[nodiscard]] Value IntegerAt(std::span<const std::byte> bytes, std::size_t at) {
-    nexum::core::ByteReader reader(bytes.subspan(at, sizeof(Value)));
-    const auto value = reader.Read<Value>("a number of a table");
-    NEXUM_ASSERT(value.has_value());
-    return *value;
 }
 
 // Compares the checksum stored in the 4 last bytes of a file that has them with the one computed on the bytes

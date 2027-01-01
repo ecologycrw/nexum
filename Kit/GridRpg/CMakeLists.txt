@@ -3,12 +3,19 @@
 nexum_add_library(nexum_gridrpg
     ALIAS Nexum::GridRpg
     SOURCES
+        Private/Camera/AerialCamera.cpp
+        Private/Camera/CameraZoom.cpp
         Private/Grid/AttributeGrid.cpp
+        Private/Grid/GroundRay.cpp
+        Private/Grid/HeightGrid.cpp
         Private/Grid/OccupancyGrid.cpp
         Private/KitIdentity.cpp
+        Private/Light/LightGrid.cpp
         Private/Movement/GridWalk.cpp
         Private/Movement/PathFinder.cpp
         Private/Movement/PredictedWalk.cpp
+        Private/Terrain/GroundParts.cpp
+        Private/Terrain/ViewVolume.cpp
     PUBLIC_DEPS Nexum::Core)
 
 add_subdirectory(Tests)

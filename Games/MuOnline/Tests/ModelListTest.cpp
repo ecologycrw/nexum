@@ -5,8 +5,9 @@
 // in T19); the index that is missing and the one that was cut, in the panel; and only the lines in sight
 // drawn. Since slice 6 (CA-08), the panel marks and says the failure only of a loose model, and not of a
 // character or a monster, which have their own panels. Since slice 7 (CA-04), the list leaves out the checked
-// entries and the height fields of the index, and since slice 8 (CA-06), the cell fields. The viewer, its
-// list and the shell are those of ViewerShell.hpp, which reads what the panel shows.
+// entries and the height fields of the index, since slice 8 (CA-06), the cell fields, and since slice 10
+// (ADR 0058), the tile fields. The viewer, its list and the shell are those of ViewerShell.hpp, which reads
+// what the panel shows.
 #include <doctest/doctest.h>
 
 #include <chrono>
@@ -498,5 +499,21 @@ TEST_CASE("[0008-CA-06] the list leaves out the cell fields, without a warning")
                                           "heights/test/heights.nxheight", 262'196),
         viewer_test_cache::ConvertedEntry("sources/test/model", assets::CacheResultKind::Model,
                                           viewer_test_cache::kModelPath, 100)};
+    CheckOnlyTheTestModelIsListed(index);
+}
+
+// ADR 0058 asks for it: who reads the index covers the result of slice 10.
+TEST_CASE("the list leaves out the tile fields, without a warning") {
+    assets::CacheIndex index;
+    index.conversionVersion = 3;
+    // The second tile field has the path of a model: the kind of the result decides, and not its path.
+    index.entries = {viewer_test_cache::ConvertedEntry("sources/test/ground",
+                                                       assets::CacheResultKind::TileField,
+                                                       "ground/world1.nxtiles", 196'660),
+                     viewer_test_cache::ConvertedEntry("sources/test/ground named as a model",
+                                                       assets::CacheResultKind::TileField,
+                                                       "models/test/ground.nxmodel", 70),
+                     viewer_test_cache::ConvertedEntry("sources/test/model", assets::CacheResultKind::Model,
+                                                       viewer_test_cache::kModelPath, 100)};
     CheckOnlyTheTestModelIsListed(index);
 }

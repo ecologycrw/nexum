@@ -502,6 +502,8 @@ class AreaTests(TempRepositoryTest):
         self.write("Kit/OtherKit/Private/Paths/Path.cpp", '#include "Nexum/OtherKit/Cells/Cell.hpp"\n')
         self.write("Kit/OtherKit/Public/Nexum/OtherKit/Cells/Cell.hpp", "")
         self.write("Kit/OtherKit/areas.txt", "Cells:\nPaths:\n")
+        self.write(f"{OTHER_GAME}/Private/A.cpp",
+                   '#include "Nexum/OtherKit/Cells/Cell.hpp"\n#include "Nexum/OtherKit/Paths/Path.hpp"\n')
         self.assert_findings("Kit/OtherKit/Private/Paths/Path.cpp: line 1: includes <Nexum/OtherKit/Cells/Cell.hpp>: "
                              "the area Paths does not declare the area Cells in Kit/OtherKit/areas.txt, line 2")
         self.write("Kit/OtherKit/areas.txt", "Cells:\nPaths: Cells\n")
@@ -595,6 +597,7 @@ class AreaTests(TempRepositoryTest):
         self.assert_findings(f"{self.LIST}: this file is missing: the module has the areas Packets, Session, World, and "
                              "each one needs a line with the areas it uses")
         self.write("Kit/OtherKit/Private/Cells/Cell.cpp", "")
+        self.write(f"{OTHER_GAME}/Private/A.cpp", '#include "Nexum/OtherKit/Cells/Cell.hpp"\n')
         self.write(self.LIST, "Packets:\nSession: Packets\nWorld: Session\n")
         self.assert_findings()
 
@@ -613,6 +616,134 @@ class AreaTests(TempRepositoryTest):
                      f"{PACKER}/Private/World/Pack.cpp"):
             self.write(path, '#include "OtherRpg/Packets/Packet.hpp"\n')
         self.assert_findings()
+
+    def test_a_text_of_several_lines_is_no_use_and_hides_none(self) -> None:
+        """The line of an include inside a text includes nothing, and a comment that opens inside one hides nothing."""
+        for text in ('R"(\n{}\n)"', 'u8R"--(\n)" {}\n{}\n)--"', '"one \\\n{} \\\ntwo"'):
+            with self.subTest(text=text):
+                code = text.replace("{}", '#include <OtherRpg/Packets/A.hpp>')
+                self.write(self.WORLD, f"const char* text = {code};\n")
+                self.assert_findings()
+                code = text.replace("{}", "/*")
+                self.write(self.WORLD, f'const char* text = {code};\n#include "OtherRpg/Packets/Packet.hpp"\n// */\n')
+                self.assert_findings(self.undeclared(code.count("\n") + 2, "OtherRpg/Packets/Packet.hpp"))
+
+
+class OtherGameUseTests(TempRepositoryTest):
+    """Every area of the kit is used by the other game of the tests too (P-0084).
+
+    The check names no area: the ones of these tests, Camera and Cells, are found by their folders.
+    """
+
+    LIST = f"{KIT}/areas.txt"
+    CAMERA = f"{KIT}/Public/Nexum/GridRpg/Camera"
+    CELLS = f"{KIT}/Public/Nexum/GridRpg/Cells"
+    HERO = f"{OTHER_GAME}/Private/Hero.cpp"
+    USES_CAMERA = '#include "Nexum/GridRpg/Camera/Aerial.hpp"\n'
+    USES_CELLS = '#include "Nexum/GridRpg/Cells/Cell.hpp"\n'
+
+    def setUp(self) -> None:
+        super().setUp()
+        self.write(f"{self.CAMERA}/Aerial.hpp", "")
+        self.write(f"{self.CELLS}/Cell.hpp", "")
+        self.write(f"{KIT}/Public/Nexum/GridRpg/KitIdentity.hpp", "")
+        self.write(self.LIST, "Camera: Cells\nCells:\n")
+        self.write(self.HERO, self.USES_CELLS + self.USES_CAMERA)
+
+    def refusal(self, folder: str) -> str:
+        area = folder.rpartition("/")[2]
+        return (f"[architecture] {folder}: the other game (tests/architecture/OtherGame) does not use the area {area} of "
+                "the kit: include a public header of the area there, and test it with the numbers of that game, in a "
+                "case where the ones of MU would give another result (INV-03, P-0084)")
+
+    def assert_findings(self, *expected: str) -> None:
+        self.assertEqual([str(finding) for finding in architecture_check.run(self.root)], list(expected))
+
+    def test_an_area_that_the_other_game_does_not_use_is_refused(self) -> None:
+        """[0010-CA-05] Each area without a use is named, with its folder and with what to do."""
+        self.assert_findings()
+        self.write(self.HERO, self.USES_CELLS)
+        self.assert_findings(self.refusal(self.CAMERA))
+        self.write(self.HERO, '#include "Nexum/GridRpg/KitIdentity.hpp"\n')
+        self.assert_findings(self.refusal(self.CAMERA), self.refusal(self.CELLS))
+
+    def test_without_the_other_game_no_area_is_used(self) -> None:
+        """[0010-CA-05] The check does not go quiet when the folder of the other game goes away."""
+        (self.root / self.HERO).unlink()
+        self.assert_findings(self.refusal(self.CAMERA), self.refusal(self.CELLS))
+
+    def test_every_file_of_the_other_game_may_have_the_use(self) -> None:
+        """[0010-CA-05] The code, the public header and the test of that game, however the include is written."""
+        for file, written in (
+            ("Private/Camera.cpp", self.USES_CAMERA),
+            ("Public/OtherGame/OtherGame.hpp", "#pragma once\n\n#include <Nexum/GridRpg/Camera/Aerial.hpp>\n"),
+            ("OtherGameTest.cpp", '  #  include "Nexum/GridRpg/Camera/Aerial.hpp"  // The camera.\n'),
+            ("OtherGameTest.cpp", '/* The camera. */ #include "Nexum/GridRpg/Camera/Deep/Zoom.hpp"\n'),
+            ("OtherGameTest.cpp", '#include "Nexum/GridRpg/Cells/../Camera/Aerial.hpp"\n'),
+            ("OtherGameTest.cpp", f'#include "../../../{self.CAMERA}/Aerial.hpp"\n'),
+        ):
+            with self.subTest(file=file, written=written):
+                self.write(self.HERO, self.USES_CELLS)
+                use = self.write(f"{OTHER_GAME}/{file}", written)
+                self.assert_findings()
+                use.unlink()
+                self.assert_findings(self.refusal(self.CAMERA))
+
+    def test_a_header_with_a_similar_name_is_no_use(self) -> None:
+        """[0010-CA-05] Only a public header in the folder of the area is a use of it."""
+        self.write(f"{OTHER_GAME}/Private/Camera/Aerial.hpp", "")
+        self.write(f"{KIT}/Private/Camera/Aerial.hpp", "")
+        for header in ("Nexum/GridRpg/CameraPath/Aerial.hpp", "Nexum/GridRpg/Cam/Aerial.hpp", "Nexum/GridRpg/Camera.hpp",
+                       "Nexum/GridRpg/Cells/Camera/Aerial.hpp", "Nexum/OtherKit/Camera/Aerial.hpp",
+                       "Nexum/Camera/Aerial.hpp", "OtherGame/Camera/Aerial.hpp", "Camera/Aerial.hpp",
+                       f"../../../../{KIT}/Private/Camera/Aerial.hpp"):
+            with self.subTest(header=header):
+                self.write(self.HERO, f'{self.USES_CELLS}#include "{header}"\n')
+                self.assert_findings(self.refusal(self.CAMERA))
+
+    def test_a_comment_or_a_text_is_no_use(self) -> None:
+        """[0010-CA-05] A line that the compiler does not read as an include, and the name of the area alone."""
+        include = self.USES_CAMERA.strip()
+        for written in (f"// {include}", f"/* {include} */", f"/*\n{include}\n*/", f'const char* text = R"(\n{include}\n)";',
+                        'const char* text = "#include <Nexum/GridRpg/Camera/Aerial.hpp>";',
+                        'const char* text = "\\\n#include <Nexum/GridRpg/Camera/Aerial.hpp>";',
+                        "nexum::gridrpg::AerialCamera camera;"):
+            with self.subTest(written=written):
+                self.write(self.HERO, f"{self.USES_CELLS}{written}\n")
+                self.assert_findings(self.refusal(self.CAMERA))
+
+    def test_a_use_anywhere_else_does_not_count(self) -> None:
+        """[0010-CA-05] The other areas and the tests of the kit, a game of Games/, the other tests and another file."""
+        self.write(self.HERO, self.USES_CELLS)
+        for path in (f"{KIT}/Private/Cells/Cell.cpp", f"{KIT}/Tests/CameraTest.cpp", f"{OTHER_RPG}/Private/A.cpp",
+                     "tests/architecture/OtherGameTest.cpp", "tests/architecture/OtherGameTools/A.cpp",
+                     f"{OTHER_GAME}/notes.txt"):
+            self.write(path, self.USES_CAMERA)
+        self.write(self.LIST, "Camera:\nCells: Camera\n")
+        self.assert_findings(self.refusal(self.CAMERA))
+
+    def test_every_area_of_the_kit_needs_the_use_even_without_a_line(self) -> None:
+        """[0010-CA-05] A private area, one missing from the list, and the only area of another kit, without a list."""
+        self.write(self.LIST, "Camera: Cells\nCells:\nLight:\n")
+        light = f"{KIT}/Private/Light"
+        self.write(f"{light}/Grid.cpp", "")
+        self.assert_findings(self.refusal(light))
+        self.write(self.LIST, "Camera: Cells\nCells:\n")
+        self.assert_findings(f"[architecture] {self.LIST}: line 2: the list ends without the area Light, which has files "
+                             "in Private/Light: add a line for it (ADR 0053)", self.refusal(light))
+        (self.root / light / "Grid.cpp").unlink()
+        self.write("Kit/OtherKit/Public/Nexum/OtherKit/Camera/Aerial.hpp", "")
+        self.assert_findings(self.refusal("Kit/OtherKit/Public/Nexum/OtherKit/Camera"))
+
+    def test_only_the_areas_of_the_kit_need_the_use(self) -> None:
+        """[0010-CA-05] The areas of a game are its own, and a declared area without files has its refusal already."""
+        self.write(f"{OTHER_RPG}/Public/OtherRpg/Session/Epoch.hpp", "")
+        self.write(f"{OTHER_RPG}/Private/World/View.cpp", "")
+        self.write(f"{OTHER_RPG}/areas.txt", "Session:\nWorld:\n")
+        self.assert_findings()
+        self.write(self.LIST, "Camera: Cells\nCells:\nLight:\n")
+        self.assert_findings(f"[architecture] {self.LIST}: line 3: the area Light does not exist: no file in "
+                             "Public/Nexum/GridRpg/Light or Private/Light (ADR 0053)")
 
 
 if __name__ == "__main__":

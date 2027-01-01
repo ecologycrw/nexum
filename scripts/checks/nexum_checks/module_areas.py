@@ -8,6 +8,9 @@ has nothing after the colon, and a '#' starts a comment.
 The modules are found by their folders, in Kit/ and in Games/, so a new one needs no change here. Only Public and
 Private are read: the tests, the program of a game (App) and its tools may use every area. A generated header, which is
 not in the repository, belongs to the area of its path, such as Mu/Protocol/Packets.
+
+Every area of the kit is also used by the other game of the tests (P-0084). An area that only MU uses may have the
+numbers of MU inside, and nothing would show it (INV-03).
 """
 
 from __future__ import annotations
@@ -23,14 +26,21 @@ from .repository import iter_files, read_text, relative
 from .structure_check import include_root
 
 AREAS_FILE = "areas.txt"
-_MODULE_FOLDERS = ("Kit", "Games")
+_KIT_FOLDER = "Kit"
+_MODULE_FOLDERS = (_KIT_FOLDER, "Games")
+_CPP_FILES = (".cpp", ".hpp", ".h")
 _DECISION = "(ADR 0053)"
 
 _NAME = r"[A-Z][A-Za-z0-9]*"
 _LINE = re.compile(rf"(?P<area>{_NAME})\s*:\s*(?P<uses>{_NAME}(?:\s*,\s*{_NAME})*)?")
 _INCLUDE = re.compile(r'^[ \t]*#[ \t]*include[ \t]*[<"](?P<header>[^>"\n]+)[>"]', re.MULTILINE)
-# A text between quotes is matched only to be kept, so a "/*" inside it starts no comment.
-_COMMENT_OR_TEXT = re.compile(r'(?P<comment>//[^\n]*|/\*.*?\*/)|"(?:\\.|[^"\\\n])*"', re.DOTALL)
+# A text between quotes is matched too, so a "/*" inside it starts no comment: the raw ones, R"(...)", and the others.
+_COMMENT_OR_TEXT = re.compile(
+    r'(?P<comment>//[^\n]*|/\*.*?\*/)'
+    r'|(?<![A-Za-z0-9_])(?:u8|[uUL])?R"(?P<mark>[^()\\\s]{0,16})\(.*?\)(?P=mark)"'
+    r'|"(?:\\.|[^"\\\n])*"',
+    re.DOTALL,
+)
 
 
 @dataclass(frozen=True)
@@ -64,8 +74,8 @@ class Module:
         return ""
 
 
-def find_modules(root: Path) -> Iterator[Module]:
-    for parent in _MODULE_FOLDERS:
+def find_modules(root: Path, parents: tuple[str, ...] = _MODULE_FOLDERS) -> Iterator[Module]:
+    for parent in parents:
         folder = root / parent
         if folder.is_dir():
             for entry in sorted(folder.iterdir(), key=lambda item: item.name):
@@ -78,6 +88,27 @@ def findings(check: str, root: Path) -> list[Finding]:
     """The refusals of every module, in the name of the check that asks for them."""
     return [Finding(check, where, f"{message} {_DECISION}")
             for module in find_modules(root) for where, message in _check_module(root, module)]
+
+
+def unused_by_the_other_game(check: str, root: Path, game: str) -> list[Finding]:
+    """The refusal of each area of the kit without a public header that the other game of the tests includes (P-0084).
+
+    The areas are the folders with files, which the list has to match, so one that nobody declared is seen too. An
+    include says that the game uses the area, and not what it does with it: a test in which the numbers of MU would
+    give another result, and each new piece of an area that is already used, stay with the author and the reviewer.
+    """
+    found: list[Finding] = []
+    for module in find_modules(root, (_KIT_FOLDER,)):
+        known = Module(module.where, module.area_roots[:1])  # Only the public headers: a game knows no other.
+        used = {area.lower() for file in iter_files(root / game, *_CPP_FILES)
+                for _, _, area in _included_areas(root, known, relative(root, file), read_text(file))}
+        for area, folder in _area_folders(root, module).items():
+            if area.lower() not in used:
+                found.append(Finding(check, f"{module.where}/{folder}",
+                                     f"the other game ({game}) does not use the area {area} of the kit: include a public "
+                                     "header of the area there, and test it with the numbers of that game, in a case "
+                                     "where the ones of MU would give another result (INV-03, P-0084)"))
+    return found
 
 
 def _check_module(root: Path, module: Module) -> Iterator[tuple[str, str]]:
@@ -170,7 +201,7 @@ def _check_includes(root: Path, module: Module, areas: dict[str, Area],
                     names: set[str]) -> Iterator[tuple[str, str]]:
     spelling = {name.lower(): name for name in names}
     for top in ("Public", "Private"):
-        for file in iter_files(root / module.where / top, ".cpp", ".hpp", ".h"):
+        for file in iter_files(root / module.where / top, *_CPP_FILES):
             where = relative(root, file)
             area = module.area_of(where[len(module.where) + 1:])
             if area and area not in areas:
@@ -188,8 +219,8 @@ def _check_includes(root: Path, module: Module, areas: dict[str, Area],
 
 
 def _included_areas(root: Path, module: Module, where: str, text: str) -> Iterator[tuple[int, str, str]]:
-    """The line, the header and the area of each include of a file that reaches an area of its own module."""
-    code = _COMMENT_OR_TEXT.sub(_blank_comment, text)
+    """The line, the header and the area of each include of a file that reaches an area of the module."""
+    code = _COMMENT_OR_TEXT.sub(_blank_what_includes_nothing, text)
     for match in _INCLUDE.finditer(code):
         header = match["header"]
         path = header.replace("\\", "/")
@@ -202,8 +233,11 @@ def _included_areas(root: Path, module: Module, where: str, text: str) -> Iterat
                 yield text.count("\n", 0, match.start("header")) + 1, header, area
 
 
-def _blank_comment(match: re.Match[str]) -> str:
-    """Spaces in the place of a comment, with its line breaks, so every line keeps its number."""
-    if match["comment"] is None:
+def _blank_what_includes_nothing(match: re.Match[str]) -> str:
+    """Spaces in the place of a comment or of a text of several lines, whose line breaks stay to keep the numbers.
+
+    A text of one line stays as it is: the header of an include is one, and no line starts inside the others.
+    """
+    if match["comment"] is None and "\n" not in match.group(0):
         return match.group(0)
-    return re.sub(r"[^\n]", " ", match["comment"])
+    return re.sub(r"[^\n]", " ", match.group(0))

@@ -127,9 +127,9 @@ struct ToolOfTest {
     explicit ToolOfTest(std::vector<CacheFile> files, std::string_view held = {},
                         const mu::online::ServerAdapter* server = nullptr)
         : cache(std::move(files), held),
-          tools(std::make_unique<MapTools>(*cache.workers, &cache.vfs,
-                                           mu::maptool::SessionInView{.server = server, .world = &world},
-                                           characters, textures, cache.log)) {}
+          tools(std::make_unique<MapTools>(
+              *cache.workers, &cache.vfs, mu::maptool::SessionInView{.server = server, .world = &world},
+              characters, mu::maptool::ToolsOnGpu{.textures = &textures}, cache.log)) {}
 
     // A frame as MuClient runs it: the tools, and then what the workers read.
     void Frame() {

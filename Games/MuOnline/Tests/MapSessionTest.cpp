@@ -5,7 +5,9 @@
 // closed with the network and a reading pending. No test needs a real server. The messages come from
 // SessionMessages.hpp, with their sources. At the end, the map of the character that the tool gives to the
 // client, whose orders need it, what becomes of a walk at the end of the session, and the character that goes
-// around the points of --walk, with the summary of its walk in the log (slice 9).
+// around the points of --walk, with the summary of its walk in the log (slice 9). Last, the ground in 3D,
+// whose tab the tool opens on, and a click on it (slice 10): the other cases use the tab of the map seen from
+// above.
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -29,6 +31,8 @@
 #include "ClientSession.hpp"
 #include "MapApp.hpp"
 #include "Mu/App/ClientOptions.hpp"
+#include "Mu/Ground/GroundNumbers.hpp"
+#include "Mu/Ground/GroundWater.hpp"
 #include "Mu/MapTool/MapLayers.hpp"
 #include "Mu/MapTool/MapTools.hpp"
 #include "Mu/Online/NetworkTransport.hpp"
@@ -53,6 +57,7 @@
 #include "Nexum/Platform/FileBytes.hpp"
 #include "Nexum/Platform/Input.hpp"
 #include "Nexum/Render/OverlayList.hpp"
+#include "Nexum/Render/SceneList.hpp"
 #include "Nexum/Render/WindowTarget.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "Nexum/TestSupport/OutputFolder.hpp"
@@ -61,13 +66,17 @@
 #include "Nexum/Time/TickClock.hpp"
 #include "RecordingTools.hpp"
 
+#include "CameraOfThePlan.hpp"
+#include "GroundTestCache.hpp"
 #include "MapShell.hpp"
 #include "MapTestCache.hpp"
+#include "ProcessorLine.hpp"
 #include "RecordingSeeds.hpp"
 #include "ScriptedTransport.hpp"
 #include "SessionMessages.hpp"
 #include "ViewerSetup.hpp"
 #include "ViewerShell.hpp"
+#include "WalkingWorld.hpp"
 #include "WorldEvents.hpp"
 
 namespace {
@@ -200,6 +209,9 @@ struct ToolOfTest {
     std::unique_ptr<MapApp> app;
     // The first map of the cache, of a few cells unless the test makes a larger one.
     map_test_cache::CacheFile firstMap = GridFile(kFirst, 3, 2, {0, 1, 4, 5, 32, 127});
+    // The other files of the first map, for its ground in 3D. With them, the tool stays on the tab of the
+    // ground, where it opens; without them, the person goes to the one of the map seen from above.
+    std::vector<map_test_cache::CacheFile> ground;
     // The client of the session, which the program owns.
     mu::online::OnlineClient* client = nullptr;
     // The time of the frames that the test runs at its own pace (FrameWithATick).
@@ -217,11 +229,15 @@ struct ToolOfTest {
             map_test_cache::IndexFile({{CacheResultKind::CellField, map_test_cache::PathOf(kFirst)},
                                        {CacheResultKind::CellField, map_test_cache::PathOf(kTenth)}}),
             firstMap, GridFile(kTenth, 1, 1, {0})};
+        std::ranges::copy(ground, std::back_inserter(files));
         const auto mounted =
             cache->Mount(std::make_unique<gated_source::GatedSource>(std::move(files), held, gate), 1);
         REQUIRE(mounted.has_value());
         ClientSession session(std::move(parts), recording ? &*recording : nullptr, log);
         app = map_shell::Require(MapApp::Create(options, std::move(cache), std::move(session), log));
+        if (ground.empty()) {
+            app->Tools().Shell().BringToFront("Map");
+        }
     }
 
     // Opens the tool with a server in memory, and gives it.
@@ -397,9 +413,11 @@ struct LiveTool {
 
     explicit LiveTool(std::string_view name, std::optional<std::uint32_t> worldSeconds = std::nullopt,
                       std::optional<map_test_cache::CacheFile> firstMap = std::nullopt,
-                      std::vector<GridCell> walkPoints = {})
+                      std::vector<GridCell> walkPoints = {},
+                      std::vector<map_test_cache::CacheFile> ground = {})
         : tool(name) {
         tool.options.walkPoints = std::move(walkPoints);
+        tool.ground = std::move(ground);
         if (firstMap) {
             tool.firstMap = *std::move(firstMap);
         }
@@ -781,6 +799,30 @@ TEST_CASE("[0009-CA-05] the map tool writes the summary of its frames once, howe
     const Lines summaries = tool.RunSummaries();
     REQUIRE(summaries.size() == 1);
     CHECK_MESSAGE(summaries.front().starts_with("the whole run: " + frames), summaries.front());
+    // The work of the processor on the frames after the one that showed the window (slice 10).
+    const Lines work = processor_line::LinesIn(tool.sink);
+    REQUIRE(work.size() == 1);
+    CHECK_MESSAGE(work.front().starts_with(processor_line::StartOf(frames == "no frames" ? 0 : 3)),
+                  work.front());
+}
+
+TEST_CASE(
+    "[0010-CA-24] the work of the processor on the frames of the map tool counts from the start of each "
+    "one") {
+    ToolOfTest tool("processor_times");
+    tool.Open({});
+    constexpr int kFrames = 10;
+    Seconds framesTook{0.0};
+    for (int frame = 0; frame < kFrames; ++frame) {
+        const nexum::time::MonotonicClock clock;
+        REQUIRE(tool.app->Iterate() == AppStatus::Continue);
+        framesTook += frame > 0 ? clock.Elapsed() : Seconds{0.0};
+    }
+    tool.app.reset();
+    const Lines work = processor_line::LinesIn(tool.sink);
+    REQUIRE(work.size() == 1);
+    CHECK_MESSAGE(work.front().starts_with(processor_line::StartOf(kFrames)), work.front());
+    processor_line::CheckWorkIsWithin(work.front(), kFrames, framesTook);
 }
 
 TEST_CASE("[0008-CA-15] closing the map tool ends the session that runs, with its summary and success") {
@@ -1351,8 +1393,9 @@ struct RoundInTheTool {
         return ends;
     }
 
-    // The warnings and the errors of the log. The cache of the test has no data of the characters, so there
-    // is always one, from the start of the tool.
+    // The warnings and the errors of the log. The cache of the test has neither the data of the characters
+    // nor the ground of the map in 3D, so there are always two, from the start of the tool.
+    static constexpr std::size_t kWarningsOfTheStart = 2;
     [[nodiscard]] std::size_t Warnings() const {
         return static_cast<std::size_t>(
             std::ranges::count_if(walking.tool.sink.Entries(), [](const auto& entry) {
@@ -1403,7 +1446,7 @@ TEST_CASE("[0009-CA-16] with --walk, the character of the map tool goes around t
     CHECK_FALSE(tool.LogMentions(kStartOfTheSummary));
     CHECK(tool.Close() == AppStatus::Success);
     CHECK(tool.CountOfLog(SummaryOfWalk(round.cellsWalked, requests + 2)) == 1);
-    CHECK(round.Warnings() == 1);
+    CHECK(round.Warnings() == Tool::kWarningsOfTheStart);
 }
 
 TEST_CASE("[0009-CA-16] the session that falls in the middle of the round ends it, and the log has the "
@@ -1424,7 +1467,7 @@ TEST_CASE("[0009-CA-16] the session that falls in the middle of the round ends i
     CHECK(server.walks.size() == 2);
     CHECK(tool.Close() == AppStatus::Failure);
     CHECK(tool.CountOfLog(SummaryOfWalk(round.cellsWalked, 2)) == 1);
-    CHECK(round.Warnings() == 1);
+    CHECK(round.Warnings() == RoundInTheTool::kWarningsOfTheStart);
 }
 
 TEST_CASE("[0009-CA-16] the requests of --walk leave with their bytes, and the recording keeps them") {
@@ -1460,4 +1503,277 @@ TEST_CASE("[0009-CA-16] the requests of --walk leave with their bytes, and the r
     tool.app.reset();
     CHECK(tool.recording->WriteRecording(0) == 0);
     CHECK(live.ReadRecording().Commands() == 3);
+}
+
+namespace {
+
+// The size of a map of the game.
+constexpr nexum::gridrpg::GridSize kMapSize{.columns = 256, .rows = 256};
+constexpr double kGroundHeight = 165.0;
+
+// The files of a level ground as large as the ones of the game, without the attributes of its cells, which
+// are the ones of OpenField.
+[[nodiscard]] std::vector<map_test_cache::CacheFile> LevelGround() {
+    return ground_test_cache::Without(ground_test_cache::FilesOf(ground_test_cache::PlainMap(1, kMapSize)),
+                                      map_test_cache::PathOf(kFirst));
+}
+
+// Gives the tool a first map as large as the ones of the game, with a level ground.
+void AddTheGround(ToolOfTest& tool) {
+    tool.firstMap = OpenField();
+    tool.ground = LevelGround();
+}
+
+// The point of the map, in cells, that the camera of the last frame of the tools is over, at 1,300: by the
+// plan of the slice, the eye is at that distance along +X -Y, and 1,150 above the ground.
+[[nodiscard]] Vec2 PointUnderTheCamera(const ToolOfTest& tool) {
+    REQUIRE(tool.app->Tools().Sight().has_value());
+    const nexum::core::DVec3 eye = tool.app->Tools().Sight()->camera.Eye();
+    CHECK(std::abs(eye.z - (kGroundHeight + 1'150.0)) < 0.01);
+    const double aside = 1'300.0 / std::sqrt(2.0);
+    return {static_cast<float>((eye.x - aside) / 100.0), static_cast<float>((eye.y + aside) / 100.0)};
+}
+
+[[nodiscard]] bool IsAt(Vec2 one, Vec2 other) {
+    return std::abs(one.x - other.x) < 0.001F && std::abs(one.y - other.y) < 0.001F;
+}
+
+// Frames in which no time goes by, until the ground is in the scene.
+void WaitForTheGround(ToolOfTest& tool) {
+    const nexum::time::MonotonicClock clock;
+    while (!tool.app->Tools().ShowsGround() && clock.Elapsed() < viewer_setup::kPatience) {
+        REQUIRE(tool.app->Frame(Seconds{tool.now}, Seconds{0.0}, DrawsNothing()) == AppStatus::Continue);
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    REQUIRE(tool.app->Tools().ShowsGround());
+}
+
+} // namespace
+
+TEST_CASE(
+    "[0010-CA-20] the window of the map tool opens on the ground, over the cell of --at, with the water "
+    "of the clock of the program, and says its first frame once") {
+    ToolOfTest tool("ground");
+    AddTheGround(tool);
+    tool.options.at = GridCell{.x = 30, .y = 40};
+    tool.Open({});
+    const auto linesOfTheGround = [&tool] {
+        return std::ranges::count_if(tool.sink.Entries(), [](const auto& entry) {
+            return entry.message.starts_with("the first frame of the ground of world1 drew ");
+        });
+    };
+    CHECK(linesOfTheGround() == 0);
+    // The frames of the program, drawn into its window.
+    tool.FramesUntil([&] { return linesOfTheGround() > 0; });
+    tool.Frames(5);
+    CHECK(linesOfTheGround() == 1);
+    const nexum::render::FrameStats stats = tool.app->Window().LastFrameStats();
+    CHECK(stats.ground.draws > 0);
+    CHECK(stats.overlay.draws > 0);
+    CHECK(IsAt(PointUnderTheCamera(tool), Vec2{30.5F, 40.5F}));
+
+    // The time of the water is the one of the program, and not the one since the map opened.
+    for (const double now : {3.0, 3.01, 700.0}) {
+        CAPTURE(now);
+        nexum::render::GroundMovement movement;
+        std::size_t parts = 0;
+        const auto look = [&](const nexum::render::SceneList& scene, const auto& /*tools*/) {
+            movement = scene.Ground().movement;
+            parts = scene.GroundParts().size();
+            CHECK(scene.ClearColor() == mu::ground::kBackground);
+            return nexum::core::Result<nexum::render::FrameOutcome>(nexum::render::FrameOutcome::Shown);
+        };
+        REQUIRE(tool.app->Frame(Seconds{now}, Seconds{0.01}, look) == AppStatus::Continue);
+        CHECK(parts > 0);
+        CHECK(movement == mu::ground::WaterMovementAt(Seconds{now}));
+    }
+    CHECK(tool.Close() == AppStatus::Success);
+}
+
+TEST_CASE("[0010-CA-20] in the window, the wheel takes the camera nearer with the ticks of the program, and "
+          "another size of the window, or none, leaves it where it was") {
+    ToolOfTest tool("ground_wheel");
+    AddTheGround(tool);
+    tool.Open({});
+    WaitForTheGround(tool);
+    const auto heightOfTheEye = [&tool] { return tool.app->Tools().Sight()->camera.Eye().z; };
+    const auto area = [&tool] { return tool.app->Tools().Sight()->area; };
+    REQUIRE(IsAt(PointUnderTheCamera(tool), Vec2{128.0F, 128.0F}));
+
+    const nexum::render::ClipRect whole = area();
+    platform::Event wheel = viewer_setup::WheelEvent(1.0F);
+    wheel.window = tool.app->Window().PlatformWindow().Id();
+    wheel.pointer = Vec2{static_cast<float>(whole.x) + 100.0F, static_cast<float>(whole.y) + 100.0F};
+    REQUIRE(tool.app->OnEvent(wheel) == AppStatus::Continue);
+    // Frames in which no time goes by take the turn, and the camera waits for the ticks.
+    for (int frame = 0; frame < 3; ++frame) {
+        REQUIRE(tool.app->Frame(Seconds{tool.now}, Seconds{0.0}, DrawsNothing()) == AppStatus::Continue);
+    }
+    CHECK(std::abs(heightOfTheEye() - (kGroundHeight + 1'150.0)) < 0.01);
+    for (int tick = 0; tick < 60; ++tick) {
+        tool.FrameWithATick();
+    }
+    CHECK(std::abs(heightOfTheEye() - (kGroundHeight + 1'050.0)) < 0.01);
+
+    const auto resize = [&tool](nexum::platform::PixelSize size) {
+        platform::Event event;
+        event.kind = EventKind::WindowResized;
+        event.window = tool.app->Window().PlatformWindow().Id();
+        event.size = size;
+        REQUIRE(tool.app->OnEvent(event) == AppStatus::Continue);
+        for (int frame = 0; frame < 3; ++frame) {
+            tool.FrameWithATick();
+        }
+    };
+    resize({.width = 900, .height = 500});
+    CHECK(area().width < whole.width);
+    CHECK(area().height < whole.height);
+    CHECK(std::abs(heightOfTheEye() - (kGroundHeight + 1'050.0)) < 0.01);
+    resize({.width = 0, .height = 0});
+    CHECK_FALSE(tool.app->Tools().ShowsGround());
+    resize({.width = MapApp::kWindowWidth, .height = MapApp::kWindowHeight});
+    CHECK(area() == whole);
+    CHECK(std::abs(heightOfTheEye() - (kGroundHeight + 1'050.0)) < 0.01);
+    CHECK(tool.Close() == AppStatus::Success);
+}
+
+TEST_CASE(
+    "[0010-CA-20] in the window, the camera goes with the character of a live session at each part of a "
+    "tick that the frames of a fast screen show") {
+    ToolOfTest tool("ground_live");
+    AddTheGround(tool);
+    ServerInMemory& server = tool.OpenWithServer();
+    server.answersWalks = true;
+    EnterWorld(server, 0);
+    tool.FrameWithATick();
+    tool.FrameWithATick();
+    WaitForTheGround(tool);
+    CHECK(IsAt(PointUnderTheCamera(tool), Vec2{145.5F, 123.5F}));
+
+    REQUIRE(tool.client->OrderWalk({.x = 155, .y = 123}) == OrderOutcome::Taken);
+    tool.FrameWithATick();
+    tool.FrameWithATick();
+    const auto quarterOfATick = [&tool] {
+        tool.now += 0.01;
+        REQUIRE(tool.app->Frame(Seconds{tool.now}, Seconds{0.01}, DrawsNothing()) == AppStatus::Continue);
+        return PointUnderTheCamera(tool);
+    };
+    // A frame shows what the ticks of the one before left.
+    const Vec2 first = quarterOfATick();
+    Vec2 point = first;
+    int uneven = 0;
+    for (int frame = 0; frame < 80; ++frame) {
+        const Vec2 next = quarterOfATick();
+        // A straight step has 100,000 units, and a tick walks 12,000: 0.03 of a cell in a quarter.
+        uneven += IsAt(next, point + Vec2{0.03F, 0.0F}) ? 0 : 1;
+        point = next;
+    }
+    CHECK(uneven == 0);
+    CHECK(point.x - first.x == doctest::Approx(2.4).epsilon(0.001));
+    CHECK(tool.Close() == AppStatus::Success);
+}
+
+TEST_CASE(
+    "[0010-CA-20] in a replay of a real session, the camera is over the character in every frame, until "
+    "the end of the recording and after it") {
+    ToolOfTest tool("ground_replayed");
+    AddTheGround(tool);
+    tool.options.replayPath = NEXUM_REFERENCE_RECORDING;
+    tool.OpenAsMuClient(nullptr);
+    // The recording starts with the program, and its ticks go by as the test says.
+    tool.now = 1.0;
+    tool.FrameWithATick();
+    tool.FrameWithATick();
+    WaitForTheGround(tool);
+    std::vector<GridCell> cells;
+    std::size_t away = 0;
+    int after = 0;
+    while (after < 10) {
+        REQUIRE(tool.now < 40.0);
+        // The tools draw what the ticks of the frame before left, which whole ticks leave at their start.
+        const auto* const walk =
+            tool.client->WalkOfHero() != nullptr ? &tool.client->WalkOfHero()->Walk() : nullptr;
+        REQUIRE(walk != nullptr);
+        const Vec2 expected = walking_world::MiddleOf(walk->PositionBefore());
+        if (cells.empty() || cells.back() != walk->Cell()) {
+            cells.push_back(walk->Cell());
+        }
+        tool.FrameWithATick();
+        away += IsAt(PointUnderTheCamera(tool), expected) ? 0U : 1U;
+        after += tool.LogHas(kStaysOpen) ? 1 : 0;
+    }
+    CHECK(away == 0);
+    // The character of the recording walks its 8 requests.
+    CHECK(cells.size() > 20);
+    CHECK(
+        tool.LogHas("the replay reached the end of the recording, where the client ended it: every tick and "
+                    "checkpoint matched"));
+    CHECK(tool.Close() == AppStatus::Success);
+}
+
+TEST_CASE(
+    "[0010-CA-20] the map tool closes while a worker reads the ground, and while the ground goes to the "
+    "GPU") {
+    ToolOfTest tool("ground_closed");
+    AddTheGround(tool);
+    SUBCASE("while a worker reads it") {
+        tool.Open({}, ground_test_cache::HeightPath(1));
+        tool.FramesUntil([&tool] { return tool.gate.started.load(); });
+        // The program waits for the worker, which goes on only when the gate opens.
+        std::thread opener([&tool] {
+            std::this_thread::sleep_for(std::chrono::milliseconds(20));
+            tool.gate.open = true;
+        });
+        CHECK(tool.Close() == AppStatus::Success);
+        tool.app.reset();
+        opener.join();
+    }
+    SUBCASE("while it goes to the GPU") {
+        tool.Open({});
+        tool.FramesUntil([&tool] {
+            const mu::ground::AskedGround& asked = *tool.app->Tools().Ground();
+            return asked.state == mu::ground::AskedGroundState::Sending ||
+                   asked.state == mu::ground::AskedGroundState::Ready;
+        });
+        CHECK(tool.Close() == AppStatus::Success);
+        tool.app.reset();
+    }
+    for (const auto& entry : tool.sink.Entries()) {
+        CHECK(entry.level != nexum::debug::LogLevel::Error);
+        CHECK_FALSE(entry.message.starts_with("the ground of world1 is not drawn"));
+    }
+}
+
+TEST_CASE("[0010-CA-21] a click with the right button on the ground in the window sends the request of the "
+          "click on "
+          "the map from above, byte by byte, and the camera goes with the character to the cell") {
+    constexpr GridCell kEnd{.x = 144, .y = 126};
+    LiveTool live("ground_click", std::nullopt, OpenField(), {}, LevelGround());
+    ToolOfTest& tool = live.tool;
+    live.WalkToTheWorld();
+    tool.FrameWithATick();
+    tool.FrameWithATick();
+    WaitForTheGround(tool);
+    REQUIRE(IsAt(PointUnderTheCamera(tool), Vec2{145.5F, 123.5F}));
+    const auto place = camera_of_the_plan::PlaceOf(
+        {.target = {14'550.0, 12'350.0, kGroundHeight}, .area = tool.app->Tools().Sight()->area},
+        {14'450.0, 12'650.0, kGroundHeight});
+    REQUIRE(place.has_value());
+    tool.RightClick(*place);
+    CHECK(live.RequestsToWalk().empty());
+    CHECK(tool.client->WalkOfHero()->Target() == kEnd);
+    tool.FrameWithATick();
+    // V2 of the knowledge center, as in the click on the map from above.
+    const std::vector<session_messages::Bytes> request{
+        session_messages::Make({0xC1, 0x08, 0xD4, 0x91, 0x7B, 0x53, 0x65, 0x50})};
+    CHECK(live.RequestsToWalk() == request);
+    live.transport->Message(session_messages::HeroWalked());
+    for (int tick = 0; tick < 60; ++tick) {
+        tool.FrameWithATick();
+    }
+    CHECK(tool.CellOfWalk() == kEnd);
+    CHECK(IsAt(PointUnderTheCamera(tool), Vec2{144.5F, 126.5F}));
+    CHECK(live.RequestsToWalk() == request);
+    CHECK_FALSE(Shows(tool.ShownText(), "O personagem não anda"));
+    CHECK(tool.Close() == AppStatus::Success);
 }

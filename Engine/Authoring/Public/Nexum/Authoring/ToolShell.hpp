@@ -83,12 +83,23 @@ public:
     // first frame, which builds the default arrangement with them, and the lines of the menu keep the order
     // in which they were added. Returns an error with the reason, and keeps only the panels it had, for a
     // name that is empty, outside the rule of PanelEntry or already in the shell, for a text of the menu that
-    // is empty or has "##", for a panel beyond kMaxPanels and for a panel added after the first frame.
+    // is empty or has "##", for a panel beyond kMaxPanels, for a second panel that shows the scene and for a
+    // panel added after the first frame.
     [[nodiscard]] core::Result<void> AddPanel(const PanelEntry& entry, std::unique_ptr<Panel> panel);
 
     // Whether the shell has an open panel of that name: false for a closed one and for a name it does not
     // have.
     [[nodiscard]] bool IsPanelOpen(std::string_view name) const noexcept;
+
+    // Whether the last frame that drew the tools drew the content of the panel of that name: false for a
+    // closed one, for one behind another tab and for a name that the shell does not have.
+    [[nodiscard]] bool IsPanelSeen(std::string_view name) const noexcept;
+
+    // Puts the panel of that name in front of the ones that share its place as tabs, as a click on its tab
+    // does, from the next frame on that finds it docked. Before the first frame, the tools open with it in
+    // front, whatever tab the kept arrangement had there. A closed panel stays closed, and a name that the
+    // shell does not have changes nothing. The last one asked for is the one that counts.
+    void BringToFront(std::string_view name) noexcept;
 
     // Adds a kind of thing that the panels choose, such as a model, with the `title` that the Inspector
     // shows, in UTF-8, and the inspector that shows the details of a thing of the kind (CA-09 of slice 5).
@@ -177,7 +188,8 @@ public:
     //   dock. While its center is empty, it is transparent, so the scene shows through, and the pointer over
     //   it reaches the program (OnEvent). No window docks over the center, which then stays empty, unless the
     //   tool has a panel there (PanelSide::Center): a panel in the center covers the scene and has the
-    //   pointer over it;
+    //   pointer over it. The scene is also seen through the panel that shows it (PanelEntry::showsScene),
+    //   which has the pointer over the scene too;
     // - the window of each open panel, which the button of the window closes too.
     // The first frame that draws the tools without an arrangement builds the default one, with each panel on
     // the side its entry gives and each side as large as the shares of the tool say. The panels draw their
@@ -189,7 +201,8 @@ public:
     // the program frames what it shows (the decision of the owner in slice 5, T24). It grows when a panel
     // closes or moves away, and is empty, with no width and no height, while a panel is docked in the center,
     // which covers it all, or when the panels take every pixel. A panel that floats over the center does not
-    // count. Nothing before a frame drew the tools.
+    // count. While the panel that shows the scene (PanelEntry::showsScene) is drawn, it is the part of its
+    // window that it leaves to the scene (Panel::SceneArea). Nothing before a frame drew the tools.
     [[nodiscard]] std::optional<render::ClipRect> SceneArea() const noexcept;
 
     // Ends the frame that BeginFrame started without drawing it: nothing is drawn, and ImGui keeps asking for

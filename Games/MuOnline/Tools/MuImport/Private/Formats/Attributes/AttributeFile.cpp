@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "../ByteAt.hpp"
+#include "../MapFileText.hpp"
 #include "MuImport/Formats/Crypto/Bux.hpp"
 #include "MuImport/Formats/Crypto/MapCipher.hpp"
 #include "MuImport/Text/MessageText.hpp"
@@ -56,9 +57,14 @@ constexpr std::array kControlCells{
     ControlCell{.folderNumber = 5, .x = 193, .y = 75, .value = 5},
 };
 
-[[nodiscard]] std::string CellName(std::size_t x, std::size_t y) {
-    return "(" + std::to_string(x) + ", " + std::to_string(y) + ")";
-}
+// The attribute files that the original game opens besides the EncTerrain{N} of each folder World{N}, one for
+// each state of a map with an event ("Visão geral", "Quem abre cada variante").
+constexpr std::array kStateFiles{
+    AttributeFileNumbers{.folder = 31, .file = 312},
+    AttributeFileNumbers{.folder = 35, .file = 351},
+    AttributeFileNumbers{.folder = 35, .file = 352},
+    AttributeFileNumbers{.folder = 40, .file = 401},
+};
 
 [[nodiscard]] Result<void> CheckHeaderByte(std::span<const std::byte> plain, std::size_t at,
                                            std::string_view name, std::uint8_t expected) {
@@ -86,8 +92,7 @@ constexpr std::array kControlCells{
     std::vector<std::uint16_t> values;
     values.reserve(kAttributeCellCount);
     for (std::size_t at = 0; at < cells.size(); at += bytesPerCell) {
-        const unsigned high = bytesPerCell == 2 ? ByteAt(cells, at + 1) : 0U;
-        values.push_back(static_cast<std::uint16_t>(ByteAt(cells, at) | (high << 8U)));
+        values.push_back(bytesPerCell == 2 ? IntegerAt<std::uint16_t>(cells, at) : ByteAt(cells, at));
     }
     return values;
 }
@@ -100,7 +105,7 @@ constexpr std::array kControlCells{
         const auto attribute = static_cast<std::uint8_t>(value & 0xFFU);
         if (attribute >= kFirstInvalidAttribute) {
             const std::size_t cell = attributes.size();
-            return MakeError("the cell " + CellName(cell % kAttributeGridSide, cell / kAttributeGridSide) +
+            return MakeError("the cell " + CellText(cell % kAttributeGridSide, cell / kAttributeGridSide) +
                              " has the attribute " + std::to_string(attribute) +
                              ", and every attribute is below " + std::to_string(kFirstInvalidAttribute));
         }
@@ -118,25 +123,32 @@ constexpr std::array kControlCells{
            " a high byte other than 0, which the reading leaves out, as the original game does";
 }
 
+// What the original game does with a file whose map number or control cell is not the one it asks for.
+[[nodiscard]] std::string OriginalGameText(const AttributeFileNumbers& numbers) {
+    if (numbers.file == numbers.folder || std::ranges::find(kStateFiles, numbers) != kStateFiles.end()) {
+        return "the original game closes on this file";
+    }
+    return "the original game never opens this file";
+}
+
 [[nodiscard]] std::optional<std::string> MapNumberWarning(std::uint8_t mapNumber,
-                                                          std::uint32_t folderNumber) {
-    if (mapNumber == folderNumber) {
+                                                          const AttributeFileNumbers& numbers) {
+    if (mapNumber == numbers.folder) {
         return std::nullopt;
     }
-    return "the header gives the map number " + std::to_string(mapNumber) + ", and the folder gives " +
-           std::to_string(folderNumber) + ": the original game closes on this file";
+    return OtherMapNumberText(mapNumber, numbers.folder) + ": " + OriginalGameText(numbers);
 }
 
 // The warning of the control cell of the folder, if it has one, with another value. The value is the whole
 // one, with the high byte, as the original game compares it.
 [[nodiscard]] std::optional<std::string> ControlCellWarning(std::span<const std::uint16_t> values,
-                                                            std::uint32_t folderNumber) {
+                                                            const AttributeFileNumbers& numbers) {
     for (const ControlCell& control : kControlCells) {
         const std::uint16_t value = values[(control.y * kAttributeGridSide) + control.x];
-        if (control.folderNumber == folderNumber && value != control.value) {
-            return "the control cell " + CellName(control.x, control.y) + " has the value " +
-                   std::to_string(value) + ", and the folder " + std::to_string(folderNumber) + " asks for " +
-                   std::to_string(control.value) + ": the original game closes on this file";
+        if (control.folderNumber == numbers.folder && value != control.value) {
+            return "the control cell " + CellText(control.x, control.y) + " has the value " +
+                   std::to_string(value) + ", and the folder " + std::to_string(numbers.folder) +
+                   " asks for " + std::to_string(control.value) + ": " + OriginalGameText(numbers);
         }
     }
     return std::nullopt;
@@ -144,7 +156,8 @@ constexpr std::array kControlCells{
 
 } // namespace
 
-Result<SourceAttributes> ReadAttributeFile(std::span<const std::byte> file, std::uint32_t folderNumber) {
+Result<SourceAttributes> ReadAttributeFile(std::span<const std::byte> file,
+                                           const AttributeFileNumbers& numbers) {
     if (file.size() != kOneByteAttributeFileSize && file.size() != kTwoByteAttributeFileSize) {
         return MakeError("the file has " + BytesText(file.size()) + ", and an attribute file has " +
                          std::to_string(kOneByteAttributeFileSize) + ", with 1 for each cell, or " +
@@ -168,8 +181,8 @@ Result<SourceAttributes> ReadAttributeFile(std::span<const std::byte> file, std:
     read.cells = std::move(*attributes);
 
     for (std::optional<std::string>& warning :
-         std::array{HighByteWarning(values), MapNumberWarning(ByteAt(plain, kMapNumberAt), folderNumber),
-                    ControlCellWarning(values, folderNumber)}) {
+         std::array{HighByteWarning(values), MapNumberWarning(ByteAt(plain, kMapNumberAt), numbers),
+                    ControlCellWarning(values, numbers)}) {
         if (warning) {
             read.warnings.push_back(std::move(*warning));
         }

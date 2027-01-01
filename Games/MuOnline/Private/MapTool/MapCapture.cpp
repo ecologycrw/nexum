@@ -9,6 +9,10 @@
 #include <vector>
 
 #include "MapLog.hpp"
+#include "Mu/Ground/GroundLoading.hpp"
+#include "Mu/Ground/GroundNumbers.hpp"
+#include "Mu/MapTool/GroundCapture.hpp"
+#include "Mu/MapTool/GroundPicture.hpp"
 #include "Mu/MapTool/MapList.hpp"
 #include "Mu/MapTool/MapOpening.hpp"
 #include "Mu/MapTool/MapTools.hpp"
@@ -21,7 +25,9 @@
 #include "Mu/World/WorldView.hpp"
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 #include "Nexum/Jobs/JobSystem.hpp"
+#include "Nexum/Platform/Application.hpp"
 #include "Nexum/Platform/Wait.hpp"
+#include "Nexum/Render/GroundStore.hpp"
 #include "Nexum/Render/MeshStore.hpp"
 #include "Nexum/Render/SceneList.hpp"
 #include "Nexum/Render/TextureStore.hpp"
@@ -116,25 +122,37 @@ private:
                        kAlpha);
 }
 
-// Waits, without frames, for the workers to read the list and the map that the first frame asked for, so the
-// capture always has the same frames.
-[[nodiscard]] core::Result<void> WaitForTheMap(const MapTools& tools, nexum::jobs::JobSystem& workers) {
+// Whether the ground of the map is still on its way to the GPU. Tools without a ground wait for none.
+[[nodiscard]] bool IsGroundComing(const MapTools& tools) noexcept {
+    const ground::AskedGround* const asked = tools.Ground();
+    return asked != nullptr && (asked->state == ground::AskedGroundState::Reading ||
+                                asked->state == ground::AskedGroundState::Sending);
+}
+
+// Waits, without frames, for the workers to read the list and the map that the first frame asked for, and for
+// its ground to be whole on the GPU, so the capture always has the same frames.
+[[nodiscard]] core::Result<void> WaitForTheMap(MapTools& tools, nexum::jobs::JobSystem& workers) {
     const nexum::time::MonotonicClock clock;
     const MapList& list = tools.List();
     const AskedMap& asked = tools.Opening().Asked();
-    while (list.State() == MapListState::Reading || asked.state == AskedMapState::Reading) {
+    while (list.State() == MapListState::Reading || asked.state == AskedMapState::Reading ||
+           IsGroundComing(tools)) {
         if (clock.Elapsed() >= kMapCapturePatience) {
             return core::MakeError("the map did not open within " +
                                    std::to_string(static_cast<int>(kMapCapturePatience.count())) + " s");
         }
         nexum::platform::WaitFor(kReadingPause);
         static_cast<void>(workers.Poll());
+        tools.SendGround();
     }
     if (list.State() != MapListState::Listed) {
         return core::MakeError("the list of the maps is not there: " + list.Refusal());
     }
     if (asked.state != AskedMapState::Open) {
         return core::MakeError("the map did not open: " + asked.refusal);
+    }
+    if (const ground::AskedGround* const ground = tools.Ground(); ground != nullptr && !ground->ground) {
+        return core::MakeError("the ground of the map did not open: " + ground->refusal);
     }
     return {};
 }
@@ -157,8 +175,37 @@ private:
     return {};
 }
 
+[[nodiscard]] core::Result<void> SettlingFrames(MapTools& tools) {
+    for (int frame = 0; frame < kSettlingFrames; ++frame) {
+        if (auto framed = FrameOf(tools); !framed) {
+            return framed;
+        }
+    }
+    return {};
+}
+
+// Puts the pointer over the middle of a cell of the ground, where the last frame of the tools shows it.
+[[nodiscard]] core::Result<void> PointAt(MapTools& tools, nexum::gridrpg::GridCell cell) {
+    const auto& sight = tools.Sight();
+    const ground::AskedGround* const asked = tools.Ground();
+    const auto& cells = tools.Opening().Asked().grid;
+    if (!sight || asked == nullptr || !asked->ground || !cells) {
+        return core::MakeError("the tools show no ground for the pointer");
+    }
+    const GroundPicture picture(*sight, asked->ground->heights, &*cells);
+    const auto place = picture.SeenAt(MiddlePointOf(cell));
+    if (!place || picture.CellAt(*place) != cell) {
+        return core::MakeError("the camera does not see the cell under the pointer");
+    }
+    nexum::platform::Event event;
+    event.kind = nexum::platform::EventKind::PointerMoved;
+    event.pointer = *place;
+    static_cast<void>(tools.OnEvent(event));
+    return {};
+}
+
 // Runs the session and the tools until what the capture draws: the map open, everybody at their moment of the
-// walks, the cell of the character chosen and the panels laid out.
+// walks, the cell of the character chosen, the panels laid out and the pointer at its place.
 [[nodiscard]] core::Result<void> RunToTheCapture(MapTools& tools, ProofSession& session,
                                                  const MapProofScene& scene,
                                                  nexum::jobs::JobSystem& workers) {
@@ -173,28 +220,60 @@ private:
         return walked;
     }
     tools.ChooseCell(scene.heroCell);
-    for (int frame = 0; frame < kSettlingFrames; ++frame) {
-        if (auto framed = FrameOf(tools); !framed) {
-            return framed;
+    if (auto settled = SettlingFrames(tools); !settled) {
+        return settled;
+    }
+    if (scene.pointedCell) {
+        if (auto pointed = PointAt(tools, *scene.pointedCell); !pointed) {
+            return pointed;
+        }
+        if (auto settled = SettlingFrames(tools); !settled) {
+            return settled;
         }
     }
-    if (tools.ShownMap() == nullptr) {
-        return core::MakeError("the image of the map is not in the frame of the tools");
+    if (tools.ShownMap() == nullptr || tools.ShowsGround() != (tools.Ground() != nullptr)) {
+        return core::MakeError("the map is not in the frame of the tools");
     }
     return {};
 }
 
-// Draws the last frame of the tools without a window, over a black scene with nothing in it, which the panels
-// cover whole, writes to the log what was drawn, and reads the image back.
+// What the tools and the scene under them have on the GPU.
+struct Stores {
+    render::MeshStore meshes;
+    render::TextureStore textures;
+    render::GroundStore grounds;
+};
+
+[[nodiscard]] core::Result<Stores> MakeStores(render::GpuDevice& device) {
+    auto meshes = render::MeshStore::Create(device, kMeshCapacity);
+    if (!meshes) {
+        return tl::unexpected(meshes.error());
+    }
+    auto textures = render::TextureStore::Create(device, kTextureCapacity);
+    if (!textures) {
+        return tl::unexpected(textures.error());
+    }
+    auto grounds = render::GroundStore::Create(device, ground::kGroundRoom);
+    if (!grounds) {
+        return tl::unexpected(grounds.error());
+    }
+    return Stores{
+        .meshes = *std::move(meshes), .textures = *std::move(textures), .grounds = *std::move(grounds)};
+}
+
+// Draws the last frame of the tools without a window, over the ground that they show, writes to the log what
+// was drawn, and reads the image back.
 [[nodiscard]] core::Result<core::Image> DrawTheCapture(render::GpuDevice& device, const MapTools& tools,
-                                                       const render::MeshStore& meshes,
-                                                       const render::TextureStore& textures,
-                                                       nexum::debug::Logger& log) {
+                                                       const Stores& stores, nexum::debug::Logger& log) {
     auto target = render::OffscreenTarget::Create(device, kMapCaptureSize);
     if (!target) {
         return tl::unexpected(target.error());
     }
-    if (auto drawn = target->DrawScene(render::SceneList(), meshes, textures, tools.Overlay()); !drawn) {
+    render::SceneList scene;
+    tools.FillScene(scene, kGroundCaptureMoment);
+    if (auto drawn =
+            target->DrawScene(scene, stores.meshes, stores.textures, stores.grounds, tools.Overlay());
+        !drawn) {
         return tl::unexpected(drawn.error());
     }
     log.Info(kMapCategory, "the capture of the proof scene drew the tools with " +
@@ -204,8 +283,9 @@ private:
 
 } // namespace
 
-core::Result<core::Image> CaptureMapProofScene(render::GpuDevice& device, nexum::debug::Logger& log) {
-    auto scene = MakeMapProofScene();
+core::Result<core::Image> CaptureMapProofScene(render::GpuDevice& device, MapProofCenter center,
+                                               nexum::debug::Logger& log) {
+    auto scene = MakeMapProofScene(center);
     if (!scene) {
         return tl::unexpected(scene.error());
     }
@@ -213,23 +293,21 @@ core::Result<core::Image> CaptureMapProofScene(render::GpuDevice& device, nexum:
     // Declared in this order so they end in the reverse one: the tools give their textures back to the store,
     // and the workers stop before the stores, the session and the cache of the scene go.
     ProofSession session(log);
-    auto meshes = render::MeshStore::Create(device, kMeshCapacity);
-    if (!meshes) {
-        return tl::unexpected(meshes.error());
-    }
-    auto textures = render::TextureStore::Create(device, kTextureCapacity);
-    if (!textures) {
-        return tl::unexpected(textures.error());
+    auto stores = MakeStores(device);
+    if (!stores) {
+        return tl::unexpected(stores.error());
     }
     auto workers = nexum::jobs::JobSystem::Start(nexum::jobs::JobSystemOptions{});
     if (!workers) {
         return core::MakeError("could not start the workers: " + workers.error().message);
     }
-    MapTools tools(**workers, scene->cache.get(), session.InView(), characters, *textures, log);
+    const ToolsOnGpu onGpu{.textures = &stores->textures,
+                           .grounds = center == MapProofCenter::OnlyMap ? nullptr : &stores->grounds};
+    MapTools tools(**workers, scene->cache.get(), session.InView(), characters, onGpu, log);
     if (auto ran = RunToTheCapture(tools, session, *scene, **workers); !ran) {
         return tl::unexpected(ran.error());
     }
-    return DrawTheCapture(device, tools, *meshes, *textures, log);
+    return DrawTheCapture(device, tools, *stores, log);
 }
 
 } // namespace mu::maptool

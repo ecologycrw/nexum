@@ -7,6 +7,7 @@
 #include "ClientSession.hpp"
 #include "Mu/App/ClientOptions.hpp"
 #include "Mu/Foundation/FoundationScreen.hpp"
+#include "Mu/Foundation/ProcessorTimes.hpp"
 #include "Nexum/Core/Result.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Platform/Application.hpp"
@@ -52,7 +53,7 @@ public:
     FoundationApp(FoundationApp&&) = delete;
     FoundationApp& operator=(FoundationApp&&) = delete;
     // After the last frame, however the client ended, the log gets the summary of the times of all the frames
-    // (FoundationScreen::WriteRunSummary).
+    // (FoundationScreen::WriteRunSummary) and of the work of the processor on them (ProcessorTimes).
     ~FoundationApp() override;
 
     // A frame at the time of the clock of the program.
@@ -68,9 +69,6 @@ private:
     // Ends the client with this status, and the session with it, whose summary goes to the log
     // (ClientSession::End).
     [[nodiscard]] nexum::platform::AppStatus End(nexum::platform::AppStatus status);
-    // Waits until the next tick is due, after a frame the window did not show; `frameStart` is the monotonic
-    // time at the start of the frame.
-    void WaitForNextTick(nexum::time::Seconds frameStart);
 
     nexum::debug::Logger* m_log;
     // Before the parts, so the screen, which points to the client of the session, goes first.
@@ -82,6 +80,8 @@ private:
     std::uint32_t m_frames = 0;
     // Whether the first frame showed the window, which opened hidden.
     bool m_windowShown = false;
+    // The frames after the first one that the window showed.
+    foundation::ProcessorTimes m_processor;
     // Started last, so the first frame does not count the time the client took to start.
     nexum::time::MonotonicClock m_clock;
 };
