@@ -469,9 +469,10 @@ O dono pode copiar os três textos abaixo para uma sessão aberta na pasta da ce
 | A imagem de luz e as texturas do chão, do cache | a leitura de hoje; na carga do mapa, os lados de cada uma, até 1.024 pontos, a potência de 2 e a luz do tamanho da grade, também no arquivo original (T22) | `nexum_assets_texture` |
 | As alturas e os atributos do cache | a leitura de hoje; na carga do mapa, as três grades com o mesmo tamanho, até 256 × 256 (T22) | `nexum_assets_height_field`, `nexum_assets_cell_field` |
 | A linha de comando, com o `--at` e o `--ground` | `ParseClientOptions`: uma célula de 0 a 255, e cada combinação errada com o motivo; ao abrir o mapa, uma célula fora dele vale a mais próxima (T23) | não se aplica |
+| O arquivo da arrumação das janelas, com o painel do chão e a aba que a ferramenta põe na frente (T23) | a leitura de hoje, sem mudança; uma arrumação que não conhece o painel o recebe no centro | `nexum_authoring_layout` (T28), com os três painéis neutros dele, sem o do chão |
 | O histórico da sessão do Claude Code, lido pelo hook (P-0075) | na dúvida, o hook faz o que faz hoje | não se aplica |
 
-**A hora do CA-25** roda os dois alvos novos, os quatro do Assets, os do `muimport` que a tarefa 10 mudar, o `muonline_recording` e, desde a T11, o `muonline_dialect_packets`. O `nexum_assets_texture` só entra se o leitor dele mudar.
+**A hora do CA-25** roda os dois alvos novos, os quatro do Assets, os do `muimport` que a tarefa 10 mudar, o `muonline_recording` e, desde a T11, o `muonline_dialect_packets`. O `nexum_assets_texture` só entra se o leitor dele mudar. Na T28 entrou o `nexum_authoring_layout`, que o CA-25 não pede: a leitura da arrumação das janelas não mudou, mas o alvo também desenha as ferramentas depois de ler, e esse desenho mudou na T23. Na fatia 8, ele rodou de novo pelo mesmo motivo.
 
 ## Testes
 
