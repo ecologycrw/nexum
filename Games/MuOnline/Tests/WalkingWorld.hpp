@@ -19,6 +19,7 @@
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
 #include "Nexum/GridRpg/Grid/GridCell.hpp"
+#include "Nexum/GridRpg/Movement/GridWalk.hpp"
 #include "Nexum/TestSupport/MemoryLogSink.hpp"
 #include "Nexum/Time/Seconds.hpp"
 
@@ -115,6 +116,14 @@ struct Moment {
     const double part = alpha;
     return {static_cast<float>(before.x + ((now.x - before.x) * part) + 0.5),
             static_cast<float>(before.y + ((now.y - before.y) * part) + 0.5)};
+}
+
+// The point of the map where the middle of somebody in this position of a walk is: a part of the way between
+// the middles of two cells.
+[[nodiscard]] inline nexum::core::Vec2 MiddleOf(const nexum::gridrpg::WalkPosition& position) {
+    const double part = static_cast<double>(position.walked) / position.length;
+    return {static_cast<float>(position.from.x + ((position.to.x - position.from.x) * part) + 0.5),
+            static_cast<float>(position.from.y + ((position.to.y - position.from.y) * part) + 0.5)};
 }
 
 // Whether two points of the map are the same, but for the rounding: less than a hundredth of a pixel at the

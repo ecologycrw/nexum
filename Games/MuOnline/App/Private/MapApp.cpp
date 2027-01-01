@@ -7,8 +7,10 @@
 
 #include "Mu/Assets/CacheNames.hpp"
 #include "Mu/CountText.hpp"
+#include "Mu/Ground/GroundLoading.hpp"
 #include "Mu/Viewer/ViewerTools.hpp"
 #include "Nexum/GridRpg/Grid/AttributeGrid.hpp"
+#include "Nexum/Render/FrameStats.hpp"
 #include "TickWait.hpp"
 
 namespace mu::app {
@@ -40,6 +42,7 @@ core::Result<std::unique_ptr<MapApp>> MapApp::Create(const ClientOptions& option
                                                      .height = kWindowHeight,
                                                      .meshCapacity = kMeshCapacity,
                                                      .textureCapacity = kTextureCapacity,
+                                                     .groundRoom = ground::kGroundRoom,
                                                      .category = kMap},
                                    log);
     if (!window) {
@@ -82,7 +85,10 @@ core::Result<void> MapApp::Start(const ClientOptions& options) {
         maptool::SessionInView{.server = m_session.Server(),
                                .world = client != nullptr ? &client->View() : &m_emptyWorld,
                                .client = client},
-        m_characters, m_window.Textures(), *m_log);
+        m_characters,
+        maptool::ToolsOnGpu{
+            .textures = &m_window.Textures(), .grounds = m_window.Grounds(), .start = options.at},
+        *m_log);
     m_window.ReadArrangement(options, m_tools->Shell());
     m_log->Info(kMap, client != nullptr ? "the map tool opened with a session"
                                         : "the map tool opened without a session");
@@ -119,14 +125,15 @@ AppStatus MapApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime
     // 2. Network and 3. wall clocks, of the session and of the reports.
     RunNetwork(now);
     m_reports.WriteWhenDue(now);
-    // 4. Loads: the list and the map that the workers read, for the tools of the next frame, and the map of
-    // the character, for the ticks of this one.
+    // 4. Loads: the list and the map that the workers read, for the tools of the next frame, a little of the
+    // ground to the GPU, and the map of the character, for the ticks of this one.
     m_workers->Poll();
+    m_tools->SendGround();
     GiveMapOfHero();
     // 5. Fixed ticks, with the events of the session.
     RunTicks(now, frameTime);
     // 6. Drawing: only reads.
-    const core::Result<bool> seen = m_window.ShowFrame([this, &draw] { return Draw(draw); });
+    const core::Result<bool> seen = m_window.ShowFrame([this, now, &draw] { return Draw(now, draw); });
     if (!seen) {
         m_log->Error(kRender, seen.error().message);
         return End(AppStatus::Failure);
@@ -168,20 +175,37 @@ void MapApp::RunTicks(nexum::time::Seconds now, nexum::time::Seconds frameTime) 
         if (online::OnlineClient* const client = m_session.Client()) {
             client->Tick(now);
         }
+        m_tools->Tick();
     });
 }
 
-core::Result<render::FrameOutcome> MapApp::Draw(const FrameDrawing& draw) {
+core::Result<render::FrameOutcome> MapApp::Draw(nexum::time::Seconds now, const FrameDrawing& draw) {
+    // The water has the clock of the program, which started before any map was open.
+    m_tools->FillScene(m_scene, now);
     auto shown = draw(m_scene, m_tools->Overlay());
+    if (shown && *shown == render::FrameOutcome::Shown) {
+        WriteFirstFrames();
+    }
+    return shown;
+}
+
+void MapApp::WriteFirstFrames() {
     const maptool::AskedMap* const map = m_tools->ShownMap();
-    if (shown && *shown == render::FrameOutcome::Shown && map != nullptr && map->opening != m_openingInLog) {
+    if (map != nullptr && map->opening != m_openingInLog) {
         m_openingInLog = map->opening;
         m_log->Info(kMap, "the first frame of the map " +
                               assets::AttributeGridCacheName(map->numbers.folder, map->numbers.grid) +
                               " drew the tools with " +
                               Counted(m_window.LastFrameStats().overlay.draws, "command", "commands"));
     }
-    return shown;
+    const maptool::AskedMap& asked = m_tools->Opening().Asked();
+    if (m_tools->ShowsGround() && asked.opening != m_groundInLog) {
+        m_groundInLog = asked.opening;
+        const render::PassStats ground = m_window.LastFrameStats().ground;
+        m_log->Info(kMap, "the first frame of the ground of world" + std::to_string(asked.numbers.folder) +
+                              " drew " + Counted(ground.draws, "part", "parts") + " with " +
+                              std::to_string(ground.triangles) + " triangles");
+    }
 }
 
 AppStatus MapApp::CheckSession(nexum::time::Seconds now) {

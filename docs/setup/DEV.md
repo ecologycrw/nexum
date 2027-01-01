@@ -133,11 +133,13 @@ O programa fica na pasta de build do preset, como `build/windows-dev/Games/MuOnl
 | Gravar a sessão no mundo num arquivo `.mucap`, com a versão do servidor no cabeçalho (só no build de desenvolvimento; vem com `--connect`) | `--record ARQUIVO.mucap [--server-version TEXTO]` |
 | Reproduzir uma gravação sem servidor (só no build de desenvolvimento; sem as opções do caminho até o mundo, `--record` e `--capture`) | `--replay ARQUIVO.mucap` |
 | Abrir o visualizador, com um modelo do cache ou sem nenhum (só no build de desenvolvimento; sem `--connect`, `--replay` e `--record`) | `--authoring --cache PASTA [--model NOME] [--textures NOME]... [--user-folder PASTA]` |
-| Abrir a ferramenta do mapa, com os mapas do cache vistos de cima (só no build de desenvolvimento; sem as opções do visualizador) | `--authoring --map --cache PASTA [--user-folder PASTA]` |
+| Abrir a ferramenta do mapa, com os mapas do cache em 3D e vistos de cima (só no build de desenvolvimento; sem as opções do visualizador) | `--authoring --map --cache PASTA [--user-folder PASTA]` |
+| O mesmo, sem uma sessão, com a câmera do chão começando sobre uma célula, com os números de 0 a 255 | as opções acima, com `--at X,Y` |
 | O mesmo, com uma sessão ao vivo, que também pode ser gravada, ou com uma gravação | as opções acima, com `--connect` e as opções dele, ou com `--replay ARQUIVO.mucap` |
 | O mesmo, ao vivo, com o personagem andando sozinho em voltas por 1 a 32 células (só no build de desenvolvimento; sem `--replay` e `--capture`) | as opções acima, com `--connect`, e `--walk X,Y` uma vez para cada célula |
 | Gravar sem janela a cena de prova do visualizador, com as ferramentas por cima ou sem elas, a mesma cena com o boneco em peças, ou um modelo do cache (só no build de desenvolvimento) | `--capture ARQUIVO.png --authoring [--tools \| --parts]` ou `--capture ARQUIVO.png --authoring --cache PASTA --model NOME [--textures NOME]...` |
 | Gravar sem janela a cena de prova da ferramenta do mapa, com um mapa e uma sessão próprios (só no build de desenvolvimento; sem `--cache` e sem sessão) | `--capture ARQUIVO.png --authoring --map` |
+| Gravar sem janela só o chão em 3D do primeiro mapa de um cache, sobre uma célula ou o meio do mapa (só no build de desenvolvimento) | `--capture ARQUIVO.png --authoring --map --ground --cache PASTA [--at X,Y]` |
 
 Os testes `visual_proof_0000_test_card` (o cartão de teste), `visual_proof_0004_model_viewer` (o boneco do visualizador), `visual_proof_0006_authoring_shell` (o boneco com as ferramentas da casca por cima, em 1280 × 768, com os painéis Personagens e Monstros), `visual_proof_0006_puppet_parts` (o boneco em peças sobre um esqueleto sem malhas, comparado com a imagem da fatia 4) e `visual_proof_0009_map_tool` (a ferramenta do mapa, em 1280 × 768, com o personagem e um monstro andando) fazem a captura e a comparam com a imagem aprovada da cena, em `tests/visual/approved/`: `py scripts/dev.py one --label visual-proof`, ou `one` com o nome de um deles. As capturas ficam em `build/windows-dev/tests/visual/`, com o nome da imagem aprovada; a da cena das peças, que usa a imagem da fatia 4, se chama `0006-puppet-parts.png`. A comparação sozinha é `visualproof CAPTURA.png APROVADA.png --tolerance NÍVEIS [--pixels-beyond QUANTOS]`, que termina com 0 quando aprova, 1 quando recusa e 2 quando a linha de comando está errada. Só o dono põe imagens em `tests/visual/approved/` ([VISUAL](../VISUAL.md#prova-visual)).
 
@@ -158,15 +160,26 @@ Uma captura de um modelo do cache (`--capture ARQUIVO.png --authoring --cache ..
 
 ### A ferramenta do mapa
 
-A ferramenta do mapa mostra os mapas do mesmo cache vistos de cima, cada célula na cor do atributo dela, sem servidor:
+A ferramenta do mapa mostra os mapas do mesmo cache, em 3D e vistos de cima, sem servidor:
 
 ```powershell
 .\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu
 ```
 
-O primeiro mapa da lista, o `World1`, abre sozinho. No meio fica o Mapa: a roda do mouse aproxima, arrastar move, e um clique escolhe uma célula, que o Inspetor, à direita, descreve. À esquerda ficam os Mapas, que abrem outro, e as Camadas, com as cores, as contagens e as chaves; embaixo do Inspetor, o Em volta, que mostra a sessão e, sem uma, só diz isso. O `Esc` fecha. O que cada painel mostra está na página [MU: MapTool](../modules/mu-maptool.md).
+O primeiro mapa da lista, o `World1`, que é Lorencia, abre sozinho. No meio há duas abas:
 
-**Com uma sessão,** a ferramenta abre o mapa do personagem, com ele no meio e os objetos em volta. Com o [servidor de teste](#o-servidor-de-teste-do-openmu) no ar, entre com a `test0` (a senha é `test0`) e, se quiser, grave a sessão com o `--record`. Um clique com o **botão direito** manda o personagem andar até a célula, e o mapa mostra o caminho e uma cruz no destino:
+- **Chão,** a que abre na frente: o chão em 3D, com as texturas, a luz e a água do jogo, pela câmera dele. Arrastar com o botão esquerdo anda pelo mapa, e a roda passa pelas 8 distâncias do original. A luz das encostas se troca na chave "Sombra nas encostas (2021)", no alto do painel Camadas. Ainda são só o chão: as casas, as árvores, a grama e os bonecos vêm depois. Num mapa que não abre em 3D, a aba diz por quê;
+- **Mapa:** o mesmo mapa visto de cima, cada célula na cor do atributo dela. A roda aproxima, arrastar move, e um clique escolhe uma célula, que o Inspetor, à direita, descreve.
+
+À esquerda ficam os Mapas, que abrem outro nas duas abas, e as Camadas, com as cores, as contagens e as chaves; embaixo do Inspetor, o Em volta, que mostra a sessão e, sem uma, só diz isso. O `Esc` fecha. O que cada painel mostra está na página [MU: MapTool](../modules/mu-maptool.md).
+
+**Para começar em outro lugar do chão,** dê a célula com o `--at X,Y`. Aqui, a ponte leste de Lorencia:
+
+```powershell
+.\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu --at 166,127
+```
+
+**Com uma sessão,** a ferramenta abre o mapa do personagem. Na aba Chão, a câmera fica sobre ele até você arrastar, e o botão "Seguir o personagem" a leva de volta. Na aba Mapa, ele fica no meio, com os objetos em volta. Com o [servidor de teste](#o-servidor-de-teste-do-openmu) no ar, entre com a `test0` (a senha é `test0`) e, se quiser, grave a sessão com o `--record`. Um clique com o **botão direito** na aba Mapa manda o personagem andar até a célula, e o mapa mostra o caminho e uma cruz no destino:
 
 ```powershell
 .\build\windows-dev\Games\MuOnline\App\MuClient.exe --authoring --map --cache cache\mu --connect 127.0.0.1:44406 --account test0 --record build\mapa.mucap
@@ -187,6 +200,8 @@ Para ver a mesma sessão de novo, sem o servidor:
 ```
 
 Serve qualquer gravação, também a de referência do repositório (`Games\MuOnline\Tests\Recordings\openmu-two-players.mucap`). Num replay, o personagem repete as caminhadas gravadas, e o botão direito não faz nada: o painel Mapa diz por quê. Quando a sessão termina, cai ou é recusada, a janela continua aberta, e o Em volta diz o estado e o motivo. O programa fecha quando você quiser, com 1 se a sessão falhou. A gravação só vai para o arquivo quando a janela fecha ([TD-0039](../TECH_DEBT.md)). Com `--frames` ou `--world-seconds`, o programa termina sozinho junto com a sessão. A cada 5 segundos, o log diz os ticks por segundo, os perdidos e o tempo médio, o do pior 1% e o do maior quadro, na linha que começa com "time:", também sem uma sessão. Quando a janela fecha, a linha "time: the whole run:" dá os mesmos números para todos os quadros. Para um commit ou um report, copie essa linha, e não junte os relatórios à mão ([o que cada número quer dizer](../modules/time.md#o-resumo-no-fim)). A tela da fundação e o visualizador escrevem as mesmas linhas.
+
+Um cache importado antes da fatia 10 não tem o chão em 3D: a aba Chão diz isso, e o mapa em 2D abre como sempre. Uma captura do chão de um mapa do jogo (`--ground --cache ...`) fica fora do repositório (INV-17).
 
 Um cache importado antes da fatia 8 não tem nenhum mapa: a janela abre, e o painel Mapas diz isso e o que fazer, que é [importar a pasta do jogo de novo](#o-importador-muimport) para o mesmo cache. O mesmo vale para um cache sem o índice ou com um índice inválido. Só uma pasta que não existe termina com 1, antes da janela.
 

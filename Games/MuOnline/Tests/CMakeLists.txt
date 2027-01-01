@@ -102,6 +102,9 @@ if(NEXUM_AUTHORING)
     # CA-14 of slice 9: the clicks of the player that have the character walk, and what the map shows of them; and
     # CA-12: the same clicks in a replay.
     target_sources(muonline_tests PRIVATE MapOrdersTest.cpp)
+    # CA-19 and CA-20 of slice 10: the ground in 3D in the map tool, the camera over it and the capture of it; in the
+    # window of MuClient, the cases are in MapSessionTest.cpp.
+    target_sources(muonline_tests PRIVATE GroundCaptureTest.cpp GroundPanelTest.cpp GroundViewTest.cpp)
     # CA-16 of slice 9: the character that goes around the points of --walk; in the window of MuClient, the case is in
     # MapSessionTest.cpp.
     target_sources(muonline_tests PRIVATE WalkRoundTest.cpp)

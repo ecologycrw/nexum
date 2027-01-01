@@ -6,7 +6,7 @@
 
 O que o chão de um mapa, a luz dele e a câmera em cima têm do MU: os números do original, cada um com a fonte, o que cobre cada célula, como a água anda, as duas opções da luz das encostas, o ponto que a câmera segue e a carga de um mapa, do cache até a placa de vídeo. As contas são do kit ([Kit: Grid](kit-grid.md), [Kit: Terrain](kit-terrain.md), [Kit: Light](kit-light.md) e [Kit: Camera](kit-camera.md)), que não conhece o MU.
 
-Hoje, o `muimport` usa a regra das duas camadas, para contar as células em que elas se misturam ([muimport](muimport.md)). O resto, só os testes usam, até a aba em 3D da ferramenta do mapa, na [fatia 10](../../specs/0010-chao-em-3d/plan.md#a-ferramenta-do-mapa).
+Quem usa tudo isso é a aba Chão da [ferramenta do mapa](mu-maptool.md#o-chão-em-3d), só no build de desenvolvimento. O `muimport` usa a regra das duas camadas, para contar as células em que elas se misturam ([muimport](muimport.md)). A tela do jogo ainda não mostra o chão ([TD-0014](../TECH_DEBT.md)).
 
 ## Onde fica
 
@@ -14,7 +14,7 @@ Hoje, o `muimport` usa a regra das duas camadas, para contar as células em que 
 |---|---|---|
 | `MuOnline` | Games | biblioteca do módulo MU; esta área fica em `Mu/Ground` e existe nos dois builds; usa o `Nexum::GridRpg`, pelas contas, o `Nexum::Render`, pelo depósito do chão, e, na carga, o `Nexum::Assets`, pelo VFS e pelos formatos, o `Nexum::Jobs`, pelos workers, e o `Nexum::Time`, pelo tempo de cada quadro |
 
-Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Ground/`: `GroundNumbers.hpp`, `GroundCells.hpp`, `GroundVertices.hpp`, `GroundWater.hpp`, `GroundLight.hpp`, `CameraTarget.hpp`, `GroundTextures.hpp` e `GroundLoading.hpp`. Das áreas do módulo (o `Games/MuOnline/areas.txt`), usa a [World](mu-world.md), pelos bits da altura especial e da célula sem chão, e a [Assets](mu-assets.md), pelos nomes do cache. A tarefa do worker é a `CacheReading` (`Games/MuOnline/Private/CacheReading.hpp`), a mesma da ferramenta do mapa.
+Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Ground/`: `GroundNumbers.hpp`, `GroundCells.hpp`, `GroundVertices.hpp`, `GroundWater.hpp`, `GroundLight.hpp`, `CameraTarget.hpp`, `GroundTextures.hpp`, `GroundLoading.hpp` e `GroundScene.hpp`. Das áreas do módulo (o `Games/MuOnline/areas.txt`), usa a [World](mu-world.md), pelos bits da altura especial e da célula sem chão, e a [Assets](mu-assets.md), pelos nomes do cache. A tarefa do worker é a `CacheReading` (`Games/MuOnline/Private/CacheReading.hpp`), a mesma da ferramenta do mapa.
 
 ## Conceitos
 
@@ -67,9 +67,14 @@ O `GroundLoading` leva o chão de um mapa do cache até a placa, em duas fases, 
   - uma imagem de luz de outro tamanho, também quando ela só tem o tamanho certo porque o importador a aumentou;
   - uma textura com um lado que não é potência de 2 ou que passa de 1.024 pontos (`kLargestGroundTextureSide`, uma escolha do Nexum: a maior do jogo tem 512);
   - a placa que recusa uma peça.
-- **O que fica no computador** (`LoadedGround`): as alturas, para a câmera, o mouse e as marcas; a luz de cada canto, para trocar a opção das encostas; e, de cada parte, a caixa e o handle. A carga usa a opção padrão das encostas.
+- **O que fica no computador** (`LoadedGround`): as alturas, para a câmera, o mouse e as marcas; a luz de cada canto, para trocar a opção das encostas; e, de cada parte, a caixa e o handle.
+- **A luz das encostas** (`UseSlopes` e `Slopes`): a escolha é da carga, começa na padrão e vale para o mapa que está pronto, para o que está a caminho e para os próximos. Num mapa pronto, só a luz muda na placa, na hora, sem ler nada de novo; no que ainda está no worker, ela é acertada quando ele chega. Se a placa recusar a luz nova, o mapa é recusado, com o motivo: assim, a luz que aparece é sempre a da escolha.
 - **A última viagem de um quadro pode passar dos 2 ms,** e a pilha das texturas, que é uma viagem só, passa sozinha: veja [os tempos](#os-tempos-da-carga).
 - **Fechar no meio** também solta tudo. O sistema de workers para antes de o VFS ser destruído, porque um worker ainda pode estar lendo dele.
+
+### O chão numa cena
+
+O `ShowGround` põe na `SceneList` do quadro o que uma câmera vê de um chão carregado: a câmera, as texturas, a luz, a água e só as partes que podem aparecer. A escolha das partes usa a matriz em `double`, como ela chega, e a placa recebe a mesma, arredondada uma vez. Quando o chão aparece só numa parte da janela, a matriz já vem encolhida para ela (`SqueezeInto`, em `Mu/PartOfTarget.hpp`, a mesma do visualizador), e o que cai fora continua desenhado em volta, embaixo dos painéis.
 
 ## Como usar
 
@@ -83,14 +88,13 @@ loading.Open({.folder = 1, .grid = 1});
 // A cada quadro, no passo das cargas:
 workers.Poll();
 loading.Step();
+scene.Reset(kBackground);
 if (const auto& ground = loading.Asked().ground) {
-    list.SetGround({.textures = ground->textures, .light = ground->lightOnGpu, .movement = movement});
-    for (const GroundPartOnGpu& part : ground->parts) {
-        if (volume.MaySee(part.box)) {
-            list.AddGroundPart(part.mesh);
-        }
-    }
+    const AerialCamera camera(kCameraRules, CameraTargetAt(ground->heights, place), zoom.DistanceAt(alpha));
+    ShowGround(*ground, camera.Projection(image) * camera.View(), WaterMovementAt(clock.Elapsed()), scene);
 }
+// Quando a pessoa escolhe a outra luz:
+loading.UseSlopes(SlopeLight::Source2021);
 ```
 
 As peças, uma a uma:
@@ -160,7 +164,8 @@ No `muonline_tests`, com um mapa feito no próprio teste (`GroundOfTests.hpp`), 
   - a imagem de um mapa de 256 × 256 carregado, igual, byte a byte, à do mesmo mapa enviado à mão, com a água, uma textura que falta e uma que o importador aumentou;
   - 50 mapas seguidos, com um e com dois workers, num depósito sem lugar para nada do mapa anterior;
   - outro mapa pedido em cada momento da carga, e a carga fechada em cada um;
-  - cada recusa, com o motivo exato, nada deixado na placa e outro mapa abrindo depois; e o mapa em 2D de um recusado, que continua abrindo.
+  - cada recusa, com o motivo exato, nada deixado na placa e outro mapa abrindo depois; e o mapa em 2D de um recusado, que continua abrindo;
+  - a luz das encostas trocada em cada momento da carga e com o mapa pronto, na cor lida da placa, sem ler nada de novo, e a escolha no mapa seguinte (`[0010-CA-20]`).
 
 ### Os tempos da carga
 

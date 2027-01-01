@@ -24,4 +24,4 @@ App: Assets, Protocol, Recording, Session
 # Only in the development build. The map tool shows the neutral world and never sees a packet. Of the session, it only
 # uses the epoch, which the server of its proof scene gives.
 Viewer: Assets, Characters, Foundation
-MapTool: Assets, Characters, Online, Rules, Session, World
+MapTool: Assets, Characters, Ground, Online, Rules, Session, World

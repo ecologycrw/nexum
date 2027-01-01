@@ -23,6 +23,7 @@
 #include "Nexum/Platform/Window.hpp"
 #include "Nexum/Render/FrameStats.hpp"
 #include "Nexum/Render/GpuDevice.hpp"
+#include "Nexum/Render/GroundStore.hpp"
 #include "Nexum/Render/MeshStore.hpp"
 #include "Nexum/Render/OverlayList.hpp"
 #include "Nexum/Render/SceneList.hpp"
@@ -54,6 +55,8 @@ struct ToolWindowOptions {
     // The places of the stores of what the tool draws: its meshes, and its textures with those of ImGui.
     std::uint32_t meshCapacity = 0;
     std::uint32_t textureCapacity = 0;
+    // The places of the store of the ground of a map; nothing for a tool whose scene never has one.
+    std::optional<nexum::render::GroundCounts> groundRoom = std::nullopt;
     // The category of the lines of the log about the tools of this window.
     nexum::debug::LogCategory category;
 };
@@ -81,6 +84,10 @@ public:
     [[nodiscard]] nexum::render::GpuDevice& Device() noexcept { return m_parts.device; }
     [[nodiscard]] nexum::render::MeshStore& Meshes() noexcept { return m_parts.meshes; }
     [[nodiscard]] nexum::render::TextureStore& Textures() noexcept { return m_parts.textures; }
+    // Null when the tool asked for no room for a ground.
+    [[nodiscard]] nexum::render::GroundStore* Grounds() noexcept {
+        return m_parts.grounds ? &*m_parts.grounds : nullptr;
+    }
     // The size in pixels of the drawing area, as the last WindowResized event gave it.
     [[nodiscard]] nexum::platform::PixelSize Size() const noexcept { return m_size; }
 
@@ -131,6 +138,7 @@ private:
         nexum::platform::Window window;
         nexum::render::MeshStore meshes;
         nexum::render::TextureStore textures;
+        std::optional<nexum::render::GroundStore> grounds;
         nexum::render::WindowTarget target;
     };
 

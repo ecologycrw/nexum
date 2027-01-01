@@ -9,6 +9,7 @@
 
 namespace mu::maptool {
 
+using ground::SlopeLight;
 using nexum::core::Rgba8;
 using nexum::core::Vec2;
 
@@ -30,10 +31,15 @@ void DrawColor(Rgba8 color) {
 
 } // namespace
 
-LayersPanel::LayersPanel(const MapOpening& opening, MapView& view) : m_opening(&opening), m_view(&view) {}
+LayersPanel::LayersPanel(const MapOpening& opening, MapView& view, ground::GroundLoading* ground)
+    : m_opening(&opening), m_view(&view), m_ground(ground) {}
 
 void LayersPanel::Draw() {
     m_middles = {};
+    m_slopesKey.reset();
+    if (m_ground != nullptr) {
+        DrawSlopes();
+    }
     const AskedMap& asked = m_opening->Asked();
     const LayerCounts* const counts = asked.state == AskedMapState::Open ? &asked.counts : nullptr;
     if (counts != nullptr) {
@@ -50,6 +56,17 @@ void LayersPanel::Draw() {
     ImGui::TextWrapped("Em \"%s\", o servidor recusa o passo.", kOnlyClientWalksName);
     ImGui::TextWrapped("Uma célula com mais de um atributo conta em cada um deles: a soma pode passar do "
                        "total do mapa.");
+}
+
+// In one line: in the window that the arrangement was chosen for, the rest of the panel then still fits, also
+// before a map opens, and no bar to scroll it covers the last digit of the counts.
+void LayersPanel::DrawSlopes() {
+    bool isShaded = m_ground->Slopes() == SlopeLight::Source2021;
+    if (ImGui::Checkbox("Sombra nas encostas (2021)", &isShaded)) {
+        m_ground->UseSlopes(isShaded ? SlopeLight::Source2021 : SlopeLight::MuMain);
+    }
+    m_slopesKey = LastItemMiddle();
+    ImGui::Separator();
 }
 
 void LayersPanel::DrawLines(const LayerCounts* counts) {

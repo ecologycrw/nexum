@@ -44,6 +44,13 @@ public:
     // Whether a panel of that name is here and open.
     [[nodiscard]] bool IsOpen(std::string_view name) const noexcept;
 
+    // Whether a panel of that name is here, and the last Draw drew its content.
+    [[nodiscard]] bool IsSeen(std::string_view name) const noexcept;
+
+    // Puts the panel of that name in front of the ones in the same place, from the next Draw on that finds it
+    // docked (ToolShell::BringToFront).
+    void BringToFront(std::string_view name) noexcept;
+
     // Adds the section of the panels to the settings of the current context of ImGui, once, before the
     // context reads or writes them: for each panel, "[Nexum Panel][name]" and then the line "Open=1" or
     // "Open=0". The context then reads the section with the rest of the arrangement and writes it with the
@@ -55,7 +62,8 @@ public:
     void Draw();
 
     // The center of the background in the last Draw, in pixels of the target, or an empty area at its corner
-    // when a panel covered it; nothing before the first Draw.
+    // when a panel covered it; the part that the panel that shows the scene left to it, when that one was
+    // drawn; nothing before the first Draw.
     [[nodiscard]] const std::optional<render::ClipRect>& SceneArea() const noexcept { return m_sceneArea; }
 
 private:
@@ -66,7 +74,10 @@ private:
         // The text of the menu, then "###" and the name, so the window keeps the identifier of the name.
         std::string windowTitle;
         PanelSide side = PanelSide::Left;
+        bool showsScene = false;
         bool open = true;
+        // Whether its content was drawn in the last Draw.
+        bool drawn = false;
         std::unique_ptr<Panel> panel;
     };
 
@@ -82,16 +93,27 @@ private:
                                  const char* line);
     static void WriteSettings(ImGuiContext* context, ImGuiSettingsHandler* handler, ImGuiTextBuffer* out);
     [[nodiscard]] bool HasPanelOn(PanelSide side) const noexcept;
+    // The panel that shows the scene, or null without one.
+    [[nodiscard]] const Slot* PanelOfScene() const noexcept;
 
     void DrawMenu();
     void BuildDefaultArrangement(ImGuiID background) const;
+    // Chooses the tab that BringToFront asked for, once its window is docked.
+    void ChooseTab();
+    void DrawBackground(ImGuiID background) const;
+    void DrawWindows(ImGuiID background);
+    // Keeps the next window, the one of the panel that shows the scene, docked on the background.
+    static void KeepDocked(const Slot& slot, ImGuiID background);
     void KeepSceneArea(ImGuiID background);
-    void DrawWindows();
+    // Paints the background, but for the area of the scene.
+    void PaintAroundTheScene(ImGuiID background) const;
 
     SideShares m_shares;
     std::array<Slot, kCapacity> m_slots;
     std::size_t m_count = 0;
     std::optional<render::ClipRect> m_sceneArea;
+    // The panel that BringToFront asked for, until its tab is chosen. The slots never move.
+    const Slot* m_toFront = nullptr;
 };
 
 } // namespace nexum::authoring

@@ -21,6 +21,7 @@ nexum_add_library(MuOnline
         Private/Ground/GroundCells.cpp
         Private/Ground/GroundLight.cpp
         Private/Ground/GroundLoading.cpp
+        Private/Ground/GroundScene.cpp
         Private/Ground/GroundTextures.cpp
         Private/Ground/GroundVertices.cpp
         Private/Ground/GroundWater.cpp
@@ -79,6 +80,9 @@ if(NEXUM_AUTHORING)
     target_sources(MuOnline PRIVATE
         Private/MapTool/AroundPanel.cpp
         Private/MapTool/CellInspector.cpp
+        Private/MapTool/GroundCapture.cpp
+        Private/MapTool/GroundPanel.cpp
+        Private/MapTool/GroundView.cpp
         Private/MapTool/HeroOrders.cpp
         Private/MapTool/LayersPanel.cpp
         Private/MapTool/MapCapture.cpp

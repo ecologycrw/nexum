@@ -2,8 +2,8 @@
 // tests write (GroundTestCache.hpp): the map read on a worker without a frame waiting for it, and sent to the
 // GPU a little in each frame, by a clock that the test moves; the picture of what was loaded, against the
 // same map sent by hand; 50 maps in a row; another map asked for at every moment of a loading; each map that
-// cannot be drawn, with the exact reason; and the loading closed at every moment. What is left on the GPU is
-// what the store counts.
+// cannot be drawn, with the exact reason; the loading closed at every moment; and the light of the slopes,
+// changed at every moment (CA-20). What is left on the GPU is what the store counts.
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -26,8 +26,10 @@
 #include "GroundTestCache.hpp"
 #include "MapTestCache.hpp"
 #include "Mu/Assets/CacheNames.hpp"
+#include "Mu/Ground/GroundLight.hpp"
 #include "Mu/Ground/GroundLoading.hpp"
 #include "Mu/Ground/GroundNumbers.hpp"
+#include "Mu/Ground/GroundScene.hpp"
 #include "Mu/Ground/GroundTextures.hpp"
 #include "Mu/Ground/GroundWater.hpp"
 #include "Mu/World/MapAttributes.hpp"
@@ -839,6 +841,99 @@ TEST_CASE("[0010-CA-19] the loading closed in the middle leaves nothing behind o
         CHECK(program.LogLines().empty());
         CHECK(program.store.Count() == kNothing);
     }
+}
+
+namespace {
+
+// A map of nine parts that goes up by one for one along +X, all of one texture, with the whole light. With
+// the choice of 2021, each corner keeps half of the light: the way up from the slope, (-0.7071, 0, 0.7071),
+// times the sun, (0.5, -0.5, 0.5), is 0, and the rule adds 0.5.
+[[nodiscard]] MapOfCache SlopeMap(std::uint32_t folder) {
+    MapOfCache map = PlainMap(folder, kNineParts);
+    for (std::int32_t y = 0; y < kNineParts.rows; ++y) {
+        for (std::int32_t x = 0; x < kNineParts.columns; ++x) {
+            map.heights[kNineParts.PlaceOf({.x = x, .y = y})] = 100.0F * static_cast<float>(x);
+        }
+    }
+    return map;
+}
+
+// The color of the ground in the middle of the picture, with the camera over the middle of the map.
+[[nodiscard]] Rgba8 ColorOnGpu(const Program& program) {
+    REQUIRE(program.loading->Asked().ground.has_value());
+    const LoadedGround& ground = *program.loading->Asked().ground;
+    auto meshes = Taken(nexum::render::MeshStore::Create(program.gpu->device, 1));
+    auto textures = Taken(nexum::render::TextureStore::Create(program.gpu->device, 1));
+    auto target = Taken(nexum::render::OffscreenTarget::Create(
+        program.gpu->device, {.width = kPicture.width, .height = kPicture.height}));
+    const auto camera = CameraOver(ground.heights, {.x = 24, .y = 18}, 1'300.0);
+    nexum::render::SceneList list(mu::ground::kBackground);
+    mu::ground::ShowGround(ground, camera.Projection(kPicture) * camera.View(), {}, list);
+    REQUIRE(target.DrawScene(list, meshes, textures, program.store).has_value());
+    return Taken(target.ReadImage()).At(kPicture.width / 2, kPicture.height / 2);
+}
+
+[[nodiscard]] bool IsNear(Rgba8 one, Rgba8 other) {
+    const auto near = [](int left, int right) { return left - right <= 1 && right - left <= 1; };
+    return near(one.r, other.r) && near(one.g, other.g) && near(one.b, other.b);
+}
+
+} // namespace
+
+TEST_CASE(
+    "[0010-CA-20] the light of the slopes changes at any moment of a loading, only on the GPU, and stays "
+    "for the next map") {
+    using mu::ground::SlopeLight;
+    constexpr Rgba8 kWhole{.r = 90, .g = 160, .b = 70, .a = 255};
+    constexpr Rgba8 kHalf{.r = 45, .g = 80, .b = 35, .a = 255};
+    Program program(FilesOfAll({SlopeMap(1), SlopeMap(2)}), GroundPath(1));
+    CHECK(program.loading->Slopes() == SlopeLight::MuMain);
+
+    // While the worker reads the map, which began with the other choice.
+    program.loading->Open(MapOf(1));
+    program.cache.WaitForTheHeldReading();
+    program.loading->UseSlopes(SlopeLight::Source2021);
+    CheckIsOnTheWay(program, 1, AskedGroundState::Reading);
+    program.cache.gate.open = true;
+    program.Finish();
+    CheckIsReady(program, 1, kNineOnGpu);
+    CHECK(IsNear(ColorOnGpu(program), kHalf));
+    CHECK(program.loading->Asked().ground->light.BaseAt({.x = 24, .y = 18}) ==
+          std::optional{nexum::core::Vec3{127.5F, 127.5F, 127.5F}});
+
+    // With the ground there, back and forth. The pieces on the GPU are the same ones, and nothing is read.
+    const int reads = program.cache.gate.reads;
+    const auto lightBefore = program.loading->Asked().ground->lightOnGpu;
+    program.loading->UseSlopes(SlopeLight::MuMain);
+    CHECK(IsNear(ColorOnGpu(program), kWhole));
+    program.loading->UseSlopes(SlopeLight::Source2021);
+    CHECK(program.loading->Slopes() == SlopeLight::Source2021);
+    CHECK(IsNear(ColorOnGpu(program), kHalf));
+    CheckIsReady(program, 1, kNineOnGpu);
+    CHECK(program.loading->Asked().ground->lightOnGpu == lightBefore);
+    CHECK(program.cache.gate.reads == reads);
+
+    // The next maps come with the choice, and after each trip of one, the other choice takes its place.
+    for (std::size_t trips = 0; trips < kTrips.size(); ++trips) {
+        CAPTURE(trips);
+        const std::uint32_t folder = trips % 2 == 0 ? 2 : 1;
+        program.loading->UseSlopes(SlopeLight::Source2021);
+        program.loading->Open(MapOf(folder));
+        program.WaitForTheReading();
+        for (std::size_t frame = 0; frame < trips; ++frame) {
+            program.loading->Step(Seconds{0.0});
+        }
+        CHECK(program.State() == AskedGroundState::Sending);
+        program.loading->UseSlopes(SlopeLight::MuMain);
+        CHECK(program.State() == AskedGroundState::Sending);
+        program.Finish();
+        CheckIsReady(program, folder, kNineOnGpu);
+        CHECK(IsNear(ColorOnGpu(program), kWhole));
+    }
+    program.loading->UseSlopes(SlopeLight::Source2021);
+    program.loading->Open(MapOf(1));
+    program.Finish();
+    CHECK(IsNear(ColorOnGpu(program), kHalf));
 }
 
 #if NEXUM_AUTHORING_ENABLED

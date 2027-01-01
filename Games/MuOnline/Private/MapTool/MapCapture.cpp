@@ -225,7 +225,8 @@ core::Result<core::Image> CaptureMapProofScene(render::GpuDevice& device, nexum:
     if (!workers) {
         return core::MakeError("could not start the workers: " + workers.error().message);
     }
-    MapTools tools(**workers, scene->cache.get(), session.InView(), characters, *textures, log);
+    MapTools tools(**workers, scene->cache.get(), session.InView(), characters,
+                   ToolsOnGpu{.textures = &*textures}, log);
     if (auto ran = RunToTheCapture(tools, session, *scene, **workers); !ran) {
         return tl::unexpected(ran.error());
     }

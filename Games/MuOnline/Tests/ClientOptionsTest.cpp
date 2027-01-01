@@ -1051,3 +1051,87 @@ TEST_CASE("[0009-CA-16] the player build refuses --walk, and its usage has no wo
     CHECK(ErrorOf(Parse({"--walk"}, BuildKind::Player)) == refusal);
     CHECK(ClientUsage(BuildKind::Player).find("--walk") == std::string_view::npos);
 }
+
+TEST_CASE("[0010-CA-20] --at takes the cell where the camera of the map tool starts") {
+    const auto none = Parse({"--authoring", "--map", "--cache", "c"});
+    REQUIRE_MESSAGE(none.has_value(), (none ? "" : none.error().message));
+    CHECK_FALSE(none->at.has_value());
+    CHECK_FALSE(none->ground);
+    const auto one = Parse({"--authoring", "--map", "--cache", "c", "--at", "166,127"});
+    REQUIRE_MESSAGE(one.has_value(), (one ? "" : one.error().message));
+    CHECK(one->at == GridCell{.x = 166, .y = 127});
+    CHECK(Parse({"--at", "255,0", "--authoring", "--map", "--cache", "c"})->at == GridCell{.x = 255, .y = 0});
+    for (const std::string_view value :
+         {"", "1", "1,", ",1", "256,1", "1,256", "-1,2", "1,2,3", "1, 2", "a,b"}) {
+        CAPTURE(value);
+        CHECK(ErrorOf(Parse({"--authoring", "--map", "--cache", "c", "--at", value})) ==
+              "--at needs a cell X,Y, with each number from 0 to 255, such as 135,125, not '" +
+                  std::string(value) + "'");
+    }
+    CHECK(ErrorOf(Parse({"--authoring", "--map", "--cache", "c", "--at", "1,2", "--at", "3,4"})) ==
+          "--at was given twice");
+    CHECK(ErrorOf(Parse({"--authoring", "--map", "--cache", "c", "--at"})) == "--at needs a value");
+}
+
+TEST_CASE("[0010-CA-20] --ground captures the ground of a map of the cache, over the cell of --at") {
+    const auto ground =
+        Parse({"--capture", "a.png", "--authoring", "--map", "--ground", "--cache", "c", "--at", "143,123"});
+    REQUIRE_MESSAGE(ground.has_value(), (ground ? "" : ground.error().message));
+    CHECK(ground->ground);
+    CHECK(ground->capturePath == "a.png");
+    CHECK(ground->cachePath == "c");
+    CHECK(ground->at == GridCell{.x = 143, .y = 123});
+    CHECK(Parse({"--ground", "--cache", "c", "--map", "--authoring", "--capture", "a.png"})->ground);
+    CHECK(ErrorOf(Parse({"--capture", "a.png", "--authoring", "--map", "--ground", "--ground"})) ==
+          "--ground was given twice");
+    CHECK(ClientUsage(BuildKind::Development).find("[--ground --cache FOLDER [--at X,Y]]") !=
+          std::string_view::npos);
+}
+
+TEST_CASE("[0010-CA-20] --at and --ground come with the map tool, each refusal with its reason") {
+    const std::string atMap = "--at says where the camera of the map tool looks, so it comes with --map";
+    const std::string session = "--at says where the camera looks, and with a session it follows the "
+                                "character, so it comes without ";
+    const std::string groundMap = "--ground draws the ground of the map tool, so it comes with --map";
+    const std::vector<std::pair<std::vector<std::string_view>, std::string>> refused{
+        {{"--at", "1,2"}, atMap},
+        {{"--at", "1,2", "--authoring", "--cache", "c"}, atMap},
+        {{"--at", "1,2", "--capture", "a.png"}, atMap},
+        {{"--at", "1,2", "--authoring", "--map", "--capture", "a.png"},
+         "--at says where the camera over the ground looks, and the proof scene has a place of its own, so "
+         "with --capture it comes with --ground"},
+        {{"--at", "1,2", "--authoring", "--map", "--cache", "c", "--connect", "127.0.0.1:44406", "--account",
+          "test0"},
+         session + "--connect"},
+        {{"--at", "1,2", "--authoring", "--map", "--cache", "c", "--replay", "a.mucap"},
+         session + "--replay"},
+        {{"--at", "1,2", "--map", "--cache", "c"},
+         "--map opens the map tool of the authoring mode, so it comes with --authoring"},
+        {{"--at", "1,2", "--authoring", "--map"}, "--map needs --cache, the folder of the converted cache"},
+        {{"--ground"}, groundMap},
+        {{"--ground", "--capture", "a.png", "--authoring", "--cache", "c"}, groundMap},
+        {{"--ground", "--authoring", "--map", "--cache", "c"},
+         "--ground draws only the ground in a capture, so it comes with --capture; the window always shows "
+         "it"},
+        {{"--ground", "--authoring", "--map", "--capture", "a.png"},
+         "--ground draws the ground of a map of the cache, so it needs --cache"},
+        {{"--ground", "--authoring", "--map", "--capture", "a.png", "--cache", "c", "--user-folder", "u"},
+         "--capture draws one scene without a window, which keeps no arrangement, so it comes without "
+         "--user-folder"},
+        {{"--ground", "--authoring", "--map", "--capture", "a.png", "--cache", "c", "--replay", "a.mucap"},
+         "--replay plays a recording without a server, so it comes without --capture"},
+    };
+    for (const auto& [options, reason] : refused) {
+        CAPTURE(reason);
+        std::vector<std::string_view> arguments{"MuClient"};
+        arguments.insert(arguments.end(), options.begin(), options.end());
+        CHECK(ErrorOf(ParseClientOptions(arguments, BuildKind::Development)) == reason);
+    }
+}
+
+TEST_CASE("[0010-CA-20] the player build refuses --at and --ground, and its usage has no word of them") {
+    CHECK(ErrorOf(Parse({"--at", "1,2"}, BuildKind::Player)) == "--at exists only in the development build");
+    CHECK(ErrorOf(Parse({"--ground"}, BuildKind::Player)) == "--ground exists only in the development build");
+    CHECK(ClientUsage(BuildKind::Player).find("--at") == std::string_view::npos);
+    CHECK(ClientUsage(BuildKind::Player).find("--ground") == std::string_view::npos);
+}

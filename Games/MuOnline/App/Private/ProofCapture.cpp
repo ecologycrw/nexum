@@ -7,8 +7,10 @@
 #include <utility>
 
 #include "ClientStart.hpp"
+#include "MapApp.hpp"
 #include "Mu/Characters/CharactersData.hpp"
 #include "Mu/Foundation/ProofScene.hpp"
+#include "Mu/MapTool/GroundCapture.hpp"
 #include "Mu/MapTool/MapCapture.hpp"
 #include "Mu/Viewer/ViewerCapture.hpp"
 #include "Nexum/Assets/Vfs.hpp"
@@ -161,14 +163,26 @@ int RunViewerCapture(const ClientOptions& options, nexum::debug::Logger& log) {
 
 int RunMapCapture(const ClientOptions& options, nexum::debug::Logger& log) {
     NEXUM_ASSERT(options.map && options.capturePath.has_value());
-    const SceneDrawing draw = [&log](nexum::render::GpuDevice& device) {
-        return maptool::CaptureMapProofScene(device, log);
+    std::unique_ptr<nexum::assets::Vfs> cache;
+    if (options.ground) {
+        auto opened = OpenToolCache(options, kMapTool, log);
+        if (!opened) {
+            log.Error(kClient, opened.error().message);
+            return kFailure;
+        }
+        cache = std::move(*opened);
+    }
+    const std::string what =
+        options.ground ? "the ground of the first map of the cache" : "the proof scene of the map tool";
+    const SceneDrawing draw = [&](nexum::render::GpuDevice& device) {
+        return cache ? maptool::CaptureGround(device, *cache, options.at, log)
+                     : maptool::CaptureMapProofScene(device, log);
     };
     if (auto captured = CaptureToFile(options, draw, log); !captured) {
-        log.Error(kClient, "could not capture the proof scene of the map tool: " + captured.error().message);
+        log.Error(kClient, "could not capture " + what + ": " + captured.error().message);
         return kFailure;
     }
-    log.Info(kClient, "wrote the proof scene of the map tool to " + *options.capturePath);
+    log.Info(kClient, "wrote " + what + " to " + *options.capturePath);
     return 0;
 }
 

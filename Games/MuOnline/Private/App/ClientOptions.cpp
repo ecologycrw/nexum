@@ -36,6 +36,8 @@ constexpr std::string_view kServerVersion = "--server-version";
 constexpr std::string_view kReplay = "--replay";
 constexpr std::string_view kAuthoring = "--authoring";
 constexpr std::string_view kMap = "--map";
+constexpr std::string_view kAt = "--at";
+constexpr std::string_view kGround = "--ground";
 constexpr std::string_view kWalk = "--walk";
 constexpr std::string_view kCache = "--cache";
 constexpr std::string_view kModel = "--model";
@@ -45,9 +47,9 @@ constexpr std::string_view kTools = "--tools";
 constexpr std::string_view kParts = "--parts";
 
 // The options the player build refuses (INV-19).
-constexpr std::array<std::string_view, 13> kDevelopmentOnly{
-    kCapture, kRecord, kServerVersion, kReplay,     kAuthoring, kMap,  kWalk,
-    kCache,   kModel,  kTextures,      kUserFolder, kTools,     kParts};
+constexpr std::array<std::string_view, 15> kDevelopmentOnly{
+    kCapture, kRecord, kServerVersion, kReplay,   kAuthoring,  kMap,   kAt,   kGround,
+    kWalk,    kCache,  kModel,         kTextures, kUserFolder, kTools, kParts};
 
 constexpr std::string_view kDevelopmentUsage =
     "Usage: MuClient [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
@@ -58,33 +60,38 @@ constexpr std::string_view kDevelopmentUsage =
     "                [--user-folder FOLDER] [--gpu-driver vulkan|direct3d12|metal]\n"
     "       MuClient --authoring --map --cache FOLDER [--frames N] [--user-folder FOLDER]\n"
     "                [--gpu-driver vulkan|direct3d12|metal]\n"
-    "                [--connect HOST:PORT --account NAME [--server ID] [--character NAME]\n"
+    "                [--at X,Y\n"
+    "                 | --connect HOST:PORT --account NAME [--server ID] [--character NAME]\n"
     "                 [--world-seconds N] [--record FILE.mucap [--server-version TEXT]]\n"
     "                 [--walk X,Y]...\n"
     "                 | --replay FILE.mucap]\n"
     "       MuClient --capture FILE.png [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--authoring [--cache FOLDER --model NAME [--textures NAME]... | --tools]]\n"
     "       MuClient --capture FILE.png --authoring --parts [--gpu-driver vulkan|direct3d12|metal]\n"
-    "       MuClient --capture FILE.png --authoring --map [--gpu-driver vulkan|direct3d12|metal]\n"
+    "       MuClient --capture FILE.png --authoring --map [--ground --cache FOLDER [--at X,Y]]\n"
+    "                [--gpu-driver vulkan|direct3d12|metal]\n"
     "       MuClient --version\n"
     "With --connect, the password of the account is typed in the terminal, and it does not show.\n"
     "With --authoring, NAME is a path in the cache without its first folder, such as monster/monster01 for\n"
     "the model and monster for the textures. Without --model, the viewer opens without a model; without\n"
     "--textures, the textures of each model are looked for in the folder of the model. The arrangement of\n"
     "the windows of the tools is kept in the user folder of MuClient, or in the FOLDER of --user-folder.\n"
-    "With --map, the map tool opens in place of the model viewer, with the maps of the cache seen from "
-    "above,\n"
-    "and with --connect or --replay also the character and the objects around it. When the session ends, "
-    "the\n"
-    "window stays open, unless --frames or --world-seconds said when to end. With --walk, once for each "
-    "cell,\n"
-    "the character goes from one cell to the next, and around them again, until the program ends.\n"
+    "With --map, the map tool opens in place of the model viewer, with the maps of the cache in 3D and seen\n"
+    "from above, and with --connect or --replay also the character and the objects around it. When the "
+    "session\n"
+    "ends, the window stays open, unless --frames or --world-seconds said when to end. With --walk, once "
+    "for\n"
+    "each cell, the character goes from one cell to the next, and around them again, until the program "
+    "ends.\n"
+    "With --at, the camera starts over that cell of the map, and not over its middle.\n"
     "With --capture, one scene is drawn without a window into FILE.png: the test card, or with --authoring\n"
     "the proof scene of the model viewer, with --tools under the tools of the viewer, or the model of "
     "--model\n"
     "as the viewer starts showing it; with --parts, the puppet of the proof scene in parts over a "
     "skeleton;\n"
-    "with --map, the proof scene of the map tool, without a cache and without a session.\n";
+    "with --map, the proof scene of the map tool, without a cache and without a session, or with --ground "
+    "only\n"
+    "the ground of the first map of the cache.\n";
 constexpr std::string_view kPlayerUsage =
     "Usage: MuClient [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--connect HOST:PORT --account NAME [--server ID] [--character NAME]\n"
@@ -188,7 +195,8 @@ template <typename Number>
 }
 
 // "X,Y", a cell that the server can name.
-[[nodiscard]] core::Result<nexum::gridrpg::GridCell> ParseWalkPoint(std::string_view text) {
+[[nodiscard]] core::Result<nexum::gridrpg::GridCell> ParseCell(std::string_view option,
+                                                               std::string_view text) {
     if (const std::size_t comma = text.find(','); comma != std::string_view::npos) {
         const auto x = ParseWhole<std::uint8_t>(text.substr(0, comma));
         const auto y = ParseWhole<std::uint8_t>(text.substr(comma + 1));
@@ -196,7 +204,8 @@ template <typename Number>
             return nexum::gridrpg::GridCell{.x = *x, .y = *y};
         }
     }
-    return core::MakeError("--walk needs a cell X,Y, with each number from 0 to 255, such as 135,125, not '" +
+    return core::MakeError(std::string(option) +
+                           " needs a cell X,Y, with each number from 0 to 255, such as 135,125, not '" +
                            std::string(text) + "'");
 }
 
@@ -286,6 +295,10 @@ template <typename Value, typename Parse>
     return ReadOnce(options.model, kModel, [&] { return ParseModel(value); });
 }
 
+[[nodiscard]] core::Result<void> ReadAt(std::string_view value, ClientOptions& options) {
+    return ReadOnce(options.at, kAt, [&] { return ParseCell(kAt, value); });
+}
+
 [[nodiscard]] core::Result<void> ReadUserFolder(std::string_view value, ClientOptions& options) {
     return ReadOnce(options.userFolder, kUserFolder, [&] { return ParseUserFolder(value); });
 }
@@ -303,7 +316,7 @@ template <typename Value, typename Parse>
 
 // Each --walk adds a cell, after those given before it.
 [[nodiscard]] core::Result<void> ReadWalk(std::string_view value, ClientOptions& options) {
-    const auto cell = ParseWalkPoint(value);
+    const auto cell = ParseCell(kWalk, value);
     if (!cell) {
         return tl::unexpected(cell.error());
     }
@@ -321,7 +334,7 @@ struct ValueOption {
     core::Result<void> (*read)(std::string_view value, ClientOptions& options);
 };
 
-constexpr std::array<ValueOption, 16> kValueOptions{{
+constexpr std::array<ValueOption, 17> kValueOptions{{
     {.name = kFrames, .read = ReadFrames},
     {.name = kGpuDriver, .read = ReadGpuDriver},
     {.name = kCapture, .read = ReadCapture},
@@ -337,6 +350,7 @@ constexpr std::array<ValueOption, 16> kValueOptions{{
     {.name = kModel, .read = ReadModel},
     {.name = kTextures, .read = ReadTextures},
     {.name = kUserFolder, .read = ReadUserFolder},
+    {.name = kAt, .read = ReadAt},
     {.name = kWalk, .read = ReadWalk},
 }};
 
@@ -346,9 +360,10 @@ struct FlagOption {
     bool ClientOptions::* field;
 };
 
-constexpr std::array<FlagOption, 4> kFlagOptions{{
+constexpr std::array<FlagOption, 5> kFlagOptions{{
     {.name = kAuthoring, .field = &ClientOptions::authoring},
     {.name = kMap, .field = &ClientOptions::map},
+    {.name = kGround, .field = &ClientOptions::ground},
     {.name = kTools, .field = &ClientOptions::tools},
     {.name = kParts, .field = &ClientOptions::parts},
 }};
@@ -458,8 +473,8 @@ constexpr std::array<FlagOption, 4> kFlagOptions{{
 // The map tool shows the maps of the cache in a window, in place of the model viewer (CA-15 of slice 8), so
 // it takes neither what the viewer opens nor what its captures draw. It takes the options of a session, whose
 // rules among themselves are those of the client without --authoring (CheckTogether). Its capture draws a
-// proof scene with a map and a session of its own (CA-17 of slice 8), so it takes no cache here, and no
-// session there.
+// proof scene with a map and a session of its own (CA-17 of slice 8), so it takes no cache here, but for the
+// one whose ground --ground draws, and no session there.
 [[nodiscard]] core::Result<void> CheckMap(const ClientOptions& options) {
     const std::array<std::pair<bool, std::string_view>, 4> viewerOptions{{
         {options.model.has_value(), kModel},
@@ -475,7 +490,7 @@ constexpr std::array<FlagOption, 4> kFlagOptions{{
         }
     }
     if (options.capturePath) {
-        if (options.cachePath) {
+        if (options.cachePath && !options.ground) {
             return core::MakeError("--capture with --map draws the proof scene of the map tool, with a map "
                                    "of its own, so it comes without " +
                                    std::string(kCache));
@@ -552,6 +567,53 @@ constexpr std::array<FlagOption, 4> kFlagOptions{{
     return {};
 }
 
+// The capture of the ground of a map of the cache, by itself (CA-20 of slice 10).
+[[nodiscard]] core::Result<void> CheckGround(const ClientOptions& options) {
+    if (!options.ground) {
+        return {};
+    }
+    if (!options.map) {
+        return core::MakeError("--ground draws the ground of the map tool, so it comes with --map");
+    }
+    if (!options.capturePath) {
+        return core::MakeError(
+            "--ground draws only the ground in a capture, so it comes with --capture; the window always "
+            "shows it");
+    }
+    if (!options.cachePath) {
+        return core::MakeError("--ground draws the ground of a map of the cache, so it needs --cache");
+    }
+    return {};
+}
+
+// Where the camera of the map tool starts. The reasons that leave no camera to place come first.
+[[nodiscard]] core::Result<void> CheckAt(const ClientOptions& options) {
+    if (!options.at) {
+        return {};
+    }
+    if (!options.map) {
+        return core::MakeError("--at says where the camera of the map tool looks, so it comes with --map");
+    }
+    if (options.capturePath && !options.ground) {
+        return core::MakeError(
+            "--at says where the camera over the ground looks, and the proof scene has a place of its own, "
+            "so with --capture it comes with --ground");
+    }
+    const std::array<std::pair<bool, std::string_view>, 2> sessions{{
+        {options.connectServer.has_value(), kConnect},
+        {options.replayPath.has_value(), kReplay},
+    }};
+    for (const auto& [given, name] : sessions) {
+        if (given) {
+            return core::MakeError(
+                "--at says where the camera looks, and with a session it follows the character, so it comes "
+                "without " +
+                std::string(name));
+        }
+    }
+    return {};
+}
+
 // The character that goes around by itself is the one of a live session on the map tool, whose map the way is
 // looked for in. The reasons that leave no session come before the session that is missing.
 [[nodiscard]] core::Result<void> CheckWalk(const ClientOptions& options) {
@@ -579,8 +641,10 @@ constexpr std::array<FlagOption, 4> kFlagOptions{{
 
 // The options that only make sense together, or never together.
 [[nodiscard]] core::Result<void> CheckTogether(const ClientOptions& options) {
-    if (auto walk = CheckWalk(options); !walk) {
-        return walk;
+    for (const auto check : {CheckWalk, CheckGround, CheckAt}) {
+        if (auto checked = check(options); !checked) {
+            return checked;
+        }
     }
     if (auto authoring = CheckAuthoring(options); !authoring) {
         return authoring;

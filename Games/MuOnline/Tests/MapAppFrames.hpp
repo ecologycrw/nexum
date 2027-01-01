@@ -92,6 +92,9 @@ public:
         REQUIRE_MESSAGE(mounted.has_value(), (mounted ? "" : mounted.error().message));
         m_app = map_shell::Require(mu::app::MapApp::Create(
             options, std::move(cache), mu::app::ClientSession(std::move(parts), nullptr, log), log));
+        // The tool opens on the ground in 3D, and these tests use the map seen from above, in the tab beside
+        // it.
+        m_app->Tools().Shell().BringToFront("Map");
         const auto backend =
             nexum::test_support::CheckExpectedGpuBackend(m_app->Window().Device().Description().backend);
         REQUIRE_MESSAGE(backend.has_value(), (backend ? "" : backend.error().message));
@@ -179,7 +182,7 @@ private:
     [[nodiscard]] nexum::core::Result<nexum::render::FrameOutcome>
     DrawWithoutTheWindow(const nexum::render::SceneList& scene, const nexum::render::OverlayList& tools) {
         auto& window = m_app->Window();
-        auto drawn = m_target->DrawScene(scene, window.Meshes(), window.Textures(), tools);
+        auto drawn = m_target->DrawScene(scene, window.Meshes(), window.Textures(), *window.Grounds(), tools);
         if (!drawn) {
             return tl::unexpected(drawn.error());
         }

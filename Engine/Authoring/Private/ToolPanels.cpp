@@ -81,6 +81,10 @@ core::Result<void> ToolPanels::Add(const PanelEntry& entry, std::unique_ptr<Pane
     if (Find(entry.name) != nullptr) {
         return core::MakeError("the shell already has a panel named " + Quoted(entry.name));
     }
+    if (const Slot* const seenThrough = PanelOfScene(); entry.showsScene && seenThrough != nullptr) {
+        return core::MakeError("the scene is already seen through the panel " + Quoted(seenThrough->name) +
+                               ", so not through " + Quoted(entry.name) + " too");
+    }
     if (m_count == kCapacity) {
         return core::MakeError("the shell holds at most " + std::to_string(kCapacity) + " panels, so " +
                                Quoted(entry.name) + " does not fit");
@@ -90,6 +94,7 @@ core::Result<void> ToolPanels::Add(const PanelEntry& entry, std::unique_ptr<Pane
     slot.menuLine = std::string(entry.title) + "##" + slot.name;
     slot.windowTitle = std::string(entry.title) + "###" + slot.name;
     slot.side = entry.side;
+    slot.showsScene = entry.showsScene;
     slot.open = true;
     slot.panel = std::move(panel);
     ++m_count;
@@ -105,6 +110,15 @@ bool ToolPanels::IsOpen(std::string_view name) const noexcept {
     return slot != nullptr && slot->open;
 }
 
+bool ToolPanels::IsSeen(std::string_view name) const noexcept {
+    const Slot* const slot = Find(name);
+    return slot != nullptr && slot->drawn;
+}
+
+void ToolPanels::BringToFront(std::string_view name) noexcept {
+    m_toFront = Find(name);
+}
+
 void ToolPanels::Draw() {
     // The menu first: it takes the top of the target, and the background is what is left under it.
     DrawMenu();
@@ -112,16 +126,13 @@ void ToolPanels::Draw() {
     if (ImGui::DockBuilderGetNode(background) == nullptr) {
         BuildDefaultArrangement(background);
     }
-    // With nothing in it, the center shows the scene, and the pointer over it goes to the program. Without a
-    // panel of the center, it is never a place to dock, so it always shows the scene. A tool with one lets
-    // windows dock there, so a panel dragged out of the center goes back to it.
-    ImGuiDockNodeFlags flags = ImGuiDockNodeFlags_PassthruCentralNode;
-    if (!HasPanelOn(PanelSide::Center)) {
-        flags |= ImGuiDockNodeFlags_NoDockingOverCentralNode;
-    }
-    ImGui::DockSpaceOverViewport(background, ImGui::GetMainViewport(), flags);
-    DrawWindows();
+    ChooseTab();
+    DrawBackground(background);
+    DrawWindows(background);
     KeepSceneArea(background);
+    if (PanelOfScene() != nullptr) {
+        PaintAroundTheScene(background);
+    }
 }
 
 void ToolPanels::AddSettingsSection() {
@@ -185,6 +196,12 @@ bool ToolPanels::HasPanelOn(PanelSide side) const noexcept {
     return std::ranges::any_of(Filled(), [side](const Slot& slot) { return slot.side == side; });
 }
 
+const ToolPanels::Slot* ToolPanels::PanelOfScene() const noexcept {
+    const std::span<const Slot> filled = Filled();
+    const auto found = std::ranges::find_if(filled, &Slot::showsScene);
+    return found == filled.end() ? nullptr : &*found;
+}
+
 void ToolPanels::DrawMenu() {
     if (!ImGui::BeginMainMenuBar()) {
         return;
@@ -245,11 +262,55 @@ void ToolPanels::BuildDefaultArrangement(ImGuiID background) const {
     ImGui::DockBuilderFinish(background);
 }
 
+// The tabs of a place of the dock are made when it is drawn for the first time, with the one that the place
+// kept in front (SelectedTabId). While they live, the tab of the window with the focus is in front of the
+// ones beside it, as after a click on it, so the window gets the focus too.
+void ToolPanels::ChooseTab() {
+    if (m_toFront == nullptr) {
+        return;
+    }
+    if (!m_toFront->open) {
+        m_toFront = nullptr;
+        return;
+    }
+    ImGuiWindow* const window = ImGui::FindWindowByName(m_toFront->windowTitle.c_str());
+    if (window == nullptr || window->DockNode == nullptr) {
+        return;
+    }
+    window->DockNode->SelectedTabId = window->TabId;
+    ImGui::FocusWindow(window);
+    m_toFront = nullptr;
+}
+
+void ToolPanels::DrawBackground(ImGuiID background) const {
+    // With nothing in it, the center shows the scene, and the pointer over it goes to the program. Without a
+    // panel of the center, it is never a place to dock, so it always shows the scene. A tool with one lets
+    // windows dock there, so a panel dragged out of the center goes back to it.
+    ImGuiDockNodeFlags flags = ImGuiDockNodeFlags_PassthruCentralNode;
+    if (!HasPanelOn(PanelSide::Center)) {
+        flags |= ImGuiDockNodeFlags_NoDockingOverCentralNode;
+    }
+    // ImGui paints the background, with a hole only at an empty center. With a panel that shows the scene,
+    // the shell paints it instead (PaintAroundTheScene), and ImGui, nothing.
+    const bool leavesItToTheShell = PanelOfScene() != nullptr;
+    if (leavesItToTheShell) {
+        ImGui::PushStyleColor(ImGuiCol_WindowBg, IM_COL32_BLACK_TRANS);
+    }
+    ImGui::DockSpaceOverViewport(background, ImGui::GetMainViewport(), flags);
+    if (leavesItToTheShell) {
+        ImGui::PopStyleColor();
+    }
+}
+
 // ImGui lays the background out when it is drawn (DockSpaceOverViewport), so its center is the one of this
 // frame: as large as the background under the menu without panels, and larger when a panel closes. The places
 // of the dock come in whole pixels. It comes after the windows, which dock when they are drawn: a window that
 // this frame drew in the center covers it, and one that was closed is still in the node, but not drawn.
 void ToolPanels::KeepSceneArea(ImGuiID background) {
+    if (const Slot* const slot = PanelOfScene(); slot != nullptr && slot->drawn) {
+        m_sceneArea = slot->panel->SceneArea();
+        return;
+    }
     const ImGuiDockNode* const center = ImGui::DockBuilderGetCentralNode(background);
     if (center == nullptr) {
         m_sceneArea.reset();
@@ -264,14 +325,55 @@ void ToolPanels::KeepSceneArea(ImGuiID background) {
                                    .height = covered ? 0 : pixels(center->Size.y)};
 }
 
-void ToolPanels::DrawWindows() {
+// Behind every window, in the color of theirs, so nothing of the scene shows between them nor in the rest of
+// the window that leaves a part of itself to it.
+void ToolPanels::PaintAroundTheScene(ImGuiID background) const {
+    const ImGuiDockNode* const whole = ImGui::DockBuilderGetNode(background);
+    if (whole == nullptr) {
+        return;
+    }
+    ImDrawList* const list = ImGui::GetBackgroundDrawList(ImGui::GetMainViewport());
+    const ImU32 color = ImGui::GetColorU32(ImGuiCol_WindowBg);
+    const ImRect all = whole->Rect();
+    const render::ClipRect scene = m_sceneArea.value_or(render::ClipRect{});
+    if (scene.width <= 0 || scene.height <= 0) {
+        list->AddRectFilled(all.Min, all.Max, color);
+        return;
+    }
+    const ImVec2 corner{static_cast<float>(scene.x), static_cast<float>(scene.y)};
+    const ImVec2 end{corner.x + static_cast<float>(scene.width), corner.y + static_cast<float>(scene.height)};
+    ImGui::RenderRectFilledWithHole(list, all, ImRect(corner, end), color, 0.0F);
+}
+
+// The arrangement says where on the background the window is docked. One that does not have it leaves it in
+// the center, and so does a place that floats, as when all the tabs of the center are dragged out together.
+void ToolPanels::KeepDocked(const Slot& slot, ImGuiID background) {
+    const ImGuiDockNode* const center = ImGui::DockBuilderGetCentralNode(background);
+    if (center == nullptr) {
+        return;
+    }
+    const ImGuiWindow* const window = ImGui::FindWindowByName(slot.windowTitle.c_str());
+    ImGuiDockNode* const place = window != nullptr ? ImGui::DockBuilderGetNode(window->DockId) : nullptr;
+    const bool isLoose =
+        window != nullptr && (place == nullptr || ImGui::DockNodeGetRootNode(place)->ID != background);
+    ImGui::SetNextWindowDockID(center->ID, isLoose ? ImGuiCond_Always : ImGuiCond_FirstUseEver);
+}
+
+void ToolPanels::DrawWindows(ImGuiID background) {
     for (Slot& slot : Filled()) {
+        slot.drawn = false;
         if (!slot.open) {
             continue;
         }
+        ImGuiWindowFlags flags = ImGuiWindowFlags_None;
+        if (slot.showsScene) {
+            flags = ImGuiWindowFlags_NoBackground | ImGuiWindowFlags_NoMove;
+            KeepDocked(slot, background);
+        }
         // Begin says whether the window is seen: a panel in a tab that is not chosen is not drawn.
-        if (ImGui::Begin(slot.windowTitle.c_str(), &slot.open)) {
+        if (ImGui::Begin(slot.windowTitle.c_str(), &slot.open, flags)) {
             slot.panel->Draw();
+            slot.drawn = true;
         }
         ImGui::End();
     }

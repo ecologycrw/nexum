@@ -495,7 +495,7 @@ else()
     # [0009-CA-16]
     muclient_add_run_test(muclient_player_build_refuses_walk "--walk;test/model" 2
         "--walk exists only in the development build;Usage: MuClient")
-    foreach(option IN ITEMS authoring map cache model textures user-folder tools parts)
+    foreach(option IN ITEMS authoring map at ground cache model textures user-folder tools parts)
         muclient_add_run_test(muclient_player_build_refuses_${option} "--${option};test/model" 2
             "--${option} exists only in the development build;Usage: MuClient")
     endforeach()
@@ -517,6 +517,7 @@ if(NEXUM_AUTHORING)
     set(map_patterns
         "authoring: ${nexum_authoring_shell_mark}"
         "map: read the data of the characters from characters\\.json: 16 actions of the player, 7 classes, 17 monster models and 20 monsters"
+        "\\[warning\\] ground: the ground of world1 is not drawn: could not read the ground grid ground/world1\\.nxtiles"
         "map: the map tool opened without a session.*map: the list of maps has 5 maps, read from cache\\.nxindex.*map: the map ${map_grid} is open, with 48 x 40 cells.*map: the first frame of the map ${map_grid} drew the tools with [1-9][0-9]* commands.*client: drew 150 frames, as --frames asked.*authoring: the arrangement of the tools was kept in map-layout\\.ini"
         "${first_frame_order}")
     # [0008-CA-15] [0009-CA-05]
@@ -639,6 +640,18 @@ if(NEXUM_AUTHORING)
     muclient_add_run_test(muclient_capture_of_the_map_tool_comes_without_a_cache
         "--capture;${map_capture_dir}/cache.png;--authoring;--map;--cache;${map_cache}" 2
         "--capture with --map draws the proof scene of the map tool, with a map of its own, so it comes without --cache;Usage: MuClient")
+
+    # For CA-20 of slice 10, whose proof is in muonline_tests (Tests/GroundCaptureTest.cpp): the capture of the ground of
+    # the first map of a cache opens the cache before the video, and ends with the reason when the ground cannot be
+    # drawn. The maps of the cache of the tests have none.
+    muclient_add_run_test(muclient_reports_a_ground_it_cannot_capture
+        "--capture;${map_capture_dir}/ground.png;--authoring;--map;--ground;--cache;${map_cache};--at;12,9" 1
+        "client: could not capture the ground of the first map of the cache: the ground of the first map cannot be drawn: could not read the ground grid ground/world1\\.nxtiles")
+    set_tests_properties(muclient_reports_a_ground_it_cannot_capture PROPERTIES FIXTURES_REQUIRED muclient_map_cache)
+    muclient_add_run_test(muclient_captures_no_ground_of_a_cache_that_does_not_exist
+        "--capture;${map_capture_dir}/ground.png;--authoring;--map;--ground;--cache;${map_problem_dir}/missing" 1
+        "client: could not open the cache .*missing: it does not exist"
+        ABSENT "video driver")
 endif()
 
 # CA-04, CA-05 and CA-08 of slice 2: the recording and the replay, only in the development build. A session that

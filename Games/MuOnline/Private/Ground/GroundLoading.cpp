@@ -74,6 +74,8 @@ struct ReadPart {
 struct ReadGround {
     HeightGrid heights;
     LightGrid light;
+    // The choice that the light was made with.
+    SlopeLight slopes;
     // The color of each corner, as the light above gives it.
     std::vector<core::Rgba8> colors;
     render::TextureStack textures;
@@ -200,7 +202,7 @@ template <typename Parse>
 // The light of a map, from its image, which has the size of the map also in the original file: one that the
 // importer had to enlarge is not the light of this map.
 [[nodiscard]] core::Result<LightGrid> ReadLightOf(const nexum::assets::Vfs& cache, std::uint32_t folder,
-                                                  const HeightGrid& heights) {
+                                                  const HeightGrid& heights, SlopeLight slopes) {
     const MapFile file{.what = "light", .path = GroundLightCacheName(folder)};
     const auto texture = ReadFile(cache, file, kLargestImageFile, nexum::assets::ParseTexture);
     if (!texture) {
@@ -217,7 +219,15 @@ template <typename Parse>
                                " pixels, and the map has " +
                                SizeText(heights.Size().columns, heights.Size().rows) + " corners");
     }
-    return LightGrid::FromColors(heights, *std::move(lights), SlopeRuleOf(kDefaultSlopeLight, folder));
+    return LightGrid::FromColors(heights, *std::move(lights), SlopeRuleOf(slopes, folder));
+}
+
+// The color of each corner, as the GPU takes it.
+[[nodiscard]] std::vector<core::Rgba8> ColorsOf(const LightGrid& light) {
+    std::vector<core::Rgba8> colors;
+    colors.reserve(light.Base().size());
+    std::ranges::transform(light.Base(), std::back_inserter(colors), nexum::gridrpg::CornerColor);
+    return colors;
 }
 
 // The textures that the drawn cells use, in the order of their numbers in the game. In the cells, each number
@@ -307,13 +317,13 @@ template <typename Parse>
 }
 
 // The work of the worker: reads the files of a map, checks them and makes what the GPU takes.
-[[nodiscard]] core::Result<ReadGround> ReadGroundOfCache(const nexum::assets::Vfs& cache,
-                                                         assets::AttributeGridNumbers map) {
+[[nodiscard]] core::Result<ReadGround>
+ReadGroundOfCache(const nexum::assets::Vfs& cache, assets::AttributeGridNumbers map, SlopeLight slopes) {
     auto grids = ReadGridsOf(cache, map);
     if (!grids) {
         return tl::unexpected(grids.error());
     }
-    auto light = ReadLightOf(cache, map.folder, grids->heights);
+    auto light = ReadLightOf(cache, map.folder, grids->heights, slopes);
     if (!light) {
         return tl::unexpected(light.error());
     }
@@ -336,11 +346,10 @@ template <typename Parse>
     if (!parts) {
         return tl::unexpected(parts.error());
     }
-    std::vector<core::Rgba8> colors;
-    colors.reserve(light->Base().size());
-    std::ranges::transform(light->Base(), std::back_inserter(colors), nexum::gridrpg::CornerColor);
+    std::vector<core::Rgba8> colors = ColorsOf(*light);
     return ReadGround{.heights = std::move(grids->heights),
                       .light = *std::move(light),
+                      .slopes = slopes,
                       .colors = std::move(colors),
                       .textures = std::move(textures->stack),
                       .parts = PartsForGpu(*parts),
@@ -365,6 +374,8 @@ template <typename Parse>
 struct GroundLoading::Loading {
     AskedGround asked;
     render::GroundStore& store;
+    // The choice that the light has to have. The worker may have begun with another one.
+    SlopeLight slopes;
     // What the worker made, only while it is being sent.
     std::optional<ReadGround> read{};
     // What was sent so far, in this order: the textures, the light and the parts. An empty handle refers to
@@ -373,8 +384,9 @@ struct GroundLoading::Loading {
     render::GroundLightHandle light{};
     std::vector<GroundPartOnGpu> parts{};
 
-    Loading(assets::AttributeGridNumbers map, AskedGroundState state, render::GroundStore& grounds)
-        : asked{.state = state, .map = map, .ground = {}, .refusal = {}}, store(grounds) {}
+    Loading(assets::AttributeGridNumbers map, AskedGroundState state, render::GroundStore& grounds,
+            SlopeLight choice)
+        : asked{.state = state, .map = map, .ground = {}, .refusal = {}}, store(grounds), slopes(choice) {}
     Loading(const Loading&) = delete;
     Loading& operator=(const Loading&) = delete;
     Loading(Loading&&) = delete;
@@ -393,6 +405,7 @@ struct GroundLoading::Loading {
     void Refuse(std::string reason, nexum::debug::Logger& log) {
         ReleaseSent();
         read.reset();
+        asked.ground.reset();
         log.Warning(kGroundCategory, NameOfMap(asked.map) + " is not drawn: " + reason);
         asked.refusal = std::move(reason);
         asked.state = AskedGroundState::Refused;
@@ -413,6 +426,33 @@ struct GroundLoading::Loading {
         parts.reserve(made->parts.size());
         read.emplace(*std::move(made));
         asked.state = AskedGroundState::Sending;
+        if (read->slopes != slopes) {
+            UseSlopes(slopes, log);
+        }
+    }
+
+    // Has the light of this choice, in what the worker made or in the ground that is there, and on the GPU
+    // when the light is already there.
+    void UseSlopes(SlopeLight choice, nexum::debug::Logger& log) {
+        slopes = choice;
+        const auto change = [this, choice](const HeightGrid& heights, LightGrid& grid) {
+            grid.UseSlopes(heights, SlopeRuleOf(choice, asked.map.folder));
+            return ColorsOf(grid);
+        };
+        std::vector<core::Rgba8> colors;
+        if (read) {
+            read->slopes = choice;
+            read->colors = change(read->heights, read->light);
+            colors = read->colors;
+        } else if (asked.ground) {
+            colors = change(asked.ground->heights, asked.ground->light);
+        }
+        if (light == render::GroundLightHandle{}) {
+            return;
+        }
+        if (const auto changed = store.ChangeLight(light, colors); !changed) {
+            Refuse("could not send its new light to the GPU: " + changed.error().message, log);
+        }
     }
 
     [[nodiscard]] bool IsAllSent(const ReadGround& made) const noexcept {
@@ -482,7 +522,8 @@ struct GroundLoading::Loading {
 GroundLoading::GroundLoading(nexum::jobs::JobSystem& jobs, const nexum::assets::Vfs* cache,
                              render::GroundStore& store, nexum::debug::Logger& log, Clock clock)
     : m_jobs(&jobs), m_cache(cache), m_store(&store), m_log(&log), m_clock(std::move(clock)),
-      m_loading(std::make_shared<Loading>(assets::AttributeGridNumbers{}, AskedGroundState::None, *m_store)) {
+      m_loading(std::make_shared<Loading>(assets::AttributeGridNumbers{}, AskedGroundState::None, *m_store,
+                                          m_slopes)) {
     if (!m_clock) {
         m_clock = [monotonic = nexum::time::MonotonicClock()] { return monotonic.Elapsed(); };
     }
@@ -494,6 +535,13 @@ const AskedGround& GroundLoading::Asked() const noexcept {
     return m_loading->asked;
 }
 
+void GroundLoading::UseSlopes(SlopeLight choice) {
+    if (choice != m_slopes) {
+        m_slopes = choice;
+        m_loading->UseSlopes(choice, *m_log);
+    }
+}
+
 void GroundLoading::Open(assets::AttributeGridNumbers map) {
     const AskedGroundState state = Asked().state;
     const bool isThere = state != AskedGroundState::None && state != AskedGroundState::Refused;
@@ -502,7 +550,7 @@ void GroundLoading::Open(assets::AttributeGridNumbers map) {
     }
     // The map before goes here, from the GPU too, and the job that may still be reading it has nobody
     // waiting.
-    m_loading = std::make_shared<Loading>(map, AskedGroundState::Reading, *m_store);
+    m_loading = std::make_shared<Loading>(map, AskedGroundState::Reading, *m_store, m_slopes);
     if (m_cache == nullptr) {
         m_loading->Refuse("no cache is open", *m_log);
         return;
@@ -513,7 +561,10 @@ void GroundLoading::Open(assets::AttributeGridNumbers map) {
         return;
     }
     auto submitted = m_jobs->Submit(std::make_unique<CacheReading<Loading, ReadGround>>(
-        *m_cache, m_loading, [map](const nexum::assets::Vfs& cache) { return ReadGroundOfCache(cache, map); },
+        *m_cache, m_loading,
+        [map, slopes = m_slopes](const nexum::assets::Vfs& cache) {
+            return ReadGroundOfCache(cache, map, slopes);
+        },
         [log = m_log](Loading& loading, core::Result<ReadGround> made) {
             loading.Receive(std::move(made), *log);
         }));

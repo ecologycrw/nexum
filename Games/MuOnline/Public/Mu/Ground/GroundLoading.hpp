@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "Mu/Assets/CacheNames.hpp"
+#include "Mu/Ground/GroundLight.hpp"
 #include "Mu/Ground/GroundNumbers.hpp"
 #include "Nexum/Assets/Vfs.hpp"
 #include "Nexum/Debug/Logger.hpp"
@@ -58,8 +59,8 @@ struct GroundPartOnGpu {
 struct LoadedGround {
     // For the camera, the mouse and the marks.
     nexum::gridrpg::HeightGrid heights;
-    // The light of the corners with the default choice for the slopes (kDefaultSlopeLight), which is the one
-    // on the GPU.
+    // The light of the corners with the choice for the slopes that the loading has (GroundLoading::Slopes),
+    // which is the one on the GPU.
     nexum::gridrpg::LightGrid light;
     std::vector<GroundPartOnGpu> parts;
     nexum::render::GroundTexturesHandle textures;
@@ -125,6 +126,15 @@ public:
     // refused.
     void Step(nexum::time::Seconds budget = kGroundSendingBudget);
 
+    // Chooses the light of the slopes, for the ground that is there, or on its way, and for the next ones. No
+    // map is loaded again: on the GPU, only the light of the ground changes, before this returns (TD-0088).
+    // It asks for memory, so it is for a choice of the person, and not for every frame. A choice that the
+    // GPU refuses leaves the map refused, with the reason, so the light that is seen is always the one of
+    // Slopes.
+    void UseSlopes(SlopeLight choice);
+    // The one that was chosen last: kDefaultSlopeLight until then.
+    [[nodiscard]] SlopeLight Slopes() const noexcept { return m_slopes; }
+
     // The map that was asked for last. The reference is good until the next Open.
     [[nodiscard]] const AskedGround& Asked() const noexcept;
 
@@ -136,6 +146,7 @@ private:
     nexum::render::GroundStore* m_store;
     nexum::debug::Logger* m_log;
     Clock m_clock;
+    SlopeLight m_slopes = kDefaultSlopeLight;
     // Never null, and a new one for each map asked for: what is on the GPU goes with it. Only the loading
     // keeps it. The job looks at it without keeping it (CacheReading), so a map that is no longer wanted has
     // nowhere to arrive.

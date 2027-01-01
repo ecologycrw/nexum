@@ -79,6 +79,7 @@ MapOpening::MapOpening(nexum::jobs::JobSystem& jobs, const nexum::assets::Vfs* c
 MapOpening::~MapOpening() = default;
 
 void MapOpening::Open(assets::AttributeGridNumbers map) {
+    ++m_requests;
     const bool there = m_asked->state == AskedMapState::Reading || m_asked->state == AskedMapState::Open;
     if (there && m_asked->numbers == map) {
         return;

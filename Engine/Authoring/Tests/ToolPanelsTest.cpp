@@ -10,6 +10,7 @@
 #include <cmath>
 #include <cstdint>
 #include <limits>
+#include <memory>
 #include <string>
 #include <string_view>
 
@@ -804,4 +805,192 @@ TEST_CASE("[0008-CA-11] a tool that chooses a share or a name of a file outside 
             CHECK(ToolShell::Create(log, arrangement).has_value());
         }
     }
+}
+
+// The panel through which the scene is seen, and the panel that the tool brings to the front (the map tool of
+// slice 10 needs both, for its CA-20; what is seen in the image is tested there, with a ground).
+namespace {
+
+constexpr PanelEntry kSceneEntry{
+    .name = "Scene Panel", .title = "Scene Panel", .side = PanelSide::Center, .showsScene = true};
+
+// A panel that leaves to the scene what is left of its window under a line of text.
+class ScenePanel final : public nexum::authoring::Panel {
+public:
+    ScenePanel(WindowSight& sight, const int& frame) : m_sight(&sight), m_frame(&frame) {}
+
+    void Draw() override {
+        ImGui::TextUnformatted("A line over the scene");
+        const ImVec2 corner = ImGui::GetCursorScreenPos();
+        const ImVec2 room = ImGui::GetContentRegionAvail();
+        ImGui::InvisibleButton("scene", room);
+        m_area = {.x = static_cast<std::int32_t>(corner.x),
+                  .y = static_cast<std::int32_t>(corner.y),
+                  .width = static_cast<std::int32_t>(room.x),
+                  .height = static_cast<std::int32_t>(room.y)};
+        nexum::authoring_tests::SeeWindow(*m_sight, *m_frame);
+    }
+    [[nodiscard]] nexum::render::ClipRect SceneArea() const noexcept override { return m_area; }
+
+private:
+    WindowSight* m_sight;
+    const int* m_frame;
+    nexum::render::ClipRect m_area;
+};
+
+// A shell with a panel at the left and two in the center, the first of which shows the scene.
+struct SceneFixture {
+    ShellFixture fixture;
+    WindowSight left;
+    WindowSight scene;
+    WindowSight cover;
+
+    SceneFixture() {
+        fixture.Add("Left Panel", PanelSide::Left, left);
+        const Result<void> added =
+            fixture.shell.AddPanel(kSceneEntry, std::make_unique<ScenePanel>(scene, fixture.frame));
+        REQUIRE_MESSAGE(added.has_value(), (added ? "" : added.error().message));
+        fixture.Add("Cover Panel", PanelSide::Center, cover);
+    }
+
+    // Whether the scene is seen in the window of its panel, and in nothing else.
+    void CheckSceneIsSeen() const {
+        CHECK(fixture.DrewLast(scene));
+        CHECK_FALSE(fixture.DrewLast(cover));
+        CHECK(fixture.shell.IsPanelSeen("Scene Panel"));
+        CHECK_FALSE(fixture.shell.IsPanelSeen("Cover Panel"));
+        const nexum::render::ClipRect area = SceneAreaOf(fixture);
+        REQUIRE_FALSE(IsEmpty(area));
+        CHECK(static_cast<float>(area.x) > scene.corner.x);
+        // Under the tabs and the line of text.
+        CHECK(static_cast<float>(area.y) > scene.corner.y + ImGui::GetFrameHeight());
+        CHECK(static_cast<float>(area.x + area.width) < scene.corner.x + scene.size.x);
+        CHECK(static_cast<float>(area.y + area.height) < scene.corner.y + scene.size.y);
+    }
+    void CheckSceneIsCovered() const {
+        CHECK(fixture.DrewLast(cover));
+        CHECK_FALSE(fixture.DrewLast(scene));
+        CHECK_FALSE(fixture.shell.IsPanelSeen("Scene Panel"));
+        CHECK(fixture.shell.IsPanelSeen("Cover Panel"));
+        CHECK(IsEmpty(SceneAreaOf(fixture)));
+    }
+};
+
+} // namespace
+
+TEST_CASE("the scene is seen through its panel, while its tab is in front, and the panel has the pointer") {
+    SceneFixture tools;
+    tools.fixture.shell.BringToFront("Scene Panel");
+    tools.fixture.Frames(3);
+    tools.CheckSceneIsSeen();
+    CHECK(tools.scene.docked);
+    CHECK(Near(tools.scene.corner.x + tools.scene.size.x, kTargetWidth));
+    CHECK(Near(tools.scene.corner.y + tools.scene.size.y, kTargetHeight));
+    const Vec2 middle = MiddleOf(tools.scene);
+    CHECK(Click(tools.fixture, middle) == EventUse::Shell);
+
+    tools.fixture.shell.BringToFront("Cover Panel");
+    tools.fixture.Frames(2);
+    tools.CheckSceneIsCovered();
+    CHECK(Near(MiddleOf(tools.cover).x, middle.x));
+    // A panel of another place in front changes nothing here, and neither does a name that is not there.
+    tools.fixture.shell.BringToFront("Left Panel");
+    tools.fixture.Frames(2);
+    tools.CheckSceneIsCovered();
+    tools.fixture.shell.BringToFront("Panel That Is Not There");
+    tools.fixture.Frames(2);
+    tools.CheckSceneIsCovered();
+    tools.fixture.shell.BringToFront("Scene Panel");
+    tools.fixture.Frames(2);
+    tools.CheckSceneIsSeen();
+}
+
+TEST_CASE("without its panel, the scene is seen in the center only while no other panel covers it") {
+    SceneFixture tools;
+    tools.fixture.shell.BringToFront("Scene Panel");
+    const MenuPlaces places = MeasureMenu(tools.fixture);
+    tools.fixture.Frames(2);
+    // The lines of the menu: the left one, the one of the scene and the one that covers it.
+    ChooseLine(tools.fixture, places, 1);
+    REQUIRE_FALSE(tools.fixture.shell.IsPanelOpen("Scene Panel"));
+    // Closed, it is not opened by being asked to the front.
+    tools.fixture.shell.BringToFront("Scene Panel");
+    tools.fixture.Frames(2);
+    CHECK_FALSE(tools.fixture.shell.IsPanelOpen("Scene Panel"));
+    tools.CheckSceneIsCovered();
+    ChooseLine(tools.fixture, places, 2);
+    tools.fixture.Frames(2);
+    const nexum::render::ClipRect area = SceneAreaOf(tools.fixture);
+    CHECK(Near(static_cast<float>(area.x), tools.cover.corner.x));
+    CHECK(Near(static_cast<float>(area.width), tools.cover.size.x));
+    CHECK(Near(static_cast<float>(area.y + area.height), kTargetHeight));
+}
+
+TEST_CASE("the panel of the scene is not dragged out of its place, as another panel of the center is") {
+    SceneFixture tools;
+    const auto dragOut = [&tools](const char* name, WindowSight& sight) {
+        tools.fixture.shell.BringToFront(name);
+        tools.fixture.Frames(3);
+        REQUIRE(tools.fixture.DrewLast(sight));
+        // The tabs start after the button of the menu of the window, in the order of the panels.
+        const float letters = ImGui::CalcTextSize("Scene Panel").x;
+        const float tab = std::string_view(name) == "Scene Panel" ? 0.5F : 1.6F;
+        const Vec2 from{sight.corner.x + ImGui::GetFrameHeight() + (letters * tab),
+                        sight.corner.y + (ImGui::GetFrameHeight() / 2.0F)};
+        const Vec2 to{MiddleOf(tools.left).x, kTargetHeight - 40.0F};
+        HoldAndMove(tools.fixture, from, to);
+        Release(tools.fixture, to);
+    };
+    dragOut("Scene Panel", tools.scene);
+    CHECK(tools.scene.docked);
+    tools.CheckSceneIsSeen();
+    dragOut("Cover Panel", tools.cover);
+    CHECK_FALSE(tools.cover.docked);
+    CHECK(tools.fixture.DrewLast(tools.scene));
+    CHECK(tools.scene.docked);
+}
+
+TEST_CASE("an arrangement kept before the panel of the scene existed gets it in the center") {
+    ShellFixture before;
+    WindowSight left;
+    WindowSight cover;
+    before.Add("Left Panel", PanelSide::Left, left);
+    before.Add("Cover Panel", PanelSide::Center, cover);
+    before.Frames(3);
+    const std::string kept = before.shell.LayoutText();
+
+    SceneFixture tools;
+    const Result<void> taken = tools.fixture.shell.TakeLayout(kept);
+    REQUIRE_MESSAGE(taken.has_value(), (taken ? "" : taken.error().message));
+    tools.fixture.shell.BringToFront("Scene Panel");
+    tools.fixture.Frames(4);
+    tools.CheckSceneIsSeen();
+    CHECK(tools.scene.docked);
+    CHECK(Near(tools.scene.corner.x, cover.corner.x));
+    CHECK(Near(tools.scene.size.x, cover.size.x));
+
+    // The tool that opens again is with the tab that it asks for, and without asking, with the one that was
+    // left in front.
+    tools.fixture.shell.BringToFront("Cover Panel");
+    tools.fixture.Frames(2);
+    const std::string covered = tools.fixture.shell.LayoutText();
+    SceneFixture asked;
+    REQUIRE(asked.fixture.shell.TakeLayout(covered).has_value());
+    asked.fixture.shell.BringToFront("Scene Panel");
+    asked.fixture.Frames(3);
+    asked.CheckSceneIsSeen();
+    SceneFixture left2;
+    REQUIRE(left2.fixture.shell.TakeLayout(covered).has_value());
+    left2.fixture.Frames(3);
+    left2.CheckSceneIsCovered();
+}
+
+TEST_CASE("a shell has at most one panel of the scene") {
+    SceneFixture tools;
+    WindowSight other;
+    CheckRefused(
+        tools.fixture.shell.AddPanel(
+            PanelEntry{.name = "Other", .title = "Other", .side = PanelSide::Center, .showsScene = true},
+            std::make_unique<ScenePanel>(other, tools.fixture.frame)),
+        "the scene is already seen through the panel \"Scene Panel\", so not through \"Other\" too");
 }

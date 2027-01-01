@@ -57,8 +57,9 @@ Depois, o `/revisar`, o `/fechar`, o seu teste e a `/retrospectiva`.
 | `nexum_gridrpg`, `nexum_gridrpg_tests`, `nexum_gridrpg_allocation_tests` | a altura e o raio (`Grid`), a câmera (`Camera`), a grade de luz (`Light`) e as partes do chão (`Terrain`); e, na `Grid`, a conta do passo entre duas células (T11), a pergunta se um ponto está numa célula de altura especial, que a câmera do MU faz (T17), e a altura própria de um canto, que a luz das encostas usa (T18) |
 | `other_game`, `other_game_tests` (trava) | as áreas novas, com os números dele |
 | `nexum_render`, `nexum_render_tests`, `nexum_render_allocation_tests`, `nexum_render_shaders` | o desenho do chão, os shaders dele e as contagens do quadro, com o depósito das peças de um chão e a pilha de texturas, e o que os três jeitos de desenhar dividem num lugar só (T19); várias partes de um chão enviadas à placa numa viagem só (T22); quanto o quadro esperou pela tela; e a cópia de uma vez da imagem lida da placa (T08) |
-| `MuOnline`, `muonline_tests`, `muonline_frame_allocation_tests`, `muonline_real_cache_tests` | a ligação com o `nexum_asset_loading` (T12); a área nova `Mu/Ground`; a ligação com o `nexum_jobs` e o `nexum_assets`, que com a carga do chão é também do build de jogador, e a tarefa que lê o cache num worker (`CacheReading`), que saiu do `Mu/MapTool` para a raiz do módulo, onde as duas áreas a usam (T22); a aba em 3D no `Mu/MapTool`; o tempo do processador no `Mu/Foundation`; as cópias da P-0066 e da P-0080; nos testes que desenham sem janela, um dispositivo de vídeo por arquivo (T08); e, no `Mu/Assets`, o nome da grade do chão no cache, com as listas dos modelos e dos mapas mostrando que a deixam de fora (T15) |
-| `MuClient` | a espera pelo próximo tick das três janelas, num lugar só (T11); as opções `--at X,Y` (a célula para onde a câmera olha) e `--ground` (a captura só do chão), só no build de desenvolvimento; e, no `CMakeLists.txt` dele, cada etiqueta das fatias 4 a 9 logo antes do teste dela (T04) |
+| `nexum_authoring`, `nexum_authoring_tests` | o painel pelo qual a cena do programa aparece, sempre encaixado, com o fundo pintado em volta dela; o painel que a ferramenta põe na frente das outras abas; e a pergunta se um painel foi desenhado (T23) |
+| `MuOnline`, `muonline_tests`, `muonline_frame_allocation_tests`, `muonline_real_cache_tests` | a ligação com o `nexum_asset_loading` (T12); a área nova `Mu/Ground`; a ligação com o `nexum_jobs` e o `nexum_assets`, que com a carga do chão é também do build de jogador, e a tarefa que lê o cache num worker (`CacheReading`), que saiu do `Mu/MapTool` para a raiz do módulo, onde as duas áreas a usam (T22); a aba em 3D no `Mu/MapTool`; a matriz que encolhe o desenho para uma parte da janela, que saiu da `ViewerCamera` para a raiz do módulo, onde o visualizador e a ferramenta do mapa a usam (T23); o tempo do processador no `Mu/Foundation`; as cópias da P-0066 e da P-0080; nos testes que desenham sem janela, um dispositivo de vídeo por arquivo (T08); e, no `Mu/Assets`, o nome da grade do chão no cache, com as listas dos modelos e dos mapas mostrando que a deixam de fora (T15) |
+| `MuClient` | a espera pelo próximo tick das três janelas, num lugar só (T11); as opções `--at X,Y` (a célula para onde a câmera olha) e `--ground` (a captura só do chão), só no build de desenvolvimento; o depósito do chão na janela das ferramentas (T23); e, no `CMakeLists.txt` dele, cada etiqueta das fatias 4 a 9 logo antes do teste dela (T04) |
 | `muimport_formats`, `muimport_tool`, `muimport_tests`, `muimport_allocation_tests`, `muimport_real_data_tests` | a leitura e a conversão do `.map`, o relatório, a versão da conversão, a P-0064 e a P-0066; na importação, a origem de uma grade do chão, que o valor novo do índice já pede (T13); e a contagem das células misturadas pela regra da `Mu/Ground` (T20) |
 | `nexum_gridrpg` e os testes dele, `nexum_animation` (T05) | só comentários e a conferência vazia do `PredictedWalkTest.cpp` (P-0080) |
 | `tests/integration/openmu` | a última coluna da zona segura no `WalkOnTheServer.cmake`: 172, e não 169, com a fonte (T05); e a ligação do `openmu_wrong_walk` com o `nexum_asset_loading` (T12) |
@@ -161,7 +162,8 @@ Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jog
 | `GroundCells` | a regra das duas camadas: qual é a de baixo, qual é a de cima e quais andam; qual célula não tem chão; quanto da textura uma célula cobre; e a recusa de outro tamanho e de uma textura fora das 30 (T20) |
 | `GroundWater` | o tempo do quadro virado nos quatro números do desenho, com a volta de 20 s da deriva e a de 720 s do vento (T21) |
 | `GroundVertices` | os cantos do Kit como o Render os recebe, porque um não conhece o outro (T20) |
-| `GroundLoading` | a carga de um mapa: num worker, as grades, a luz, as texturas e as partes; na thread principal, o envio dentro dos 2 ms do quadro |
+| `GroundLoading` | a carga de um mapa: num worker, as grades, a luz, as texturas e as partes; na thread principal, o envio dentro dos 2 ms do quadro; e a escolha da luz das encostas, para o mapa que está lá e para os próximos (T23) |
+| `GroundScene` | o que uma câmera vê de um chão carregado, na lista da cena, com o corte das partes (T23) |
 
 - **As texturas com o mesmo nome em `.jpg` e `.tga`:** o chão usa a `.jpg`. A `.tga` de mesmo nome é a da grama.
 - **Os mapas com um chão especial,** pela pasta: `World8` e `World68` (água animada), `World11` (o mapa não desenha o chão), `World25` (a superfície de água de Kalima), `World40`, `World47`, `World52` e `World70` a `World75` (texturas com transparência), `World64` e `World67` (lava que anda) e `World81` e `World82` (transparência). O painel diz qual é o caso. O Battle Castle usa outro sol na opção de 2021 e é o mapa 30, da pasta `World31`, conferido na central na tarefa 18. Ele tem a regra dele e não entra nesta lista.
@@ -183,6 +185,15 @@ Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jog
 - **As marcas** são as do mapa em 2D, postas na tela pela câmera, na altura do chão. O que as duas abas dividem (a escolha, as ordens, os lugares e as cores) continua num lugar só.
 - **A célula sob o mouse** é marcada com os 4 cantos dela na altura do chão, então a marca acompanha a encosta.
 - **A captura:** `--capture ARQUIVO --authoring --map` grava a cena da ferramenta, e com o `--ground`, só o chão. Com `--cache` e `--at X,Y`, ela grava o chão de um mapa do cache; essa imagem nunca entra no repositório.
+- **Como ficou (T23):** o que cada painel faz está na [página da ferramenta](../../docs/modules/mu-maptool.md#o-chão-em-3d). O que o plano deixava em aberto:
+  - **o vão no meio dos painéis:** o ImGui só deixa ver a cena com o centro vazio, e as duas abas o ocupam. A casca ganhou um painel que diz onde a cena aparece, e ela pinta o fundo em volta. Isso muda o `Engine/Authoring`, que o plano não citava. As ferramentas sem esse painel, como o visualizador, continuam iguais;
+  - **a aba da frente:** a ferramenta abre sempre no chão, também com uma arrumação gravada antes, que recebe a aba nova no centro;
+  - **a câmera e as marcas são do mesmo momento:** ela é calculada junto com os painéis, no passo 1, com o ponto entre os dois ticks que o quadro anterior deixou, como as marcas do mapa em 2D. Calculada só no desenho, ela andaria um quadro à frente das marcas da T24, que tremeriam sobre o chão;
+  - **seguir o personagem** é uma escolha só para as duas abas, e um clique numa linha do Em volta também leva a câmera do chão;
+  - **o arrasto** leva junto o ponto do chão que estava embaixo do ponteiro;
+  - **a luz recusada pela placa** recusa o mapa, com o motivo, para a imagem nunca mostrar outra luz que não a escolhida;
+  - **as opções:** o `--at` vale também na janela, sem uma sessão. O `--ground` pede o `--cache` até a T26, que lhe dá a cena de prova, e grava o primeiro mapa da lista, que no cache do dono é Lorencia, com a água aos 5 segundos;
+  - **a cena de prova da fatia 9** continua só com o mapa em 2D no centro, até a T26: a ferramenta sem um depósito para o chão é a de antes.
 
 ## Os tempos
 
@@ -204,7 +215,7 @@ Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jog
 
 | Item provisório | Por que é provisório | Destino |
 |---|---|---|
-| A luz das encostas só se troca no painel da ferramenta do mapa, e a escolha não fica salva (item novo) | a configuração do jogador chega no M7, com a chave `video.classic_slope_light` do [ADR 0057](../../docs/adr/0057-render-forward-e-luz-das-encostas.md) | M7 |
+| A luz das encostas só se troca no painel da ferramenta do mapa, e a escolha não fica salva ([TD-0091](../../docs/TECH_DEBT.md), T23) | a configuração do jogador chega no M7, com a chave `video.classic_slope_light` do [ADR 0057](../../docs/adr/0057-render-forward-e-luz-das-encostas.md) | M7 |
 | A grama não é desenhada: o campo aparece só com a textura do chão ([TD-0089](../../docs/TECH_DEBT.md), T20) | pede outro jeito de desenhar e o gerador de sorteios (TD-0022); combina com os tufos, que são objetos | M3 |
 | Os mapas com um chão especial não abrem em 3D ([TD-0090](../../docs/TECH_DEBT.md), T22) | cada caso pede uma peça própria, e nenhum é preciso para Lorencia | M4 |
 | O chão em 3D só aparece na ferramenta do mapa; a tela do jogo continua com o cartão de teste ([TD-0014](../../docs/TECH_DEBT.md)) e não espera o mapa ([TD-0033](../../docs/TECH_DEBT.md)) | só o chão ainda não é o mundo | M3 |
@@ -441,7 +452,7 @@ O dono pode copiar os três textos abaixo para uma sessão aberta na pasta da ce
 | Os pacotes do servidor, que a visão do mundo diz no log com o texto comum da célula (P-0080) | a leitura de hoje, sem mudança | `muonline_dialect_packets` (T11) |
 | A imagem de luz e as texturas do chão, do cache | a leitura de hoje; na carga do mapa, os lados de cada uma, até 1.024 pontos, a potência de 2 e a luz do tamanho da grade, também no arquivo original (T22) | `nexum_assets_texture` |
 | As alturas e os atributos do cache | a leitura de hoje; na carga do mapa, as três grades com o mesmo tamanho, até 256 × 256 (T22) | `nexum_assets_height_field`, `nexum_assets_cell_field` |
-| A linha de comando, com o `--at` e o `--ground` | `ParseClientOptions`: uma célula de 0 a 255, e cada combinação errada com o motivo | não se aplica |
+| A linha de comando, com o `--at` e o `--ground` | `ParseClientOptions`: uma célula de 0 a 255, e cada combinação errada com o motivo; ao abrir o mapa, uma célula fora dele vale a mais próxima (T23) | não se aplica |
 | O histórico da sessão do Claude Code, lido pelo hook (P-0075) | na dúvida, o hook faz o que faz hoje | não se aplica |
 
 **A hora do CA-25** roda os dois alvos novos, os quatro do Assets, os do `muimport` que a tarefa 10 mudar, o `muonline_recording` e, desde a T11, o `muonline_dialect_packets`. O `nexum_assets_texture` só entra se o leitor dele mudar.

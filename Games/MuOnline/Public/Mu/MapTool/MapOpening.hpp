@@ -71,12 +71,17 @@ public:
     // The map that was asked for last. The reference is good until the next Open.
     [[nodiscard]] const AskedMap& Asked() const noexcept { return *m_asked; }
 
+    // How many times a map was asked for, also when it was already there: whoever loads something else of the
+    // same map, as the ground in 3D, asks for it again then, because it may have been refused by itself.
+    [[nodiscard]] std::uint64_t Requests() const noexcept { return m_requests; }
+
 private:
     nexum::jobs::JobSystem* m_jobs;
     const nexum::assets::Vfs* m_cache;
     nexum::debug::Logger* m_log;
     // How many maps were asked for, without the times that the map was already there.
     std::uint64_t m_openings = 0;
+    std::uint64_t m_requests = 0;
     // Never null, and a new one for each map asked for. Only the opening keeps it. The job looks at it
     // without keeping it (CacheReading.hpp), so a map that is no longer wanted has nowhere to arrive.
     std::shared_ptr<AskedMap> m_asked;
