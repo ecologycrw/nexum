@@ -15,6 +15,7 @@ O que a tabela não mostra:
 
 - **uma exceção à regra acima:** o ADR 0046 registra a revisão dos textos que o dono fez em 2026-12-03, também nos ADRs aceitos;
 - **ADRs que mudam só um ponto de outro, sem substituí-lo:** os 0040 e 0043, a organização das pastas do 0022; o 0048, o lugar onde os shaders do 0029 são compilados; e o 0049, o dono do ImGui nos 0013 e 0033;
+- **onde o 0059 para:** ele fala do que a engine carrega. A carga do chão de um mapa junta as contas do Kit e as regras do MU, que a engine não conhece, e por isso fica no módulo MU, como o plano da fatia 10 diz ([AssetLoading](../modules/asset-loading.md#como-usar));
 - **uma mudança sem ADR:** o 0024 diz que o `/fechar` abre o PR. Desde a P-0019, quem o abre é o `/implementar`, em rascunho, e, desde a P-0049, ele sai do rascunho na `/retrospectiva` ([WORKFLOW](../WORKFLOW.md)).
 
 | ADR | Decisão | Status |

@@ -44,7 +44,6 @@ Cabeçalhos públicos em `Games/MuOnline/Public/Mu/Ground/`: `GroundNumbers.hpp`
 - **`kZoomRules`:** as 8 distâncias, de 1.000 a 1.700, a de 1.300 no começo, e um terço do que falta a cada tick. No original, o zoom vem travado: deixar ou não o jogador mudá-lo é de cada tela.
 - **`kMouseReach`:** até onde o mouse acha o chão, 3.000 unidades para a frente da câmera. O desenho vai mais longe, e por isso há chão na tela que o clique não alcança, como no original.
 - **`CameraTargetAt`:** o ponto que a câmera segue quando alguém está num lugar do mapa: os pés dele. Numa célula de altura especial, a altura é a própria do original, 1.201.
-
 - **`GroundTextureCacheName` e `GroundLightCacheName`:** onde estão no cache a imagem de cada uma das 30 texturas de um mapa e a da luz dele. Os nomes são os mesmos em todos os mapas, e cada pasta tem as suas imagens. O chão usa sempre a `.jpg`: a `.tga` de mesmo nome é a da grama.
 - **`SpecialGroundOf`:** o que o chão de um mapa tem de especial, ou nada. São 17 pastas cujo chão pede uma peça que ainda não existe ([TD-0090](../TECH_DEBT.md)): a água de 32 imagens que se revezam (8 e 68), o mapa que o jogo nunca desenha (11), a superfície de água própria (25), as texturas com partes recortadas (40, 47, 52, 70 a 75, 81 e 82) e a lava que anda (64 e 67).
 
@@ -60,7 +59,8 @@ O `GroundLoading` leva o chão de um mapa do cache até a placa, em duas fases, 
 - **O mapa pedido por último é o que vale.** O resultado de um pedido antigo não tem onde chegar, por mais tarde que o worker termine. Um pedido que ainda estava na fila nem é lido.
 - **As texturas são numeradas de novo,** só as que as células desenhadas usam, porque cada número gasta uma camada da pilha na placa. Lorencia usa 9 das 30.
 - **Uma textura que falta não derruba o mapa:** ela é branca, como no original, e o log diz quais são.
-- **O que recusa um mapa,** sempre com o motivo pronto para um painel, o nome do arquivo e nada deixado na placa:
+- **O que recusa um mapa,** sempre com o motivo pronto para um painel e nada deixado na placa. Quando o problema é um arquivo, o motivo diz o nome dele:
+  - nenhum cache aberto, ou os workers que não aceitam a leitura, na hora;
   - um chão especial, na hora e sem ler nada;
   - uma grade, a luz ou uma textura que não dá para ler, cortada ou inválida; a grade ou a luz que falta;
   - grades de tamanhos diferentes, um mapa com mais de 256 × 256 células e uma célula com uma textura fora das 30;
@@ -214,3 +214,6 @@ Medidos em 2027-01-01, na T27 da fatia 10, no computador do dev (GeForce GTX 106
 - [TD-0092](../TECH_DEBT.md): o tempo da placa é medido com uma espera por quadro.
 - [TD-0089](../TECH_DEBT.md): a grama não é desenhada, e o campo aparece só com a textura do chão.
 - [TD-0090](../TECH_DEBT.md): os mapas com um chão especial não são desenhados em 3D.
+- [TD-0088](../TECH_DEBT.md): a luz nova da troca das encostas vai à placa num envio próprio, fora do quadro.
+- [TD-0091](../TECH_DEBT.md): a luz das encostas só se troca na ferramenta do mapa, e a escolha não fica salva.
+- [TD-0014](../TECH_DEBT.md) e [TD-0033](../TECH_DEBT.md): a tela do jogo ainda não mostra o chão, e a entrada no mundo não espera a carga dele.

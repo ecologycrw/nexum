@@ -2,14 +2,14 @@
 fase: em-andamento
 spec-atual: 0010
 branch: fatia/0010-chao-em-3d
-atualizado-em: 2026-12-27
+atualizado-em: 2027-01-01
 ---
 
 # Status
 
 ## Agora
 
-**A fatia 10, o chão de Lorencia em 3D, está aprovada e em andamento** ([spec](../specs/0010-chao-em-3d/spec.md), [plano](../specs/0010-chao-em-3d/plan.md) e [tarefas](../specs/0010-chao-em-3d/tasks.md)), na branch `fatia/0010-chao-em-3d`. É a primeira do M3. Na ferramenta do mapa, o chão aparece com as texturas do jogo, a água, a luz do mapa e a câmera do original, e o mouse acerta a célula, também para mandar andar. Os consertos e as checagens já aceitos vêm antes do chão. A grama ficou para a próxima fatia do M3.
+**A fatia 10, o chão de Lorencia em 3D, está com todas as tarefas feitas e espera a revisão** ([spec](../specs/0010-chao-em-3d/spec.md), [plano](../specs/0010-chao-em-3d/plan.md) e [tarefas](../specs/0010-chao-em-3d/tasks.md)), na branch `fatia/0010-chao-em-3d`, com o [PR #27](https://github.com/ecologycrw/nexum/pull/27) em rascunho. É a primeira do M3. Na ferramenta do mapa, o chão aparece com as texturas do jogo, a água, a luz do mapa e a câmera do original, e o mouse acerta a célula, também para mandar andar ([MU: MapTool](modules/mu-maptool.md#o-chão-em-3d)). A tela do jogo continua com o cartão de teste. A grama ficou para a próxima fatia do M3 ([TD-0089](TECH_DEBT.md)).
 
 O M0, o M1 e o M2 estão fechados, com as fatias 0 a 9 e a consolidação de 2026-12-27 na `main`. O que cada fatia entregou está em [Concluídas](ROADMAP.md#concluídas), no ROADMAP, e no report dela. Dois casos conhecidos da fatia 9 ficaram para o M4, por escolha do dono: num servidor recém-ligado, cerca de 1 em cada 7 personagens nasce preso, e basta ligar o servidor de novo ([P-0079](PROPOSALS.md)); e a marca de quem anda pelo cliente do MuMain dá pulos na ferramenta do mapa ([TD-0085](TECH_DEBT.md)).
 
@@ -19,7 +19,7 @@ O M0, o M1 e o M2 estão fechados, com as fatias 0 a 9 e a consolidação de 202
 
 ## Próxima ação
 
-1. As tarefas da fatia 10, uma por vez, na ordem da [lista](../specs/0010-chao-em-3d/tasks.md), onde fica o andamento. A sessão que coordena (`/orquestrar`) abre uma sessão nova para cada uma, e o PR fica em rascunho até a retrospectiva.
+1. O `/revisar` da fatia 10, a revisão independente, numa sessão própria. Depois vêm o `/fechar`, o teste do dono e a `/retrospectiva`, que tira o PR do rascunho ([P-0049](PROPOSALS.md)); o merge só vem depois dela. O que a revisão e o fechamento precisam saber está nas notas da [lista de tarefas](../specs/0010-chao-em-3d/tasks.md#notas-para-a-próxima-sessão). Na retrospectiva, o dono escolhe a meta do processador por quadro, com os números medidos ([TD-0024](TECH_DEBT.md)).
 2. Em paralelo e sem pressa, o dono leva quatro perguntas à central: a posição de outro jogador, para antes do M4, pronta em ["Para levar à central"](../specs/0009-andar/tasks.md#para-levar-à-central), e três dúvidas, duas sobre os exemplos da câmera e uma sobre a luz das encostas, prontas no [plano da fatia 10](../specs/0010-chao-em-3d/plan.md#para-levar-à-central-sem-segurar-a-fatia).
 3. Em paralelo, o dono pede ao suporte do GitHub a revisão da conta `nexum-ci-dev`. Quando ela for liberada, a conta provisória sai e o PR #1, escondido junto com a conta, é fechado sem merge.
 

@@ -50,7 +50,7 @@ Cada fatia tem uma pasta `specs/NNNN-nome/`. A fatia N fica na pasta de número 
 | `spec.md` | O quê e por quê; critérios de aceitação `CA-xx`; o nível de paridade tocado | dono | quase nunca depois de aprovada |
 | `plan.md` | Como; a visão de destino; as simplificações provisórias; **as fontes da central usadas e a suficiência de cada descrição** | dono, pelo resumo | pouco |
 | `tasks.md` | Em que passos; é a memória entre sessões | — | o tempo todo |
-| `report.md` | O que aconteceu; a prova de cada CA; **a checklist de sala limpa**; o que o dono deve testar | dono, junto com o PR | não, depois de concluída |
+| `report.md` | O que aconteceu; a prova de cada CA; **a checklist de sala limpa**; o que o dono deve testar, com o ensaio de cada passo ([P-0083](PROPOSALS.md)) | dono, junto com o PR | não, depois de concluída |
 
 - O status fica no front matter do `spec.md`: `rascunho` → `aprovada` → `em-andamento` → `concluida`.
 - O andamento das tarefas fica só no `tasks.md`. O STATUS aponta para ele e não repete números de tarefa nem contagens, porque uma cópia envelhece na tarefa seguinte. O hook do início da sessão conta as tarefas e mostra a próxima a partir do `tasks.md` ([P-0003](PROPOSALS.md)).

@@ -32,7 +32,7 @@ Cabeçalhos públicos em `Engine/Core/Public/Nexum/Core/`.
 
 ## Como usar
 
-O código de referência está em [CONVENTIONS](../CONVENTIONS.md#código-de-referência): handles no lugar de ponteiros e o quadro sem pedir memória. A tela da fundação (`Games/MuOnline/Private/Foundation/FoundationScreen.cpp`) monta o retrato do quadro numa `FrameArena`. Os três formatos do [Assets](assets.md) e as leituras do [muimport](muimport.md) leem e escrevem pelo `ByteReader` e pelo `ByteWriter`, e a conversão dos modelos do `muimport` faz as contas em `double` com a `Math.hpp`. A gravação `.mucap` e o protocolo ainda têm leitores próprios, de antes do `ByteReader`. O leitor dos dados dos personagens e dos monstros ([MU: Characters](mu-characters.md)) lê o `characters.json` pelo `ReadJson` e confere cada campo depois.
+O código de referência está em [CONVENTIONS](../CONVENTIONS.md#código-de-referência): handles no lugar de ponteiros e o quadro sem pedir memória. A tela da fundação (`Games/MuOnline/Private/Foundation/FoundationScreen.cpp`) monta o retrato do quadro numa `FrameArena`. Os formatos do [Assets](assets.md) e as leituras do [muimport](muimport.md) leem e escrevem pelo `ByteReader` e pelo `ByteWriter`, e a conversão dos modelos do `muimport` faz as contas em `double` com a `Math.hpp`. A gravação `.mucap` e o protocolo ainda têm leitores próprios, de antes do `ByteReader`. O leitor dos dados dos personagens e dos monstros ([MU: Characters](mu-characters.md)) lê o `characters.json` pelo `ReadJson` e confere cada campo depois.
 
 ## Fontes da central
 
