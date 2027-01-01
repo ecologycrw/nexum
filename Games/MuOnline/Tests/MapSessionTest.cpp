@@ -6,7 +6,8 @@
 // SessionMessages.hpp, with their sources. At the end, the map of the character that the tool gives to the
 // client, whose orders need it, what becomes of a walk at the end of the session, and the character that goes
 // around the points of --walk, with the summary of its walk in the log (slice 9). Last, the ground in 3D,
-// whose tab the tool opens on (slice 10): the other cases use the tab of the map seen from above.
+// whose tab the tool opens on, and a click on it (slice 10): the other cases use the tab of the map seen from
+// above.
 #include <doctest/doctest.h>
 
 #include <algorithm>
@@ -65,6 +66,7 @@
 #include "Nexum/Time/TickClock.hpp"
 #include "RecordingTools.hpp"
 
+#include "CameraOfThePlan.hpp"
 #include "GroundTestCache.hpp"
 #include "MapShell.hpp"
 #include "MapTestCache.hpp"
@@ -410,9 +412,11 @@ struct LiveTool {
 
     explicit LiveTool(std::string_view name, std::optional<std::uint32_t> worldSeconds = std::nullopt,
                       std::optional<map_test_cache::CacheFile> firstMap = std::nullopt,
-                      std::vector<GridCell> walkPoints = {})
+                      std::vector<GridCell> walkPoints = {},
+                      std::vector<map_test_cache::CacheFile> ground = {})
         : tool(name) {
         tool.options.walkPoints = std::move(walkPoints);
+        tool.ground = std::move(ground);
         if (firstMap) {
             tool.firstMap = *std::move(firstMap);
         }
@@ -1482,11 +1486,17 @@ namespace {
 constexpr nexum::gridrpg::GridSize kMapSize{.columns = 256, .rows = 256};
 constexpr double kGroundHeight = 165.0;
 
+// The files of a level ground as large as the ones of the game, without the attributes of its cells, which
+// are the ones of OpenField.
+[[nodiscard]] std::vector<map_test_cache::CacheFile> LevelGround() {
+    return ground_test_cache::Without(ground_test_cache::FilesOf(ground_test_cache::PlainMap(1, kMapSize)),
+                                      map_test_cache::PathOf(kFirst));
+}
+
 // Gives the tool a first map as large as the ones of the game, with a level ground.
 void AddTheGround(ToolOfTest& tool) {
     tool.firstMap = OpenField();
-    tool.ground = ground_test_cache::Without(
-        ground_test_cache::FilesOf(ground_test_cache::PlainMap(1, kMapSize)), map_test_cache::PathOf(kFirst));
+    tool.ground = LevelGround();
 }
 
 // The point of the map, in cells, that the camera of the last frame of the tools is over, at 1,300: by the
@@ -1707,4 +1717,38 @@ TEST_CASE(
         CHECK(entry.level != nexum::debug::LogLevel::Error);
         CHECK_FALSE(entry.message.starts_with("the ground of world1 is not drawn"));
     }
+}
+
+TEST_CASE("[0010-CA-21] a click with the right button on the ground in the window sends the request of the "
+          "click on "
+          "the map from above, byte by byte, and the camera goes with the character to the cell") {
+    constexpr GridCell kEnd{.x = 144, .y = 126};
+    LiveTool live("ground_click", std::nullopt, OpenField(), {}, LevelGround());
+    ToolOfTest& tool = live.tool;
+    live.WalkToTheWorld();
+    tool.FrameWithATick();
+    tool.FrameWithATick();
+    WaitForTheGround(tool);
+    REQUIRE(IsAt(PointUnderTheCamera(tool), Vec2{145.5F, 123.5F}));
+    const auto place = camera_of_the_plan::PlaceOf(
+        {.target = {14'550.0, 12'350.0, kGroundHeight}, .area = tool.app->Tools().Sight()->area},
+        {14'450.0, 12'650.0, kGroundHeight});
+    REQUIRE(place.has_value());
+    tool.RightClick(*place);
+    CHECK(live.RequestsToWalk().empty());
+    CHECK(tool.client->WalkOfHero()->Target() == kEnd);
+    tool.FrameWithATick();
+    // V2 of the knowledge center, as in the click on the map from above.
+    const std::vector<session_messages::Bytes> request{
+        session_messages::Make({0xC1, 0x08, 0xD4, 0x91, 0x7B, 0x53, 0x65, 0x50})};
+    CHECK(live.RequestsToWalk() == request);
+    live.transport->Message(session_messages::HeroWalked());
+    for (int tick = 0; tick < 60; ++tick) {
+        tool.FrameWithATick();
+    }
+    CHECK(tool.CellOfWalk() == kEnd);
+    CHECK(IsAt(PointUnderTheCamera(tool), Vec2{144.5F, 126.5F}));
+    CHECK(live.RequestsToWalk() == request);
+    CHECK_FALSE(Shows(tool.ShownText(), "O personagem não anda"));
+    CHECK(tool.Close() == AppStatus::Success);
 }

@@ -309,7 +309,7 @@ TEST_CASE(
         for (const float part : kParts) {
             CAPTURE(part);
             places.SetAlpha(part);
-            marks.Follow(places, view);
+            marks.Follow(places, view.Size());
             // The character, the other player and the monster.
             REQUIRE(marks.Marks().size() == 3);
             const ObjectMark& mark = marks.Marks()[1];

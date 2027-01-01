@@ -55,19 +55,19 @@ MapTools::MapTools(nexum::jobs::JobSystem& jobs, const nexum::assets::Vfs* cache
                    const ToolsOnGpu& gpu, nexum::debug::Logger& log)
     : m_textures(gpu.textures), m_hasSession(session.server != nullptr), m_list(jobs, cache, log),
       m_opening(jobs, cache, log), m_groundView(gpu.start), m_places(*session.world, session.client),
-      m_session(m_places, m_opening, m_view),
+      m_session(m_places, m_opening, m_view), m_orders(session.client, m_session),
       m_shell(Accepted(authoring::ToolShell::Create(log, kMapToolArrangement))),
       m_choice(AddKinds(m_shell, m_opening, m_places, characters)) {
+    const SessionOnMap shown{.map = &m_session, .client = session.client, .orders = &m_orders};
     if (gpu.grounds != nullptr) {
         m_ground.emplace(jobs, cache, *gpu.grounds, log);
         // Before the panel Map, so its tab comes first.
-        m_groundPanel = AddPanel(m_shell, std::make_unique<GroundPanel>(*m_ground, m_groundView, m_session));
+        m_groundPanel = AddPanel(
+            m_shell, std::make_unique<GroundPanel>(*m_ground, m_opening, m_groundView, shown, m_choice));
         m_shell.BringToFront(GroundPanel::kEntry.name);
     }
-    m_map = AddPanel(m_shell,
-                     std::make_unique<MapPanel>(m_opening, m_view,
-                                                SessionOnMap{.map = &m_session, .client = session.client},
-                                                m_choice, *gpu.textures, log));
+    m_map =
+        AddPanel(m_shell, std::make_unique<MapPanel>(m_opening, m_view, shown, m_choice, *gpu.textures, log));
     m_maps = AddPanel(m_shell, std::make_unique<MapsPanel>(m_list, m_opening));
     m_layers =
         AddPanel(m_shell, std::make_unique<LayersPanel>(m_opening, m_view, m_ground ? &*m_ground : nullptr));

@@ -133,7 +133,7 @@ struct OrderedTool : ToolWithTheMap {
     [[nodiscard]] Points WayNow() {
         HeroOrders orders(&walks.client, tool.session);
         tool.Frame();
-        orders.Follow(tool.view);
+        orders.Follow(tool.view.Size());
         return {orders.Way().begin(), orders.Way().end()};
     }
 
@@ -730,7 +730,7 @@ TEST_CASE("a way with a cell that the open map does not have is not drawn") {
         walks.server.toRepeat = {map_shell::Require(world::WalkCommand::Through(cells))};
         walks.Tick();
         tool.Frame();
-        orders.Follow(tool.view);
+        orders.Follow(tool.view.Size());
         return orders.Way().size();
     };
     // Beyond the short line of the mark, which is still in its first step, and before the end of both ways.

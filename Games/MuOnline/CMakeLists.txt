@@ -82,6 +82,7 @@ if(NEXUM_AUTHORING)
         Private/MapTool/CellInspector.cpp
         Private/MapTool/GroundCapture.cpp
         Private/MapTool/GroundPanel.cpp
+        Private/MapTool/GroundPicture.cpp
         Private/MapTool/GroundView.cpp
         Private/MapTool/HeroOrders.cpp
         Private/MapTool/LayersPanel.cpp
@@ -92,6 +93,8 @@ if(NEXUM_AUTHORING)
         Private/MapTool/MapList.cpp
         Private/MapTool/MapOpening.cpp
         Private/MapTool/MapPanel.cpp
+        Private/MapTool/MapPeople.cpp
+        Private/MapTool/MapPointer.cpp
         Private/MapTool/MapsPanel.cpp
         Private/MapTool/MapTools.cpp
         Private/MapTool/MapView.cpp

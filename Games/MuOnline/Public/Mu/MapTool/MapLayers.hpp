@@ -58,6 +58,10 @@ inline constexpr nexum::core::Rgba8 kGridLineColor{.r = 0, .g = 0, .b = 0, .a = 
 // they show over every color.
 inline constexpr nexum::core::Rgba8 kChosenCellColor{.r = 255, .g = 255, .b = 255, .a = 255};
 inline constexpr nexum::core::Rgba8 kChosenCellEdgeColor{.r = 0, .g = 0, .b = 0, .a = 255};
+// The cell of the ground in 3D that is under the pointer: a light over it, which lets the ground show, with a
+// line around it.
+inline constexpr nexum::core::Rgba8 kPointedCellColor{.r = 255, .g = 255, .b = 255, .a = 70};
+inline constexpr nexum::core::Rgba8 kPointedCellEdgeColor{.r = 255, .g = 255, .b = 255, .a = 230};
 // The marks of the objects over the map (ObjectMarks.hpp): the color of each kind of mark and of its lines,
 // and the light ring and the dark edge around every mark, so they show over every color.
 inline constexpr nexum::core::Rgba8 kHeroMarkColor{.r = 255, .g = 235, .b = 0, .a = 255};

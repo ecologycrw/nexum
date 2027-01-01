@@ -7,36 +7,27 @@
 // button moves the map, a click chooses an object or a cell, a click with the right button has the character
 // walk, and the line under the map says which cell is under the pointer. The panel draws with ImGui through
 // the single header of the shell (Nexum/Authoring/Gui.hpp, ADR 0049); what it shows of the map and the
-// conversion between the cells and the screen are in MapView.hpp, the map of the session in SessionMap.hpp,
-// the marks in ObjectMarks.hpp, the orders in HeroOrders.hpp, the choice in MapChoice.hpp, and the colors in
-// MapLayers.hpp, all with nothing of ImGui. The texts of the panel are in Portuguese, as the menu of the
-// shell; the reasons of the files come in English from the engine.
+// conversion between the cells and the screen are in MapView.hpp, the map of the session in SessionMap.hpp
+// and the colors in MapLayers.hpp, all with nothing of ImGui. What is a click and what is a drag is in
+// MapPointer.hpp, and the marks, the way and what a click does, in MapPeople.hpp, which the panel Ground uses
+// too. The texts of the panel are in Portuguese, as the menu of the shell; the reasons of the files come in
+// English from the engine.
 
 #include <cstdint>
 #include <optional>
 
-#include "Mu/MapTool/HeroOrders.hpp"
 #include "Mu/MapTool/MapChoice.hpp"
 #include "Mu/MapTool/MapImage.hpp"
 #include "Mu/MapTool/MapOpening.hpp"
+#include "Mu/MapTool/MapPeople.hpp"
+#include "Mu/MapTool/MapPointer.hpp"
 #include "Mu/MapTool/MapView.hpp"
-#include "Mu/MapTool/ObjectMarks.hpp"
 #include "Mu/MapTool/SessionMap.hpp"
-#include "Mu/Online/OnlineClient.hpp"
 #include "Nexum/Authoring/Panel.hpp"
-#include "Nexum/Core/Math.hpp"
 #include "Nexum/Debug/Logger.hpp"
 #include "Nexum/Render/TextureStore.hpp"
 
 namespace mu::maptool {
-
-// The session that the panel shows on the map.
-struct SessionOnMap {
-    // The map of the session, with the same opening and the same view as the panel; never null.
-    SessionMap* map = nullptr;
-    // The client of the session, which takes the orders of the player; null without one.
-    online::OnlineClient* client = nullptr;
-};
 
 class MapPanel final : public nexum::authoring::Panel {
 public:
@@ -85,36 +76,21 @@ public:
     [[nodiscard]] std::uint64_t DrawnOpening() const noexcept { return m_drawnOpening; }
 
 private:
-    // The buttons that do something over the map.
-    enum class MapButton : std::uint8_t { Left, Right };
-
     // Why the map, or its image, is not there.
     void DrawWithoutMap(const AskedMap& asked) const;
-    // What the marks do not show.
-    void DrawNotices() const;
-    // Why the character does not walk, and what the server did with its walks.
-    void DrawWalkNotices() const;
+    // How many times the server changed cells, on the map of the session.
+    void DrawChangesOfTheServer() const;
     // The map, without its colors when there is no image, and what is over it.
     void DrawMap(const AskedMap& asked, std::optional<nexum::render::TextureHandle> texture);
-    // The wheel, the drag and the click over the item that ImGui has just made, the place of the map.
-    // `letGo` says that a press that started there ended there in this frame.
-    void TakePointer(const AskedMap& asked, bool letGo);
-    // A click there: the object whose mark is there, or the cell.
-    void ChooseAt(const AskedMap& asked, nexum::core::Vec2 place);
-    // A click with the right button there: the character walks to the object whose mark is there, or to the
-    // cell.
-    void WalkTo(nexum::core::Vec2 place);
+    // What the pointer did over the map.
+    void TakePointer(const AskedMap& asked, const PointerUse& use);
 
     const MapOpening* m_opening;
     MapView* m_view;
     SessionMap* m_session;
-    const online::OnlineClient* m_client;
     MapChoice m_choice;
-    ObjectMarks m_marks;
-    HeroOrders m_orders;
-    // The button of the press that is held, or that ended last, and whether it was a drag.
-    MapButton m_button = MapButton::Left;
-    bool m_dragged = false;
+    MapPeople m_people;
+    MapPointer m_pointer;
     std::uint64_t m_drawnOpening = 0;
     MapImage m_image;
 };

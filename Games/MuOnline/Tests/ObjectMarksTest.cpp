@@ -94,17 +94,17 @@ TEST_CASE("[0008-CA-14] each object has the mark of its kind in its cell, those 
     const MapView view = ViewOf(256, 256);
     World world;
     ObjectMarks marks;
-    marks.Follow(world.places, view);
+    marks.Follow(world.places, view.Size());
     CHECK(marks.Marks().empty());
 
     // Before the data of the character, nobody knows which player it is.
     world.Apply({Monster(kMonster, 14, {135, 124}), Player(kHero, "test0Dk", {145, 123}),
                  Player(kOther, "test1Dk", {140, 120})});
-    marks.Follow(world.places, view);
+    marks.Follow(world.places, view.Size());
     CHECK(MarkOf(marks, kHero).kind == MarkKind::OtherPlayer);
 
     world.Apply({Hero()});
-    marks.Follow(world.places, view);
+    marks.Follow(world.places, view.Size());
     REQUIRE(marks.Marks().size() == 3);
     CHECK(marks.Marks()[0].id == kHero);
     CHECK(marks.Marks()[0].kind == MarkKind::Hero);
@@ -128,23 +128,23 @@ TEST_CASE("[0008-CA-14] an object that walks has its mark where it goes, a corre
     const mu::maptool::ObjectPlaces places(world.client.View(), &world.client);
     ObjectMarks marks;
     world.Tick({Monster(kMonster, 14, {135, 124})});
-    marks.Follow(places, view);
+    marks.Follow(places, view.Size());
     CHECK(MarkOf(marks, kMonster).cell == GridCell{.x = 135, .y = 124});
 
     world.Tick({world::ObjectStartedWalking{
         .id = kMonster, .source = {135, 124}, .target = {137, 125}, .rotation = 6}});
-    marks.Follow(places, view);
+    marks.Follow(places, view.Size());
     CHECK(MarkOf(marks, kMonster).cell == GridCell{.x = 137, .y = 125});
     CHECK(MarkOf(marks, kMonster).middle == Vec2{137.5F, 125.5F});
     // Turned to where the server said, because nobody knows the steps.
     CHECK(MarkOf(marks, kMonster).facing == world::CellStep{.x = -1, .y = 1});
 
     world.Tick({world::PositionCorrected{.id = kMonster, .position = {136, 124}}});
-    marks.Follow(places, view);
+    marks.Follow(places, view.Size());
     CHECK(MarkOf(marks, kMonster).cell == GridCell{.x = 136, .y = 124});
 
     world.Tick({world::ObjectLeft{.id = kMonster}});
-    marks.Follow(places, view);
+    marks.Follow(places, view.Size());
     CHECK(marks.Marks().empty());
 }
 
@@ -153,7 +153,7 @@ TEST_CASE("[0008-CA-14] the character has a mark before its object comes into vi
     World world;
     ObjectMarks marks;
     world.Apply({Hero()});
-    marks.Follow(world.places, view);
+    marks.Follow(world.places, view.Size());
     REQUIRE(marks.Marks().size() == 1);
     CHECK(marks.Marks()[0].kind == MarkKind::Hero);
     CHECK(marks.Marks()[0].cell == GridCell{.x = 145, .y = 123});
@@ -163,7 +163,7 @@ TEST_CASE("[0008-CA-14] the character has a mark before its object comes into vi
     CHECK_FALSE(world.places.PlaceOf(kOther).has_value());
 
     world.Apply({Player(kHero, "test0Dk", {146, 123})});
-    marks.Follow(world.places, view);
+    marks.Follow(world.places, view.Size());
     REQUIRE(marks.Marks().size() == 1);
     CHECK(marks.Marks()[0].cell == GridCell{.x = 146, .y = 123});
 }
@@ -179,7 +179,7 @@ TEST_CASE("[0008-CA-14] a cell outside the map has no mark and is counted, whoev
     entering.target = {139, 129};
     world.Apply({Monster({0x0021}, 14, {139, 129}), Monster({0x0022}, 14, {140, 0}),
                  Monster({0x0023}, 14, {0, 130}), Monster({0x0024}, 14, {255, 255}), turned, entering});
-    marks.Follow(world.places, view);
+    marks.Follow(world.places, view.Size());
     CHECK(marks.Marks().size() == 3);
     CHECK(marks.OutsideTheMap() == 3);
     CHECK(marks.PastTheMost() == 0);
@@ -187,7 +187,7 @@ TEST_CASE("[0008-CA-14] a cell outside the map has no mark and is counted, whoev
     CHECK(MarkOf(marks, {0x0026}).cell == GridCell{.x = 139, .y = 129});
 
     // The count is of each time, and not of all of them together.
-    marks.Follow(world.places, view);
+    marks.Follow(world.places, view.Size());
     CHECK(marks.OutsideTheMap() == 3);
 }
 
@@ -200,7 +200,7 @@ TEST_CASE("[0008-CA-14] with more objects than there are marks, the character an
     }
     world.Apply({Player(kOther, "test1Dk", {140, 120}), Player(kHero, "test0Dk", {145, 123}), Hero()});
     ObjectMarks marks;
-    marks.Follow(world.places, view);
+    marks.Follow(world.places, view.Size());
     CHECK(marks.Marks().size() == 512);
     CHECK(marks.PastTheMost() == 90);
     CHECK(marks.OutsideTheMap() == 0);
@@ -218,7 +218,7 @@ TEST_CASE(
     world.Apply({Monster(kMonster, 14, {130, 128}), Monster({0x0022}, 14, {128, 130}),
                  Player(kOther, "test1Dk", {128, 130}), Player(kHero, "test0Dk", {128, 128}), Hero()});
     ObjectMarks marks;
-    marks.Follow(world.places, view);
+    marks.Follow(world.places, view.Size());
     CHECK(marks.At(Vec2{400.5F, 300.5F}, view) == kHero);
     CHECK(marks.At(Vec2{416.5F, 300.5F}, view) == kMonster);
     CHECK(marks.At(Vec2{400.5F, 284.5F}, view) == kOther);

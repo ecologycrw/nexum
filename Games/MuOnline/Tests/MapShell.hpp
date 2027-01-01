@@ -27,12 +27,14 @@
 #include "Mu/Characters/CharactersData.hpp"
 #include "Mu/MapTool/AroundPanel.hpp"
 #include "Mu/MapTool/CellInspector.hpp"
+#include "Mu/MapTool/HeroOrders.hpp"
 #include "Mu/MapTool/LayersPanel.hpp"
 #include "Mu/MapTool/MapArrangement.hpp"
 #include "Mu/MapTool/MapChoice.hpp"
 #include "Mu/MapTool/MapList.hpp"
 #include "Mu/MapTool/MapOpening.hpp"
 #include "Mu/MapTool/MapPanel.hpp"
+#include "Mu/MapTool/MapPeople.hpp"
 #include "Mu/MapTool/MapView.hpp"
 #include "Mu/MapTool/MapsPanel.hpp"
 #include "Mu/MapTool/ObjectInspector.hpp"
@@ -196,6 +198,7 @@ struct MapShell {
     const mu::world::WorldView* seenWorld = &world;
     mu::maptool::ObjectPlaces places;
     mu::maptool::SessionMap session;
+    mu::maptool::HeroOrders orders;
     // How far each frame is from the last tick to the next one.
     float alpha = 0.0F;
     const mu::maptool::MapPanel* mapPanel = nullptr;
@@ -219,8 +222,9 @@ struct MapShell {
         : cache(std::move(files), held), targetSize(pixels),
           textures(Require(nexum::render::TextureStore::Create(device, storeRoom))),
           seenWorld(client != nullptr ? &client->View() : &world), places(*seenWorld, client),
-          session(places, opening, view), shell(std::make_unique<nexum::authoring::ToolShell>(Require(
-                                              nexum::authoring::ToolShell::Create(shellLog, arrangement)))) {
+          session(places, opening, view), orders(client, session),
+          shell(std::make_unique<nexum::authoring::ToolShell>(
+              Require(nexum::authoring::ToolShell::Create(shellLog, arrangement)))) {
         const auto cellKind = Require(shell->AddSelectionKind(
             mu::maptool::kCellKindTitle, std::make_unique<mu::maptool::CellInspector>(opening)));
         const auto objectKind = Require(
@@ -228,8 +232,8 @@ struct MapShell {
                                     std::make_unique<mu::maptool::ObjectInspector>(places, characters)));
         choice.emplace(shell->Choice(), cellKind, objectKind);
         mapPanel = Add(std::make_unique<mu::maptool::MapPanel>(
-            opening, view, mu::maptool::SessionOnMap{.map = &session, .client = client}, *choice, textures,
-            cache.log));
+            opening, view, mu::maptool::SessionOnMap{.map = &session, .client = client, .orders = &orders},
+            *choice, textures, cache.log));
     }
 
     // The same with the list of the maps, whose reading starts here, and the panels Maps and Layers.

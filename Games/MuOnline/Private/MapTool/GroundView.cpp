@@ -24,12 +24,12 @@ constexpr float kHalfPixel = 0.5F;
 // More steps of the wheel than the camera has distances do nothing more.
 constexpr auto kMostSteps = static_cast<float>(ground::kZoomDistances.size());
 
-[[nodiscard]] ImageSize ImageOf(ClipRect area) noexcept {
+} // namespace
+
+ImageSize ImageOf(ClipRect area) noexcept {
     return {.width = static_cast<std::uint32_t>(area.width),
             .height = static_cast<std::uint32_t>(area.height)};
 }
-
-} // namespace
 
 GroundView::GroundView(std::optional<nexum::gridrpg::GridCell> start) noexcept
     : m_start(start), m_zoom(ground::kZoomRules) {}
@@ -83,7 +83,8 @@ const GroundSight& GroundView::See(const nexum::gridrpg::HeightGrid& heights, Cl
     const AerialCamera camera(ground::kCameraRules,
                               ground::CameraTargetAt(heights, *m_point * ground::kHeightRules.cellSide),
                               Distance());
-    return m_sight.emplace(GroundSight{.area = area,
+    return m_sight.emplace(GroundSight{.target = m_target,
+                                       .area = area,
                                        .camera = camera,
                                        .viewProjection = SqueezeInto<DMat4>(m_target, area) *
                                                          camera.Projection(ImageOf(area)) * camera.View()});

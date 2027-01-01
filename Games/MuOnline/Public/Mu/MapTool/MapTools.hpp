@@ -15,6 +15,7 @@
 #include "Mu/MapTool/AroundPanel.hpp"
 #include "Mu/MapTool/GroundPanel.hpp"
 #include "Mu/MapTool/GroundView.hpp"
+#include "Mu/MapTool/HeroOrders.hpp"
 #include "Mu/MapTool/LayersPanel.hpp"
 #include "Mu/MapTool/MapChoice.hpp"
 #include "Mu/MapTool/MapList.hpp"
@@ -183,6 +184,8 @@ private:
     GroundView m_groundView;
     ObjectPlaces m_places;
     SessionMap m_session;
+    // The panels Map and Ground share them.
+    HeroOrders m_orders;
     nexum::authoring::ToolShell m_shell;
     // The choice of the shell, with its two kinds.
     MapChoice m_choice;

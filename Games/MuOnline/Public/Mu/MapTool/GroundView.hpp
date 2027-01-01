@@ -23,12 +23,16 @@ namespace mu::maptool {
 // What the camera sees in one frame. Everything that the frame draws over the ground is placed with it, so
 // nothing of the image is of another moment.
 struct GroundSight {
-    // The part of the target where it is seen, in pixels.
+    // The size of the target, and the part of it where the ground is seen, in pixels.
+    nexum::render::TargetSize target;
     nexum::render::ClipRect area;
     nexum::gridrpg::AerialCamera camera;
     // From the world to the clip space of the whole target.
     nexum::core::DMat4 viewProjection;
 };
+
+// The size of the image that the camera fills in this part of a target.
+[[nodiscard]] nexum::gridrpg::ImageSize ImageOf(nexum::render::ClipRect area) noexcept;
 
 class GroundView {
 public:

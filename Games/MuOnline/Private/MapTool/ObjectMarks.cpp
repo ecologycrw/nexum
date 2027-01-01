@@ -3,6 +3,7 @@
 namespace mu::maptool {
 
 using nexum::core::Vec2;
+using nexum::gridrpg::GridSize;
 using world::WorldObject;
 
 namespace {
@@ -36,16 +37,16 @@ ObjectMarks::ObjectMarks() {
     m_marks.reserve(kMost);
 }
 
-void ObjectMarks::Follow(const ObjectPlaces& places, const MapView& view) noexcept {
+void ObjectMarks::Follow(const ObjectPlaces& places, GridSize map) noexcept {
     Clear();
     const world::Hero& hero = places.World().HeroState();
     if (hero.loaded && places.World().Find(hero.id) == nullptr) {
         if (const std::optional<ObjectPlace> place = places.PlaceOf(hero.id)) {
-            Take(hero.id, MarkKind::Hero, *place, view);
+            Take(hero.id, MarkKind::Hero, *place, map);
         }
     }
     for (const MarkKind kind : {MarkKind::Hero, MarkKind::OtherPlayer, MarkKind::NpcOrMonster}) {
-        TakeKind(kind, places, view);
+        TakeKind(kind, places, map);
     }
 }
 
@@ -55,18 +56,17 @@ void ObjectMarks::Clear() noexcept {
     m_pastTheMost = 0;
 }
 
-void ObjectMarks::TakeKind(MarkKind kind, const ObjectPlaces& places, const MapView& view) noexcept {
+void ObjectMarks::TakeKind(MarkKind kind, const ObjectPlaces& places, GridSize map) noexcept {
     const world::WorldView& world = places.World();
     for (const WorldObject& object : world.Objects()) {
         if (MarkKindOf(object, world.HeroState()) == kind) {
-            Take(object.id, kind, places.PlaceOf(object), view);
+            Take(object.id, kind, places.PlaceOf(object), map);
         }
     }
 }
 
-void ObjectMarks::Take(world::ObjectId id, MarkKind kind, const ObjectPlace& place,
-                       const MapView& view) noexcept {
-    if (!view.HasCell(place.cell)) {
+void ObjectMarks::Take(world::ObjectId id, MarkKind kind, const ObjectPlace& place, GridSize map) noexcept {
+    if (!map.Contains(place.cell)) {
         ++m_outside;
         return;
     }
@@ -81,11 +81,15 @@ void ObjectMarks::Take(world::ObjectId id, MarkKind kind, const ObjectPlace& pla
                                  .facing = place.direction ? world::StepOf(*place.direction) : std::nullopt});
 }
 
-std::optional<world::ObjectId> ObjectMarks::At(Vec2 place, const MapView& view) const noexcept {
+std::optional<world::ObjectId> ObjectMarks::At(Vec2 place, const MapPicture& picture) const noexcept {
     std::optional<world::ObjectId> nearest;
     float nearestSquare = 0.0F;
     for (const ObjectMark& mark : m_marks) {
-        const Vec2 away = place - view.PlaceOf(mark.middle);
+        const std::optional<Vec2> middle = picture.SeenAt(mark.middle);
+        if (!middle) {
+            continue;
+        }
+        const Vec2 away = place - *middle;
         const float square = (away.x * away.x) + (away.y * away.y);
         const float radius = RadiusOf(mark.kind);
         if (square <= radius * radius && (!nearest || square < nearestSquare)) {

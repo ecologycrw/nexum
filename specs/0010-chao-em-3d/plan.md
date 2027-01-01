@@ -194,6 +194,12 @@ Tudo aqui é neutro: as medidas, os ângulos, as luzes e as regras chegam do jog
   - **a luz recusada pela placa** recusa o mapa, com o motivo, para a imagem nunca mostrar outra luz que não a escolhida;
   - **as opções:** o `--at` vale também na janela, sem uma sessão. O `--ground` pede o `--cache` até a T26, que lhe dá a cena de prova, e grava o primeiro mapa da lista, que no cache do dono é Lorencia, com a água aos 5 segundos;
   - **a cena de prova da fatia 9** continua só com o mapa em 2D no centro, até a T26: a ferramenta sem um depósito para o chão é a de antes.
+- **Como ficou (T24):** o mouse no chão está na [página da ferramenta](../../docs/modules/mu-maptool.md#o-chão-em-3d). O que o plano deixava em aberto:
+  - **o lugar só do que as duas abas dividem:** a regra do clique e do arrasto, as marcas com as ordens e a escolha, e um contrato que diz onde um ponto do mapa fica na tela. O mapa em 2D e o chão são as duas implementações dele. As ordens são uma só para as duas abas, então o motivo de um clique recusado aparece nas duas;
+  - **a célula do clique** é a marcada naquele mesmo quadro: ele é lido depois da câmera, e o arrasto e a roda, antes dela;
+  - **quem fica sem marca:** quem está atrás da câmera, fora do mapa, numa célula sem chão ou numa de altura especial, que o servidor não deixa ninguém pisar andando. A aba diz quantos são. Um caminho que passa por uma célula assim para na borda dela e continua depois;
+  - **um morro na frente não esconde as marcas,** que são desenhadas por cima da cena. Da célula marcada e da escolhida, só aparece o triângulo virado para a câmera: na margem do rio, o outro ficava dobrado por cima dele;
+  - **a altura de uma marca** é a de quem está em pé ali, e a da célula marcada, a dos triângulos desenhados, como no quadro "a altura de um ponto".
 
 ## Os tempos
 

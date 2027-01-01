@@ -48,8 +48,8 @@ void MapView::Show(std::uint64_t opening, std::int32_t columns, std::int32_t row
     }
 }
 
-bool MapView::HasCell(GridCell cell) const noexcept {
-    return cell.x >= 0 && cell.y >= 0 && cell.x < m_columns && cell.y < m_rows;
+nexum::gridrpg::GridSize MapView::Size() const noexcept {
+    return {.columns = static_cast<std::uint16_t>(m_columns), .rows = static_cast<std::uint16_t>(m_rows)};
 }
 
 void MapView::SetArea(ScreenArea area) noexcept {
@@ -122,6 +122,14 @@ Vec2 MapView::PlaceOf(Vec2 point) const noexcept {
 
 Vec2 MapView::MiddleOf(GridCell cell) const noexcept {
     return PlaceOf(MiddlePointOf(cell));
+}
+
+std::optional<Vec2> MapView::SeenAt(Vec2 point) const noexcept {
+    return PlaceOf(point);
+}
+
+std::optional<Vec2> MapView::StepSeenFrom(Vec2 /*point*/, world::CellStep step) const noexcept {
+    return Vec2{static_cast<float>(step.x), -static_cast<float>(step.y)};
 }
 
 std::optional<GridCell> MapView::CellAt(Vec2 place) const noexcept {
