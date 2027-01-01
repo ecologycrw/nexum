@@ -1084,22 +1084,31 @@ TEST_CASE("[0010-CA-20] --ground captures the ground of a map of the cache, over
     CHECK(Parse({"--ground", "--cache", "c", "--map", "--authoring", "--capture", "a.png"})->ground);
     CHECK(ErrorOf(Parse({"--capture", "a.png", "--authoring", "--map", "--ground", "--ground"})) ==
           "--ground was given twice");
-    CHECK(ClientUsage(BuildKind::Development).find("[--ground --cache FOLDER [--at X,Y]]") !=
+    CHECK(ClientUsage(BuildKind::Development).find("[--ground [--cache FOLDER [--at X,Y]]]") !=
           std::string_view::npos);
+}
+
+TEST_CASE("[0010-CA-23] --ground without --cache captures the proof scene of the ground") {
+    const auto ground = Parse({"--capture", "a.png", "--authoring", "--map", "--ground"});
+    REQUIRE_MESSAGE(ground.has_value(), (ground ? "" : ground.error().message));
+    CHECK(ground->ground);
+    CHECK_FALSE(ground->cachePath.has_value());
+    CHECK_FALSE(ground->at.has_value());
 }
 
 TEST_CASE("[0010-CA-20] --at and --ground come with the map tool, each refusal with its reason") {
     const std::string atMap = "--at says where the camera of the map tool looks, so it comes with --map";
     const std::string session = "--at says where the camera looks, and with a session it follows the "
                                 "character, so it comes without ";
+    const std::string atProof = "--at says where the camera over the ground looks, and a proof scene has a "
+                                "place of its own, so with --capture it comes with --ground and --cache";
     const std::string groundMap = "--ground draws the ground of the map tool, so it comes with --map";
     const std::vector<std::pair<std::vector<std::string_view>, std::string>> refused{
         {{"--at", "1,2"}, atMap},
         {{"--at", "1,2", "--authoring", "--cache", "c"}, atMap},
         {{"--at", "1,2", "--capture", "a.png"}, atMap},
-        {{"--at", "1,2", "--authoring", "--map", "--capture", "a.png"},
-         "--at says where the camera over the ground looks, and the proof scene has a place of its own, so "
-         "with --capture it comes with --ground"},
+        {{"--at", "1,2", "--authoring", "--map", "--capture", "a.png"}, atProof},
+        {{"--at", "1,2", "--authoring", "--map", "--ground", "--capture", "a.png"}, atProof},
         {{"--at", "1,2", "--authoring", "--map", "--cache", "c", "--connect", "127.0.0.1:44406", "--account",
           "test0"},
          session + "--connect"},
@@ -1113,8 +1122,6 @@ TEST_CASE("[0010-CA-20] --at and --ground come with the map tool, each refusal w
         {{"--ground", "--authoring", "--map", "--cache", "c"},
          "--ground draws only the ground in a capture, so it comes with --capture; the window always shows "
          "it"},
-        {{"--ground", "--authoring", "--map", "--capture", "a.png"},
-         "--ground draws the ground of a map of the cache, so it needs --cache"},
         {{"--ground", "--authoring", "--map", "--capture", "a.png", "--cache", "c", "--user-folder", "u"},
          "--capture draws one scene without a window, which keeps no arrangement, so it comes without "
          "--user-folder"},

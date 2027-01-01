@@ -64,4 +64,24 @@ if(NEXUM_AUTHORING)
     # middle of a step, with the way of the character and the cross on its target, so this scene takes the place of the
     # one of slice 8, with the image the owner approved.
     visual_proof_add_scene(visual_proof_0009_map_tool 0009-map-tool.png 1 ARGUMENTS --authoring --map)
+
+    # T26 of specs/0010-chao-em-3d/tasks.md, only until the owner approves the two images of that slice: the build
+    # draws the scenes of proposed/ and writes how many pixels of each one differ from there, on each system of the CI,
+    # where the output of a test that passes is not shown. It approves nothing, and no test uses it. The tests
+    # visual_proof_0010_ground and visual_proof_0010_map_tool take its place, with the tolerance that the owner approves
+    # with the images. The profiler build of the CI has no screen, and the sanitizer build would measure the same.
+    nexum_add_program(visual_proof_measures
+        SOURCES ProofMeasures.cpp
+        DEPS MuOnline Nexum::Debug Nexum::Platform Nexum::Render)
+    if(NOT NEXUM_SANITIZE AND NOT NEXUM_PROFILER)
+        set(proof_measures visual_proof_measures "${CMAKE_CURRENT_BINARY_DIR}/proposed"
+            "${CMAKE_CURRENT_SOURCE_DIR}/proposed")
+        set(other_backend "")
+        if(WIN32)
+            set(other_backend COMMAND visual_proof_measures "${CMAKE_CURRENT_BINARY_DIR}/proposed-direct3d12"
+                "${CMAKE_CURRENT_SOURCE_DIR}/proposed" direct3d12)
+        endif()
+        add_custom_target(visual_proof_proposed ALL COMMAND ${proof_measures} ${other_backend} VERBATIM
+            COMMENT "Measuring the proposed images of the visual proof")
+    endif()
 endif()

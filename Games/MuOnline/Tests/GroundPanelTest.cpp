@@ -415,6 +415,37 @@ TEST_CASE("[0010-CA-20] the light of the slopes starts as the one of MuMain, and
     CHECK(Close(PixelAt(tool.Picture(), middle), {.r = 90, .g = 160, .b = 70, .a = 255}));
 }
 
+TEST_CASE("the counts of the panel Layers are whole beside the bar that scrolls it in a low window") {
+    Tool tool(OneMap());
+    tool.WaitForTheGround();
+    // The white pixels of the count of each layer: between its name and the right edge of the panel.
+    const auto whiteOfTheCounts = [&tool] {
+        const Image picture = tool.Picture();
+        std::vector<std::size_t> white;
+        for (std::size_t line = 0; line < 4; ++line) {
+            const auto middles = tool.tools->Layers().Middles(line);
+            REQUIRE(middles.has_value());
+            const auto top = static_cast<std::uint32_t>(middles->key.y) - 8;
+            std::size_t count = 0;
+            for (std::uint32_t y = top; y < top + 16; ++y) {
+                for (std::uint32_t x = 190; x < 255; ++x) {
+                    count += Close(picture.At(x, y), {.r = 255, .g = 255, .b = 255, .a = 255}) ? 1U : 0U;
+                }
+            }
+            white.push_back(count);
+        }
+        return white;
+    };
+    const std::vector<std::size_t> whole = whiteOfTheCounts();
+    for (const std::size_t count : whole) {
+        CHECK(count > 5);
+    }
+    // Too low for the whole panel, which then gets the bar.
+    tool.size = {.width = kTarget.width, .height = 600};
+    tool.Frames(viewer_shell::kSettledFrames);
+    CHECK(whiteOfTheCounts() == whole);
+}
+
 TEST_CASE(
     "[0010-CA-19] a map without a ground says why in the panel, and its map from above opens in the tab "
     "beside it") {

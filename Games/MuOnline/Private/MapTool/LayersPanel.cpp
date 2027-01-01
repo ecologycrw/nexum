@@ -100,6 +100,10 @@ void LayersPanel::DrawLine(std::size_t line, const char* name, Rgba8 color, bool
     ImGui::TableNextColumn();
     if (count != nullptr) {
         ImGui::AlignTextToFramePadding();
+        // The last digit at the right edge of the column, which is narrower in a window so low that a bar
+        // scrolls the panel: then the spaces before the digits begin before it.
+        const float room = ImGui::GetContentRegionAvail().x;
+        ImGui::SetCursorPosX(ImGui::GetCursorPosX() + room - ImGui::CalcTextSize(kWidestCount).x);
         ImGui::Text("%8zu", *count);
     }
 }

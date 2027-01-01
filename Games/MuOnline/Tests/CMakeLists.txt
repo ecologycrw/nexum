@@ -107,6 +107,8 @@ if(NEXUM_AUTHORING)
     # MapSessionTest.cpp.
     target_sources(muonline_tests PRIVATE GroundCaptureTest.cpp GroundMouseTest.cpp GroundPanelTest.cpp
         GroundPictureTest.cpp GroundViewTest.cpp)
+    # CA-23 of slice 10: what the two proof scenes with the ground have; their images are compared in tests/visual.
+    target_sources(muonline_tests PRIVATE ProofScenesTest.cpp)
     # CA-16 of slice 9: the character that goes around the points of --walk; in the window of MuClient, the case is in
     # MapSessionTest.cpp.
     target_sources(muonline_tests PRIVATE WalkRoundTest.cpp)

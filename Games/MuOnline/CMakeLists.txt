@@ -103,7 +103,9 @@ if(NEXUM_AUTHORING)
         Private/MapTool/ObjectMarks.cpp
         Private/MapTool/ObjectNames.cpp
         Private/MapTool/ObjectPlaces.cpp
+        Private/MapTool/ProofGround.cpp
         Private/MapTool/ProofMap.cpp
+        Private/MapTool/ProofTerrain.cpp
         Private/MapTool/SessionMap.cpp
         Private/MapTool/WalkRound.cpp
         Private/ProofFiles.cpp

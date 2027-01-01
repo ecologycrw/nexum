@@ -68,7 +68,7 @@ constexpr std::string_view kDevelopmentUsage =
     "       MuClient --capture FILE.png [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--authoring [--cache FOLDER --model NAME [--textures NAME]... | --tools]]\n"
     "       MuClient --capture FILE.png --authoring --parts [--gpu-driver vulkan|direct3d12|metal]\n"
-    "       MuClient --capture FILE.png --authoring --map [--ground --cache FOLDER [--at X,Y]]\n"
+    "       MuClient --capture FILE.png --authoring --map [--ground [--cache FOLDER [--at X,Y]]]\n"
     "                [--gpu-driver vulkan|direct3d12|metal]\n"
     "       MuClient --version\n"
     "With --connect, the password of the account is typed in the terminal, and it does not show.\n"
@@ -91,7 +91,7 @@ constexpr std::string_view kDevelopmentUsage =
     "skeleton;\n"
     "with --map, the proof scene of the map tool, without a cache and without a session, or with --ground "
     "only\n"
-    "the ground of the first map of the cache.\n";
+    "the ground, of a proof scene of its own or, with --cache, of the first map of the cache.\n";
 constexpr std::string_view kPlayerUsage =
     "Usage: MuClient [--frames N] [--gpu-driver vulkan|direct3d12|metal]\n"
     "                [--connect HOST:PORT --account NAME [--server ID] [--character NAME]\n"
@@ -567,7 +567,8 @@ constexpr std::array<FlagOption, 5> kFlagOptions{{
     return {};
 }
 
-// The capture of the ground of a map of the cache, by itself (CA-20 of slice 10).
+// The capture of the ground by itself: of its proof scene (CA-23 of slice 10), or of a map of the cache
+// (CA-20).
 [[nodiscard]] core::Result<void> CheckGround(const ClientOptions& options) {
     if (!options.ground) {
         return {};
@@ -580,9 +581,6 @@ constexpr std::array<FlagOption, 5> kFlagOptions{{
             "--ground draws only the ground in a capture, so it comes with --capture; the window always "
             "shows it");
     }
-    if (!options.cachePath) {
-        return core::MakeError("--ground draws the ground of a map of the cache, so it needs --cache");
-    }
     return {};
 }
 
@@ -594,10 +592,10 @@ constexpr std::array<FlagOption, 5> kFlagOptions{{
     if (!options.map) {
         return core::MakeError("--at says where the camera of the map tool looks, so it comes with --map");
     }
-    if (options.capturePath && !options.ground) {
+    if (options.capturePath && !(options.ground && options.cachePath)) {
         return core::MakeError(
-            "--at says where the camera over the ground looks, and the proof scene has a place of its own, "
-            "so with --capture it comes with --ground");
+            "--at says where the camera over the ground looks, and a proof scene has a place of its own, so "
+            "with --capture it comes with --ground and --cache");
     }
     const std::array<std::pair<bool, std::string_view>, 2> sessions{{
         {options.connectServer.has_value(), kConnect},

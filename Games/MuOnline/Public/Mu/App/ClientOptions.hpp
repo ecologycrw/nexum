@@ -39,7 +39,8 @@ struct ClientOptions {
     // --capture FILE: write a scene to this PNG file without opening a window, and end: the proof scene of
     // the foundation (CA-07), or, with --authoring, the proof scene of the model viewer or the model of
     // --model (CA-18 of slice 4), or, with --map too, the proof scene of the map tool (CA-17 of slice 8) or,
-    // with --ground, the ground of a map of the cache (CA-20 of slice 10). Only the development build has it.
+    // with --ground, the ground by itself, of a proof scene or of a map of the cache (CA-23 and CA-20 of
+    // slice 10). Only the development build has it.
     std::optional<std::string> capturePath;
 
     // The way to the world (specs/0001-rede-ate-o-mundo/spec.md). The password is typed in the terminal,
@@ -85,11 +86,11 @@ struct ClientOptions {
     // --at X,Y: the cell that the camera over the ground in 3D looks at when a map opens
     // (specs/0010-chao-em-3d/spec.md, CA-20). Each number goes from 0 to 255; past the edge of a smaller map,
     // the nearest cell counts. It comes with --map, without a session, whose character says where the camera
-    // looks, and, with --capture, only with --ground. Empty: the middle of the map.
+    // looks, and, with --capture, only with --ground and --cache. Empty: the middle of the map.
     std::optional<nexum::gridrpg::GridCell> at;
-    // --ground, without a value: the capture draws only the ground, without the tools, of the first map of
-    // the cache, always with the light of MuMain on the slopes (Mu/MapTool/GroundCapture.hpp). It comes with
-    // --map, --capture and --cache; the window always shows the ground.
+    // --ground, without a value: the capture draws only the ground, without the tools, always with the light
+    // of MuMain on the slopes (Mu/MapTool/GroundCapture.hpp): of the first map of --cache, or, without it, of
+    // a proof scene of its own. It comes with --map and --capture; the window always shows the ground.
     bool ground = false;
     // --walk X,Y, from once to kMostWalkPoints times: the cells of the map tool that the character of the
     // session goes around, in the order given and again from the first one, until the program ends
@@ -143,8 +144,8 @@ struct ClientOptions {
 // cache; --user-folder comes without --capture, and --tools and --parts with --capture, without --cache,
 // --model and --textures, and not together. --map comes with --authoring and --cache, or with --capture and
 // without --cache, and always without --model, --textures, --tools and --parts; with it, --authoring takes a
-// session, with the rules above, which leave none to --capture. --ground comes with --map, --capture and
-// --cache, and --at with --map, without --connect and --replay, and with --capture only with --ground. --walk
+// session, with the rules above, which leave none to --capture. --ground comes with --map and --capture, and
+// --at with --map, without --connect and --replay, and with --capture only with --ground and --cache. --walk
 // comes with --map and --connect, and without --replay and --capture. The player build refuses --capture,
 // --record, --server-version, --replay, --authoring, --map, --at, --ground, --walk, --cache, --model,
 // --textures, --user-folder, --tools and --parts (INV-19).

@@ -125,4 +125,12 @@ core::Result<core::Image> CaptureGround(render::GpuDevice& device, const nexum::
     return target->ReadImage();
 }
 
+core::Result<core::Image> CaptureGroundProofScene(render::GpuDevice& device, nexum::debug::Logger& log) {
+    const auto cache = MakeGroundProofScene();
+    if (!cache) {
+        return tl::unexpected(cache.error());
+    }
+    return CaptureGround(device, **cache, std::nullopt, log);
+}
+
 } // namespace mu::maptool

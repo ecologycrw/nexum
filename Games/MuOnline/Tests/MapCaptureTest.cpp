@@ -40,6 +40,7 @@ namespace {
 
 using map_shell::Close;
 using map_shell::Require;
+using mu::maptool::MapProofCenter;
 using mu::maptool::MapProofScene;
 using nexum::core::Image;
 using nexum::core::Rgba8;
@@ -141,7 +142,7 @@ struct Area {
 [[nodiscard]] Image Capture(nexum::debug::Logger& log) {
     const auto video = Require(nexum::platform::VideoSystem::Start());
     auto device = Require(nexum::render::GpuDevice::Create(video, nexum::render::GpuDeviceOptions{}));
-    return Require(mu::maptool::CaptureMapProofScene(device, log));
+    return Require(mu::maptool::CaptureMapProofScene(device, MapProofCenter::OnlyMap, log));
 }
 
 } // namespace
@@ -149,7 +150,7 @@ struct Area {
 TEST_CASE(
     "[0008-CA-17] the map of the proof scene has a region of each attribute, cells with two of them and "
     "cells where only the client walks, with the character in its middle") {
-    const MapProofScene scene = Require(mu::maptool::MakeMapProofScene());
+    const MapProofScene scene = Require(mu::maptool::MakeMapProofScene(MapProofCenter::OnlyMap));
     const auto grid = GridOf(scene);
     CHECK(grid.Columns() == (2 * scene.heroCell.x) + 1);
     CHECK(grid.Rows() == (2 * scene.heroCell.y) + 1);
@@ -188,7 +189,7 @@ TEST_CASE(
 
 TEST_CASE("[0008-CA-17] the session of the proof scene has the character, another player, a monster that "
           "stands and one that walks, with names of the scene") {
-    const MapProofScene scene = Require(mu::maptool::MakeMapProofScene());
+    const MapProofScene scene = Require(mu::maptool::MakeMapProofScene(MapProofCenter::OnlyMap));
     nexum::test_support::MemoryLogSink sink;
     nexum::debug::Logger log(sink);
     mu::world::WorldView world(log);
@@ -227,7 +228,7 @@ TEST_CASE("[0008-CA-17] the session of the proof scene has the character, anothe
 TEST_CASE(
     "[0009-CA-18] at the moment of the capture, the character of the proof scene is half way between "
     "two cells, with the rest of its way to the target ahead, and the monster in the middle of a step") {
-    const MapProofScene scene = Require(mu::maptool::MakeMapProofScene());
+    const MapProofScene scene = Require(mu::maptool::MakeMapProofScene(MapProofCenter::OnlyMap));
     walking_world::WalkingWorld walks;
     walks.Tick(scene.entry);
     walks.GiveTheMap(GridOf(scene));
@@ -286,7 +287,7 @@ TEST_CASE(
     // Each cell of the map that the panel shows whole has its color in its middle, but the ones that have
     // something over it: the way of the character, with the target at its end; its mark, over two cells; and
     // the ones of the other player and of the two monsters, whose short lines end in the middle of a cell.
-    const MapProofScene scene = Require(mu::maptool::MakeMapProofScene());
+    const MapProofScene scene = Require(mu::maptool::MakeMapProofScene(MapProofCenter::OnlyMap));
     const auto grid = GridOf(scene);
     std::vector<GridCell> covered = CellsAhead();
     covered.insert(covered.end(), {{.x = 21, .y = 20},
