@@ -1,6 +1,7 @@
 #include "MapApp.hpp"
 
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -132,8 +133,11 @@ AppStatus MapApp::Frame(nexum::time::Seconds now, nexum::time::Seconds frameTime
     GiveMapOfHero();
     // 5. Fixed ticks, with the events of the session.
     RunTicks(now, frameTime);
-    // 6. Drawing: only reads.
-    const core::Result<bool> seen = m_window.ShowFrame([this, now, &draw] { return Draw(now, draw); });
+    // 6. Drawing: only reads. ShowFrame gets a reference to it, which a std::function keeps in itself: what
+    // the drawing takes along is more than that of the C++ libraries of Linux and of macOS has room for, and
+    // it would ask for memory at every frame (INV-13).
+    const auto drawFrame = [this, now, &draw] { return Draw(now, draw); };
+    const core::Result<bool> seen = m_window.ShowFrame(std::cref(drawFrame));
     if (!seen) {
         m_log->Error(kRender, seen.error().message);
         return End(AppStatus::Failure);
